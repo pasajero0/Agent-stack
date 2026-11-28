@@ -24,7 +24,9 @@ export type ExitCode = 0 | 1 | 3;
 function waitingLine(run: RunFile): string {
   const answers = run.card?.prompts[0]?.answers ?? [];
   const keys = answers.map((a) => `${a.key}${a.follows === null ? "" : ` <${a.follows}>`}`).join(" | ");
-  return keys === "" || (run.card?.prompts.length ?? 0) > 1
+  // AC-16 (grill1): a minor prompt that starts the input lists its keys, as a lone first prompt does.
+  const minorFirst = answers.some((a) => /^m[1-9][0-9]*$/.test(a.key));
+  return keys === "" || ((run.card?.prompts.length ?? 0) > 1 && !minorFirst)
     ? `Waiting at ${run.next}. Go on with: ${resumeHint(run.id)}`
     : `Waiting at ${run.next} for your answer (${keys}): ${resumeHint(run.id)} --answer <answer>`;
 }

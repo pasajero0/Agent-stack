@@ -106,8 +106,23 @@ function answersCard(ctx: Ctx, p: ClarifyOutput, stageId: string): CardInput {
   const f = new Facts().add(`Description: ${ctx.run.description}`, `Proposed: size ${p.size}, stage ${p.stage.id} — ${p.stage.title}`);
   for (const s of p.split ?? []) f.add(`  part ${s.id}: ${s.goal}`);
   p.questions.forEach((q, i) => f.add(`Q${i + 1}: ${q.text} [recommended: ${q.recommended}]`));
+  f.whole(...p.minor.map((m, i) => `m${i + 1}: ${m.text} [recommended: ${m.recommended}]`));
+  if (p.bigger !== undefined) f.whole(`bigger than stated: ${p.bigger}`);
   f.whole(...decisionFacts(ctx));
   const cancel = [A.cancel];
+  const minorPrompt: CardInput["prompts"] =
+    p.minor.length === 0
+      ? []
+      : [
+          {
+            text: "minor answers: m<n> and your answer on one line changes one, repeat for more; Enter keeps the other recommendations",
+            default: "",
+            answers: [
+              ...p.minor.map((_, i) => ({ key: `m${i + 1}`, follows: "text" as const, label: `change minor answer ${i + 1} (same line)` })),
+              A.cancel,
+            ],
+          },
+        ];
   return {
     gate: "answers",
     title: "Questions before the spec",
@@ -115,6 +130,7 @@ function answersCard(ctx: Ctx, p: ClarifyOutput, stageId: string): CardInput {
     keep: f.keep,
     prompts: [
       ...p.questions.map((q) => ({ text: q.text, default: q.recommended, answers: cancel })),
+      ...minorPrompt,
       { text: "size", default: p.size, answers: [...SIZES.map((x) => ({ key: x, follows: null, label: x })), A.cancel] },
       // AC-9: with epic this prompt is not read, so its answer would be an extra one (AC-70).
       { text: "stage id (read only for task or story)", default: stageId, answers: cancel },
