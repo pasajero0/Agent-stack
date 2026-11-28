@@ -76,6 +76,10 @@ export interface GateRecord {
 export interface AnswerRecord {
   question: string;
   answer: string;
+  /** Absent for a main answer. */
+  group?: "minor";
+  /** Only on a minor answer: the human changed the proposed default. */
+  changed?: true;
 }
 
 /** One answer a gate prompt takes (AC-68, Contract "Gate card"). */

@@ -134,7 +134,16 @@ function gate(v: unknown, f: string): GateRecord {
 
 function answer(v: unknown, f: string): AnswerRecord {
   const o = obj(v, f);
-  return { question: str(o.question, f), answer: str(o.answer, f) };
+  const rec: AnswerRecord = { question: str(o.question, f), answer: str(o.answer, f) };
+  if (o.group !== undefined) {
+    if (o.group !== "minor") bad(f);
+    rec.group = "minor";
+  }
+  if (o.changed !== undefined) {
+    if (o.changed !== true || rec.group !== "minor") bad(f);
+    rec.changed = true;
+  }
+  return rec;
 }
 
 const CARD_GATES: readonly CardGate[] = ["answers", "spec-merge", "spec-approve", "plan-approve", "limit", "accept"];
