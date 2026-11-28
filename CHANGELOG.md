@@ -14,7 +14,10 @@ Code is written by the driver only. A chat no longer edits code; it runs the wor
   driver".
 - **Removed: `_TOKENS.md` and the three flat skill files** (`ci-testing-patterns.md`, `repo-structure.md`,
   `team-conventions.md`): nothing reads them.
-- **Upgrading:** `update` drops evidence-gate from `settings.json`, removes the removed files that you did not
+- **Changed: main and minor questions:** the clarify step now loads the `/grill` skill
+  (its `## Under the driver` section). It asks at most 5 main questions and at most 10 minor ones, each minor question with a
+  recommended answer. gate:answers shows minor answers as `m<n>` lines; the spec states the minor decisions.
+- **Upgrading:** run `update` so the new `/grill` and `/drive` skill files arrive. `update` drops evidence-gate from `settings.json`, removes the removed files that you did not
   change, and prints the codeBy line. `evidenceGate` in `gates.json` is read by nothing and can be deleted.
 
 ## 0.5.4 — Fewer ways around the sandbox

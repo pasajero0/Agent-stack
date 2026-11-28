@@ -60,7 +60,8 @@ Use `agent-stack` when `command -v agent-stack` finds it. Otherwise take the com
    - a clear worded reply as the key it means, and say which key you sent ("sent `a` — approve");
    - an unclear reply: ask again, send nothing;
    - Enter (accept the default) is `--answer ""`. gate:answers takes one `--answer` per prompt, in the order of
-     `card.prompts` (questions, size, then the stage id unless the size is epic);
+     `card.prompts` (main questions, the minor answers as `m<n>` lines, size, then the stage id unless the size
+     is epic). One `--answer ""` accepts all minor recommendations;
    - a free answer that is exactly `c` cancels the run: send it only when the human means cancel.
    One `--resume` answers one gate. Extra answers are refused; nothing is applied.
 4. **On exit 1**, follow rule 3. "The gate changed since its card was shown" means the plan or the code moved:

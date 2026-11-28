@@ -125,7 +125,7 @@ it here first.
     config (CI, test or lint settings). The human allows the change or sends the task back.
 - **Role** — what one Claude call is asked to be: scout, clarify, spec, plan, implement or review. Each role has
   its own tools, model and output schema. Its rules come from the project's skill or agent, never from a copy
-  in the driver (scout and clarify have none: their few rules are in the driver's prompt). The role returns
+  in the driver (scout has none: its few rules are in the driver's prompt; clarify loads the grill skill). The role returns
   data, and the driver writes the files it owns, such as `tasks.json`, `scout.md` and the commits.
 - **Scout** — the first step and role of a task run: one cheap read-only call (`routing.scout`) that lists the
   files and line ranges that matter for the task, each with one line of why. The driver writes the list to the

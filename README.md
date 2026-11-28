@@ -74,7 +74,7 @@ may skip. Keeping the whole order outside the model is the job of the driver, `a
 ([ADR 0001](docs/adr/0001-pipeline-driver.md)); it exists as an experimental first part, see
 [Driving the pipeline](#driving-the-pipeline-agent-stack-run-experimental).
 
-1. **`/grill`** — the agent interviews you in numbered rounds, each question with a recommended answer,
+1. **`/grill`** — the agent interviews you in numbered rounds, main questions first and minor ones (each with a recommended answer) after,
    until no decision is open. Decisions become ADRs (**`/adr`**), edge cases go into the spec.
 2. **`/spec <stage>`** — `docs/specs/<stage>/SPEC.md` with EARS acceptance criteria (happy, unhappy, edge),
    reviewed by the **spec-reviewer** subagent. Criteria cite the ADRs behind them, and each ADR lists the
@@ -175,7 +175,7 @@ implement call. The driver runs the checks (the test command, plus lint on chang
 `quickReviewLines` is also reviewed. Then the driver commits (`<type>(quick): <subject>`) and stops at the accept gate.
 
 **Task mode.**
-1. *Clarify* (Opus): up to 5 questions with recommended answers, a size (task, story, epic) and a stage id.
+1. *Clarify* (Opus): up to 5 main questions and up to 10 minor ones with recommended answers (rules from the grill skill), a size (task, story, epic) and a stage id.
    **You decide** at gate `answers`: accept or change each answer, the size and the stage id. An epic ends
    here with a proposed split in `split.md`.
 2. *Spec* (Opus) on a new `spec/<stage>` branch. The driver checks its terms (`trace --terms`; the role may add
@@ -412,7 +412,7 @@ chat sessions of 18–25/11 (`agent-stack usage --days 7`). A part that stays un
 | --- | --- | --- |
 | `/plan` → `tasks.json` → `bin/verify` | no `tasks.json` written | the plan step follows `/plan` and writes `tasks.json` (4 plans); the driver runs `bin/verify` after each task and once at the end (32 runs) |
 | `spec-reviewer` subagent | called once (~47k tokens), result discarded | the spec step follows `/spec`, which runs it: 20 runs |
-| `/grill` skill | never called | the clarify step asks the grill questions (at most 5); the skill file itself is not loaded |
+| `/grill` skill | never called | the clarify step asks the grill questions (at most 5 main and 10 minor); the driver loads the skill's `## Under the driver` section |
 | `evidence-gate` hook | ran 218 times, stopped nothing | ran 580 times, output once — removed in 0.6.0 |
 | `cheat-guard` hook | never blocked | blocked 6 times; the driver also checks skip marks and frozen tests itself, from the same `cheatPatterns` |
 | `arch-guard` hook | never blocked (no `layers` until an ADR sets them) | the same: this repo sets no `layers` |
