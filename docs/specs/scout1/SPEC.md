@@ -53,8 +53,8 @@ Added by this spec (for the human to confirm):
 - **A cheap model is allowed here.** The glossary idea "Cheapen mechanics, never judgment" says a cheap model only
   where a program checks the result. The map is only a hint: the driver checks that its paths exist, and clarify,
   spec and plan still run on Opus and judge. The glossary idea now says so (done in this change).
-- **The scout's rules live in the driver's prompt**, as clarify's do (`clarifyPrompt`). There is no scout skill
-  or agent file.
+- **The scout's rules live in the driver's prompt**, not in a skill or an agent file (`scoutPrompt`). Only the
+  scout's do: clarify's rules now come from the grill skill (grill1).
 - **The `run --stats --json` shape gains the role `scout`**, so its `version` becomes 2 (stats1 Contract: "A later
   change to this shape raises `version`").
 - **A mid-call budget stop** (`error_max_budget_usd`) counts as a reached fuse, as for every role: gate:limit with
@@ -243,7 +243,7 @@ last entry line. The header is `Run <run id> · <model> · <effort> · <n> place
   driver reads the scout map each time it builds one of these prompts. This check is of the line's form only:
   the paths are not checked again.
 - One empty line comes before the section, and the prompt goes on after it as today:
-  - clarify: right after the description line(s), before the empty line and the `- Ask at most 5 questions` bullets;
+  - clarify: right after the description line(s), before the empty line and the stage-id lines (grill1);
   - spec: right after the answers, before the empty line and `The /spec skill follows.`;
   - plan: right before the empty line and `The /plan skill follows.` (so after the human's reject comment, when
     there is one).
@@ -497,4 +497,9 @@ node <repo>/bin/cli.mjs update | grep 'added routing.scout'
 
 ## Changes
 
-None: this is the first version.
+- 2026-11-28 — "The map section" (the clarify bullet), Decisions ("The scout's rules live in the driver's
+  prompt"): grill1. Why: the clarify prompt no longer has the `- Ask at most 5 questions` bullets, since its rules
+  come from the grill skill; the section now comes before the stage-id lines. Only the scout's rules still live
+  in the driver's prompt.
+
+First version.

@@ -147,7 +147,10 @@ word for this spec only is marked `(local)`.
 - **Hint** (local): a line the driver prints with a command for the human to run.
 - **Harness floor** (local): the lowest harness version this driver needs, a constant in the driver: **0.4.1**
   (the agent sections the driver reads, AC-67). It rises only when the driver needs a harness file or section
-  that an older harness lacks. Versions compare as numbers, part by part: 0.10.0 is above 0.4.2.
+  that an older harness lacks. A section the driver needs is also checked when it is read (AC-67; grill1
+  AC-11: the grill skill's `## Under the driver`), so an old harness stops there with a message. The floor
+  itself rises at a release: grill1 leaves it at 0.4.1, and the release raises it to 0.6.0. Versions compare as
+  numbers, part by part: 0.10.0 is above 0.4.2.
 
 ## References
 
@@ -250,7 +253,9 @@ agent-stack run --watch [<run id>]                     show the run live until i
 
 ```text
 --resume <id> --answer "" --answer "" --answer "no, split on spaces only" --answer "" --answer "" --answer "" --answer ""
-                                     gate:answers: 5 questions, size, stage id (Enter keeps)
+                                     gate:answers: 5 main questions, size, stage id (Enter keeps)
+--resume <id> --answer "" --answer "m2 no" --answer "" --answer "" --answer ""
+                                     gate:answers: 1 main question, the minor prompt (m2 changed, Enter ends), size, stage id
 --resume <id> --answer a             gate:plan-approve or gate:accept: approve
 --resume <id> --answer "r split T2 in two"    reject with a comment
 --resume <id> --answer "f 60"        gate:limit, reason fuse: raise to 60
@@ -278,8 +283,10 @@ is the test seam, and nothing else sets it. When the file runs out, the gate beh
 and the driver exits with code 3.
 
 - **answers**:
-  - per question: Enter accepts the recommended answer; text replaces it. Each question's prompt says so:
+  - per main question: Enter accepts the recommended answer; text replaces it. Each question's prompt says so:
     `answer <n> (Enter = recommended, or type your own)>`;
+  - the minor prompt `minor>`, only when there are minor questions (grill1): it repeats. A line `m<n> <text>`
+    replaces the recommendation of minor question n; Enter ends the prompt and keeps the rest; `c` cancels;
   - size: Enter keeps it, or type `task` / `story` / `epic`;
   - stage id: Enter keeps it, or type a new one. A proposal that fails AC-7 is not offered: the prompt says
     why and offers a free id instead (AC-48);
@@ -360,13 +367,16 @@ terminal text stays English.
 - `source`: the sha256 of the inputs the gate decides on (gate:plan-approve: the sha256 of `tasks.json` and the 11 route values of `routing` (effort1 AC-21); gate:spec-approve: the git blob id of the spec at HEAD; gate:accept: the HEAD commit id, plus a hash of the
   uncommitted changes when there are any);
   null for other gates.
-- `prompts`: one per line of input the gate reads, in order. gate:answers has one per question, then the size
+- `prompts`: one per line of input the gate reads, in order. gate:answers has one per main question, then, only
+  when there are minor questions, the minor prompt `minor>` (it reads many lines: `m<n>` and its answer on one
+  line changes one, Enter ends it; grill1), then the size
   (`answers`: `task`, `story`, `epic`, `c`), then the stage id; the stage-id prompt is read only when the size is
   task or story, so with epic a stage-id answer is an extra answer (AC-70). gate:spec-merge has none. `default`
   is what `--answer ""` (Enter) gives, or null when Enter is not an answer. An answer with `follows: null` is the
   key alone. With `"text"` or `"number"`, what follows comes after the key on the same line (`r split T2`), or,
   for `"text"`, as the next answer (`--answer r --answer "split T2"`). The question prompts of gate:answers take
-  free text, so their `answers` list only `c`.
+  free text, so their `answers` list only `c`. The minor prompt's `follows: "text"` is
+  same line only: a bare `m3` is an empty answer and is refused (grill1).
 - `hint`: the command to continue, with the command name.
 - The run file's `card` is set when the run reaches a gate and back to null when the gate decides.
 
@@ -385,7 +395,7 @@ terminal text stays English.
 | `steps` | `[{ "step": <next>, "start": <ISO>, "end": <ISO or null> }]`, one entry per step as it ran (AC-81) |
 | `estimateSec` | the work time estimated at gate:plan-approve (task) or at start (quick), or null (AC-81) |
 | `limitReason` | `attempts` \| `blocked` \| `review-loop` \| `fuse` \| `decision` \| `test-conflict` \| `tests-changed` \| null |
-| `proposal` | clarify output (questions, size, stage, split), or null |
+| `proposal` | clarify output (questions, `minor`, `bigger`, size, stage, split), or null |
 | `stage`, `size` | the confirmed values, or null |
 | `stagePrefill` | the `--stage` id that gate:answers proposes, or null |
 | `cell` | the routing cell of Q1 that `run quick --cell` named (`L·low`), or null; a run file without it reads as null (effort1 AC-28, AC-31) |
@@ -394,7 +404,7 @@ terminal text stays English.
 | `tasks` | `{ id, taskBase, attempts, blockingCount, lastFeedback, checks: {cmd, exit, skipped}[], notes: string[], commit: sha \| "empty" \| null }[]` |
 | `createdBranches` | `string[]`, the branches this run created |
 | `gates` | `{ gate, at, decision, comment }[]`; a plan-approve reject adds `planSha256`, a decision retry `asked` |
-| `answers` | `{ question, answer }[]` |
+| `answers` | `{ question, answer, group?: "minor", changed?: true }[]`; a minor answer has `group: "minor"` (grill1); a run file without the two fields reads as main answers only |
 | `humanDecisions` | `string[]`, shown at the next gate |
 | `costUsd` | number, the sum of the known `total_cost_usd`; always recorded, whatever the fuse |
 | `costUnknownCalls` | number of calls whose cost is unknown: killed (timeout, interrupt) or a result without `total_cost_usd`. A run file without it reads as 0 (AC-62) |
@@ -431,7 +441,8 @@ The binary is `$AGENT_STACK_CLAUDE` when it is set (the fake in tests), otherwis
 
 **Role prompts** (AC-4) start with what the driver has already done, and what the role must not do.
 
-**One source of rules** (AC-67). A role's rules come from the project's skill or agent: spec from `/spec`, plan
+**One source of rules** (AC-67). A role's rules come from the project's skill or agent: clarify from the grill
+skill (`.claude/skills/grill/SKILL.md`, grill1), spec from `/spec`, plan
 from `/plan`, implement from the `implementer` agent, review from the `code-reviewer` agent. The driver's prompt adds only the step's data, its bounds
 (what is done, what the role must not do) and the output it wants. It keeps no copy of a skill's or an agent's
 rules, so an improved agent reaches the driver too.
@@ -442,16 +453,19 @@ rules, so an improved agent reaches the driver too.
   The full prompt is in scout1 Contract, "The scout prompt".
 - The **clarify**, **spec** and **plan** prompts also hold the map section when the scout map has an entry
   (scout1 AC-5).
-- **clarify**:
-  - ask at most 5 questions, each with a recommended answer;
-  - size the work;
-  - propose a stage id; for an epic, a split;
+- **clarify** (grill1):
+  - the body of `.claude/skills/grill/SKILL.md` (frontmatter removed), labelled as the rules, with "follow
+    'Under the driver'". The grill rules say: main questions (at most 5), minor questions (at most 10, each
+    with a recommendation), size the work, propose a stage id, for an epic a split;
+  - the description, the map section when there is one, and the ban on editing;
   - the stage-id rule, "letters then digits, like A1", and the ids already in use (spec folders on the base
     ref — on HEAD in spec flow `branch` — and `spec/*` branches), which the driver lists (AC-48).
 - **spec**:
   - the full text of the `/spec` skill, with `$ARGUMENTS` = `<stage> <title>` and `${CLAUDE_SKILL_DIR}`
     filled in;
-  - the description, and the answers marked "these are the grill";
+  - the description, and the answers marked "these are the grill": the main answers, then the minor answers
+    (the "Minor answers" block) with a line that asks the spec to list every minor decision under
+    `### Minor decisions` in its `## Decisions`, marking `(overridden)` the ones it took otherwise;
   - "write a full spec; the branch exists; do not commit, branch or push";
   - "skip the step **Hand over** of the skill: the driver commits the spec and stops for the human's approval;
     do not ask about committing, merging or handing over". The step is named by its title, never by its number: a
@@ -489,7 +503,9 @@ rules, so an improved agent reaches the driver too.
 - **scout** (scout1): `{ entries: {path, why, lines?}[] }`. The driver checks the entries and writes
   `scout.md` itself (scout1 AC-12).
 - **clarify**:
-  - `questions`: `{text, recommended}[]`, at most 5;
+  - `questions`: `{text, recommended}[]`, the main questions, 0 to 5;
+  - `minor`: `{text, recommended}[]`, at most 10, optional (a missing one reads as `[]`);
+  - `bigger`: one line, optional: the work is probably bigger than stated, and why;
   - `size`: `task` \| `story` \| `epic`;
   - `stage`: `{id, title}`;
   - `split`: `{id, goal}[]` when the size is epic.
@@ -554,9 +570,9 @@ Before committing, the driver normalises the header so that `@commitlint/config-
   "How Claude Code is invoked" lists.
 - **AC-3:** THE SYSTEM SHALL write the run file atomically (temp file, then rename) after every step and gate
   decision. It SHALL keep every call's argv (without the prompt), exit code and raw result under `calls/`.
-- **AC-4:** THE SYSTEM SHALL build each role's prompt as "Role prompts" specifies. For spec and plan, it
-  SHALL read the deployed skill file (`.claude/skills/<name>/SKILL.md`) and embed it, rather than ask the
-  model to invoke the skill.
+- **AC-4:** THE SYSTEM SHALL build each role's prompt as "Role prompts" specifies. For clarify, spec and plan,
+  it SHALL read the deployed skill file (`.claude/skills/<name>/SKILL.md`; for clarify, the grill skill) and
+  embed it, rather than ask the model to invoke the skill.
 
 ### Task mode
 
@@ -899,7 +915,9 @@ Before committing, the driver normalises the header so that `@commitlint/config-
 ### Gate cards and the operator chat
 
 - **AC-68:** WHEN the run reaches a gate, THE SYSTEM SHALL build its gate card, write it to the run file, and
-  print it:
+  print it (gate:answers facts, grill1: one fact per main question `Q<i>`, one per minor question `m<n>`, the
+  `bigger than stated` fact when there is one, then the size and the stage id; the minor facts and the bigger
+  fact are never cut):
   ```text
   ━━ <title> ━━
     <fact>
@@ -1180,6 +1198,12 @@ Manual check, once, with the real `claude` on a scratch repo:
 
 ## Changes
 
+- 2026-11-28 — "Role prompts" (clarify, spec), "One source of rules", AC-4, "Role outputs" (clarify), "Gate
+  input" (answers), "Gate card" (`prompts`), the `--answer` example, run file rows `answers` and `proposal`,
+  AC-68, Term "Harness floor": grill1. Why: the clarify rules now come from the grill skill, which asks main
+  questions (at most 5) and minor questions (at most 10, each with a recommendation). gate:answers gets the
+  `minor>` prompt, minor answers go into `answers`, and the spec prompt asks for `### Minor decisions`. The
+  floor stays 0.4.1 until the release raises it to 0.6.0.
 - 2026-11-27 — AC-18 (deleted), AC-67 (first sub-bullet), AC-71, Contract (`codeBy`), Decisions ("The driver from
   a chat"): drive1. Why: evidence-gate is gone, so AC-18 has nothing to hold. The implementer has one mode
   section, "Under the driver"; the chat mode is gone. `codeBy` now follows this Contract: a missing key means
