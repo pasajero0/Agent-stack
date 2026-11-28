@@ -26,8 +26,8 @@ the code it touches or names. Do not edit files.
    state). "Handles gracefully", "works correctly", "fast" are findings.
 4. **Unhappy paths.** Every happy-path criterion has at least one unhappy partner. Look for missing:
    invalid input, duplicates, timeouts, partial failure, concurrency, limits, permissions, empty/huge data,
-   and hostile input wherever outside text comes in: injection (SQL, shell), path traversal (`../`), secrets
-   in logs and error messages.
+   and hostile input wherever outside text comes in: the list in the grill skill's step "Hunt for the unhappy
+   paths" (`.claude/skills/grill/SKILL.md`).
 5. **Edge cases closed.** Each edge case is a criterion or explicitly out of scope — none left implicit.
 5a. **Constraints are checkable.** Each line of `## Constraints` names how it is checked (a command,
    `health`, `arch-guard`, review). A constraint with no way to check it is a major finding; a missing
