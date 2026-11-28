@@ -48,7 +48,23 @@ export function loadAgent(projectDir: string, name: string, need?: { re: RegExp;
   return body;
 }
 
-/** The scout prompt (scout1 Contract, AC-3): the rules live here, as clarify's do; there is no scout skill. */
+/**
+ * The body of `.claude/skills/<name>/SKILL.md` without its frontmatter, `${CLAUDE_SKILL_DIR}` and `$ARGUMENTS`
+ * filled (grill1 Contract). `need` is a part the driver relies on; an old copy without it must stop the run.
+ */
+export function loadSkillRules(projectDir: string, name: string, args: string, need: { re: RegExp; what: string }): string {
+  const skillDir = join(projectDir, ".claude", "skills", name);
+  const file = join(skillDir, "SKILL.md");
+  if (!existsSync(file)) throw new RunError(`skill not found: ${file} (run ${commandName()} update)`, 1);
+  const text = readFileSync(file, "utf8");
+  const m = FRONTMATTER.exec(text);
+  const body = (m ? text.slice(m[0].length) : text.replace(/^﻿/, "")).trim();
+  const missing = body === "" ? "rules" : !need.re.test(body) ? need.what : null;
+  if (missing !== null) throw new RunError(`skill ${file} is out of date: no ${missing} (run ${commandName()} update --force, or add it)`, 1);
+  return body.split("${CLAUDE_SKILL_DIR}").join(skillDir).split("$ARGUMENTS").join(args);
+}
+
+/** The scout prompt (scout1 Contract, AC-3): the only role whose rules live in the prompt; there is no scout skill. */
 export function scoutPrompt(p: { description: string }): string {
   return [
     "# Role: scout",
@@ -74,19 +90,24 @@ function mapSection(map: readonly string[] | undefined): string[] {
   ];
 }
 
-export function clarifyPrompt(p: { description: string; used: string[]; map?: readonly string[] }): string {
+export function clarifyPrompt(projectDir: string, p: { description: string; used: string[]; map?: readonly string[] }): string {
+  const rules = loadSkillRules(projectDir, "grill", "the task described below", {
+    re: /^## Under the driver[ \t]*$/m,
+    what: '"## Under the driver" section',
+  });
   return [
     "# Role: clarify",
     "",
     "The driver has created the run. You only read the code and ask; you must not edit files, write a spec or a plan, run commands, commit or branch.",
     "",
+    "Rules (.claude/skills/grill/SKILL.md); follow 'Under the driver':",
+    "",
+    rules,
+    "",
     "Task description:",
     p.description,
     ...mapSection(p.map),
     "",
-    "- Ask at most 5 questions, each with a recommended answer.",
-    "- Size the work: task, story or epic.",
-    "- Propose a stage id and title; for an epic, a split into stages (id and goal each).",
     "- A stage id is letters then digits, like A1, and is not one already in use.",
     `- Ids already in use: ${p.used.length > 0 ? p.used.join(", ") : "none"}.`,
   ].join("\n");

@@ -28,9 +28,9 @@ const README = "- `README.md` — the project readme";
 
 function skills(): string {
   const dir = mkdtempSync(join(tmpdir(), "scout-prompts-"));
-  for (const s of ["spec", "plan"]) {
+  for (const s of ["spec", "plan", "grill"]) {
     mkdirSync(join(dir, ".claude", "skills", s), { recursive: true });
-    writeFileSync(join(dir, ".claude", "skills", s, "SKILL.md"), `SKILL-${s}`);
+    writeFileSync(join(dir, ".claude", "skills", s, "SKILL.md"), s === "grill" ? "SKILL-grill\n\n## Under the driver\n" : `SKILL-${s}`);
   }
   return dir;
 }
@@ -48,8 +48,8 @@ const mapFile = (entries: string[]): string => `# Scout map\n\nRun r · haiku ·
 
 describe("scout1 AC-5: the prompt builders put the map section at the Contract's place", () => {
   it("scout1 AC-5: clarify puts it after the description", () => {
-    const t = clarifyPrompt({ description: "DESC", used: [], map: [E1, E2] });
-    expect(t).toContain(`DESC${section(E1, E2)}- Ask at most 5`);
+    const t = clarifyPrompt(skills(), { description: "DESC", used: [], map: [E1, E2] });
+    expect(t).toContain(`DESC${section(E1, E2)}- A stage id is letters`);
   });
 
   it("scout1 AC-5: spec puts it after the answers", () => {
@@ -78,7 +78,7 @@ describe("scout1 AC-5: the engine puts the map section in every clarify, spec an
     const [c] = promptsOf(r, "clarify");
     const [s] = promptsOf(r, "spec");
     const [p] = promptsOf(r, "plan");
-    expect(c).toContain(`Task description:\n${TASK_DESC}${section(README)}- Ask at most 5`);
+    expect(c).toContain(`Task description:\n${TASK_DESC}${section(README)}- A stage id is letters`);
     expect(s).toContain(`A: hello.txt${section(README)}The /spec skill follows.`);
     expect(p).toContain(`${section(README)}The /plan skill follows.`);
     expect(p).not.toContain("Their comment:");
@@ -93,7 +93,7 @@ describe("scout1 AC-5: the engine puts the map section in every clarify, spec an
     expect(await resumeRun({ ...r.opts() }), text(r)).toBe(3);
     const [first, again] = promptsOf(r, "clarify");
     expect(first).toContain(section(README));
-    expect(again).toContain(`${TASK_DESC}${section(E1, E2)}- Ask at most 5`);
+    expect(again).toContain(`${TASK_DESC}${section(E1, E2)}- A stage id is letters`);
     expect(again).not.toContain(README);
   });
 
@@ -135,7 +135,7 @@ describe("scout1 AC-5: the engine puts the map section in every clarify, spec an
 describe("scout1 AC-17: no map section", () => {
   it("scout1 AC-17: no map or an empty one gives the prompt exactly as before", () => {
     const dir = skills();
-    expect(clarifyPrompt({ description: "D", used: [], map: [] })).toBe(clarifyPrompt({ description: "D", used: [] }));
+    expect(clarifyPrompt(dir, { description: "D", used: [], map: [] })).toBe(clarifyPrompt(dir, { description: "D", used: [] }));
     expect(specPrompt(dir, { stage: "A1", title: "T", description: "D", answers, map: [] })).toBe(
       specPrompt(dir, { stage: "A1", title: "T", description: "D", answers })
     );
@@ -171,7 +171,7 @@ describe("scout1 AC-17: no map section", () => {
       expect(ps[0], role).not.toContain("Starting map");
     }
     const [c] = promptsOf(n, "clarify");
-    expect(c).toContain(`Task description:\n${TASK_DESC}\n\n- Ask at most 5`);
+    expect(c).toContain(`Task description:\n${TASK_DESC}\n\n- A stage id is letters`);
     const [s] = promptsOf(n, "spec");
     expect(s).toContain("A: hello.txt\n\nThe /spec skill follows.");
   });
@@ -208,7 +208,7 @@ describe("scout1 AC-17: no map section", () => {
     writeFileSync(f, `# Scout map\n\nheader\n\nstray line\n${entries.join("\n")}\n`);
     const lines = readMapLines(f);
     expect(lines).toEqual(entries.slice(0, 30));
-    const t = clarifyPrompt({ description: "D", used: [], map: lines });
+    const t = clarifyPrompt(skills(), { description: "D", used: [], map: lines });
     expect(t).not.toContain("stray line");
     expect(t).not.toContain("src/f30.ts");
     expect(t).toContain("src/f29.ts");

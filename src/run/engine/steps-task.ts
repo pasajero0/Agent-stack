@@ -73,7 +73,7 @@ function freeStageId(ctx: Ctx, used: string[]): string {
 }
 
 const clarify: StepHandler = async (ctx) => {
-  const base = clarifyPrompt({ description: ctx.run.description, used: usedStageIds(ctx), map: readMapLines(scoutMapPath(ctx)) });
+  const base = clarifyPrompt(ctx.projectDir, { description: ctx.run.description, used: usedStageIds(ctx), map: readMapLines(scoutMapPath(ctx)) });
   const r = await judgeCall(ctx, "clarify", (fb) => withFeedback(base, [fb]), parseClarify);
   if (r.kind === "fuse") return toLimit(ctx, "fuse", "clarify");
   ctx.run.proposal = r.value;
