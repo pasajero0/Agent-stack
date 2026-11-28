@@ -27,6 +27,21 @@ export const roleSchemas: Record<Role, RoleSchema> = {
           properties: { text: { type: "string" }, recommended: { type: "string" } },
         },
       },
+      minor: {
+        type: "array",
+        maxItems: 10,
+        description: "Minor questions, each with a recommended answer that holds unless the human changes it. At most 10.",
+        items: {
+          type: "object",
+          required: ["text", "recommended"],
+          properties: { text: { type: "string", minLength: 1 }, recommended: { type: "string", minLength: 1 } },
+        },
+      },
+      bigger: {
+        type: "string",
+        description:
+          "Only when you found more than 10 minor questions: one line that says the work is probably bigger than stated, and why.",
+      },
       size: { enum: ["task", "story", "epic"] },
       stage: {
         type: "object",
