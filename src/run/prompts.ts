@@ -118,7 +118,21 @@ export function specPrompt(
   p: { stage: string; title: string; description: string; answers: AnswerRecord[]; map?: readonly string[] }
 ): string {
   const skill = loadSkill(projectDir, "spec", `${p.stage} ${p.title}`);
-  const answers = p.answers.map((a) => `Q: ${a.question}\nA: ${a.answer}`).join("\n\n");
+  const answers = p.answers
+    .filter((a) => a.group !== "minor")
+    .map((a) => `Q: ${a.question}\nA: ${a.answer}`)
+    .join("\n\n");
+  const minors = p.answers.filter((a) => a.group === "minor");
+  const minorBlock =
+    minors.length === 0
+      ? []
+      : [
+          "",
+          "Minor answers (these are the grill too; each is the recommendation unless the human changed it):",
+          ...minors.map((a, i) => `- m${i + 1}: ${a.question} — ${a.answer} (${a.changed === true ? "changed by the human" : "recommended"})`),
+          "",
+          "Look at each minor answer again after the main answers: a main answer can change it. In the spec, list every minor decision you took under the heading `### Minor decisions` inside `## Decisions`, one line each, in the order m1, m2, …; write `(overridden)` after each one you decided otherwise than its answer above, with the reason.",
+        ];
   return [
     "# Role: spec",
     "",
@@ -134,8 +148,9 @@ export function specPrompt(
     "Description:",
     p.description,
     "",
-    "Answers (these are the grill):",
+    "Main answers (these are the grill; the human answered each):",
     answers || "(none)",
+    ...minorBlock,
     ...mapSection(p.map),
     "",
     "The /spec skill follows.",
