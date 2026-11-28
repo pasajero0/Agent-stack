@@ -101,6 +101,11 @@ it here first.
   the spec comes on its own branch and merging it into the base branch is the approval. **branch** (for one
   person): spec, plan and code stay in the current branch, and the human's answer at gate:spec-approve is the
   approval; the spec may change there later and is approved again. The allowed names are one list in code.
+- **Main question** — a question before a spec whose answer changes the work the most. The human answers each one.
+  At most 5 per round, in the grill skill and at gate:answers.
+- **Minor question** — a question before a spec with a recommended answer in one line. The recommendation holds
+  unless the human changes it; the spec states the decision it took. At most 10 per round; more means the work is
+  probably bigger than stated.
 - **Gate card** — what a gate shows, built once (rebuilt only when it goes stale) and kept in the run file: a title, the facts, what the human
   must decide, and the answers it takes. The terminal prints it short for a person; `--status --json` gives the
   same card to a program. One source, so the two never say different things.
