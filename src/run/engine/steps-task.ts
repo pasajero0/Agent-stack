@@ -201,6 +201,35 @@ const answersGate: StepHandler = async (ctx) => {
     if (s === "c") return cancel();
     answers.push({ question: q.text, answer: s === "" ? q.recommended : s });
   }
+  if (p.minor.length > 0) {
+    // grill1 Contract: m<n> lines until Enter; a later line replaces an earlier one; equal text still counts as changed.
+    const typed = new Map<number, string>();
+    ctx.out("Minor answers: Enter keeps every recommendation; m<n> and your answer on one line changes one.");
+    for (;;) {
+      const a = await ask(ctx, "minor> ");
+      if (a === null) return NO_INPUT;
+      const s = a.trim();
+      if (s === "") break;
+      if (s === "c") return cancel();
+      const m = /^m([1-9][0-9]*)[ \t]+(.+)$/.exec(s);
+      if (m?.[1] !== undefined && m[2] !== undefined) {
+        const n = Number(m[1]);
+        if (n <= p.minor.length) {
+          typed.set(n, m[2]);
+          continue;
+        }
+        invalid(ctx, `There is no minor question m${m[1]}; type m1 to m${p.minor.length}, or Enter to keep the rest.`);
+        continue;
+      }
+      const bare = /^m([1-9][0-9]*)$/.exec(s);
+      if (bare) invalid(ctx, `m${bare[1]} needs an answer after the number.`);
+      else invalid(ctx, "Type m<n> and your answer, Enter to keep the rest, or c to cancel.");
+    }
+    p.minor.forEach((q, i) => {
+      const t = typed.get(i + 1);
+      answers.push(t === undefined ? { question: q.text, answer: q.recommended, group: "minor" } : { question: q.text, answer: t, group: "minor", changed: true });
+    });
+  }
   let size: Size = p.size;
   for (;;) {
     ctx.out(`Size [${size}]: Enter keeps it, or type task, story or epic`);
