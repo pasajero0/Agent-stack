@@ -90,6 +90,18 @@ it here first.
   a live run on its own branch: its `codeBy` check in any mode, its spec and plan checks in quick mode.
 - **Driver call** — a Claude process the driver started, with `AGENT_STACK_RUN=<run id>` in its environment;
   its hooks inherit that variable.
+- **Run mark** — the variable `AGENT_STACK_OWNER` that the driver puts into the environment of every Claude call
+  and every check; what they start inherits it. Its value is one or more tokens `<run id>:<driver pid>`. Not
+  `AGENT_STACK_RUN`: that one marks a driver call for the hooks, and the project's own tests must not get it.
+- **Leftover process** — a process that holds a mark token of this run and is still alive after the call or
+  check that started it has ended (or after the driver that started it died), also when it left the process group
+  and its parent is PID 1.
+- **Cleanup** — what the driver does after the group kill when a call or a check ends, when the driver ends, and
+  when `--resume` starts: it reads the process list and kills every leftover process. It never kills by name or
+  folder. When the process list cannot be read (a closed sandbox), cleanup is off, and the driver says so at the
+  start of the run.
+- **Stop mark** — the file `.claude/tmp/runs/<run id>/STOP`, written by `run --stop`. A live driver that sees it
+  stops the run as interrupted; `--resume` removes it and goes on.
 - **Mode** — the path a run takes: **quick** (a small fix: implement → checks → review → accept), **task**
   (scout → clarify → spec → plan → implement → checks → review → accept), **bug** (a failing test first),
   **refactor** (green before and after, tests untouched). There is no separate "big task" mode.
