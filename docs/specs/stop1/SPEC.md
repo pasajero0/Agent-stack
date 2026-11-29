@@ -108,9 +108,14 @@ Added by this spec (for the human to confirm):
 - **The real-process tests fail where the list is closed; they are not skipped.** When `realProcesses.markCheck()`
   gives a reason, each of them fails with `the process list is closed here (<reason>): run this test outside the
   sandbox`. A skip is blocked by cheat-guard (`it.skipIf` matches its pattern), and a test that passes without
-  proving the criterion would hide the defect this stage closes. Cost: where the list is closed (the driver inside
-  the OS sandbox, and perhaps the implement role's Bash sandbox), `pnpm test` in this repo is red. The driver's
-  checks must then run from a terminal (NEEDS HUMAN DECISION).
+  proving the criterion would hide the defect this stage closes.
+
+Leonid decided this after the spec review (2026-11-29):
+- **The real-process tests have their own command, `pnpm test:procs`.** It runs a third vitest project, `procs`.
+  `pnpm test` (`test:fast` and `test:slow`) does not run it, so a closed process list does not make `pnpm test`
+  red. In `pnpm test:procs` the real-process tests still fail, not skip, when the list is closed. The CI workflow
+  runs `pnpm test:procs`. The verify of each task that owns AC-2, AC-3, AC-4, AC-5 or AC-14 runs it. The vitest
+  config changes for this one thing only.
 - **`--stats --json` rises to version 3**, because its shape grows (stats1 rule: "a later change to this shape
   raises version"). AC-33 edits the merged specs stats1 and v04.
 
@@ -148,6 +153,7 @@ driver call, operator chat, OS sandbox, run stats, run mark, leftover process, c
 - **Stop signal** (local): the second `AbortController` of `drive`; the stop watch aborts it when it sees the stop
   mark, and `ctx.signal` follows it.
 - **Real-process test** (local): a test that uses `realProcesses` and real child processes (AC-2 to AC-5, AC-14).
+  It lives in the vitest project `procs` and runs only with `pnpm test:procs`, not with `pnpm test`.
 - **Live check** (local): the manual check in How to verify with a real claude call, which shows whether the run
   mark reaches what a role's Bash command starts.
 
@@ -411,11 +417,19 @@ null }[] (at most 20, the first 20 by pid) }`. A bad value refuses the run file 
 - **Must not:** give `AGENT_STACK_RUN` to more children than today. Check: the existing AC-89 tests stay green; AC-1.
 - **Must not:** write a command line's arguments or a process's environment to the output or the run file; only
   the `name` of the Contract. Check: AC-6 test.
-- **Must not:** change the version in `package.json`, the vitest config, or how tests are written; and nothing for
-  other models. The helper changes are the fake process io in `repo().opts()` and its pass-through in the `cli`
-  helper of `tests/run/e2e.test.ts`; the new test files are `tests/run/engine-leftovers.test.ts` (the
-  real-process tests; the `engine-*` name puts it in the slow group of the existing config), the unit tests of
-  the scan and the stop mark, and a new test driver `tests/run/driver-stop.mjs` (AC-4). Check: review of the diff.
+- **Must not:** change the version in `package.json`, the vitest config (except the project `procs` below), or how
+  tests are written; and nothing for other models. The helper changes are the fake process io in `repo().opts()` and its pass-through in the `cli`
+  helper of `tests/run/e2e.test.ts`; the new test files are `tests/run/engine-leftovers.test.ts` (every
+  real-process test, AC-2 to AC-5 and AC-14), the unit tests of the scan and the stop mark, and a new test driver
+  `tests/run/driver-stop.mjs` (AC-4). Check: review of the diff.
+- **The one change to the vitest config:** a third project `procs` (`pool: "forks"`) whose `include` is
+  `tests/run/engine-leftovers.test.ts`; the `fast` and `slow` projects exclude that file (today `slow` takes it by
+  the `engine-*` glob). `package.json` gains the script `"test:procs": "vitest run --project procs"`; the script
+  `test` stays `pnpm test:fast && pnpm test:slow`. `.github/workflows/ci.yml` gains the step `pnpm test:procs`
+  after `pnpm test:slow`. Nothing else in the vitest config changes. Check: review of the diff; `pnpm test` runs no
+  test of `engine-leftovers.test.ts`, and `pnpm test:procs` runs all of them.
+- **Task verify:** the plan gives `pnpm test:procs` to the verify of every task that owns AC-2, AC-3, AC-4, AC-5 or
+  AC-14. Check: review of `tasks.json`.
 - **Must keep:** the group kill as the first step, unchanged (`trackGroup`, `killLiveGroups`). Check: the existing
   `tests/run/process-group.test.ts` stays green unchanged.
 - **Must keep:** an old run file loads and goes on (no `cleanups`, `cleanupOff`, `interruptedBy`). Check: AC-21.
@@ -429,7 +443,8 @@ null }[] (at most 20, the first 20 by pid) }`. A bad value refuses the run file 
     holds, and each such test passes its own vitest timeout of at least 60 s (as `tests/run/e2e.test.ts` does);
   - the real-process tests (AC-2 to AC-5, AC-14) use `realProcesses`; every other new test uses a fake process io;
   - when `realProcesses.markCheck()` gives a reason, each real-process test fails with
-    `the process list is closed here (<reason>): run this test outside the sandbox`; no skip;
+    `the process list is closed here (<reason>): run this test outside the sandbox`; no skip; this holds in
+    `pnpm test:procs`, the only command that runs them;
   - Check: review of the test diff.
 - **When goals conflict:** never kill a process the run did not start > find every leftover > speed of the scan.
 
@@ -599,7 +614,8 @@ null }[] (at most 20, the first 20 by pid) }`. A bad value refuses the run file 
 - Cleanup of processes from other runs, or from runs in other repos.
 - Keeping the machine awake during a run; a load limit that stops the run by itself (task "sleep and load").
 - A flag that refuses to start a run when cleanup is off.
-- Any change to the vitest config or to how tests are written; any change for other models.
+- Any change to the vitest config other than the project `procs`, or to how tests are written; any change for
+  other models.
 - A per-call mark: calls and checks run one at a time; when they run in parallel, the own token is not enough.
 - Git and other short commands the driver runs itself (`git commit`, its hooks): they get no run mark.
 - A process that reuses the pid of a found process in the few milliseconds between the scan and the kill.
@@ -613,8 +629,9 @@ null }[] (at most 20, the first 20 by pid) }`. A bad value refuses the run file 
 ```bash
 pnpm typecheck
 pnpm build
-pnpm vitest run -t "stop1 AC-"     # every criterion; the real-process tests need a readable process list
-pnpm test                          # v04, stats1 and the rest stay green
+pnpm vitest run -t "stop1 AC-"     # every criterion, all three projects; the real-process tests need a readable process list
+pnpm test                          # v04, stats1 and the rest stay green; runs no real-process test
+pnpm test:procs                    # the real-process tests (AC-2 to AC-5, AC-14); red, not skipped, where the list is closed
 .claude/bin/trace --terms stop1
 .claude/bin/trace stop1
 .claude/bin/trace v04
