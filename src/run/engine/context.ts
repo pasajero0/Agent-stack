@@ -8,6 +8,7 @@ import type { Progress } from "./progress.js";
 import type { Next, RunConfig, RunFile, RunTask } from "../types.js";
 import type { StepEvent, StepKind } from "./transitions.js";
 import { commandName } from "./command.js";
+import { ownerValue } from "../leftovers.js";
 
 export interface Ctx {
   projectDir: string;
@@ -129,9 +130,13 @@ export const cancelHint = (id: string): string => `${commandName()} run --cancel
 /**
  * A check the driver runs. Only the harness scripts (`.claude/bin/…`: verify, trace) get `AGENT_STACK_RUN`, so
  * they find the stage of a run in spec flow branch, whose branch name has none (AC-89); the project's own
- * commands (test, lint) do not, so nothing they start passes as a driver call.
+ * commands (test, lint) do not, so nothing they start passes as a driver call. Every check gets the run mark
+ * `AGENT_STACK_OWNER` (stop1 AC-1).
  */
 export function driverCheck(ctx: Ctx, cmd: string): Promise<CheckRun> {
-  const env: Record<string, string> = /^\s*\.claude\/bin\//.test(cmd) ? { AGENT_STACK_RUN: ctx.run.id } : {};
+  const env: Record<string, string> = {
+    ...(/^\s*\.claude\/bin\//.test(cmd) ? { AGENT_STACK_RUN: ctx.run.id } : {}),
+    AGENT_STACK_OWNER: ownerValue(process.env["AGENT_STACK_OWNER"], ctx.run.id, process.pid),
+  };
   return runCheck(cmd, ctx.projectDir, ctx.cfg.checkTimeoutMin * 60_000, ctx.signal, env);
 }

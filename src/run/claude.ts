@@ -44,6 +44,8 @@ export interface CallIo {
   prompt: string;
   /** Exported to the child as `AGENT_STACK_RUN`. */
   runId: string;
+  /** Exported to the child as `AGENT_STACK_OWNER`: the run mark (`ownerValue`, stop1 AC-1). */
+  owner: string;
   /** The run's `calls/` folder. */
   callsDir: string;
   /** Number of this call in the run; names `calls/<n>-<role>.json`. */
@@ -269,7 +271,7 @@ export function classify(result: Record<string, unknown>, validate?: (v: unknown
 }
 
 /**
- * Runs one Claude call: prompt on stdin, `AGENT_STACK_RUN` set; records `calls/<n>-<role>.json`.
+ * Runs one Claude call: prompt on stdin, `AGENT_STACK_RUN` and `AGENT_STACK_OWNER` set; records `calls/<n>-<role>.json`.
  * The child runs detached in its own process group. After `timeoutMs`, or when `io.signal` aborts, the
  * whole group is killed, so tools the call started (test runners, servers) die with it. When the call ends in
  * any way, what is left of the group is killed too (defect 49); a process that left the group (its own
@@ -287,7 +289,7 @@ export async function callClaude(spec: CallSpec, io: CallIo): Promise<CallOutcom
   const sub = execa(bin, args, {
     cwd: io.cwd,
     input: io.prompt,
-    env: { ...io.env, ...tokenEnv, ...PROJECT_ONLY_ENV, AGENT_STACK_RUN: io.runId },
+    env: { ...io.env, ...tokenEnv, ...PROJECT_ONLY_ENV, AGENT_STACK_RUN: io.runId, AGENT_STACK_OWNER: io.owner },
     detached: true,
     reject: false,
     stripFinalNewline: false,

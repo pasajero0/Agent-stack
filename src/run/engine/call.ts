@@ -6,6 +6,7 @@
 import { join } from "node:path";
 import { callClaude, type CallCommands, type CallOutcome, type CallSpec, type Model } from "../claude.js";
 import { RunError } from "../errors.js";
+import { ownerValue } from "../leftovers.js";
 import { roleSchemas, validateOutput } from "../schemas.js";
 import { runDir, writeRun } from "../store.js";
 import type { Fuse, Role, RunFile } from "../types.js";
@@ -88,6 +89,7 @@ async function callOnce(ctx: Ctx, target: CallTarget, model: Model, prompt: stri
     cwd: ctx.projectDir,
     prompt,
     runId: run.id,
+    owner: ownerValue(process.env["AGENT_STACK_OWNER"], run.id, process.pid),
     callsDir: join(runDir(ctx.projectDir, run.id), "calls"),
     callNo: run.calls,
     timeoutMs: callLimits(ctx.cfg, role).timeoutMs,
