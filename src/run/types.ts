@@ -1,5 +1,6 @@
 /** Shared types of the pipeline driver (`agent-stack run`). Spec: docs/specs/v04/SPEC.md. */
 import type { SpecFlow } from "./spec-flow.js";
+import type { CleanupRecord } from "./leftovers.js";
 import type { Routing } from "./routing.js";
 
 export type Mode = "task" | "quick";
@@ -165,6 +166,12 @@ export interface RunFile {
    * without the key (0.4.7) reads as null and stays without it.
    */
   cell?: string | null;
+  /** The cleanups that killed leftover processes (stop1). Optional: an older run file has none. */
+  cleanups?: CleanupRecord[];
+  /** Why cleanup is off for this run (stop1); absent when it is on. */
+  cleanupOff?: string;
+  /** Set when the user stopped the run (stop1). */
+  interruptedBy?: "stop";
 }
 
 /** gates.json values the driver needs, with the `run` key's defaults filled in. */
