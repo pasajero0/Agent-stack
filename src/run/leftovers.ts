@@ -6,6 +6,9 @@
 import { execFileSync, spawn } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 
+import { clock } from "./engine/timing.js";
+import type { Next } from "./types.js";
+
 export interface ProcEntry {
   pid: number;
   ppid: number;
@@ -254,4 +257,124 @@ const MAX_TOKENS = 8;
 export function ownerValue(inherited: string | undefined, runId: string, pid: number): string {
   const kept = (inherited ?? "").split(",").filter((part) => MARK_TOKEN.test(part));
   return [...kept.slice(-(MAX_TOKENS - 1)), `${runId}:${pid}`].join(",");
+}
+
+/** Which tokens a scan looks for: one exact token, or a test on each token (at `--resume`). */
+export type TokenMatch = string | ((token: string) => boolean);
+
+/** Which end ran a cleanup. */
+export type CleanupWhen = "call" | "check" | "end" | "resume";
+
+/** One entry of `run.cleanups`. */
+export interface CleanupRecord {
+  at: string;
+  step: Next;
+  when: CleanupWhen;
+  count: number;
+  failed: number;
+  killed: { name: string; ageSec: number | null }[];
+}
+
+/** What one cleanup did: the counted entries (in pid order), how many of them could not be killed, a read error. */
+export interface CleanupResult {
+  when: CleanupWhen;
+  counted: ProcEntry[];
+  failed: number;
+  error: string | null;
+}
+
+/** The most scans in one cleanup (AC-24). */
+const MAX_SCANS = 3;
+/** The most `killed` entries in one record, and names in one line (AC-25). */
+const MAX_KILLED = 20;
+const MAX_NAMES = 5;
+
+function holds(owner: string | null, match: TokenMatch): boolean {
+  if (owner === null) return false;
+  const test = typeof match === "string" ? (t: string) => t === match : match;
+  return owner.split(",").some(test);
+}
+
+/** The driver and its ancestors, by the ppid chain from `process.pid` in this list. */
+function protectedPids(list: ProcEntry[]): Set<number> {
+  const parent = new Map(list.map((e) => [e.pid, e.ppid]));
+  const out = new Set<number>([1]);
+  let pid: number | undefined = process.pid;
+  while (pid !== undefined && pid > 0 && !out.has(pid)) {
+    out.add(pid);
+    pid = parent.get(pid);
+  }
+  return out;
+}
+
+/** One read of the list: the entries that hold the match, without zombies, pid 1, the driver and its ancestors. */
+export function scan(io: ProcessIo, match: TokenMatch): ProcEntry[] | { error: string } {
+  const list = io.read();
+  if ("error" in list) return list;
+  const skip = protectedPids(list);
+  return list.filter((e) => !e.zombie && !skip.has(e.pid) && holds(e.owner, match));
+}
+
+function killFailed(io: ProcessIo, pid: number): boolean {
+  try {
+    io.kill(pid);
+    return false;
+  } catch (err) {
+    return (err as { code?: unknown } | null)?.code !== "ESRCH";
+  }
+}
+
+/**
+ * Scans, sends SIGKILL to each new entry, and scans again, at most 3 scans; stops at the first scan with no new
+ * pid. An entry in `group` (the group step one just killed) gets SIGKILL but is not counted. A kill error other
+ * than ESRCH counts the pid as failed.
+ */
+export function cleanup(io: ProcessIo, match: TokenMatch, when: CleanupWhen, group?: number): CleanupResult {
+  const seen = new Set<number>();
+  const counted: ProcEntry[] = [];
+  let failed = 0;
+  let error: string | null = null;
+  for (let i = 0; i < MAX_SCANS; i++) {
+    const found = scan(io, match);
+    if ("error" in found) {
+      error = found.error;
+      break;
+    }
+    const fresh = found.filter((e) => !seen.has(e.pid));
+    if (fresh.length === 0) break;
+    for (const e of fresh) {
+      seen.add(e.pid);
+      const bad = killFailed(io, e.pid);
+      if (group !== undefined && e.pgid === group) continue;
+      counted.push(e);
+      if (bad) failed++;
+    }
+  }
+  counted.sort((a, b) => a.pid - b.pid);
+  return { when, counted, failed, error };
+}
+
+/** The cleanup record, or null when the cleanup counted nothing. */
+export function cleanupRecord(result: CleanupResult, step: Next, at: string = new Date().toISOString()): CleanupRecord | null {
+  if (result.counted.length === 0) return null;
+  return {
+    at,
+    step,
+    when: result.when,
+    count: result.counted.length,
+    failed: result.failed,
+    killed: result.counted.slice(0, MAX_KILLED).map((e) => ({ name: e.name, ageSec: e.ageSec })),
+  };
+}
+
+/** The Contract's line of one cleanup record. */
+export function cleanupLine(record: CleanupRecord): string {
+  const k = record.count - record.failed;
+  const names = record.killed
+    .slice(0, MAX_NAMES)
+    .map((e) => `${e.name} (${e.ageSec === null ? "?" : clock(e.ageSec)})`)
+    .join(", ");
+  const more = record.count > MAX_NAMES ? ` and ${record.count - MAX_NAMES} more` : "";
+  const fail = record.failed > 0 ? `; could not kill ${record.failed}` : "";
+  return `Cleanup after ${record.step} (${record.when}): killed ${k} leftover process${k === 1 ? "" : "es"} of this run: ${names}${more}${fail}`;
 }
