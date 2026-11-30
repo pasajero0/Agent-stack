@@ -13,10 +13,12 @@ function section(): string {
 }
 
 describe("drive1 AC-32: CHANGELOG 0.6.0 section", () => {
-  it("drive1 AC-32: the 0.6.0 section is the first '## ' section of the file", () => {
-    const first = changelog.split("\n").find((l) => l.startsWith("## "));
-    expect(first).toBeDefined();
-    expect(first?.startsWith("## 0.6.0 — ")).toBe(true);
+  it("drive1 AC-32: the 0.6.0 section comes before every older section", () => {
+    // Newer releases go above it (0.6.1 on), so the test checks the order against older sections, not "first".
+    const headings = changelog.split("\n").filter((l) => l.startsWith("## "));
+    const at = headings.findIndex((l) => l.startsWith("## 0.6.0 — "));
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(headings.slice(at + 1).every((l) => !/^## 0\.6\.[1-9]/.test(l))).toBe(true);
   });
 
   it("drive1 AC-32: the section names the break, the removed parts and the upgrade", () => {
