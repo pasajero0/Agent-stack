@@ -17,6 +17,7 @@ import { driverCheck, Interrupted, newTask, resumeHint, type Ctx, type StepHandl
 import { timedOutError } from "./task-core.js";
 import { parseNext, taskNext, type StepEvent } from "./transitions.js";
 import { specChanged, toSpecApprove } from "./spec-change.js";
+import { deferAnswer, isDeferAnswer, resumeDefer } from "./defer.js";
 
 const short = (sha: string): string => sha.slice(0, 7);
 
@@ -301,6 +302,9 @@ function keepAnswer(t: RunTask, answer: string): void {
 }
 
 export const limitGate: StepHandler = async (ctx) => {
+  // defer1 AC-13: a deferral recorded before a kill or a failure is finished without asking.
+  const deferred = resumeDefer(ctx);
+  if (deferred !== null) return deferred;
   showCard(ctx, limitCard(ctx));
   const { run } = ctx;
   for (;;) {
@@ -377,6 +381,12 @@ export const limitGate: StepHandler = async (ctx) => {
       run.returnTo = taskNext("checks", t.id);
       recordGate(ctx, "gate:limit", "fixed", null, { reason: run.limitReason });
       return { type: "resume" };
+    }
+    if (isDeferAnswer(s) && t && run.limitReason !== null && defersOffered(run.limitReason, { mode: run.mode, task })) {
+      // defer1 AC-1, AC-8: a refusal returns null at a terminal and asks again.
+      const ev = deferAnswer(ctx, t, s);
+      if (ev !== null) return ev;
+      continue;
     }
     invalid(ctx, invalidLimitText(run.limitReason, { mode: run.mode, task }));
   }

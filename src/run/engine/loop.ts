@@ -12,6 +12,7 @@ import { GateChanged } from "./card.js";
 import { closeStep, openStep } from "./timing.js";
 import { cancelHint, CommandRefused, Interrupted, resumeHint, type Ctx, type StepHandler } from "./context.js";
 import { acceptGate, cancelledText, finishedText, limitGate } from "./gates.js";
+import { DeferFailed } from "./defer.js";
 import { commonHandlers } from "./steps-common.js";
 import { toLimit } from "./task-core.js";
 import { parseNext, transition, type StepEvent, type StepKind } from "./transitions.js";
@@ -66,7 +67,8 @@ export async function runLoop(ctx: Ctx): Promise<ExitCode> {
       } catch (e) {
         // allow1 AC-10: a refused check command stops at gate:limit, back to this step; nothing of it runs again.
         if (!(e instanceof CommandRefused)) {
-          if (snap !== null && e instanceof RunError) {
+          // defer1 AC-14: a deferral recorded before a failed patch write or reset is kept, so --resume finishes it.
+          if (snap !== null && e instanceof RunError && !(e instanceof DeferFailed)) {
             // A changed gate keeps its new card, so --status shows what to read again (AC-68).
             const card = e instanceof GateChanged ? run.card : snap.card;
             restore(run, snap);
