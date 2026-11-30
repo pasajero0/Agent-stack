@@ -89,6 +89,8 @@ async function callOnce(ctx: Ctx, target: CallTarget, model: Model, prompt: stri
   // kill has run, then the watch stops and cleanup runs before the outcome or the error goes on.
   let watched: ChildWatch | null = null;
   let o: CallOutcome;
+  // Q1 AC-78: a line `still running` while the call is quiet; stopped however the call ends.
+  const stopBeat = ctx.progress.heartbeat(ctx.out);
   try {
     o = await callClaude(spec(ctx, target, model, effort), {
       cwd: ctx.projectDir,
@@ -110,6 +112,7 @@ async function callOnce(ctx: Ctx, target: CallTarget, model: Model, prompt: stri
       },
     });
   } finally {
+    stopBeat();
     await cleanUpChild(ctx, watched, "call");
   }
   // AC-62: an unknown cost is counted apart, never as $0.

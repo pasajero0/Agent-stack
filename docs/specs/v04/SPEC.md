@@ -1058,10 +1058,22 @@ Before committing, the driver normalises the header so that `@commitlint/config-
   - IF a stream line is not JSON, or no `result` event comes, THEN THE SYSTEM SHALL skip the line, and treat the
     call as AC-36 treats a call with no result JSON.
   - The head line of an implement call is effort1's (AC-7): `-> implement:T1 · implement · opus · high · call 3/40 ...`.
+  - Q1: WHEN a check command starts, THE SYSTEM SHALL print `check [<n>/<count>] · <command>`, the command cut to
+    80 characters as a tool target is; `<n>/<count>` only when the step runs more than one command (an empty
+    command is not counted). The final check before gate:accept starts `final check`; a rerun of a red check
+    (defect 56) adds `rerun` after the name. WHEN it ends, THE SYSTEM SHALL print `   <name>: <result> in <n>s`,
+    the result `ok`, `red (exit <code>)`, `timed out` or `aborted`. An empty (skipped) command prints neither line.
+  - Q1: WHILE one check command or one claude call has written no progress line for 30 seconds, THE SYSTEM SHALL
+    print `   still running · <n>s` (n = time since that command or call started), and again every 30 seconds of
+    quiet. The timer is unref and stops when the command or call ends, in every way it can end.
+  - Q1: These lines go through `Progress.line` (AC-79) and are printed where tool lines are printed. They are
+    added lines; no existing line changes.
 - **AC-79:** WHEN a step starts, a tool starts (AC-78) or a step ends, THE SYSTEM SHALL write
   `<run folder>/now.json`: `{ "step": <next>, "since": <ISO time the step started>, "last": <the last line
   printed> }`, by temp file and rename, and append the line with its time to `<run folder>/progress.log`.
   The head line of an implement call is effort1's (AC-7), so `last` and `progress.log` hold the model and effort.
+  - Q1: the check lines and the `still running` line of AC-78 also update `last` in `now.json` and append to
+    `progress.log`, so a watcher sees a long check move.
 - **AC-80:** THE SYSTEM SHALL ship `.claude/bin/run-status` (bash 3.2 and jq) that prints one line for Claude
   Code's status line: `run <id> · <step> · <m:ss in the step> · $<cost> · <last>` while a run holds the lock and
   is live; `run <id> · waiting at <gate>` while it waits; nothing when no run holds the lock. It reads the lock,
@@ -1220,6 +1232,11 @@ Manual check, once, with the real `claude` on a scratch repo:
   (`run.allowedCommands`) decides which check commands the driver runs. Gate:plan-approve shows each refused
   verify and offers no approve; at gate:limit `refused-command` only retry and cancel are offered. A verify with
   command substitution is refused. Why: allow1.
+
+- 2026-11-30 — AC-78, AC-79: the driver prints two lines around each check command (start with number and count,
+  end with result and time; `final check`, `rerun`) and `still running · <n>s` after 30 seconds without a progress
+  line, for a check or a claude call. Why: Q1 — a 7-minute final check showed no line in `progress.log`, so a
+  watcher could not tell work from a hang.
 
 - 2026-11-28 — "Role prompts" (clarify, spec), "One source of rules", AC-4, "Role outputs" (clarify), "Gate
   input" (answers), "Gate card" (`prompts`), the `--answer` example, run file rows `answers` and `proposal`,

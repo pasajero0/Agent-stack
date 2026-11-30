@@ -9,15 +9,23 @@ import { runDir } from "../store.js";
 /** The longest tool target shown, `…` included (AC-78). */
 export const TARGET_MAX = 80;
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+/** Q1 AC-78: the quiet time after which a running check or call writes `still running`, and the gap between those lines. */
+export const HEARTBEAT_MS = 30_000;
+
+const isRecord =(v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** `   · <tool> <target>`: the file path, the command or the pattern, on one line and cut to 80 (AC-78). */
 export function toolLine(name: string, input: unknown): string {
   const i = isRecord(input) ? input : {};
   const raw = [i["file_path"], i["notebook_path"], i["command"], i["pattern"], i["path"]].find((v) => typeof v === "string");
   if (typeof raw !== "string" || raw.trim() === "") return `   · ${name}`;
+  return `   · ${name} ${cutTarget(raw)}`;
+}
+
+/** Text on one line and cut to 80, `…` included (AC-78). */
+export function cutTarget(raw: string): string {
   const one = raw.replace(/\s+/g, " ").trim();
-  return `   · ${name} ${one.length <= TARGET_MAX ? one : `${one.slice(0, TARGET_MAX - 1)}…`}`;
+  return one.length <= TARGET_MAX ? one : `${one.slice(0, TARGET_MAX - 1)}…`;
 }
 
 /** The tool lines in one stream event of `claude -p --output-format stream-json` (AC-78); none for other events. */
@@ -80,7 +88,41 @@ export class Progress {
     this.write(line.trim());
   }
 
+  /**
+   * Q1 AC-78: while one check command or one claude call runs, a line `still running · <n>s` whenever no progress
+   * line was written for `everyMs`. `emit` prints the line where tool lines are printed. The timer is unref; the
+   * returned function stops it, and the caller calls it in every way the command or call can end.
+   */
+  heartbeat(emit: (line: string) => void, everyMs = HEARTBEAT_MS): () => void {
+    const started = this.clock().getTime();
+    this.lastAt = Math.max(this.lastAt, started);
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = (): void => {
+      const wait = Math.max(1, everyMs - (this.clock().getTime() - this.lastAt));
+      timer = setTimeout(() => {
+        if (stopped) return;
+        const now = this.clock().getTime();
+        if (now - this.lastAt >= everyMs) {
+          const text = `   still running · ${Math.round((now - started) / 1000)}s`;
+          emit(text);
+          this.line(text);
+        }
+        arm();
+      }, wait);
+      timer.unref();
+    };
+    arm();
+    return () => {
+      stopped = true;
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }
+
+  private lastAt = 0;
+
   private write(line: string): void {
+    this.lastAt = this.clock().getTime();
     try {
       const dir = runDir(this.projectDir, this.runId);
       mkdirSync(dir, { recursive: true });

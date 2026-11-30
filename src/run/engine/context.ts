@@ -9,7 +9,7 @@ import { isObj } from "../config.js";
 import { RunError } from "../errors.js";
 import type { Prompter } from "../gate.js";
 import { tasksPath } from "./plan-file.js";
-import type { Progress } from "./progress.js";
+import { cutTarget, type Progress } from "./progress.js";
 import type { Next, RunConfig, RunFile, RunTask } from "../types.js";
 import type { StepEvent, StepKind } from "./transitions.js";
 import { commandName } from "./command.js";
@@ -197,6 +197,29 @@ export async function cleanUpChild(ctx: Ctx, w: ChildWatch | null, when: Cleanup
   if (result.error !== null) cleanupOffAfterError(ctx, result.error);
 }
 
+/** Q1 AC-78: what the check's two lines say about it: its place among the step's commands, the final check, a rerun. */
+export interface CheckNote {
+  /** 1-based number and count; shown only when the count is above 1. */
+  number?: number;
+  count?: number;
+  /** The final check before gate:accept. */
+  final?: boolean;
+  /** A rerun of a red check. */
+  rerun?: boolean;
+}
+
+export function checkName(n: CheckNote): string {
+  const base = n.final === true ? "final check" : "check";
+  const place = n.count !== undefined && n.count > 1 && n.number !== undefined ? ` ${n.number}/${n.count}` : "";
+  return `${base}${place}${n.rerun === true ? " rerun" : ""}`;
+}
+
+export function checkResult(r: CheckRun): string {
+  if (r.aborted) return "aborted";
+  if (r.timedOut) return "timed out";
+  return r.exit === 0 ? "ok" : `red (exit ${r.exit})`;
+}
+
 /**
  * A check the driver runs. Only the harness scripts (`.claude/bin/…`: verify, trace) get `AGENT_STACK_RUN`, so
  * they find the stage of a run in spec flow branch, whose branch name has none (AC-89); the project's own
@@ -205,7 +228,7 @@ export async function cleanUpChild(ctx: Ctx, w: ChildWatch | null, when: Cleanup
  * group kill has run, then the watch stops and cleanup runs before the result, unchanged, is returned. No spawn (an
  * empty command, an aborted signal): no watch, no reading (AC-16).
  */
-export async function driverCheck(ctx: Ctx, cmd: string, what: string): Promise<CheckRun> {
+export async function driverCheck(ctx: Ctx, cmd: string, what: string, note: CheckNote = {}): Promise<CheckRun> {
   // allow1 AC-10: checked before it runs; a refusal throws, so nothing runs and nothing is rerun.
   const verifies = checkBeforeRun(ctx, cmd, what);
   const env: Record<string, string> = {
@@ -214,13 +237,28 @@ export async function driverCheck(ctx: Ctx, cmd: string, what: string): Promise<
   };
   let watched: ChildWatch | null = null;
   let r: CheckRun;
+  // Q1 AC-78: an empty command is skipped without a line; any other check says it starts, is heard while it runs, and says how it ended.
+  const said = cmd.trim() !== "";
+  const name = checkName(note);
+  const say = (line: string): void => {
+    ctx.out(line);
+    ctx.progress.line(line);
+  };
+  const started = Date.now();
+  let stopBeat: (() => void) | null = null;
+  if (said) {
+    say(`${name} · ${cutTarget(cmd)}`);
+    stopBeat = ctx.progress.heartbeat(ctx.out);
+  }
   try {
     r = await runCheck(cmd, ctx.projectDir, ctx.cfg.checkTimeoutMin * 60_000, ctx.signal, env, (pid) => {
       watched = watchChild(ctx, pid);
     });
   } finally {
+    stopBeat?.();
     await cleanUpChild(ctx, watched, "check");
   }
+  if (said && !r.skipped) say(`   ${name}: ${checkResult(r)} in ${Math.round((Date.now() - started) / 1000)}s`);
   // allow1: verify exits 3 when it refused a requested verify; that is a refusal, not a red check.
   if (verifies !== null && r.exit === 3 && !r.aborted && !r.timedOut && !r.skipped) throw verifyRefusal(r.tail, verifies, what, cmd);
   return r;

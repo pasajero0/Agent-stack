@@ -106,7 +106,7 @@ function commitText(c: string | null): string {
 async function finalCheck(ctx: Ctx): Promise<CheckRun | null> {
   const item = ctx.mode.finalCheck?.(ctx) ?? null;
   if (item === null) return null;
-  const r = await driverCheck(ctx, item.cmd, "final verify");
+  const r = await driverCheck(ctx, item.cmd, "final verify", { final: true });
   if (r.aborted) throw new Interrupted();
   if (r.timedOut) throw timedOutError(ctx, "final check", r);
   return r;

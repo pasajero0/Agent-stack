@@ -6,6 +6,11 @@ Code is written by the driver only. A chat no longer edits code; it runs the wor
 
 - **Breaking: a missing `codeBy` now means `"driver"`:** a chat no longer edits code; it runs the work with
   `/drive`. The one line to get the old behaviour: `"codeBy": "anyone"` in `.claude/gates.json`.
+- **The driver says what it does during a check (Q1):** before a check command it prints `check 2/3 · <command>`
+  (`final check` for the last check before the accept gate), and after it the result and time: `ok`, `red (exit
+  N)`, `timed out` or `aborted`; a rerun says `rerun`. If a check command or a claude call writes no line for 30
+  seconds, the driver prints `still running · <n>s`, and again every 30 seconds. The lines go to `progress.log`
+  and `now.json` too.
 - **The driver kills its leftover processes (defect #63, watch1):** during a call or a check the driver watches
   its own processes. When the call or check ends, it kills those still alive, also a test worker outside its
   group with a changed title. It prints `Cleanup after <step> (check): killed N leftover processes of this run:
