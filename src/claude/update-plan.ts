@@ -3,7 +3,7 @@ import { readFileSync, existsSync, lstatSync, realpathSync } from "node:fs";
 import { join, dirname, posix, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { GeneratedFile, UpdatePlan } from "./types.js";
-import { runSettingDefaults } from "./gates.js";
+import { GATES_SCHEMA_REF, runSettingDefaults } from "./gates.js";
 import { HOOKS_BLOCK, hookScript } from "./hooks-block.js";
 import { builtDomains, builtWritePaths, domainSource, generatedSandbox, mergeSandbox, readGeneratedSandbox, withDomains } from "./sandbox.js";
 import type { GeneratedSandbox } from "./sandbox.js";
@@ -330,6 +330,7 @@ function addRouting(full: string, builtContent: string, plan: UpdatePlan): void 
     next = { ...next, routing: built.routing };
   }
   next = addRunSettings(next, plan);
+  next = addSchemaRef(next, plan);
   if (next === current) return;
   // Not in toWrite: gates.json stays a seed file.
   plan.gatesWithRouting = { path: GATES, content: JSON.stringify(next, null, 2) + "\n", action: "create" };
@@ -351,6 +352,13 @@ function addRunSettings(gates: Record<string, unknown>, plan: UpdatePlan): Recor
   for (const k of missing) added[k] = defaults[k];
   plan.runKeysAdded = missing;
   return { ...gates, run: added };
+}
+
+/** F1: adds `$schema` as the first key when gates.json lacks it; an existing value is never changed. */
+function addSchemaRef(gates: Record<string, unknown>, plan: UpdatePlan): Record<string, unknown> {
+  if (Object.prototype.hasOwnProperty.call(gates, "$schema")) return gates;
+  plan.schemaAdded = true;
+  return { $schema: GATES_SCHEMA_REF, ...gates };
 }
 
 /**
@@ -379,6 +387,7 @@ export function planUpdate(
     routingAdded: false,
     routingKeysAdded: [],
     runKeysAdded: [],
+    schemaAdded: false,
     gatesWithRouting: null,
     gatesWarning: null,
     sandboxLines: [],

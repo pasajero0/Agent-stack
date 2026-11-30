@@ -139,6 +139,8 @@ Detected for node, python, go and rust (other stacks get empty defaults to fill 
 **The settings by group.** `generate` and `update` deploy `.claude/gates.schema.json` next to `gates.json`, and
 `gates.json` points to it with `"$schema": "./gates.schema.json"`. An editor then shows these words, the allowed
 values and the default of each key. Unknown keys are allowed; the driver and the hooks ignore `$schema`.
+If an older `gates.json` has no `$schema` line, `update` adds it as the first key and changes no other value; an
+existing `$schema` stays as it is.
 
 | Group | Key | What it does |
 | --- | --- | --- |

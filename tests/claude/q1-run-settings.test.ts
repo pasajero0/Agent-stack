@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { generateCommand } from "../../src/commands/generate.js";
 import { updateCommand } from "../../src/commands/update.js";
+import { GATES_SCHEMA_REF } from "../../src/claude/gates.js";
 import { pinPlatform } from "./pin-platform.js";
 
 pinPlatform(); // the warnings must not depend on the machine
@@ -80,5 +81,40 @@ describe("Q1: the run settings in gates.json", () => {
     const before = writeGates({ ...JSON.parse(readGates()), run: "fast" });
     await updateCommand();
     expect(readGates()).toBe(before);
+  });
+});
+
+describe("F1: update adds the $schema line to gates.json", () => {
+  it("F1: update adds $schema to an old gates.json as the first key and keeps every value", async () => {
+    const { $schema: _s, ...old } = JSON.parse(readGates());
+    writeGates({ ...old, mode: "autonomous", myKey: { keep: [1] } });
+    await updateCommand();
+    const after = JSON.parse(readGates());
+    expect(Object.keys(after)[0]).toBe("$schema");
+    expect(after.$schema).toBe(GATES_SCHEMA_REF);
+    const { $schema: _a, ...rest } = after;
+    expect(rest).toEqual({ ...old, mode: "autonomous", myKey: { keep: [1] } });
+  });
+
+  it("F1: update keeps an existing $schema value", async () => {
+    const before = writeGates({ ...JSON.parse(readGates()), $schema: "../my/own.schema.json" });
+    await updateCommand();
+    expect(readGates()).toBe(before);
+  });
+
+  it("F1: update run twice changes nothing the second time", async () => {
+    const { $schema: _s, ...old } = JSON.parse(readGates());
+    writeGates(old);
+    await updateCommand();
+    const once = readGates();
+    expect(JSON.parse(once).$schema).toBe(GATES_SCHEMA_REF);
+    await updateCommand();
+    expect(readGates()).toBe(once);
+  });
+
+  it("F1: a gates.json that is not an object gets no $schema", async () => {
+    writeFileSync(gatesPath(), "[1]\n");
+    await updateCommand();
+    expect(readGates()).toBe("[1]\n");
   });
 });

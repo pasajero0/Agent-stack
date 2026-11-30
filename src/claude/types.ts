@@ -47,7 +47,9 @@ export interface UpdatePlan {
   routingKeysAdded: string[];
   /** gates.json lacks some run settings (or the whole `run` key): `update` adds these with their defaults (Q1). */
   runKeysAdded: string[];
-  /** The gates.json to write when routing or run settings were added. */
+  /** gates.json has no `$schema` key: `update` adds it as the first key (F1). */
+  schemaAdded: boolean;
+  /** The gates.json to write when routing, run settings or `$schema` were added. */
   gatesWithRouting: GeneratedFile | null;
   /** gates.json is not valid JSON, or not an object: left as it was; the warning to print. */
   gatesWarning: string | null;
