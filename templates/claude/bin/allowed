@@ -1,0 +1,369 @@
+#!/usr/bin/env bash
+# Check one command against the allow list (.claude/gates.json → run.allowedCommands) before the driver or
+# verify runs it (ADR-0002; the Contract "Matching" of docs/specs/allow1/SPEC.md). The one matcher: no other
+# place holds these rules. bash 3.2: no declare -A, no ${x,,}, no mapfile.
+#
+# Usage: .claude/bin/allowed <command>
+# Exit:  0 allowed · 1 refused (one line on stdout: "refused: <reason>: <text>") · 2 the list cannot be read
+#        (one line on stderr: "allowed: <why>")
+
+# Bytes, not locale characters: the scan below must see every byte, the same on every machine.
+LC_ALL=C
+set -f
+
+PROJECT_DIR=$(cd "$(dirname "$0")/../.." && pwd)
+GATES="$PROJECT_DIR/.claude/gates.json"
+NL=$'\n'
+TAB=$'\t'
+
+cannot_read() {
+  echo "allowed: $1" >&2
+  exit 2
+}
+
+# The 64 UTF-8 continuation bytes (\200-\277): a character starts at any other byte.
+CONT=""
+cont_bytes() {
+  local fmt="" o p
+  [ -n "$CONT" ] && return
+  for o in 0 1 2 3 4 5 6 7; do
+    for p in 0 1 2 3 4 5 6 7; do fmt="$fmt\\2$o$p"; done
+  done
+  CONT=$(printf "$fmt")
+}
+
+# Characters (not bytes) in $1.
+char_count() {
+  local s=$1
+  cont_bytes
+  s=${s//[$CONT]/}
+  echo "${#s}"
+}
+
+# <text>: trimmed, each control character as ?, cut to 500 characters with ….
+clean() {
+  local s=$1 i=0 n=0 b
+  s="${s#"${s%%[![:space:]]*}"}"
+  s="${s%"${s##*[![:space:]]}"}"
+  s=${s//[[:cntrl:]]/?}
+  if [ ${#s} -gt 500 ]; then
+    cont_bytes
+    while [ $i -lt ${#s} ]; do
+      b=${s:$i:1}
+      case "$CONT" in
+        *"$b"*) ;;
+        *)
+          n=$((n + 1))
+          [ $n -gt 500 ] && break
+          ;;
+      esac
+      i=$((i + 1))
+    done
+    [ $i -lt ${#s} ] && s="${s:0:$i}…"
+  fi
+  printf '%s' "$s"
+}
+
+refuse() {
+  printf 'refused: %s: %s\n' "$1" "$(clean "$2")"
+  exit 1
+}
+
+[ $# -eq 1 ] || cannot_read "usage: .claude/bin/allowed <command>"
+cmd=$1
+len=${#cmd}
+
+# --- The list -----------------------------------------------------------------------------------------------
+command -v jq >/dev/null 2>&1 || cannot_read "jq not found"
+[ -f "$GATES" ] || cannot_read ".claude/gates.json is missing"
+jq empty "$GATES" >/dev/null 2>&1 || cannot_read ".claude/gates.json is not JSON"
+list=$(jq -r '(.run.allowedCommands // [])
+  | if type == "array" and all(type == "string") then .[] else error("bad") end' "$GATES" 2>/dev/null) ||
+  cannot_read "run.allowedCommands is not an array of strings"
+ENTRIES=()
+while IFS= read -r line; do
+  [ -n "$line" ] && ENTRIES[${#ENTRIES[@]}]=$line
+done <<<"$list"
+
+# --- Step 1: the whole command --------------------------------------------------------------------------------
+if [ "$len" -gt 4000 ] && [ "$(char_count "$cmd")" -gt 4000 ]; then
+  refuse "too long" "$cmd"
+fi
+f_nl=0 f_bs=0 f_cs=0 f_dl=0 f_tab=0 f_glob=0
+q=""
+i=0
+while [ $i -lt "$len" ]; do
+  c=${cmd:$i:1}
+  if [ "$q" = s ]; then
+    [ "$c" = "'" ] && q=""
+  else
+    case $c in
+      '\') f_bs=1 ;;
+      '`') f_cs=1 ;;
+      '$')
+        if [ "${cmd:$((i + 1)):1}" = "(" ]; then f_cs=1; else f_dl=1; fi
+        ;;
+      '"')
+        if [ "$q" = d ]; then q=""; else q=d; fi
+        ;;
+    esac
+    if [ -z "$q" ]; then
+      case $c in
+        "'") q=s ;;
+        "$NL") f_nl=1 ;;
+        "$TAB") f_tab=1 ;;
+        '*' | '?' | '[' | '{' | '}') f_glob=1 ;;
+      esac
+    fi
+  fi
+  i=$((i + 1))
+done
+[ $f_nl -eq 1 ] && refuse "a newline" "$cmd"
+[ -n "$q" ] && refuse "a quote without its pair" "$cmd"
+[ $f_bs -eq 1 ] && refuse "a backslash outside single quotes" "$cmd"
+[ $f_cs -eq 1 ] && refuse "command substitution" "$cmd"
+[ $f_dl -eq 1 ] && refuse 'a $ outside single quotes' "$cmd"
+[ $f_tab -eq 1 ] && refuse "a tab outside quotes" "$cmd"
+[ $f_glob -eq 1 ] && refuse "a glob or brace outside quotes" "$cmd"
+
+# --- Step 2: operators ----------------------------------------------------------------------------------------
+# Tokens: T_KIND W (a word, quotes kept) or R (a redirect: T_VAL the operator, T_TGT its target, "" = none).
+# Parts: P_FROM/P_TO byte offsets of the part in cmd, P_T0/P_T1 its tokens.
+T_KIND=() T_VAL=() T_TGT=()
+P_FROM=() P_TO=() P_T0=() P_T1=()
+nt=0 np=0 part_from=0 part_t0=0
+
+add_token() {
+  T_KIND[$nt]=$1
+  T_VAL[$nt]=$2
+  T_TGT[$nt]=$3
+  nt=$((nt + 1))
+}
+
+end_part() {
+  P_FROM[$np]=$part_from
+  P_TO[$np]=$1
+  P_T0[$np]=$part_t0
+  P_T1[$np]=$nt
+  np=$((np + 1))
+}
+
+# One word from offset i into W: up to a space or an operator character outside quotes.
+read_word() {
+  local rest inner
+  W=""
+  while [ $i -lt "$len" ]; do
+    c=${cmd:$i:1}
+    case $c in
+      ' ' | '&' | '|' | ';' | '<' | '>' | '(' | ')') break ;;
+      "'" | '"')
+        rest=${cmd:$((i + 1))}
+        inner=${rest%%"$c"*}
+        W="$W$c$inner$c"
+        i=$((i + ${#inner} + 2))
+        ;;
+      *)
+        W="$W$c"
+        i=$((i + 1))
+        ;;
+    esac
+  done
+}
+
+# One operator run from offset i ($1: a digit just before it, $2: the run's start offset).
+read_run() {
+  local run=$1 from=$2
+  while [ $i -lt "$len" ]; do
+    c=${cmd:$i:1}
+    case $c in
+      '&' | '|' | ';' | '<' | '>' | '(' | ')') ;;
+      *) break ;;
+    esac
+    run="$run$c"
+    i=$((i + 1))
+    case $run in
+      *'>&')
+        # The digit after & ends the run; a digit with more of a word after it is a file, not a descriptor.
+        case "${cmd:$i:1}" in
+          [0-9])
+            case "${cmd:$((i + 1)):1}" in
+              '' | ' ' | '&' | '|' | ';' | '<' | '>' | '(' | ')')
+                run="$run${cmd:$i:1}"
+                i=$((i + 1))
+                break
+                ;;
+            esac
+            ;;
+        esac
+        ;;
+    esac
+  done
+  case $run in
+    '&&' | '||' | ';' | '|')
+      end_part "$from"
+      part_from=$i
+      part_t0=$nt
+      ;;
+    '>&'[0-9] | [0-9]'>&'[0-9])
+      add_token R "$run" "&${run#*&}"
+      ;;
+    '>' | '>>' | '<' | [0-9]'>' | [0-9]'>>' | [0-9]'<' | '&>' | '&>>')
+      while [ $i -lt "$len" ] && [ "${cmd:$i:1}" = " " ]; do i=$((i + 1)); done
+      W=""
+      [ $i -lt "$len" ] && read_word
+      add_token R "$run" "$W"
+      ;;
+    *) refuse "a refused operator ($run)" "$cmd" ;;
+  esac
+}
+
+i=0
+while [ $i -lt "$len" ]; do
+  c=${cmd:$i:1}
+  case $c in
+    ' ') i=$((i + 1)) ;;
+    '&' | '|' | ';' | '<' | '>' | '(' | ')') read_run "" "$i" ;;
+    *)
+      from=$i
+      read_word
+      case "$W" in
+        [0-9])
+          case "${cmd:$i:1}" in
+            '&' | '|' | ';' | '<' | '>' | '(' | ')')
+              read_run "$W" "$from"
+              continue
+              ;;
+          esac
+          ;;
+      esac
+      add_token W "$W" ""
+      ;;
+  esac
+done
+end_part "$len"
+
+p=0
+while [ $p -lt $np ]; do
+  [ "${P_T0[$p]}" -eq "${P_T1[$p]}" ] && refuse "an empty part" "$cmd"
+  p=$((p + 1))
+done
+
+part_text() {
+  printf '%s' "${cmd:${P_FROM[$1]}:$((P_TO[$1] - P_FROM[$1]))}"
+}
+
+# Part $1's words into PW (redirects left out); PC = the index of its command word, which loses a leading ./.
+part_words() {
+  local t=${P_T0[$1]}
+  PW=()
+  while [ $t -lt "${P_T1[$1]}" ]; do
+    [ "${T_KIND[$t]}" = W ] && PW[${#PW[@]}]=${T_VAL[$t]}
+    t=$((t + 1))
+  done
+  command_word
+}
+
+# PC for the words in PW: the first word that is not NAME=value; it loses a leading ./.
+command_word() {
+  local name
+  PC=0
+  while [ $PC -lt ${#PW[@]} ]; do
+    case "${PW[$PC]}" in
+      *=*)
+        name=${PW[$PC]%%=*}
+        case $name in
+          '' | [0-9]* | *[!A-Za-z0-9_]*) break ;;
+        esac
+        ;;
+      *) break ;;
+    esac
+    PC=$((PC + 1))
+  done
+  [ $PC -lt ${#PW[@]} ] && PW[$PC]=${PW[$PC]#./}
+}
+
+# --- Step 3: redirects ----------------------------------------------------------------------------------------
+after_cd=0
+p=0
+while [ $p -lt $np ]; do
+  text=$(part_text $p)
+  t=${P_T0[$p]}
+  while [ $t -lt "${P_T1[$p]}" ]; do
+    if [ "${T_KIND[$t]}" = R ]; then
+      op=${T_VAL[$t]}
+      tgt=${T_TGT[$t]}
+      [ -z "$tgt" ] && refuse "a redirect with no target" "$text"
+      case $op in
+        *'>'*) [ $after_cd -eq 1 ] && refuse "a redirect outside the repository" "$text" ;;
+      esac
+      case $tgt in
+        '&'[0-9] | /dev/null) ;;
+        *)
+          case $tgt in
+            *"'"* | *'"'* | /* | '~'*) refuse "a redirect outside the repository" "$text" ;;
+          esac
+          case "/$tgt/" in
+            */../*) refuse "a redirect outside the repository" "$text" ;;
+          esac
+          norm=$tgt
+          while :; do
+            case $norm in
+              *//*) norm=${norm//\/\//\/} ;;
+              *) break ;;
+            esac
+          done
+          while :; do
+            case $norm in
+              ./*) norm=${norm#./} ;;
+              *) break ;;
+            esac
+          done
+          case $norm in
+            [.][cC][lL][aA][uU][dD][eE] | [.][cC][lL][aA][uU][dD][eE]/* | [.][gG][iI][tT] | [.][gG][iI][tT]/*)
+              refuse "a redirect into .claude/ or .git/" "$text"
+              ;;
+          esac
+          ;;
+      esac
+    fi
+    t=$((t + 1))
+  done
+  part_words $p
+  [ ${#PW[@]} -eq 0 ] && refuse "an empty part" "$text"
+  [ "${PW[$PC]}" = cd ] && after_cd=1
+  p=$((p + 1))
+done
+
+# --- Step 4: each part against the list -----------------------------------------------------------------------
+# 0 when the words in PW (command word PC) start with the words of one entry; a cd part must equal its entry.
+on_list() {
+  local e=0 k n pw_n=${#PW[@]} is_cd=0
+  local -a part
+  [ $PC -lt $pw_n ] && [ "${PW[$PC]}" = cd ] && is_cd=1
+  k=0
+  while [ $k -lt $pw_n ]; do
+    part[$k]=${PW[$k]}
+    k=$((k + 1))
+  done
+  while [ $e -lt ${#ENTRIES[@]} ]; do
+    # shellcheck disable=SC2206 # split on spaces; globbing is off (set -f)
+    PW=(${ENTRIES[$e]})
+    command_word
+    n=${#PW[@]}
+    e=$((e + 1))
+    [ $n -eq 0 ] || [ $n -gt $pw_n ] && continue
+    [ $is_cd -eq 1 ] && [ $n -ne $pw_n ] && continue
+    k=0
+    while [ $k -lt $n ] && [ "${PW[$k]}" = "${part[$k]}" ]; do k=$((k + 1)); done
+    [ $k -eq $n ] && return 0
+  done
+  return 1
+}
+
+p=0
+while [ $p -lt $np ]; do
+  part_words $p
+  on_list || refuse "not on the list" "$(part_text $p)"
+  p=$((p + 1))
+done
+exit 0
