@@ -2,29 +2,50 @@ name: Publish
 
 # Publishes the package to npm with trusted publishing (OIDC): no npm token and no one-time code.
 # The npm package settings name this file (publish.yml) as its trusted publisher.
-# Runs on a version tag, or by hand ("Run workflow") on a chosen tag.
+# Runs on a version tag, or by hand ("Run workflow" from main) with the tag to publish, for example v0.6.1 —
+# so a tag made before this file existed can still be published.
+#
+# Two jobs: "build" checks and packs with no publish right; "publish" holds the OIDC right, runs only
+# GitHub's own actions, and publishes the packed tarball from "build".
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to publish, for example v0.6.1"
+        required: true
 
 permissions:
   contents: read
-  id-token: write # npm trusted publishing needs the OIDC token
+
+env:
+  # The tag to publish: the pushed tag, or the one typed at "Run workflow".
+  TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # A typed tag must look like vX.Y.Z before it is used as a ref.
+      - name: Check the tag name
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Not a version tag: $TAG" >&2
+            exit 1
+          fi
 
-      # Publish only from a tag that matches package.json, so a wrong ref never reaches npm.
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      # Publish only a tag that matches package.json, so a wrong ref never reaches npm.
       - name: Check the tag matches the version
         run: |
           version="$(node -p "require('./package.json').version")"
-          if [ "${GITHUB_REF_TYPE}" != "tag" ] || [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
-            echo "Run this on the tag v${version} (now: ${GITHUB_REF_TYPE} ${GITHUB_REF_NAME})." >&2
+          if [ "$TAG" != "v${version}" ]; then
+            echo "The tag $TAG does not match package.json version ${version}." >&2
             exit 1
           fi
 
@@ -34,12 +55,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
-          registry-url: https://registry.npmjs.org
+          node-version: 22
           cache: pnpm
-
-      # Trusted publishing needs a recent npm CLI.
-      - run: npm install -g npm@latest
 
       - run: sudo apt-get update && sudo apt-get install -y bubblewrap socat
 
@@ -54,4 +71,32 @@ jobs:
       - run: pnpm test:slow --minWorkers=1 --maxWorkers=2
 
       # The checks above replace prepublishOnly; the tarball holds dist, bin, mcp and templates.
-      - run: npm publish --ignore-scripts
+      - run: pnpm pack --pack-destination out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: out/*.tgz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing needs the OIDC token; only this job has it
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: out
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      # Trusted publishing needs a recent npm CLI.
+      - run: npm install -g npm@latest
+
+      - run: npm publish out/*.tgz --ignore-scripts --access public
