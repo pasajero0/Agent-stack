@@ -8,7 +8,7 @@ import type { Progress } from "./progress.js";
 import type { Next, RunConfig, RunFile, RunTask } from "../types.js";
 import type { StepEvent, StepKind } from "./transitions.js";
 import { commandName } from "./command.js";
-import { ownerValue } from "../leftovers.js";
+import { ownerValue, type ProcessIo } from "../leftovers.js";
 
 export interface Ctx {
   projectDir: string;
@@ -29,6 +29,8 @@ export interface Ctx {
   signal: AbortSignal;
   /** What the run is doing, for `now.json`, `progress.log` and the status line (AC-79). */
   progress: Progress;
+  /** The process list and kills of this driver (stop1, watch1). */
+  processes: ProcessIo;
 }
 
 /** `task` is the id from `next` (`implement:<task>` …), null for steps without one. */

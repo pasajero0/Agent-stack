@@ -13,7 +13,7 @@ import { runLoop } from "../../src/run/engine/loop.js";
 import { quickMode } from "../../src/run/engine/steps-quick.js";
 import { selectPrompter } from "../../src/run/gate.js";
 import { humanFeedback } from "../../src/run/engine/gates.js";
-import { BRANCH, DESC, impl, lines, makeFakeExecutable, repo, review, sh, text } from "./engine-fixture.js";
+import { BRANCH, DESC, impl, lines, makeFakeExecutable, quietProcesses, repo, review, sh, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -99,7 +99,7 @@ describe("quick mode: the path", () => {
     const env = r.opts({ gate: ["a"] }).env ?? {};
     const prompter = selectPrompter(env, false);
     const signal = new AbortController().signal;
-    const ctx: Ctx = { projectDir: r.dir, cfg: loadRunConfig(r.dir), run: r.run(), mode, prompter, answering: false, progress: new Progress(r.dir, r.run().id, r.run().next), out: (l) => r.out.push(l), env, signal };
+    const ctx: Ctx = { projectDir: r.dir, cfg: loadRunConfig(r.dir), run: r.run(), mode, prompter, answering: false, progress: new Progress(r.dir, r.run().id, r.run().next), out: (l) => r.out.push(l), env, signal, processes: quietProcesses() };
     const code = await runLoop(ctx).finally(() => prompter.close());
     expect(code, text(r)).toBe(0);
     expect(seen).toEqual([0]);

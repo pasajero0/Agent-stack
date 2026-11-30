@@ -332,6 +332,20 @@ export const realProcesses: ProcessIo = {
   },
 };
 
+/** The mark-check answer per io, for the life of the process: null passed, a string is the cleanup-off reason. */
+const markAnswers = new WeakMap<ProcessIo, string | null>();
+
+/**
+ * The mark check of one io, asked once per process (stop1): later calls give the stored answer. An io that is off
+ * keeps its reason and never passes again.
+ */
+export function markCheckOnce(io: ProcessIo): string | null {
+  if (markAnswers.has(io)) return markAnswers.get(io) ?? null;
+  const answer = io.markCheck();
+  markAnswers.set(io, answer);
+  return answer;
+}
+
 /** One entry of the run mark: `<run id>:<driver pid>`. */
 const MARK_TOKEN = /^r-[0-9]{8}-[0-9]{6}:[1-9][0-9]*$/;
 

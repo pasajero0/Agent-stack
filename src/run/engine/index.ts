@@ -23,6 +23,7 @@ import {
   takeOverLock,
   writeRun,
 } from "../store.js";
+import { markCheckOnce, realProcesses, type ProcessIo } from "../leftovers.js";
 import type { Mode, RunConfig, RunFile } from "../types.js";
 import { findTask, type Ctx, type ModeSteps } from "./context.js";
 import { cancelledText, costText } from "./gates.js";
@@ -58,6 +59,8 @@ export interface EngineOptions {
   prompter?: Prompter;
   /** `--answer` lines for the gate the run waits at (AC-70); only `--resume` takes them. */
   answers?: string[];
+  /** The process list and kills (stop1, watch1); `realProcesses` by default. Tests pass a fake. */
+  processes?: ProcessIo;
 }
 
 const outOf = (o: EngineOptions): ((line: string) => void) => o.out ?? ((line) => console.log(line));
@@ -81,6 +84,22 @@ function modeSteps(mode: Mode): ModeSteps {
   return steps;
 }
 
+/**
+ * watch1 AC-9, AC-14: at every start and resume, before the first step. A reason turns cleanup off for this io:
+ * one line, `run.cleanupOff`; a pass removes `cleanupOff`. The run goes on either way.
+ */
+function markCheckAtStart(ctx: Ctx): void {
+  const reason = markCheckOnce(ctx.processes);
+  if (reason === null) {
+    if (ctx.run.cleanupOff === undefined) return;
+    delete ctx.run.cleanupOff;
+  } else {
+    ctx.out(`Cleanup is off: the driver cannot read the process list here (${reason}). It cannot find processes this run leaves behind. Run the driver from a terminal outside the sandbox.`);
+    ctx.run.cleanupOff = reason;
+  }
+  writeRun(ctx.projectDir, ctx.run);
+}
+
 /** Builds the context, runs the loop and closes the prompter whatever happens. */
 async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode: ModeSteps, before?: (ctx: Ctx) => void): Promise<ExitCode> {
   const env = o.env ?? {};
@@ -98,9 +117,11 @@ async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode: ModeS
     env,
     signal: o.signal ?? new AbortController().signal,
     progress: new Progress(o.projectDir, run.id, run.next),
+    processes: o.processes ?? realProcesses,
   };
   try {
     before?.(ctx);
+    markCheckAtStart(ctx);
     return await runLoop(ctx);
   } finally {
     prompter.close();
