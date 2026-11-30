@@ -204,6 +204,8 @@ Run status moves `running` ⇄ `waiting` (at a gate), and ends `finished` | `can
 | gate:spec-approve | approve | plan (same branch) | AC-87 |
 | gate:spec-approve | reject + comment | spec | AC-87 |
 | implement:T*n*/F*k*, gate:plan-approve, gate:accept | the spec changed since its approval | gate:spec-approve → `returnTo` (approve again) or cancelled | AC-88 |
+| gate:spec-approve (after a change) | `a <reason>` or plain `a` | `returnTo` (the driver writes the `## Changes` entry and commits the spec) | AC-88 (defer1 AC-4) |
+| gate:spec-approve (after a change) | `r` | `returnTo`, the approved spec restored | AC-88 (defer1 AC-5) |
 
 **Quick mode**
 
@@ -237,6 +239,8 @@ Run status moves `running` ⇄ `waiting` (at a gate), and ends `finished` | `can
 | gate:limit (decision, test conflict) | retry with a comment | `returnTo`, no attempt, same model | AC-57, AC-64 |
 | gate:limit (attempts, blocked, review loop) | retry, with or without a comment | `returnTo` (implement), attempt + 1; the comment is stored | AC-91, AC-92 |
 | gate:limit (attempts, blocked, review loop) | `v`: fixed by hand | checks (no attempt, no implement call); red: gate:limit again | AC-93, AC-94 |
+| gate:limit (attempts, blocked, review loop), plan task | `d <reason>`: defer the task | the next task's implement, or gate:accept | AC-31 (defer1 AC-1) |
+| gate:limit (attempts, blocked, review loop), plan task | `e <command>`: replace the verify | checks (no attempt, no implement call); red: gate:limit again | AC-31 (defer1 AC-3) |
 
 ## Contract
 
@@ -750,6 +754,9 @@ Before committing, the driver normalises the header so that `@commitlint/config-
   - cancel cancels the run.
   - For the reason `refused-command`, gate:limit offers only retry and cancel. Retry reads gates.json and
     tasks.json again, counts no attempt, and runs the check only if the allow list now allows it (allow1 AC-11).
+  - For the reasons attempts, blocked and review loop, in task mode, for a plan task, gate:limit also offers
+    `d <reason>` (defer the task: its work is saved as a patch and reset, the next task starts) and
+    `e <command>` (replace the task's verify: the checks run again, no attempt is counted) (defer1 AC-1, AC-3).
 - **AC-32:** WHEN `humanDecisions` is not empty, THE SYSTEM SHALL show it at the next gate, then clear it.
   - The list collects `needsHumanDecision` and the `permission_denials` of every call whose result the
     driver keeps. A spec or plan call whose result is undone adds nothing, except at gate:limit (decision),
@@ -1184,11 +1191,12 @@ Before committing, the driver normalises the header so that `@commitlint/config-
 - **AC-88:** IF, at the start of any implement attempt (T*n* or F*k*) or when gate:plan-approve or gate:accept
   decides, the spec at HEAD is not the approved blob, THEN THE SYSTEM SHALL set `returnTo` to that step or gate
   and stop at gate:spec-approve again (exit 3 as in AC-87).
-  - The card adds the diff stat of the spec since the approved version and its newest `## Changes` entry; the
-    prompt takes `a` (record the new blob, go to `returnTo` with the same plan) and `c` (cancel).
-  - IF the spec has uncommitted changes, or its `## Changes` section is the same as in the approved version,
-    THEN THE SYSTEM SHALL keep `next`, exit with code 1, and say to commit the change with an entry under
-    `## Changes` first; `--resume` checks again.
+  - The spec change needs no commit and no `## Changes` entry first. The card adds the lines changed since the
+    approval, whether the change is uncommitted, and the diff against the approved blob (at most 200 lines).
+  - The prompt takes `a <reason>` (the driver writes the `## Changes` entry, commits only the spec file, records
+    the new blob, and goes to `returnTo` with the same plan), `r` (restore the approved spec) and `c` (cancel).
+  - A plain `a` works when the human committed the change with a new `## Changes` entry (defer1 AC-4, AC-5,
+    AC-11).
 - **AC-89:** WHILE spec flow is `branch`, spec-gate SHALL:
   - take the stage from the live task run that `AGENT_STACK_RUN` names on this branch, else from the branch name;
   - require the spec committed on HEAD with no uncommitted changes, instead of the spec on the base ref;
@@ -1261,6 +1269,12 @@ Manual check, once, with the real `claude` on a scratch repo:
    show each card, pass the answers with `--answer`, and finish; no Edit or Write of code by the chat itself.
 
 ## Changes
+
+- 2026-11-30 — state table (gate:limit, gate:spec-approve), AC-31, AC-88: at gate:limit (attempts, blocked, review
+  loop) a plan task can be deferred with `d <reason>` or get a new verify with `e <command>`. AC-88 no longer asks
+  for a commit first: gate:spec-approve shows the diff, `a <reason>` writes the `## Changes` entry and commits the
+  spec, `r` restores the approved spec. Why: defer1 — a stuck task, a verify that could never pass, or a spec
+  change during the run ended in a cancel.
 
 - 2026-11-30 — Contract (`limitReason` gains `refused-command`), AC-12, AC-19, AC-31, AC-63, AC-77: the allow list
   (`run.allowedCommands`) decides which check commands the driver runs. Gate:plan-approve shows each refused

@@ -19,13 +19,20 @@ const changes = (spec: string): string => {
   return i === -1 ? "" : spec.slice(i);
 };
 
-/** The first entry of a `## Changes` section: from the first `- ` line to the next one. */
-const firstEntry = (spec: string): string => {
+/** The `## Changes` entry that says why: allow1 — from its `- ` line to the next one (a later stage may add entries above it). */
+const allow1Entry = (spec: string): string => {
   const section = changes(spec);
-  const i = section.indexOf("\n- ");
-  expect(i, "no Changes entry").toBeGreaterThanOrEqual(0);
-  const j = section.indexOf("\n- ", i + 3);
-  return j === -1 ? section.slice(i) : section.slice(i, j);
+  const entries: string[] = [];
+  let i = section.indexOf("\n- ");
+  while (i !== -1) {
+    const j = section.indexOf("\n- ", i + 3);
+    entries.push(j === -1 ? section.slice(i) : section.slice(i, j));
+    i = j;
+  }
+  expect(entries.length, "no Changes entry").toBeGreaterThan(0);
+  const entry = entries.find((e) => e.includes("Why: allow1"));
+  expect(entry, "no Changes entry with Why: allow1").toBeDefined();
+  return entry ?? "";
 };
 
 /** The body of one criterion: from `- **AC-n:**` to the next criterion or heading. */
@@ -39,9 +46,9 @@ const v04 = (): string => read("docs/specs/v04/SPEC.md");
 const stats1 = (): string => read("docs/specs/stats1/SPEC.md");
 const evals1 = (): string => read("docs/specs/evals1/SPEC.md");
 
-/** The new first Changes entry: dated, names each edited place, and says why: allow1. */
+/** The allow1 Changes entry: dated, names each edited place, and says why: allow1. */
 const expectEntry = (spec: string, places: string[]): void => {
-  const entry = firstEntry(spec);
+  const entry = allow1Entry(spec);
   expect(entry).toMatch(/^\n- 2026-11-30 — /);
   for (const what of places) expect(flat(entry), what).toContain(what);
   expect(entry).toContain("allow1");
@@ -89,8 +96,9 @@ describe("allow1 specs: stats1", () => {
     expect(spec).toContain('"tests-changed": 0, "refused-command": 0, "unknown": 0');
     expect(spec).toContain('"the same nine keys as a run"');
     expect(spec).toContain("`limitStops` always has the nine keys");
-    expect(spec).toContain('"version": 3,');
-    expect(flat(criterion(spec, "AC-7"))).toContain('`"version": 3`');
+    // The stats version the code has now: defer1 raised it from 3 to 4.
+    expect(spec).toContain('"version": 4,');
+    expect(flat(criterion(spec, "AC-7"))).toContain('`"version": 4`');
     expect(spec).not.toContain('"version": 2,');
     expect(spec).not.toMatch(/the eight (reasons|keys)|always all eight/);
   });

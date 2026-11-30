@@ -201,6 +201,10 @@ exits. A gate `limit` appears when attempts run out, a task is BLOCKED, the revi
 loop does not improve, or the fuse is reached: `r` retries, `f <n>` raises the fuse, `c` cancels. When the spec
 or plan role asks you something instead of doing its job, gate `limit` (reason `decision`) shows the question:
 `r` and your answer re-run the role with it.
+If a plan task stops (attempts, BLOCKED or review loop) in a task run, two more answers let the run go on
+without a cancel. `d <reason>` defers the task: the driver saves its work as a patch in the run folder, resets
+it, and starts the next task; gate `accept` lists the deferred tasks. `e <command>` replaces the task's verify:
+the driver writes it into `tasks.json` and runs the checks again, with no attempt counted.
 
 **Tests are the contract.** If implement finds that an existing test or the task's `verify` contradicts a
 criterion, it leaves the test alone: gate `limit` (reason `test-conflict`) shows the test, the criterion and the
