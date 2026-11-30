@@ -2,6 +2,7 @@
  * watch1, engine halves of AC-9 and AC-14: the mark check runs through `ctx.processes` at every start and resume;
  * a reason turns cleanup off (one line, `run.cleanupOff`), a pass removes `cleanupOff`. AC-5, AC-16 (call half) and
  * AC-22: the watch and cleanup around a claude call. AC-6, AC-15 and AC-16 (check half): the same around a check.
+ * AC-7, AC-8 and AC-19: the first signal, and the driver's end while a watch runs (the live watch registry).
  * Spec: docs/specs/watch1/SPEC.md, "Cleanup off", "Engine options" and "Where cleanup runs".
  */
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
@@ -9,7 +10,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { cleanupLine, cleanupOffLine, type CleanupWhen, type ProcEntry, type ProcessIo } from "../../src/run/leftovers.js";
+import { abortOnSignals, registerWatch } from "../../src/run/engine/signals.js";
+import { cleanupLine, cleanupOffLine, turnCleanupOff, type CleanupWhen, type ProcEntry, type ProcessIo } from "../../src/run/leftovers.js";
+import { ownSet, startWatch, type ProcessWatch } from "../../src/run/process-watch.js";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { DESC, impl, makeFakeExecutable, quietProcesses, repo, text, type Repo } from "./engine-fixture.js";
 
@@ -451,6 +454,248 @@ describe("watch1 AC-15: a reading error around a check turns cleanup off", () =>
     expect(r.run().cleanupOff).toBe(PS_TIMEOUT);
     expect(r.run().tasks[0]?.checks.map((c) => c.cmd)).toContain(LINT);
     expect(afterError).toBe(0);
+  });
+});
+
+type ProcessEvent = "exit" | "uncaughtExceptionMonitor" | "SIGTERM";
+
+/**
+ * Runs `fn` with only the listeners it adds for `events`: the listeners vitest's worker has for them stay out of the
+ * test while it emits them, and come back after.
+ */
+async function alone<T>(events: ProcessEvent[], fn: () => Promise<T>): Promise<T> {
+  // rawListeners gives Function[]; each one was added through process.on, so it takes the event's arguments.
+  const saved = events.map((e) => ({ e, ls: process.rawListeners(e) as ((...args: unknown[]) => void)[] }));
+  for (const e of events) process.removeAllListeners(e);
+  try {
+    return await fn();
+  } finally {
+    for (const { e, ls } of saved) for (const l of ls) process.on(e, l);
+  }
+}
+
+/** Catches the lines given to console.error (stderr); they stay after `restore`. */
+function catchStderr(): { cleanups: () => string[]; restore: () => void } {
+  const lines: string[] = [];
+  const spy = vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+    lines.push(args.map(String).join(" "));
+  });
+  return { cleanups: () => lines.filter((l) => l.startsWith("Cleanup after ")), restore: () => spy.mockRestore() };
+}
+
+/** A stopped quick run (its base-check failed), so a run file exists at base-check. */
+async function stoppedRun(): Promise<Repo> {
+  const r = stopping();
+  expect(await startRun({ ...r.opts(), processes: fakeIo(null), mode: "quick", description: DESC })).toBe(1);
+  expect(r.run().next).toBe("base-check");
+  return r;
+}
+
+/** The watch of a fake child of the run in `r`, with the run's own token. */
+function fakeWatch(r: Repo, io: ProcessIo): { child: number; watch: ProcessWatch } {
+  const child = 4_000_100;
+  return { child, watch: startWatch(io, ownSet(child, `${r.run().id}:${process.pid}`), () => undefined) };
+}
+
+describe("watch1 AC-8: the driver ends while a watch runs", () => {
+  it("watch1 AC-8: process exit (the second signal) kills the set's entry and writes one record when end", async () => {
+    const r = await stoppedRun();
+    const io = markedIo(r, "base-check");
+    const run = r.run();
+    const { child, watch } = fakeWatch(r, io);
+    registerWatch({ run, projectDir: r.dir, io, watch, child });
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+    const err = catchStderr();
+    try {
+      await alone(["exit", "SIGTERM"], async () => {
+        const s = abortOnSignals();
+        try {
+          process.emit("SIGTERM", "SIGTERM");
+          // The first signal only aborts: the watch is the engine's to clean up.
+          expect(io.kill).not.toHaveBeenCalled();
+          process.emit("SIGTERM", "SIGTERM");
+          expect(exit).toHaveBeenCalledWith(1);
+          // process.exit(1) emits 'exit'; the stub does not, so the test does.
+          process.emit("exit", 1);
+          // A second 'exit' finds no live watch.
+          process.emit("exit", 1);
+        } finally {
+          s.dispose();
+        }
+      });
+    } finally {
+      exit.mockRestore();
+      err.restore();
+    }
+    expect(io.kill).toHaveBeenCalledWith(LEFT);
+    const cleanups = r.run().cleanups ?? [];
+    expect(cleanups).toHaveLength(1);
+    const rec = cleanups[0];
+    if (!rec) throw new Error("no cleanup record");
+    expect(rec).toMatchObject({ when: "end", step: "base-check", count: 1, failed: 0, killed: [{ name: LEFT_NAME, ageSec: 12 }] });
+    expect(err.cleanups()).toEqual([cleanupLine(rec)]);
+    expect(progressLog(r)).toContain(`\tbase-check\t${cleanupLine(rec)}\n`);
+  });
+
+  it("watch1 AC-8: an uncaught error fires the monitor and then exit: the watch is cleaned once", async () => {
+    const r = await stoppedRun();
+    const io = markedIo(r, "base-check");
+    const { child, watch } = fakeWatch(r, io);
+    registerWatch({ run: r.run(), projectDir: r.dir, io, watch, child });
+    const err = catchStderr();
+    let readsAfterMonitor = 0;
+    try {
+      await alone(["exit", "uncaughtExceptionMonitor"], async () => {
+        const s = abortOnSignals();
+        try {
+          process.emit("uncaughtExceptionMonitor", new Error("boom"), "uncaughtException");
+          readsAfterMonitor = io.read.mock.calls.length;
+          process.emit("exit", 1);
+        } finally {
+          s.dispose();
+        }
+      });
+    } finally {
+      err.restore();
+    }
+    expect(readsAfterMonitor).toBeGreaterThan(0);
+    expect(io.read.mock.calls.length).toBe(readsAfterMonitor);
+    expect(r.run().cleanups).toMatchObject([{ when: "end", step: "base-check", count: 1 }]);
+    expect(err.cleanups()).toHaveLength(1);
+  });
+
+  it("watch1 AC-8: the end path skips a watch whose io is in the cleanup-off state", async () => {
+    const r = await stoppedRun();
+    const io = markedIo(r, "base-check");
+    const { child, watch } = fakeWatch(r, io);
+    registerWatch({ run: r.run(), projectDir: r.dir, io, watch, child });
+    turnCleanupOff(io, PS_TIMEOUT);
+    io.read.mockClear();
+    await alone(["exit"], async () => {
+      const s = abortOnSignals();
+      try {
+        process.emit("exit", 1);
+      } finally {
+        s.dispose();
+      }
+    });
+    expect(io.read).not.toHaveBeenCalled();
+    expect(io.kill).not.toHaveBeenCalled();
+    expect(r.run().cleanups).toBeUndefined();
+  });
+
+  it("watch1 AC-8: process exit while base-check runs: the engine's watch is cleaned with when end, and not again by the engine", async () => {
+    const r = repo({ test: ": > .git/in-check; sleep 60" });
+    const io = markedIo(r, "base-check");
+    const err = catchStderr();
+    try {
+      await alone(["exit"], async () => {
+        const s = abortOnSignals();
+        let fired = false;
+        const poll = setInterval(() => {
+          if (!fired && existsSync(join(r.dir, ".git", "in-check"))) {
+            fired = true;
+            process.emit("exit", 1);
+          }
+        }, 50);
+        try {
+          expect(await startRun({ ...r.opts({ signal: s.signal }), processes: io, mode: "quick", description: DESC })).toBe(1);
+        } finally {
+          clearInterval(poll);
+          s.dispose();
+        }
+        expect(fired).toBe(true);
+      });
+    } finally {
+      err.restore();
+    }
+    expect(io.kill).toHaveBeenCalledWith(LEFT);
+    expect(r.run().cleanups).toMatchObject([{ when: "end", step: "base-check", count: 1 }]);
+    expect(r.run().cleanups).toHaveLength(1);
+    expect(err.cleanups()).toHaveLength(1);
+    expect(cleanupLines(r)).toEqual([]);
+  });
+});
+
+describe("watch1 AC-19: the driver ends with no live watch", () => {
+  it("watch1 AC-19: exit after the watch was removed makes no reading and writes no record", async () => {
+    const r = await stoppedRun();
+    const io = markedIo(r, "base-check");
+    const { child, watch } = fakeWatch(r, io);
+    const remove = registerWatch({ run: r.run(), projectDir: r.dir, io, watch, child });
+    await watch.stop();
+    remove();
+    io.read.mockClear();
+    io.readAsync.mockClear();
+    const before = readFileSync(join(r.dir, ".claude/tmp/runs", r.run().id, "run.json"), "utf8");
+    const err = catchStderr();
+    try {
+      await alone(["exit"], async () => {
+        const s = abortOnSignals();
+        try {
+          process.emit("exit", 1);
+        } finally {
+          s.dispose();
+        }
+      });
+    } finally {
+      err.restore();
+    }
+    expect(readings(io)).toBe(0);
+    expect(io.kill).not.toHaveBeenCalled();
+    expect(readFileSync(join(r.dir, ".claude/tmp/runs", r.run().id, "run.json"), "utf8")).toBe(before);
+    expect(err.cleanups()).toEqual([]);
+  });
+
+  it("watch1 AC-19: exit after a run whose checks and call ran makes no reading: the engine removed each watch", async () => {
+    const r = repo();
+    r.script([impl({ writes: FIXED })]);
+    const io = fakeIo(null);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(readings(io)).toBeGreaterThan(0);
+    const after = readings(io);
+    await alone(["exit"], async () => {
+      const s = abortOnSignals();
+      try {
+        process.emit("exit", 1);
+      } finally {
+        s.dispose();
+      }
+    });
+    expect(readings(io)).toBe(after);
+    expect(r.run().cleanups).toBeUndefined();
+  });
+});
+
+describe("watch1 AC-7: the first signal ends a check as aborted", () => {
+  it("watch1 AC-7: SIGTERM while base-check runs: one record when check, written before the run is written interrupted", async () => {
+    const r = repo({ test: ": > .git/in-check; sleep 60" });
+    const io = markedIo(r, "base-check");
+    await alone(["SIGTERM"], async () => {
+      const s = abortOnSignals();
+      let fired = false;
+      const poll = setInterval(() => {
+        if (!fired && existsSync(join(r.dir, ".git", "in-check"))) {
+          fired = true;
+          process.emit("SIGTERM", "SIGTERM");
+        }
+      }, 50);
+      try {
+        expect(await startRun({ ...r.opts({ signal: s.signal }), processes: io, mode: "quick", description: DESC })).toBe(1);
+      } finally {
+        clearInterval(poll);
+        s.dispose();
+      }
+    });
+    const run = r.run();
+    expect(run.status).toBe("running");
+    expect(run.next).toBe("base-check");
+    expectRecord(r, io, "check", "base-check");
+    const lines = r.out;
+    const cleanupAt = lines.findIndex((l) => l.startsWith("Cleanup after base-check (check)"));
+    const interruptedAt = lines.findIndex((l) => l.startsWith("Interrupted at base-check"));
+    expect(cleanupAt).toBeGreaterThanOrEqual(0);
+    expect(interruptedAt).toBeGreaterThan(cleanupAt);
   });
 });
 

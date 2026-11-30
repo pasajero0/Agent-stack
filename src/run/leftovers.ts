@@ -349,6 +349,9 @@ export function markCheckOnce(io: ProcessIo): string | null {
 /** watch1: cleanup is on for this io (its mark check passed and no reading error turned it off since). */
 export const cleanupOn = (io: ProcessIo): boolean => markCheckOnce(io) === null;
 
+/** watch1 AC-8: this io is in the cleanup-off state; unlike `cleanupOn`, it never runs the mark check. */
+export const cleanupIsOff = (io: ProcessIo): boolean => typeof markAnswers.get(io) === "string";
+
 /**
  * watch1 AC-15: a reading error turns cleanup off for this io, for the life of the process. False when it was off
  * already, so the caller prints the cleanup-off line once.
