@@ -94,11 +94,21 @@ describe("eval runner report edge cases", () => {
   it("evals1 AC-17: an eval run changes nothing in the repo except the results file in the out dir", () => {
     const tasks = tasksDir(["t1"]);
     const runsDir = join(REPO_ROOT, ".claude", "tmp", "runs");
+    // A driver run that holds the lock (this suite run as its base-check) writes its own folder meanwhile.
+    const lockFile = join(runsDir, "lock");
+    const live = existsSync(lockFile) ? (JSON.parse(readFileSync(lockFile, "utf8")) as { id?: string }).id : undefined;
+    const others = (): string =>
+      live === undefined
+        ? listing(runsDir)
+        : listing(runsDir)
+            .split("\n")
+            .filter((l) => !l.startsWith(`${join(runsDir, live)}/`))
+            .join("\n");
     const snap = () => ({
       status: git("--no-optional-locks", "status", "--porcelain"),
       head: git("rev-parse", "HEAD"),
       tasks: listing(tasks),
-      runs: listing(runsDir),
+      runs: others(),
     });
     const before = snap();
     const r = runEval(["--tasks-dir", tasks, "--k", "1", "--yes"], { fakeScript: fakeScript(1) });
