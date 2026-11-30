@@ -58,6 +58,9 @@ argument-hint: "<stage id, e.g. A0>"
      whatever the code does. The driver refuses a plan with one.
    - **A missing test file must be red.** A runner given a file list may skip a file that does not exist yet
      and pass. So a verify that names test files starts with `test -f <file> &&` for each one.
+   - **Every verify is from the allowed commands only.** Run `.claude/bin/allowed --list` to see the list.
+     A verify has no `$` and no backslash. A role cannot change the list: guard-file blocks an edit of
+     `.claude/gates.json`. The driver refuses a plan with a verify outside the list.
    - **One task = one reviewable step** (roughly one commit). Split anything bigger.
 3. **Assign a tier and a complexity** to each task (see `## Complexity`). Tier × complexity is the task's
    cell; under the driver, `.claude/gates.json → routing` picks the implementer's model and effort for it:

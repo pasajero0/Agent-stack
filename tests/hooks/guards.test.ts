@@ -304,6 +304,13 @@ describe("guard-file", () => {
     expect(runHook(dir, "guard-file.sh", writeTool(rel)).code).toBe(2);
   });
 
+  it("allow1 AC-13: guard-file blocks an Edit and a Write of .claude/gates.json", () => {
+    expect(runHook(dir, "guard-file.sh", edit(join(dir, ".claude/gates.json"))).code).toBe(2);
+    expect(runHook(dir, "guard-file.sh", writeTool(".claude/gates.json")).code).toBe(2);
+    expect(runHook(dir, "guard-file.sh", edit(join(dir, "src/other.ts"))).code).toBe(0);
+    expect(runHook(dir, "guard-file.sh", writeTool("src/other.ts")).code).toBe(0);
+  });
+
   it("blocks generated files and the lockfile", () => {
     expect(runHook(dir, "guard-file.sh", edit(join(dir, "dist/index.js"))).code).toBe(2);
     expect(runHook(dir, "guard-file.sh", edit(join(dir, "pnpm-lock.yaml"))).code).toBe(2);
