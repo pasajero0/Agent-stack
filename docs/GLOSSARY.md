@@ -141,6 +141,12 @@ it here first.
     and left it alone. The human fixes the test or the spec, or answers; no attempt is counted.
   - **Tests changed** reason: the task deleted or weakened a test that was there before it, or changed a check
     config (CI, test or lint settings). The human allows the change or sends the task back.
+  - **Refused command** reason (`refused-command`): a check command is not allowed by the allow list, so the driver
+    did not run it. The human changes the command or the list by hand and retries; no attempt is counted.
+- **Allow list** — `gates.json` → `run.allowedCommands`: the commands the driver may run as checks (each task's
+  verify, the config commands, the base-check). Each entry is a prefix of whole words; everything else is refused.
+  Without the setting, a default from `commands` holds. One matcher, `.claude/bin/allowed`, decides for the driver
+  and for `.claude/bin/verify`. It limits the command line, not what the command runs.
 - **Role** — what one Claude call is asked to be: scout, clarify, spec, plan, implement or review. Each role has
   its own tools, model and output schema. Its rules come from the project's skill or agent, never from a copy
   in the driver (scout has none: its few rules are in the driver's prompt; clarify loads the grill skill). The role returns
