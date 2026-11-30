@@ -81,6 +81,7 @@ describe("run stats format", () => {
       "  first pass 2/3 (67%) · iterations per task 1.33",
       "  rejected: spec 0 · plan 1 · accept 0",
       "  limit stops: attempts 0 · blocked 0 · review-loop 0 · fuse 0 · decision 0 · test-conflict 0 · tests-changed 0 · refused-command 0 · unknown 0",
+      "  deferred tasks: 0 (attempts 0 · blocked 0 · review-loop 0)",
       "  calls: scout 0 · clarify 0 · spec 0 · plan 0 · implement 0 · review 0 · missing 0",
       "  permission denials: 0",
       "  time: 14:05 work + 3:10 waiting (1 run without times)",
@@ -124,7 +125,7 @@ describe("run stats format", () => {
   it("stats1 AC-11: --json with nothing counted gives the empty shape", async () => {
     putRun(A, "{oops");
     const j = await json();
-    expect(j["version"]).toBe(3);
+    expect(j["version"]).toBe(4);
     expect(j["runs"]).toEqual([]);
     expect(j["skipped"]).toEqual([{ id: A, reason: "run.json is malformed: not JSON" }]);
     expect(j["warnings"]).toEqual([]);
@@ -138,7 +139,7 @@ describe("run stats format", () => {
   it("stats1 AC-7: --json holds the Contract's shape and the same numbers as the text", async () => {
     seed();
     const j = await json();
-    expect(j["version"]).toBe(3);
+    expect(j["version"]).toBe(4);
     expect(j["runs"]).toHaveLength(2);
     const r = j["runs"][0];
     expect(r).toMatchObject({
