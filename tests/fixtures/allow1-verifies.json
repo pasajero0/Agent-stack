@@ -1,0 +1,57 @@
+{
+  "list": [
+    "pnpm test",
+    "pnpm typecheck",
+    "pnpm vitest run",
+    "pnpm test:procs",
+    "pnpm test:fast",
+    "pnpm test:slow",
+    "pnpm build",
+    "test",
+    "true",
+    "grep",
+    ".claude/bin/verify",
+    ".claude/bin/trace",
+    ".claude/bin/health"
+  ],
+  "stop1": [
+    "test -f tests/run/leftovers-mark.test.ts && pnpm typecheck && pnpm vitest run -t \"stop1 AC-(1|23):\"",
+    "test -f tests/run/leftovers-read.test.ts && pnpm typecheck && pnpm vitest run tests/run/leftovers-read.test.ts -t \"stop1 AC-(17|26|27|31):\"",
+    "test -f tests/run/leftovers-cleanup.test.ts && pnpm typecheck && pnpm vitest run tests/run/leftovers-cleanup.test.ts -t \"stop1 AC-(6|15|16|24|25|30):\"",
+    "test -f tests/run/stop1-run-file.test.ts && pnpm typecheck && pnpm vitest run tests/run/stop1-run-file.test.ts -t \"stop1 AC-(13|21):\"",
+    "test -f tests/run/engine-leftovers.test.ts && pnpm typecheck && pnpm test:procs && pnpm vitest run --project slow -t \"stop1 AC-(2|3|6|14):\"",
+    "test -f tests/run/engine-cleanup-off.test.ts && pnpm typecheck && pnpm vitest run tests/run/engine-cleanup-off.test.ts -t \"stop1 AC-(17|18):\"",
+    "test -f tests/run/driver-stop.mjs && test -f tests/run/engine-leftovers.test.ts && pnpm typecheck && pnpm test:procs",
+    "test -f tests/run/stop1-status-stats.test.ts && pnpm typecheck && pnpm vitest run -t \"stop1 AC-(7|21):\" && pnpm vitest run tests/run/stats-format.test.ts tests/run/stats-command.test.ts",
+    "test -f tests/run/stop-mark.test.ts && pnpm typecheck && pnpm vitest run -t \"stop1 AC-(8|19|20|28|34):\"",
+    "test -f tests/run/engine-stop.test.ts && pnpm typecheck && pnpm vitest run tests/run/engine-stop.test.ts -t \"stop1 AC-(9|10|11|28|29|34):\"",
+    "test -f tests/run/engine-resume-stop.test.ts && test -f tests/run/engine-leftovers.test.ts && pnpm typecheck && pnpm vitest run tests/run/engine-resume-stop.test.ts -t \"stop1 AC-(12|22|34):\" && pnpm test:procs",
+    "test -f tests/docs/stop1-docs.test.ts && pnpm vitest run tests/docs/stop1-docs.test.ts -t \"stop1 AC-32:\"",
+    "test -f tests/docs/stop1-specs.test.ts && pnpm vitest run tests/docs/stop1-specs.test.ts -t \"stop1 AC-33:\" && .claude/bin/trace v04 && .claude/bin/trace stats1",
+    ".claude/bin/trace stop1 && awk 'END{exit NR>400}' src/run/leftovers.ts && awk 'END{exit NR>400}' src/run/engine/index.ts && awk 'END{exit NR>400}' src/run/engine/stop-mark.ts && pnpm typecheck && pnpm test && pnpm test:procs"
+  ],
+  "grill1": [
+    "test -f tests/run/grill1-schemas.test.ts && pnpm vitest run tests/run/grill1-schemas.test.ts -t \"grill1 AC-(3|12|15):\" && pnpm typecheck",
+    "test -f tests/run/grill1-run-file.test.ts && pnpm vitest run tests/run/grill1-run-file.test.ts -t \"grill1 AC-10:\"",
+    "test -f tests/claude/grill1-templates.test.ts && pnpm vitest run tests/claude/grill1-templates.test.ts tests/claude/harness.test.ts -t \"grill1 AC-(7|8):|harness\"",
+    "test -f tests/run/grill1-clarify-prompt.test.ts && pnpm vitest run tests/run/grill1-clarify-prompt.test.ts tests/run/prompts.test.ts tests/run/scout-prompts.test.ts && pnpm typecheck",
+    "test -f tests/run/grill1-answers-card.test.ts && pnpm vitest run tests/run/grill1-answers-card.test.ts -t \"grill1 AC-(4|9|16|17|22):\" && pnpm vitest run tests/run/engine-task.test.ts tests/run/engine-cards.test.ts",
+    "test -f tests/run/grill1-minor-input.test.ts && pnpm vitest run tests/run/grill1-minor-input.test.ts -t \"grill1 AC-(5|13|14|18|19|21):\"",
+    "test -f tests/run/grill1-spec-prompt.test.ts && pnpm vitest run tests/run/grill1-spec-prompt.test.ts -t \"grill1 AC-(6|10|20):\" && pnpm vitest run tests/run/prompts.test.ts tests/run/engine-task-plan.test.ts",
+    "test -f tests/docs/grill1-docs.test.ts && pnpm vitest run tests/docs/grill1-docs.test.ts -t \"grill1 AC-23:\"",
+    "test -f tests/docs/grill1-specs.test.ts && pnpm vitest run tests/docs/grill1-specs.test.ts -t \"grill1 AC-24:\" && .claude/bin/trace v04 && .claude/bin/trace scout1",
+    ".claude/bin/trace && .claude/bin/trace --terms grill1 && test $(wc -l < src/run/prompts.ts) -le 400 && test $(wc -l < src/run/schemas.ts) -le 400 && test $(wc -l < src/run/role-schemas.ts) -le 400 && test $(wc -l < src/run/run-file.ts) -le 400 && test $(wc -l < src/run/engine/steps-task.ts) -le 400 && pnpm typecheck && pnpm test"
+  ],
+  "watch1": [
+    "grep -sq \"watch1 AC-10:\" tests/run/leftovers-read.test.ts tests/run/leftovers-mark.test.ts && grep -sq \"watch1 AC-21:\" tests/run/leftovers-read.test.ts tests/run/leftovers-mark.test.ts && grep -sq \"watch1 AC-23:\" tests/run/leftovers-read.test.ts tests/run/leftovers-mark.test.ts && grep -sq \"watch1 AC-9:\" tests/run/leftovers-read.test.ts tests/run/leftovers-mark.test.ts && grep -sq \"watch1 AC-14:\" tests/run/leftovers-read.test.ts tests/run/leftovers-mark.test.ts && pnpm typecheck && pnpm vitest run --project fast tests/run/leftovers-read.test.ts tests/run/leftovers-mark.test.ts tests/run/leftovers-cleanup.test.ts",
+    "test -f tests/run/process-watch.test.ts && grep -sq \"watch1 AC-2:\" tests/run/process-watch.test.ts tests/run/leftovers-cleanup.test.ts && grep -sq \"watch1 AC-3:\" tests/run/process-watch.test.ts tests/run/leftovers-cleanup.test.ts && grep -sq \"watch1 AC-11:\" tests/run/process-watch.test.ts tests/run/leftovers-cleanup.test.ts && grep -sq \"watch1 AC-12:\" tests/run/process-watch.test.ts tests/run/leftovers-cleanup.test.ts && grep -sq \"watch1 AC-13:\" tests/run/process-watch.test.ts tests/run/leftovers-cleanup.test.ts && grep -sq \"watch1 AC-17:\" tests/run/process-watch.test.ts tests/run/leftovers-cleanup.test.ts && grep -sq \"watch1 AC-18:\" tests/run/process-watch.test.ts tests/run/leftovers-cleanup.test.ts && pnpm typecheck && pnpm vitest run --project fast tests/run/process-watch.test.ts tests/run/leftovers-cleanup.test.ts tests/run/leftovers-read.test.ts tests/run/leftovers-mark.test.ts",
+    "test -f tests/run/process-watch.test.ts && grep -q \"watch1 AC-1:\" tests/run/process-watch.test.ts && grep -q \"watch1 AC-4:\" tests/run/process-watch.test.ts && grep -q \"watch1 AC-15:\" tests/run/process-watch.test.ts && pnpm typecheck && pnpm vitest run --project fast tests/run/process-watch.test.ts",
+    "test -f tests/run/engine-watch.test.ts && grep -q \"watch1 AC-9:\" tests/run/engine-watch.test.ts && grep -q \"watch1 AC-14:\" tests/run/engine-watch.test.ts && pnpm typecheck && pnpm vitest run --project slow tests/run/engine-watch.test.ts tests/run/engine-cell.test.ts tests/run/engine-quick.test.ts tests/run/e2e.test.ts",
+    "test -f tests/run/engine-watch.test.ts && grep -q \"watch1 AC-5:\" tests/run/engine-watch.test.ts && grep -q \"watch1 AC-22:\" tests/run/engine-watch.test.ts && grep -q \"watch1 AC-16:\" tests/run/engine-watch.test.ts && pnpm typecheck && pnpm vitest run --project slow tests/run/engine-watch.test.ts && pnpm vitest run --project fast tests/run/claude.test.ts",
+    "test -f tests/run/engine-watch.test.ts && grep -q \"watch1 AC-6:\" tests/run/engine-watch.test.ts && grep -q \"watch1 AC-15:\" tests/run/engine-watch.test.ts && grep -q \"watch1 AC-16:\" tests/run/engine-watch.test.ts && pnpm typecheck && pnpm vitest run --project slow tests/run/engine-watch.test.ts && pnpm vitest run --project fast tests/run/checks.test.ts",
+    "test -f tests/run/engine-watch.test.ts && grep -q \"watch1 AC-8:\" tests/run/engine-watch.test.ts && grep -q \"watch1 AC-19:\" tests/run/engine-watch.test.ts && grep -q \"watch1 AC-7:\" tests/run/engine-watch.test.ts && pnpm typecheck && pnpm vitest run --project slow tests/run/engine-watch.test.ts tests/run/process-group.test.ts",
+    "test -f tests/run/engine-leftovers.test.ts && test -f tests/run/driver-leftovers.mjs && grep -q \"watch1 AC-6:\" tests/run/engine-leftovers.test.ts && grep -q \"watch1 AC-7:\" tests/run/engine-leftovers.test.ts && grep -q \"watch1 AC-8:\" tests/run/engine-leftovers.test.ts && grep -q \"watch1 AC-12:\" tests/run/engine-leftovers.test.ts && grep -q '\"test:procs\"' package.json && pnpm typecheck && pnpm build && pnpm test:procs",
+    "test -f tests/run/watch1-docs.test.ts && grep -q \"watch1 AC-20:\" tests/run/watch1-docs.test.ts && pnpm vitest run --project fast tests/run/watch1-docs.test.ts",
+    ".claude/bin/trace watch1 && .claude/bin/trace --terms watch1 && pnpm typecheck && pnpm build && pnpm test && pnpm test:procs"
+  ]
+}
