@@ -235,6 +235,8 @@ Run status moves `running` ⇄ `waiting` (at a gate), and ends `finished` | `can
 | commit | commit refused | implement (attempt + 1) | AC-42 |
 | gate:limit | retry / raise fuse / cancel | `returnTo` (on the retry route) / `returnTo` / cancelled | AC-31 |
 | gate:limit (decision, test conflict) | retry with a comment | `returnTo`, no attempt, same model | AC-57, AC-64 |
+| gate:limit (attempts, blocked, review loop) | retry, with or without a comment | `returnTo` (implement), attempt + 1; the comment is stored | AC-91, AC-92 |
+| gate:limit (attempts, blocked, review loop) | `v`: fixed by hand | checks (no attempt, no implement call); red: gate:limit again | AC-93, AC-94 |
 
 ## Contract
 
@@ -741,6 +743,25 @@ Before committing, the driver normalises the header so that `@commitlint/config-
     driver keeps. A spec or plan call whose result is undone adds nothing, except at gate:limit (decision),
     which shows that call's items (AC-57).
   - A denial is one line: `permission denied: <tool> <file_path or command>`, cut to 120 characters.
+- **AC-91:** WHEN the human gives an answer for a task at gate:limit (test conflict, tests changed, or a retry
+  with a comment, AC-92), THE SYSTEM SHALL add it to the task's `humanAnswers` list in the run file.
+  - Checks and review never write or clear this list; `lastFeedback` is still replaced by them.
+  - Every implement attempt of that task SHALL get the whole list, oldest first, one line each
+    `FROM THE HUMAN: <answer>`.
+  - A run file written by 0.6.0 has no `humanAnswers`; it loads, and the list reads as empty.
+- **AC-92:** WHEN gate:limit with the reason attempts, blocked or review loop is answered `r` followed by text,
+  THE SYSTEM SHALL act as for `r` (a new attempt on the retry route) and also store the text as in AC-91.
+  `r` alone works as before and stores nothing.
+- **AC-93:** WHEN gate:limit with the reason attempts, blocked or review loop is answered `v` (the human fixed
+  the task by hand: changes in the working tree, or a commit on top), THE SYSTEM SHALL not call implement and
+  SHALL count no attempt. It SHALL run the task's checks again and, if they are green, go on as after a normal
+  implement: review if needed, commit, the next task.
+  - If HEAD is above the task base and nothing is left uncommitted, the commit step records HEAD as the task's
+    commit.
+- **AC-94:** IF the checks after `v` are red, THEN THE SYSTEM SHALL stop at gate:limit again, with the same
+  reason and the check output as last feedback. No attempt is counted.
+- **AC-95:** THE SYSTEM SHALL list `v` on the gate:limit card for the reasons attempts, blocked and review loop,
+  and for no other reason.
 
 ### Unhappy path
 
@@ -1233,6 +1254,11 @@ Manual check, once, with the real `claude` on a scratch repo:
   (`run.allowedCommands`) decides which check commands the driver runs. Gate:plan-approve shows each refused
   verify and offers no approve; at gate:limit `refused-command` only retry and cancel are offered. A verify with
   command substitution is refused. Why: allow1.
+
+- 2026-11-30 — state table (gate:limit), AC-91 to AC-95: the human's answers at gate:limit are kept per task in
+  `humanAnswers` and go to every later attempt; `r` takes an optional comment for attempts, blocked and review
+  loop; new answer `v` (fixed by hand) runs the checks again with no implement call and no attempt. Why: Q1 — an
+  answer was lost when the next check or review replaced `lastFeedback`, and a hand fix could not continue the run.
 
 - 2026-11-30 — AC-78, AC-79: the driver prints two lines around each check command (start with number and count,
   end with result and time; `final check`, `rerun`) and `still running · <n>s` after 30 seconds without a progress

@@ -47,6 +47,8 @@ export interface RunTask {
   attempts: number;
   blockingCount: number | null;
   lastFeedback: string | null;
+  /** The human's answers at gate:limit for this task, oldest first; checks and review never overwrite them (Q1). A 0.6.0 run file has none. */
+  humanAnswers?: string[];
   checks: CheckResult[];
   notes: string[];
   /** Changes to frozen tests or check configs the human allowed at gate:limit (AC-66). */
@@ -170,6 +172,8 @@ export interface RunFile {
   cell?: string | null;
   /** The command a gate:limit `refused-command` stop names (allow1); removed on retry or cancel. */
   refused?: { what: string; cmd: string; why: string };
+  /** Q1: set by `v` at gate:limit (the stop's reason); the next checks run that is red stops there again, no attempt counted. */
+  handFix?: LimitReason;
   /** The cleanups that killed leftover processes (stop1). Optional: an older run file has none. */
   cleanups?: CleanupRecord[];
   /** Why cleanup is off for this run (stop1); absent when it is on. */

@@ -222,6 +222,8 @@ export function implementPrompt(
     taskDesc: string;
     criteria: string[];
     feedback: string | null;
+    /** Every answer the human gave for this task at gate:limit, oldest first (Q1). */
+    humanAnswers?: string[];
     /** The commands its `--allowedTools` is built from; the prompt lists the same (AC-4). */
     commands: CallCommands;
   }
@@ -244,6 +246,7 @@ export function implementPrompt(
     ...(p.criteria.length ? p.criteria : ["(none listed)"]),
   ];
   if (p.feedback) lines.push("", "FROM THE PROGRAM (checks or review of the previous attempt):", dataTag("feedback", p.feedback));
+  if (p.humanAnswers && p.humanAnswers.length > 0) lines.push("", ...p.humanAnswers.map((a) => `FROM THE HUMAN: ${a}`));
   lines.push(
     "",
     p.commands.verify.trim() === "" ? "This task has no verify command." : `The task's verify: \`${p.commands.verify}\` (the driver runs it after you).`,

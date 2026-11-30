@@ -7,7 +7,7 @@ import { type CheckRun } from "../checks.js";
 import { loadRunConfig } from "../config.js";
 import { RunError } from "../errors.js";
 import { diffStat, dirtyPaths, git, headSha } from "../git.js";
-import type { GateRecord, RunFile } from "../types.js";
+import type { GateRecord, LimitReason, RunFile, RunTask } from "../types.js";
 import { limitAnswers, limitPrompt, refusedFacts } from "./limit-prompt.js";
 import { requirePlanOnResume } from "./plan-file.js";
 import { timeFacts } from "./timing.js";
@@ -286,6 +286,14 @@ function raise(run: RunFile, answer: string): RunFile["fuse"] | string {
   return { usd: n };
 }
 
+/** The stops where `v` (fixed by hand) is offered (Q1). */
+const HAND_FIX: readonly LimitReason[] = ["attempts", "blocked", "review-loop"];
+
+/** Q1: the human's answer joins the task's list; checks and review never write it. */
+function keepAnswer(t: RunTask, answer: string): void {
+  t.humanAnswers = [...(t.humanAnswers ?? []), answer];
+}
+
 export const limitGate: StepHandler = async (ctx) => {
   showCard(ctx, limitCard(ctx));
   const { run } = ctx;
@@ -321,7 +329,7 @@ export const limitGate: StepHandler = async (ctx) => {
       if (c === null) return NO_INPUT;
       const task = run.returnTo ? parseNext(run.returnTo).task : null;
       const t = run.tasks.find((x) => x.id === task);
-      if (t) t.lastFeedback = [t.lastFeedback, `FROM THE HUMAN: ${c}`].filter((x) => x !== null).join("\n");
+      if (t) keepAnswer(t, c);
       recordGate(ctx, "gate:limit", "retry", c, { reason: "test-conflict" });
       return { type: "resume" };
     }
@@ -343,15 +351,28 @@ export const limitGate: StepHandler = async (ctx) => {
       invalid(ctx, "Answer a (allow), r (retry, then a comment) or c (cancel).");
       continue;
     }
-    if (s === "r") {
+    const task = run.returnTo ? parseNext(run.returnTo).task : null;
+    const t = run.tasks.find((x) => x.id === task);
+    if (s === "r" || s.startsWith("r ")) {
       // A retry is a new attempt, so it runs on the retry route of the routing (AC-16, AC-31, effort1 AC-11).
-      const task = run.returnTo ? parseNext(run.returnTo).task : null;
-      const t = run.tasks.find((x) => x.id === task);
-      if (t) t.attempts += 1;
-      recordGate(ctx, "gate:limit", "retry");
+      // Q1: text after r is kept with the task's other answers.
+      const c = s.slice(1).trim();
+      if (t) {
+        t.attempts += 1;
+        if (c !== "") keepAnswer(t, c);
+      }
+      recordGate(ctx, "gate:limit", "retry", c === "" ? null : c);
       return { type: "resume" };
     }
-    invalid(ctx, run.limitReason === "decision" || run.limitReason === "test-conflict" ? "Answer r and your answer, or c (cancel)." : "Answer r (retry) or c (cancel).");
+    if (s === "v" && t && run.limitReason !== null && HAND_FIX.includes(run.limitReason)) {
+      // Q1: the human fixed the task by hand. No implement call and no attempt; the checks run next, and a red
+      // check stops here again (handFix tells the checks step).
+      run.handFix = run.limitReason;
+      run.returnTo = taskNext("checks", t.id);
+      recordGate(ctx, "gate:limit", "fixed", null, { reason: run.limitReason });
+      return { type: "resume" };
+    }
+    invalid(ctx, run.limitReason === "decision" || run.limitReason === "test-conflict" ? "Answer r and your answer, or c (cancel)." : "Answer r (retry, text may follow), v (fixed by hand) or c (cancel).");
   }
 };
 
@@ -376,7 +397,7 @@ async function testsChangedAnswer(ctx: Ctx, s: string): Promise<StepEvent | null
   if (c === null) return NO_INPUT;
   t.attempts += 1;
   t.pendingChanges = [];
-  t.lastFeedback = [t.lastFeedback, `FROM THE HUMAN: ${c}`].filter((x) => x !== null).join("\n");
+  keepAnswer(t, c);
   run.returnTo = taskNext("implement", t.id);
   recordGate(ctx, "gate:limit", "retry", c, { reason: "tests-changed" });
   return { type: "resume" };

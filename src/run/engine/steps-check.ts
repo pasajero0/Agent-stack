@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { verifyFailing, verifyTail, type CheckRun } from "../checks.js";
-import { commitPaths, diffLines, git, headSha, normaliseHeader, taskDiffPaths } from "../git.js";
+import { commitPaths, diffLines, dirtyPaths, git, headSha, normaliseHeader, taskDiffPaths } from "../git.js";
 import { reviewPrompt } from "../prompts.js";
 import { blockingCount, isBlocking, parseReview, type ReviewOutput } from "../schemas.js";
 import { judgeCall } from "./call.js";
@@ -92,6 +92,13 @@ export const checks: StepHandler = async (ctx, id) => {
     const item = items[i];
     return item && !r.skipped && r.exit !== 0 ? [checkFeedback(ctx, item, r)] : [];
   });
+  // Q1: after `v` at gate:limit, a red check stops there again with its output; no attempt is counted.
+  const handFix = ctx.run.handFix;
+  delete ctx.run.handFix;
+  if (red.length > 0 && handFix !== undefined) {
+    task.lastFeedback = red.join("\n\n");
+    return toLimit(ctx, handFix, taskNext("implement", task.id));
+  }
   if (red.length > 0) return failAttempt(ctx, task, red.join("\n\n"));
   // The mode decides, an empty diff included: task mode reviews it before commit "empty" (AC-20, AC-46).
   return ctx.mode.needsReview(ctx, task, diffLines(ctx.projectDir, baseOf(task))) ? { type: "review" } : { type: "commit" };
@@ -184,6 +191,11 @@ export const commit: StepHandler = async (ctx, id) => {
   const header = normaliseHeader(out.commit.type, ctx.run.mode === "task" ? ctx.run.stage : "quick", out.commit.subject);
   const head = headSha(dir);
   if (head !== base && git(dir, ["log", "-1", "--format=%s"]).stdout.trim() === header) {
+    task.commit = head;
+    return after();
+  }
+  // Q1: a commit the human made by hand (gate:limit `v`) carries the task: nothing is left to commit, so HEAD is the commit.
+  if (head !== base && dirtyPaths(dir).length === 0 && git(dir, ["merge-base", "--is-ancestor", base, "HEAD"]).ok) {
     task.commit = head;
     return after();
   }

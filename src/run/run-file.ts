@@ -106,6 +106,8 @@ function task(v: unknown, f: string): RunTask {
     attempts: count(o.attempts, `${f}.attempts`),
     blockingCount: o.blockingCount === null ? null : count(o.blockingCount, `${f}.blockingCount`),
     lastFeedback: strOrNull(o.lastFeedback, `${f}.lastFeedback`),
+    // Q1: a run file written by 0.6.0 has none.
+    ...(o.humanAnswers === undefined ? {} : { humanAnswers: strings(o.humanAnswers, `${f}.humanAnswers`) }),
     checks: arr(o.checks, `${f}.checks`, (x) => check(x, `${f}.checks`)),
     notes: strings(o.notes, `${f}.notes`),
     // A run file from before AC-66 has none.
@@ -224,6 +226,8 @@ export function toRunFile(v: unknown, id: string): RunFile {
     ...(o.cell === undefined ? {} : { cell: cellOf(o.cell, mode) }),
     // allow1 AC-11: a run file from before this stage has none.
     ...(o.refused === undefined ? {} : { refused: refusedOf(o.refused) }),
+    // Q1: a run file from before this stage has none.
+    ...(o.handFix === undefined ? {} : { handFix: oneOf(LIMITS, o.handFix, "handFix") }),
     // stop1 AC-13: a run file from before this stage has none of these.
     ...(o.cleanups === undefined ? {} : { cleanups: arr(o.cleanups, "cleanups", cleanup) }),
     ...(o.cleanupOff === undefined ? {} : { cleanupOff: o.cleanupOff !== "" ? str(o.cleanupOff, "cleanupOff") : bad("cleanupOff") }),

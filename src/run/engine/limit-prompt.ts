@@ -26,6 +26,17 @@ export function limitPrompt(reason: string, routing: Routing): { text: string; a
         text: "change the command or the allow list by hand, then retry; or cancel",
         answers: [{ key: "r", follows: null, label: "retry (gates.json and tasks.json are read again; no attempt is counted)" }, A.cancel],
       };
+    case "attempts":
+    case "blocked":
+    case "review-loop":
+      return {
+        text: "retry (r may be followed by a comment for the implementer), say you fixed the task by hand, or cancel",
+        answers: [
+          { key: "r", follows: null, label: `retry (${attempt})` },
+          { key: "v", follows: null, label: "I fixed it by hand (the checks run again; no attempt is counted)" },
+          A.cancel,
+        ],
+      };
     default:
       return { text: "retry or cancel", answers: [{ key: "r", follows: null, label: `retry (${attempt})` }, A.cancel] };
   }
