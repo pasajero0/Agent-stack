@@ -25,6 +25,12 @@ const SLOW = [
   "tests/claude/sandbox-deny-write.test.ts",
 ];
 
+/**
+ * watch1: the real-process tests use the real process list and real children. They run only with `pnpm test:procs`,
+ * so a closed process list (a sandbox) does not make `pnpm test` red.
+ */
+const PROCS = ["tests/run/engine-leftovers.test.ts"];
+
 export default defineConfig({
   test: {
     globals: true,
@@ -33,13 +39,17 @@ export default defineConfig({
     workspace: [
       {
         extends: true,
-        test: { name: "fast", include: ["tests/**/*.test.ts"], exclude: SLOW },
+        test: { name: "fast", include: ["tests/**/*.test.ts"], exclude: [...SLOW, ...PROCS] },
       },
       {
         extends: true,
         // Fewer processes on CI come from the CLI (`--maxWorkers`): vitest takes it per run, not per project.
         // 20 s a test: a whole driver path spawns git and the fake many times, and passed 5.04 s under load.
-        test: { name: "slow", include: SLOW, pool: "forks", testTimeout: 20_000 },
+        test: { name: "slow", include: SLOW, exclude: PROCS, pool: "forks", testTimeout: 20_000 },
+      },
+      {
+        extends: true,
+        test: { name: "procs", include: PROCS, pool: "forks" },
       },
     ],
   },

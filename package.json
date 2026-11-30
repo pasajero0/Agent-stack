@@ -19,6 +19,7 @@
     "test": "pnpm test:fast && pnpm test:slow",
     "test:fast": "vitest run --project fast",
     "test:slow": "vitest run --project slow",
+    "test:procs": "vitest run --project procs",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "defects": "node scripts/defect-causes.mjs",
