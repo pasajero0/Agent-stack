@@ -53,6 +53,11 @@ export interface CallIo {
   /** Number of this call in the run; names `calls/<n>-<role>.json`. */
   callNo: number;
   timeoutMs: number;
+  /**
+   * Q1: stop the call when its stdout was silent this long and no Bash tool it started is open; the outcome is
+   * `quiet`. Unset = no silence limit.
+   */
+  quietMs?: number;
   /** Extra environment; also the source of `AGENT_STACK_CLAUDE` (falls back to process.env). */
   env?: Record<string, string>;
   /** Checks `structured_output`; returns an error message or null. */
@@ -105,6 +110,8 @@ export type CallOutcome =
   // costUsd is null when the cost is unknown: a killed call, or a result without total_cost_usd (AC-62).
   | { kind: "ok"; output: unknown; costUsd: number | null; denials: string[]; turns: number }
   | { kind: "infra"; message: string; costUsd: number | null }
+  // Q1: the call printed nothing for `seconds` with no Bash tool open and was stopped.
+  | { kind: "quiet"; message: string; costUsd: number | null; turns: number; seconds: number }
   | {
       kind: "turns" | "exec-error" | "timeout" | "aborted" | "budget" | "schema";
       message: string;
@@ -198,6 +205,25 @@ export function buildArgs(spec: CallSpec, scope: CallScope): string[] {
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/**
+ * Q1: keeps `open` as the ids of the Bash tools the role started that have no `tool_result` yet. A `tool_use`
+ * of an assistant event opens one; a `tool_result` of a user event closes it.
+ */
+export function trackBash(event: unknown, open: Set<string>): void {
+  if (!isRecord(event)) return;
+  const msg = event["message"];
+  const content = isRecord(msg) ? msg["content"] : undefined;
+  if (!Array.isArray(content)) return;
+  for (const c of content) {
+    if (!isRecord(c)) continue;
+    if (event["type"] === "assistant" && c["type"] === "tool_use" && c["name"] === "Bash" && typeof c["id"] === "string") {
+      open.add(c["id"]);
+    } else if (event["type"] === "user" && c["type"] === "tool_result" && typeof c["tool_use_id"] === "string") {
+      open.delete(c["tool_use_id"]);
+    }
+  }
 }
 
 /** The last event of type `result` in the stream; a line that is not JSON is skipped (AC-78). */
@@ -301,28 +327,44 @@ export async function callClaude(spec: CallSpec, io: CallIo): Promise<CallOutcom
     stripFinalNewline: false,
   });
   if (sub.pid !== undefined) io.onSpawn?.(sub.pid);
-  if (io.onTool) {
+  // Q1: when the last stdout data came, and the Bash tools the role started that have no result yet.
+  let lastOutAt = Date.now();
+  const openBash = new Set<string>();
+  const lines = lineSplitter();
+  const decoder = new TextDecoder();
+  const show = (line: string): void => {
+    let event: unknown;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      return; // not JSON: skip
+    }
+    trackBash(event, openBash);
     // AC-78: one line per tool the role starts, while it runs.
-    const onTool = io.onTool;
-    const lines = lineSplitter();
-    const decoder = new TextDecoder();
-    const show = (line: string): void => {
-      try {
-        for (const l of toolLines(JSON.parse(line))) onTool(l);
-      } catch {
-        // not JSON: skip
-      }
-    };
-    sub.stdout?.on("data", (chunk: Buffer) => {
-      for (const line of lines.push(decoder.decode(chunk, { stream: true }))) show(line);
-    });
-  }
+    if (io.onTool) for (const l of toolLines(event)) io.onTool(l);
+  };
+  sub.stdout?.on("data", (chunk: Buffer) => {
+    lastOutAt = Date.now();
+    for (const line of lines.push(decoder.decode(chunk, { stream: true }))) show(line);
+  });
   const group = trackGroup(sub.pid);
-  let stopped: "timeout" | "aborted" | null = null;
-  const stop = (why: "timeout" | "aborted"): void => {
+  let stopped: "timeout" | "aborted" | "quiet" | null = null;
+  let quietSec = 0;
+  const stop = (why: "timeout" | "aborted" | "quiet"): void => {
     stopped ??= why;
     group.kill(() => sub.kill("SIGKILL"));
   };
+  // Q1: a long Bash command is never a silence; only a quiet call with no Bash tool open is stopped.
+  const quietMs = io.quietMs !== undefined && Number.isFinite(io.quietMs) && io.quietMs > 0 ? io.quietMs : undefined;
+  const quietTimer =
+    quietMs === undefined
+      ? undefined
+      : setInterval(() => {
+          const quiet = Date.now() - lastOutAt;
+          if (stopped !== null || openBash.size > 0 || quiet < quietMs) return;
+          quietSec = Math.round(quiet / 1000);
+          stop("quiet");
+        }, Math.min(1000, Math.max(20, Math.floor(quietMs / 5))));
   // Defect 49: once claude has ended, kill what is left of its group, once (also so a leftover holding the pipes
   // does not keep `await sub` waiting).
   sub.on("exit", group.end);
@@ -336,6 +378,7 @@ export async function callClaude(spec: CallSpec, io: CallIo): Promise<CallOutcom
   } finally {
     group.end();
     clearTimeout(timer);
+    if (quietTimer !== undefined) clearInterval(quietTimer);
     io.signal?.removeEventListener("abort", onAbort);
   }
   const stdout = typeof proc.stdout === "string" ? proc.stdout : "";
@@ -350,6 +393,9 @@ export async function callClaude(spec: CallSpec, io: CallIo): Promise<CallOutcom
 
   if (stopped !== null) {
     const turns = result && typeof result["num_turns"] === "number" ? result["num_turns"] : 0;
+    if (stopped === "quiet") {
+      return { kind: "quiet", message: `killed after ${quietSec} s of silence`, costUsd: null, turns, seconds: quietSec };
+    }
     const message = stopped === "timeout" ? `killed after ${io.timeoutMs} ms` : "killed: the run was interrupted";
     return { kind: stopped, message, costUsd: null, turns };
   }

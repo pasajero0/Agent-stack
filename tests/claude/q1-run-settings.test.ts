@@ -1,0 +1,84 @@
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { generateCommand } from "../../src/commands/generate.js";
+import { updateCommand } from "../../src/commands/update.js";
+import { pinPlatform } from "./pin-platform.js";
+
+pinPlatform(); // the warnings must not depend on the machine
+
+const DEFAULTS = {
+  maxTurns: 60,
+  fuse: { calls: 40 },
+  stepTimeoutMin: 30,
+  checkTimeoutMin: 15,
+  quietTimeoutMin: 5,
+  quickReviewLines: 120,
+};
+
+const dirs: string[] = [];
+let project: string;
+
+const gatesPath = (): string => join(project, ".claude", "gates.json");
+const readGates = (): string => readFileSync(gatesPath(), "utf-8");
+const writeGates = (g: unknown): string => {
+  const text = JSON.stringify(g, null, 2) + "\n";
+  writeFileSync(gatesPath(), text);
+  return text;
+};
+
+beforeEach(async () => {
+  project = mkdtempSync(join(tmpdir(), "q1-run-settings-"));
+  dirs.push(project);
+  vi.spyOn(process, "cwd").mockReturnValue(project);
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  await generateCommand();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+describe("Q1: the run settings in gates.json", () => {
+  it("v04 AC-101: generate writes every run setting with its default", () => {
+    expect(JSON.parse(readGates()).run).toMatchObject(DEFAULTS);
+  });
+
+  it("v04 AC-101: update adds a missing run setting with its default and keeps every value already there", async () => {
+    const gates = JSON.parse(readGates());
+    const { quietTimeoutMin: _q, checkTimeoutMin: _c, ...rest } = gates.run;
+    writeGates({ ...gates, run: { ...rest, maxTurns: 7, stepTimeoutMin: 12 } });
+    await updateCommand();
+    const run = JSON.parse(readGates()).run;
+    expect(run).toMatchObject({ ...DEFAULTS, maxTurns: 7, stepTimeoutMin: 12 });
+  });
+
+  it("v04 AC-101: update adds the whole run block to a gates.json without one, and keeps the other keys", async () => {
+    const { run: _run, ...rest } = JSON.parse(readGates());
+    writeGates({ ...rest, myKey: { keep: [1] } });
+    await updateCommand();
+    const after = JSON.parse(readGates());
+    expect(after.run).toEqual(DEFAULTS);
+    expect(after.myKey).toEqual({ keep: [1] });
+  });
+
+  it("v04 AC-101: update run twice changes nothing the second time", async () => {
+    const gates = JSON.parse(readGates());
+    const { quietTimeoutMin: _q, ...rest } = gates.run;
+    writeGates({ ...gates, run: rest });
+    await updateCommand();
+    const once = readGates();
+    expect(JSON.parse(once).run.quietTimeoutMin).toBe(5);
+    await updateCommand();
+    expect(readGates()).toBe(once);
+  });
+
+  it("v04 AC-101: a run value that is not an object is left as it is", async () => {
+    const before = writeGates({ ...JSON.parse(readGates()), run: "fast" });
+    await updateCommand();
+    expect(readGates()).toBe(before);
+  });
+});

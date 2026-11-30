@@ -246,11 +246,15 @@ Spec: [docs/specs/stats1/SPEC.md](docs/specs/stats1/SPEC.md).
 Hints print the command as you started it (`agent-stack run …`, or `node <path>/cli.mjs run …`). A run starts
 only on a harness from 0.6.0 on; with an older one it says to run `update` first.
 
-**Config.** The optional `run` key of `.claude/gates.json` (defaults live in code, so `update` need not touch it):
+**Config.** The `run` key of `.claude/gates.json`. `generate` writes it with these defaults, and `update` adds
+the settings that are missing without changing a value you set:
 
 ```json
-{ "run": { "maxTurns": 60, "fuse": { "calls": 40 }, "stepTimeoutMin": 30, "checkTimeoutMin": 15, "quickReviewLines": 120 } }
+{ "run": { "maxTurns": 60, "fuse": { "calls": 40 }, "stepTimeoutMin": 30, "checkTimeoutMin": 15, "quietTimeoutMin": 5, "quickReviewLines": 120 } }
 ```
+
+A call that prints nothing for `quietTimeoutMin` minutes, with no Bash tool running, is stopped and started
+again once. If the new call is also quiet, it ends as a timeout. `run --stats --json` counts these stops.
 
 `fuse` is one of three kinds: `{ "calls": <n> }` (the default, 40; fits a subscription), `{ "usd": <n> }`
 (for API billing; every call also gets what is left as its `--max-budget-usd`), or `"off"`.

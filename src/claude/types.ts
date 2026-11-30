@@ -45,7 +45,9 @@ export interface UpdatePlan {
   routingAdded: boolean;
   /** gates.json has a `routing` object missing some top-level keys: `update` adds these (in the order S, M, L, retry, risky, scout). */
   routingKeysAdded: string[];
-  /** The gates.json to write when `routingAdded`. */
+  /** gates.json lacks some run settings (or the whole `run` key): `update` adds these with their defaults (Q1). */
+  runKeysAdded: string[];
+  /** The gates.json to write when routing or run settings were added. */
   gatesWithRouting: GeneratedFile | null;
   /** gates.json is not valid JSON, or not an object: left as it was; the warning to print. */
   gatesWarning: string | null;

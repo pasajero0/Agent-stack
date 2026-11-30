@@ -12,6 +12,16 @@ const SHIPPED = join(__dirname, "..", "..", "templates", "claude");
 const DEFAULT_ROUTING = JSON.parse(readFileSync(join(SHIPPED, "_routing.json"), "utf-8"));
 const UNTOUCHED = "  .claude/rules/, .claude/tmp/ and your seed files (CLAUDE.md, gates.json…) were left untouched";
 
+// The run settings update would add (Q1); a file that has them all stays byte for byte.
+const RUN_SETTINGS = {
+  maxTurns: 60,
+  fuse: { calls: 40 },
+  stepTimeoutMin: 30,
+  checkTimeoutMin: 15,
+  quietTimeoutMin: 5,
+  quickReviewLines: 120,
+};
+
 const dirs: string[] = [];
 let project: string;
 let printed: string[];
@@ -91,7 +101,7 @@ describe("scout1 AC-9: update adds missing routing keys", () => {
 
 describe("scout1 AC-16: update keeps gates.json", () => {
   it("scout1 AC-16: all six keys present: byte for byte", async () => {
-    const text = JSON.stringify({ a: 1, routing: DEFAULT_ROUTING }, null, 4);
+    const text = JSON.stringify({ a: 1, run: RUN_SETTINGS, routing: DEFAULT_ROUTING }, null, 4);
     writeFileSync(gatesPath(), text);
     capture();
     await updateCommand();
@@ -101,7 +111,7 @@ describe("scout1 AC-16: update keeps gates.json", () => {
 
   it("scout1 AC-16: routing not an object: untouched", async () => {
     for (const value of [null, "x", [], 7]) {
-      const text = JSON.stringify({ a: 1, routing: value }, null, 4);
+      const text = JSON.stringify({ a: 1, run: RUN_SETTINGS, routing: value }, null, 4);
       writeFileSync(gatesPath(), text);
       capture();
       await updateCommand();

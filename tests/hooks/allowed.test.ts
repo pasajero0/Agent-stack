@@ -290,8 +290,9 @@ describe("allowed: fixed refusals (allow1 AC-3)", () => {
 /** A deployed harness with `commands` set and no `run.allowedCommands` (an old gates.json). */
 function oldGates(commands: Record<string, string>): string {
   const dir = deployHarness();
-  const gates = JSON.parse(readFileSync(join(dir, ".claude/gates.json"), "utf-8")) as { run?: unknown };
-  expect(gates.run).toBeUndefined();
+  const gates = JSON.parse(readFileSync(join(dir, ".claude/gates.json"), "utf-8")) as { run?: { allowedCommands?: unknown } };
+  // generate writes the run settings with defaults (quiet1); an old file is one with no allow list.
+  expect(gates.run?.allowedCommands).toBeUndefined();
   patchGates(dir, { commands });
   return dir;
 }

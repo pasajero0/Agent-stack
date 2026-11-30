@@ -19,6 +19,8 @@ import type {
   LimitReason,
   Mode,
   Next,
+  QuietStop,
+  Role,
   RunFile,
   RunStatus,
   RunTask,
@@ -255,6 +257,8 @@ export function toRunFile(v: unknown, id: string): RunFile {
     ...(o.refused === undefined ? {} : { refused: refusedOf(o.refused) }),
     // Q1: a run file from before this stage has none.
     ...(o.handFix === undefined ? {} : { handFix: oneOf(LIMITS, o.handFix, "handFix") }),
+    // Q1: a run file from before the quiet stops has none.
+    ...(o.quietStops === undefined ? {} : { quietStops: arr(o.quietStops, "quietStops", quietStop) }),
     // stop1 AC-13: a run file from before this stage has none of these.
     ...(o.cleanups === undefined ? {} : { cleanups: arr(o.cleanups, "cleanups", cleanup) }),
     ...(o.cleanupOff === undefined ? {} : { cleanupOff: o.cleanupOff !== "" ? str(o.cleanupOff, "cleanupOff") : bad("cleanupOff") }),
@@ -262,7 +266,19 @@ export function toRunFile(v: unknown, id: string): RunFile {
   };
 }
 
-const CLEANUP_WHEN: readonly CleanupWhen[] = ["call", "check", "end", "resume"];
+const ROLES: readonly Role[] = ["clarify", "spec", "plan", "scout", "implement", "review"];
+
+function quietStop(v: unknown, f: string): QuietStop {
+  const o = obj(v, f);
+  return {
+    role: oneOf(ROLES, o.role, f),
+    ...(o.task === undefined ? {} : { task: str(o.task, f) }),
+    at: isoTime(o.at, f),
+    seconds: count(o.seconds, f),
+  };
+}
+
+const CLEANUP_WHEN:readonly CleanupWhen[] = ["call", "check", "end", "resume"];
 
 function cleanup(v: unknown, f: string): CleanupRecord {
   const o = obj(v, f);

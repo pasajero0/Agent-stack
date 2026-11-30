@@ -55,7 +55,9 @@ export async function updateCommand(
           ? `  ~ ${p} (routing block added)`
           : p === ".claude/gates.json" && keys.length
             ? `  ~ ${p} (${keys.map((k) => `routing.${k}`).join(", ")} added)`
-            : `  = ${p} (yours — kept)`
+            : p === ".claude/gates.json" && plan.runKeysAdded.length
+              ? `  ~ ${p} (${plan.runKeysAdded.map((k) => `run.${k}`).join(", ")} added)`
+              : `  = ${p} (yours — kept)`
       )
     );
     plan.edited.forEach((p) => console.log(`  = ${p} (you changed it — kept; --force overwrites)`));
@@ -77,6 +79,7 @@ export async function updateCommand(
   );
   if (plan.routingAdded) log.dim("  added the routing block to .claude/gates.json");
   if (keys.length) log.dim(`  added ${keys.map((k) => `routing.${k}`).join(", ")} to .claude/gates.json`);
+  if (plan.runKeysAdded.length) log.dim(`  added ${plan.runKeysAdded.map((k) => `run.${k}`).join(", ")} to .claude/gates.json`);
   log.dim(
     "  .claude/rules/, .claude/tmp/ and your seed files (CLAUDE.md, gates.json…) were left untouched" +
       (plan.routingAdded

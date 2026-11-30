@@ -153,6 +153,14 @@ export interface StepTime {
   end: string | null;
 }
 
+/** One call stopped for a silence (Q1): the role, the task if any, the ISO time and the seconds of silence. */
+export interface QuietStop {
+  role: Role;
+  task?: string;
+  at: string;
+  seconds: number;
+}
+
 export interface RunFile {
   id: string;
   description: string;
@@ -203,6 +211,8 @@ export interface RunFile {
   cleanups?: CleanupRecord[];
   /** Why cleanup is off for this run (stop1); absent when it is on. */
   cleanupOff?: string;
+  /** Q1: every call the driver stopped for a silence and started again. Optional: an older run file has none. */
+  quietStops?: QuietStop[];
   /** Set when the user stopped the run (stop1). */
   interruptedBy?: "stop";
 }
@@ -213,6 +223,8 @@ export interface RunConfig {
   fuse: Fuse;
   stepTimeoutMin: number;
   checkTimeoutMin: number;
+  /** Q1: minutes a call may print nothing, with no Bash tool open, before the driver stops it and starts it again. */
+  quietTimeoutMin: number;
   quickReviewLines: number;
   /** `testFile`: a prefix that runs the test files given after it (e.g. `pnpm vitest run`); the implement role may use it. */
   commands: { test: string; lint: string; testFile?: string };

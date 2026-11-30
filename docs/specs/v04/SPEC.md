@@ -75,6 +75,8 @@ word for this spec only is marked `(local)`.
 - **Step**: one unit of the pipeline that the driver executes. Steps are scout, clarify, spec, plan, base-check,
   implement, checks, review and commit. A gate is a step that waits for the human. A *stage* is the unit of
   work with a spec; never call a step a stage.
+- **Quiet stop** (local): the driver kills a role call that printed nothing for `quietTimeoutMin` while no Bash
+  tool it started was open, and starts the call again (AC-97).
 - **Run id** (local): `r-<yyyymmdd>-<hhmmss>`.
 - **Run folder** (local): `.claude/tmp/runs/<run id>/`. It holds:
   - the run file `run.json`;
@@ -332,12 +334,15 @@ and the driver exits with code 3.
 
 **`.claude/gates.json` → `run`**
 
-This key is optional. Its defaults are in code, because `update` never rewrites `gates.json`. Timeouts
-accept fractions.
+This key is optional: the driver also holds the defaults in code. `generate` writes every setting below into a
+new `gates.json`; `update` adds the ones an existing file lacks and never changes a value already there (AC-101).
+Timeouts accept fractions.
 
 ```json
-{ "run": { "maxTurns": 60, "fuse": { "calls": 40 }, "stepTimeoutMin": 30, "checkTimeoutMin": 15, "quickReviewLines": 120 } }
+{ "run": { "maxTurns": 60, "fuse": { "calls": 40 }, "stepTimeoutMin": 30, "checkTimeoutMin": 15, "quietTimeoutMin": 5, "quickReviewLines": 120 } }
 ```
+
+`quietTimeoutMin` is the minutes a call may print nothing before the driver stops it (AC-97); a number above 0.
 
 `fuse` takes one of three forms:
 - `{ "calls": <n> }`, the default with n = 40;
@@ -781,6 +786,27 @@ Before committing, the driver normalises the header so that `@commitlint/config-
   reason and the check output as last feedback. No attempt is counted.
 - **AC-95:** THE SYSTEM SHALL list `v` on the gate:limit card for the reasons attempts, blocked and review loop,
   and for no other reason.
+- **AC-96:** THE SYSTEM SHALL read `gates.json → run.quietTimeoutMin` (minutes, default 5, fractions allowed) as
+  it reads `stepTimeoutMin`. IF the value is not a number above 0, THEN THE SYSTEM SHALL refuse the run with
+  exit 1 and name `run.quietTimeoutMin`.
+- **AC-97:** WHILE a role call runs, THE SYSTEM SHALL track the time since the last line on the call's stdout
+  and whether a Bash tool the role started is still open (its `tool_use` has no `tool_result`). WHEN the call
+  has printed nothing for `quietTimeoutMin` and no Bash tool is open, THE SYSTEM SHALL kill the call's process
+  group (as for the step timeout), print and log one line that names the role and the silence, and start the
+  same call again once with the same prompt.
+  - No attempt is counted for the stop. The fuse counts the new call as usual.
+  - The stop is written to the run file (AC-100).
+- **AC-98:** IF the call started again also goes quiet, THEN THE SYSTEM SHALL end it as a timeout, as the step
+  timeout ends a call (AC-38), after the same line and run file entry.
+- **AC-99:** WHILE a Bash tool the role started is open, THE SYSTEM SHALL NOT stop the call for silence, however
+  long it prints nothing. The step timeout still applies.
+- **AC-100:** THE SYSTEM SHALL write every quiet stop into the run file's `quietStops` (`role`, `task` if any,
+  `at`, `seconds` of silence), and `run --stats --json` SHALL count them per run and in the totals
+  (`quietStops`). A run file without `quietStops` loads and counts 0.
+- **AC-101:** THE SYSTEM SHALL have `generate` write the run settings the driver reads (`maxTurns`, `fuse`,
+  `stepTimeoutMin`, `checkTimeoutMin`, `quietTimeoutMin`, `quickReviewLines`) with their defaults into a new
+  `gates.json`. `update` SHALL add the ones an existing `gates.json` lacks, or the whole `run` key, with their
+  defaults, and SHALL NOT change a value already there. A second `update` changes nothing.
 
 ### Unhappy path
 
@@ -1275,6 +1301,12 @@ Manual check, once, with the real `claude` on a scratch repo:
   for a commit first: gate:spec-approve shows the diff, `a <reason>` writes the `## Changes` entry and commits the
   spec, `r` restores the approved spec. Why: defer1 — a stuck task, a verify that could never pass, or a spec
   change during the run ended in a cancel.
+
+- 2026-11-30 — Contract (`gates.json → run.quietTimeoutMin`, run file `quietStops`), AC-96 to AC-101: a call that
+  prints nothing for `quietTimeoutMin` (default 5) with no Bash tool open is stopped and started again once; a
+  second silence ends as a timeout. `generate` writes the run settings with their defaults and `update` adds the
+  missing ones. Why: Q1 — in 7 runs a call went quiet for 8 to 18 minutes and only the 30-minute step timeout
+  could stop it.
 
 - 2026-11-30 — Contract (`limitReason` gains `refused-command`), AC-12, AC-19, AC-31, AC-63, AC-77: the allow list
   (`run.allowedCommands`) decides which check commands the driver runs. Gate:plan-approve shows each refused
