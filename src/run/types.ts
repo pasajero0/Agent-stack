@@ -41,8 +41,33 @@ export interface CheckResult {
   firstExit?: number;
 }
 
+/** The gate:limit decisions defer1 adds; `GateRecord.decision` stays a string for the older ones. */
+export type DeferDecision = "defer" | "replace-verify" | "restore";
+
+/** A task the human deferred at gate:limit (defer1). */
+export interface Deferred {
+  /** 1–200 chars. */
+  reason: string;
+  limitReason: "attempts" | "blocked" | "review-loop";
+  /** ISO time. */
+  at: string;
+  /** The saved work as a patch, or null. */
+  patch: string | null;
+}
+
+/** One change of a task's verify command (defer1). */
+export interface VerifyChange {
+  from: string;
+  to: string;
+  at: string;
+}
+
 export interface RunTask {
   id: string;
+  /** Set when the human deferred the task (defer1). A 0.6.x run file has none. */
+  deferred?: Deferred;
+  /** The verify changes the human made (defer1). A 0.6.x run file has none. */
+  verifyChanges?: VerifyChange[];
   taskBase: string | null;
   attempts: number;
   blockingCount: number | null;

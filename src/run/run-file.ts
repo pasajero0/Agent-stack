@@ -12,6 +12,8 @@ import type {
   CardGate,
   CardPrompt,
   CheckResult,
+  Deferred,
+  VerifyChange,
   GateCard,
   GateRecord,
   LimitReason,
@@ -98,6 +100,28 @@ function check(v: unknown, f: string): CheckResult {
   };
 }
 
+const DEFER_LIMITS = ["attempts", "blocked", "review-loop"] as const;
+
+function isoTime(v: unknown, f: string): string {
+  return typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v) && !Number.isNaN(Date.parse(v)) ? v : bad(f);
+}
+
+function nonEmpty(v: unknown, f: string): string {
+  return typeof v === "string" && v !== "" ? v : bad(f);
+}
+
+function deferred(v: unknown, f: string): Deferred {
+  const o = obj(v, f);
+  const reason = str(o.reason, f);
+  if (reason.length < 1 || reason.length > 200) bad(f);
+  return { reason, limitReason: oneOf(DEFER_LIMITS, o.limitReason, f), at: isoTime(o.at, f), patch: strOrNull(o.patch, f) };
+}
+
+function verifyChange(v: unknown, f: string): VerifyChange {
+  const o = obj(v, f);
+  return { from: nonEmpty(o.from, f), to: nonEmpty(o.to, f), at: isoTime(o.at, f) };
+}
+
 function task(v: unknown, f: string): RunTask {
   const o = obj(v, f);
   return {
@@ -108,6 +132,9 @@ function task(v: unknown, f: string): RunTask {
     lastFeedback: strOrNull(o.lastFeedback, `${f}.lastFeedback`),
     // Q1: a run file written by 0.6.0 has none.
     ...(o.humanAnswers === undefined ? {} : { humanAnswers: strings(o.humanAnswers, `${f}.humanAnswers`) }),
+    // defer1 AC-12: a 0.6.x run file has neither.
+    ...(o.deferred === undefined ? {} : { deferred: deferred(o.deferred, `${f}.deferred`) }),
+    ...(o.verifyChanges === undefined ? {} : { verifyChanges: arr(o.verifyChanges, `${f}.verifyChanges`, verifyChange) }),
     checks: arr(o.checks, `${f}.checks`, (x) => check(x, `${f}.checks`)),
     notes: strings(o.notes, `${f}.notes`),
     // A run file from before AC-66 has none.
