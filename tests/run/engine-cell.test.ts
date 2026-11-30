@@ -10,7 +10,7 @@ import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import type { Routing } from "../../src/run/routing.js";
 import { runDir } from "../../src/run/store.js";
 import { cleanupProjects, write } from "../hooks/fixture.js";
-import { DEAD_PID, DESC, impl, makeFakeExecutable, repo, sh, text, type Json, type Repo } from "./engine-fixture.js";
+import { DEAD_PID, DESC, impl, makeFakeExecutable, quietProcesses, repo, sh, text, type Json, type Repo } from "./engine-fixture.js";
 import { toSpecMerge } from "./engine-task-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -48,7 +48,7 @@ describe("effort1 AC-28: --cell picks the cell of Q1", () => {
   it("effort1 AC-28: run quick --cell L·low writes the cell, and --resume keeps it: Q1 runs on sonnet · medium", async () => {
     const r = stopsAtBaseCheck();
     const out: string[] = [];
-    expect(await runCommand("quick", DESC, { cell: "L·low" }, { projectDir: r.dir, out: (l) => out.push(l) }), out.join("\n")).toBe(1);
+    expect(await runCommand("quick", DESC, { cell: "L·low" }, { projectDir: r.dir, out: (l) => out.push(l), processes: quietProcesses() }), out.join("\n")).toBe(1);
     expect(JSON.parse(readFileSync(runJson(r), "utf8")).cell).toBe("L·low");
     // runCommand locked the run with this test's own pid, which is alive; a dead pid makes it interrupted.
     writeFileSync(join(r.dir, ".claude", "tmp", "runs", "lock"), JSON.stringify({ id: r.run().id, pid: DEAD_PID }));

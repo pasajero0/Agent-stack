@@ -73,7 +73,7 @@ function freeStageId(ctx: Ctx, used: string[]): string {
 }
 
 const clarify: StepHandler = async (ctx) => {
-  const base = clarifyPrompt({ description: ctx.run.description, used: usedStageIds(ctx), map: readMapLines(scoutMapPath(ctx)) });
+  const base = clarifyPrompt(ctx.projectDir, { description: ctx.run.description, used: usedStageIds(ctx), map: readMapLines(scoutMapPath(ctx)) });
   const r = await judgeCall(ctx, "clarify", (fb) => withFeedback(base, [fb]), parseClarify);
   if (r.kind === "fuse") return toLimit(ctx, "fuse", "clarify");
   ctx.run.proposal = r.value;
@@ -106,8 +106,23 @@ function answersCard(ctx: Ctx, p: ClarifyOutput, stageId: string): CardInput {
   const f = new Facts().add(`Description: ${ctx.run.description}`, `Proposed: size ${p.size}, stage ${p.stage.id} — ${p.stage.title}`);
   for (const s of p.split ?? []) f.add(`  part ${s.id}: ${s.goal}`);
   p.questions.forEach((q, i) => f.add(`Q${i + 1}: ${q.text} [recommended: ${q.recommended}]`));
+  f.whole(...p.minor.map((m, i) => `m${i + 1}: ${m.text} [recommended: ${m.recommended}]`));
+  if (p.bigger !== undefined) f.whole(`bigger than stated: ${p.bigger}`);
   f.whole(...decisionFacts(ctx));
   const cancel = [A.cancel];
+  const minorPrompt: CardInput["prompts"] =
+    p.minor.length === 0
+      ? []
+      : [
+          {
+            text: "minor answers: m<n> and your answer on one line changes one, repeat for more; Enter keeps the other recommendations",
+            default: "",
+            answers: [
+              ...p.minor.map((_, i) => ({ key: `m${i + 1}`, follows: "text" as const, label: `change minor answer ${i + 1} (same line)` })),
+              A.cancel,
+            ],
+          },
+        ];
   return {
     gate: "answers",
     title: "Questions before the spec",
@@ -115,6 +130,7 @@ function answersCard(ctx: Ctx, p: ClarifyOutput, stageId: string): CardInput {
     keep: f.keep,
     prompts: [
       ...p.questions.map((q) => ({ text: q.text, default: q.recommended, answers: cancel })),
+      ...minorPrompt,
       { text: "size", default: p.size, answers: [...SIZES.map((x) => ({ key: x, follows: null, label: x })), A.cancel] },
       // AC-9: with epic this prompt is not read, so its answer would be an extra one (AC-70).
       { text: "stage id (read only for task or story)", default: stageId, answers: cancel },
@@ -184,6 +200,35 @@ const answersGate: StepHandler = async (ctx) => {
     const s = a.trim();
     if (s === "c") return cancel();
     answers.push({ question: q.text, answer: s === "" ? q.recommended : s });
+  }
+  if (p.minor.length > 0) {
+    // grill1 Contract: m<n> lines until Enter; a later line replaces an earlier one; equal text still counts as changed.
+    const typed = new Map<number, string>();
+    ctx.out("Minor answers: Enter keeps every recommendation; m<n> and your answer on one line changes one.");
+    for (;;) {
+      const a = await ask(ctx, "minor> ");
+      if (a === null) return NO_INPUT;
+      const s = a.trim();
+      if (s === "") break;
+      if (s === "c") return cancel();
+      const m = /^m([1-9][0-9]*)[ \t]+(.+)$/.exec(s);
+      if (m?.[1] !== undefined && m[2] !== undefined) {
+        const n = Number(m[1]);
+        if (n <= p.minor.length) {
+          typed.set(n, m[2]);
+          continue;
+        }
+        invalid(ctx, `There is no minor question m${m[1]}; type m1 to m${p.minor.length}, or Enter to keep the rest.`);
+        continue;
+      }
+      const bare = /^m([1-9][0-9]*)$/.exec(s);
+      if (bare) invalid(ctx, `m${bare[1]} needs an answer after the number.`);
+      else invalid(ctx, "Type m<n> and your answer, Enter to keep the rest, or c to cancel.");
+    }
+    p.minor.forEach((q, i) => {
+      const t = typed.get(i + 1);
+      answers.push(t === undefined ? { question: q.text, answer: q.recommended, group: "minor" } : { question: q.text, answer: t, group: "minor", changed: true });
+    });
   }
   let size: Size = p.size;
   for (;;) {

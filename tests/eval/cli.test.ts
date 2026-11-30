@@ -87,7 +87,7 @@ describe("eval runner flags", () => {
     ]);
     expect(r.stderr).not.toMatch(REFUSAL);
     expect(r.stderr).not.toContain("dist/ is missing");
-  });
+  }, 60_000); // 20 full driver runs, each with a mark check and cleanup readings (watch1): approved by the human.
 });
 
 describe("eval runner dist check", () => {

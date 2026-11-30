@@ -1,12 +1,13 @@
 /** Shared types of the pipeline driver (`agent-stack run`). Spec: docs/specs/v04/SPEC.md. */
 import type { SpecFlow } from "./spec-flow.js";
+import type { CleanupRecord } from "./leftovers.js";
 import type { Routing } from "./routing.js";
 
 export type Mode = "task" | "quick";
 
 export type RunStatus = "running" | "waiting" | "finished" | "cancelled";
 
-export type LimitReason = "attempts" | "blocked" | "review-loop" | "fuse" | "decision" | "test-conflict" | "tests-changed";
+export type LimitReason = "attempts" | "blocked" | "review-loop" | "fuse" | "decision" | "test-conflict" | "tests-changed" | "refused-command";
 
 /** Roles the driver calls Claude in. */
 export type Role = "clarify" | "spec" | "plan" | "scout" | "implement" | "review";
@@ -71,11 +72,17 @@ export interface GateRecord {
   reason?: LimitReason;
   /** A spec-approve reject: HEAD then, so the spec commit of the re-run is told from the rejected one (AC-87). */
   head?: string;
+  /** A plan-approve reject: the commands the plan's tasks asked for that were refused (allow1). */
+  refused?: string[];
 }
 
 export interface AnswerRecord {
   question: string;
   answer: string;
+  /** Absent for a main answer. */
+  group?: "minor";
+  /** Only on a minor answer: the human changed the proposed default. */
+  changed?: true;
 }
 
 /** One answer a gate prompt takes (AC-68, Contract "Gate card"). */
@@ -161,6 +168,14 @@ export interface RunFile {
    * without the key (0.4.7) reads as null and stays without it.
    */
   cell?: string | null;
+  /** The command a gate:limit `refused-command` stop names (allow1); removed on retry or cancel. */
+  refused?: { what: string; cmd: string; why: string };
+  /** The cleanups that killed leftover processes (stop1). Optional: an older run file has none. */
+  cleanups?: CleanupRecord[];
+  /** Why cleanup is off for this run (stop1); absent when it is on. */
+  cleanupOff?: string;
+  /** Set when the user stopped the run (stop1). */
+  interruptedBy?: "stop";
 }
 
 /** gates.json values the driver needs, with the `run` key's defaults filled in. */
@@ -170,7 +185,8 @@ export interface RunConfig {
   stepTimeoutMin: number;
   checkTimeoutMin: number;
   quickReviewLines: number;
-  commands: { test: string; lint: string };
+  /** `testFile`: a prefix that runs the test files given after it (e.g. `pnpm vitest run`); the implement role may use it. */
+  commands: { test: string; lint: string; testFile?: string };
   lintMatch: string[];
   /** Test files (`gates.json → testGlobs`): their tests are frozen at a task's base (AC-66). */
   testGlobs: string[];

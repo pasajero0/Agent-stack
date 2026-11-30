@@ -20,6 +20,25 @@ every code edit for the stage. So the spec must be good enough to build from wit
   No unhappy-path partners, no spec-reviewer. Then go to step 8. If the work turns out to have behaviour, switch to a full spec. A
   "## Changes" entry that turns a full spec light says why — trace stops checking its tests.
 
+## Size budget
+
+Size the spec to the task. By the size confirmed at the answers gate:
+
+| Size | At most |
+| --- | --- |
+| task | 150 lines and 8 criteria |
+| story | 300 lines and 15 criteria |
+
+Cut first:
+
+- what an earlier spec or the glossary already says — link to it, do not repeat it;
+- a local term that is used once;
+- extra criteria: one criterion per behaviour, edge cases as sub-points;
+- a section that only restates the task.
+
+The budget is soft. If you go over it, write one line `Over budget: <why>` in the spec. The driver does not
+refuse a spec for size; the spec-approve card shows the line count, the criteria count, the budget and your line.
+
 ## Steps (full spec)
 
 1. **Grill first.** If the stage has not been grilled, run `/grill` — a spec written from guesses only

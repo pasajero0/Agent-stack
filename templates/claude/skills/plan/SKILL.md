@@ -43,12 +43,12 @@ argument-hint: "<stage id, e.g. A0>"
    - **Every AC id appears in at least one task.** Every task lists its ACs.
    - **Every task ends green.** A task is done only when its `verify` passes — there are no test-only
      tasks that leave red tests behind for a later task.
-   - **Tests first, inside each task:** the task writes its failing tests (via `test-writer`), sees them
-     fail, then writes the code that makes them pass. Every test names its criterion with the stage in
-     front — `it("$ARGUMENTS AC-3: counts duplicates")`, `def test_$ARGUMENTS_AC_3_counts_duplicates()` —
-     so `.claude/bin/trace` can link spec and tests.
-   - **Last task:** `"verify": ".claude/bin/trace && .claude/bin/health && <full test command>"` — every
-     criterion has a test, no test invents one, code health within its SLOs, everything green.
+   - **Tests first, inside each task:** the task writes its failing tests, sees them
+     fail, then writes the code that makes them pass. The test name rule lives in
+     `.claude/agents/implementer.md`.
+   - **No task whose only work is to run every check.** The driver runs every verify again before the accept
+     gate. A verify that calls `.claude/bin/trace` must name its stage (`.claude/bin/trace <stage>`). A verify
+     must not call `.claude/bin/health`.
    - **`verify` is a real check of this task only** — tests filtered by AC id, a type check, a script.
      Never `true`, except a task that changes only documentation (Markdown, comments, no behaviour), whose
      verify is `true`: the driver accepts exactly that. Never the whole suite unless the task is "everything
@@ -58,6 +58,9 @@ argument-hint: "<stage id, e.g. A0>"
      whatever the code does. The driver refuses a plan with one.
    - **A missing test file must be red.** A runner given a file list may skip a file that does not exist yet
      and pass. So a verify that names test files starts with `test -f <file> &&` for each one.
+   - **Every verify is from the allowed commands only.** Run `.claude/bin/allowed --list` to see the list.
+     A verify has no `$` and no backslash. A role cannot change the list: guard-file blocks an edit of
+     `.claude/gates.json`. The driver refuses a plan with a verify outside the list.
    - **One task = one reviewable step** (roughly one commit). Split anything bigger.
 3. **Assign a tier and a complexity** to each task (see `## Complexity`). Tier × complexity is the task's
    cell; under the driver, `.claude/gates.json → routing` picks the implementer's model and effort for it:
@@ -69,7 +72,7 @@ argument-hint: "<stage id, e.g. A0>"
    | L | new design, concurrency, data migration, security, money, auth |
 
    Under the driver (`agent-stack run`), a retry runs on the retry route (`routing.retry`). If a task fails
-   `verify` twice: by hand, use the model of `routing.retry` (`.claude/bin/verify` prints the hint).
+   `verify` twice, `/drive` and the driver use the model of `routing.retry` (`.claude/bin/verify` prints the hint).
 4. **Run `.claude/bin/verify`** once: every task should fail now (red). A `verify` that already passes
    proves nothing — fix it, except a docs-only task's `true`, which is green by design. Under the driver, skip this step: the driver runs each task's verify before its
    first attempt and notes one that is already green.
@@ -97,7 +100,4 @@ L · low. Every L task has a `splitReason`: one line, at most 80 characters, on 
 
 Under the driver (`agent-stack run`): stop here — the driver runs the tasks, checks and commits.
 
-By hand: implement one task at a time with the `implementer` subagent, spawned with the model of the task's
-cell in `.claude/gates.json → routing` — its tests
-first, then the code — run `.claude/bin/verify <id>` after each, commit, next. Report with the contract
-from CLAUDE.md.
+A chat runs the code with `/drive`.

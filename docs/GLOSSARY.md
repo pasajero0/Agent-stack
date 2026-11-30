@@ -76,8 +76,6 @@ it here first.
   missing or wrong.
 - **Verify** — a task's command that fails before the task and passes after it; `.claude/bin/verify` runs
   it and records `passes`.
-- **Evidence** — the commands run and their real output, in the report's EVIDENCE section. "Done" without
-  it is blocked.
 
 ## Driver (ADR-0001)
 
@@ -88,10 +86,28 @@ it here first.
   spec.
 - **Run** — one execution of the pipeline for one piece of work; its state is the **run file**
   (`.claude/tmp/runs/<run id>/run.json`), written only by the driver.
-- **Live run** — a run whose status is `running` and whose driver process is alive. Two hooks step aside only
-  for a live run on its own branch: spec-gate (quick mode) and evidence-gate.
+- **Live run** — a run whose status is `running` and whose driver process is alive. spec-gate steps aside for
+  a live run on its own branch: its `codeBy` check in any mode, its spec and plan checks in quick mode.
 - **Driver call** — a Claude process the driver started, with `AGENT_STACK_RUN=<run id>` in its environment;
   its hooks inherit that variable.
+- **Run mark** — the variable `AGENT_STACK_OWNER` that the driver puts into the environment of every Claude call
+  and every check; what they start inherits it. Its value is one or more tokens `<run id>:<driver pid>`. Not
+  `AGENT_STACK_RUN`: that one marks a driver call for the hooks, and the project's own tests must not get it.
+- **Own process set** — the processes that the driver counts as started by one claude call or one check: the
+  child it spawned, every process that shows the driver's own run mark token, and every process whose parent is
+  already in the set. The driver keeps the set while the call or check runs: it reads the process list every 2
+  seconds. Each entry is a pid with its start time, so a pid that the system gave to a new process does not count.
+  An entry stays after its parent dies and after it changes its title. Not found: a process with no mark whose
+  parent started it and ended inside one 2-second gap.
+- **Leftover process** — a process of the own process set of a call or a check that is still alive after that call
+  or check has ended (or after the driver that started it died), also when it left the process group, changed its
+  title, or has parent PID 1.
+- **Cleanup** — what the driver does after the group kill when a call or a check ends, also when the driver ends
+  while one runs: it reads the process list and kills every leftover process. It never kills by name or folder.
+  When the process list cannot be read (a closed sandbox), cleanup is off, and the driver says so at the start of
+  the run.
+- **Stop mark** — the file `.claude/tmp/runs/<run id>/STOP`, written by `run --stop`. A live driver that sees it
+  stops the run as interrupted; `--resume` removes it and goes on.
 - **Mode** — the path a run takes: **quick** (a small fix: implement → checks → review → accept), **task**
   (scout → clarify → spec → plan → implement → checks → review → accept), **bug** (a failing test first),
   **refactor** (green before and after, tests untouched). There is no separate "big task" mode.
@@ -103,12 +119,17 @@ it here first.
   the spec comes on its own branch and merging it into the base branch is the approval. **branch** (for one
   person): spec, plan and code stay in the current branch, and the human's answer at gate:spec-approve is the
   approval; the spec may change there later and is approved again. The allowed names are one list in code.
+- **Main question** — a question before a spec whose answer changes the work the most. The human answers each one.
+  At most 5 per round, in the grill skill and at gate:answers.
+- **Minor question** — a question before a spec with a recommended answer in one line. The recommendation holds
+  unless the human changes it; the spec states the decision it took. At most 10 per round; more means the work is
+  probably bigger than stated.
 - **Gate card** — what a gate shows, built once (rebuilt only when it goes stale) and kept in the run file: a title, the facts, what the human
   must decide, and the answers it takes. The terminal prints it short for a person; `--status --json` gives the
   same card to a program. One source, so the two never say different things.
 - **Operator chat** — a Claude Code chat that runs the driver for the human: it starts a run, shows each gate
   card, passes the human's answer with `--answer`, and reports at the end. It does no step's work itself; the
-  driver's roles do. With `codeBy: "driver"` a hook holds this: code edits outside `openPaths` and outside a
+  driver's roles do. By default (`codeBy` `"driver"`) spec-gate holds this: code edits outside `openPaths` and outside a
   driver call are refused. It speaks `language.chat` (English by default) and keeps terms in `language.terms`.
 - **Attempt** — one pass of implement → checks → review for a task. Limited (task 3, quick 2); a later
   attempt runs on the retry route.
@@ -120,9 +141,15 @@ it here first.
     and left it alone. The human fixes the test or the spec, or answers; no attempt is counted.
   - **Tests changed** reason: the task deleted or weakened a test that was there before it, or changed a check
     config (CI, test or lint settings). The human allows the change or sends the task back.
+  - **Refused command** reason (`refused-command`): a check command is not allowed by the allow list, so the driver
+    did not run it. The human changes the command or the list by hand and retries; no attempt is counted.
+- **Allow list** — `gates.json` → `run.allowedCommands`: the commands the driver may run as checks (each task's
+  verify, the config commands, the base-check). Each entry is a prefix of whole words; everything else is refused.
+  Without the setting, a default from `commands` holds. One matcher, `.claude/bin/allowed`, decides for the driver
+  and for `.claude/bin/verify`. It limits the command line, not what the command runs.
 - **Role** — what one Claude call is asked to be: scout, clarify, spec, plan, implement or review. Each role has
   its own tools, model and output schema. Its rules come from the project's skill or agent, never from a copy
-  in the driver (scout and clarify have none: their few rules are in the driver's prompt). The role returns
+  in the driver (scout has none: its few rules are in the driver's prompt; clarify loads the grill skill). The role returns
   data, and the driver writes the files it owns, such as `tasks.json`, `scout.md` and the commits.
 - **Scout** — the first step and role of a task run: one cheap read-only call (`routing.scout`) that lists the
   files and line ranges that matter for the task, each with one line of why. The driver writes the list to the
@@ -168,14 +195,18 @@ it here first.
 - **Hook** — a script Claude Code runs on an event. **PreToolUse** hooks can block an action; **Stop**
   hooks can send the model back once; **SessionStart** hooks add context.
 - **Gates (hooks)** — the blocking hooks that hold the process: **spec-gate** (spec merged, then plan, before
-  code), **cheat-guard** (no skipped tests or suppressed checks), **evidence-gate** (no "done" without
-  evidence or against the plan), **arch-guard** (no imports across layer boundaries).
+  code), **cheat-guard** (no skipped tests or suppressed checks), **arch-guard** (no imports across layer boundaries).
 - **Guards** — the blocking hooks that hold single actions: **guard-bash** (no push, no foreign package
   manager, ask before download-and-run or reading secrets), **guard-file** (harness files, lockfiles,
   generated files, `tasks.json`).
 - **`gates.json`** — the project's settings for the gates. Yours: `update` never rewrites it, so new keys
   get defaults in code. One exception: `routing` has no default in code, so `update` adds the block when it is
   missing, and adds a missing top-level key of it (such as `scout`). It never changes a value that is there.
+- **`codeBy`** — `gates.json` → `codeBy`: who may edit code outside `openPaths`. spec-gate reads it.
+  **driver** (the default, also when the key is missing): only a driver call of a live run on this branch. A chat
+  runs the work with `/drive`, also a small fix (`run quick`).
+  - **Emergency exit** — `"codeBy": "anyone"`: every chat may edit code again. Only a human sets it, by hand, when
+    the driver itself is broken.
 - **OS sandbox** — Claude Code's own sandbox for the Bash tool and its child processes: macOS Seatbelt, or
   `bwrap` + `socat` on Linux and WSL2. It limits the files Bash reads and writes and the domains it reaches. It
   does not cover Read, Edit, Write, WebFetch, MCP servers or hooks.

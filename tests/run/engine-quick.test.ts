@@ -13,7 +13,7 @@ import { runLoop } from "../../src/run/engine/loop.js";
 import { quickMode } from "../../src/run/engine/steps-quick.js";
 import { selectPrompter } from "../../src/run/gate.js";
 import { humanFeedback } from "../../src/run/engine/gates.js";
-import { BRANCH, DESC, impl, lines, makeFakeExecutable, repo, review, sh, text } from "./engine-fixture.js";
+import { BRANCH, DESC, impl, lines, makeFakeExecutable, quietProcesses, repo, review, sh, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -99,7 +99,7 @@ describe("quick mode: the path", () => {
     const env = r.opts({ gate: ["a"] }).env ?? {};
     const prompter = selectPrompter(env, false);
     const signal = new AbortController().signal;
-    const ctx: Ctx = { projectDir: r.dir, cfg: loadRunConfig(r.dir), run: r.run(), mode, prompter, answering: false, progress: new Progress(r.dir, r.run().id, r.run().next), out: (l) => r.out.push(l), env, signal };
+    const ctx: Ctx = { projectDir: r.dir, cfg: loadRunConfig(r.dir), run: r.run(), mode, prompter, answering: false, progress: new Progress(r.dir, r.run().id, r.run().next), out: (l) => r.out.push(l), env, signal, processes: quietProcesses() };
     const code = await runLoop(ctx).finally(() => prompter.close());
     expect(code, text(r)).toBe(0);
     expect(seen).toEqual([0]);
@@ -493,11 +493,17 @@ describe("quick mode: failures that exit 1", () => {
   });
 
   // The test command hangs while .git/slow exists (outside the task diff); the limit is 0.003 min = 180 ms.
-  const SLOW = "if [ -f .git/slow ]; then sleep 5; fi";
+  // allow1: the brackets live in a script file; its command is in the default allow list.
+  const SLOW = "bash .git/slow.sh";
   const FAST_LIMIT = { checkTimeoutMin: 0.003 };
+  const slowRepo = (): Repo => {
+    const r = repo({ test: SLOW, run: FAST_LIMIT });
+    write(r.dir, ".git/slow.sh", "if [ -f .git/slow ]; then sleep 5; fi\n");
+    return r;
+  };
 
   it("v04 AC-60: a check that times out exits 1 naming the command and the limit, and counts no attempt", async () => {
-    const r = repo({ test: SLOW, run: FAST_LIMIT });
+    const r = slowRepo();
     r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } }), impl({ writes: { "never.txt": "x\n" } })]);
     expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(1);
     const run = r.run();
@@ -511,7 +517,7 @@ describe("quick mode: failures that exit 1", () => {
   });
 
   it("v04 AC-60: --resume after a check timeout runs the same checks again, with no new implement call", async () => {
-    const r = repo({ test: SLOW, run: FAST_LIMIT });
+    const r = slowRepo();
     r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } })]);
     expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(1);
     rmSync(join(r.dir, ".git/slow"), { force: true }); // the human fixes the environment

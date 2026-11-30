@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deployHarness, git, patchGates, write } from "../hooks/fixture.js";
 import type { EngineOptions } from "../../src/run/engine/index.js";
+import type { ProcessIo } from "../../src/run/leftovers.js";
 import { listRuns, readRunStrict } from "../../src/run/store.js";
 import type { RunFile } from "../../src/run/types.js";
 
@@ -56,6 +57,14 @@ export interface Repo {
 
 let clock = 0;
 
+/** A new fake process io each call: it shows nothing, kills nothing and passes the mark check. */
+export const quietProcesses = (): ProcessIo => ({
+  read: () => [],
+  readAsync: async () => [],
+  kill: () => undefined,
+  markCheck: () => null,
+});
+
 export function repo(gates: { test?: string; lint?: string; run?: Json; extra?: Json } = {}): Repo {
   const dir = deployHarness();
   patchGates(dir, {
@@ -97,6 +106,7 @@ export function repo(gates: { test?: string; lint?: string; run?: Json; extra?: 
         pid: o.pid ?? DEAD_PID,
         now: new Date(2026, 10, 18, 12, Math.floor(clock / 60) % 60, clock % 60),
         out: (line: string) => out.push(line),
+        processes: quietProcesses(),
         ...(o.signal ? { signal: o.signal } : {}),
       };
     },

@@ -1,18 +1,40 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { emitHarness, RoutingTemplateError } from "../claude/harness.js";
 import { missingSandboxTools, toolsLine } from "../claude/sandbox.js";
 import { banner, log } from "../utils/logger.js";
-import { commandExists } from "../utils/shell.js";
+import { commandExists, run } from "../utils/shell.js";
 import { printNextSteps } from "./next-steps.js";
 
-/** `templatesDir`, `platform` and `exists` are test seams: where templates are read from, and the tools check. */
+const NO_ALLOWED_WARNING =
+  "Could not run .claude/bin/allowed --list (jq missing?), so run.allowedCommands was not written. " +
+  "Install jq, then add run.allowedCommands to .claude/gates.json.";
+
+/** Writes `allowed --list` into gates.json as run.allowedCommands (allow1 AC-4); false when the script cannot run. */
+async function writeAllowedDefault(projectDir: string, env?: Record<string, string>): Promise<boolean> {
+  const r = await run(join(projectDir, ".claude", "bin", "allowed"), ["--list"], { cwd: projectDir, env }).catch(() => null);
+  if (!r || r.exitCode !== 0) return false;
+  const path = join(projectDir, ".claude", "gates.json");
+  try {
+    const gates = JSON.parse(readFileSync(path, "utf-8")) as Record<string, unknown>;
+    const prev = gates.run;
+    const base = prev && typeof prev === "object" && !Array.isArray(prev) ? (prev as Record<string, unknown>) : {};
+    gates.run = { ...base, allowedCommands: r.stdout === "" ? [] : r.stdout.split("\n") };
+    writeFileSync(path, JSON.stringify(gates, null, 2) + "\n");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** `templatesDir`, `platform`, `exists` and `env` are test seams: where templates are read from, the tools check, and the PATH of `allowed`. */
 export async function generateCommand(
   options: {
     force?: boolean;
     templatesDir?: string;
     platform?: string;
     exists?: (cmd: string) => Promise<boolean>;
+    env?: Record<string, string>;
   } = {}
 ): Promise<void> {
   banner();
@@ -36,7 +58,9 @@ export async function generateCommand(
     process.exit(1);
   }
 
+  const wrote = await writeAllowedDefault(projectDir, options.env);
   console.log();
+  if (!wrote) log.warn(NO_ALLOWED_WARNING);
   log.success(`Generated ${files.length} harness file(s).`);
   const missing = await missingSandboxTools(options.platform ?? process.platform, options.exists ?? commandExists);
   if (missing.length > 0) log.warn(toolsLine(missing));

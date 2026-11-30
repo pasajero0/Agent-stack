@@ -39,10 +39,21 @@ export const scout = (entries: Json[] = [{ path: "README.md", why: "the project 
   output: { entries },
 });
 
-export const clarify = (o: { size?: "task" | "story" | "epic"; id?: string; split?: { id: string; goal: string }[] } = {}): Json => ({
+export const clarify = (
+  o: {
+    size?: "task" | "story" | "epic";
+    id?: string;
+    split?: { id: string; goal: string }[];
+    minor?: { text: string; recommended: string }[];
+    bigger?: string;
+    questions?: { text: string; recommended: string }[];
+  } = {}
+): Json => ({
   expectRole: "clarify",
   output: {
-    questions: [{ text: "Which file?", recommended: "hello.txt" }],
+    questions: o.questions ?? [{ text: "Which file?", recommended: "hello.txt" }],
+    ...(o.minor ? { minor: o.minor } : {}),
+    ...(o.bigger !== undefined ? { bigger: o.bigger } : {}),
     size: o.size ?? "task",
     stage: { id: o.id ?? STAGE, title: TITLE },
     ...(o.split ? { split: o.split } : {}),

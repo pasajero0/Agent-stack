@@ -38,11 +38,20 @@ export function needsRerun(r: CheckRun): boolean {
   return !r.skipped && !r.timedOut && !r.aborted && r.exit !== 0;
 }
 
-/** Runs one check; a red run is run again up to CHECK_RERUNS times, and the last run decides. */
-async function runItem(ctx: Ctx, cmd: string): Promise<CheckRun> {
-  let r = await driverCheck(ctx, cmd);
+/** What a refused check item is called on the gate:limit card (allow1). */
+function whatOf(item: CheckItem, taskId: string): string {
+  if (item.label === "verify") return `${taskId} verify`;
+  return item.label === "test" ? "commands.test" : "commands.lint";
+}
+
+/**
+ * Runs one check; a red run is run again up to CHECK_RERUNS times, and the last run decides. A refused command
+ * throws before it runs, so it is never rerun (allow1 AC-10).
+ */
+async function runItem(ctx: Ctx, cmd: string, what: string, number: number, count: number): Promise<CheckRun> {
+  let r = await driverCheck(ctx, cmd, what, { number, count });
   const firstExit = r.exit;
-  for (let n = 0; n < CHECK_RERUNS && needsRerun(r); n++) r = await driverCheck(ctx, cmd);
+  for (let n = 0; n < CHECK_RERUNS && needsRerun(r); n++) r = await driverCheck(ctx, cmd, what, { number, count, rerun: true });
   // Exit 0 after a non-zero first exit: only a rerun turned it green.
   return firstExit !== 0 && r.exit === 0 ? { ...r, firstExit } : r;
 }
@@ -63,8 +72,12 @@ export const checks: StepHandler = async (ctx, id) => {
   const info = ctx.mode.taskInfo(ctx, task.id);
   const items = ctx.mode.checkItems(ctx, task, info);
   const runs: CheckRun[] = [];
+  // Q1 AC-78: the number and the count of the lines are of the commands that run; an empty one is skipped.
+  const count = items.filter((it) => it.cmd.trim() !== "").length;
+  let number = 0;
   for (const item of items) {
-    const r = await runItem(ctx, item.cmd);
+    if (item.cmd.trim() !== "") number += 1;
+    const r = await runItem(ctx, item.cmd, whatOf(item, task.id), number, count);
     if (r.aborted) throw new Interrupted();
     if (r.timedOut) throw timedOutError(ctx, "checks", r);
     runs.push(r);

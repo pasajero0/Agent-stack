@@ -13,8 +13,12 @@
  * A group number is signalled after its child has ended only once: once the group is empty, the number can
  * belong to a new, unrelated group. While the child is in the set it is not reaped yet, so its number is safe.
  *
- * Not covered: a driver killed with SIGKILL cannot clean up, so its children stay; a process that left the group
- * (its own session, for example a daemon or a tool that calls setsid) is not reached.
+ * The group kill is step one. Step two is cleanup in leftovers.ts: it kills the processes of the own process set
+ * that the watch kept during the call or check, also one that left the group (its own session, for example a
+ * daemon or a tool that calls setsid).
+ *
+ * Still not covered: the known limit (a process with no visible mark whose parent started it and ended inside
+ * one 2-second gap), and a driver killed with SIGKILL, which cannot clean up, so its children stay.
  */
 export function killGroup(pid: number | undefined, killChild?: () => void): void {
   if (pid === undefined || !Number.isInteger(pid) || pid <= 1 || pid === process.pid) {

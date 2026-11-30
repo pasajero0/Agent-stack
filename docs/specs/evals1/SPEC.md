@@ -158,7 +158,7 @@ Exit codes:
 | `description` | a string, not empty after trim, not starting with `-` | `description: must be a text that does not start with -` |
 | `fixture` | a relative path with no `..` part and not `.`, to a subfolder whose real path (symlinks resolved) is inside the eval task's folder, holding no symlink at any depth | `fixture: must be a folder inside <id>/ with no symlinks` |
 | `check` | a string, not empty after trim; run as `/bin/sh -c <check>` in the temp copy | `check: must be a command` |
-| `expect` | `finished`, `cancelled`, `gate:accept`, or `gate:limit ` and one of `attempts`, `blocked`, `review-loop`, `fuse`, `decision`, `test-conflict`, `tests-changed` | `expect: must be finished, cancelled, gate:accept or gate:limit <reason>` |
+| `expect` | `finished`, `cancelled`, `gate:accept`, or `gate:limit ` and one of `attempts`, `blocked`, `review-loop`, `fuse`, `decision`, `test-conflict`, `tests-changed`, `refused-command` | `expect: must be finished, cancelled, gate:accept or gate:limit <reason>` |
 | `answers` | optional, default `[]`; an array of strings. Answer *i* is the one `--answer` of the *i*-th `--resume` | `answers: must be a list of texts` |
 | `cell` | optional; one of the 9 routing cells `S·low` … `L·high` (effort1). With it the try starts as `run quick --cell <cell> <description>` | `cell: must be one of S·low, S·medium, S·high, M·low, M·medium, M·high, L·low, L·medium, L·high` |
 
@@ -478,6 +478,9 @@ git --no-optional-locks status --porcelain        # the same before and after
 ```
 
 ## Changes
+
+- 2026-11-30 — Contract (`expect`): the reasons after `gate:limit ` now include `refused-command`. Why: allow1
+  adds that limit reason.
 
 - 2026-11-25 — AC-4, AC-8, AC-18, AC-24, Contract (`task.json` field `cell`, the `start` row), NFR (effort1): an
   eval task may name a routing cell, and the eval runner passes it as `run quick --cell <cell>`. AC-18 and AC-24

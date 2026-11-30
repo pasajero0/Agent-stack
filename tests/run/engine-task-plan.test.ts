@@ -350,8 +350,10 @@ describe("task mode: base-check, tasks and gate:accept", () => {
     });
 
     it("v04 AC-63: only the first attempt is start-checked", async () => {
-      const r = repo();
-      const verify = "echo run >> .git/verify-runs && test -f hello.txt";
+      // allow1: the redirect into .git/ lives in a script file the allow list names.
+      const r = repo({ run: { allowedCommands: ["true", "test", ".claude/bin/verify", ".claude/bin/trace", "bash .git/count-run.sh"] } });
+      write(r.dir, ".git/count-run.sh", "echo run >> .git/verify-runs && test -f hello.txt\n");
+      const verify = "bash .git/count-run.sh";
       await toPlanApprove(r, [
         plan({ tasks: [{ id: "T1", ac: ["AC-1", "AC-2"], verify }] }),
         impl({}),
@@ -365,7 +367,8 @@ describe("task mode: base-check, tasks and gate:accept", () => {
     });
 
     it("v04 AC-63: a start check that times out exits 1 before the implement call (AC-60)", async () => {
-      const r = repo({ run: { checkTimeoutMin: 0.02 } }); // 1.2 s: verify reaches the sleep, holding its lock
+      // 1.2 s: verify reaches the sleep, holding its lock. allow1: the list names sleep.
+      const r = repo({ run: { checkTimeoutMin: 0.02, allowedCommands: ["true", "test", ".claude/bin/verify", ".claude/bin/trace", "sleep"] } });
       await toPlanApprove(r, [plan({ tasks: [{ id: "T1", ac: ["AC-1", "AC-2"], verify: "sleep 5" }] })]);
       expect(await resumeRun({ ...r.opts({ gate: ["a"] }) })).toBe(1);
       expect(r.run().next).toBe("implement:T1");
@@ -379,7 +382,8 @@ describe("task mode: base-check, tasks and gate:accept", () => {
     });
 
     it("v04 AC-63: a verify that guard-bash refuses is not run by the start check", async () => {
-      const r = repo();
+      // allow1: the list names both parts, so the refusal comes from guard-bash, not from the allow list.
+      const r = repo({ run: { allowedCommands: ["true", "test", ".claude/bin/verify", ".claude/bin/trace", "touch", "pnpm add"] } });
       // pnpm add asks first, so guard-bash refuses the whole command; it must never run.
       const verify = "touch .git/ran; pnpm add left-pad";
       await toPlanApprove(r, [plan({ tasks: [{ id: "T1", ac: ["AC-1", "AC-2"], verify }] }), impl({}), impl({ model: "opus" })]);

@@ -10,10 +10,11 @@ import { releaseLock, writeRun } from "../store.js";
 import type { RunFile } from "../types.js";
 import { GateChanged } from "./card.js";
 import { closeStep, openStep } from "./timing.js";
-import { cancelHint, Interrupted, resumeHint, type Ctx, type StepHandler } from "./context.js";
+import { cancelHint, CommandRefused, Interrupted, resumeHint, type Ctx, type StepHandler } from "./context.js";
 import { acceptGate, cancelledText, finishedText, limitGate } from "./gates.js";
 import { commonHandlers } from "./steps-common.js";
-import { parseNext, transition, type StepKind } from "./transitions.js";
+import { toLimit } from "./task-core.js";
+import { parseNext, transition, type StepEvent, type StepKind } from "./transitions.js";
 
 export type ExitCode = 0 | 1 | 3;
 
@@ -24,7 +25,9 @@ export type ExitCode = 0 | 1 | 3;
 function waitingLine(run: RunFile): string {
   const answers = run.card?.prompts[0]?.answers ?? [];
   const keys = answers.map((a) => `${a.key}${a.follows === null ? "" : ` <${a.follows}>`}`).join(" | ");
-  return keys === "" || (run.card?.prompts.length ?? 0) > 1
+  // AC-16 (grill1): a minor prompt that starts the input lists its keys, as a lone first prompt does.
+  const minorFirst = answers.some((a) => /^m[1-9][0-9]*$/.test(a.key));
+  return keys === "" || ((run.card?.prompts.length ?? 0) > 1 && !minorFirst)
     ? `Waiting at ${run.next}. Go on with: ${resumeHint(run.id)}`
     : `Waiting at ${run.next} for your answer (${keys}): ${resumeHint(run.id)} --answer <answer>`;
 }
@@ -57,18 +60,23 @@ export async function runLoop(ctx: Ctx): Promise<ExitCode> {
       const gate = kind.startsWith("gate:");
       // AC-70: the gate that reads `--answer` either decides with all of them, or applies nothing.
       const snap = gate && ctx.answering ? structuredClone(run) : null;
-      let event;
+      let event: StepEvent;
       try {
         event = await handler(ctx, task);
       } catch (e) {
-        if (snap !== null && e instanceof RunError) {
-          // A changed gate keeps its new card, so --status shows what to read again (AC-68).
-          const card = e instanceof GateChanged ? run.card : snap.card;
-          restore(run, snap);
-          run.card = card;
-          run.status = "waiting";
+        // allow1 AC-10: a refused check command stops at gate:limit, back to this step; nothing of it runs again.
+        if (!(e instanceof CommandRefused)) {
+          if (snap !== null && e instanceof RunError) {
+            // A changed gate keeps its new card, so --status shows what to read again (AC-68).
+            const card = e instanceof GateChanged ? run.card : snap.card;
+            restore(run, snap);
+            run.card = card;
+            run.status = "waiting";
+          }
+          throw e;
         }
-        throw e;
+        run.refused = { what: e.what, cmd: e.cmd, why: e.why };
+        event = toLimit(ctx, "refused-command", run.next);
       }
       if (event.type === "no-input") {
         run.status = "waiting";
@@ -99,6 +107,8 @@ export async function runLoop(ctx: Ctx): Promise<ExitCode> {
         run.returnTo = null;
         run.limitReason = null;
       }
+      // allow1 AC-11: a retry or a cancel at gate:limit removes the refused command.
+      if (kind === "gate:limit") delete run.refused;
       run.next = t.next;
       run.status = t.status;
       writeRun(ctx.projectDir, run);

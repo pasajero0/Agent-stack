@@ -4,6 +4,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, relative } from "node:path";
+import { allowedList, checkAllowed, checkFailed } from "../allow-list.js";
 import { RunError } from "../errors.js";
 import { headSha } from "../git.js";
 import { isRisky, planPrompt } from "../prompts.js";
@@ -95,7 +96,16 @@ const planStep: StepHandler = async (ctx) => {
   const file = tasksPath(dir, stage);
   if (keepLeftover(ctx, stage, specMd)) return { type: "planned" };
   const mark: RoleMark = { head: headSha(dir), branch: run.branch };
-  const base = planPrompt(dir, { stage, title: proposalOf(run).stage.title, comment: lastReject(run)?.comment ?? null, map: readMapLines(scoutMapPath(ctx)) });
+  const reject = lastReject(run);
+  const base = planPrompt(dir, {
+    stage,
+    title: proposalOf(run).stage.title,
+    comment: reject?.comment ?? null,
+    map: readMapLines(scoutMapPath(ctx)),
+    // allow1 AC-13: the role writes each verify from the effective list; AC-9: it hears what the last plan had refused.
+    allowed: effectiveList(ctx),
+    refused: reject?.refused ?? [],
+  });
   const human = humanFeedback(run);
   let feedback: string | null = null;
   let last: string[] = [];
@@ -131,13 +141,52 @@ const planStep: StepHandler = async (ctx) => {
   throw new RunError(`The plan role failed twice (${last.join("; ")}). The run stays at plan; ${resumeHint(run.id)} tries again.`, 1);
 };
 
+/** A broken allow list check: exit 1 with `next` kept and the resume hint (allow1 AC-5). */
+const allowFailed = (ctx: Ctx, why: string): RunError => new RunError(checkFailed(why, resumeHint(ctx.run.id)), 1);
+
+/** `allowed --list`: the effective list (allow1 AC-13). */
+function effectiveList(ctx: Ctx): string[] {
+  const list = allowedList(ctx.projectDir);
+  if (list.kind === "failed") throw allowFailed(ctx, list.why);
+  return list.entries;
+}
+
+/**
+ * The plan as the card shows it: its tasks, the refusal of each refused verify by task id (`<reason>: <text>`), and
+ * the effective list when any verify is refused (allow1 AC-8, AC-9).
+ */
+interface PlanView {
+  tasks: PlanTask[];
+  refused: Map<string, string>;
+  entries: string[];
+}
+
+function planView(ctx: Ctx, tasks: PlanTask[]): PlanView {
+  const refused = new Map<string, string>();
+  for (const t of tasks) {
+    const r = checkAllowed(ctx.projectDir, t.verify);
+    if (r.kind === "failed") throw allowFailed(ctx, r.why);
+    if (r.kind === "refused") refused.set(t.id, r.why);
+  }
+  return { tasks, refused, entries: refused.size > 0 ? effectiveList(ctx) : [] };
+}
+
+/** `<id>: <reason>: <text>` for each refused verify: the reject's record and the plan role's prompt (allow1 AC-9). */
+const refusedItems = (view: PlanView): string[] => [...view.refused].map(([id, why]) => `${id}: ${why}`);
+
+const NO_APPROVE = "This plan has refused verify commands: answer r (reject, then a comment) or c (cancel).";
+
 /** `AC-1,3,5`: the ids with the `AC-` prefix written once (AC-68). */
 export function criteriaText(ids: string[]): string {
   return ids.map((id, i) => (i === 0 ? id : id.replace(/^AC-/, ""))).join(",");
 }
 
-/** The plan-approve card: each task's tier, model, risky mark, criteria, description and verify (AC-12, AC-13, AC-68). */
-function planCard(ctx: Ctx, stage: string, tasks: PlanTask[], text: string): CardInput {
+/**
+ * The plan-approve card: each task's tier, model, risky mark, criteria, description and verify (AC-12, AC-13, AC-68).
+ * A refused verify has its refusal under it, and the card offers only reject and cancel (allow1 AC-8).
+ */
+function planCard(ctx: Ctx, stage: string, view: PlanView, text: string): CardInput {
+  const { tasks, refused } = view;
   const specMd = readSpec(ctx.projectDir, ctx.cfg, stage);
   const f = new Facts();
   for (const t of tasks) {
@@ -146,24 +195,33 @@ function planCard(ctx: Ctx, stage: string, tasks: PlanTask[], text: string): Car
     const split = t.tier === "L" ? ` · not split: ${splitText(t.splitReason ?? "")}` : "";
     f.add(`${t.id}  ${t.tier} · ${t.complexity} -> ${route.model} · ${route.effort}${info.risky ? " · risky" : ""}${split} · ${criteriaText(t.ac)}   ${t.desc}`);
     f.whole(`      verify: ${t.verify}`);
-    // AC-77: Claude Code allows no command substitution by a rule, so --allowedTools never lets implement run it.
-    if (/\$\(|`/.test(t.verify)) {
+    const why = refused.get(t.id);
+    if (why !== undefined) {
+      f.whole(`      refused: ${why}`);
+    } else if (/\$\(|`/.test(t.verify)) {
+      // AC-77: Claude Code allows no command substitution by a rule, so --allowedTools never lets implement run it.
       f.whole("      note: implement cannot run this verify itself (Claude Code does not allow command substitution by a rule); the driver's checks still run it");
     }
   }
+  if (refused.size > 0) f.whole(`${refused.size} verify command(s) are refused by the allow list; the plan cannot be approved.`);
   f.add(`full task text: ${relative(ctx.projectDir, tasksPath(ctx.projectDir, stage))}`, `branch: ${ctx.run.branch}`);
   // AC-81: the work time this plan should take, from the earlier runs in this repo.
   const e = estimate(ctx.projectDir, ctx.run, tasks.length);
   ctx.run.estimateSec = e?.sec ?? null;
   f.add(estimateText(e));
   f.whole(...decisionFacts(ctx));
+  const reject = { ...A.reject, label: "reject (a comment follows; the plan is redone)" };
+  const prompt =
+    refused.size > 0
+      ? { text: "reject the plan (refused verify commands cannot be approved), or cancel", default: null, answers: [reject, A.cancel] }
+      : { text: "approve the plan; each verify runs as written", default: null, answers: [A.approve, reject, A.cancel] };
   return {
     gate: "plan-approve",
     title: `Plan ${stage}: ${tasks.length} task(s)`,
     facts: f.list,
     keep: f.keep,
-    prompts: [{ text: "approve the plan; each verify runs as written", default: null, answers: [A.approve, { ...A.reject, label: "reject (a comment follows; the plan is redone)" }, A.cancel] }],
-    source: cardSource(ctx, text),
+    prompts: [prompt],
+    source: cardSource(ctx, text, view),
     hint: resumeHint(ctx.run.id),
   };
 }
@@ -173,32 +231,43 @@ function splitText(s: string): string {
   return s.replace(/\s+/g, " ").replace(/[\u0000-\u001f\u007f-\u009f]/g, "?");
 }
 
-/** The card's source: tasks.json and the 11 routes this process read, so a routing edit is a changed plan (effort1 AC-21). */
-function cardSource(ctx: Ctx, text: string): string {
+/**
+ * The card's source: tasks.json and the 11 routes this process read, so a routing edit is a changed plan (effort1
+ * AC-21). When a verify is refused, also the effective list, so an entry added while the gate waits rebuilds the card
+ * (allow1 AC-9). With no refusal the list is left out: the card does not depend on it, and a narrowed list that
+ * refuses a verify adds it, so that card changes too.
+ */
+function cardSource(ctx: Ctx, text: string, view: PlanView): string {
   const r = ctx.cfg.routing;
   const routes = [r.S.low, r.S.medium, r.S.high, r.M.low, r.M.medium, r.M.high, r.L.low, r.L.medium, r.L.high, r.retry, r.risky];
-  return sha256(`${text}\n${routes.join("\n")}`);
+  const list = view.refused.size > 0 ? `\nallow list:\n${view.entries.join("\n")}` : "";
+  return sha256(`${text}\n${routes.join("\n")}${list}`);
+}
+
+/** The plan on disk now: readPlan first, so a plan removed while the gate waited is its clean refusal, not a crash. */
+function planNow(ctx: Ctx, stage: string): { view: PlanView; text: string } {
+  const tasks = readPlan(ctx.projectDir, ctx.cfg, stage, ctx.run.id);
+  const text = readFileSync(tasksPath(ctx.projectDir, stage), "utf8");
+  return { view: planView(ctx, tasks), text };
 }
 
 /**
  * Shows the plan card; a kept card for another tasks.json is rebuilt, and under `--answer` that is a refusal,
  * so the human approves only the verify commands the card showed (AC-68).
  */
-function planShown(ctx: Ctx, stage: string): PlanTask[] {
-  // readPlan first: a plan removed while the gate waited is its clean refusal, not a crash.
-  const tasks = readPlan(ctx.projectDir, ctx.cfg, stage, ctx.run.id);
-  const text = readFileSync(tasksPath(ctx.projectDir, stage), "utf8");
+function planShown(ctx: Ctx, stage: string): PlanView {
+  const { view, text } = planNow(ctx, stage);
   const kept = ctx.run.card;
-  const changed = kept !== null && kept.gate === "plan-approve" && kept.source !== cardSource(ctx, text);
-  showCard(ctx, planCard(ctx, stage, tasks, text));
+  const changed = kept !== null && kept.gate === "plan-approve" && kept.source !== cardSource(ctx, text, view);
+  showCard(ctx, planCard(ctx, stage, view, text));
   if (changed && ctx.answering) throw new GateChanged(resumeHint(ctx.run.id));
-  return tasks;
+  return view;
 }
 
-/** The plan's sha256 now, after readPlan has checked the file is there (AC-68). */
+/** The card source now (AC-68, allow1 AC-9). */
 function planSource(ctx: Ctx, stage: string): string {
-  readPlan(ctx.projectDir, ctx.cfg, stage, ctx.run.id);
-  return cardSource(ctx, readFileSync(tasksPath(ctx.projectDir, stage), "utf8"));
+  const { view, text } = planNow(ctx, stage);
+  return cardSource(ctx, text, view);
 }
 
 /** Approve, reject or cancel the plan (AC-12, AC-13, AC-14). */
@@ -208,20 +277,25 @@ const planApproveGate: StepHandler = async (ctx) => {
   const stage = stageOf(run);
   // AC-88: the plan is approved only against the approved spec.
   if (specChanged(ctx)) return toSpecApprove(ctx);
-  let tasks = planShown(ctx, stage);
+  let view = planShown(ctx, stage);
   for (;;) {
     const a = await ask(ctx, "plan> ");
     if (a === null) return NO_INPUT;
     const s = a.trim();
     if ((s === "a" || s === "r" || s.startsWith("r ")) && specChanged(ctx)) return toSpecApprove(ctx);
     if ((s === "a" || s === "r" || s.startsWith("r ")) && run.card?.source !== planSource(ctx, stage)) {
-      // The plan changed while the gate waited: show the new one before any decision (AC-68).
-      tasks = planShown(ctx, stage);
+      // The plan (or, with a refused verify, the allow list) changed while the gate waited: show the new card first (AC-68, allow1 AC-9).
+      view = planShown(ctx, stage);
+      continue;
+    }
+    if (s === "a" && view.refused.size > 0) {
+      // allow1 AC-9: a refused verify is never approved; under --answer this is an invalid answer.
+      invalid(ctx, NO_APPROVE);
       continue;
     }
     if (s === "a") {
       recordGate(ctx, "gate:plan-approve", "approve");
-      run.tasks = tasks.map((t) => newTask(t.id));
+      run.tasks = view.tasks.map((t) => newTask(t.id));
       return { type: "approve" };
     }
     if (s === "c") {
@@ -232,7 +306,12 @@ const planApproveGate: StepHandler = async (ctx) => {
       const c = await comment(ctx, s);
       if (c === null) return NO_INPUT;
       // The rejected plan's hash marks a leftover copy of it after a kill (keepLeftover).
-      recordGate(ctx, "gate:plan-approve", "reject", c, { planSha256: planSha256(readFileSync(tasksPath(dir, stage), "utf8")) });
+      // allow1 AC-9: the refusals go with the reject, so the plan role's next prompt names them.
+      const refused = refusedItems(view);
+      recordGate(ctx, "gate:plan-approve", "reject", c, {
+        planSha256: planSha256(readFileSync(tasksPath(dir, stage), "utf8")),
+        ...(refused.length > 0 ? { refused } : {}),
+      });
       // The reject and `next` go to disk before the plan is deleted, so a kill in between re-plans (keepLeftover).
       const reject: StepEvent = { type: "reject" };
       const t = transition(run.next, reject, run.returnTo);
@@ -240,7 +319,7 @@ const planApproveGate: StepHandler = async (ctx) => {
       deletePlan(dir, stage);
       return reject;
     }
-    invalid(ctx, "Answer a (approve), r (reject, then a comment) or c (cancel).");
+    invalid(ctx, view.refused.size > 0 ? "Answer r (reject, then a comment) or c (cancel)." : "Answer a (approve), r (reject, then a comment) or c (cancel).");
   }
 };
 

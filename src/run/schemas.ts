@@ -20,6 +20,10 @@ export interface ReviewOutput {
 
 export interface ClarifyOutput {
   questions: { text: string; recommended: string }[];
+  /** Always set; a missing `minor` reads as []. Text is one line each. */
+  minor: { text: string; recommended: string }[];
+  /** One line; left out when empty. */
+  bigger?: string;
   size: "task" | "story" | "epic";
   stage: { id: string; title: string };
   split?: { id: string; goal: string }[];
@@ -101,6 +105,14 @@ function nonEmpty(v: unknown): boolean {
 function checkClarify(o: Obj): string | null {
   if (!Array.isArray(o.questions) || o.questions.length > 5 || !o.questions.every((q) => pair(q, "text", "recommended")))
     return "questions must be at most 5 of {text, recommended}";
+  if (
+    o.minor !== undefined &&
+    (!Array.isArray(o.minor) ||
+      o.minor.length > 10 ||
+      !o.minor.every((m) => isObj(m) && nonEmpty(m.text) && nonEmpty(m.recommended)))
+  )
+    return "minor must be at most 10 of {text, recommended}, both non-empty";
+  if (o.bigger !== undefined && !isStr(o.bigger)) return "bigger must be a string";
   if (!oneOf(o.size, ["task", "story", "epic"])) return "size must be task, story or epic";
   if (!pair(o.stage, "id", "title") || !isObj(o.stage) || !nonEmpty(o.stage.id) || !nonEmpty(o.stage.title))
     return "stage must be {id, title}, both non-empty";
@@ -185,6 +197,10 @@ function strings(v: unknown): string[] {
   return Array.isArray(v) ? v.filter(isStr) : [];
 }
 
+function oneLine(s: string): string {
+  return s.replace(/\s+/gu, " ").trim();
+}
+
 function sizeOf(v: unknown): ClarifyOutput["size"] | null {
   return v === "task" || v === "story" || v === "epic" ? v : null;
 }
@@ -204,7 +220,13 @@ export function parseClarify(v: unknown): ClarifyOutput | string {
   for (const q of Array.isArray(v.questions) ? v.questions : []) {
     if (isObj(q) && isStr(q.text) && isStr(q.recommended)) questions.push({ text: q.text, recommended: q.recommended });
   }
-  const out: ClarifyOutput = { questions, size, stage: { id: v.stage.id, title: v.stage.title } };
+  const minor: ClarifyOutput["minor"] = [];
+  for (const m of Array.isArray(v.minor) ? v.minor : []) {
+    if (isObj(m) && isStr(m.text) && isStr(m.recommended))
+      minor.push({ text: oneLine(m.text), recommended: oneLine(m.recommended) });
+  }
+  const out: ClarifyOutput = { questions, minor, size, stage: { id: v.stage.id, title: v.stage.title } };
+  if (isStr(v.bigger) && oneLine(v.bigger) !== "") out.bigger = oneLine(v.bigger);
   if (Array.isArray(v.split)) {
     out.split = [];
     for (const s of v.split) if (isObj(s) && isStr(s.id) && isStr(s.goal)) out.split.push({ id: s.id, goal: s.goal });

@@ -55,13 +55,23 @@ function lastLines(text: string): string {
  * `signal` kills the whole process group; an aborted check reports `aborted` (AC-51). When the check ends in
  * any way, what is left of its group is killed before the result resolves (defect 49; a process that left the
  * group, such as a daemon or a tool that calls setsid, is not reached). `env` is added to the
- * check's environment (driverCheck passes `AGENT_STACK_RUN` to the harness scripts, AC-89).
+ * check's environment (driverCheck passes `AGENT_STACK_RUN` to the harness scripts, AC-89). `onSpawn` is called
+ * once, right after the spawn, with the pid of bash (watch1: driverCheck starts the watch); never when no child is
+ * spawned (an empty command, an aborted signal).
  */
-export function runCheck(cmd: string, cwd: string, timeoutMs: number, signal?: AbortSignal, env: Record<string, string> = {}): Promise<CheckRun> {
+export function runCheck(
+  cmd: string,
+  cwd: string,
+  timeoutMs: number,
+  signal?: AbortSignal,
+  env: Record<string, string> = {},
+  onSpawn?: (pid: number) => void,
+): Promise<CheckRun> {
   if (cmd.trim() === "") return Promise.resolve({ cmd, exit: 0, skipped: true, tail: "" });
   if (signal?.aborted) return Promise.resolve({ cmd, exit: 130, skipped: false, tail: "interrupted", aborted: true });
   return new Promise((resolve) => {
     const child = spawn("bash", ["-c", cmd], { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env } });
+    if (child.pid !== undefined) onSpawn?.(child.pid);
     let out = "";
     let stopped: "timeout" | "aborted" | null = null;
     const take = (chunk: Buffer): void => {

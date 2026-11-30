@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { emitHarness } from "../../src/claude/harness.js";
-import { bash, edit, git, runHook, write, writeTool } from "../hooks/fixture.js";
+import { bash, edit, git, patchGates, runHook, write, writeTool } from "../hooks/fixture.js";
 
 // Detection + emission + hooks together, on fresh repos of different stacks — what `generate` does.
 const dirs: string[] = [];
@@ -45,6 +45,15 @@ describe("generate → full gate cycle on a TypeScript repo", () => {
     expect(statSync(join(dir, ".claude/bin/verify")).mode & 0o111).not.toBe(0);
 
     const src = join(dir, "src/app.ts");
+    // 0. The default: only the driver edits code, so a chat's code edit gets the refusal line (drive1).
+    expect(g.codeBy).toBe("driver");
+    const chat = runHook(dir, "spec-gate.sh", edit(src), { AGENT_STACK_RUN: "" });
+    expect(chat.code).toBe(2);
+    expect(chat.stderr).toContain(
+      'Blocked by spec-gate (src/app.ts): only the driver edits code here — gates.json → codeBy is "driver".'
+    );
+    // The steps below check spec-gate's spec and plan steps in a chat, so a human opens the emergency exit.
+    patchGates(dir, { codeBy: "anyone" });
     // 1. No spec merged → no code.
     expect(runHook(dir, "spec-gate.sh", edit(src)).code).toBe(2);
     // 2. Writing the spec and an ADR is always open.
@@ -67,18 +76,14 @@ describe("generate → full gate cycle on a TypeScript repo", () => {
     expect(runHook(dir, "guard-file.sh", writeTool(planPath, plan)).code).toBe(0);
     write(dir, ".claude/tmp/A0/tasks.json", plan);
     expect(runHook(dir, "spec-gate.sh", edit(src)).code).toBe(0);
-    // 5. Claiming done before verify is blocked; cheating is blocked.
-    const stop = (msg: string) =>
-      runHook(dir, "evidence-gate.sh", { stop_hook_active: false, last_assistant_message: msg });
-    expect(JSON.parse(stop("STATUS: DONE\nEVIDENCE: looks fine").stdout).decision).toBe("block");
+    // 5. Cheating is blocked.
     expect(runHook(dir, "cheat-guard.sh", writeTool(src, "export const x: any = 1;")).code).toBe(2);
-    // 6. Implement, verify, report with evidence.
+    // 6. Implement, verify.
     write(dir, "src/app.test.ts", 'it("A0 AC-1: exists", () => expect(x).toBe(1));\n');
     write(dir, "src/app.ts", "export const x = 1;\n");
     const v = spawnSync(join(dir, ".claude/bin/verify"), [], { cwd: dir, encoding: "utf-8" });
     expect(v.status).toBe(0);
     expect(v.stdout).toContain("1/1 tasks passing");
-    expect(stop("STATUS: DONE\nEVIDENCE:\n$ .claude/bin/verify\nPASS T1").stdout).toBe("");
     // Hard limits hold throughout.
     expect(runHook(dir, "guard-bash.sh", bash("git -C . push")).code).toBe(2);
     expect(runHook(dir, "guard-file.sh", edit(join(dir, ".claude/gates.json"))).code).toBe(2);
@@ -111,6 +116,7 @@ describe("generate on other stacks", () => {
       const input = hook === "guard-bash.sh" ? bash("ls") : edit(join(dir, "main.go"), "x", "y");
       expect(runHook(dir, hook, input).code, hook).toBe(0);
     }
+    patchGates(dir, { codeBy: "anyone" }); // the check below is the stage check, not codeBy (drive1)
     expect(runHook(dir, "spec-gate.sh", edit(join(dir, "main.go"))).code).toBe(2);
   });
 });

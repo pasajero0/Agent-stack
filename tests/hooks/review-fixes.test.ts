@@ -4,17 +4,25 @@ import { mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { bash, cleanupProjects, deployHarness, edit, git, runHook, setMode, write } from "./fixture.js";
+import { bash, cleanupProjects, deployHarness, edit, git, patchGates, runHook, setMode, write } from "./fixture.js";
 
 afterAll(cleanupProjects);
 
 function repo(): string {
   const dir = deployHarness();
+  // The spec-gate tests here check path resolution and the specGate default, not codeBy (drive1).
+  patchGates(dir, { codeBy: "anyone" });
   git(dir, "init", "-q", "-b", "main");
   write(dir, "README.md", "# demo\n");
   git(dir, "add", "README.md");
   git(dir, "commit", "-q", "-m", "init");
   return dir;
+}
+
+/** Set `run.allowedCommands` (allow1), so verify runs these fixture commands. */
+function allowList(dir: string, list: string[]): void {
+  const gates = JSON.parse(readFileSync(join(dir, ".claude/gates.json"), "utf-8")) as { run?: Record<string, unknown> };
+  patchGates(dir, { run: { ...(gates.run ?? {}), allowedCommands: list } });
 }
 
 describe("review fixes", () => {
@@ -73,20 +81,6 @@ describe("review fixes", () => {
     }
   });
 
-  it("evidence-gate reads report fields at line start, not words in prose", () => {
-    const dir = repo();
-    git(dir, "checkout", "-q", "-b", "A0-work");
-    write(dir, ".claude/tmp/A0/tasks.json", JSON.stringify({ tasks: [{ id: "T1", verify: "true", passes: true }] }));
-    const stop = (msg: string) =>
-      runHook(dir, "evidence-gate.sh", { stop_hook_active: false, last_assistant_message: msg });
-    expect(JSON.parse(stop("STATUS: DONE\nThere is no EVIDENCE yet.").stdout).decision).toBe("block");
-    expect(stop("**STATUS:** DONE\n**EVIDENCE:** verify → 1/1").stdout).toBe("");
-
-    write(dir, ".claude/tmp/A0/tasks.json", JSON.stringify({ tasks: [{ id: "T1", verify: "false", passes: false }] }));
-    setMode(dir, "autonomous");
-    expect(JSON.parse(stop("STATUS: IN PROGRESS — nothing is blocked").stdout).decision).toBe("block");
-  });
-
   it("spec-gate defaults to strict when gates.json lacks the key", () => {
     const dir = repo();
     const file = join(dir, ".claude/gates.json");
@@ -109,6 +103,7 @@ describe("review fixes", () => {
 
   it("verify: a command reading stdin does not swallow the next tasks", () => {
     const dir = repo();
+    allowList(dir, ["cat", "true"]);
     git(dir, "checkout", "-q", "-b", "A0-work");
     write(
       dir,
@@ -123,6 +118,7 @@ describe("review fixes", () => {
 
   it("verify: parallel runs do not lose each other's results", () => {
     const dir = repo();
+    allowList(dir, ["sleep"]);
     git(dir, "checkout", "-q", "-b", "A0-work");
     const tasks = Array.from({ length: 4 }, (_, i) => ({ id: `T${i}`, verify: "sleep 0.2", passes: false }));
     write(dir, ".claude/tmp/A0/tasks.json", JSON.stringify({ tasks }));

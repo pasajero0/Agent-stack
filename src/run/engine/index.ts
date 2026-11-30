@@ -5,6 +5,7 @@
 import { rmSync } from "node:fs";
 import { DEFAULT_STAGE_PATTERN } from "../../claude/gates.js";
 import { loadRunConfig, readLanguage } from "../config.js";
+import { requireAllowedAtStart } from "../allow-list.js";
 import { requireSameFlow } from "../spec-flow.js";
 import { RunError } from "../errors.js";
 import { answersPrompter, selectPrompter, type Prompter } from "../gate.js";
@@ -23,6 +24,7 @@ import {
   takeOverLock,
   writeRun,
 } from "../store.js";
+import { cleanupOffLine, markCheckOnce, realProcesses, type ProcessIo } from "../leftovers.js";
 import type { Mode, RunConfig, RunFile } from "../types.js";
 import { findTask, type Ctx, type ModeSteps } from "./context.js";
 import { cancelledText, costText } from "./gates.js";
@@ -58,6 +60,8 @@ export interface EngineOptions {
   prompter?: Prompter;
   /** `--answer` lines for the gate the run waits at (AC-70); only `--resume` takes them. */
   answers?: string[];
+  /** The process list and kills (stop1, watch1); `realProcesses` by default. Tests pass a fake. */
+  processes?: ProcessIo;
 }
 
 const outOf = (o: EngineOptions): ((line: string) => void) => o.out ?? ((line) => console.log(line));
@@ -81,6 +85,22 @@ function modeSteps(mode: Mode): ModeSteps {
   return steps;
 }
 
+/**
+ * watch1 AC-9, AC-14: at every start and resume, before the first step. A reason turns cleanup off for this io:
+ * one line, `run.cleanupOff`; a pass removes `cleanupOff`. The run goes on either way.
+ */
+function markCheckAtStart(ctx: Ctx): void {
+  const reason = markCheckOnce(ctx.processes);
+  if (reason === null) {
+    if (ctx.run.cleanupOff === undefined) return;
+    delete ctx.run.cleanupOff;
+  } else {
+    ctx.out(cleanupOffLine(reason));
+    ctx.run.cleanupOff = reason;
+  }
+  writeRun(ctx.projectDir, ctx.run);
+}
+
 /** Builds the context, runs the loop and closes the prompter whatever happens. */
 async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode: ModeSteps, before?: (ctx: Ctx) => void): Promise<ExitCode> {
   const env = o.env ?? {};
@@ -98,9 +118,11 @@ async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode: ModeS
     env,
     signal: o.signal ?? new AbortController().signal,
     progress: new Progress(o.projectDir, run.id, run.next),
+    processes: o.processes ?? realProcesses,
   };
   try {
     before?.(ctx);
+    markCheckAtStart(ctx);
     return await runLoop(ctx);
   } finally {
     prompter.close();
@@ -135,6 +157,8 @@ export function startRun(o: EngineOptions & { mode: Mode; description: string; s
     const description = o.description.trim();
     if (description === "") throw new RunError(`The description is empty: say what to do, e.g. ${commandName()} run quick "fix the README typo".`, 1);
     const cfg = loadRunConfig(dir);
+    // allow1 AC-7: before the run folder and the lock exist.
+    requireAllowedAtStart(dir, cfg, o.mode);
     // AC-72: an old harness stops the run here, before any call, not halfway at a missing agent section.
     requireHarness(dir);
     if (o.mode === "task" && cfg.stagePattern !== DEFAULT_STAGE_PATTERN) {
@@ -245,6 +269,8 @@ export function resumeRun(o: EngineOptions & { id?: string }): Promise<ExitCode>
     }
     requireHarness(dir);
     const cfg = loadRunConfig(dir);
+    // allow1 AC-7: the run file and the lock stay as they are when this stops the resume.
+    requireAllowedAtStart(dir, cfg, run.mode);
     requireSameFlow(run, cfg.specFlow);
     const mode = modeSteps(run.mode);
     const { kind, task } = parseNext(run.next);
@@ -299,6 +325,8 @@ export function cancelRun(o: EngineOptions & { id?: string }): Promise<ExitCode>
       throw new RunError(`Run ${id} is live (pid ${lock.pid}): stop it first (Ctrl-C), then ${commandName()} run --cancel ${id}.`, 1);
     }
     run.status = "cancelled";
+    // allow1 AC-11: a cancel removes the refused command.
+    delete run.refused;
     writeRun(dir, run);
     if (ours) releaseLock(dir);
     out(cancelledText(dir, run));

@@ -8,8 +8,11 @@ import { basename, delimiter, isAbsolute, join } from "node:path";
 import { toolVersion } from "../../claude/harness.js";
 import { RunError } from "../errors.js";
 
-/** The lowest harness this driver runs with: 0.4.1 brought the agent sections it reads (AC-67, AC-72). */
-export const HARNESS_FLOOR = "0.4.1";
+/**
+ * The lowest harness this driver runs with (AC-72). 0.6.0 brought `.claude/bin/allowed`, which the driver calls
+ * for every check command (allow1); before that the floor was 0.4.1, for the agent sections it reads (AC-67).
+ */
+export const HARNESS_FLOOR = "0.6.0";
 
 const real = (p: string): string | null => {
   try {

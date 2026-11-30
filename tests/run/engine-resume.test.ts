@@ -159,7 +159,9 @@ async function groupGone(pgid: number): Promise<boolean> {
 
 describe("kills and resume after a side effect", () => {
   it("v04 AC-51: an abort during a check kills the check's process group and leaves the step interrupted", async () => {
-    const r = repo({ test: "echo $$ > .git/check.pid; sleep 30; true" });
+    // allow1: the $ and the redirect into .git/ live in a script file; its command is in the default allow list.
+    const r = repo({ test: "bash .git/check.sh" });
+    write(r.dir, ".git/check.sh", "echo $$ > .git/check.pid; sleep 30; true\n");
     r.script([]);
     const ac = new AbortController();
     setTimeout(() => ac.abort(), 800);

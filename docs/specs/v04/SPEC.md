@@ -61,7 +61,7 @@ Leonid decided these on 2026-11-18, in the grill and in two review rounds.
 
   Turns per call, attempts per task and the review-loop stop apply whatever the kind.
 - **The driver from a chat (Leonid, 20/11/26).** A chat runs the driver and passes the human's answers; it
-  does no step's work. `codeBy: "driver"` is opt-in and holds even with `specGate: "off"`. The chat may turn a
+  does no step's work. `codeBy: "driver"` is the default and holds even with `specGate: "off"`. The chat may turn a
   clear worded reply into a gate key and says which key it sent; when the reply is unclear, it asks. It never
   runs `agent-stack update` itself: that changes its own guards. A run with no human (autonomous) from a chat
   waits for the sandbox of 0.5. The chat speaks English unless `language.chat` or the human says otherwise.
@@ -145,9 +145,13 @@ word for this spec only is marked `(local)`.
   cli.mjs path>"`. It is found once per process. A hint adds the subcommand: `<command name> run --resume <id>`,
   `<command name> update`.
 - **Hint** (local): a line the driver prints with a command for the human to run.
-- **Harness floor** (local): the lowest harness version this driver needs, a constant in the driver: **0.4.1**
-  (the agent sections the driver reads, AC-67). It rises only when the driver needs a harness file or section
-  that an older harness lacks. Versions compare as numbers, part by part: 0.10.0 is above 0.4.2.
+- **Harness floor** (local): the lowest harness version this driver needs, a constant in the driver: **0.6.0**
+  (the matcher `.claude/bin/allowed` that the driver calls for every check command, allow1; before 0.6.0 the
+  floor was 0.4.1, for the agent sections the driver reads, AC-67). It rises only when the driver needs a harness
+  file or section that an older harness lacks. A section the driver needs is also checked when it is read (AC-67;
+  grill1 AC-11: the grill skill's `## Under the driver`), so an old harness stops there with a message. The floor
+  itself rises at a release: the 0.6.0 release raised it from 0.4.1 to 0.6.0. Versions compare as numbers, part
+  by part: 0.10.0 is above 0.4.2.
 
 ## References
 
@@ -250,7 +254,9 @@ agent-stack run --watch [<run id>]                     show the run live until i
 
 ```text
 --resume <id> --answer "" --answer "" --answer "no, split on spaces only" --answer "" --answer "" --answer "" --answer ""
-                                     gate:answers: 5 questions, size, stage id (Enter keeps)
+                                     gate:answers: 5 main questions, size, stage id (Enter keeps)
+--resume <id> --answer "" --answer "m2 no" --answer "" --answer "" --answer ""
+                                     gate:answers: 1 main question, the minor prompt (m2 changed, Enter ends), size, stage id
 --resume <id> --answer a             gate:plan-approve or gate:accept: approve
 --resume <id> --answer "r split T2 in two"    reject with a comment
 --resume <id> --answer "f 60"        gate:limit, reason fuse: raise to 60
@@ -278,15 +284,25 @@ is the test seam, and nothing else sets it. When the file runs out, the gate beh
 and the driver exits with code 3.
 
 - **answers**:
-  - per question: Enter accepts the recommended answer; text replaces it. Each question's prompt says so:
+  - per main question: Enter accepts the recommended answer; text replaces it. Each question's prompt says so:
     `answer <n> (Enter = recommended, or type your own)>`;
+  - the minor prompt `minor>`, only when there are minor questions (grill1): it repeats. A line `m<n> <text>`
+    replaces the recommendation of minor question n; Enter ends the prompt and keeps the rest; `c` cancels;
   - size: Enter keeps it, or type `task` / `story` / `epic`;
   - stage id: Enter keeps it, or type a new one. A proposal that fails AC-7 is not offered: the prompt says
     why and offers a free id instead (AC-48);
   - `c` cancels.
 - **plan-approve** and **accept**: `a` approve, `r` reject (a comment follows), `c` cancel.
 - **spec-approve**: `a` approve, `r` reject (a comment follows), `c` cancel. When it comes back after a spec
-  change (AC-88): `a` approve the changed spec, `c` cancel.
+  change (AC-88): `a` approve the changed spec, `c` cancel. The card shows the spec's line count and criteria
+  count with the budget of the confirmed size (task: 150 lines, 8 criteria; story: 300 lines, 15 criteria). When
+  the spec is over either number, the card adds `OVER BUDGET` and the spec's `Over budget: <why>` line. The
+  budget is soft: the driver refuses no run for size (spec size1).
+- **Spec role budget (size1):** the spec prompt and `/spec` tell the role the confirmed size and its budget,
+  and what to cut first: repeats of an earlier spec or the glossary (link instead), a local term used once,
+  more than one criterion per behaviour, a section that only restates the task. A role over budget writes one
+  line `Over budget: <why>` in the spec. The two pairs are constants `SPEC_BUDGET` in `steps-spec.ts`; the reason
+  is run r-20261130-004515 (584 lines, 23 criteria for a small task).
 - **limit**:
   - reasons attempts, blocked or review loop: `r` retry, `c` cancel;
   - reason decision: `r` retry (a comment follows), `c` cancel (AC-57);
@@ -314,8 +330,10 @@ Any other value is refused when a run starts, with code 1.
 
 **`.claude/gates.json` → `codeBy`**
 
-Optional, top level, read by spec-gate (AC-71): `"anyone"` (the default when the key is missing) or
-`"driver"`. A seed key is not added by `update`, so a repo turns it on by hand.
+Optional, top level, read by spec-gate (AC-71), as the drive1 Contract says: `"driver"` is the default, and a
+missing key, `null` or `""` reads as `"driver"`. `"anyone"` is the emergency exit, set by a human by hand; the
+refusal line names it. Any other value reads as `"driver"` and is called unknown. `generate` writes
+`"codeBy": "driver"`; `update` never adds the key to an existing `gates.json`.
 
 **`.claude/gates.json` → `specFlow`**
 
@@ -358,13 +376,16 @@ terminal text stays English.
 - `source`: the sha256 of the inputs the gate decides on (gate:plan-approve: the sha256 of `tasks.json` and the 11 route values of `routing` (effort1 AC-21); gate:spec-approve: the git blob id of the spec at HEAD; gate:accept: the HEAD commit id, plus a hash of the
   uncommitted changes when there are any);
   null for other gates.
-- `prompts`: one per line of input the gate reads, in order. gate:answers has one per question, then the size
+- `prompts`: one per line of input the gate reads, in order. gate:answers has one per main question, then, only
+  when there are minor questions, the minor prompt `minor>` (it reads many lines: `m<n>` and its answer on one
+  line changes one, Enter ends it; grill1), then the size
   (`answers`: `task`, `story`, `epic`, `c`), then the stage id; the stage-id prompt is read only when the size is
   task or story, so with epic a stage-id answer is an extra answer (AC-70). gate:spec-merge has none. `default`
   is what `--answer ""` (Enter) gives, or null when Enter is not an answer. An answer with `follows: null` is the
   key alone. With `"text"` or `"number"`, what follows comes after the key on the same line (`r split T2`), or,
   for `"text"`, as the next answer (`--answer r --answer "split T2"`). The question prompts of gate:answers take
-  free text, so their `answers` list only `c`.
+  free text, so their `answers` list only `c`. The minor prompt's `follows: "text"` is
+  same line only: a bare `m3` is an empty answer and is refused (grill1).
 - `hint`: the command to continue, with the command name.
 - The run file's `card` is set when the run reaches a gate and back to null when the gate decides.
 
@@ -382,8 +403,8 @@ terminal text stays English.
 | `card` | the gate card of the gate the run waits at, or null (written when the run reaches the gate) |
 | `steps` | `[{ "step": <next>, "start": <ISO>, "end": <ISO or null> }]`, one entry per step as it ran (AC-81) |
 | `estimateSec` | the work time estimated at gate:plan-approve (task) or at start (quick), or null (AC-81) |
-| `limitReason` | `attempts` \| `blocked` \| `review-loop` \| `fuse` \| `decision` \| `test-conflict` \| `tests-changed` \| null |
-| `proposal` | clarify output (questions, size, stage, split), or null |
+| `limitReason` | `attempts` \| `blocked` \| `review-loop` \| `fuse` \| `decision` \| `test-conflict` \| `tests-changed` \| `refused-command` \| null |
+| `proposal` | clarify output (questions, `minor`, `bigger`, size, stage, split), or null |
 | `stage`, `size` | the confirmed values, or null |
 | `stagePrefill` | the `--stage` id that gate:answers proposes, or null |
 | `cell` | the routing cell of Q1 that `run quick --cell` named (`L·low`), or null; a run file without it reads as null (effort1 AC-28, AC-31) |
@@ -392,7 +413,7 @@ terminal text stays English.
 | `tasks` | `{ id, taskBase, attempts, blockingCount, lastFeedback, checks: {cmd, exit, skipped}[], notes: string[], commit: sha \| "empty" \| null }[]` |
 | `createdBranches` | `string[]`, the branches this run created |
 | `gates` | `{ gate, at, decision, comment }[]`; a plan-approve reject adds `planSha256`, a decision retry `asked` |
-| `answers` | `{ question, answer }[]` |
+| `answers` | `{ question, answer, group?: "minor", changed?: true }[]`; a minor answer has `group: "minor"` (grill1); a run file without the two fields reads as main answers only |
 | `humanDecisions` | `string[]`, shown at the next gate |
 | `costUsd` | number, the sum of the known `total_cost_usd`; always recorded, whatever the fuse |
 | `costUnknownCalls` | number of calls whose cost is unknown: killed (timeout, interrupt) or a result without `total_cost_usd`. A run file without it reads as 0 (AC-62) |
@@ -424,12 +445,13 @@ The binary is `$AGENT_STACK_CLAUDE` when it is set (the fake in tests), otherwis
 | clarify | opus | Read,Glob,Grep | default | — |
 | spec | opus | Read,Glob,Grep,Write,Edit,Agent | acceptEdits | — |
 | plan | opus | Read,Glob,Grep | default | — |
-| implement | the route (AC-16, effort1) | Read,Glob,Grep,Edit,Write,Bash | acceptEdits | `Bash(<test command>:*)`, `Bash(<lint prefix>:*)`, `Bash(git status:*)`, `Bash(git diff:*)`, `Bash(git log:*)`, `Bash(git show:*)`, and `Bash(<this task's verify command, verbatim>)` (human-approved at gate:plan-approve; never `.claude/bin/verify`, which writes `passes`); an entry whose command is empty is left out |
+| implement | the route (AC-16, effort1) | Read,Glob,Grep,Edit,Write,Bash | acceptEdits | `Bash(<test command>:*)`, `Bash(<commands.testFile>:*)` (only when `gates.json → commands.testFile` is set), `Bash(<lint prefix>:*)`, `Bash(git status:*)`, `Bash(git diff:*)`, `Bash(git log:*)`, `Bash(git show:*)`, and `Bash(<this task's verify command, verbatim>)` (human-approved at gate:plan-approve; never `.claude/bin/verify`, which writes `passes`); an entry whose command is empty is left out |
 | review | opus | Read,Glob,Grep | default | — |
 
 **Role prompts** (AC-4) start with what the driver has already done, and what the role must not do.
 
-**One source of rules** (AC-67). A role's rules come from the project's skill or agent: spec from `/spec`, plan
+**One source of rules** (AC-67). A role's rules come from the project's skill or agent: clarify from the grill
+skill (`.claude/skills/grill/SKILL.md`, grill1), spec from `/spec`, plan
 from `/plan`, implement from the `implementer` agent, review from the `code-reviewer` agent. The driver's prompt adds only the step's data, its bounds
 (what is done, what the role must not do) and the output it wants. It keeps no copy of a skill's or an agent's
 rules, so an improved agent reaches the driver too.
@@ -440,16 +462,19 @@ rules, so an improved agent reaches the driver too.
   The full prompt is in scout1 Contract, "The scout prompt".
 - The **clarify**, **spec** and **plan** prompts also hold the map section when the scout map has an entry
   (scout1 AC-5).
-- **clarify**:
-  - ask at most 5 questions, each with a recommended answer;
-  - size the work;
-  - propose a stage id; for an epic, a split;
+- **clarify** (grill1):
+  - the body of `.claude/skills/grill/SKILL.md` (frontmatter removed), labelled as the rules, with "follow
+    'Under the driver'". The grill rules say: main questions (at most 5), minor questions (at most 10, each
+    with a recommendation), size the work, propose a stage id, for an epic a split;
+  - the description, the map section when there is one, and the ban on editing;
   - the stage-id rule, "letters then digits, like A1", and the ids already in use (spec folders on the base
     ref — on HEAD in spec flow `branch` — and `spec/*` branches), which the driver lists (AC-48).
 - **spec**:
   - the full text of the `/spec` skill, with `$ARGUMENTS` = `<stage> <title>` and `${CLAUDE_SKILL_DIR}`
     filled in;
-  - the description, and the answers marked "these are the grill";
+  - the description, and the answers marked "these are the grill": the main answers, then the minor answers
+    (the "Minor answers" block) with a line that asks the spec to list every minor decision under
+    `### Minor decisions` in its `## Decisions`, marking `(overridden)` the ones it took otherwise;
   - "write a full spec; the branch exists; do not commit, branch or push";
   - "skip the step **Hand over** of the skill: the driver commits the spec and stops for the human's approval;
     do not ask about committing, merging or handing over". The step is named by its title, never by its number: a
@@ -487,7 +512,9 @@ rules, so an improved agent reaches the driver too.
 - **scout** (scout1): `{ entries: {path, why, lines?}[] }`. The driver checks the entries and writes
   `scout.md` itself (scout1 AC-12).
 - **clarify**:
-  - `questions`: `{text, recommended}[]`, at most 5;
+  - `questions`: `{text, recommended}[]`, the main questions, 0 to 5;
+  - `minor`: `{text, recommended}[]`, at most 10, optional (a missing one reads as `[]`);
+  - `bigger`: one line, optional: the work is probably bigger than stated, and why;
   - `size`: `task` \| `story` \| `epic`;
   - `stage`: `{id, title}`;
   - `split`: `{id, goal}[]` when the size is epic.
@@ -552,9 +579,9 @@ Before committing, the driver normalises the header so that `@commitlint/config-
   "How Claude Code is invoked" lists.
 - **AC-3:** THE SYSTEM SHALL write the run file atomically (temp file, then rename) after every step and gate
   decision. It SHALL keep every call's argv (without the prompt), exit code and raw result under `calls/`.
-- **AC-4:** THE SYSTEM SHALL build each role's prompt as "Role prompts" specifies. For spec and plan, it
-  SHALL read the deployed skill file (`.claude/skills/<name>/SKILL.md`) and embed it, rather than ask the
-  model to invoke the skill.
+- **AC-4:** THE SYSTEM SHALL build each role's prompt as "Role prompts" specifies. For clarify, spec and plan,
+  it SHALL read the deployed skill file (`.claude/skills/<name>/SKILL.md`; for clarify, the grill skill) and
+  embed it, rather than ask the model to invoke the skill.
 
 ### Task mode
 
@@ -595,6 +622,8 @@ Before committing, the driver normalises the header so that `@commitlint/config-
   It SHALL then stop at gate:plan-approve and show each task: id, criteria, and verify, and the card line of
   effort1 (AC-8): the tier, the complexity and the route it will run on. The `source` of the card holds the
   routes (effort1 AC-21).
+  - Gate:plan-approve shows each verify that the allow list (`run.allowedCommands`) refuses, with its refusal,
+    and offers only reject and cancel (allow1 AC-8).
 - **AC-13:** WHEN a task's description or one of its criterion texts contains a risk word, THE SYSTEM SHALL mark
   it "risky" at the gate. Its first attempt runs on the risky route; the route comes from effort1 (AC-2 to
   AC-5).
@@ -614,16 +643,18 @@ Before committing, the driver normalises the header so that `@commitlint/config-
   - IF it exits 0, THEN THE SYSTEM SHALL add a note to the task: its verify passed before the task started, so
     it may not test the task. Gate:accept shows the note (AC-21). The run goes on.
   - A red result is the expected state; nothing is noted.
+  - IF the allow list does not allow the verify, THEN THE SYSTEM SHALL not run it, and stops at gate:limit with
+    the reason `refused-command` (allow1 AC-10).
   - A timeout is AC-60. Quick mode's Q1, a fix task F*k* and a later attempt are not checked.
 - **AC-17:** WHEN the plan role runs, THE SYSTEM SHALL embed the `/plan` skill (AC-4), which requires that every
   task end green: tests first inside a task, and no test-only tasks. The prompt SHALL NOT repeat the rule: the
   skill is its one source (One source of rules).
   - Its "after two failed verify runs move one tier up" SHALL read "under the driver, a retry runs on the retry route" (effort1).
-- **AC-18:** WHILE `AGENT_STACK_RUN` names a live run whose `branch` is the current branch, evidence-gate
-  SHALL not block. The driver decides the result.
 - **AC-19:** WHEN implement returns DONE, THE SYSTEM SHALL itself run `.claude/bin/verify <task>`, and the
   lint command on each lint file (`{file}` replaced), or once if the command has no `{file}`.
   - It SHALL decide by exit code only.
+  - It SHALL run a command only if the allow list allows it. Otherwise it stops at gate:limit with the reason
+    `refused-command` (allow1).
   - Each command gets `checkTimeoutMin`.
   - An empty command is skipped (AC-56).
   - The results SHALL be stored in the task's `checks`.
@@ -635,10 +666,8 @@ Before committing, the driver normalises the header so that `@commitlint/config-
 - **AC-67:** WHEN the review or the implement role runs, THE SYSTEM SHALL put the body of the project's agent
   (`.claude/agents/code-reviewer.md`, `.claude/agents/implementer.md`; frontmatter removed) into its prompt as
   the rules, and add no rules of its own (One source of rules).
-  - The `implementer` agent SHALL have two sections, "In a chat" and "Under the driver". In a chat it reads
-    the task from `tasks.json`, runs `.claude/bin/verify <id>` and reports in the contract, `TEST_CONFLICT`
-    included. Under the driver it runs only the commands the prompt lists, never `.claude/bin/verify`, and
-    answers in the caller's schema.
+  - The `implementer` agent SHALL have one mode section, "Under the driver". It runs only the commands the
+    prompt lists, never `.claude/bin/verify`, and answers in the caller's schema, `TEST_CONFLICT` included.
   - The `code-reviewer` agent's task review SHALL judge only the criteria the caller gives; another task's
     criteria are not a `fail`. With no criteria or no verify given, `verifyProves` is `true`.
   - IF the agent's body is empty, or `implementer.md` has no `## Under the driver` section, or
@@ -705,6 +734,8 @@ Before committing, the driver normalises the header so that `@commitlint/config-
 - **AC-31:** WHEN gate:limit is answered with retry, raise or cancel, THE SYSTEM SHALL act as follows:
   - retry and raise return to `returnTo`; a retry runs on the retry route;
   - cancel cancels the run.
+  - For the reason `refused-command`, gate:limit offers only retry and cancel. Retry reads gates.json and
+    tasks.json again, counts no attempt, and runs the check only if the allow list now allows it (allow1 AC-11).
 - **AC-32:** WHEN `humanDecisions` is not empty, THE SYSTEM SHALL show it at the next gate, then clear it.
   - The list collects `needsHumanDecision` and the `permission_denials` of every call whose result the
     driver keeps. A spec or plan call whose result is undone adds nothing, except at gate:limit (decision),
@@ -901,7 +932,9 @@ Before committing, the driver normalises the header so that `@commitlint/config-
 ### Gate cards and the operator chat
 
 - **AC-68:** WHEN the run reaches a gate, THE SYSTEM SHALL build its gate card, write it to the run file, and
-  print it:
+  print it (gate:answers facts, grill1: one fact per main question `Q<i>`, one per minor question `m<n>`, the
+  `bigger than stated` fact when there is one, then the size and the stage id; the minor facts and the bigger
+  fact are never cut):
   ```text
   ━━ <title> ━━
     <fact>
@@ -969,7 +1002,8 @@ Before committing, the driver normalises the header so that `@commitlint/config-
     `"stage"`.
   - In a repo with no commits it does not apply, since a run needs a commit to branch from; spec-gate says that
     `codeBy` starts after the first commit.
-  - With the key missing or `"anyone"`, or with no `gates.json`, nothing changes.
+  - With the key missing, spec-gate acts as for `"driver"`. With `"anyone"`, the emergency exit, or with no
+    `gates.json`, nothing changes. The refusal line names `"anyone"`. `generate` writes the key.
   - IF the key has any other value, THEN spec-gate SHALL act as for `"driver"` and say the value is unknown.
   - `openPaths` (for example docs, `*.md`, `.claude/`) stay open: the human may still write a spec through the
     chat; it still needs the merge (AC-10). A file written through Bash is not caught (README "Limits").
@@ -1013,6 +1047,8 @@ Before committing, the driver normalises the header so that `@commitlint/config-
 - **AC-77:** WHEN a plan task's verify holds command substitution (`$(` or a backtick), THE SYSTEM SHALL add a
   fact under that task at gate:plan-approve: `note: implement cannot run this verify itself (Claude Code does not
   allow command substitution by a rule); the driver's checks still run it`. The plan stays valid.
+  - Since allow1, a verify with command substitution is refused: the allow list does not allow it.
+    Gate:plan-approve shows the refusal and offers no approve, and the driver does not run it (allow1 AC-8).
 ### Seeing a run
 
 - **AC-78:** WHILE a Claude call runs, THE SYSTEM SHALL print one line for each tool the role starts, under the
@@ -1023,10 +1059,22 @@ Before committing, the driver normalises the header so that `@commitlint/config-
   - IF a stream line is not JSON, or no `result` event comes, THEN THE SYSTEM SHALL skip the line, and treat the
     call as AC-36 treats a call with no result JSON.
   - The head line of an implement call is effort1's (AC-7): `-> implement:T1 · implement · opus · high · call 3/40 ...`.
+  - Q1: WHEN a check command starts, THE SYSTEM SHALL print `check [<n>/<count>] · <command>`, the command cut to
+    80 characters as a tool target is; `<n>/<count>` only when the step runs more than one command (an empty
+    command is not counted). The final check before gate:accept starts `final check`; a rerun of a red check
+    (defect 56) adds `rerun` after the name. WHEN it ends, THE SYSTEM SHALL print `   <name>: <result> in <n>s`,
+    the result `ok`, `red (exit <code>)`, `timed out` or `aborted`. An empty (skipped) command prints neither line.
+  - Q1: WHILE one check command or one claude call has written no progress line for 30 seconds, THE SYSTEM SHALL
+    print `   still running · <n>s` (n = time since that command or call started), and again every 30 seconds of
+    quiet. The timer is unref and stops when the command or call ends, in every way it can end.
+  - Q1: These lines go through `Progress.line` (AC-79) and are printed where tool lines are printed. They are
+    added lines; no existing line changes.
 - **AC-79:** WHEN a step starts, a tool starts (AC-78) or a step ends, THE SYSTEM SHALL write
   `<run folder>/now.json`: `{ "step": <next>, "since": <ISO time the step started>, "last": <the last line
   printed> }`, by temp file and rename, and append the line with its time to `<run folder>/progress.log`.
   The head line of an implement call is effort1's (AC-7), so `last` and `progress.log` hold the model and effort.
+  - Q1: the check lines and the `still running` line of AC-78 also update `last` in `now.json` and append to
+    `progress.log`, so a watcher sees a long check move.
 - **AC-80:** THE SYSTEM SHALL ship `.claude/bin/run-status` (bash 3.2 and jq) that prints one line for Claude
   Code's status line: `run <id> · <step> · <m:ss in the step> · $<cost> · <last>` while a run holds the lock and
   is live; `run <id> · waiting at <gate>` while it waits; nothing when no run holds the lock. It reads the lock,
@@ -1181,6 +1229,37 @@ Manual check, once, with the real `claude` on a scratch repo:
 
 ## Changes
 
+- 2026-11-30 — Contract (`limitReason` gains `refused-command`), AC-12, AC-19, AC-31, AC-63, AC-77: the allow list
+  (`run.allowedCommands`) decides which check commands the driver runs. Gate:plan-approve shows each refused
+  verify and offers no approve; at gate:limit `refused-command` only retry and cancel are offered. A verify with
+  command substitution is refused. Why: allow1.
+
+- 2026-11-30 — AC-78, AC-79: the driver prints two lines around each check command (start with number and count,
+  end with result and time; `final check`, `rerun`) and `still running · <n>s` after 30 seconds without a progress
+  line, for a check or a claude call. Why: Q1 — a 7-minute final check showed no line in `progress.log`, so a
+  watcher could not tell work from a hang.
+
+- 2026-11-30 — Terms (Harness floor), AC-72: the floor is 0.6.0, raised from 0.4.1 by the 0.6.0 release. Why: the
+  driver calls `.claude/bin/allowed` for every check command (allow1), and a harness before 0.6.0 does not have
+  that file.
+- 2026-11-28 — "Role prompts" (clarify, spec), "One source of rules", AC-4, "Role outputs" (clarify), "Gate
+  input" (answers), "Gate card" (`prompts`), the `--answer` example, run file rows `answers` and `proposal`,
+  AC-68, Term "Harness floor": grill1. Why: the clarify rules now come from the grill skill, which asks main
+  questions (at most 5) and minor questions (at most 10, each with a recommendation). gate:answers gets the
+  `minor>` prompt, minor answers go into `answers`, and the spec prompt asks for `### Minor decisions`. The
+  floor stays 0.4.1 until the release raises it to 0.6.0.
+- 2026-11-30 — Gate card (spec-approve), spec role prompt: size1. Why: in run r-20261130-004515 a small task got
+  a spec of 584 lines and 23 criteria (a plan of 10 tasks, 157 minutes against 63). The spec role gets a soft
+  size budget by the confirmed size; the card shows the counts and marks a spec over budget.
+- 2026-11-30 — Role table (implement's allowed commands): Q1. Why: the test command may be two commands joined by
+  AND, so a file path reaches only the second one and the whole suite runs (run r-20261130-004515, T6, 37
+  minutes). The new optional key `commands.testFile` is a prefix that runs the test files after it. When it is
+  set, the implement role may run it with any arguments and its prompt says how. Absent or empty: nothing changes.
+- 2026-11-27 — AC-18 (deleted), AC-67 (first sub-bullet), AC-71, Contract (`codeBy`), Decisions ("The driver from
+  a chat"): drive1. Why: evidence-gate is gone, so AC-18 has nothing to hold. The implementer has one mode
+  section, "Under the driver"; the chat mode is gone. `codeBy` now follows this Contract: a missing key means
+  `"driver"`, `"anyone"` is the emergency exit, the refusal line names it, and `generate` writes the key.
+  `codeBy: "driver"` is the default, no longer opt-in.
 - 2026-11-26 — AC-66 (defect 58): a test runner config that only lists new test files no longer stops the run;
   gate:accept shows it. A test that only adds its own file to a list cannot weaken a check that existed. Only a
   list that selects test files passes; a list that runs code (`setupFiles`, `globalSetup`) stops. The list must

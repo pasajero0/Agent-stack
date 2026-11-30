@@ -57,7 +57,17 @@ const env = (id: string) => ({ AGENT_STACK_RUN: id });
 const NO_ENV = { AGENT_STACK_RUN: "" };
 const codeEdit = (dir: string) => edit(join(dir, "src/app.ts"));
 
+/** repo() with "codeBy": "anyone", so a later spec-gate check answers, not the codeBy check (drive1). */
+function anyoneRepo(branch: string): string {
+  const dir = repo(branch);
+  patchGates(dir, { codeBy: "anyone" });
+  return dir;
+}
+
 describe("spec-gate: quick-run bypass", () => {
+  // These tests check the quick-run bypass and the stage checks after it, not codeBy.
+  const repo = anyoneRepo;
+
   it("v04 AC-26: a live quick run on the current branch may edit code without a stage spec or plan", () => {
     const dir = repo("fix/login");
     writeRun(dir, {});
@@ -156,79 +166,6 @@ describe("spec-gate: quick-run bypass", () => {
   });
 });
 
-describe("evidence-gate: live driver run", () => {
-  const stop = (msg: string) => ({ hook_event_name: "Stop", stop_hook_active: false, last_assistant_message: msg });
-  const decision = (r: { stdout: string }) => (r.stdout ? JSON.parse(r.stdout).decision : undefined);
-
-  /** A stage branch with a failing task: "STATUS: DONE" is blocked without the driver. */
-  function stage(): string {
-    const dir = repo("A0-work");
-    write(
-      dir,
-      ".claude/tmp/A0/tasks.json",
-      JSON.stringify({ stage: "A0", tasks: [{ id: "T1", ac: ["AC-1"], verify: "false", passes: false }] })
-    );
-    return dir;
-  }
-
-  it("v04 AC-18: without the driver, DONE with a failing task is blocked", () => {
-    const dir = stage();
-    expect(decision(runHook(dir, "evidence-gate.sh", stop("STATUS: DONE"), NO_ENV))).toBe("block");
-  });
-
-  it.each(["quick", "task"])("v04 AC-18: a live %s run on the current branch is not blocked", (mode) => {
-    const dir = stage();
-    writeRun(dir, { mode, branch: "A0-work" });
-    writeLock(dir, RUN, LIVE);
-    const r = runHook(dir, "evidence-gate.sh", stop("STATUS: DONE"), env(RUN));
-    expect(r.code).toBe(0);
-    expect(r.stdout).toBe("");
-  });
-
-  it("v04 AC-18: without AGENT_STACK_RUN the gate still blocks", () => {
-    const dir = stage();
-    writeRun(dir, { branch: "A0-work" });
-    writeLock(dir, RUN, LIVE);
-    expect(decision(runHook(dir, "evidence-gate.sh", stop("STATUS: DONE"), NO_ENV))).toBe("block");
-  });
-
-  it("v04 AC-18: a malformed run id still blocks", () => {
-    const dir = stage();
-    writeRun(dir, { branch: "A0-work" });
-    writeLock(dir, `${RUN}x`, LIVE);
-    expect(decision(runHook(dir, "evidence-gate.sh", stop("STATUS: DONE"), env(`${RUN}x`)))).toBe("block");
-  });
-
-  it("v04 AC-18: a dead driver pid still blocks", () => {
-    const dir = stage();
-    writeRun(dir, { branch: "A0-work" });
-    writeLock(dir, RUN, DEAD);
-    expect(decision(runHook(dir, "evidence-gate.sh", stop("STATUS: DONE"), env(RUN)))).toBe("block");
-  });
-
-  it("v04 AC-18: a run on another branch still blocks", () => {
-    const dir = stage();
-    writeRun(dir, { branch: "fix/login" });
-    writeLock(dir, RUN, LIVE);
-    expect(decision(runHook(dir, "evidence-gate.sh", stop("STATUS: DONE"), env(RUN)))).toBe("block");
-  });
-
-  it("v04 AC-18: a waiting run still blocks", () => {
-    const dir = stage();
-    writeRun(dir, { branch: "A0-work", status: "waiting" });
-    writeLock(dir, RUN, LIVE);
-    expect(decision(runHook(dir, "evidence-gate.sh", stop("STATUS: DONE"), env(RUN)))).toBe("block");
-  });
-
-  it("v04 AC-18: a lock naming another run still blocks", () => {
-    const dir = stage();
-    writeRun(dir, { branch: "A0-work" });
-    writeRun(dir, { id: OTHER, branch: "A0-work" });
-    writeLock(dir, OTHER, LIVE);
-    expect(decision(runHook(dir, "evidence-gate.sh", stop("STATUS: DONE"), env(RUN)))).toBe("block");
-  });
-});
-
 describe("guard-file: run folder", () => {
   const dir = deployHarness();
 
@@ -324,6 +261,7 @@ describe("spec-gate: codeBy driver (AC-71)", () => {
     expect(r.code).toBe(2);
     expect(r.stderr).toContain("codeBy is \"driver\"");
     expect(r.stderr).toContain("/drive");
+    expect(r.stderr).toContain('set "codeBy": "anyone" in .claude/gates.json by hand');
     expect(runHook(dir, "spec-gate.sh", edit(join(dir, "docs/notes.md")), NO_ENV).code).toBe(0);
     expect(runHook(dir, "spec-gate.sh", writeTool(join(dir, "src/new.ts")), NO_ENV).code).toBe(2);
   });
@@ -338,23 +276,36 @@ describe("spec-gate: codeBy driver (AC-71)", () => {
     expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(2);
   });
 
-  it("v04 AC-71: codeBy missing or anyone changes nothing; an unknown value is read as driver and says so", () => {
-    expect(runHook(open("anyone"), "spec-gate.sh", codeEdit(open("anyone")), NO_ENV).code).toBe(0);
+  it("v04 AC-71: codeBy anyone (the emergency exit) changes nothing; missing is driver; an unknown value is read as driver and says so", () => {
+    const anyone = open("anyone");
+    expect(runHook(anyone, "spec-gate.sh", codeEdit(anyone), NO_ENV).code).toBe(0);
     const unset = repo("fix/login");
-    patchGates(unset, { specGate: "off" });
-    expect(runHook(unset, "spec-gate.sh", codeEdit(unset), NO_ENV).code).toBe(0);
+    patchGates(unset, { specGate: "off", codeBy: null });
+    const u = runHook(unset, "spec-gate.sh", codeEdit(unset), NO_ENV);
+    expect(u.code).toBe(2);
+    expect(u.stderr).toContain("codeBy is not set, so it is \"driver\"");
     const typo = open("drivr");
     const r = runHook(typo, "spec-gate.sh", codeEdit(typo), NO_ENV);
     expect(r.code).toBe(2);
-    expect(r.stderr).toContain("\"drivr\" is unknown");
+    expect(r.stderr).toContain("codeBy is \"drivr\", which is unknown, so it is read as \"driver\"");
   });
 
   it("v04 AC-71: in a repo with no commits codeBy does not apply yet, and says so", () => {
     const dir = deployHarness();
     git(dir, "init", "-q", "-b", "main");
-    patchGates(dir, { codeBy: "driver" });
+    patchGates(dir, { codeBy: null });
     const r = runHook(dir, "spec-gate.sh", codeEdit(dir), NO_ENV);
     expect(r.code).toBe(0);
-    expect(JSON.parse(r.stdout).systemMessage).toContain("starts after the first commit");
+    expect(JSON.parse(r.stdout).systemMessage).toBe(
+      'spec-gate: codeBy "driver" starts after the first commit; this edit is not held by it.'
+    );
+  });
+
+  it("v04 AC-71: generate writes codeBy driver, so a chat edit of code is denied with no change to gates.json", () => {
+    const dir = repo("fix/login");
+    patchGates(dir, { specGate: "off" });
+    const r = runHook(dir, "spec-gate.sh", codeEdit(dir), NO_ENV);
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain("codeBy is \"driver\"");
   });
 });

@@ -3,6 +3,7 @@
  * reads and writes the file; this module only checks it.
  */
 import { isObj, parseFuse } from "./config.js";
+import type { CleanupRecord, CleanupWhen } from "./leftovers.js";
 import { parseCell } from "./routing.js";
 import { DEFAULT_SPEC_FLOW, SPEC_FLOWS } from "./spec-flow.js";
 import type {
@@ -32,7 +33,7 @@ type Obj = Record<string, unknown>;
 
 const STATUSES: readonly RunStatus[] = ["running", "waiting", "finished", "cancelled"];
 const MODES: readonly Mode[] = ["task", "quick"];
-const LIMITS: readonly LimitReason[] = ["attempts", "blocked", "review-loop", "fuse", "decision", "test-conflict", "tests-changed"];
+const LIMITS: readonly LimitReason[] = ["attempts", "blocked", "review-loop", "fuse", "decision", "test-conflict", "tests-changed", "refused-command"];
 const SIZES = ["task", "story", "epic"] as const;
 const FIXED_NEXT = [
   "scout",
@@ -129,12 +130,22 @@ function gate(v: unknown, f: string): GateRecord {
   if (o.asked !== undefined) g.asked = strings(o.asked, `${f}.asked`);
   if (o.reason !== undefined) g.reason = oneOf(LIMITS, o.reason, `${f}.reason`);
   if (o.head !== undefined) g.head = gitId(o.head, `${f}.head`);
+  if (o.refused !== undefined) g.refused = strings(o.refused, `${f}.refused`);
   return g;
 }
 
 function answer(v: unknown, f: string): AnswerRecord {
   const o = obj(v, f);
-  return { question: str(o.question, f), answer: str(o.answer, f) };
+  const rec: AnswerRecord = { question: str(o.question, f), answer: str(o.answer, f) };
+  if (o.group !== undefined) {
+    if (o.group !== "minor") bad(f);
+    rec.group = "minor";
+  }
+  if (o.changed !== undefined) {
+    if (o.changed !== true || rec.group !== "minor") bad(f);
+    rec.changed = true;
+  }
+  return rec;
 }
 
 const CARD_GATES: readonly CardGate[] = ["answers", "spec-merge", "spec-approve", "plan-approve", "limit", "accept"];
@@ -211,7 +222,33 @@ export function toRunFile(v: unknown, id: string): RunFile {
     estimateSec: o.estimateSec === undefined || o.estimateSec === null ? null : count(o.estimateSec, "estimateSec"),
     // effort1 AC-31: a run file from before this field has none; only a quick run may name a cell.
     ...(o.cell === undefined ? {} : { cell: cellOf(o.cell, mode) }),
+    // allow1 AC-11: a run file from before this stage has none.
+    ...(o.refused === undefined ? {} : { refused: refusedOf(o.refused) }),
+    // stop1 AC-13: a run file from before this stage has none of these.
+    ...(o.cleanups === undefined ? {} : { cleanups: arr(o.cleanups, "cleanups", cleanup) }),
+    ...(o.cleanupOff === undefined ? {} : { cleanupOff: o.cleanupOff !== "" ? str(o.cleanupOff, "cleanupOff") : bad("cleanupOff") }),
+    ...(o.interruptedBy === undefined ? {} : { interruptedBy: o.interruptedBy === "stop" ? ("stop" as const) : bad("interruptedBy") }),
   };
+}
+
+const CLEANUP_WHEN: readonly CleanupWhen[] = ["call", "check", "end", "resume"];
+
+function cleanup(v: unknown, f: string): CleanupRecord {
+  const o = obj(v, f);
+  const n = count(o.count, f);
+  const failed = count(o.failed, f);
+  if (n === 0 || failed > n) bad(f);
+  const killed = arr(o.killed, f, (x) => {
+    const k = obj(x, f);
+    return { name: str(k.name, f), ageSec: k.ageSec === null ? null : count(k.ageSec, f) };
+  });
+  if (killed.length > 20) bad(f);
+  return { at: str(o.at, f), step: next(o.step, f), when: oneOf(CLEANUP_WHEN, o.when, f), count: n, failed, killed };
+}
+
+function refusedOf(v: unknown): { what: string; cmd: string; why: string } {
+  const o = obj(v, "refused");
+  return { what: str(o.what, "refused"), cmd: str(o.cmd, "refused"), why: str(o.why, "refused") };
 }
 
 function cellOf(v: unknown, mode: Mode): string | null {

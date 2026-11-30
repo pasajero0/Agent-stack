@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.6.0 — A run you can leave alone
+
+Code is written by the driver only. A chat no longer edits code; it runs the work with `/drive`. The driver
+kills the processes a step leaves behind, runs only the check commands a human listed, and says what it does
+while a check runs.
+
+- **Breaking: the driver needs harness 0.6.0.** It calls `.claude/bin/allowed`, which an older harness does not
+  have. Run `update` before the first run; the driver refuses an older harness with that hint.
+
+- **Breaking: a missing `codeBy` now means `"driver"`:** a chat no longer edits code; it runs the work with
+  `/drive`. The one line to get the old behaviour: `"codeBy": "anyone"` in `.claude/gates.json`.
+- **The driver says what it does during a check (Q1):** before a check command it prints `check 2/3 · <command>`
+  (`final check` for the last check before the accept gate), and after it the result and time: `ok`, `red (exit
+  N)`, `timed out` or `aborted`; a rerun says `rerun`. If a check command or a claude call writes no line for 30
+  seconds, the driver prints `still running · <n>s`, and again every 30 seconds. The lines go to `progress.log`
+  and `now.json` too.
+- **The driver kills its leftover processes (defect #63, watch1):** during a call or a check the driver watches
+  its own processes. When the call or check ends, it kills those still alive, also a test worker outside its
+  group with a changed title. It prints `Cleanup after <step> (check): killed N leftover processes of this run:
+  …`. If it cannot read the process list, it prints `Cleanup is off: …` once at the start of the run. Known
+  limit: cleanup does not find a process with no run mark whose parent started it and ended within one 2-second
+  gap.
+- **Added: a size budget for the spec role (size1):** task — at most 150 lines and 8 criteria; story — at most
+  300 lines and 15 criteria. The spec prompt and `/spec` say what to cut first. The budget is soft: a role over
+  it writes one `Over budget: <why>` line, and the spec-approve card shows the counts, the budget and that line.
+  The driver refuses no run for size.
+- **Removed: `test-writer` and `task-analyzer`:** task-analyzer was never called, and the driver's implementer
+  writes the tests.
+- **Removed: `evidence-gate`:** in the measured periods of the README usage table it ran 218 and then 580 times
+  and gave output once. The driver runs verify and decides the result.
+- **Removed: the Report contract and the implementer's chat mode:** the implementer has one mode, "Under the
+  driver".
+- **Removed: `_TOKENS.md` and the three flat skill files** (`ci-testing-patterns.md`, `repo-structure.md`,
+  `team-conventions.md`): nothing reads them.
+- **Changed: main and minor questions:** the clarify step now loads the `/grill` skill
+  (its `## Under the driver` section). It asks at most 5 main questions and at most 10 minor ones, each minor question with a
+  recommended answer. gate:answers shows minor answers as `m<n>` lines; the spec states the minor decisions.
+- **Added: `commands.testFile` in `gates.json`:** an optional prefix that runs the test files given after it, for
+  example `pnpm vitest run`. When it is set, the implement role may run it with any arguments and its prompt says
+  how to run one test file. The plan role and the plan skill now say: no task whose only work is to run every
+  check; a verify names its stage when it calls `.claude/bin/trace` and does not call `.claude/bin/health`.
+- **Added: the allow list (allow1):** `run.allowedCommands` in `gates.json` lists the commands the driver may run
+  as checks. A command outside it is a refused command: the driver stops at gate:limit with the reason
+  `refused-command`. `run --stats --json` now has `version: 3` and nine limit reasons.
+- **Upgrading:** run `update` so the new `/grill` and `/drive` skill files arrive. `update` drops evidence-gate from `settings.json`, removes the removed files that you did not
+  change, and prints the codeBy line. `evidenceGate` in `gates.json` is read by nothing and can be deleted.
+
 ## 0.5.4 — Fewer ways around the sandbox
 
 This release closes the channels past the OS sandbox by default: Claude in Chrome tools are denied, and WebFetch and MCP tools ask. Bash cannot write the harness's own rules or read the GitHub CLI login. The driver marks outside text in its prompts as data, kills the processes its steps leave behind, and a failed check names the failing tests. Still open: Linux has no live probe, and the model token is not masked.

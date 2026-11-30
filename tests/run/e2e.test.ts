@@ -34,13 +34,13 @@ async function cli(
   description: string | undefined,
   options: Parameters<typeof runCommand>[2] = {}
 ): Promise<number> {
-  const { env } = r.opts(gate ? { gate } : {});
+  const { env, processes } = r.opts(gate ? { gate } : {});
   const saved: Record<string, string | undefined> = {};
   for (const k of ["AGENT_STACK_GATE_INPUT", ...Object.keys(env)]) saved[k] = process.env[k];
   delete process.env["AGENT_STACK_GATE_INPUT"];
   Object.assign(process.env, env);
   try {
-    return await runCommand(mode, description, options, { projectDir: r.dir, out: (l) => r.out.push(l) });
+    return await runCommand(mode, description, options, { projectDir: r.dir, out: (l) => r.out.push(l), ...(processes ? { processes } : {}) });
   } finally {
     for (const [k, v] of Object.entries(saved)) {
       if (v === undefined) delete process.env[k];

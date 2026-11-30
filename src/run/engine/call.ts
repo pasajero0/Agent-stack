@@ -6,10 +6,11 @@
 import { join } from "node:path";
 import { callClaude, type CallCommands, type CallOutcome, type CallSpec, type Model } from "../claude.js";
 import { RunError } from "../errors.js";
+import { ownerValue } from "../leftovers.js";
 import { roleSchemas, validateOutput } from "../schemas.js";
 import { runDir, writeRun } from "../store.js";
 import type { Fuse, Role, RunFile } from "../types.js";
-import { Interrupted, resumeHint, type Ctx } from "./context.js";
+import { cleanUpChild, Interrupted, resumeHint, watchChild, type ChildWatch, type Ctx } from "./context.js";
 
 export type CallTarget = { role: "implement"; commands: CallCommands } | { role: Exclude<Role, "implement"> };
 
@@ -84,21 +85,36 @@ async function callOnce(ctx: Ctx, target: CallTarget, model: Model, prompt: stri
   ctx.out(head);
   ctx.progress.line(head);
   const started = Date.now();
-  const o = await callClaude(spec(ctx, target, model, effort), {
-    cwd: ctx.projectDir,
-    prompt,
-    runId: run.id,
-    callsDir: join(runDir(ctx.projectDir, run.id), "calls"),
-    callNo: run.calls,
-    timeoutMs: callLimits(ctx.cfg, role).timeoutMs,
-    env: ctx.env,
-    validate: (v) => validateOutput(role, v),
-    signal: ctx.signal,
-    onTool: (line) => {
-      ctx.out(line);
-      ctx.progress.line(line);
-    },
-  });
+  // watch1 AC-5, AC-22: the watch starts at the spawn; whatever way the call ends (a throw too), callClaude's group
+  // kill has run, then the watch stops and cleanup runs before the outcome or the error goes on.
+  let watched: ChildWatch | null = null;
+  let o: CallOutcome;
+  // Q1 AC-78: a line `still running` while the call is quiet; stopped however the call ends.
+  const stopBeat = ctx.progress.heartbeat(ctx.out);
+  try {
+    o = await callClaude(spec(ctx, target, model, effort), {
+      cwd: ctx.projectDir,
+      prompt,
+      runId: run.id,
+      owner: ownerValue(process.env["AGENT_STACK_OWNER"], run.id, process.pid),
+      callsDir: join(runDir(ctx.projectDir, run.id), "calls"),
+      callNo: run.calls,
+      timeoutMs: callLimits(ctx.cfg, role).timeoutMs,
+      env: ctx.env,
+      validate: (v) => validateOutput(role, v),
+      signal: ctx.signal,
+      onTool: (line) => {
+        ctx.out(line);
+        ctx.progress.line(line);
+      },
+      onSpawn: (pid) => {
+        watched = watchChild(ctx, pid);
+      },
+    });
+  } finally {
+    stopBeat();
+    await cleanUpChild(ctx, watched, "call");
+  }
   // AC-62: an unknown cost is counted apart, never as $0.
   if (o.costUsd === null) run.costUnknownCalls += 1;
   else run.costUsd += o.costUsd;

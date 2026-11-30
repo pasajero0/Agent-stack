@@ -10,6 +10,7 @@ import {
   type ExitCode,
 } from "../run/engine/index.js";
 import { commandName } from "../run/engine/command.js";
+import type { ProcessIo } from "../run/leftovers.js";
 import { CELLS, show } from "../run/routing.js";
 
 const CELL_QUICK_ONLY = "--cell applies to run quick only.";
@@ -35,6 +36,8 @@ export interface RunOptions {
 export interface RunIo {
   projectDir?: string;
   out?: (line: string) => void;
+  /** The process list and kills; the real ones by default. Tests pass a fake. */
+  processes?: ProcessIo;
 }
 
 const given = (v: string | boolean | undefined): boolean => v !== undefined && v !== false;
@@ -57,7 +60,7 @@ export async function runCommand(
 ): Promise<ExitCode> {
   const projectDir = io.projectDir ?? process.cwd();
   const out = io.out ?? ((line: string) => console.log(line));
-  const base = { projectDir, out };
+  const base = { projectDir, out, ...(io.processes ? { processes: io.processes } : {}) };
   const stats = options.stats === true;
   const actions = [options.resume, options.status, options.cancel, options.watch, stats].filter(given).length;
   if (actions > 1) {
