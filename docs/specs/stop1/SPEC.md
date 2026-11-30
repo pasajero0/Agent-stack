@@ -651,4 +651,14 @@ pnpm test:procs                    # the real-process tests (AC-2 to AC-5, AC-14
 
 ## Changes
 
-None: this is the first version.
+- 2026-11-29 — Stage watch1 replaces the way to know an own process (the run mark in `ps -E` alone). Why: the
+  check on macOS on 29/11 showed that `ps -E` does not show the mark of `/bin/sleep` and of a `node` with a
+  changed title. watch1 now governs these stop1 parts: Contract "Process io" (`ProcEntry.start`, `readAsync`,
+  `markCheck` and its reasons), "Scan and cleanup" (cleanup by the own process set; `onSpawn` instead of
+  `CallOutcome.pid` and `CheckRun.pid`; `when` on the first signal), AC-2, AC-3, AC-4 (the signal part), AC-14,
+  AC-17, and the Constraint "kill by no sign other than the own token". Put off: `run --stop` and the stop mark,
+  the resume cleanup, the cleanup when `runLoop` returns, the `--status` and `--stats` fields, the CI step, the
+  drive skill text, the README part "If the machine gets slow", the "Closed by" cells of #49 and #61, and the
+  AC-33 edits of v04 and stats1. The criteria of stop1 are not edited.
+
+First version.

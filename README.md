@@ -286,6 +286,9 @@ vars. Besides privacy, this is the cost: the connectors alone added about 150k t
 
 ## Limits — read before trusting it
 
+- **Cleanup has a known limit.** Cleanup does not find a process with no run mark whose parent started it and
+  ended within one 2-second gap.
+
 - **Blocklists for the tools.** Guards catch an agent's mistakes, not a determined bypass: a file written
   through Bash (`sed -i`, `>`) skips the Edit/Write gates, and command matching is regex-based (known false
   positive: `git push` quoted inside another command's argument is blocked, and so is a heredoc that writes a

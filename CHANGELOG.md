@@ -6,6 +6,12 @@ Code is written by the driver only. A chat no longer edits code; it runs the wor
 
 - **Breaking: a missing `codeBy` now means `"driver"`:** a chat no longer edits code; it runs the work with
   `/drive`. The one line to get the old behaviour: `"codeBy": "anyone"` in `.claude/gates.json`.
+- **The driver kills its leftover processes (defect #63, watch1):** during a call or a check the driver watches
+  its own processes. When the call or check ends, it kills those still alive, also a test worker outside its
+  group with a changed title. It prints `Cleanup after <step> (check): killed N leftover processes of this run:
+  …`. If it cannot read the process list, it prints `Cleanup is off: …` once at the start of the run. Known
+  limit: cleanup does not find a process with no run mark whose parent started it and ended within one 2-second
+  gap.
 - **Removed: `test-writer` and `task-analyzer`:** task-analyzer was never called, and the driver's implementer
   writes the tests.
 - **Removed: `evidence-gate`:** in the measured periods of the README usage table it ran 218 and then 580 times
