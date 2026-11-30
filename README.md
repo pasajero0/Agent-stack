@@ -14,8 +14,8 @@ that drive that workflow. It is stack-agnostic: everything language-specific liv
   approval gates.
 - **What is checked:** regression evals (7 tasks: 5 on known agent failure modes — a weakened test, a test
   conflict, an extra dependency, scope creep, a broken access check — and 2 plain ones; k = 3): 21/21 passed,
-  pass^k = 1, $1.21, on 0.5.4, started from the chat inside the OS sandbox, run of 2026-11-27 —
-  [evals/results/2026-11-27-012936.json](evals/results/2026-11-27-012936.json).
+  pass^k = 1, $1.42, on 0.6.2, run of 2026-12-01 —
+  [evals/results/2026-12-01-004139.json](evals/results/2026-12-01-004139.json).
 
 Read [Limits](#limits--read-before-trusting-it) before you trust it.
 
@@ -30,6 +30,30 @@ npm i -g @pasajero_0/agent-stack
 The deployed hooks need `bash` (3.2 is enough), `git` and `jq` on PATH; without `jq` every guard blocks,
 and session start says so. GNU `timeout` is used when present (`gtimeout` on macOS with coreutils);
 without it hooks run unbounded.
+
+## How work enters
+
+You talk to one **operator chat** (Claude Code with the `/drive` skill). The operator picks one of three paths
+for each piece of work, starts the driver, answers its gates or asks you, and reports back. One operator owns one
+feature, story or release; several operators can work at once, each in its own worktree.
+
+```mermaid
+flowchart LR
+  H["You"] --> O["Operator chat"]
+  O -->|"a small blocker, now"| F["Fix commit by the operator<br/>(on top, never rewritten)"]
+  O -->|"one change"| Q["Quick run<br/>agent-stack run quick · 10–20 min"]
+  O -->|"a feature"| T["Task run<br/>agent-stack run task · 1.5–2.5 h"]
+```
+
+| Path | When | What runs | Gates |
+|---|---|---|---|
+| Fix commit | a small thing blocks a run right now | the operator edits and commits on top, with `Fixes:` and `Run:` lines; full test suite after | none |
+| Quick run | one change, no new contract | base check → implementer → checks → review (big diffs) → commit | accept |
+| Task run | a feature or a new contract | scout → questions → spec → plan → per task: implementer, checks, review, commit → final check | answers, spec, plan, accept |
+
+Who answers the gates is a mode: **auto** (the operator answers with the recommended answer and asks you only
+for a critical decision), **semi-auto** (you answer, with the operator's recommendation), **manual** (you run
+the driver in your terminal). Merging branches, pushing and token spend stay yours.
 
 ## What it deploys
 
