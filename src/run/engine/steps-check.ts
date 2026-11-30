@@ -11,6 +11,7 @@ import { blockingCount, isBlocking, parseReview, type ReviewOutput } from "../sc
 import { judgeCall } from "./call.js";
 import { driverCheck, Interrupted, type CheckItem, type Ctx, type StepHandler } from "./context.js";
 import { newChanges, newPassedChanges, testChangesText } from "./frozen.js";
+import { finishReplaceVerify } from "./replace-verify.js";
 import { lastImplement, START_NOTE } from "./steps-implement.js";
 import { baseOf, failAttempt, taskOf, timedOutError, toLimit } from "./task-core.js";
 import { taskNext, type StepEvent } from "./transitions.js";
@@ -69,6 +70,7 @@ export const checks: StepHandler = async (ctx, id) => {
   const passed = newPassedChanges(ctx.projectDir, task, ctx.cfg.testGlobs);
   if (passed.length > 0) task.passedChanges = passed;
   else delete task.passedChanges;
+  finishReplaceVerify(ctx, task);
   const info = ctx.mode.taskInfo(ctx, task.id);
   const items = ctx.mode.checkItems(ctx, task, info);
   const runs: CheckRun[] = [];
@@ -154,7 +156,7 @@ export const review: StepHandler = async (ctx, id) => {
   const diff = taskDiffText(ctx.projectDir, baseOf(task));
   const report = lastImplement(ctx).report;
   const prompt = (feedback: string | null): string => {
-    const p = reviewPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, diff, report, verify: info.verify });
+    const p = reviewPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, diff, report, verify: info.verify, verifyChanges: task.verifyChanges ?? [] });
     return feedback ? `${p}\n\n${feedback}` : p;
   };
   const r = await judgeCall(ctx, "review", prompt, parseReview);

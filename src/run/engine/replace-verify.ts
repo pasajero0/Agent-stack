@@ -52,6 +52,21 @@ export function writeTaskVerify(file: string, id: string, verify: string): void 
 }
 
 /**
+ * AC-13: a driver killed after the run file write leaves tasks.json old. If the newest gate record is a
+ * replace-verify of task `t` (its newest change has the record's command) and tasks.json does not hold that
+ * command, write it now, before the checks. The record has no task id; the change on `t` ties it to `t`, so the
+ * next task's checks never take another task's command.
+ */
+export function finishReplaceVerify(ctx: Ctx, t: RunTask): void {
+  const { run } = ctx;
+  const last = run.gates[run.gates.length - 1];
+  if (last === undefined || last.decision !== "replace-verify" || last.comment === null || run.stage === null) return;
+  if (t.verifyChanges?.at(-1)?.to !== last.comment) return;
+  if (ctx.mode.taskInfo(ctx, t.id).verify.trim() === last.comment) return;
+  writeTaskVerify(tasksPath(ctx.projectDir, run.stage), t.id, last.comment);
+}
+
+/**
  * `e <command>` for the stopped plan task (the caller checked the scope). A refusal (AC-9) goes through the gate's
  * invalid answer: null at a terminal, nothing written. Accepted: the checks of the task run next (AC-3).
  */
