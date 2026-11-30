@@ -247,7 +247,7 @@ export const realProcesses: ProcessIo = {
 const MARK_TOKEN = /^r-[0-9]{8}-[0-9]{6}:[1-9][0-9]*$/;
 
 /** The most tokens one run mark holds, the own token included (AC-23). */
-const MAX_TOKENS = 8;
+const MARK_LIMIT = 8;
 
 /**
  * The value of `AGENT_STACK_OWNER` the driver gives a child (AC-1, AC-23): the parts of the driver's own
@@ -256,7 +256,7 @@ const MAX_TOKENS = 8;
  */
 export function ownerValue(inherited: string | undefined, runId: string, pid: number): string {
   const kept = (inherited ?? "").split(",").filter((part) => MARK_TOKEN.test(part));
-  return [...kept.slice(-(MAX_TOKENS - 1)), `${runId}:${pid}`].join(",");
+  return [...kept.slice(-(MARK_LIMIT - 1)), `${runId}:${pid}`].join(",");
 }
 
 /** Which tokens a scan looks for: one exact token, or a test on each token (at `--resume`). */
