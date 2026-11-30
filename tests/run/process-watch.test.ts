@@ -1,8 +1,13 @@
-/** The own process set and cleanup by the set, with fake readings (watch1 AC-2, AC-3, AC-11, AC-12, AC-13, AC-17, AC-18). */
-import { describe, expect, it } from "vitest";
+/**
+ * The own process set, cleanup by the set and the process watch, with fake readings and fake timers
+ * (watch1 AC-1, AC-2, AC-3, AC-4, AC-11, AC-12, AC-13, AC-15, AC-17, AC-18).
+ */
+import { setImmediate as realImmediate } from "node:timers/promises";
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cleanup, cleanupRecord, type ProcEntry, type ProcessIo } from "../../src/run/leftovers.js";
-import { ownSet } from "../../src/run/process-watch.js";
+import { ownSet, startWatch } from "../../src/run/process-watch.js";
 
 const DRIVER = process.pid;
 const TOKEN = `r-20261130-120000:${DRIVER}`;
@@ -183,5 +188,192 @@ describe("cleanup by the own process set", () => {
     const record = cleanupRecord(cleanup(io, set, "call", CHILD), "implement:T1", AT);
     expect(killed).toEqual([CHILD, 5001]);
     expect(record).toBeNull();
+  });
+});
+
+type Reading = ProcEntry[] | { error: string } | Error;
+
+/**
+ * A fake io for the watch: `readAsync` gives the next reading (the last one repeats) after `delayMs` of fake time;
+ * an `Error` reading rejects. It records when each reading started and the most readings in flight at once.
+ * `read()` throws: the watch must never call it.
+ */
+function slowIo(readings: Reading[], delayMs: number) {
+  const starts: number[] = [];
+  const t0 = Date.now();
+  let inFlight = 0;
+  let maxInFlight = 0;
+  let readCalls = 0;
+  const io: ProcessIo = {
+    read() {
+      readCalls++;
+      throw new Error("read() called by the watch");
+    },
+    readAsync() {
+      const r = readings[Math.min(starts.length, readings.length - 1)] ?? [];
+      starts.push(Date.now() - t0);
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      return new Promise((resolve, reject) => {
+        setTimeout(() => {
+          inFlight--;
+          if (r instanceof Error) reject(r);
+          else resolve(r);
+        }, delayMs);
+      });
+    },
+    kill() {
+      throw new Error("kill() called by the watch");
+    },
+    markCheck: () => null,
+  };
+  return { io, starts, maxInFlight: () => maxInFlight, readCalls: () => readCalls };
+}
+
+describe("startWatch: the process watch", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("watch1 AC-1: a readAsync that takes 3 s gives readings at 0, 5 and 10 s, one at a time, never through read()", async () => {
+    const { io, starts, maxInFlight, readCalls } = slowIo([[entry({})]], 3000);
+    const onError = vi.fn();
+    const watch = startWatch(io, ownSet(CHILD, TOKEN), onError);
+    // The first reading starts at once, before any timer runs.
+    expect(starts).toEqual([0]);
+    // While the first reading is in flight (0..3 s), no second reading starts.
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(starts).toEqual([0]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(starts).toEqual([0, 5000]);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(starts).toEqual([0, 5000, 10_000]);
+    expect(maxInFlight()).toBe(1);
+    expect(readCalls()).toBe(0);
+    expect(onError).not.toHaveBeenCalled();
+    expect(watch.set.members()).toEqual([{ pid: CHILD, start: S }]);
+    watch.stopNow();
+  });
+
+  it("watch1 AC-1: the watch timer does not keep the process alive (unref)", async () => {
+    const real = globalThis.setTimeout;
+    const unref = vi.fn();
+    const spy = vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void, ms?: number) => {
+      const t = real(fn, ms);
+      if (ms === 2000) {
+        const orig = t.unref.bind(t);
+        t.unref = () => {
+          unref();
+          return orig();
+        };
+      }
+      return t;
+    }) as typeof setTimeout);
+    const { io } = slowIo([[entry({})]], 0);
+    const watch = startWatch(io, ownSet(CHILD, TOKEN), vi.fn());
+    await vi.advanceTimersByTimeAsync(1);
+    expect(unref).toHaveBeenCalled();
+    watch.stopNow();
+    spy.mockRestore();
+  });
+
+  it("watch1 AC-4: after stop() no reading starts; the entry only the in-flight reading showed is in the set", async () => {
+    const grandchild = entry({ pid: 5001, ppid: CHILD, start: "g" });
+    const { io, starts } = slowIo([[entry({})], [entry({}), grandchild]], 1000);
+    const watch = startWatch(io, ownSet(CHILD, TOKEN), vi.fn());
+    await vi.advanceTimersByTimeAsync(3500);
+    expect(starts).toEqual([0, 3000]);
+    // The second reading (3..4 s) is in flight; stop() must wait for it and add its entries before it resolves.
+    let atStop: { pid: number; start: string }[] | null = null;
+    const stopping = watch.stop().then(() => {
+      atStop = [...watch.set.members()];
+    });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(atStop).toBeNull();
+    await vi.advanceTimersByTimeAsync(600);
+    await stopping;
+    expect(atStop).toContainEqual({ pid: 5001, start: "g" });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(starts).toEqual([0, 3000]);
+  });
+
+  it("watch1 AC-4: stop() between readings clears the timer and resolves at once", async () => {
+    const { io, starts } = slowIo([[entry({})]], 1000);
+    const watch = startWatch(io, ownSet(CHILD, TOKEN), vi.fn());
+    await vi.advanceTimersByTimeAsync(1500);
+    await watch.stop();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(starts).toEqual([0]);
+  });
+
+  it("watch1 AC-4: stopNow() drops the reading in flight and starts no reading", async () => {
+    const { io, starts } = slowIo([[entry({})]], 3000);
+    const onError = vi.fn();
+    const watch = startWatch(io, ownSet(CHILD, TOKEN), onError);
+    watch.stopNow();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(starts).toEqual([0]);
+    expect(watch.set.members()).toEqual([]);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("watch1 AC-15: a readAsync that rejects with boom calls onError(\"boom\") once and stops the watch", async () => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      const { io, starts } = slowIo([new Error("boom")], 1000);
+      const onError = vi.fn();
+      const watch = startWatch(io, ownSet(CHILD, TOKEN), onError);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(onError).toHaveBeenCalledWith("boom");
+      expect(starts).toEqual([0]);
+      await watch.stop();
+      expect(onError).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(0);
+      // Node reports unhandled rejections after the microtask queue; a real macrotask lets it report them.
+      await realImmediate();
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
+  });
+
+  it("watch1 AC-15: a reading error calls onError with its reason once and starts no further reading", async () => {
+    const { io, starts } = slowIo([[entry({})], { error: "ps timed out after 10 s" }], 500);
+    const onError = vi.fn();
+    const watch = startWatch(io, ownSet(CHILD, TOKEN), onError);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(starts).toEqual([0, 2500]);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith("ps timed out after 10 s");
+    expect(watch.set.members()).toEqual([{ pid: CHILD, start: S }]);
+    watch.stopNow();
+  });
+
+  it("watch1 AC-15: a readAsync that throws at once calls onError once; a rejection with a string gives that string", async () => {
+    const onError = vi.fn();
+    const io: ProcessIo = {
+      read: () => {
+        throw new Error("read() called by the watch");
+      },
+      readAsync: () => {
+        throw new Error("spawn failed");
+      },
+      kill: () => undefined,
+      markCheck: () => null,
+    };
+    startWatch(io, ownSet(CHILD, TOKEN), onError);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(onError.mock.calls).toEqual([["spawn failed"]]);
+
+    const onError2 = vi.fn();
+    const io2: ProcessIo = { ...io, readAsync: () => Promise.reject("boom") };
+    startWatch(io2, ownSet(CHILD, TOKEN), onError2);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(onError2.mock.calls).toEqual([["boom"]]);
   });
 });

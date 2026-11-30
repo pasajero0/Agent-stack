@@ -1,9 +1,10 @@
 /**
  * The own process set of one call or one check (watch1): the processes the driver counts as started by it, each a
  * pid with its start time. Cleanup (`leftovers.ts`) kills the entries a reading still shows as the same process.
+ * The process watch fills the set while the call or check runs.
  */
 
-import { procKey, protectedPids, type ProcEntry } from "./leftovers.js";
+import { procKey, protectedPids, type ProcEntry, type ProcessIo } from "./leftovers.js";
 
 export interface OwnSet {
   /** Applies the three rules to one reading; returns the entries that joined. */
@@ -57,6 +58,88 @@ export function ownSet(child: number, ownToken: string): OwnSet {
     },
     members() {
       return [...entries.values()].map((e) => ({ ...e }));
+    },
+  };
+}
+
+export interface ProcessWatch {
+  readonly set: OwnSet;
+  /** Stops the timer; waits for a reading in flight and adds it. */
+  stop(): Promise<void>;
+  /** Stops the timer at once; a reading in flight is dropped (the exit path). */
+  stopNow(): void;
+}
+
+/** The time from the end of one watch reading to the start of the next, in ms. */
+const WATCH_GAP_MS = 2000;
+
+const reasonOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+/**
+ * The process watch of one call or check (watch1): the first reading at once, each next one 2 s after the last one
+ * ended, one at a time, through `readAsync()` only; each reading goes into `set`. The timer is `unref`. A reading
+ * error or a rejection stops the watch and calls `onError(reason)` once; a rejection never goes unhandled.
+ */
+export function startWatch(io: ProcessIo, set: OwnSet, onError: (reason: string) => void): ProcessWatch {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let current: Promise<void> | null = null;
+  let ended = false;
+  let dropped = false;
+  let failed = false;
+
+  const clear = (): void => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+  };
+  const fail = (reason: string): void => {
+    ended = true;
+    clear();
+    if (failed || dropped) return;
+    failed = true;
+    onError(reason);
+  };
+
+  const readOnce = async (): Promise<void> => {
+    let list: Awaited<ReturnType<ProcessIo["readAsync"]>>;
+    try {
+      list = await io.readAsync();
+    } catch (err) {
+      fail(reasonOf(err));
+      return;
+    }
+    if (dropped) return;
+    if ("error" in list) {
+      fail(list.error);
+      return;
+    }
+    set.add(list);
+    if (ended) return;
+    timer = setTimeout(next, WATCH_GAP_MS);
+    timer.unref();
+  };
+
+  function next(): void {
+    timer = undefined;
+    if (ended) return;
+    current = readOnce()
+      .catch((err: unknown) => fail(reasonOf(err)))
+      .finally(() => {
+        current = null;
+      });
+  }
+
+  next();
+  return {
+    set,
+    async stop() {
+      ended = true;
+      clear();
+      if (current) await current;
+    },
+    stopNow() {
+      ended = true;
+      dropped = true;
+      clear();
     },
   };
 }
