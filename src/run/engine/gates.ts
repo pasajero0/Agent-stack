@@ -8,7 +8,7 @@ import { loadRunConfig } from "../config.js";
 import { RunError } from "../errors.js";
 import { diffStat, dirtyPaths, git, headSha } from "../git.js";
 import type { GateRecord, LimitReason, RunFile, RunTask } from "../types.js";
-import { limitAnswers, limitPrompt, refusedFacts } from "./limit-prompt.js";
+import { defersOffered, invalidLimitText, limitAnswers, limitPrompt, refusedFacts } from "./limit-prompt.js";
 import { requirePlanOnResume } from "./plan-file.js";
 import { timeFacts } from "./timing.js";
 import { A, cardText, decisionFacts, Facts, GateChanged, invalid, sha256, showCard, type CardInput } from "./card.js";
@@ -257,9 +257,15 @@ function limitCard(ctx: Ctx): CardInput {
     f.add(`${t.id}: attempts ${t.attempts} of ${ctx.mode.maxAttempts}`);
     if (t.lastFeedback) f.whole(`Last feedback:\n${t.lastFeedback}`);
   }
+  const scope = { mode: run.mode, task };
+  if (t && defersOffered(reason, scope)) {
+    // defer1 AC-7: the verify as it is now, kept whole, and each change the human made.
+    f.whole(`${t.id} verify: ${ctx.mode.taskInfo(ctx, t.id).verify}`);
+    for (const c of t.verifyChanges ?? []) f.whole(`verify replaced ${c.at}: ${c.from} → ${c.to}`);
+  }
   f.whole(...decisionFacts(ctx));
   f.whole(`Usage: ${cost(run)}`);
-  const p = limitPrompt(reason, ctx.cfg.routing);
+  const p = limitPrompt(reason, ctx.cfg.routing, scope);
   return {
     gate: "limit",
     title: `Stopped: ${reason}`,
@@ -372,7 +378,7 @@ export const limitGate: StepHandler = async (ctx) => {
       recordGate(ctx, "gate:limit", "fixed", null, { reason: run.limitReason });
       return { type: "resume" };
     }
-    invalid(ctx, run.limitReason === "decision" || run.limitReason === "test-conflict" ? "Answer r and your answer, or c (cancel)." : "Answer r (retry, text may follow), v (fixed by hand) or c (cancel).");
+    invalid(ctx, invalidLimitText(run.limitReason, { mode: run.mode, task }));
   }
 };
 

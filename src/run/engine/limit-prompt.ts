@@ -1,9 +1,26 @@
 /** The gate:limit card's prompt text and answers; a new attempt names the retry route (effort1 AC-11, AC-20). */
 import { parseRoute, type Routing } from "../routing.js";
-import type { CardAnswer, RunFile } from "../types.js";
+import type { CardAnswer, Mode, RunFile } from "../types.js";
 import { A } from "./card.js";
 
-export function limitPrompt(reason: string, routing: Routing): { text: string; answers: CardAnswer[] } {
+/** The stops where `d` (defer) and `e` (new verify) are offered (defer1 AC-7). */
+const DEFER_REASONS: readonly string[] = ["attempts", "blocked", "review-loop"];
+
+/** What decides `d` and `e`: the run's mode and the stopped task's id (defer1 AC-7). */
+export interface LimitScope {
+  mode: Mode;
+  task: string | null;
+}
+
+/** A plan task: task mode, and not Q1 or a fix task F<k>. */
+export function isPlanTask(scope: LimitScope | undefined): boolean {
+  return scope !== undefined && scope.mode === "task" && scope.task !== null && scope.task !== "Q1" && !/^F\d+$/.test(scope.task);
+}
+
+/** True when the card lists `d` and `e` (defer1 AC-7). */
+export const defersOffered = (reason: string, scope?: LimitScope): boolean => DEFER_REASONS.includes(reason) && isPlanTask(scope);
+
+export function limitPrompt(reason: string, routing: Routing, scope?: LimitScope): { text: string; answers: CardAnswer[] } {
   const r = parseRoute(routing.retry);
   const attempt = r ? `a new attempt, ${r.model} · ${r.effort}` : "a new attempt";
   switch (reason) {
@@ -34,6 +51,12 @@ export function limitPrompt(reason: string, routing: Routing): { text: string; a
         answers: [
           { key: "r", follows: null, label: `retry (${attempt})` },
           { key: "v", follows: null, label: "I fixed it by hand (the checks run again; no attempt is counted)" },
+          ...(defersOffered(reason, scope)
+            ? [
+                { key: "d", follows: "text" as const, label: "defer this task (its work is saved as a patch and reset; the next task starts)" },
+                { key: "e", follows: "text" as const, label: "replace this task's verify (the checks run again; no attempt is counted)" },
+              ]
+            : []),
           A.cancel,
         ],
       };
@@ -42,7 +65,14 @@ export function limitPrompt(reason: string, routing: Routing): { text: string; a
   }
 }
 
-export const limitAnswers = (reason: string, routing: Routing): CardAnswer[] => limitPrompt(reason, routing).answers;
+export const limitAnswers = (reason: string, routing: Routing, scope?: LimitScope): CardAnswer[] => limitPrompt(reason, routing, scope).answers;
+
+/** The text for an answer the gate:limit card does not list (Q1, defer1 AC-8). */
+export function invalidLimitText(reason: string | null, scope?: LimitScope): string {
+  if (reason === "decision" || reason === "test-conflict") return "Answer r and your answer, or c (cancel).";
+  if (reason !== null && defersOffered(reason, scope)) return "Answer r (retry, text may follow), v (fixed by hand), d <reason> (defer), e <command> (new verify) or c (cancel).";
+  return "Answer r (retry, text may follow), v (fixed by hand) or c (cancel).";
+}
 
 /**
  * allow1 AC-10: the facts of a `refused-command` stop: the refused command, why, the effective list with its source
