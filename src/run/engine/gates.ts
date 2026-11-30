@@ -2,11 +2,14 @@
  * gate:accept and gate:limit, and the texts the run prints. Spec: "Gate input", AC-21, AC-22, AC-28, AC-29,
  * AC-31, AC-32, AC-46, AC-56. Task-mode gates (T9) reuse `ask`, `recordGate` and `showDecisions`.
  */
+import { allowedList, checkFailed, listSource } from "../allow-list.js";
 import { type CheckRun } from "../checks.js";
+import { loadRunConfig } from "../config.js";
 import { RunError } from "../errors.js";
 import { diffStat, dirtyPaths, git, headSha } from "../git.js";
 import type { GateRecord, RunFile } from "../types.js";
-import { limitAnswers, limitPrompt } from "./limit-prompt.js";
+import { limitAnswers, limitPrompt, refusedFacts } from "./limit-prompt.js";
+import { requirePlanOnResume } from "./plan-file.js";
 import { timeFacts } from "./timing.js";
 import { A, cardText, decisionFacts, Facts, GateChanged, invalid, sha256, showCard, type CardInput } from "./card.js";
 import { fuseText } from "./call.js";
@@ -103,7 +106,7 @@ function commitText(c: string | null): string {
 async function finalCheck(ctx: Ctx): Promise<CheckRun | null> {
   const item = ctx.mode.finalCheck?.(ctx) ?? null;
   if (item === null) return null;
-  const r = await driverCheck(ctx, item.cmd);
+  const r = await driverCheck(ctx, item.cmd, "final verify");
   if (r.aborted) throw new Interrupted();
   if (r.timedOut) throw timedOutError(ctx, "final check", r);
   return r;
@@ -243,6 +246,12 @@ function limitCard(ctx: Ctx): CardInput {
   const reason = run.limitReason ?? "attempts";
   const f = new Facts();
   if (back) f.add(`Stopped before ${back}.`);
+  if (reason === "refused-command" && run.refused !== undefined) {
+    // allow1 AC-10: the list as it is now; a check that fails here exits 1 with next kept (AC-5).
+    const list = allowedList(ctx.projectDir);
+    if (list.kind === "failed") throw new RunError(checkFailed(list.why, resumeHint(run.id)), 1);
+    f.whole(...refusedFacts(run.refused, list.entries, listSource(ctx.projectDir)));
+  }
   const t = run.tasks.find((x) => x.id === task);
   if (t) {
     f.add(`${t.id}: attempts ${t.attempts} of ${ctx.mode.maxAttempts}`);
@@ -314,6 +323,18 @@ export const limitGate: StepHandler = async (ctx) => {
       const t = run.tasks.find((x) => x.id === task);
       if (t) t.lastFeedback = [t.lastFeedback, `FROM THE HUMAN: ${c}`].filter((x) => x !== null).join("\n");
       recordGate(ctx, "gate:limit", "retry", c, { reason: "test-conflict" });
+      return { type: "resume" };
+    }
+    if (run.limitReason === "refused-command") {
+      if (s !== "r") {
+        invalid(ctx, "Answer r (retry) or c (cancel).");
+        continue;
+      }
+      // allow1 AC-11: gates.json and tasks.json are read again, so the human's hand fix counts; a file that cannot be
+      // read exits 1 here with next kept. No attempt is counted; the loop removes `refused`.
+      ctx.cfg = loadRunConfig(ctx.projectDir);
+      requirePlanOnResume(ctx.projectDir, ctx.cfg, run);
+      recordGate(ctx, "gate:limit", "retry", null, { reason: "refused-command" });
       return { type: "resume" };
     }
     if (run.limitReason === "tests-changed") {

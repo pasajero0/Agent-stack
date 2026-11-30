@@ -12,7 +12,7 @@ import { parseClarify, parseSpecOut, type ClarifyOutput } from "../schemas.js";
 import { writeRun } from "../store.js";
 import type { GateRecord, RunConfig, RunFile } from "../types.js";
 import { judgeCall } from "./call.js";
-import { driverCheck, resumeHint, type Ctx, type StepHandler } from "./context.js";
+import { CommandRefused, driverCheck, resumeHint, type Ctx, type StepHandler } from "./context.js";
 import { ask, comment, humanFeedback, NO_INPUT, recordGate } from "./gates.js";
 import { A, decisionFacts, Facts, GateChanged, invalid, showCard } from "./card.js";
 import { criteriaOf, readSpec, specAcIds, specPath } from "./plan-file.js";
@@ -73,7 +73,7 @@ async function termsProblem(ctx: Ctx, stage: string): Promise<string | null> {
   const bin = join(ctx.projectDir, ".claude", "bin", "trace");
   if (!existsSync(bin)) return null;
   // The stage id passed AC-7 (letters and digits), so it is one shell word.
-  const r = await driverCheck(ctx, `.claude/bin/trace --terms ${stage}`);
+  const r = await driverCheck(ctx, `.claude/bin/trace --terms ${stage}`, "trace");
   return r.exit === 1 ? r.tail.trim() : null;
 }
 
@@ -141,7 +141,14 @@ const specStep: StepHandler = async (ctx) => {
     const missing = !existsSync(join(dir, file));
     if (missing) problems.push(`${file} does not exist; write the spec there`);
     else {
-      const terms = await termsProblem(ctx, stage);
+      let terms: string | null;
+      try {
+        terms = await termsProblem(ctx, stage);
+      } catch (e) {
+        // allow1 AC-10: a refused trace stops at gate:limit; a retry runs the spec step again on a tree it accepts.
+        if (e instanceof CommandRefused) undoOutside(ctx, mark, outside);
+        throw e;
+      }
       if (terms !== null) problems.push(terms);
     }
     if (problems.length === 0) {

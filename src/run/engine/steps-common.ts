@@ -16,7 +16,7 @@ import type { StepKind } from "./transitions.js";
  */
 const baseCheck: StepHandler = async (ctx) => {
   requireClean(ctx.projectDir, "before base-check");
-  const r = await driverCheck(ctx, ctx.cfg.commands.test);
+  const r = await driverCheck(ctx, ctx.cfg.commands.test, "commands.test");
   if (r.aborted) throw new Interrupted();
   if (r.timedOut) throw timedOutError(ctx, "base-check", r);
   if (!r.skipped && r.exit !== 0) {

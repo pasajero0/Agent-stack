@@ -13,7 +13,7 @@ import { parseImplement, type ImplementOutput } from "../schemas.js";
 import { runDir } from "../store.js";
 import type { Role, RunTask } from "../types.js";
 import { roleCall } from "./call.js";
-import { driverCheck, Interrupted, resumeHint, type Ctx, type StepHandler, type TaskInfo } from "./context.js";
+import { driverCheck, Interrupted, requireAllowed, resumeHint, type Ctx, type StepHandler, type TaskInfo } from "./context.js";
 import { baseOf, failAttempt, taskOf, timedOutError, toLimit } from "./task-core.js";
 import { taskNext } from "./transitions.js";
 import { specChanged, toSpecApprove } from "./spec-change.js";
@@ -90,7 +90,7 @@ export const START_NOTE = "its verify passed before the task started";
 async function startCheck(ctx: Ctx, task: RunTask, info: TaskInfo): Promise<void> {
   const cmd = ctx.mode.startCheck?.(ctx, task, info) ?? null;
   if (cmd === null) return;
-  const r = await driverCheck(ctx, cmd);
+  const r = await driverCheck(ctx, cmd, `${task.id} verify`);
   if (r.aborted) throw new Interrupted();
   if (r.timedOut) throw timedOutError(ctx, "start check", r);
   if (!r.skipped && r.exit === 0) task.notes.push(`${START_NOTE}, so it may not test the task: check the plan's verify.`);
@@ -101,6 +101,8 @@ export const implement: StepHandler = async (ctx, id) => {
   if (specChanged(ctx)) return toSpecApprove(ctx);
   const task = taskOf(ctx, id);
   const info = ctx.mode.taskInfo(ctx, task.id);
+  // allow1 AC-10: before every implement call, so a refused verify never reaches implement's --allowedTools.
+  if (info.verify.trim() !== "") requireAllowed(ctx, info.verify, `${task.id} verify`);
   if (task.taskBase === null) {
     // The base is read first: a failure after the note would leave taskBase null and add the note twice.
     const base = headSha(ctx.projectDir);

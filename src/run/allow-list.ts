@@ -4,8 +4,9 @@
  * driver"; AC-4, AC-5, AC-7.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isObj } from "./config.js";
 import { RunError } from "./errors.js";
 import { commandName } from "./engine/command.js";
 import type { Mode, RunConfig } from "./types.js";
@@ -74,7 +75,18 @@ export function cleanCommand(cmd: string): string {
   return chars.length > 500 ? `${chars.slice(0, 500).join("")}…` : chars.join("");
 }
 
-export const checkFailed = (why: string): string => `The allow list check failed: ${why}. Fix it, then run again.`;
+/** The check-failed message; a running run names its resume hint as `then` (AC-5). */
+export const checkFailed = (why: string, then = "run again"): string => `The allow list check failed: ${why}. Fix it, then ${then}.`;
+
+/** Where the effective list comes from: the setting in gates.json, or the default when it is absent (AC-4). */
+export function listSource(projectDir: string): "setting" | "default" {
+  try {
+    const gates: unknown = JSON.parse(readFileSync(join(projectDir, ".claude", "gates.json"), "utf8"));
+    return isObj(gates) && isObj(gates.run) && gates.run.allowedCommands !== undefined ? "setting" : "default";
+  } catch {
+    return "default";
+  }
+}
 
 /** The driver's own commands, checked at the start of a task run. */
 export const DRIVER_COMMANDS = [".claude/bin/verify T1", ".claude/bin/trace --terms x"] as const;

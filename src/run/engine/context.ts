@@ -2,8 +2,13 @@
  * What every step handler gets, and the interface a mode implements. Quick mode is `steps-quick.ts`;
  * task mode (T9) plugs in as a second `ModeSteps` with its own handlers for clarify … gate:plan-approve.
  */
+import { readFileSync } from "node:fs";
+import { checkAllowed, checkFailed, cleanCommand } from "../allow-list.js";
 import { runCheck, type CheckRun } from "../checks.js";
+import { isObj } from "../config.js";
+import { RunError } from "../errors.js";
 import type { Prompter } from "../gate.js";
+import { tasksPath } from "./plan-file.js";
 import type { Progress } from "./progress.js";
 import type { Next, RunConfig, RunFile, RunTask } from "../types.js";
 import type { StepEvent, StepKind } from "./transitions.js";
@@ -200,17 +205,105 @@ export async function cleanUpChild(ctx: Ctx, w: ChildWatch | null, when: Cleanup
  * group kill has run, then the watch stops and cleanup runs before the result, unchanged, is returned. No spawn (an
  * empty command, an aborted signal): no watch, no reading (AC-16).
  */
-export async function driverCheck(ctx: Ctx, cmd: string): Promise<CheckRun> {
+export async function driverCheck(ctx: Ctx, cmd: string, what: string): Promise<CheckRun> {
+  // allow1 AC-10: checked before it runs; a refusal throws, so nothing runs and nothing is rerun.
+  const verifies = checkBeforeRun(ctx, cmd, what);
   const env: Record<string, string> = {
     ...(/^\s*\.claude\/bin\//.test(cmd) ? { AGENT_STACK_RUN: ctx.run.id } : {}),
     AGENT_STACK_OWNER: ownerValue(process.env["AGENT_STACK_OWNER"], ctx.run.id, process.pid),
   };
   let watched: ChildWatch | null = null;
+  let r: CheckRun;
   try {
-    return await runCheck(cmd, ctx.projectDir, ctx.cfg.checkTimeoutMin * 60_000, ctx.signal, env, (pid) => {
+    r = await runCheck(cmd, ctx.projectDir, ctx.cfg.checkTimeoutMin * 60_000, ctx.signal, env, (pid) => {
       watched = watchChild(ctx, pid);
     });
   } finally {
     await cleanUpChild(ctx, watched, "check");
   }
+  // allow1: verify exits 3 when it refused a requested verify; that is a refusal, not a red check.
+  if (verifies !== null && r.exit === 3 && !r.aborted && !r.timedOut && !r.skipped) throw verifyRefusal(r.tail, verifies, what, cmd);
+  return r;
+}
+
+/**
+ * allow1: a check command the allow list refused (AC-10). The loop turns it into gate:limit `refused-command` with
+ * `returnTo` = the step. `cmd` is cleaned as the refusal line's text; `why` is `<reason>: <text>`.
+ */
+export class CommandRefused extends Error {
+  constructor(
+    readonly what: string,
+    readonly cmd: string,
+    readonly why: string
+  ) {
+    super(`refused by the allow list: ${what}: ${cmd} (${why})`);
+    this.name = "CommandRefused";
+  }
+}
+
+/**
+ * allow1 AC-10: `allowed <cmd>`. Refused: CommandRefused. A check that fails (exit 2, no start, over 10 s, another
+ * code) is exit 1 with `next` kept and the resume hint (AC-5).
+ */
+export function requireAllowed(ctx: Ctx, cmd: string, what: string): void {
+  const r = checkAllowed(ctx.projectDir, cmd);
+  if (r.kind === "allowed") return;
+  if (r.kind === "failed") throw new RunError(checkFailed(r.why, resumeHint(ctx.run.id)), 1);
+  throw new CommandRefused(what, cleanCommand(cmd), r.why);
+}
+
+/** `.claude/bin/verify [--dry] [ids]`, as the driver writes it; group 1 holds the arguments. */
+const VERIFY = /^\s*(?:\.\/)?\.claude\/bin\/verify(?:\s+(.*))?$/;
+
+/** The verify of each task in the stage's tasks.json on disk, in its order; empty when it cannot be read. */
+function planVerifies(projectDir: string, stage: string | null): Map<string, string> {
+  const out = new Map<string, string>();
+  if (stage === null) return out;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(tasksPath(projectDir, stage), "utf8"));
+  } catch {
+    // verify itself reports a missing or broken tasks.json (exit 2), as a red check.
+    return out;
+  }
+  if (!isObj(raw) || !Array.isArray(raw.tasks)) return out;
+  for (const t of raw.tasks) if (isObj(t) && typeof t.id === "string" && typeof t.verify === "string") out.set(t.id, t.verify);
+  return out;
+}
+
+/**
+ * allow1 AC-10: the command, then for `.claude/bin/verify [--dry] [ids]` the verify of each task it will run (no
+ * ids: every task), read from tasks.json on disk. Returns that map for a verify command, else null.
+ */
+function checkBeforeRun(ctx: Ctx, cmd: string, what: string): Map<string, string> | null {
+  if (cmd.trim() === "") return null;
+  requireAllowed(ctx, cmd, what);
+  const m = VERIFY.exec(cmd);
+  if (m === null) return null;
+  const verifies = planVerifies(ctx.projectDir, ctx.run.stage);
+  const args = (m[1] ?? "").split(/\s+/).filter((a) => a !== "");
+  const ids = args[0] === "--dry" ? args.slice(1) : args;
+  for (const id of ids.length > 0 ? ids : [...verifies.keys()]) {
+    const v = verifies.get(id);
+    if (v !== undefined && v.trim() !== "") requireAllowed(ctx, v, `${id} verify`);
+  }
+  return verifies;
+}
+
+const VERIFY_REFUSED = /^FAIL (\S+) — verify command refused by the allow list \((.*)$/;
+
+/** The refusal verify printed (`FAIL <id> — verify command refused by the allow list (<why>): <cmd>`), or a plain one. */
+function verifyRefusal(tail: string, verifies: Map<string, string>, what: string, cmd: string): CommandRefused {
+  for (const line of tail.split("\n")) {
+    const m = VERIFY_REFUSED.exec(line.trim());
+    if (m?.[1] === undefined || m[2] === undefined) continue;
+    const rest = m[2];
+    const known = verifies.get(m[1]);
+    if (known !== undefined && rest.endsWith(`): ${known.trim()}`)) {
+      return new CommandRefused(`${m[1]} verify`, cleanCommand(known), rest.slice(0, rest.length - known.trim().length - 3));
+    }
+    const i = rest.lastIndexOf("): ");
+    if (i >= 0) return new CommandRefused(`${m[1]} verify`, cleanCommand(rest.slice(i + 3)), rest.slice(0, i));
+  }
+  return new CommandRefused(what, cleanCommand(cmd), "verify exited 3: a verify command is refused by the allow list");
 }

@@ -325,6 +325,8 @@ export function cancelRun(o: EngineOptions & { id?: string }): Promise<ExitCode>
       throw new RunError(`Run ${id} is live (pid ${lock.pid}): stop it first (Ctrl-C), then ${commandName()} run --cancel ${id}.`, 1);
     }
     run.status = "cancelled";
+    // allow1 AC-11: a cancel removes the refused command.
+    delete run.refused;
     writeRun(dir, run);
     if (ours) releaseLock(dir);
     out(cancelledText(dir, run));

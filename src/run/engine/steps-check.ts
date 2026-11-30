@@ -38,11 +38,20 @@ export function needsRerun(r: CheckRun): boolean {
   return !r.skipped && !r.timedOut && !r.aborted && r.exit !== 0;
 }
 
-/** Runs one check; a red run is run again up to CHECK_RERUNS times, and the last run decides. */
-async function runItem(ctx: Ctx, cmd: string): Promise<CheckRun> {
-  let r = await driverCheck(ctx, cmd);
+/** What a refused check item is called on the gate:limit card (allow1). */
+function whatOf(item: CheckItem, taskId: string): string {
+  if (item.label === "verify") return `${taskId} verify`;
+  return item.label === "test" ? "commands.test" : "commands.lint";
+}
+
+/**
+ * Runs one check; a red run is run again up to CHECK_RERUNS times, and the last run decides. A refused command
+ * throws before it runs, so it is never rerun (allow1 AC-10).
+ */
+async function runItem(ctx: Ctx, cmd: string, what: string): Promise<CheckRun> {
+  let r = await driverCheck(ctx, cmd, what);
   const firstExit = r.exit;
-  for (let n = 0; n < CHECK_RERUNS && needsRerun(r); n++) r = await driverCheck(ctx, cmd);
+  for (let n = 0; n < CHECK_RERUNS && needsRerun(r); n++) r = await driverCheck(ctx, cmd, what);
   // Exit 0 after a non-zero first exit: only a rerun turned it green.
   return firstExit !== 0 && r.exit === 0 ? { ...r, firstExit } : r;
 }
@@ -64,7 +73,7 @@ export const checks: StepHandler = async (ctx, id) => {
   const items = ctx.mode.checkItems(ctx, task, info);
   const runs: CheckRun[] = [];
   for (const item of items) {
-    const r = await runItem(ctx, item.cmd);
+    const r = await runItem(ctx, item.cmd, whatOf(item, task.id));
     if (r.aborted) throw new Interrupted();
     if (r.timedOut) throw timedOutError(ctx, "checks", r);
     runs.push(r);

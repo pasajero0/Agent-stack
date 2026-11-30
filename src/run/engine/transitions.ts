@@ -117,6 +117,8 @@ export const TABLE: readonly Row[] = [
   { from: TASK_STEPS, event: "limit", to: "gate:limit", ac: "AC-33, AC-34, AC-38, AC-39" },
   { from: CALL_STEPS, event: "fuse", to: "gate:limit", ac: "AC-35" },
   { from: ["spec", "plan"], event: "limit", to: "gate:limit", ac: "AC-57" },
+  // allow1 AC-10: a refused check command at base-check or at gate:accept's final check.
+  { from: ["base-check", "gate:accept"], event: "limit", to: "gate:limit", ac: "allow1 AC-10" },
   { from: ["gate:limit"], event: "resume", to: "<returnTo>", ac: "AC-31" },
 ];
 
