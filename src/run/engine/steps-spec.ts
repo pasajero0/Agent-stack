@@ -23,6 +23,28 @@ import { toLimit } from "./task-core.js";
 import { commandName } from "./command.js";
 import { readMapLines, scoutMapPath } from "./steps-scout.js";
 
+/**
+ * The spec size budget by the size confirmed at gate:answers. Why: run r-20261130-004515 (a task the human called
+ * small) got a spec of 584 lines and 23 criteria, then a plan of 10 tasks; run r-20261129-131311 got 637 lines and
+ * 34 criteria. The budget is soft: the driver never refuses a run for size; the spec-approve card shows it.
+ */
+export const SPEC_BUDGET = {
+  task: { lines: 150, criteria: 8 },
+  story: { lines: 300, criteria: 15 },
+} as const;
+
+/** The budget for a confirmed size; an epic or an unknown size has the story budget. */
+export function specBudget(size: RunFile["size"]): { size: "task" | "story"; lines: number; criteria: number } {
+  const s = size === "task" ? "task" : "story";
+  return { size: s, ...SPEC_BUDGET[s] };
+}
+
+/** The reason line the spec role writes when it goes over the budget: `Over budget: <why>`. */
+const overBudgetReason = (md: string): string | null => {
+  const m = /^Over budget:[ \t]*(.*)$/m.exec(md);
+  return m === null ? null : (m[1] ?? "").trim();
+};
+
 /** The stored clarify output; a run file without a valid one cannot go on. */
 export function proposalOf(run: RunFile): ClarifyOutput {
   const p = parseClarify(run.proposal);
@@ -103,7 +125,7 @@ const specStep: StepHandler = async (ctx) => {
   requireBranch(ctx, name);
   const mark: RoleMark = { head: headSha(dir), branch: name };
   const file = specPath(cfg, stage);
-  const base = specPrompt(dir, { stage, title, description: run.description, answers: run.answers, map: readMapLines(scoutMapPath(ctx)) });
+  const base = specPrompt(dir, { stage, title, description: run.description, answers: run.answers, map: readMapLines(scoutMapPath(ctx)), budget: specBudget(run.size) });
   const human = humanFeedback(run);
   let feedback: string | null = null;
   let last: string[] = [];
@@ -215,7 +237,13 @@ function specApproveCard(ctx: Ctx, stage: string, file: string, blob: string, ag
   const f = new Facts().add(`spec: ${file} (on ${run.branch})`);
   const purpose = firstParagraph(section(md, "Purpose"));
   if (purpose !== "") f.add(`purpose: ${purpose}`);
-  for (const c of criteriaOf(md, specAcIds(md))) f.add(c.split("\n")[0]?.trim() ?? c);
+  const lines = md.replace(/\n$/, "").split("\n").length;
+  const ids = specAcIds(md);
+  const b = specBudget(run.size);
+  const over = lines > b.lines || ids.length > b.criteria;
+  f.add(`size: ${lines} lines, ${ids.length} criteria; budget for a ${b.size}: ${b.lines} lines, ${b.criteria} criteria`);
+  if (over) f.whole(`OVER BUDGET — the spec role says: ${overBudgetReason(md) || "(no reason given)"}`);
+  for (const c of criteriaOf(md, ids)) f.add(c.split("\n")[0]?.trim() ?? c);
   for (const o of items(section(md, "Out of scope"))) f.add(`out of scope: ${o}`);
   if (again && run.specApproved !== null) {
     const stat = git(ctx.projectDir, ["diff", "--numstat", run.specApproved, blob]).stdout.trim().split(/\s+/);

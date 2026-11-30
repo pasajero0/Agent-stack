@@ -293,7 +293,15 @@ and the driver exits with code 3.
   - `c` cancels.
 - **plan-approve** and **accept**: `a` approve, `r` reject (a comment follows), `c` cancel.
 - **spec-approve**: `a` approve, `r` reject (a comment follows), `c` cancel. When it comes back after a spec
-  change (AC-88): `a` approve the changed spec, `c` cancel.
+  change (AC-88): `a` approve the changed spec, `c` cancel. The card shows the spec's line count and criteria
+  count with the budget of the confirmed size (task: 150 lines, 8 criteria; story: 300 lines, 15 criteria). When
+  the spec is over either number, the card adds `OVER BUDGET` and the spec's `Over budget: <why>` line. The
+  budget is soft: the driver refuses no run for size (spec size1).
+- **Spec role budget (size1):** the spec prompt and `/spec` tell the role the confirmed size and its budget,
+  and what to cut first: repeats of an earlier spec or the glossary (link instead), a local term used once,
+  more than one criterion per behaviour, a section that only restates the task. A role over budget writes one
+  line `Over budget: <why>` in the spec. The two pairs are constants `SPEC_BUDGET` in `steps-spec.ts`; the reason
+  is run r-20261130-004515 (584 lines, 23 criteria for a small task).
 - **limit**:
   - reasons attempts, blocked or review loop: `r` retry, `c` cancel;
   - reason decision: `r` retry (a comment follows), `c` cancel (AC-57);
@@ -1204,6 +1212,9 @@ Manual check, once, with the real `claude` on a scratch repo:
   questions (at most 5) and minor questions (at most 10, each with a recommendation). gate:answers gets the
   `minor>` prompt, minor answers go into `answers`, and the spec prompt asks for `### Minor decisions`. The
   floor stays 0.4.1 until the release raises it to 0.6.0.
+- 2026-11-30 — Gate card (spec-approve), spec role prompt: size1. Why: in run r-20261130-004515 a small task got
+  a spec of 584 lines and 23 criteria (a plan of 10 tasks, 157 minutes against 63). The spec role gets a soft
+  size budget by the confirmed size; the card shows the counts and marks a spec over budget.
 - 2026-11-30 — Role table (implement's allowed commands): Q1. Why: the test command may be two commands joined by
   AND, so a file path reaches only the second one and the whole suite runs (run r-20261130-004515, T6, 37
   minutes). The new optional key `commands.testFile` is a prefix that runs the test files after it. When it is

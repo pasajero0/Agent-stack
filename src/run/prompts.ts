@@ -115,9 +115,16 @@ export function clarifyPrompt(projectDir: string, p: { description: string; used
 
 export function specPrompt(
   projectDir: string,
-  p: { stage: string; title: string; description: string; answers: AnswerRecord[]; map?: readonly string[] }
+  p: { stage: string; title: string; description: string; answers: AnswerRecord[]; map?: readonly string[]; budget?: { size: string; lines: number; criteria: number } }
 ): string {
   const skill = loadSkill(projectDir, "spec", `${p.stage} ${p.title}`);
+  const budget =
+    p.budget === undefined
+      ? []
+      : [
+          `Size budget: the human confirmed size ${p.budget.size}; the spec has at most ${p.budget.lines} lines and ${p.budget.criteria} criteria. Cut first: what an earlier spec or the glossary already says (link to it); a local term used once; extra criteria (one criterion per behaviour, edge cases as sub-points); a section that only restates the task. The budget is soft: if you go over it, write one line \`Over budget: <why>\` in the spec and in your summary. The driver does not refuse a spec for size; the human sees the counts and your line.`,
+          "",
+        ];
   const answers = p.answers
     .filter((a) => a.group !== "minor")
     .map((a) => `Q: ${a.question}\nA: ${a.answer}`)
@@ -145,6 +152,7 @@ export function specPrompt(
     "",
     "The driver checks your `## Terms` with `trace --terms` after you: a word the project shares goes into the glossary in this change, and a word for this spec only is marked `(local)`.",
     "",
+    ...budget,
     "Description:",
     p.description,
     "",

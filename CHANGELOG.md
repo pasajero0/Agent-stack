@@ -12,6 +12,10 @@ Code is written by the driver only. A chat no longer edits code; it runs the wor
   …`. If it cannot read the process list, it prints `Cleanup is off: …` once at the start of the run. Known
   limit: cleanup does not find a process with no run mark whose parent started it and ended within one 2-second
   gap.
+- **Added: a size budget for the spec role (size1):** task — at most 150 lines and 8 criteria; story — at most
+  300 lines and 15 criteria. The spec prompt and `/spec` say what to cut first. The budget is soft: a role over
+  it writes one `Over budget: <why>` line, and the spec-approve card shows the counts, the budget and that line.
+  The driver refuses no run for size.
 - **Removed: `test-writer` and `task-analyzer`:** task-analyzer was never called, and the driver's implementer
   writes the tests.
 - **Removed: `evidence-gate`:** in the measured periods of the README usage table it ran 218 and then 580 times
