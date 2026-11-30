@@ -39,7 +39,7 @@ export function parseArgs(argv) {
   return o;
 }
 
-const EXPECT_REASONS = ["attempts", "blocked", "review-loop", "fuse", "decision", "test-conflict", "tests-changed"];
+const EXPECT_REASONS = ["attempts", "blocked", "review-loop", "fuse", "decision", "test-conflict", "tests-changed", "refused-command"];
 const KNOWN_KEYS = ["mode", "description", "fixture", "check", "expect", "answers", "cell"];
 const CELLS = ["S·low", "S·medium", "S·high", "M·low", "M·medium", "M·high", "L·low", "L·medium", "L·high"];
 

@@ -7,7 +7,7 @@ export type Mode = "task" | "quick";
 
 export type RunStatus = "running" | "waiting" | "finished" | "cancelled";
 
-export type LimitReason = "attempts" | "blocked" | "review-loop" | "fuse" | "decision" | "test-conflict" | "tests-changed";
+export type LimitReason = "attempts" | "blocked" | "review-loop" | "fuse" | "decision" | "test-conflict" | "tests-changed" | "refused-command";
 
 /** Roles the driver calls Claude in. */
 export type Role = "clarify" | "spec" | "plan" | "scout" | "implement" | "review";
@@ -72,6 +72,8 @@ export interface GateRecord {
   reason?: LimitReason;
   /** A spec-approve reject: HEAD then, so the spec commit of the re-run is told from the rejected one (AC-87). */
   head?: string;
+  /** A plan-approve reject: the commands the plan's tasks asked for that were refused (allow1). */
+  refused?: string[];
 }
 
 export interface AnswerRecord {
@@ -166,6 +168,8 @@ export interface RunFile {
    * without the key (0.4.7) reads as null and stays without it.
    */
   cell?: string | null;
+  /** The command a gate:limit `refused-command` stop names (allow1); removed on retry or cancel. */
+  refused?: { what: string; cmd: string; why: string };
   /** The cleanups that killed leftover processes (stop1). Optional: an older run file has none. */
   cleanups?: CleanupRecord[];
   /** Why cleanup is off for this run (stop1); absent when it is on. */

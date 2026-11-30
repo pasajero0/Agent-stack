@@ -33,7 +33,7 @@ type Obj = Record<string, unknown>;
 
 const STATUSES: readonly RunStatus[] = ["running", "waiting", "finished", "cancelled"];
 const MODES: readonly Mode[] = ["task", "quick"];
-const LIMITS: readonly LimitReason[] = ["attempts", "blocked", "review-loop", "fuse", "decision", "test-conflict", "tests-changed"];
+const LIMITS: readonly LimitReason[] = ["attempts", "blocked", "review-loop", "fuse", "decision", "test-conflict", "tests-changed", "refused-command"];
 const SIZES = ["task", "story", "epic"] as const;
 const FIXED_NEXT = [
   "scout",
@@ -130,6 +130,7 @@ function gate(v: unknown, f: string): GateRecord {
   if (o.asked !== undefined) g.asked = strings(o.asked, `${f}.asked`);
   if (o.reason !== undefined) g.reason = oneOf(LIMITS, o.reason, `${f}.reason`);
   if (o.head !== undefined) g.head = gitId(o.head, `${f}.head`);
+  if (o.refused !== undefined) g.refused = strings(o.refused, `${f}.refused`);
   return g;
 }
 
@@ -221,6 +222,8 @@ export function toRunFile(v: unknown, id: string): RunFile {
     estimateSec: o.estimateSec === undefined || o.estimateSec === null ? null : count(o.estimateSec, "estimateSec"),
     // effort1 AC-31: a run file from before this field has none; only a quick run may name a cell.
     ...(o.cell === undefined ? {} : { cell: cellOf(o.cell, mode) }),
+    // allow1 AC-11: a run file from before this stage has none.
+    ...(o.refused === undefined ? {} : { refused: refusedOf(o.refused) }),
     // stop1 AC-13: a run file from before this stage has none of these.
     ...(o.cleanups === undefined ? {} : { cleanups: arr(o.cleanups, "cleanups", cleanup) }),
     ...(o.cleanupOff === undefined ? {} : { cleanupOff: o.cleanupOff !== "" ? str(o.cleanupOff, "cleanupOff") : bad("cleanupOff") }),
@@ -241,6 +244,11 @@ function cleanup(v: unknown, f: string): CleanupRecord {
   });
   if (killed.length > 20) bad(f);
   return { at: str(o.at, f), step: next(o.step, f), when: oneOf(CLEANUP_WHEN, o.when, f), count: n, failed, killed };
+}
+
+function refusedOf(v: unknown): { what: string; cmd: string; why: string } {
+  const o = obj(v, "refused");
+  return { what: str(o.what, "refused"), cmd: str(o.cmd, "refused"), why: str(o.why, "refused") };
 }
 
 function cellOf(v: unknown, mode: Mode): string | null {
