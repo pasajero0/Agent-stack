@@ -133,6 +133,7 @@ Detected for node, python, go and rust (other stacks get empty defaults to fill 
 | `specFlow` | how a human approves a spec: `"merge"` (default, for a team: the spec branch is merged into the base branch) or `"branch"` (one person: spec, plan and code in the current branch; the driver's gate:spec-approve is the approval, a later spec change is approved again). Optional, not in the seed |
 | `language` | the operator chat's language: `{ "chat": "ru", "terms": "en" }`; both default to `en`. Optional, not in the seed |
 | `sandbox` | `allowedDomains`: the domains Bash may reach inside the OS sandbox. `generate` seeds it from detection (the package manager's registry, plus `github.com` and `api.github.com` for GitHub); `update` reads it and writes it into `settings.json`. An empty list means Bash has no network. To add a domain, edit the list, then run `update` |
+| `run.allowedCommands` | the allow list: the commands the driver may run as checks (a task's verify, the test and lint commands). A command outside the list is refused and the run stops at gate:limit with the reason `refused-command`. To add one, put it in the list, for example `"run": { "allowedCommands": ["pnpm vitest run", "pnpm tsc --noEmit"] }`. Optional |
 | `layers` | architecture boundaries, empty until an ADR sets them: `[{"name": "domain stays pure", "files": ["src/domain/*"], "forbid": ["infra/"], "adr": "docs/adr/0003-layers.md"}]` |
 
 **Default doc layout for a monorepo** (workspaces — pnpm, npm/yarn, `go.work`, Cargo — or an `apps/` or

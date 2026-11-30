@@ -26,12 +26,21 @@ const firstEntry = (spec: string): string => {
   return j === -1 ? section.slice(i) : section.slice(i, j);
 };
 
-const v04 = (): string => read("docs/specs/v04/SPEC.md");
+/** The `## Changes` entry dated `date`: from its `- <date> — ` line to the next entry. Newer entries may come first. */
+const entryOn = (spec: string, date: string): string => {
+  const section = changes(spec);
+  const i = section.indexOf(`\n- ${date} — `);
+  expect(i, `no Changes entry dated ${date}`).toBeGreaterThanOrEqual(0);
+  const j = section.indexOf("\n- ", i + 3);
+  return j === -1 ? section.slice(i) : section.slice(i, j);
+};
+
+const v04 =(): string => read("docs/specs/v04/SPEC.md");
 const scout1 = (): string => read("docs/specs/scout1/SPEC.md");
 
 describe("grill1 specs: v04", () => {
   it("grill1 AC-24: v04 Changes entry has the date, names every edited place and why: grill1", () => {
-    const entry = firstEntry(v04());
+    const entry = entryOn(v04(), "2026-11-28");
     expect(entry).toMatch(/^\n- 2026-11-28 — /);
     for (const what of [
       "Role prompts",

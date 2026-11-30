@@ -31,6 +31,9 @@ Code is written by the driver only. A chat no longer edits code; it runs the wor
   example `pnpm vitest run`. When it is set, the implement role may run it with any arguments and its prompt says
   how to run one test file. The plan role and the plan skill now say: no task whose only work is to run every
   check; a verify names its stage when it calls `.claude/bin/trace` and does not call `.claude/bin/health`.
+- **Added: the allow list (allow1):** `run.allowedCommands` in `gates.json` lists the commands the driver may run
+  as checks. A command outside it is a refused command: the driver stops at gate:limit with the reason
+  `refused-command`. `run --stats --json` now has `version: 3` and nine limit reasons.
 - **Upgrading:** run `update` so the new `/grill` and `/drive` skill files arrive. `update` drops evidence-gate from `settings.json`, removes the removed files that you did not
   change, and prints the codeBy line. `evidenceGate` in `gates.json` is read by nothing and can be deleted.
 

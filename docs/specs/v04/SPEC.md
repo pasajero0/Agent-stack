@@ -402,7 +402,7 @@ terminal text stays English.
 | `card` | the gate card of the gate the run waits at, or null (written when the run reaches the gate) |
 | `steps` | `[{ "step": <next>, "start": <ISO>, "end": <ISO or null> }]`, one entry per step as it ran (AC-81) |
 | `estimateSec` | the work time estimated at gate:plan-approve (task) or at start (quick), or null (AC-81) |
-| `limitReason` | `attempts` \| `blocked` \| `review-loop` \| `fuse` \| `decision` \| `test-conflict` \| `tests-changed` \| null |
+| `limitReason` | `attempts` \| `blocked` \| `review-loop` \| `fuse` \| `decision` \| `test-conflict` \| `tests-changed` \| `refused-command` \| null |
 | `proposal` | clarify output (questions, `minor`, `bigger`, size, stage, split), or null |
 | `stage`, `size` | the confirmed values, or null |
 | `stagePrefill` | the `--stage` id that gate:answers proposes, or null |
@@ -621,6 +621,8 @@ Before committing, the driver normalises the header so that `@commitlint/config-
   It SHALL then stop at gate:plan-approve and show each task: id, criteria, and verify, and the card line of
   effort1 (AC-8): the tier, the complexity and the route it will run on. The `source` of the card holds the
   routes (effort1 AC-21).
+  - Gate:plan-approve shows each verify that the allow list (`run.allowedCommands`) refuses, with its refusal,
+    and offers only reject and cancel (allow1 AC-8).
 - **AC-13:** WHEN a task's description or one of its criterion texts contains a risk word, THE SYSTEM SHALL mark
   it "risky" at the gate. Its first attempt runs on the risky route; the route comes from effort1 (AC-2 to
   AC-5).
@@ -640,6 +642,8 @@ Before committing, the driver normalises the header so that `@commitlint/config-
   - IF it exits 0, THEN THE SYSTEM SHALL add a note to the task: its verify passed before the task started, so
     it may not test the task. Gate:accept shows the note (AC-21). The run goes on.
   - A red result is the expected state; nothing is noted.
+  - IF the allow list does not allow the verify, THEN THE SYSTEM SHALL not run it, and stops at gate:limit with
+    the reason `refused-command` (allow1 AC-10).
   - A timeout is AC-60. Quick mode's Q1, a fix task F*k* and a later attempt are not checked.
 - **AC-17:** WHEN the plan role runs, THE SYSTEM SHALL embed the `/plan` skill (AC-4), which requires that every
   task end green: tests first inside a task, and no test-only tasks. The prompt SHALL NOT repeat the rule: the
@@ -648,6 +652,8 @@ Before committing, the driver normalises the header so that `@commitlint/config-
 - **AC-19:** WHEN implement returns DONE, THE SYSTEM SHALL itself run `.claude/bin/verify <task>`, and the
   lint command on each lint file (`{file}` replaced), or once if the command has no `{file}`.
   - It SHALL decide by exit code only.
+  - It SHALL run a command only if the allow list allows it. Otherwise it stops at gate:limit with the reason
+    `refused-command` (allow1).
   - Each command gets `checkTimeoutMin`.
   - An empty command is skipped (AC-56).
   - The results SHALL be stored in the task's `checks`.
@@ -727,6 +733,8 @@ Before committing, the driver normalises the header so that `@commitlint/config-
 - **AC-31:** WHEN gate:limit is answered with retry, raise or cancel, THE SYSTEM SHALL act as follows:
   - retry and raise return to `returnTo`; a retry runs on the retry route;
   - cancel cancels the run.
+  - For the reason `refused-command`, gate:limit offers only retry and cancel. Retry reads gates.json and
+    tasks.json again, counts no attempt, and runs the check only if the allow list now allows it (allow1 AC-11).
 - **AC-32:** WHEN `humanDecisions` is not empty, THE SYSTEM SHALL show it at the next gate, then clear it.
   - The list collects `needsHumanDecision` and the `permission_denials` of every call whose result the
     driver keeps. A spec or plan call whose result is undone adds nothing, except at gate:limit (decision),
@@ -1038,6 +1046,8 @@ Before committing, the driver normalises the header so that `@commitlint/config-
 - **AC-77:** WHEN a plan task's verify holds command substitution (`$(` or a backtick), THE SYSTEM SHALL add a
   fact under that task at gate:plan-approve: `note: implement cannot run this verify itself (Claude Code does not
   allow command substitution by a rule); the driver's checks still run it`. The plan stays valid.
+  - Since allow1, a verify with command substitution is refused: the allow list does not allow it.
+    Gate:plan-approve shows the refusal and offers no approve, and the driver does not run it (allow1 AC-8).
 ### Seeing a run
 
 - **AC-78:** WHILE a Claude call runs, THE SYSTEM SHALL print one line for each tool the role starts, under the
@@ -1205,6 +1215,11 @@ Manual check, once, with the real `claude` on a scratch repo:
    show each card, pass the answers with `--answer`, and finish; no Edit or Write of code by the chat itself.
 
 ## Changes
+
+- 2026-11-30 — Contract (`limitReason` gains `refused-command`), AC-12, AC-19, AC-31, AC-63, AC-77: the allow list
+  (`run.allowedCommands`) decides which check commands the driver runs. Gate:plan-approve shows each refused
+  verify and offers no approve; at gate:limit `refused-command` only retry and cancel are offered. A verify with
+  command substitution is refused. Why: allow1.
 
 - 2026-11-28 — "Role prompts" (clarify, spec), "One source of rules", AC-4, "Role outputs" (clarify), "Gate
   input" (answers), "Gate card" (`prompts`), the `--answer` example, run file rows `answers` and `proposal`,
