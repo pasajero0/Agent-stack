@@ -47,7 +47,7 @@ describe("gate cards (AC-68, AC-69)", () => {
     expect(text(r)).toMatch(/Waiting at gate:accept for your answer \(a \| r <text> \| c\): agent-stack run --resume r-\S+ --answer <answer>/);
   });
 
-  it("v04 AC-77: a verify with command substitution is marked at the plan gate; the plan stays valid", async () => {
+  it("v04 AC-77: a verify with command substitution is refused at the plan gate (allow1 AC-8); the plan stays valid", async () => {
     const r = repo();
     const tasks = [
       { id: "T1", ac: ["AC-1"], tier: "S" as const, desc: "say hello", verify: 'test "$(cat hello.txt)" = hi' },
@@ -56,8 +56,10 @@ describe("gate cards (AC-68, AC-69)", () => {
     await toPlanApprove(r, [plan({ tasks })]);
     const facts = r.run().card?.facts ?? [];
     const i = facts.findIndex((f) => f.includes("verify: test \"$(cat hello.txt)\""));
-    expect(facts[i + 1]).toContain("note: implement cannot run this verify itself");
-    expect(facts.filter((f) => f.includes("cannot run this verify")).length).toBe(1);
+    expect(facts[i + 1]?.trim()).toBe('refused: command substitution: test "$(cat hello.txt)" = hi');
+    expect(facts.filter((f) => f.trim().startsWith("refused:")).length).toBe(1);
+    expect(facts).toContain("1 verify command(s) are refused by the allow list; the plan cannot be approved.");
+    expect(r.run().card?.prompts[0]?.answers.map((a) => a.key)).toEqual(["r", "c"]);
     expect(r.run().next).toBe("gate:plan-approve");
   });
 

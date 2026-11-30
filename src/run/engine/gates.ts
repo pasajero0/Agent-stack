@@ -35,7 +35,7 @@ export async function ask(ctx: Ctx, prompt: string): Promise<string | null> {
   }
 }
 
-export function recordGate(ctx: Ctx, gate: string, decision: string, comment: string | null = null, extra: Pick<GateRecord, "planSha256" | "asked" | "reason" | "head"> = {}): void {
+export function recordGate(ctx: Ctx, gate: string, decision: string, comment: string | null = null, extra: Pick<GateRecord, "planSha256" | "asked" | "reason" | "head" | "refused"> = {}): void {
   // AC-70: a gate records its decision before any file is written, so extra answers refuse it here.
   const left = ctx.answering ? (ctx.prompter.left?.() ?? []) : [];
   if (left.length > 0) {

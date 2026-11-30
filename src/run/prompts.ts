@@ -169,7 +169,16 @@ export function specPrompt(
 
 export function planPrompt(
   projectDir: string,
-  p: { stage: string; title: string; comment?: string | null; map?: readonly string[] }
+  p: {
+    stage: string;
+    title: string;
+    comment?: string | null;
+    map?: readonly string[];
+    /** The effective allow list (`.claude/bin/allowed --list`), allow1 AC-13. */
+    allowed?: readonly string[];
+    /** The rejected plan's refusals, `<id>: <reason>: <text>` (allow1 AC-9). */
+    refused?: readonly string[];
+  }
 ): string {
   const skill = loadSkill(projectDir, "plan", `${p.stage} ${p.title}`);
   const lines = [
@@ -181,9 +190,17 @@ export function planPrompt(
     "",
     "Do not make a task whose only work is to run every check: the driver runs every verify again before the accept gate. A verify that calls `.claude/bin/trace` must name its stage; a verify must not call `.claude/bin/health`.",
     "",
-    "Do not write tasks.json: return the tasks in your output (`tasks`); the program writes the file.",
   ];
+  if (p.allowed) {
+    lines.push(
+      "The allowed check commands (`.claude/bin/allowed --list`, the allow list): write every verify from these commands only; no $, no backslash. The plan gate refuses a plan with any other verify.",
+      ...(p.allowed.length > 0 ? p.allowed.map((e) => `- ${e}`) : ["(none)"]),
+      ""
+    );
+  }
+  lines.push("Do not write tasks.json: return the tasks in your output (`tasks`); the program writes the file.");
   if (p.comment) lines.push("", "The human rejected the previous plan. Their comment:", p.comment);
+  if (p.refused && p.refused.length > 0) lines.push(`Refused by the allow list: ${p.refused.join("; ")}`);
   lines.push(...mapSection(p.map), "", "The /plan skill follows.", "", skill);
   return lines.join("\n");
 }
