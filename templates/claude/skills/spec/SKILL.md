@@ -74,15 +74,15 @@ refuse a spec for size; the spec-approve card shows the line count, the criteria
 6. **How to verify** — the exact commands (tests filtered by AC id, load profile, manual check).
 7. **Review.** Run `.claude/bin/trace --terms <stage>` and fix what it names. Then review by one fixed loop.
    Say the pass in words each time: "full pass 1 of 3". Red means a critical finding; warnings and suggestions
-   are the notes. The run's folder is the driver's run folder; with no driver, use `.claude/tmp/<stage>-review/`.
+   are the notes. The two review files live in the stage folder `.claude/tmp/<stage>/`, with or without the driver.
    1. **Excerpts once.** Before you write, put the code and doc excerpts the spec stands on into
-      `spec-excerpts.md` in the run's folder, each with its path and line numbers. After that, you and the
+      `spec-excerpts.md` in the stage folder `.claude/tmp/<stage>/`, each with its path and line numbers. After that, you and the
       `spec-reviewer` read that file, not the code. Once, in the first full pass, the reviewer may name files
       it misses; you add them to the file.
    2. **Full pass.** The `spec-reviewer` reads the whole spec and `spec-excerpts.md`. It gives a verdict per
       section (ok or fix) and returns every finding: section, line, severity (critical, warning, suggestion)
       and what is wrong. The reviewer cannot write files. After each reviewer call, you write what it returns
-      into `spec-findings.md` in the run's folder, in this form: `Full passes: N`, then one line per finding:
+      into `spec-findings.md` in the stage folder, in this form: `Full passes: N`, then one line per finding:
       `- <critical|warning|suggestion> | <open|closed> | <section> | <line> | <what is wrong>`. Each reviewer
       call starts with no memory, so the file is the memory; after a point check, update the open or closed
       mark of each finding.

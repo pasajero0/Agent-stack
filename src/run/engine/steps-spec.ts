@@ -9,13 +9,13 @@ import { RunError } from "../errors.js";
 import { baseRef, branchExists, checkout, commitPaths, createBranch, currentBranch, dirtyPaths, existsOnRef, git, headSha, normaliseHeader, restorePaths, slugify } from "../git.js";
 import { specPrompt } from "../prompts.js";
 import { parseClarify, parseSpecOut, type ClarifyOutput } from "../schemas.js";
-import { runDir, writeRun } from "../store.js";
+import { writeRun } from "../store.js";
 import type { GateRecord, RunConfig, RunFile } from "../types.js";
 import { judgeCall } from "./call.js";
 import { CommandRefused, driverCheck, resumeHint, type Ctx, type StepHandler } from "./context.js";
 import { ask, comment, humanFeedback, NO_INPUT, recordGate } from "./gates.js";
 import { A, decisionFacts, Facts, GateChanged, invalid, showCard } from "./card.js";
-import { criteriaOf, readSpec, specAcIds, specPath } from "./plan-file.js";
+import { criteriaOf, readSpec, specAcIds, specPath, stageTmp } from "./plan-file.js";
 import type { StepEvent } from "./transitions.js";
 import { approveChanged, changeFacts, isReasonAnswer, isRestoreAnswer, restoreChanged, section, specBlob, specChanged, treeBlob } from "./spec-change.js";
 import { boundsFeedback, checkRole, guardRole, requireBranch, requireClean, undoGit, undoOutside, under, withFeedback, type RoleMark } from "./role-bounds.js";
@@ -126,7 +126,7 @@ const specStep: StepHandler = async (ctx) => {
   requireBranch(ctx, name);
   const mark: RoleMark = { head: headSha(dir), branch: name };
   const file = specPath(cfg, stage);
-  const base = specPrompt(dir, { stage, title, description: run.description, answers: run.answers, map: readMapLines(scoutMapPath(ctx)), budget: specBudget(run.size), runFolder: runDir(dir, run.id) });
+  const base = specPrompt(dir, { stage, title, description: run.description, answers: run.answers, map: readMapLines(scoutMapPath(ctx)), budget: specBudget(run.size), stageFolder: stageTmp(stage) });
   const human = humanFeedback(run);
   let feedback: string | null = null;
   let last: string[] = [];
@@ -134,7 +134,7 @@ const specStep: StepHandler = async (ctx) => {
     // AC-32: the denials of a call that is undone are dropped.
     const kept = run.humanDecisions.length;
     // F1: the findings and excerpts of an earlier spec attempt must not reach the spec-approve card.
-    clearReviewFiles(dir, run.id);
+    clearReviewFiles(dir, stage);
     const r = await guardRole(ctx, mark, () => judgeCall(ctx, "spec", (fb) => withFeedback(base, [human, feedback, fb]), parseSpecOut));
     if (r.kind === "fuse") {
       undoGit(ctx, mark);
@@ -253,9 +253,9 @@ function specApproveCard(ctx: Ctx, stage: string, file: string, blob: string, ag
   const over = lines > b.lines || ids.length > b.criteria;
   f.add(`size: ${lines} lines, ${ids.length} criteria; budget for a ${b.size}: ${b.lines} lines, ${b.criteria} criteria`);
   if (over) f.whole(`OVER BUDGET — the spec role says: ${overBudgetReason(md) || "(no reason given)"}`);
-  const found = readFindings(ctx.projectDir, run.id);
+  const found = readFindings(ctx.projectDir, stage);
   if (found !== null) {
-    const x = findingsFacts(found);
+    const x = findingsFacts(found, stageTmp(stage));
     f.add(...x.facts);
     f.whole(...x.whole);
   }

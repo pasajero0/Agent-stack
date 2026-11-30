@@ -12,14 +12,22 @@ const between = (text: string, start: string, end: string): string => {
   return j === -1 ? text.slice(i) : text.slice(i, j);
 };
 
-const firstEntry = (spec: string): string => {
+/** The defer1 Changes entry, found by its text (`Why: defer1`), not by its place: newer entries go on top. */
+const defer1Entry = (spec: string): string => {
   const i = spec.lastIndexOf("\n## Changes");
   expect(i, "no Changes section").toBeGreaterThanOrEqual(0);
   const section = spec.slice(i);
-  const a = section.indexOf("\n- ");
-  expect(a, "no Changes entry").toBeGreaterThanOrEqual(0);
-  const b = section.indexOf("\n- ", a + 3);
-  return b === -1 ? section.slice(a) : section.slice(a, b);
+  const entries: string[] = [];
+  let a = section.indexOf("\n- ");
+  while (a !== -1) {
+    const b = section.indexOf("\n- ", a + 3);
+    entries.push(b === -1 ? section.slice(a) : section.slice(a, b));
+    a = b;
+  }
+  expect(entries.length, "no Changes entry").toBeGreaterThan(0);
+  const entry = entries.find((e) => e.includes("Why: defer1"));
+  expect(entry, "no Changes entry with Why: defer1").toBeDefined();
+  return entry ?? "";
 };
 
 const criterion = (spec: string, ac: string): string => {
@@ -29,7 +37,7 @@ const criterion = (spec: string, ac: string): string => {
 };
 
 const expectEntry = (spec: string, places: string[]): void => {
-  const entry = firstEntry(spec);
+  const entry = defer1Entry(spec);
   expect(entry).toMatch(/^\n- 2026-11-30 — /);
   for (const what of places) expect(flat(entry), what).toContain(what);
   expect(entry).toContain("defer1");

@@ -1,11 +1,11 @@
 /**
- * The spec review findings file `<run folder>/spec-findings.md` and what the gate:spec-approve card shows of it.
+ * The spec review findings file `<stage folder>/spec-findings.md` and what the gate:spec-approve card shows of it.
  * Spec: docs/specs/v04/SPEC.md, "Gate card" (spec-approve). The loop itself is in templates/claude/skills/spec/SKILL.md.
  * Form: `Full passes: N` and one line per finding: `- <critical|warning|suggestion> | <open|closed> | <section> | <line> | <what is wrong>`.
  */
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { runDir } from "../store.js";
+import { stageTmp } from "./plan-file.js";
 
 /** The most full passes the spec step makes. */
 export const MAX_FULL_PASSES = 3;
@@ -39,22 +39,22 @@ export function parseFindings(md: string): SpecFindings {
   return { passes, findings };
 }
 
-/** The findings file of a run, or null when the spec role wrote none. */
-export function readFindings(projectDir: string, runId: string): SpecFindings | null {
-  const file = join(runDir(projectDir, runId), "spec-findings.md");
+/** The findings file of a stage, or null when the spec role wrote none. */
+export function readFindings(projectDir: string, stage: string): SpecFindings | null {
+  const file = join(projectDir, stageTmp(stage), "spec-findings.md");
   return existsSync(file) ? parseFindings(readFileSync(file, "utf8")) : null;
 }
 
-/** The review files of the spec role in the run folder; an earlier spec attempt must not reach the card. */
+/** The review files of the spec role in the stage folder; an earlier spec attempt must not reach the card. */
 export const REVIEW_FILES = ["spec-findings.md", "spec-excerpts.md"] as const;
 
 /** Removes the review files of an earlier spec attempt; the driver calls it before each spec role call. */
-export function clearReviewFiles(projectDir: string, runId: string): void {
-  for (const f of REVIEW_FILES) rmSync(join(runDir(projectDir, runId), f), { force: true });
+export function clearReviewFiles(projectDir: string, stage: string): void {
+  for (const f of REVIEW_FILES) rmSync(join(projectDir, stageTmp(stage), f), { force: true });
 }
 
 /** The card lines: the count of full passes, the open red findings, the warnings, the count of suggestions. */
-export function findingsFacts(f: SpecFindings): { facts: string[]; whole: string[] } {
+export function findingsFacts(f: SpecFindings, folder = ".claude/tmp/<stage>"): { facts: string[]; whole: string[] } {
   const facts = [`review: full pass ${f.passes} of ${MAX_FULL_PASSES}`];
   const whole: string[] = [];
   const red = f.findings.filter((x) => x.severity === "critical" && x.open);
@@ -70,6 +70,6 @@ export function findingsFacts(f: SpecFindings): { facts: string[]; whole: string
     whole.push(`warnings (fix after the release of this stage):\n${warnings.map((x) => `  - ${x.section}, line ${x.line}: ${x.text}`).join("\n")}`);
   }
   const suggestions = f.findings.filter((x) => x.severity === "suggestion").length;
-  if (suggestions > 0) facts.push(`suggestions: ${suggestions} (all are in spec-findings.md in the run's folder)`);
+  if (suggestions > 0) facts.push(`suggestions: ${suggestions} (all are in spec-findings.md in the stage folder ${folder}/)`);
   return { facts, whole };
 }

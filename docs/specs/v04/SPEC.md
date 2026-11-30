@@ -306,17 +306,17 @@ and the driver exits with code 3.
   count with the budget of the confirmed size (task: 150 lines, 8 criteria; story: 300 lines, 15 criteria). When
   the spec is over either number, the card adds `OVER BUDGET` and the spec's `Over budget: <why>` line. The
   budget is soft: the driver refuses no run for size (spec size1). The card also reads `spec-findings.md` in the
-  run's folder (Q1): `review: full pass N of 3`, the count of suggestions, the warnings in one block, and, when a
+  stage folder `.claude/tmp/<stage>/` (Q1): `review: full pass N of 3`, the count of suggestions, the warnings in one block, and, when a
   critical finding is open, `NOT CLEAN` with each open critical finding (section and line) under a heading that
   says the author and the reviewer did not close them. With no open critical finding there is no such mark.
 - **Spec review loop (Q1):** the spec step reviews by one fixed loop: excerpts once (`spec-excerpts.md` in the
-  run's folder), full pass, point fixes with Edit, full pass again; at most 3 full passes. The reviewer's
+  stage folder), full pass, point fixes with Edit, full pass again; at most 3 full passes. The reviewer's
   severities are critical (red), warning and suggestion, set per rubric item in
   `templates/claude/agents/spec-reviewer.md`. Only a critical finding is red; notes never open a pass. The
   findings are lines `- <severity> | <open|closed> | <section> | <line> | <text>` under `Full passes: N`.
   The spec-reviewer has no Write tool: the spec role writes what the reviewer returns into `spec-findings.md`
   after each reviewer call. With no such file, the card shows no review line and no mark. Before each spec role
-  call, the driver removes `spec-findings.md` and `spec-excerpts.md` from the run's folder (F1), so the card never
+  call, the driver removes `spec-findings.md` and `spec-excerpts.md` from the stage folder (F1), so the card never
   shows a pass count or findings of an earlier spec attempt (after a reject or a retry).
 - **Spec role budget (size1):** the spec prompt and `/spec` tell the role the confirmed size and its budget,
   and what to cut first: repeats of an earlier spec or the glossary (link instead), a local term used once,
@@ -1296,6 +1296,11 @@ Manual check, once, with the real `claude` on a scratch repo:
 
 ## Changes
 
+- 2026-12-01 — Gate card (spec-approve), Spec review loop: Q1 (stage folder). Why: guard-file blocks every role
+  write in the run folder, so in run defer1 the spec role kept `spec-findings.md` and `spec-excerpts.md` in its
+  scratchpad and the card showed no review. The two files now live in the stage folder `.claude/tmp/<stage>/`
+  (guard-file guards only `tasks.json` there). The driver removes them from the stage folder before each spec
+  role call. guard-file is unchanged: the run folder stays closed to roles.
 - 2026-11-30 — state table (gate:limit, gate:spec-approve), AC-31, AC-88: at gate:limit (attempts, blocked, review
   loop) a plan task can be deferred with `d <reason>` or get a new verify with `e <command>`. AC-88 no longer asks
   for a commit first: gate:spec-approve shows the diff, `a <reason>` writes the `## Changes` entry and commits the
