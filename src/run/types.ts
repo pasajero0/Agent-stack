@@ -41,12 +41,39 @@ export interface CheckResult {
   firstExit?: number;
 }
 
+/** The gate:limit decisions defer1 adds; `GateRecord.decision` stays a string for the older ones. */
+export type DeferDecision = "defer" | "replace-verify" | "restore";
+
+/** A task the human deferred at gate:limit (defer1). */
+export interface Deferred {
+  /** 1–200 chars. */
+  reason: string;
+  limitReason: "attempts" | "blocked" | "review-loop";
+  /** ISO time. */
+  at: string;
+  /** The saved work as a patch, or null. */
+  patch: string | null;
+}
+
+/** One change of a task's verify command (defer1). */
+export interface VerifyChange {
+  from: string;
+  to: string;
+  at: string;
+}
+
 export interface RunTask {
   id: string;
+  /** Set when the human deferred the task (defer1). A 0.6.x run file has none. */
+  deferred?: Deferred;
+  /** The verify changes the human made (defer1). A 0.6.x run file has none. */
+  verifyChanges?: VerifyChange[];
   taskBase: string | null;
   attempts: number;
   blockingCount: number | null;
   lastFeedback: string | null;
+  /** The human's answers at gate:limit for this task, oldest first; checks and review never overwrite them (Q1). A 0.6.0 run file has none. */
+  humanAnswers?: string[];
   checks: CheckResult[];
   notes: string[];
   /** Changes to frozen tests or check configs the human allowed at gate:limit (AC-66). */
@@ -126,6 +153,14 @@ export interface StepTime {
   end: string | null;
 }
 
+/** One call stopped for a silence (Q1): the role, the task if any, the ISO time and the seconds of silence. */
+export interface QuietStop {
+  role: Role;
+  task?: string;
+  at: string;
+  seconds: number;
+}
+
 export interface RunFile {
   id: string;
   description: string;
@@ -170,10 +205,14 @@ export interface RunFile {
   cell?: string | null;
   /** The command a gate:limit `refused-command` stop names (allow1); removed on retry or cancel. */
   refused?: { what: string; cmd: string; why: string };
+  /** Q1: set by `v` at gate:limit (the stop's reason); the next checks run that is red stops there again, no attempt counted. */
+  handFix?: LimitReason;
   /** The cleanups that killed leftover processes (stop1). Optional: an older run file has none. */
   cleanups?: CleanupRecord[];
   /** Why cleanup is off for this run (stop1); absent when it is on. */
   cleanupOff?: string;
+  /** Q1: every call the driver stopped for a silence and started again. Optional: an older run file has none. */
+  quietStops?: QuietStop[];
   /** Set when the user stopped the run (stop1). */
   interruptedBy?: "stop";
 }
@@ -184,6 +223,8 @@ export interface RunConfig {
   fuse: Fuse;
   stepTimeoutMin: number;
   checkTimeoutMin: number;
+  /** Q1: minutes a call may print nothing, with no Bash tool open, before the driver stops it and starts it again. */
+  quietTimeoutMin: number;
   quickReviewLines: number;
   /** `testFile`: a prefix that runs the test files given after it (e.g. `pnpm vitest run`); the implement role may use it. */
   commands: { test: string; lint: string; testFile?: string };

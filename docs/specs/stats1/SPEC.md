@@ -40,7 +40,8 @@ Leonid decided these in the grill (2026-11-24):
   driver already has (`readLock` and `pidAlive`, `src/run/store.ts`), read-only.
 - **A bad call file keeps the run.** A malformed or missing call file counts as `unreadable` or `missing` and is
   named in a warning. Only a malformed `run.json` skips the whole run.
-- **Fixed `--json` shape** with `"version": 3` (six roles; scout1; nine limit reasons; allow1) and a `skipped` list. `usage --save` does not read it in this
+- **Fixed `--json` shape** with `"version": 4` (six roles; scout1; nine limit reasons; allow1; deferred tasks;
+  defer1) and a `skipped` list. `usage --save` does not read it in this
   stage.
 
 ## Terms
@@ -112,6 +113,7 @@ total: 2 runs · finished 1 · cancelled 0 · waiting 0 · interrupted 1 · runn
   first pass 2/3 (67%) · iterations per task 1.33
   rejected: spec 0 · plan 1 · accept 0
   limit stops: attempts 0 · blocked 0 · review-loop 0 · fuse 0 · decision 0 · test-conflict 0 · tests-changed 0 · unknown 0
+  deferred tasks: 0 (attempts 0 · blocked 0 · review-loop 0)
   calls: clarify 1 (ok 1) · spec 1 (ok 1) · plan 2 (ok 2) · implement 4 (ok 2 · max-turns 1 · unreadable 1) · review 3 (ok 3) · missing 0
   permission denials: 2
   time: 14:05 work + 3:10 waiting (1 run without times)
@@ -139,6 +141,8 @@ Lines of the totals block:
   ` · iterations per task <x.xx>`, or ` · iterations per task —` with t = 0.
 - `rejected:` — spec, plan and accept, always all three.
 - `limit stops:` — the nine reasons, always all nine.
+- `deferred tasks:` — `<n> (attempts <a> · blocked <b> · review-loop <r>)`: the deferred tasks (defer1), by the
+  limit reason they were deferred at, always all three. A run file with no `deferred` field counts 0.
 - `calls:` — each of the six roles in the order scout, clarify, spec, plan, implement, review: `<role> <n>`, then
   ` (<outcome> <count> · …)` with only the outcomes above 0, in the order of AC-5; a role with no calls is
   `<role> 0`. Then ` · missing <m>`.
@@ -161,7 +165,7 @@ When no run is counted, the header and the totals are not printed (AC-11).
 
 ```json
 {
-  "version": 3,
+  "version": 4,
   "runs": [
     {
       "id": "r-20261120-101500",
@@ -176,6 +180,7 @@ When no run is counted, the header and the totals are not printed (AC-11).
       "rejected": { "spec": 0, "plan": 1, "accept": 0 },
       "limitStops": { "attempts": 0, "blocked": 0, "review-loop": 0, "fuse": 0, "decision": 0,
                       "test-conflict": 0, "tests-changed": 0, "refused-command": 0, "unknown": 0 },
+      "deferred": { "total": 0, "byReason": { "attempts": 0, "blocked": 0, "review-loop": 0 } },
       "calls": {
         "total": 11,
         "missing": 0,
@@ -199,6 +204,7 @@ When no run is counted, the header and the totals are not printed (AC-11).
     "tasks": 3, "firstPass": 2, "firstPassShare": 0.67, "iterationsPerTask": 1.33,
     "rejected": { "spec": 0, "plan": 1, "accept": 0 },
     "limitStops": { "…": "the same nine keys as a run" },
+    "deferred": { "…": "the same shape as a run" },
     "calls": { "total": 11, "missing": 0, "byRole": { "…": "the same six roles and nine keys as a run" } },
     "workSec": 845, "waitSec": 190, "runsWithoutTimes": 0,
     "costUsd": 1.23, "costUnknownCalls": 1
@@ -209,7 +215,7 @@ When no run is counted, the header and the totals are not printed (AC-11).
 ```
 
 - Every key above is always present. `byRole` always has the six roles; each role always has the nine keys;
-  `limitStops` always has the nine keys.
+  `limitStops` always has the nine keys; `deferred.byReason` always has the three keys.
 - In a run: `stage` is a string or null. `firstPassShare` and `iterationsPerTask` are null with no started task.
   `workSec` and `waitSec` are whole seconds, or null when the run has no `steps`.
 - In `totals`, only these may be null: `firstPassShare` and `iterationsPerTask` (null when `tasks` is 0), and
@@ -291,7 +297,7 @@ When no run is counted, the header and the totals are not printed (AC-11).
   The totals SHALL sum the times over the counted runs that have `steps`, and SHALL count the runs without
   `steps` as `runsWithoutTimes`.
 - **AC-7:** WHEN `run --stats --json` runs, THE SYSTEM SHALL print one JSON object in the Contract's shape with
-  `"version": 3`, holding the same numbers as the text output, and nothing else on stdout. It SHALL exit 0.
+  `"version": 4`, holding the same numbers as the text output, and nothing else on stdout. It SHALL exit 0.
 
 ### Unhappy path
 
@@ -425,6 +431,10 @@ git status --porcelain            # the same before and after: run stats changed
 ```
 
 ## Changes
+
+- 2026-11-30 — Decisions, Contract (text `deferred tasks:` line, JSON `deferred`), AC-7: a totals line
+  `deferred tasks:` counts the deferred tasks by limit reason; each run and the totals gain `deferred`; JSON
+  `version: 4`. Why: defer1 adds deferred tasks; the shape changed, so `version` rises.
 
 - 2026-11-30 — Decisions, Contract (`limitStops`), `limit stops:` line, AC-7: nine reasons, with `refused-command`;
   JSON `version: 3`. Why: allow1 adds the limit reason `refused-command`; the shape changed, so `version` rises.

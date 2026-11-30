@@ -106,8 +106,12 @@ if (stdout === undefined) {
   };
 }
 // stream-json (AC-78): an assistant event per scripted tool, then the result as the last line.
-for (const t of response.tools ?? []) {
-  process.stdout.write(JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name: t.name, input: t.input ?? {} }] } }) + "\n");
-}
+(response.tools ?? []).forEach((t, i) => {
+  process.stdout.write(JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", id: `toolu_${i}`, name: t.name, input: t.input ?? {} }] } }) + "\n");
+  // Q1: a tool with `closed` is done at once (its tool_result follows); without it, the tool stays open.
+  if (t.closed) process.stdout.write(JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: `toolu_${i}`, content: "ok" }] } }) + "\n");
+});
+// Q1: silent after the tool lines, as a call that went quiet; the result (the last line) follows.
+if (response.quietAfterToolsMs) await sleep(response.quietAfterToolsMs);
 process.stdout.write(typeof stdout === "string" ? stdout : JSON.stringify(stdout));
 process.exit(response.exit ?? 0);

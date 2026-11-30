@@ -11,6 +11,7 @@ const DEFAULTS = {
   maxTurns: 60,
   stepTimeoutMin: 30,
   checkTimeoutMin: 15,
+  quietTimeoutMin: 5,
   quickReviewLines: 120,
   baseBranch: "main",
   specsDir: "docs/specs",
@@ -121,6 +122,7 @@ export function loadRunConfig(projectDir: string): RunConfig {
     fuse: fuse(run),
     stepTimeoutMin: positive(run, "stepTimeoutMin", DEFAULTS.stepTimeoutMin),
     checkTimeoutMin: positive(run, "checkTimeoutMin", DEFAULTS.checkTimeoutMin),
+    quietTimeoutMin: positive(run, "quietTimeoutMin", DEFAULTS.quietTimeoutMin),
     quickReviewLines: positiveInt(run, "quickReviewLines", DEFAULTS.quickReviewLines),
     commands: {
       test: str(cmds, "test", "", "commands.test"),

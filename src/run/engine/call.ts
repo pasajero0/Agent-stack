@@ -74,7 +74,32 @@ function spec(ctx: Ctx, target: CallTarget, model: Model, effort?: string): Call
  * One call of `target.role`, or null when the fuse is reached before it (AC-35): the call count and the run file
  * before the call (so the count survives a kill), the head and end lines, and the cost after it (AC-62).
  */
-async function callOnce(ctx: Ctx, target: CallTarget, model: Model, prompt: string, effort: string | undefined): Promise<CallOutcome | null> {
+async function callOnce(ctx: Ctx, target: CallTarget, model: Model, prompt: string, effort: string | undefined): Promise<SettledOutcome | null> {
+  const first = await callAttempt(ctx, target, model, prompt, effort);
+  if (first === null || first.kind !== "quiet") return first;
+  // Q1: a silent call is stopped and started again once, with the same prompt; no attempt is counted, and the
+  // fuse counts the new call as usual (callAttempt checks it).
+  noteQuietStop(ctx, target.role, first.seconds, "starting it again");
+  const second = await callAttempt(ctx, target, model, prompt, effort);
+  if (second === null || second.kind !== "quiet") return second;
+  noteQuietStop(ctx, target.role, second.seconds, "ending it as a timeout");
+  return { kind: "timeout", message: second.message, costUsd: second.costUsd, turns: second.turns };
+}
+
+/** What a call settles to: a `quiet` outcome never leaves `callOnce`. */
+type SettledOutcome = Exclude<CallOutcome, { kind: "quiet" }>;
+
+/** Q1: one line that names the role and the silence, printed and logged; the stop goes into the run file. */
+function noteQuietStop(ctx: Ctx, role: Role, seconds: number, then: string): void {
+  const line = `   quiet: the ${role} call printed nothing for ${seconds}s; ${then}`;
+  ctx.out(line);
+  ctx.progress.line(line);
+  const task = /^(?:implement|checks|review|commit):(.+)$/.exec(ctx.run.next)?.[1];
+  (ctx.run.quietStops ??= []).push({ role, ...(task !== undefined ? { task } : {}), at: new Date().toISOString(), seconds });
+  writeRun(ctx.projectDir, ctx.run);
+}
+
+async function callAttempt(ctx: Ctx, target: CallTarget, model: Model, prompt: string, effort: string | undefined): Promise<CallOutcome | null> {
   const { run } = ctx;
   const role = target.role;
   if (fuseReached(run)) return null;
@@ -100,6 +125,7 @@ async function callOnce(ctx: Ctx, target: CallTarget, model: Model, prompt: stri
       callsDir: join(runDir(ctx.projectDir, run.id), "calls"),
       callNo: run.calls,
       timeoutMs: callLimits(ctx.cfg, role).timeoutMs,
+      quietMs: ctx.cfg.quietTimeoutMin * 60_000,
       env: ctx.env,
       validate: (v) => validateOutput(role, v),
       signal: ctx.signal,

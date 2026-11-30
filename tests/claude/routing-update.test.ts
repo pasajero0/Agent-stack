@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { generateCommand } from "../../src/commands/generate.js";
 import { updateCommand } from "../../src/commands/update.js";
+import { GATES_SCHEMA_REF } from "../../src/claude/gates.js";
 import { pinPlatform } from "./pin-platform.js";
 
 pinPlatform(); // the warnings these tests compare must not depend on the machine (Linux without socat)
@@ -12,6 +13,16 @@ const SHIPPED = join(__dirname, "..", "..", "templates", "claude");
 const DEFAULT_ROUTING = JSON.parse(readFileSync(join(SHIPPED, "_routing.json"), "utf-8"));
 const MSG = "templates/claude/_routing.json is not a valid routing; reinstall agent-stack.";
 const UNTOUCHED = "  .claude/rules/, .claude/tmp/ and your seed files (CLAUDE.md, gates.json…) were left untouched";
+
+// The run settings and $schema update would add (Q1, F1); a file that has them all stays byte for byte.
+const RUN_SETTINGS = {
+  maxTurns: 60,
+  fuse: { calls: 40 },
+  stepTimeoutMin: 30,
+  checkTimeoutMin: 15,
+  quietTimeoutMin: 5,
+  quickReviewLines: 120,
+};
 
 const dirs: string[] = [];
 let project: string;
@@ -103,7 +114,7 @@ describe("update keeps gates.json", () => {
 
   it("effort1 AC-16: a file with a routing key that is not an object stays byte for byte", async () => {
     for (const value of [null, "x", []]) {
-      const text = JSON.stringify({ a: 1, routing: value }, null, 4);
+      const text = JSON.stringify({ $schema: GATES_SCHEMA_REF, a: 1, run: RUN_SETTINGS, routing: value }, null, 4);
       writeFileSync(gatesPath(), text);
       capture();
       await updateCommand();

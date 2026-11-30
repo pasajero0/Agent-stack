@@ -3,7 +3,7 @@ import { clock } from "../engine/timing.js";
 import type { Role } from "../types.js";
 import { CALL_KINDS, CALL_ROLES, type RoleCalls } from "./calls.js";
 import { SHOWN_STATUSES, type RunStats, type Stats } from "./collect.js";
-import { STOP_REASONS } from "./count.js";
+import { DEFER_REASONS, STOP_REASONS } from "./count.js";
 
 const DASH = "—";
 
@@ -74,6 +74,7 @@ function totalsLines(s: Stats): string[] {
     `  first pass ${c.firstPass}/${c.started}${pct} · iterations per task ${two(c.iterationsPerTask)}`,
     `  rejected: spec ${c.rejected.specApprove} · plan ${c.rejected.planApprove} · accept ${c.rejected.accept}`,
     `  limit stops: ${STOP_REASONS.map((r) => `${r} ${c.stopsByReason[r]}`).join(" · ")}`,
+    `  deferred tasks: ${c.deferred.total} (${DEFER_REASONS.map((r) => `${r} ${c.deferred.byReason[r]}`).join(" · ")})`,
     `  calls: ${[...CALL_ROLES.map((r) => roleText(r, t.calls.roles[r])), `missing ${t.calls.missing}`].join(" · ")}`,
     `  permission denials: ${denials(t.calls.roles)}`,
     `  time: ${time}${bracket}`,
@@ -99,13 +100,18 @@ function byRole(roles: Record<Role, RoleCalls>): Record<string, Record<string, n
 
 const limits = (m: Record<string, number>): Record<string, number> => Object.fromEntries(STOP_REASONS.map((r) => [r, m[r] ?? 0]));
 
-/** The JSON object, version 3 (AC-7, AC-11). JSON escapes control characters itself (AC-22). */
+const deferredJson = (d: { total: number; byReason: Record<string, number> }): { total: number; byReason: Record<string, number> } => ({
+  total: d.total,
+  byReason: { ...d.byReason },
+});
+
+/** The JSON object, version 4 (AC-7, AC-11; defer1 AC-6). JSON escapes control characters itself (AC-22). */
 export function statsJson(s: Stats): Record<string, unknown> {
   const t = s.totals;
   const c = t.count;
   const noTimes = t.time.runsWithoutTimes === s.runs.length;
   return {
-    version: 3,
+    version: 4,
     runs: s.runs.map((r) => ({
       id: r.run.id,
       date: dateOf(r.run.id),
@@ -118,7 +124,9 @@ export function statsJson(s: Stats): Record<string, unknown> {
       iterationsPerTask: r.count.iterationsPerTask,
       rejected: { spec: r.count.rejected.specApprove, plan: r.count.rejected.planApprove, accept: r.count.rejected.accept },
       limitStops: limits(r.count.stopsByReason),
+      deferred: deferredJson(r.count.deferred),
       calls: { total: callTotal(r.calls), missing: r.calls.missing, byRole: byRole(r.calls.roles) },
+      quietStops: r.run.quietStops?.length ?? 0,
       workSec: r.time.workSec,
       waitSec: r.time.waitSec,
       costUsd: r.time.costUsd,
@@ -133,7 +141,9 @@ export function statsJson(s: Stats): Record<string, unknown> {
       iterationsPerTask: c.iterationsPerTask,
       rejected: { spec: c.rejected.specApprove, plan: c.rejected.planApprove, accept: c.rejected.accept },
       limitStops: limits(c.stopsByReason),
+      deferred: deferredJson(c.deferred),
       calls: { total: callTotal(t.calls), missing: t.calls.missing, byRole: byRole(t.calls.roles) },
+      quietStops: s.runs.reduce((n, r) => n + (r.run.quietStops?.length ?? 0), 0),
       workSec: noTimes ? null : t.time.workSec,
       waitSec: noTimes ? null : t.time.waitSec,
       runsWithoutTimes: t.time.runsWithoutTimes,

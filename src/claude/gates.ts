@@ -16,6 +16,8 @@ export type CodeBy = "driver" | "anyone";
  * harness works the same for any language. Edited by a human (guard-file blocks the agent).
  */
 export interface GatesConfig {
+  /** The path of the JSON Schema deployed next to the file (Q1). Editors read it; the driver and hooks ignore it. */
+  $schema: string;
   mode: GateMode;
   baseBranch: string;
   specsDir: string;
@@ -122,10 +124,29 @@ export function monorepoDocsLayout(docsDir: string): string[] {
 /** Default `stagePattern`: the stage id is the leading letters+digits of the branch's last segment. */
 export const DEFAULT_STAGE_PATTERN = "^([A-Za-z]+[0-9]+)([-_.]|$)";
 
+/**
+ * The run settings the driver reads, with their defaults (Q1). `generate` writes them into a new gates.json, and
+ * `update` adds the ones an existing gates.json lacks. A fresh object each time: the caller may keep it.
+ */
+export function runSettingDefaults(): Record<string, unknown> {
+  return {
+    maxTurns: 60,
+    fuse: { calls: 40 },
+    stepTimeoutMin: 30,
+    checkTimeoutMin: 15,
+    quietTimeoutMin: 5,
+    quickReviewLines: 120,
+  };
+}
+
+/** Where gates.json points to its schema: the file `generate` and `update` deploy next to it (Q1). */
+export const GATES_SCHEMA_REF = "./gates.schema.json";
+
 /** `routing` is the default routing the caller read (and checked) from `_routing.json`. */
 export function buildGatesConfig(p: HarnessParams, routing: Record<string, unknown>): GatesConfig {
   const generated = p.generatedGlobs ? p.generatedGlobs.split("|") : [];
   return {
+    $schema: GATES_SCHEMA_REF,
     mode: "interactive",
     baseBranch: p.mainBranch,
     specsDir: `${p.docsDir}specs`,
@@ -150,6 +171,7 @@ export function buildGatesConfig(p: HarnessParams, routing: Record<string, unkno
     health: p.complexityCommand
       ? [{ name: "complexity", command: p.complexityCommand, max: 0 }]
       : [],
+    run: runSettingDefaults(),
     sandbox: { allowedDomains: detectedDomains(p.packageManager, p.forgeCli) },
     routing,
   };

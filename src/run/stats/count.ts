@@ -27,7 +27,18 @@ export interface RunCount {
   rejected: { specApprove: number; planApprove: number; accept: number };
   limitStops: number;
   stopsByReason: Record<StopReason, number>;
+  deferred: DeferredCount;
 }
+
+export const DEFER_REASONS = ["attempts", "blocked", "review-loop"] as const;
+
+/** Tasks the human deferred at gate:limit (defer1 AC-6). */
+export interface DeferredCount {
+  total: number;
+  byReason: Record<(typeof DEFER_REASONS)[number], number>;
+}
+
+const emptyDeferred = (): DeferredCount => ({ total: 0, byReason: { attempts: 0, blocked: 0, "review-loop": 0 } });
 
 const round2 = (x: number): number => Math.round(x * 100) / 100;
 
@@ -81,7 +92,13 @@ export function countRun(run: RunFile): RunCount {
       stopsByReason[run.limitReason ?? "unknown"]++;
     }
   }
-  return derive({ started: started.length, firstPass, iterations, rejected, limitStops, stopsByReason });
+  const deferred = emptyDeferred();
+  for (const t of run.tasks) {
+    if (t.deferred === undefined) continue;
+    deferred.total++;
+    deferred.byReason[t.deferred.limitReason]++;
+  }
+  return derive({ started: started.length, firstPass, iterations, rejected, limitStops, stopsByReason, deferred });
 }
 
 /** Sum the counts first, then divide (AC-3); never the mean of the runs' shares. */
@@ -93,8 +110,11 @@ export function sumCounts(counts: RunCount[]): RunCount {
     rejected: { specApprove: 0, planApprove: 0, accept: 0 },
     limitStops: 0,
     stopsByReason: emptyReasons(),
+    deferred: emptyDeferred(),
   };
   for (const c of counts) {
+    sum.deferred.total += c.deferred.total;
+    for (const r of DEFER_REASONS) sum.deferred.byReason[r] += c.deferred.byReason[r];
     sum.started += c.started;
     sum.firstPass += c.firstPass;
     sum.iterations += c.iterations;

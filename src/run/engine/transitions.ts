@@ -41,6 +41,8 @@ export type EventType =
   | "reject" // gate:accept reject; `task` is the new fix task
   | "cancel"
   | "resume" // gate:limit retry or raise
+  | "deferred" // gate:limit `d <reason>`: the task is deferred; `task` is the next task (defer1 AC-1)
+  | "deferred-last" // gate:limit `d <reason>`: the task is deferred and no task follows (defer1 AC-1)
   | "no-input" // a gate without input: not in the table; the loop sets waiting and exits 3 (AC-29)
   // ---- task mode only ----
   | "scouted" // scout: the scout map is written, or was already there (scout1 AC-4, AC-19)
@@ -120,6 +122,8 @@ export const TABLE: readonly Row[] = [
   // allow1 AC-10: a refused check command at base-check or at gate:accept's final check.
   { from: ["base-check", "gate:accept"], event: "limit", to: "gate:limit", ac: "allow1 AC-10" },
   { from: ["gate:limit"], event: "resume", to: "<returnTo>", ac: "AC-31" },
+  { from: ["gate:limit"], event: "deferred", to: "implement:<event>", ac: "defer1 AC-1, AC-13" },
+  { from: ["gate:limit"], event: "deferred-last", to: "gate:accept", ac: "defer1 AC-1, AC-13" },
 ];
 
 const FIXED: readonly FixedStep[] = [

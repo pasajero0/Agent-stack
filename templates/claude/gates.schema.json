@@ -1,0 +1,230 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "agent-stack gates.json",
+  "description": "The settings of the agent-stack harness. Hooks and the driver read this file. Unknown keys are allowed.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "The path of this schema. The driver and the hooks ignore it."
+    },
+    "baseBranch": {
+      "type": "string",
+      "description": "The branch that merged specs are read from.",
+      "default": "main",
+      "x-group": "project"
+    },
+    "packageManager": {
+      "type": "string",
+      "description": "The one package manager of the project.",
+      "x-group": "project"
+    },
+    "forbiddenPackageManagers": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "The package managers that guard-bash blocks.",
+      "x-group": "project"
+    },
+    "language": {
+      "type": "object",
+      "description": "The language of the operator chat and of the terms. Both default to en.",
+      "properties": {
+        "chat": { "type": "string", "description": "The chat language code.", "default": "en" },
+        "terms": { "type": "string", "description": "The language code of the terms.", "default": "en" }
+      },
+      "x-group": "project"
+    },
+    "commands": {
+      "type": "object",
+      "description": "The test and lint commands of the project.",
+      "properties": {
+        "test": { "type": "string", "description": "The test command." },
+        "lint": { "type": "string", "description": "The lint command for one file; {file} is the file." },
+        "testFile": {
+          "type": "string",
+          "description": "A prefix that runs the test files given after it. Optional."
+        }
+      },
+      "x-group": "commands and checks"
+    },
+    "lintMatch": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "The case-globs of the files that the lint hook checks.",
+      "x-group": "commands and checks"
+    },
+    "testGlobs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "The case-globs of test files; trace looks for criteria there and the driver freezes these tests.",
+      "x-group": "commands and checks"
+    },
+    "slo": {
+      "type": "object",
+      "description": "The code-health limits for the files a branch changed. null means report only.",
+      "properties": {
+        "maxFileLines": { "type": ["number", "null"], "description": "The longest file, in lines.", "default": 400 },
+        "newDependencies": { "type": ["number", "null"], "description": "The most new dependencies.", "default": null }
+      },
+      "x-group": "commands and checks"
+    },
+    "health": {
+      "type": "array",
+      "description": "The project health metrics; each command prints one number and {files} is the changed code files.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "The metric name." },
+          "command": { "type": "string", "description": "The command that prints one number." },
+          "max": { "type": ["number", "null"], "description": "The highest allowed number. null means report only." }
+        }
+      },
+      "x-group": "commands and checks"
+    },
+    "docsLayout": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "The case-globs where Markdown files belong; health reports a changed .md outside them. Empty means no check.",
+      "x-group": "commands and checks"
+    },
+    "layers": {
+      "type": "array",
+      "description": "The architecture boundaries: files in a layer may not add imports that match forbid.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "The layer name." },
+          "files": { "type": "array", "items": { "type": "string" }, "description": "The case-globs of the layer's files." },
+          "forbid": { "type": "array", "items": { "type": "string" }, "description": "The patterns an import line must not match." },
+          "adr": { "type": "string", "description": "The ADR that decided the boundary." }
+        }
+      },
+      "x-group": "commands and checks"
+    },
+    "specsDir": {
+      "type": "string",
+      "description": "The folder of the specs; each stage has <specsDir>/<stage>/SPEC.md.",
+      "default": "docs/specs",
+      "x-group": "spec and stages"
+    },
+    "adrDir": {
+      "type": "string",
+      "description": "The folder of the ADRs.",
+      "default": "docs/adr",
+      "x-group": "spec and stages"
+    },
+    "stagePattern": {
+      "type": "string",
+      "description": "A regex on the last part of the branch name; group 1 is the stage id.",
+      "default": "^([A-Za-z]+[0-9]+)([-_.]|$)",
+      "x-group": "spec and stages"
+    },
+    "specGate": {
+      "type": "string",
+      "enum": ["strict", "stage", "off"],
+      "description": "strict: no code without a merged spec. stage: only on a stage branch. off: no check.",
+      "default": "strict",
+      "x-group": "spec and stages"
+    },
+    "specFlow": {
+      "type": "string",
+      "enum": ["merge", "branch"],
+      "description": "How a human approves a spec: merge (the spec branch is merged) or branch (one person, one branch).",
+      "default": "merge",
+      "x-group": "spec and stages"
+    },
+    "openPaths": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "The case-globs that stay editable without a merged spec.",
+      "x-group": "spec and stages"
+    },
+    "glossary": {
+      "type": "string",
+      "description": "The glossary file that trace checks spec terms against. An empty string turns the check off.",
+      "default": "docs/GLOSSARY.md",
+      "x-group": "spec and stages"
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["interactive", "autonomous"],
+      "description": "interactive: confirm each diff. autonomous: no confirmations, installs denied.",
+      "default": "interactive",
+      "x-group": "protection"
+    },
+    "codeBy": {
+      "type": "string",
+      "enum": ["driver", "anyone"],
+      "description": "Who may edit code: driver (only a live driver run) or anyone (the emergency exit, set by hand).",
+      "default": "driver",
+      "x-group": "protection"
+    },
+    "protectedGlobs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "The case-globs of generated files and lockfiles; they are never hand-edited.",
+      "x-group": "protection"
+    },
+    "installPatterns": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "The patterns of install commands; guard-bash asks (interactive) or denies (autonomous).",
+      "x-group": "protection"
+    },
+    "cheatGuard": {
+      "type": "boolean",
+      "description": "Turns cheat-guard on or off.",
+      "default": true,
+      "x-group": "protection"
+    },
+    "cheatPatterns": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "The patterns whose count must not grow in an edit, such as skipped tests.",
+      "x-group": "protection"
+    },
+    "sandbox": {
+      "type": "object",
+      "description": "The network of the OS sandbox for Bash.",
+      "properties": {
+        "allowedDomains": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The domains that Bash may reach. An empty list means no network."
+        }
+      },
+      "x-group": "protection"
+    },
+    "routing": {
+      "type": "object",
+      "description": "Which model and effort each task runs on, by size S, M, L (low, medium, high), and for retry, risky and scout.",
+      "x-group": "models"
+    },
+    "run": {
+      "type": "object",
+      "description": "The settings of the driver (agent-stack run).",
+      "properties": {
+        "maxTurns": { "type": "integer", "minimum": 1, "description": "The most turns of one model call.", "default": 60 },
+        "fuse": {
+          "description": "The limit of model calls or money for a run: {\"calls\": n}, {\"usd\": n} or \"off\".",
+          "default": { "calls": 40 },
+          "oneOf": [
+            { "type": "object", "properties": { "calls": { "type": "integer", "minimum": 1 } }, "required": ["calls"], "additionalProperties": false },
+            { "type": "object", "properties": { "usd": { "type": "number", "exclusiveMinimum": 0 } }, "required": ["usd"], "additionalProperties": false },
+            { "const": "off" }
+          ]
+        },
+        "stepTimeoutMin": { "type": "number", "exclusiveMinimum": 0, "description": "The minutes a model call may take.", "default": 30 },
+        "checkTimeoutMin": { "type": "number", "exclusiveMinimum": 0, "description": "The minutes a check command may take.", "default": 15 },
+        "quietTimeoutMin": { "type": "number", "exclusiveMinimum": 0, "description": "The minutes a model call may stay quiet before it is stopped and started once more.", "default": 5 },
+        "quickReviewLines": { "type": "integer", "minimum": 1, "description": "The changed lines above which run quick starts a review.", "default": 120 },
+        "allowedCommands": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The commands the driver may run as checks. Absent means the default list."
+        }
+      },
+      "x-group": "run"
+    }
+  }
+}

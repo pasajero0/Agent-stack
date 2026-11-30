@@ -75,6 +75,8 @@ word for this spec only is marked `(local)`.
 - **Step**: one unit of the pipeline that the driver executes. Steps are scout, clarify, spec, plan, base-check,
   implement, checks, review and commit. A gate is a step that waits for the human. A *stage* is the unit of
   work with a spec; never call a step a stage.
+- **Quiet stop** (local): the driver kills a role call that printed nothing for `quietTimeoutMin` while no Bash
+  tool it started was open, and starts the call again (AC-97).
 - **Run id** (local): `r-<yyyymmdd>-<hhmmss>`.
 - **Run folder** (local): `.claude/tmp/runs/<run id>/`. It holds:
   - the run file `run.json`;
@@ -204,6 +206,8 @@ Run status moves `running` ⇄ `waiting` (at a gate), and ends `finished` | `can
 | gate:spec-approve | approve | plan (same branch) | AC-87 |
 | gate:spec-approve | reject + comment | spec | AC-87 |
 | implement:T*n*/F*k*, gate:plan-approve, gate:accept | the spec changed since its approval | gate:spec-approve → `returnTo` (approve again) or cancelled | AC-88 |
+| gate:spec-approve (after a change) | `a <reason>` or plain `a` | `returnTo` (the driver writes the `## Changes` entry and commits the spec) | AC-88 (defer1 AC-4) |
+| gate:spec-approve (after a change) | `r` | `returnTo`, the approved spec restored | AC-88 (defer1 AC-5) |
 
 **Quick mode**
 
@@ -235,6 +239,10 @@ Run status moves `running` ⇄ `waiting` (at a gate), and ends `finished` | `can
 | commit | commit refused | implement (attempt + 1) | AC-42 |
 | gate:limit | retry / raise fuse / cancel | `returnTo` (on the retry route) / `returnTo` / cancelled | AC-31 |
 | gate:limit (decision, test conflict) | retry with a comment | `returnTo`, no attempt, same model | AC-57, AC-64 |
+| gate:limit (attempts, blocked, review loop) | retry, with or without a comment | `returnTo` (implement), attempt + 1; the comment is stored | AC-91, AC-92 |
+| gate:limit (attempts, blocked, review loop) | `v`: fixed by hand | checks (no attempt, no implement call); red: gate:limit again | AC-93, AC-94 |
+| gate:limit (attempts, blocked, review loop), plan task | `d <reason>`: defer the task | the next task's implement, or gate:accept | AC-31 (defer1 AC-1) |
+| gate:limit (attempts, blocked, review loop), plan task | `e <command>`: replace the verify | checks (no attempt, no implement call); red: gate:limit again | AC-31 (defer1 AC-3) |
 
 ## Contract
 
@@ -297,7 +305,19 @@ and the driver exits with code 3.
   change (AC-88): `a` approve the changed spec, `c` cancel. The card shows the spec's line count and criteria
   count with the budget of the confirmed size (task: 150 lines, 8 criteria; story: 300 lines, 15 criteria). When
   the spec is over either number, the card adds `OVER BUDGET` and the spec's `Over budget: <why>` line. The
-  budget is soft: the driver refuses no run for size (spec size1).
+  budget is soft: the driver refuses no run for size (spec size1). The card also reads `spec-findings.md` in the
+  run's folder (Q1): `review: full pass N of 3`, the count of suggestions, the warnings in one block, and, when a
+  critical finding is open, `NOT CLEAN` with each open critical finding (section and line) under a heading that
+  says the author and the reviewer did not close them. With no open critical finding there is no such mark.
+- **Spec review loop (Q1):** the spec step reviews by one fixed loop: excerpts once (`spec-excerpts.md` in the
+  run's folder), full pass, point fixes with Edit, full pass again; at most 3 full passes. The reviewer's
+  severities are critical (red), warning and suggestion, set per rubric item in
+  `templates/claude/agents/spec-reviewer.md`. Only a critical finding is red; notes never open a pass. The
+  findings are lines `- <severity> | <open|closed> | <section> | <line> | <text>` under `Full passes: N`.
+  The spec-reviewer has no Write tool: the spec role writes what the reviewer returns into `spec-findings.md`
+  after each reviewer call. With no such file, the card shows no review line and no mark. Before each spec role
+  call, the driver removes `spec-findings.md` and `spec-excerpts.md` from the run's folder (F1), so the card never
+  shows a pass count or findings of an earlier spec attempt (after a reject or a retry).
 - **Spec role budget (size1):** the spec prompt and `/spec` tell the role the confirmed size and its budget,
   and what to cut first: repeats of an earlier spec or the glossary (link instead), a local term used once,
   more than one criterion per behaviour, a section that only restates the task. A role over budget writes one
@@ -314,12 +334,15 @@ and the driver exits with code 3.
 
 **`.claude/gates.json` → `run`**
 
-This key is optional. Its defaults are in code, because `update` never rewrites `gates.json`. Timeouts
-accept fractions.
+This key is optional: the driver also holds the defaults in code. `generate` writes every setting below into a
+new `gates.json`; `update` adds the ones an existing file lacks and never changes a value already there (AC-101).
+Timeouts accept fractions.
 
 ```json
-{ "run": { "maxTurns": 60, "fuse": { "calls": 40 }, "stepTimeoutMin": 30, "checkTimeoutMin": 15, "quickReviewLines": 120 } }
+{ "run": { "maxTurns": 60, "fuse": { "calls": 40 }, "stepTimeoutMin": 30, "checkTimeoutMin": 15, "quietTimeoutMin": 5, "quickReviewLines": 120 } }
 ```
+
+`quietTimeoutMin` is the minutes a call may print nothing before the driver stops it (AC-97); a number above 0.
 
 `fuse` takes one of three forms:
 - `{ "calls": <n> }`, the default with n = 40;
@@ -736,11 +759,54 @@ Before committing, the driver normalises the header so that `@commitlint/config-
   - cancel cancels the run.
   - For the reason `refused-command`, gate:limit offers only retry and cancel. Retry reads gates.json and
     tasks.json again, counts no attempt, and runs the check only if the allow list now allows it (allow1 AC-11).
+  - For the reasons attempts, blocked and review loop, in task mode, for a plan task, gate:limit also offers
+    `d <reason>` (defer the task: its work is saved as a patch and reset, the next task starts) and
+    `e <command>` (replace the task's verify: the checks run again, no attempt is counted) (defer1 AC-1, AC-3).
 - **AC-32:** WHEN `humanDecisions` is not empty, THE SYSTEM SHALL show it at the next gate, then clear it.
   - The list collects `needsHumanDecision` and the `permission_denials` of every call whose result the
     driver keeps. A spec or plan call whose result is undone adds nothing, except at gate:limit (decision),
     which shows that call's items (AC-57).
   - A denial is one line: `permission denied: <tool> <file_path or command>`, cut to 120 characters.
+- **AC-91:** WHEN the human gives an answer for a task at gate:limit (test conflict, tests changed, or a retry
+  with a comment, AC-92), THE SYSTEM SHALL add it to the task's `humanAnswers` list in the run file.
+  - Checks and review never write or clear this list; `lastFeedback` is still replaced by them.
+  - Every implement attempt of that task SHALL get the whole list, oldest first, one line each
+    `FROM THE HUMAN: <answer>`.
+  - A run file written by 0.6.0 has no `humanAnswers`; it loads, and the list reads as empty.
+- **AC-92:** WHEN gate:limit with the reason attempts, blocked or review loop is answered `r` followed by text,
+  THE SYSTEM SHALL act as for `r` (a new attempt on the retry route) and also store the text as in AC-91.
+  `r` alone works as before and stores nothing.
+- **AC-93:** WHEN gate:limit with the reason attempts, blocked or review loop is answered `v` (the human fixed
+  the task by hand: changes in the working tree, or a commit on top), THE SYSTEM SHALL not call implement and
+  SHALL count no attempt. It SHALL run the task's checks again and, if they are green, go on as after a normal
+  implement: review if needed, commit, the next task.
+  - If HEAD is above the task base and nothing is left uncommitted, the commit step records HEAD as the task's
+    commit.
+- **AC-94:** IF the checks after `v` are red, THEN THE SYSTEM SHALL stop at gate:limit again, with the same
+  reason and the check output as last feedback. No attempt is counted.
+- **AC-95:** THE SYSTEM SHALL list `v` on the gate:limit card for the reasons attempts, blocked and review loop,
+  and for no other reason.
+- **AC-96:** THE SYSTEM SHALL read `gates.json → run.quietTimeoutMin` (minutes, default 5, fractions allowed) as
+  it reads `stepTimeoutMin`. IF the value is not a number above 0, THEN THE SYSTEM SHALL refuse the run with
+  exit 1 and name `run.quietTimeoutMin`.
+- **AC-97:** WHILE a role call runs, THE SYSTEM SHALL track the time since the last line on the call's stdout
+  and whether a Bash tool the role started is still open (its `tool_use` has no `tool_result`). WHEN the call
+  has printed nothing for `quietTimeoutMin` and no Bash tool is open, THE SYSTEM SHALL kill the call's process
+  group (as for the step timeout), print and log one line that names the role and the silence, and start the
+  same call again once with the same prompt.
+  - No attempt is counted for the stop. The fuse counts the new call as usual.
+  - The stop is written to the run file (AC-100).
+- **AC-98:** IF the call started again also goes quiet, THEN THE SYSTEM SHALL end it as a timeout, as the step
+  timeout ends a call (AC-38), after the same line and run file entry.
+- **AC-99:** WHILE a Bash tool the role started is open, THE SYSTEM SHALL NOT stop the call for silence, however
+  long it prints nothing. The step timeout still applies.
+- **AC-100:** THE SYSTEM SHALL write every quiet stop into the run file's `quietStops` (`role`, `task` if any,
+  `at`, `seconds` of silence), and `run --stats --json` SHALL count them per run and in the totals
+  (`quietStops`). A run file without `quietStops` loads and counts 0.
+- **AC-101:** THE SYSTEM SHALL have `generate` write the run settings the driver reads (`maxTurns`, `fuse`,
+  `stepTimeoutMin`, `checkTimeoutMin`, `quietTimeoutMin`, `quickReviewLines`) with their defaults into a new
+  `gates.json`. `update` SHALL add the ones an existing `gates.json` lacks, or the whole `run` key, with their
+  defaults, and SHALL NOT change a value already there. A second `update` changes nothing.
 
 ### Unhappy path
 
@@ -1151,11 +1217,12 @@ Before committing, the driver normalises the header so that `@commitlint/config-
 - **AC-88:** IF, at the start of any implement attempt (T*n* or F*k*) or when gate:plan-approve or gate:accept
   decides, the spec at HEAD is not the approved blob, THEN THE SYSTEM SHALL set `returnTo` to that step or gate
   and stop at gate:spec-approve again (exit 3 as in AC-87).
-  - The card adds the diff stat of the spec since the approved version and its newest `## Changes` entry; the
-    prompt takes `a` (record the new blob, go to `returnTo` with the same plan) and `c` (cancel).
-  - IF the spec has uncommitted changes, or its `## Changes` section is the same as in the approved version,
-    THEN THE SYSTEM SHALL keep `next`, exit with code 1, and say to commit the change with an entry under
-    `## Changes` first; `--resume` checks again.
+  - The spec change needs no commit and no `## Changes` entry first. The card adds the lines changed since the
+    approval, whether the change is uncommitted, and the diff against the approved blob (at most 200 lines).
+  - The prompt takes `a <reason>` (the driver writes the `## Changes` entry, commits only the spec file, records
+    the new blob, and goes to `returnTo` with the same plan), `r` (restore the approved spec) and `c` (cancel).
+  - A plain `a` works when the human committed the change with a new `## Changes` entry (defer1 AC-4, AC-5,
+    AC-11).
 - **AC-89:** WHILE spec flow is `branch`, spec-gate SHALL:
   - take the stage from the live task run that `AGENT_STACK_RUN` names on this branch, else from the branch name;
   - require the spec committed on HEAD with no uncommitted changes, instead of the spec on the base ref;
@@ -1229,10 +1296,27 @@ Manual check, once, with the real `claude` on a scratch repo:
 
 ## Changes
 
+- 2026-11-30 — state table (gate:limit, gate:spec-approve), AC-31, AC-88: at gate:limit (attempts, blocked, review
+  loop) a plan task can be deferred with `d <reason>` or get a new verify with `e <command>`. AC-88 no longer asks
+  for a commit first: gate:spec-approve shows the diff, `a <reason>` writes the `## Changes` entry and commits the
+  spec, `r` restores the approved spec. Why: defer1 — a stuck task, a verify that could never pass, or a spec
+  change during the run ended in a cancel.
+
+- 2026-11-30 — Contract (`gates.json → run.quietTimeoutMin`, run file `quietStops`), AC-96 to AC-101: a call that
+  prints nothing for `quietTimeoutMin` (default 5) with no Bash tool open is stopped and started again once; a
+  second silence ends as a timeout. `generate` writes the run settings with their defaults and `update` adds the
+  missing ones. Why: Q1 — in 7 runs a call went quiet for 8 to 18 minutes and only the 30-minute step timeout
+  could stop it.
+
 - 2026-11-30 — Contract (`limitReason` gains `refused-command`), AC-12, AC-19, AC-31, AC-63, AC-77: the allow list
   (`run.allowedCommands`) decides which check commands the driver runs. Gate:plan-approve shows each refused
   verify and offers no approve; at gate:limit `refused-command` only retry and cancel are offered. A verify with
   command substitution is refused. Why: allow1.
+
+- 2026-11-30 — state table (gate:limit), AC-91 to AC-95: the human's answers at gate:limit are kept per task in
+  `humanAnswers` and go to every later attempt; `r` takes an optional comment for attempts, blocked and review
+  loop; new answer `v` (fixed by hand) runs the checks again with no implement call and no attempt. Why: Q1 — an
+  answer was lost when the next check or review replaced `lastFeedback`, and a hand fix could not continue the run.
 
 - 2026-11-30 — AC-78, AC-79: the driver prints two lines around each check command (start with number and count,
   end with result and time; `final check`, `rerun`) and `still running · <n>s` after 30 seconds without a progress
@@ -1251,6 +1335,13 @@ Manual check, once, with the real `claude` on a scratch repo:
 - 2026-11-30 — Gate card (spec-approve), spec role prompt: size1. Why: in run r-20261130-004515 a small task got
   a spec of 584 lines and 23 criteria (a plan of 10 tasks, 157 minutes against 63). The spec role gets a soft
   size budget by the confirmed size; the card shows the counts and marks a spec over budget.
+- 2026-11-30 — Gate card (spec-approve), spec role prompt, spec skill and spec-reviewer agent: Q1 (review loop).
+  Why: in run r-20261130-145227 the spec step took 38.5 minutes, 33 of them in 6 review rounds (the skill says
+  3) with 129 file reads. The review is one fixed loop with 3 severities; the card shows the full passes, the open
+  critical findings and the notes.
+- 2026-11-30 — Spec review loop: F1. Why: the findings file of a rejected spec attempt stayed in the run's folder,
+  so the next spec-approve card could show its pass count and findings. The driver removes `spec-findings.md` and
+  `spec-excerpts.md` before each spec role call.
 - 2026-11-30 — Role table (implement's allowed commands): Q1. Why: the test command may be two commands joined by
   AND, so a file path reaches only the second one and the whole suite runs (run r-20261130-004515, T6, 37
   minutes). The new optional key `commands.testFile` is a prefix that runs the test files after it. When it is

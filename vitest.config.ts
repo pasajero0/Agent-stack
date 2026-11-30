@@ -9,6 +9,9 @@ const SLOW = [
   "tests/e2e/**/*.test.ts",
   "tests/run/engine-*.test.ts",
   "tests/run/e2e.test.ts",
+  // defer1: these drive whole runs (startRun/resumeRun with git and the fake); one test took 4.2 s of the 5 s fast limit.
+  "tests/run/defer1-limit-card.test.ts",
+  "tests/run/q1-limit-answers.test.ts",
   "tests/run/frozen.test.ts",
   "tests/run/git.test.ts",
   "tests/run/process-group.test.ts",

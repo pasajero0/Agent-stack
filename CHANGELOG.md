@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.6.1 — A stop is not a dead end
+
+A run that stops can now go on without a cancel: the human's answer reaches every later attempt, a hand fix is
+taken as the task's work, a stuck task can wait, a bad verify can be replaced, and the spec can change at a gate.
+The spec step is shorter, and a model call that goes quiet is started again.
+
+- **Breaking: `run --stats --json` is version 4.** It counts deferred tasks and quiet stops. A reader that checks
+  for version 3 must accept 4.
+- **Answers at gate:limit** (attempts, blocked, review loop):
+  - `r <text>` — retry with a comment. Every answer the human gives for a task is kept with it and goes to every
+    later attempt, not only to the next one.
+  - `v` — "I fixed it by hand": no implement call and no attempt; the checks run again, then review and commit.
+  - `d <reason>` — defer the task (plan tasks only): its diff is saved as a patch in the run folder, the tree goes
+    back to the task base, and the run goes on. The accept card lists deferred tasks; the final check leaves them out.
+  - `e <command>` — replace the task's verify (plan tasks only; it must pass the allow list). The driver writes it
+    into the plan and runs the checks again; the reviewer is told a human replaced it.
+- **A spec change at a gate needs no commit first.** On resume, gate:spec-approve shows the diff. `a <reason>`
+  approves: the driver commits the spec and writes the `## Changes` entry. `r` restores the approved spec.
+- **Spec review is one fixed loop:** excerpts from the code once; full pass, point fixes, point check; critical,
+  warning and suggestion; at most 3 full passes; open critical findings go to the card. Measured on a spec of the
+  same size: 15 minutes instead of 38, 45 file reads instead of 129.
+- **A quiet call is stopped:** `run.quietTimeoutMin` (default 5). A call that prints nothing for that long, with
+  no shell command running, is stopped and started again once; no attempt is counted.
+- **`gates.json` has a JSON Schema** (`.claude/gates.schema.json`): a description, type, allowed values, default
+  and group for every key. `generate` and `update` add the `$schema` line and the run settings that were read but
+  not shown (`maxTurns`, `stepTimeoutMin`, `checkTimeoutMin`, `quickReviewLines`, `quietTimeoutMin`); `update`
+  never changes a value already there. Run `update` to get them.
+- **Metrics are kept in git** under `docs/metrics/`: the step measures, the operator log and the raw run records.
+
 ## 0.6.0 — A run you can leave alone
 
 Code is written by the driver only. A chat no longer edits code; it runs the work with `/drive`. The driver

@@ -7,8 +7,8 @@ import { type CheckRun } from "../checks.js";
 import { loadRunConfig } from "../config.js";
 import { RunError } from "../errors.js";
 import { diffStat, dirtyPaths, git, headSha } from "../git.js";
-import type { GateRecord, RunFile } from "../types.js";
-import { limitAnswers, limitPrompt, refusedFacts } from "./limit-prompt.js";
+import type { GateRecord, LimitReason, RunFile, RunTask } from "../types.js";
+import { defersOffered, invalidLimitText, limitAnswers, limitPrompt, refusedFacts } from "./limit-prompt.js";
 import { requirePlanOnResume } from "./plan-file.js";
 import { timeFacts } from "./timing.js";
 import { A, cardText, decisionFacts, Facts, GateChanged, invalid, sha256, showCard, type CardInput } from "./card.js";
@@ -17,6 +17,9 @@ import { driverCheck, Interrupted, newTask, resumeHint, type Ctx, type StepHandl
 import { timedOutError } from "./task-core.js";
 import { parseNext, taskNext, type StepEvent } from "./transitions.js";
 import { specChanged, toSpecApprove } from "./spec-change.js";
+import { deferAnswer, isDeferAnswer, resumeDefer } from "./defer.js";
+import { isReplaceAnswer, replaceVerifyAnswer } from "./replace-verify.js";
+import { deferredIds, deferredLine, everyTaskDeferred, finalScope, taskCount } from "./accept-card.js";
 
 const short = (sha: string): string => sha.slice(0, 7);
 
@@ -143,7 +146,9 @@ function acceptCard(ctx: Ctx, final: CheckRun | null): CardInput {
   for (const t of run.tasks) {
     // A skipped command is named once, in Skipped: below.
     const checks = t.checks.filter((c) => !c.skipped).map((c) => `${c.cmd} → ${c.exit}`).join("; ");
-    f.add(`${t.id}: ${commitText(t.commit)}; attempts ${t.attempts}; checks: ${checks || "none"}`);
+    // A deferred task's line is whole: its patch path must not be cut.
+    if (t.deferred) f.whole(deferredLine(t));
+    else f.add(`${t.id}: ${commitText(t.commit)}; attempts ${t.attempts}; checks: ${checks || "none"}`);
     // Defect 56: a check that was green only on its rerun may be unstable; the human sees each one.
     for (const c of t.checks) if (c.firstExit !== undefined) f.whole(`${t.id} check passed on a second run: ${c.cmd} (first exit ${c.firstExit})`);
     for (const n of t.notes) f.add(`${t.id} note: ${n}`);
@@ -152,7 +157,7 @@ function acceptCard(ctx: Ctx, final: CheckRun | null): CardInput {
   }
   if (final !== null) {
     const isRed = final.exit !== 0;
-    f.add(`Final check: ${final.cmd} (every task) → ${final.exit}${isRed ? " RED" : ""}; on ${short(headSha(ctx.projectDir))}`);
+    f.add(`Final check: ${final.cmd} ${finalScope(run)} → ${final.exit}${isRed ? " RED" : ""}; on ${short(headSha(ctx.projectDir))}`);
     // A hand fix made while the gate waited is not committed: say so, or the green is taken for the branch's.
     if (dirtyPaths(ctx.projectDir).length > 0) f.add("The final check ran on uncommitted changes; the commits alone may differ.");
     if (isRed) {
@@ -160,12 +165,13 @@ function acceptCard(ctx: Ctx, final: CheckRun | null): CardInput {
       f.add("A later task broke an earlier one: r with a comment adds a fix task; a accepts a red result.");
     }
   }
+  if (final === null && everyTaskDeferred(run)) f.add("Final check: none (every task is deferred)");
   const skips = skipped(ctx);
   if (skips.length > 0) f.add(`Skipped: ${skips.join("; ")}`);
   f.whole(...decisionFacts(ctx));
   return {
     gate: "accept",
-    title: `Accept: ${run.mode === "task" ? (run.stage ?? "task") : "quick"} · ${run.tasks.length} task(s)`,
+    title: `Accept: ${run.mode === "task" ? (run.stage ?? "task") : "quick"} · ${taskCount(run)}`,
     facts: f.list,
     keep: f.keep,
     prompts: [{ text: "accept the result", default: null, answers: [{ ...A.approve, label: "accept" }, { ...A.reject, label: "reject (a comment follows; it becomes a fix task)" }, A.cancel] }],
@@ -257,9 +263,15 @@ function limitCard(ctx: Ctx): CardInput {
     f.add(`${t.id}: attempts ${t.attempts} of ${ctx.mode.maxAttempts}`);
     if (t.lastFeedback) f.whole(`Last feedback:\n${t.lastFeedback}`);
   }
+  const scope = { mode: run.mode, task };
+  if (t && defersOffered(reason, scope)) {
+    // defer1 AC-7: the verify as it is now, kept whole, and each change the human made.
+    f.whole(`${t.id} verify: ${ctx.mode.taskInfo(ctx, t.id).verify}`);
+    for (const c of t.verifyChanges ?? []) f.whole(`verify replaced ${c.at}: ${c.from} → ${c.to}`);
+  }
   f.whole(...decisionFacts(ctx));
   f.whole(`Usage: ${cost(run)}`);
-  const p = limitPrompt(reason, ctx.cfg.routing);
+  const p = limitPrompt(reason, ctx.cfg.routing, scope);
   return {
     gate: "limit",
     title: `Stopped: ${reason}`,
@@ -286,7 +298,18 @@ function raise(run: RunFile, answer: string): RunFile["fuse"] | string {
   return { usd: n };
 }
 
+/** The stops where `v` (fixed by hand) is offered (Q1). */
+const HAND_FIX: readonly LimitReason[] = ["attempts", "blocked", "review-loop"];
+
+/** Q1: the human's answer joins the task's list; checks and review never write it. */
+function keepAnswer(t: RunTask, answer: string): void {
+  t.humanAnswers = [...(t.humanAnswers ?? []), answer];
+}
+
 export const limitGate: StepHandler = async (ctx) => {
+  // defer1 AC-13: a deferral recorded before a kill or a failure is finished without asking.
+  const deferred = resumeDefer(ctx);
+  if (deferred !== null) return deferred;
   showCard(ctx, limitCard(ctx));
   const { run } = ctx;
   for (;;) {
@@ -321,7 +344,7 @@ export const limitGate: StepHandler = async (ctx) => {
       if (c === null) return NO_INPUT;
       const task = run.returnTo ? parseNext(run.returnTo).task : null;
       const t = run.tasks.find((x) => x.id === task);
-      if (t) t.lastFeedback = [t.lastFeedback, `FROM THE HUMAN: ${c}`].filter((x) => x !== null).join("\n");
+      if (t) keepAnswer(t, c);
       recordGate(ctx, "gate:limit", "retry", c, { reason: "test-conflict" });
       return { type: "resume" };
     }
@@ -343,15 +366,40 @@ export const limitGate: StepHandler = async (ctx) => {
       invalid(ctx, "Answer a (allow), r (retry, then a comment) or c (cancel).");
       continue;
     }
-    if (s === "r") {
+    const task = run.returnTo ? parseNext(run.returnTo).task : null;
+    const t = run.tasks.find((x) => x.id === task);
+    if (s === "r" || s.startsWith("r ")) {
       // A retry is a new attempt, so it runs on the retry route of the routing (AC-16, AC-31, effort1 AC-11).
-      const task = run.returnTo ? parseNext(run.returnTo).task : null;
-      const t = run.tasks.find((x) => x.id === task);
-      if (t) t.attempts += 1;
-      recordGate(ctx, "gate:limit", "retry");
+      // Q1: text after r is kept with the task's other answers.
+      const c = s.slice(1).trim();
+      if (t) {
+        t.attempts += 1;
+        if (c !== "") keepAnswer(t, c);
+      }
+      recordGate(ctx, "gate:limit", "retry", c === "" ? null : c);
       return { type: "resume" };
     }
-    invalid(ctx, run.limitReason === "decision" || run.limitReason === "test-conflict" ? "Answer r and your answer, or c (cancel)." : "Answer r (retry) or c (cancel).");
+    if (s === "v" && t && run.limitReason !== null && HAND_FIX.includes(run.limitReason)) {
+      // Q1: the human fixed the task by hand. No implement call and no attempt; the checks run next, and a red
+      // check stops here again (handFix tells the checks step).
+      run.handFix = run.limitReason;
+      run.returnTo = taskNext("checks", t.id);
+      recordGate(ctx, "gate:limit", "fixed", null, { reason: run.limitReason });
+      return { type: "resume" };
+    }
+    if (isDeferAnswer(s) && t && run.limitReason !== null && defersOffered(run.limitReason, { mode: run.mode, task })) {
+      // defer1 AC-1, AC-8: a refusal returns null at a terminal and asks again.
+      const ev = deferAnswer(ctx, t, s);
+      if (ev !== null) return ev;
+      continue;
+    }
+    if (isReplaceAnswer(s) && t && run.limitReason !== null && defersOffered(run.limitReason, { mode: run.mode, task })) {
+      // defer1 AC-3, AC-9: a refusal returns null at a terminal and asks again; a failed allow list check exits 1.
+      const ev = replaceVerifyAnswer(ctx, t, s);
+      if (ev !== null) return ev;
+      continue;
+    }
+    invalid(ctx, invalidLimitText(run.limitReason, { mode: run.mode, task }));
   }
 };
 
@@ -376,7 +424,7 @@ async function testsChangedAnswer(ctx: Ctx, s: string): Promise<StepEvent | null
   if (c === null) return NO_INPUT;
   t.attempts += 1;
   t.pendingChanges = [];
-  t.lastFeedback = [t.lastFeedback, `FROM THE HUMAN: ${c}`].filter((x) => x !== null).join("\n");
+  keepAnswer(t, c);
   run.returnTo = taskNext("implement", t.id);
   recordGate(ctx, "gate:limit", "retry", c, { reason: "tests-changed" });
   return { type: "resume" };
@@ -398,5 +446,7 @@ export function cancelledText(projectDir: string, run: RunFile): string {
 
 export function finishedText(run: RunFile): string {
   const n = run.tasks.filter((t) => t.commit !== null && t.commit !== "empty").length;
-  return `Run ${run.id} finished on ${run.branch} with ${n} commit(s). Nothing was pushed: push and merge are yours.`;
+  const d = deferredIds(run);
+  const left = d.length > 0 ? `; deferred: ${d.join(", ")}` : "";
+  return `Run ${run.id} finished on ${run.branch} with ${n} commit(s)${left}. Nothing was pushed: push and merge are yours.`;
 }

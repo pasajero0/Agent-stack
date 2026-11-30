@@ -143,6 +143,12 @@ it here first.
     config (CI, test or lint settings). The human allows the change or sends the task back.
   - **Refused command** reason (`refused-command`): a check command is not allowed by the allow list, so the driver
     did not run it. The human changes the command or the list by hand and retries; no attempt is counted.
+- **Deferred task** — a plan task the human set aside at the limit gate (`d <reason>`). The driver saves its
+  work as a patch in the run folder, resets the tree to the task's base, and goes on with the next task. A
+  deferred task is not done: the accept card lists it with its reason, and the final check leaves it out.
+- **Replaced verify** — a task's verify the human changed at the limit gate (`e <command>`). The driver checks it
+  like a plan verify, writes it into the plan file, keeps the old one in the run file, and runs the checks again
+  with no attempt counted. The reviewer is told.
 - **Allow list** — `gates.json` → `run.allowedCommands`: the commands the driver may run as checks (each task's
   verify, the config commands, the base-check). Each entry is a prefix of whole words; everything else is refused.
   Without the setting, a default from `commands` holds. One matcher, `.claude/bin/allowed`, decides for the driver
@@ -155,6 +161,18 @@ it here first.
   files and line ranges that matter for the task, each with one line of why. The driver writes the list to the
   run folder as `scout.md` and gives it to clarify, spec and plan as their starting map. The scout is never
   re-run after a failed call: the run goes on without a map.
+- **Excerpts file** — `spec-excerpts.md` in the run folder: the code and doc excerpts a spec stands on, each with
+  its path and line numbers. The spec role writes it once, before the spec. After that the spec role and the
+  spec-reviewer read this file, not the code. The driver removes it before each spec role call.
+- **Full pass** — a spec-reviewer call that reads the whole spec and the excerpts file, checks every rubric item
+  and gives a verdict per section (ok or fix). At most 3 per spec step; the role counts them in words
+  ("full pass 1 of 3").
+- **Point check** — a spec-reviewer call that checks only the named red findings against the changed lines and
+  marks each one closed or open. It looks for no new findings.
+- **Red finding** — a spec review finding with severity critical. It gives the rubric item, the spec line and
+  what does not hold. Only an open red finding starts point fixes or another full pass; warnings and suggestions
+  are notes. A red finding still open after the third full pass goes to the human on the spec-approve card under
+  `NOT CLEAN`.
 - **Project-only call** — every call the driver makes loads only the project: its `.mcp.json`, project
   settings and CLAUDE.md. It loads nothing of the user's: no global CLAUDE.md, memory, plugins or account
   connectors. This keeps the user's private context out, and keeps the cost down (the account connectors

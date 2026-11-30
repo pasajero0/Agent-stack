@@ -12,10 +12,11 @@ import { parseClarify, type ClarifyOutput } from "../schemas.js";
 import { runDir } from "../store.js";
 import type { AnswerRecord } from "../types.js";
 import { judgeCall } from "./call.js";
+import { deferredIds, verifyIds } from "./accept-card.js";
 import { resumeHint, type Ctx, type ModeSteps, type StepHandler } from "./context.js";
 import { A, decisionFacts, Facts, invalid, showCard, type CardInput } from "./card.js";
 import { ask, fixComment, NO_INPUT, recordGate } from "./gates.js";
-import { readPlan, readSpec } from "./plan-file.js";
+import { planSpec, readPlan } from "./plan-file.js";
 import { withFeedback } from "./role-bounds.js";
 import { lintItems, toLimit } from "./task-core.js";
 import { planHandlers, planTaskInfo } from "./steps-plan.js";
@@ -292,9 +293,10 @@ export const taskMode: ModeSteps = {
       return { id, desc, criteria: [], tier: "M", complexity: "medium", risky: false, fix: true, verify: "" };
     }
     const stage = stageOf(run);
-    const t = readPlan(ctx.projectDir, ctx.cfg, stage, run.id).find((x) => x.id === id);
+    // defer1: checks, review, v and e read the plan against the approved spec, not a spec edit still waiting for approval.
+    const t = readPlan(ctx.projectDir, ctx.cfg, stage, run.id, run.specApproved).find((x) => x.id === id);
     if (!t) throw new RunError(`Task ${id} is not in .claude/tmp/${stage}/tasks.json any more. Restore the plan, then ${resumeHint(run.id)}.`, 1);
-    return planTaskInfo(t, readSpec(ctx.projectDir, ctx.cfg, stage));
+    return planTaskInfo(t, planSpec(ctx.projectDir, ctx.cfg, stage, run.specApproved));
   },
 
   /**
@@ -302,7 +304,10 @@ export const taskMode: ModeSteps = {
    * lint (AC-22). A plan task id is one shell word: parsePlan accepts only [A-Za-z0-9._-].
    */
   checkItems(ctx, task) {
-    const verify = isFix(task.id) ? ".claude/bin/verify" : `.claude/bin/verify ${task.id}`;
+    // defer1 AC-2: with deferred tasks F<k> runs the final check's command; empty (skipped) when every task is deferred.
+    const ids = verifyIds(ctx.run);
+    const fixVerify = deferredIds(ctx.run).length === 0 ? ".claude/bin/verify" : ids.length === 0 ? "" : `.claude/bin/verify ${ids.join(" ")}`;
+    const verify = isFix(task.id) ? fixVerify : `.claude/bin/verify ${task.id}`;
     return [{ label: "verify", cmd: verify }, ...lintItems(ctx, task)];
   },
 
@@ -337,7 +342,11 @@ export const taskMode: ModeSteps = {
   finalCheck(ctx) {
     const last = ctx.run.tasks.at(-1);
     if (last === undefined || isFix(last.id)) return null;
-    return ctx.run.tasks.filter((t) => !isFix(t.id)).length > 1 ? { label: "verify", cmd: ".claude/bin/verify" } : null;
+    const plan = ctx.run.tasks.filter((t) => !isFix(t.id));
+    if (deferredIds(ctx.run).length === 0) return plan.length > 1 ? { label: "verify", cmd: ".claude/bin/verify" } : null;
+    // defer1 AC-2: the tasks that are not deferred, in plan order; nothing runs when every task is deferred.
+    const ids = verifyIds(ctx.run);
+    return plan.length > 1 && ids.length > 0 ? { label: "verify", cmd: `.claude/bin/verify ${ids.join(" ")}` } : null;
   },
 
 };

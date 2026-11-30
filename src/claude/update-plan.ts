@@ -3,6 +3,7 @@ import { readFileSync, existsSync, lstatSync, realpathSync } from "node:fs";
 import { join, dirname, posix, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { GeneratedFile, UpdatePlan } from "./types.js";
+import { GATES_SCHEMA_REF, runSettingDefaults } from "./gates.js";
 import { HOOKS_BLOCK, hookScript } from "./hooks-block.js";
 import { builtDomains, builtWritePaths, domainSource, generatedSandbox, mergeSandbox, readGeneratedSandbox, withDomains } from "./sandbox.js";
 import type { GeneratedSandbox } from "./sandbox.js";
@@ -312,24 +313,52 @@ function addRouting(full: string, builtContent: string, plan: UpdatePlan): void 
   }
   const built: unknown = JSON.parse(builtContent);
   if (!isObject(built)) return;
+  let next: Record<string, unknown> = current;
   if (Object.prototype.hasOwnProperty.call(current, "routing")) {
     const routing = current.routing;
-    if (!isObject(routing) || !isObject(built.routing)) return;
-    const missing = ROUTING_KEYS.filter((k) => !Object.prototype.hasOwnProperty.call(routing, k));
-    if (missing.length === 0) return;
-    const added: Record<string, unknown> = { ...routing };
-    for (const k of missing) added[k] = (built.routing as Record<string, unknown>)[k];
-    plan.routingKeysAdded = missing;
-    plan.gatesWithRouting = {
-      path: GATES,
-      content: JSON.stringify({ ...current, routing: added }, null, 2) + "\n",
-      action: "create",
-    };
-    return;
+    if (isObject(routing) && isObject(built.routing)) {
+      const missing = ROUTING_KEYS.filter((k) => !Object.prototype.hasOwnProperty.call(routing, k));
+      if (missing.length > 0) {
+        const added: Record<string, unknown> = { ...routing };
+        for (const k of missing) added[k] = (built.routing as Record<string, unknown>)[k];
+        plan.routingKeysAdded = missing;
+        next = { ...next, routing: added };
+      }
+    }
+  } else {
+    plan.routingAdded = true;
+    next = { ...next, routing: built.routing };
   }
-  const content = JSON.stringify({ ...current, routing: built.routing }, null, 2) + "\n";
-  plan.routingAdded = true;
-  plan.gatesWithRouting = { path: GATES, content, action: "create" }; // not in toWrite: gates.json stays a seed file
+  next = addRunSettings(next, plan);
+  next = addSchemaRef(next, plan);
+  if (next === current) return;
+  // Not in toWrite: gates.json stays a seed file.
+  plan.gatesWithRouting = { path: GATES, content: JSON.stringify(next, null, 2) + "\n", action: "create" };
+}
+
+/** Q1: adds the run settings gates.json lacks, with their defaults; a value already there is never changed. */
+function addRunSettings(gates: Record<string, unknown>, plan: UpdatePlan): Record<string, unknown> {
+  const defaults = runSettingDefaults();
+  const has = (o: Record<string, unknown>, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
+  const run = gates.run;
+  if (run === undefined || run === null) {
+    plan.runKeysAdded = Object.keys(defaults);
+    return { ...gates, run: defaults };
+  }
+  if (!isObject(run)) return gates; // the driver refuses it at the start; update does not guess
+  const missing = Object.keys(defaults).filter((k) => !has(run, k));
+  if (missing.length === 0) return gates;
+  const added: Record<string, unknown> = { ...run };
+  for (const k of missing) added[k] = defaults[k];
+  plan.runKeysAdded = missing;
+  return { ...gates, run: added };
+}
+
+/** F1: adds `$schema` as the first key when gates.json lacks it; an existing value is never changed. */
+function addSchemaRef(gates: Record<string, unknown>, plan: UpdatePlan): Record<string, unknown> {
+  if (Object.prototype.hasOwnProperty.call(gates, "$schema")) return gates;
+  plan.schemaAdded = true;
+  return { $schema: GATES_SCHEMA_REF, ...gates };
 }
 
 /**
@@ -357,6 +386,8 @@ export function planUpdate(
     noHashes: false,
     routingAdded: false,
     routingKeysAdded: [],
+    runKeysAdded: [],
+    schemaAdded: false,
     gatesWithRouting: null,
     gatesWarning: null,
     sandboxLines: [],
