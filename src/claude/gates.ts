@@ -59,6 +59,8 @@ export interface GatesConfig {
   sandbox: { allowedDomains: string[] };
   /** Which model and effort each task runs on; the default is `templates/claude/_routing.json`. */
   routing: Record<string, unknown>;
+  /** Driver settings. `allowedCommands`: written by `generate` from `allowed --list`; absent = the default list. */
+  run?: { allowedCommands?: string[]; [key: string]: unknown };
 }
 
 export interface HealthMetric {
