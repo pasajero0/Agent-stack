@@ -1,0 +1,57 @@
+name: Publish
+
+# Publishes the package to npm with trusted publishing (OIDC): no npm token and no one-time code.
+# The npm package settings name this file (publish.yml) as its trusted publisher.
+# Runs on a version tag, or by hand ("Run workflow") on a chosen tag.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # npm trusted publishing needs the OIDC token
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Publish only from a tag that matches package.json, so a wrong ref never reaches npm.
+      - name: Check the tag matches the version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ] || [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "Run this on the tag v${version} (now: ${GITHUB_REF_TYPE} ${GITHUB_REF_NAME})." >&2
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          cache: pnpm
+
+      # Trusted publishing needs a recent npm CLI.
+      - run: npm install -g npm@latest
+
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap socat
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm typecheck
+
+      - run: pnpm test:fast
+
+      - run: pnpm build
+
+      - run: pnpm test:slow --minWorkers=1 --maxWorkers=2
+
+      # The checks above replace prepublishOnly; the tarball holds dist, bin, mcp and templates.
+      - run: npm publish --ignore-scripts
