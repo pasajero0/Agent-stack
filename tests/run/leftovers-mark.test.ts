@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanupProjects } from "../hooks/fixture.js";
+import { cleanupProjects, write } from "../hooks/fixture.js";
 import { startRun } from "../../src/run/engine/index.js";
 import { ownerValue } from "../../src/run/leftovers.js";
 import { DESC, impl, makeFakeExecutable, repo, text } from "./engine-fixture.js";
@@ -70,9 +70,9 @@ describe("the driver puts the run mark on every call and check", () => {
     const inherited = "r-20200101-000000:77";
     process.env["AGENT_STACK_OWNER"] = `${savedOwner ? `${savedOwner},` : ""}not-a-token,${inherited}`;
     // Both the check and the fake claude run in the project folder; .git/ keeps the files out of the diff.
-    const r = repo({
-      test: `printf %s "$AGENT_STACK_OWNER" > .git/check-owner.txt; printf %s "\${AGENT_STACK_RUN-unset}" > .git/check-run.txt`,
-    });
+    // allow1: the $ and the redirects into .git/ live in a script file; its command is in the default allow list.
+    const r = repo({ test: "bash .git/check.sh" });
+    write(r.dir, ".git/check.sh", `printf %s "$AGENT_STACK_OWNER" > .git/check-owner.txt; printf %s "\${AGENT_STACK_RUN-unset}" > .git/check-run.txt\n`);
     r.script([
       impl({
         writes: { "README.md": "# demo\nfixed\n" },

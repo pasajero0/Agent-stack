@@ -12,9 +12,14 @@ const TAIL = Array.from({ length: 50 }, (_, i) => String(i + 11)).join("\n");
 
 describe("defect 60: failing lines in the feedback of a red check", () => {
   it("Q1 failing: a FAIL line above the last 50 lines reaches the feedback, once, before the tail", async () => {
-    const cmd =
-      "if [ -f .git/red ]; then echo ' FAIL  tests/a.test.ts > adds'; printf '\\033[31m×\\033[39m adds\\n'; echo ' FAIL  tests/a.test.ts > adds'; seq 1 60; exit 1; fi";
+    // allow1: the brackets live in a script file; its command is in the default allow list.
+    const cmd = "bash .git/red.sh";
     const r = repo({ test: cmd, lint: "" });
+    write(
+      r.dir,
+      ".git/red.sh",
+      "if [ -f .git/red ]; then echo ' FAIL  tests/a.test.ts > adds'; printf '\\033[31m×\\033[39m adds\\n'; echo ' FAIL  tests/a.test.ts > adds'; seq 1 60; exit 1; fi\n"
+    );
     r.script([impl({ writes: { "notes.txt": "n\n", ".git/red": "" } }), impl({ model: "opus" })]);
     const code = await startRun({ ...r.opts({ gate: ["c"] }), mode: "quick", description: DESC });
     expect(code, text(r)).toBe(0);
@@ -27,8 +32,9 @@ describe("defect 60: failing lines in the feedback of a red check", () => {
   });
 
   it("Q1 failing: output with no marker gives the same feedback text as before", async () => {
-    const cmd = "if [ -f .git/red ]; then echo boom; exit 1; fi";
+    const cmd = "bash .git/red.sh";
     const r = repo({ test: cmd, lint: "" });
+    write(r.dir, ".git/red.sh", "if [ -f .git/red ]; then echo boom; exit 1; fi\n");
     r.script([impl({ writes: { "notes.txt": "n\n", ".git/red": "" } }), impl({ model: "opus" })]);
     expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
     expect(r.run().tasks[0]?.lastFeedback).toBe(`Check failed: \`${cmd}\` exited 1. Last lines of its output:\nboom`);
@@ -43,7 +49,7 @@ describe("defect 60: failing lines in the feedback of a red check", () => {
 
   it("Q1 failing: the verify check of a task takes the failing lines from the whole verify.log", async () => {
     // allow1: the braces live in a script file the allow list names.
-    const r = repo({ run: { allowedCommands: ["true", "test", "bash .git/check-bye.sh"] } });
+    const r = repo({ run: { allowedCommands: ["true", "test", ".claude/bin/verify", ".claude/bin/trace", "bash .git/check-bye.sh"] } });
     write(r.dir, ".git/check-bye.sh", "test -f bye.txt || { echo 'FAIL tests/v.test.ts > bye'; seq 1 60; exit 1; }\n");
     const verify = "bash .git/check-bye.sh";
     const tasks = [

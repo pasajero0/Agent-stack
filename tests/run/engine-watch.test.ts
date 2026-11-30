@@ -13,8 +13,18 @@ import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { abortOnSignals, registerWatch } from "../../src/run/engine/signals.js";
 import { cleanupLine, cleanupOffLine, turnCleanupOff, type CleanupWhen, type ProcEntry, type ProcessIo } from "../../src/run/leftovers.js";
 import { ownSet, startWatch, type ProcessWatch } from "../../src/run/process-watch.js";
-import { cleanupProjects } from "../hooks/fixture.js";
-import { DESC, impl, makeFakeExecutable, quietProcesses, repo, text, type Repo } from "./engine-fixture.js";
+import { cleanupProjects, write } from "../hooks/fixture.js";
+import { DESC, impl, makeFakeExecutable, quietProcesses, repo, text, type Json, type Repo } from "./engine-fixture.js";
+
+/**
+ * allow1: a test command with a $, brackets or a redirect into .git/ runs from a script file in .git/; its command
+ * `bash .git/check.sh` is in the default allow list.
+ */
+function scripted(body: string, gates: { lint?: string; run?: Json } = {}): Repo {
+  const r = repo({ ...gates, test: "bash .git/check.sh" });
+  write(r.dir, ".git/check.sh", `${body}\n`);
+  return r;
+}
 
 /** watch1 AC-16: `sandbox.on` makes `callClaude` see an outer sandbox (the refusal case); off for every other test. */
 const sandbox = vi.hoisted(() => ({ on: false }));
@@ -147,8 +157,7 @@ describe("watch1 AC-14: a reason turns cleanup off for this io", () => {
 
   it("watch1 AC-14: groups are still killed and no cleanup line is printed while cleanup is off", async () => {
     // The check starts a background sleep in its group, then runs past the timeout; the group kill takes both.
-    const cmd = "sleep 60 & echo $! > .git/bg.pid; sleep 60";
-    const r = repo({ test: cmd, run: { checkTimeoutMin: 0.01 } });
+    const r = scripted("sleep 60 & echo $! > .git/bg.pid; sleep 60", { run: { checkTimeoutMin: 0.01 } });
     r.script([impl({ writes: { "notes.txt": "n\n" } })]);
     const io = fakeIo(SANDBOX);
     expect(await startRun({ ...r.opts(), processes: io, mode: "quick", description: DESC })).toBe(1);
@@ -341,7 +350,7 @@ describe("watch1 AC-6: cleanup after a check", () => {
   });
 
   it("watch1 AC-6: a red check (green on its rerun) adds one record when check, and kill got the pid", async () => {
-    const r = repo({ test: "if [ -f notes.txt ] && [ ! -f .git/red-once ]; then touch .git/red-once; exit 1; fi" });
+    const r = scripted("if [ -f notes.txt ] && [ ! -f .git/red-once ]; then touch .git/red-once; exit 1; fi");
     r.script([impl({ writes: NOTES })]);
     const io = markedIo(r, "checks:Q1");
     const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC });
@@ -351,7 +360,7 @@ describe("watch1 AC-6: cleanup after a check", () => {
   });
 
   it("watch1 AC-6: a check that times out adds one record when check, and kill got the pid", async () => {
-    const r = repo({ test: "if [ -f notes.txt ]; then sleep 60; fi", run: { checkTimeoutMin: 0.01 } });
+    const r = scripted("if [ -f notes.txt ]; then sleep 60; fi", { run: { checkTimeoutMin: 0.01 } });
     r.script([impl({ writes: NOTES })]);
     const io = markedIo(r, "checks:Q1");
     expect(await startRun({ ...r.opts(), processes: io, mode: "quick", description: DESC })).toBe(1);
@@ -360,7 +369,7 @@ describe("watch1 AC-6: cleanup after a check", () => {
   });
 
   it("watch1 AC-6: an abort while the check runs adds one record when check, and the run is written interrupted", async () => {
-    const r = repo({ test: "if [ -f notes.txt ]; then : > .git/in-check; sleep 60; fi" });
+    const r = scripted("if [ -f notes.txt ]; then : > .git/in-check; sleep 60; fi");
     r.script([impl({ writes: NOTES })]);
     const io = markedIo(r, "checks:Q1");
     const ac = new AbortController();
@@ -387,11 +396,11 @@ describe("watch1 AC-15: a reading error around a check turns cleanup off", () =>
   it(
     "watch1 AC-15: the second watch reading of a check gives an error: one line, cleanupOff, the same check result, no later reading",
     async () => {
-      const on = repo({ test: SLOW_TEST, lint: LINT });
+      const on = scripted(SLOW_TEST, { lint: LINT });
       on.script([impl({ writes: NOTES })]);
       expect(await startRun({ ...on.opts({ gate: ["a"] }), processes: quietProcesses(), mode: "quick", description: DESC }), text(on)).toBe(0);
 
-      const r = repo({ test: SLOW_TEST, lint: LINT });
+      const r = scripted(SLOW_TEST, { lint: LINT });
       r.script([impl({ writes: NOTES })]);
       const io = fakeIo(null);
       let atCheck = 0;
@@ -585,7 +594,7 @@ describe("watch1 AC-8: the driver ends while a watch runs", () => {
   });
 
   it("watch1 AC-8: process exit while base-check runs: the engine's watch is cleaned with when end, and not again by the engine", async () => {
-    const r = repo({ test: ": > .git/in-check; sleep 60" });
+    const r = scripted(": > .git/in-check; sleep 60");
     const io = markedIo(r, "base-check");
     const err = catchStderr();
     try {
@@ -669,7 +678,7 @@ describe("watch1 AC-19: the driver ends with no live watch", () => {
 
 describe("watch1 AC-7: the first signal ends a check as aborted", () => {
   it("watch1 AC-7: SIGTERM while base-check runs: one record when check, written before the run is written interrupted", async () => {
-    const r = repo({ test: ": > .git/in-check; sleep 60" });
+    const r = scripted(": > .git/in-check; sleep 60");
     const io = markedIo(r, "base-check");
     await alone(["SIGTERM"], async () => {
       const s = abortOnSignals();

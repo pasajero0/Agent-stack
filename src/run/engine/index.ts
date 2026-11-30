@@ -5,6 +5,7 @@
 import { rmSync } from "node:fs";
 import { DEFAULT_STAGE_PATTERN } from "../../claude/gates.js";
 import { loadRunConfig, readLanguage } from "../config.js";
+import { requireAllowedAtStart } from "../allow-list.js";
 import { requireSameFlow } from "../spec-flow.js";
 import { RunError } from "../errors.js";
 import { answersPrompter, selectPrompter, type Prompter } from "../gate.js";
@@ -156,6 +157,8 @@ export function startRun(o: EngineOptions & { mode: Mode; description: string; s
     const description = o.description.trim();
     if (description === "") throw new RunError(`The description is empty: say what to do, e.g. ${commandName()} run quick "fix the README typo".`, 1);
     const cfg = loadRunConfig(dir);
+    // allow1 AC-7: before the run folder and the lock exist.
+    requireAllowedAtStart(dir, cfg, o.mode);
     // AC-72: an old harness stops the run here, before any call, not halfway at a missing agent section.
     requireHarness(dir);
     if (o.mode === "task" && cfg.stagePattern !== DEFAULT_STAGE_PATTERN) {
@@ -266,6 +269,8 @@ export function resumeRun(o: EngineOptions & { id?: string }): Promise<ExitCode>
     }
     requireHarness(dir);
     const cfg = loadRunConfig(dir);
+    // allow1 AC-7: the run file and the lock stay as they are when this stops the resume.
+    requireAllowedAtStart(dir, cfg, run.mode);
     requireSameFlow(run, cfg.specFlow);
     const mode = modeSteps(run.mode);
     const { kind, task } = parseNext(run.next);
