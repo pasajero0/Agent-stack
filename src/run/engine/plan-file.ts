@@ -7,6 +7,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { isObj } from "../config.js";
 import { RunError } from "../errors.js";
+import { git } from "../git.js";
 import { criterionText } from "../prompts.js";
 import type { RunConfig, RunFile } from "../types.js";
 import { commandName } from "./command.js";
@@ -135,6 +136,18 @@ export function readSpec(dir: string, cfg: RunConfig, stage: string): string {
   return readFileSync(file, "utf8");
 }
 
+/**
+ * The spec a plan read checks against (defer1 Contract "The plan is checked against the approved spec"): the
+ * `specApproved` blob when there is one, so a spec edit not yet approved does not stop the run; else the file.
+ */
+export function planSpec(dir: string, cfg: RunConfig, stage: string, approved: string | null): string {
+  if (approved !== null) {
+    const r = git(dir, ["cat-file", "blob", approved]);
+    if (r.ok) return r.stdout;
+  }
+  return readSpec(dir, cfg, stage);
+}
+
 /** effort1 AC-15: what the human does about a missing complexity or splitReason, or null for any other problem. */
 function fixByHand(problem: string): string | null {
   if (/^task \S+ needs a complexity of /.test(problem)) return 'Add "complexity" to each task by hand';
@@ -145,12 +158,13 @@ function fixByHand(problem: string): string | null {
 
 /**
  * The approved plan as it is on disk now (verify may have set `passes`); a broken one is exit 1. A missing
- * complexity or splitReason names the fix and the cancel command of run `runId` (effort1 AC-15).
+ * complexity or splitReason names the fix and the cancel command of run `runId` (effort1 AC-15). With `approved`
+ * (the run's `specApproved`) the plan is checked against that blob, not the working tree (defer1 AC-11).
  */
-export function readPlan(dir: string, cfg: RunConfig, stage: string, runId: string): PlanTask[] {
+export function readPlan(dir: string, cfg: RunConfig, stage: string, runId: string, approved: string | null = null): PlanTask[] {
   const file = tasksPath(dir, stage);
   const text = existsSync(file) ? readFileSync(file, "utf8") : "";
-  const r = text === "" ? "tasks.json is missing" : parsePlan(text, readSpec(dir, cfg, stage), false);
+  const r = text === "" ? "tasks.json is missing" : parsePlan(text, planSpec(dir, cfg, stage, approved), false);
   if (typeof r === "string") {
     const fix = fixByHand(r);
     const end = fix === null ? "Restore it, or cancel the run." : `${fix}, or cancel the run: ${commandName()} run --cancel ${runId}.`;
@@ -171,7 +185,7 @@ export function requirePlanOnResume(dir: string, cfg: RunConfig, run: RunFile): 
   if (run.mode !== "task" || run.stage === null || BEFORE_PLAN.has(run.next)) return;
   if (run.next === "gate:limit" && run.returnTo !== null && BEFORE_PLAN.has(run.returnTo)) return;
   if (!existsSync(tasksPath(dir, run.stage))) return;
-  readPlan(dir, cfg, run.stage, run.id);
+  readPlan(dir, cfg, run.stage, run.id, run.specApproved);
 }
 
 /** The sha256 of a tasks.json text, kept in a plan-approve reject (AC-14). */

@@ -246,7 +246,7 @@ function cardSource(ctx: Ctx, text: string, view: PlanView): string {
 
 /** The plan on disk now: readPlan first, so a plan removed while the gate waited is its clean refusal, not a crash. */
 function planNow(ctx: Ctx, stage: string): { view: PlanView; text: string } {
-  const tasks = readPlan(ctx.projectDir, ctx.cfg, stage, ctx.run.id);
+  const tasks = readPlan(ctx.projectDir, ctx.cfg, stage, ctx.run.id, ctx.run.specApproved);
   const text = readFileSync(tasksPath(ctx.projectDir, stage), "utf8");
   return { view: planView(ctx, tasks), text };
 }

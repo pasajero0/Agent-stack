@@ -11,6 +11,7 @@ import { blockingCount, isBlocking, parseReview, type ReviewOutput } from "../sc
 import { judgeCall } from "./call.js";
 import { driverCheck, Interrupted, type CheckItem, type Ctx, type StepHandler } from "./context.js";
 import { newChanges, newPassedChanges, testChangesText } from "./frozen.js";
+import { specPath } from "./plan-file.js";
 import { finishReplaceVerify } from "./replace-verify.js";
 import { lastImplement, START_NOTE } from "./steps-implement.js";
 import { baseOf, failAttempt, taskOf, timedOutError, toLimit } from "./task-core.js";
@@ -110,9 +111,17 @@ export const checks: StepHandler = async (ctx, id) => {
 
 const MAX_FILE_CHARS = 20_000;
 
-/** The task diff as text: tracked changes against the base, then each untracked file in full. */
-export function taskDiffText(dir: string, base: string): string {
-  const tracked = git(dir, ["diff", "--no-renames", base, "--", ".", ":(exclude).claude/tmp"]).stdout;
+/**
+ * The stage's spec file in task mode, or null. It is never task work (defer1 Contract): a spec edit made while
+ * gate:limit waits stays out of the review diff and the task commit; the next implement or gate:accept shows it.
+ */
+function stageSpec(ctx: Ctx): string | null {
+  return ctx.run.mode === "task" && ctx.run.stage !== null ? specPath(ctx.cfg, ctx.run.stage) : null;
+}
+
+/** The task diff as text: tracked changes against the base, then each untracked file in full; `spec` is left out. */
+export function taskDiffText(dir: string, base: string, spec: string | null = null): string {
+  const tracked = git(dir, ["diff", "--no-renames", base, "--", ".", ":(exclude).claude/tmp", ...(spec === null ? [] : [`:(exclude)${spec}`])]).stdout;
   const untracked = git(dir, ["ls-files", "--others", "--exclude-standard", "-z"])
     .stdout.split("\0")
     .filter((p) => p !== "" && !p.startsWith(".claude/tmp/"));
@@ -153,7 +162,7 @@ function blockingItems(r: ReviewOutput): string {
 export const review: StepHandler = async (ctx, id) => {
   const task = taskOf(ctx, id);
   const info = ctx.mode.taskInfo(ctx, task.id);
-  const diff = taskDiffText(ctx.projectDir, baseOf(task));
+  const diff = taskDiffText(ctx.projectDir, baseOf(task), stageSpec(ctx));
   const report = lastImplement(ctx).report;
   const prompt = (feedback: string | null): string => {
     const p = reviewPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, diff, report, verify: info.verify, verifyChanges: task.verifyChanges ?? [] });
@@ -196,12 +205,15 @@ export const commit: StepHandler = async (ctx, id) => {
     task.commit = head;
     return after();
   }
+  // defer1: the spec file is never in a task commit, also after `v` or `e` with a spec edit in the tree.
+  const spec = stageSpec(ctx);
+  const work = (paths: string[]): string[] => paths.filter((p) => p !== spec);
   // Q1: a commit the human made by hand (gate:limit `v`) carries the task: nothing is left to commit, so HEAD is the commit.
-  if (head !== base && dirtyPaths(dir).length === 0 && git(dir, ["merge-base", "--is-ancestor", base, "HEAD"]).ok) {
+  if (head !== base && work(dirtyPaths(dir)).length === 0 && git(dir, ["merge-base", "--is-ancestor", base, "HEAD"]).ok) {
     task.commit = head;
     return after();
   }
-  const paths = taskDiffPaths(dir, base);
+  const paths = work(taskDiffPaths(dir, base));
   if (paths.length === 0) {
     task.commit = "empty";
     return after();

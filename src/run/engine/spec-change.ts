@@ -1,12 +1,12 @@
 /**
- * Spec flow branch: has the approved spec changed, and how gate:spec-approve approves the change (v04 AC-88;
- * defer1 Contract "Spec change", AC-4, AC-11). Apart from steps-spec.ts so that implement and the gates can ask
+ * Spec flow branch: has the approved spec changed, and how gate:spec-approve approves or restores the change (v04
+ * AC-88; defer1 Contract "Spec change", AC-4, AC-5, AC-11). Apart from steps-spec.ts so that implement and the gates can ask
  * without importing the spec step.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RunError } from "../errors.js";
-import { commitPaths, git, normaliseHeader } from "../git.js";
+import { commitPaths, git, headSha, normaliseHeader } from "../git.js";
 import { invalid } from "./card.js";
 import { resumeHint } from "./context.js";
 import type { Ctx } from "./context.js";
@@ -123,19 +123,20 @@ function withEntry(md: string, entry: string): string {
 }
 
 /**
- * Records the approval, writes the `## Changes` entry and commits only the spec file; the reason reaches git as
- * argv. A refused commit takes the record back, puts the file and its index entry back, and exits 1 (AC-11).
+ * Records the gate decision, writes `text` into the spec file and, with a `header`, commits only the spec file. A
+ * refused commit takes the record back, puts the file and its index entry back, and exits 1 (AC-11).
  */
-function commitReason(ctx: Ctx, stage: string, file: string, reason: string): void {
+function writeSpec(ctx: Ctx, file: string, decision: string, comment: string | null, text: (before: string) => string, header: string | null): void {
   const { run } = ctx;
   const dir = ctx.projectDir;
   const path = join(dir, file);
   const before = readFileSync(path, "utf8");
   const staged = git(dir, ["ls-files", "-s", "--", file]).stdout;
   const decisions = run.humanDecisions;
-  recordGate(ctx, "gate:spec-approve", "approve", reason);
-  writeFileSync(path, withEntry(before, `- ${today()} — ${reason} (approved at gate:spec-approve, run ${run.id})`));
-  const c = commitPaths(dir, [file], normaliseHeader("docs", stage, `spec — ${reason}`));
+  recordGate(ctx, "gate:spec-approve", decision, comment);
+  writeFileSync(path, text(before));
+  if (header === null) return;
+  const c = commitPaths(dir, [file], header);
   if (!c.ok) {
     run.gates.pop();
     run.humanDecisions = decisions;
@@ -145,6 +146,44 @@ function commitReason(ctx: Ctx, stage: string, file: string, reason: string): vo
     run.status = "waiting";
     throw new RunError(`The spec commit was refused:\n${c.output.trim()}\nFix the cause, then ${resumeHint(run.id)}.`, 1);
   }
+}
+
+/** Writes the `## Changes` entry and commits only the spec file; the reason reaches git as argv (AC-4, AC-11). */
+function commitReason(ctx: Ctx, stage: string, file: string, reason: string): void {
+  const entry = `- ${today()} — ${reason} (approved at gate:spec-approve, run ${ctx.run.id})`;
+  writeSpec(ctx, file, "approve", reason, (before) => withEntry(before, entry), normaliseHeader("docs", stage, `spec — ${reason}`));
+}
+
+/**
+ * The spec file is never task work (Contract): after `a` or `r` the open task (task base set, no commit, not
+ * deferred) gets HEAD as its base, so implement neither undoes a spec commit nor counts it as the task's.
+ */
+function rebaseOpenTask(ctx: Ctx): void {
+  const head = headSha(ctx.projectDir);
+  for (const t of ctx.run.tasks) if (t.taskBase !== null && t.commit === null && t.deferred === undefined) t.taskBase = head;
+}
+
+/** True for `r` alone or `r` and text at gate:spec-approve. */
+export const isRestoreAnswer = (s: string): boolean => /^r(\s|$)/.test(s);
+
+/**
+ * `r` at gate:spec-approve after a change (defer1 AC-5): records `restore` (the text after r is its comment) and
+ * writes the approved blob back into the spec file. If HEAD's spec differs from it (the human committed the change),
+ * the restore is committed as `docs(<stage>): restore the approved spec`; else the index entry goes back to HEAD.
+ */
+export function restoreChanged(ctx: Ctx, stage: string, file: string, answer: string): StepEvent {
+  const { run } = ctx;
+  const dir = ctx.projectDir;
+  const approved = run.specApproved;
+  if (approved === null) throw new Error("gate:spec-approve: no approved spec to restore");
+  const blob = git(dir, ["cat-file", "blob", approved]);
+  if (!blob.ok) throw new RunError(`The approved spec (blob ${approved.slice(0, 7)}) cannot be read: ${blob.stderr.trim()}. Fix the cause, then ${resumeHint(run.id)}.`, 1);
+  const comment = answer.slice(1).trim();
+  const committed = specBlob(dir, file) !== approved;
+  writeSpec(ctx, file, "restore", comment === "" ? null : comment, () => blob.stdout, committed ? normaliseHeader("docs", stage, "restore the approved spec") : null);
+  if (!committed) git(dir, ["reset", "-q", "--", file]);
+  rebaseOpenTask(ctx);
+  return { type: "reapproved" };
 }
 
 /** True for `a` and text: the answer approves a changed spec with a reason, valid or not. */
@@ -176,6 +215,7 @@ export function approveChanged(ctx: Ctx, stage: string, file: string, answer: st
   if (reason === null) recordGate(ctx, "gate:spec-approve", "approve");
   else commitReason(ctx, stage, file, reason);
   run.specApproved = specBlob(dir, file);
+  rebaseOpenTask(ctx);
   return { type: "reapproved" };
 }
 

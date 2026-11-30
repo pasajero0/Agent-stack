@@ -17,7 +17,7 @@ import { ask, comment, humanFeedback, NO_INPUT, recordGate } from "./gates.js";
 import { A, decisionFacts, Facts, GateChanged, invalid, showCard } from "./card.js";
 import { criteriaOf, readSpec, specAcIds, specPath } from "./plan-file.js";
 import type { StepEvent } from "./transitions.js";
-import { approveChanged, changeFacts, isReasonAnswer, section, specBlob, specChanged, treeBlob } from "./spec-change.js";
+import { approveChanged, changeFacts, isReasonAnswer, isRestoreAnswer, restoreChanged, section, specBlob, specChanged, treeBlob } from "./spec-change.js";
 import { boundsFeedback, checkRole, guardRole, requireBranch, requireClean, undoGit, undoOutside, under, withFeedback, type RoleMark } from "./role-bounds.js";
 import { toLimit } from "./task-core.js";
 import { commandName } from "./command.js";
@@ -299,7 +299,7 @@ function specApproveCard(ctx: Ctx, stage: string, file: string, blob: string, ag
 /**
  * Spec flow branch: the human approves the committed spec here, not by a merge (AC-87). After a spec change it
  * comes back with `returnTo` set (AC-88): `a <reason>` commits the change, plain `a` takes a human commit with a
- * new `## Changes` entry (defer1 AC-4, AC-11).
+ * new `## Changes` entry, `r` restores the approved spec (defer1 AC-4, AC-5, AC-11).
  */
 const specApproveGate: StepHandler = async (ctx) => {
   const { run, cfg } = ctx;
@@ -328,7 +328,7 @@ const specApproveGate: StepHandler = async (ctx) => {
     const a = await ask(ctx, "spec> ");
     if (a === null) return NO_INPUT;
     const s = a.trim();
-    const deciding = s === "a" || (again && isReasonAnswer(s)) || (!again && (s === "r" || s.startsWith("r ")));
+    const deciding = s === "a" || (again && (isReasonAnswer(s) || isRestoreAnswer(s))) || (!again && (s === "r" || s.startsWith("r ")));
     if (deciding && treeBlob(dir, file) !== blob) {
       // The spec changed while the gate waited: show the new one before any decision (AC-68).
       blob = shown();
@@ -340,6 +340,8 @@ const specApproveGate: StepHandler = async (ctx) => {
       if (ev !== null) return ev;
       continue;
     }
+    // defer1 AC-5: the approved spec back into the file; a refused commit exits 1 (AC-11).
+    if (again && isRestoreAnswer(s)) return restoreChanged(ctx, stage, file, s);
     if (s === "a") {
       recordGate(ctx, "gate:spec-approve", "approve");
       run.specApproved = specBlob(dir, file);
@@ -356,7 +358,12 @@ const specApproveGate: StepHandler = async (ctx) => {
       recordGate(ctx, "gate:spec-approve", "reject", c, { head: headSha(dir) });
       return { type: "reject" };
     }
-    invalid(ctx, again ? "Answer a <reason> (approve; the driver writes the ## Changes entry and commits the spec) or c (cancel)." : "Answer a (approve), r (reject, then a comment) or c (cancel).");
+    invalid(
+      ctx,
+      again
+        ? "Answer a <reason> (approve; the driver writes the ## Changes entry and commits the spec), r (restore the approved spec) or c (cancel)."
+        : "Answer a (approve), r (reject, then a comment) or c (cancel)."
+    );
   }
 };
 
