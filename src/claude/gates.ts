@@ -16,6 +16,8 @@ export type CodeBy = "driver" | "anyone";
  * harness works the same for any language. Edited by a human (guard-file blocks the agent).
  */
 export interface GatesConfig {
+  /** The path of the JSON Schema deployed next to the file (Q1). Editors read it; the driver and hooks ignore it. */
+  $schema: string;
   mode: GateMode;
   baseBranch: string;
   specsDir: string;
@@ -137,10 +139,14 @@ export function runSettingDefaults(): Record<string, unknown> {
   };
 }
 
+/** Where gates.json points to its schema: the file `generate` and `update` deploy next to it (Q1). */
+export const GATES_SCHEMA_REF = "./gates.schema.json";
+
 /** `routing` is the default routing the caller read (and checked) from `_routing.json`. */
 export function buildGatesConfig(p: HarnessParams, routing: Record<string, unknown>): GatesConfig {
   const generated = p.generatedGlobs ? p.generatedGlobs.split("|") : [];
   return {
+    $schema: GATES_SCHEMA_REF,
     mode: "interactive",
     baseBranch: p.mainBranch,
     specsDir: `${p.docsDir}specs`,

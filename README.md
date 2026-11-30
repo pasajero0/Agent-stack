@@ -136,6 +136,40 @@ Detected for node, python, go and rust (other stacks get empty defaults to fill 
 | `run.allowedCommands` | the allow list: the commands the driver may run as checks (a task's verify, the test and lint commands). A command outside the list is refused and the run stops at gate:limit with the reason `refused-command`. To add one, put it in the list, for example `"run": { "allowedCommands": ["pnpm vitest run", "pnpm tsc --noEmit"] }`. Optional |
 | `layers` | architecture boundaries, empty until an ADR sets them: `[{"name": "domain stays pure", "files": ["src/domain/*"], "forbid": ["infra/"], "adr": "docs/adr/0003-layers.md"}]` |
 
+**The settings by group.** `generate` and `update` deploy `.claude/gates.schema.json` next to `gates.json`, and
+`gates.json` points to it with `"$schema": "./gates.schema.json"`. An editor then shows these words, the allowed
+values and the default of each key. Unknown keys are allowed; the driver and the hooks ignore `$schema`.
+
+| Group | Key | What it does |
+| --- | --- | --- |
+| project | `baseBranch` | The branch that merged specs are read from. |
+| project | `packageManager` | The one package manager of the project. |
+| project | `forbiddenPackageManagers` | The package managers that guard-bash blocks. |
+| project | `language` | The language of the operator chat and of the terms. Both default to en. |
+| commands and checks | `commands` | The test and lint commands of the project. |
+| commands and checks | `lintMatch` | The case-globs of the files that the lint hook checks. |
+| commands and checks | `testGlobs` | The case-globs of test files; trace looks for criteria there and the driver freezes these tests. |
+| commands and checks | `slo` | The code-health limits for the files a branch changed. null means report only. |
+| commands and checks | `health` | The project health metrics; each command prints one number and {files} is the changed code files. |
+| commands and checks | `docsLayout` | The case-globs where Markdown files belong; health reports a changed .md outside them. Empty means no check. |
+| commands and checks | `layers` | The architecture boundaries: files in a layer may not add imports that match forbid. |
+| spec and stages | `specsDir` | The folder of the specs; each stage has <specsDir>/<stage>/SPEC.md. |
+| spec and stages | `adrDir` | The folder of the ADRs. |
+| spec and stages | `stagePattern` | A regex on the last part of the branch name; group 1 is the stage id. |
+| spec and stages | `specGate` | strict: no code without a merged spec. stage: only on a stage branch. off: no check. |
+| spec and stages | `specFlow` | How a human approves a spec: merge (the spec branch is merged) or branch (one person, one branch). |
+| spec and stages | `openPaths` | The case-globs that stay editable without a merged spec. |
+| spec and stages | `glossary` | The glossary file that trace checks spec terms against. An empty string turns the check off. |
+| protection | `mode` | interactive: confirm each diff. autonomous: no confirmations, installs denied. |
+| protection | `codeBy` | Who may edit code: driver (only a live driver run) or anyone (the emergency exit, set by hand). |
+| protection | `protectedGlobs` | The case-globs of generated files and lockfiles; they are never hand-edited. |
+| protection | `installPatterns` | The patterns of install commands; guard-bash asks (interactive) or denies (autonomous). |
+| protection | `cheatGuard` | Turns cheat-guard on or off. |
+| protection | `cheatPatterns` | The patterns whose count must not grow in an edit, such as skipped tests. |
+| protection | `sandbox` | The network of the OS sandbox for Bash. |
+| models | `routing` | Which model and effort each task runs on, by size S, M, L (low, medium, high), and for retry, risky and scout. |
+| run | `run` | The settings of the driver (agent-stack run). |
+
 **Default doc layout for a monorepo** (workspaces — pnpm, npm/yarn, `go.work`, Cargo — or an `apps/` or
 `packages/` folder; e.g. api + web + contracts): project docs (specs, ADRs, guides) under `docs/`, a
 `README.md` in each app or package, package `CHANGELOG.md`s, plus `.claude/` and `.github/`. Keep docs next to the code instead? Change `docsLayout` and record the decision in an ADR.
