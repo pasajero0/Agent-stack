@@ -1,13 +1,29 @@
 name: CI
 
+# One full run per push, not two (0.6.2):
+# - a push to release/** or hotfix/** runs the full check (Linux catches what macOS hides, defect #53);
+# - a pull request from such a branch runs only the commit message lint: the push run already checked its head;
+# - a pull request from any other branch runs the full check;
+# - a push to main (after a merge) runs the fast part only: the same code passed the full check on its branch;
+# - a new push cancels the older run of the same branch or pull request.
+
 on:
   push:
     branches: [main, "release/**", "hotfix/**"]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
+    if: >-
+      github.event_name == 'push' ||
+      !(startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'hotfix/'))
     runs-on: ubuntu-latest
+    env:
+      FULL: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,8 +52,30 @@ jobs:
       - run: pnpm build
 
       # Slow tests spawn bash and git; fewer at once keeps a loaded runner from failing unrelated tests.
-      - run: pnpm test:slow --minWorkers=1 --maxWorkers=2
+      - if: env.FULL == 'true'
+        run: pnpm test:slow --minWorkers=1 --maxWorkers=2
+
+  commitlint:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
 
       - name: Lint PR commit messages
-        if: github.event_name == 'pull_request'
-        run: pnpm exec commitlint --from "${{ github.event.pull_request.base.sha }}" --to "${{ github.event.pull_request.head.sha }}" --verbose
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose

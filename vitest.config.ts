@@ -13,6 +13,8 @@ const SLOW = [
   "tests/run/defer1-limit-card.test.ts",
   "tests/run/q1-limit-answers.test.ts",
   "tests/run/frozen.test.ts",
+  // Q1: the spec-approve card tests drive whole runs.
+  "tests/run/spec-review-loop.test.ts",
   "tests/run/git.test.ts",
   "tests/run/process-group.test.ts",
   "tests/run/progress.test.ts",

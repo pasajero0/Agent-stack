@@ -11,7 +11,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, git } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { findingsFacts, parseFindings } from "../../src/run/engine/spec-findings.js";
-import { runDir } from "../../src/run/store.js";
+import { stageTmp } from "../../src/run/engine/plan-file.js";
 import { specPrompt } from "../../src/run/prompts.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 import { clarify, scout, spec, specMd, STAGE, TASK_DESC } from "./engine-task-fixture.js";
@@ -30,6 +30,16 @@ describe("Q1 texts", () => {
     // The reviewer has no Write tool: the author writes its findings into the file after each call.
     expect(s).toContain("After each reviewer call, you write what it returns into `spec-findings.md`");
     expect(s).not.toMatch(/reviewer[^.]*writes[^.]*spec-findings\.md/);
+  });
+
+  it("Q1 AC-7: the skill and the agent name the stage folder, not the run folder", () => {
+    const s = read("skills/spec/SKILL.md");
+    const a = read("agents/spec-reviewer.md");
+    expect(s).toContain("`spec-excerpts.md` in the stage folder `.claude/tmp/<stage>/`");
+    expect(s).toContain("`spec-findings.md` in the stage folder");
+    expect(a).toContain("`spec-excerpts.md` in the stage folder");
+    expect(a).toContain("`spec-findings.md` (in the stage folder)");
+    for (const t of [s, a]) expect(t).not.toMatch(/run's folder|run folder/);
   });
 
   it("Q1 AC-2: the agent holds the two modes, the three severities and no old severity words", () => {
@@ -63,12 +73,13 @@ describe("Q1 texts", () => {
     const dir = mkdtempSync(join(tmpdir(), "q1-"));
     mkdirSync(join(dir, ".claude/skills/spec"), { recursive: true });
     writeFileSync(join(dir, ".claude/skills/spec/SKILL.md"), "SKILL for $ARGUMENTS\n");
-    const p = specPrompt(dir, { stage: "A1", title: "T", description: "D", answers: [], runFolder: "/r/run-1" });
-    expect(p).toContain("/r/run-1/spec-excerpts.md");
-    expect(p).toContain("/r/run-1/spec-findings.md");
+    const p = specPrompt(dir, { stage: "A1", title: "T", description: "D", answers: [], stageFolder: ".claude/tmp/A1" });
+    expect(p).toContain(".claude/tmp/A1/spec-excerpts.md");
+    expect(p).toContain(".claude/tmp/A1/spec-findings.md");
+    expect(p).not.toContain("runs/");
     expect(p).toContain("full pass 1 of 3");
     expect(p).toContain("with Edit");
-    expect(p).toContain("After each spec-reviewer call, you write what it returns into `/r/run-1/spec-findings.md`");
+    expect(p).toContain("After each spec-reviewer call, you write what it returns into `.claude/tmp/A1/spec-findings.md`");
     expect(p).not.toMatch(/spec-reviewer writes/);
   });
 
@@ -123,7 +134,7 @@ describe("Q1 spec-approve card", () => {
     r.script([scout(), clarify(), spec()]);
     expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
     if (findings !== null) {
-      const file = join(runDir(r.dir, r.run().id), "spec-findings.md");
+      const file = join(r.dir, stageTmp(STAGE), "spec-findings.md");
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, findings);
     }
@@ -137,6 +148,7 @@ describe("Q1 spec-approve card", () => {
     expect(t).toContain("full pass 3 of 3");
     expect(t).toContain("NOT CLEAN");
     expect(t).toContain("Acceptance criteria, line 41");
+    expect(t).not.toContain("run's folder");
   }, 60_000);
 
   it("Q1 AC-6: a spec with no red finding shows no such mark", async () => {
@@ -154,7 +166,8 @@ describe("Q1 spec-approve card", () => {
     r.script([scout(), clarify(), spec(), spec({ writes: { [specFile]: `${specMd()}\nOne more line.\n` } })]);
     expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:spec-approve");
-    const folder = runDir(r.dir, r.run().id);
+    const folder = join(r.dir, stageTmp(STAGE));
+    mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, "spec-findings.md"), F);
     writeFileSync(join(folder, "spec-excerpts.md"), "old excerpts\n");
     r.out.length = 0;

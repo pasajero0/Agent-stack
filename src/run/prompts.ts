@@ -115,7 +115,7 @@ export function clarifyPrompt(projectDir: string, p: { description: string; used
 
 export function specPrompt(
   projectDir: string,
-  p: { stage: string; title: string; description: string; answers: AnswerRecord[]; map?: readonly string[]; budget?: { size: string; lines: number; criteria: number }; runFolder?: string }
+  p: { stage: string; title: string; description: string; answers: AnswerRecord[]; map?: readonly string[]; budget?: { size: string; lines: number; criteria: number }; stageFolder?: string }
 ): string {
   const skill = loadSkill(projectDir, "spec", `${p.stage} ${p.title}`);
   const budget =
@@ -126,11 +126,11 @@ export function specPrompt(
           "",
         ];
   const review =
-    p.runFolder === undefined
+    p.stageFolder === undefined
       ? []
       : [
           "",
-          `Under the driver, the step Review of the skill above is one fixed loop: excerpts once, full pass, point fixes, full pass again; at most 3 full passes (count them in words: full pass 1 of 3). Put the code and doc excerpts the spec stands on, each with its path and line numbers, into \`${p.runFolder}/spec-excerpts.md\` before you write; you and the spec-reviewer read that file, not the code. The spec-reviewer cannot write files. After each spec-reviewer call, you write what it returns into \`${p.runFolder}/spec-findings.md\`: \`Full passes: N\`, then one line per finding: \`- <critical|warning|suggestion> | <open|closed> | <section> | <line> | <what is wrong>\`; after a point check, update the open or closed mark of each finding. The driver reads this file for the spec-approve card: if you do not write it, the card shows no review. Fix only the lines of the open critical findings, with Edit, never by writing the file again. After the third full pass an open critical finding is not fixed again: the driver shows it to the human on the spec-approve card. Warnings and suggestions never start a new pass.`,
+          `Under the driver, the step Review of the skill above is one fixed loop: excerpts once, full pass, point fixes, full pass again; at most 3 full passes (count them in words: full pass 1 of 3). Put the code and doc excerpts the spec stands on, each with its path and line numbers, into \`${p.stageFolder}/spec-excerpts.md\` before you write; you and the spec-reviewer read that file, not the code. The spec-reviewer cannot write files. After each spec-reviewer call, you write what it returns into \`${p.stageFolder}/spec-findings.md\`: \`Full passes: N\`, then one line per finding: \`- <critical|warning|suggestion> | <open|closed> | <section> | <line> | <what is wrong>\`; after a point check, update the open or closed mark of each finding. The driver reads this file for the spec-approve card: if you do not write it, the card shows no review. Fix only the lines of the open critical findings, with Edit, never by writing the file again. After the third full pass an open critical finding is not fixed again: the driver shows it to the human on the spec-approve card. Warnings and suggestions never start a new pass.`,
         ];
   const answers = p.answers
     .filter((a) => a.group !== "minor")

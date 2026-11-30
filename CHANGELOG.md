@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.2 — Published from a tag
+
+- **npm releases come from GitHub Actions** (`.github/workflows/publish.yml`): a `v*` tag, or "Run workflow" with
+  a tag, checks that the tag matches `package.json`, runs the full check, packs, and publishes with npm trusted
+  publishing — no npm token and no one-time code. The job with the publish right runs only GitHub's own actions.
+- **The spec review files live in the stage folder** (`.claude/tmp/<stage>/spec-excerpts.md` and
+  `spec-findings.md`). In 0.6.1 they were named in the run folder, which guard-file closes to roles, so the
+  spec-approve card never saw the findings.
+- **CI runs the full check once per push**, not twice: a pull request from a release branch runs only the commit
+  message lint, a push to `main` runs the fast part, and a new push cancels the older run.
+- **README: "How work enters"** — the operator chat and its three paths (fix commit, quick run, task run).
+
 ## 0.6.1 — A stop is not a dead end
 
 A run that stops can now go on without a cancel: the human's answer reaches every later attempt, a hand fix is

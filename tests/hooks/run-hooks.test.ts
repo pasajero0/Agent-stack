@@ -191,6 +191,13 @@ describe("guard-file: run folder", () => {
     expect(runHook(live, "guard-file.sh", writeTool(join(live, ".claude/tmp/runs/lock"), "{}"), env(RUN)).code).toBe(2);
   });
 
+  it("Q1 AC-7: a role may write the two spec review files in the stage folder, and still not in the run folder", () => {
+    for (const f of ["spec-findings.md", "spec-excerpts.md"]) {
+      expect(runHook(dir, "guard-file.sh", writeTool(join(dir, `.claude/tmp/A0/${f}`), "x")).code).toBe(0);
+      expect(runHook(dir, "guard-file.sh", writeTool(join(dir, `.claude/tmp/runs/${RUN}/${f}`), "x")).code).toBe(2);
+    }
+  });
+
   it("v04 AC-27: reading the run folder, and writing next to it, stay allowed", () => {
     expect(runHook(dir, "guard-file.sh", readTool(join(dir, `.claude/tmp/runs/${RUN}/run.json`))).code).toBe(0);
     for (const rel of [".claude/tmp/A0/notes.md", ".claude/tmp/runs.md", ".claude/tmp/runsheet/x.md"]) {
