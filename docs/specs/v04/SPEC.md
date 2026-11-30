@@ -145,12 +145,13 @@ word for this spec only is marked `(local)`.
   cli.mjs path>"`. It is found once per process. A hint adds the subcommand: `<command name> run --resume <id>`,
   `<command name> update`.
 - **Hint** (local): a line the driver prints with a command for the human to run.
-- **Harness floor** (local): the lowest harness version this driver needs, a constant in the driver: **0.4.1**
-  (the agent sections the driver reads, AC-67). It rises only when the driver needs a harness file or section
-  that an older harness lacks. A section the driver needs is also checked when it is read (AC-67; grill1
-  AC-11: the grill skill's `## Under the driver`), so an old harness stops there with a message. The floor
-  itself rises at a release: grill1 leaves it at 0.4.1, and the release raises it to 0.6.0. Versions compare as
-  numbers, part by part: 0.10.0 is above 0.4.2.
+- **Harness floor** (local): the lowest harness version this driver needs, a constant in the driver: **0.6.0**
+  (the matcher `.claude/bin/allowed` that the driver calls for every check command, allow1; before 0.6.0 the
+  floor was 0.4.1, for the agent sections the driver reads, AC-67). It rises only when the driver needs a harness
+  file or section that an older harness lacks. A section the driver needs is also checked when it is read (AC-67;
+  grill1 AC-11: the grill skill's `## Under the driver`), so an old harness stops there with a message. The floor
+  itself rises at a release: the 0.6.0 release raised it from 0.4.1 to 0.6.0. Versions compare as numbers, part
+  by part: 0.10.0 is above 0.4.2.
 
 ## References
 
@@ -1238,6 +1239,9 @@ Manual check, once, with the real `claude` on a scratch repo:
   line, for a check or a claude call. Why: Q1 — a 7-minute final check showed no line in `progress.log`, so a
   watcher could not tell work from a hang.
 
+- 2026-11-30 — Terms (Harness floor), AC-72: the floor is 0.6.0, raised from 0.4.1 by the 0.6.0 release. Why: the
+  driver calls `.claude/bin/allowed` for every check command (allow1), and a harness before 0.6.0 does not have
+  that file.
 - 2026-11-28 — "Role prompts" (clarify, spec), "One source of rules", AC-4, "Role outputs" (clarify), "Gate
   input" (answers), "Gate card" (`prompts`), the `--answer` example, run file rows `answers` and `proposal`,
   AC-68, Term "Harness floor": grill1. Why: the clarify rules now come from the grill skill, which asks main

@@ -1,8 +1,13 @@
 # Changelog
 
-## 0.6.0 — unreleased
+## 0.6.0 — A run you can leave alone
 
-Code is written by the driver only. A chat no longer edits code; it runs the work with `/drive`.
+Code is written by the driver only. A chat no longer edits code; it runs the work with `/drive`. The driver
+kills the processes a step leaves behind, runs only the check commands a human listed, and says what it does
+while a check runs.
+
+- **Breaking: the driver needs harness 0.6.0.** It calls `.claude/bin/allowed`, which an older harness does not
+  have. Run `update` before the first run; the driver refuses an older harness with that hint.
 
 - **Breaking: a missing `codeBy` now means `"driver"`:** a chat no longer edits code; it runs the work with
   `/drive`. The one line to get the old behaviour: `"codeBy": "anyone"` in `.claude/gates.json`.

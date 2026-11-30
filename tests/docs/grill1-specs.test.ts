@@ -143,7 +143,7 @@ describe("grill1 specs: v04", () => {
     expect(flat).toContain("A section the driver needs is also checked when it is read");
     expect(flat).toContain("AC-67; grill1 AC-11");
     expect(flat).toContain("The floor itself rises at a release");
-    expect(flat).toContain("**0.4.1**");
+    expect(flat).toContain("**0.6.0**");
   });
 });
 

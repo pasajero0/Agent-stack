@@ -7,7 +7,7 @@ const read = (p: string): string => readFileSync(resolve(__dirname, "../..", p),
 describe("grill1 docs", () => {
   it("grill1 AC-23: CHANGELOG, README and the /drive skill name the minor questions", () => {
     const changelog = read("CHANGELOG.md");
-    const start = changelog.indexOf("## 0.6.0 — unreleased");
+    const start = changelog.indexOf("## 0.6.0 — ");
     expect(start).toBeGreaterThanOrEqual(0);
     const rest = changelog.slice(start + 5);
     const next = rest.indexOf("\n## ");

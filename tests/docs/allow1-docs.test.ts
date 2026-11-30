@@ -35,7 +35,7 @@ describe("allow1 docs", () => {
 
   it("allow1 AC-15: CHANGELOG 0.6.0 names the allow list, run.allowedCommands and stats version: 3", () => {
     const changelog = read("CHANGELOG.md");
-    const start = changelog.indexOf("## 0.6.0 — unreleased");
+    const start = changelog.indexOf("## 0.6.0 — ");
     expect(start).toBeGreaterThanOrEqual(0);
     const rest = changelog.slice(start + 5);
     const next = rest.indexOf("\n## ");

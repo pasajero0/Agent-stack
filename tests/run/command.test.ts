@@ -68,7 +68,7 @@ describe("harness floor (AC-72)", () => {
 
   it("v04 AC-72: an older harness is refused with code 1 and the update hint", () => {
     expect(() => requireHarness(project(JSON.stringify({ templateVersion: "0.4.0" })))).toThrow(
-      /The harness is 0\.4\.0; this driver needs 0\.4\.1 or later: run agent-stack update, then commit \.claude\//
+      /The harness is 0\.4\.0; this driver needs 0\.6\.0 or later: run agent-stack update, then commit \.claude\//
     );
   });
 

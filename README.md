@@ -240,7 +240,7 @@ on the first attempt, attempts per task, rejects at gates, limit stops, calls, w
 the totals with call outcomes by role and permission denials. `--json` gives the same numbers for a program.
 Spec: [docs/specs/stats1/SPEC.md](docs/specs/stats1/SPEC.md).
 Hints print the command as you started it (`agent-stack run …`, or `node <path>/cli.mjs run …`). A run starts
-only on a harness from 0.4.1 on; with an older one it says to run `update` first.
+only on a harness from 0.6.0 on; with an older one it says to run `update` first.
 
 **Config.** The optional `run` key of `.claude/gates.json` (defaults live in code, so `update` need not touch it):
 
