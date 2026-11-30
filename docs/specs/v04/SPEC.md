@@ -309,7 +309,9 @@ and the driver exits with code 3.
   `templates/claude/agents/spec-reviewer.md`. Only a critical finding is red; notes never open a pass. The
   findings are lines `- <severity> | <open|closed> | <section> | <line> | <text>` under `Full passes: N`.
   The spec-reviewer has no Write tool: the spec role writes what the reviewer returns into `spec-findings.md`
-  after each reviewer call. With no such file, the card shows no review line and no mark.
+  after each reviewer call. With no such file, the card shows no review line and no mark. Before each spec role
+  call, the driver removes `spec-findings.md` and `spec-excerpts.md` from the run's folder (F1), so the card never
+  shows a pass count or findings of an earlier spec attempt (after a reject or a retry).
 - **Spec role budget (size1):** the spec prompt and `/spec` tell the role the confirmed size and its budget,
   and what to cut first: repeats of an earlier spec or the glossary (link instead), a local term used once,
   more than one criterion per behaviour, a section that only restates the task. A role over budget writes one
@@ -1291,6 +1293,9 @@ Manual check, once, with the real `claude` on a scratch repo:
   Why: in run r-20261130-145227 the spec step took 38.5 minutes, 33 of them in 6 review rounds (the skill says
   3) with 129 file reads. The review is one fixed loop with 3 severities; the card shows the full passes, the open
   critical findings and the notes.
+- 2026-11-30 — Spec review loop: F1. Why: the findings file of a rejected spec attempt stayed in the run's folder,
+  so the next spec-approve card could show its pass count and findings. The driver removes `spec-findings.md` and
+  `spec-excerpts.md` before each spec role call.
 - 2026-11-30 — Role table (implement's allowed commands): Q1. Why: the test command may be two commands joined by
   AND, so a file path reaches only the second one and the whole suite runs (run r-20261130-004515, T6, 37
   minutes). The new optional key `commands.testFile` is a prefix that runs the test files after it. When it is

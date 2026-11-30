@@ -3,7 +3,7 @@
  * Spec: docs/specs/v04/SPEC.md, "Gate card" (spec-approve). The loop itself is in templates/claude/skills/spec/SKILL.md.
  * Form: `Full passes: N` and one line per finding: `- <critical|warning|suggestion> | <open|closed> | <section> | <line> | <what is wrong>`.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { runDir } from "../store.js";
 
@@ -43,6 +43,14 @@ export function parseFindings(md: string): SpecFindings {
 export function readFindings(projectDir: string, runId: string): SpecFindings | null {
   const file = join(runDir(projectDir, runId), "spec-findings.md");
   return existsSync(file) ? parseFindings(readFileSync(file, "utf8")) : null;
+}
+
+/** The review files of the spec role in the run folder; an earlier spec attempt must not reach the card. */
+export const REVIEW_FILES = ["spec-findings.md", "spec-excerpts.md"] as const;
+
+/** Removes the review files of an earlier spec attempt; the driver calls it before each spec role call. */
+export function clearReviewFiles(projectDir: string, runId: string): void {
+  for (const f of REVIEW_FILES) rmSync(join(runDir(projectDir, runId), f), { force: true });
 }
 
 /** The card lines: the count of full passes, the open red findings, the warnings, the count of suggestions. */

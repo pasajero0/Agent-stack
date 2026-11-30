@@ -58,7 +58,7 @@ A sentence in a spec that says a fact about the machine was not checked is alway
 | 5a. Constraints checkable | a constraint with no way to check it; a stage that adds storage, a service or a dependency with no "Must not" | a check that is named but weak | a check that could be a command |
 | 6. Transitions covered | a state-table row that no criterion references | a row covered only by a sub-point | — |
 | 7. NFRs have numbers | an NFR with no number | a number with no condition (load, environment) | a round number that could be exact |
-| 8. No contradictions | two criteria that cannot both hold; an example the contract does not give; a task text that breaks a criterion in force | a term used two ways; a decision assumed and not stated; a link between ADR and Decisions that is one-way; a new word that never reached `## Terms` | a term that could be a shared word |
+| 8. No contradictions | two criteria that cannot both hold; an example the contract does not give; a task text that breaks a criterion in force | a term used two ways; an undefined term; a decision assumed and not stated; a link between ADR and Decisions that is one-way; a new word that never reached `## Terms` | a term that could be a shared word |
 | 9. No implementation leaks | a criterion that fixes how, against the contract | a criterion that hints at how | a word that names a tool |
 | 10. Verifiable | a "How to verify" with no concrete command; a command that cannot pass; a sentence that says a fact about the machine was not checked | a command that cannot filter by AC id | a command that could be shorter |
 | 11. Claims about code are true | a file, symbol, dependency or endpoint the spec relies on is missing (cite the excerpt or code location); a fact the excerpts do not support | the name, location, signature or behaviour differs from the claim; a claim right but imprecise in a way that would mislead the builder | a naming preference |
@@ -71,15 +71,22 @@ Notes on the items:
 1. **Sections.** Purpose, Decisions, Terms, Model/transitions, Contract, Constraints, Acceptance criteria, NFR,
    Out of scope, How to verify, Changes — present and filled (empty only where truly not applicable, with a
    reason). Criteria may be grouped by part (Backend, Frontend, …) with ids running on; that is not a finding.
-2. **Criteria are EARS with ids.** Forms: `THE SYSTEM SHALL`, `WHEN … SHALL`, `WHILE … SHALL`,
-   `IF … THEN … SHALL`, `WHERE … SHALL`.
-3. **Testable.** "Handles gracefully", "works correctly", "fast" name no outcome.
+2. **Criteria are EARS with ids.** Each `AC-n` is unique and uses an EARS form (`THE SYSTEM SHALL`,
+   `WHEN … SHALL`, `WHILE … SHALL`, `IF … THEN … SHALL`, `WHERE … SHALL`).
+3. **Testable.** Each criterion names an observable outcome a test can assert (status, value, event,
+   state). "Handles gracefully", "works correctly", "fast" name no outcome.
+4. **Unhappy paths.** Every happy-path criterion has at least one unhappy partner. Look for missing:
+   invalid input, duplicates, timeouts, partial failure, concurrency, limits, permissions, empty/huge data,
+   and hostile input wherever outside text comes in: the list in the grill skill's step "Hunt for the unhappy
+   paths" (`.claude/skills/grill/SKILL.md`).
+5. **Edge cases closed.** Each edge case is a criterion or explicitly out of scope — none left implicit.
 5a. **Constraints are checkable.** Each line of `## Constraints` names how it is checked (a command,
    `health`, `arch-guard`, review).
-4. **Unhappy paths.** Look for missing: invalid input, duplicates, timeouts, partial failure, concurrency,
-   limits, permissions, empty/huge data, and hostile input wherever outside text comes in: the list in the
-   grill skill's step "Hunt for the unhappy paths" (`.claude/skills/grill/SKILL.md`).
-8. **Decisions link both ways:** every `(ADR-NNNN)` cited by a criterion is in the Decisions table, and each
+6. **Transitions covered.** Every row of the state table is referenced by at least one criterion.
+7. **NFRs have numbers** and conditions (load, environment).
+8. **No contradictions or ambiguity.** Two criteria that cannot both hold, terms used two ways, an
+   undefined term, a decision silently assumed instead of stated (→ should be an ADR).
+   **Decisions link both ways:** every `(ADR-NNNN)` cited by a criterion is in the Decisions table, and each
    table row's ADR exists and lists this stage under "Applies to" (or is project-wide).
    **New words are declared.** A named concept a criterion introduces — a state, role, reason, mode, gate or
    status value — is an entry in `## Terms`. If the project has a glossary (`gates.json → glossary`, default
@@ -89,6 +96,8 @@ Notes on the items:
    as the language or runtime would compute it. Do not trust the example's own text. A spec can agree with
    itself and still be wrong: if the contract says `` `Hello, ${name}!` `` with no default, then in JS
    `greet()` gives `'Hello, undefined!'`, not `'Hello, !'`.
+9. **No implementation leaks** into criteria (how, instead of what) unless the contract requires it.
+10. **Verifiable.** "How to verify" gives concrete commands; tests can be filtered by AC id.
 11. **Claims about code are true.** Check every file, symbol, dependency, endpoint or existing behaviour the
     spec names against the excerpts file; if the excerpts do not hold it, that is a finding. Cite the spec
     line and the excerpt or code location. Naming preferences are not findings.

@@ -3,7 +3,7 @@
  * shows the count of full passes, the open red findings and the notes.
  * Spec: docs/specs/v04/SPEC.md, "Gate card" (spec-approve).
  */
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,7 +14,7 @@ import { findingsFacts, parseFindings } from "../../src/run/engine/spec-findings
 import { runDir } from "../../src/run/store.js";
 import { specPrompt } from "../../src/run/prompts.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
-import { clarify, scout, spec, TASK_DESC } from "./engine-task-fixture.js";
+import { clarify, scout, spec, specMd, STAGE, TASK_DESC } from "./engine-task-fixture.js";
 
 const TEMPLATES = join(dirname(fileURLToPath(import.meta.url)), "../../templates/claude");
 const read = (p: string): string => readFileSync(join(TEMPLATES, p), "utf8").replace(/\s+/g, " ");
@@ -46,6 +46,17 @@ describe("Q1 texts", () => {
     const rows = a.split("\n").filter((l) => /^\| (0|1|2|3|4|5|5a|6|7|8|9|10|11)\. /.test(l));
     expect(rows).toHaveLength(13);
     for (const r of rows) expect(r.split("|").length, r).toBe(6);
+  });
+
+  it("Q1 AC-3: the rubric keeps every old check, and the notes come after the table in item order", () => {
+    const a = readFileSync(join(TEMPLATES, "agents/spec-reviewer.md"), "utf8");
+    const row8 = a.split("\n").find((l) => l.startsWith("| 8. ")) ?? "";
+    expect(row8.split("|")[3]).toContain("an undefined term");
+    const notes = a.slice(a.indexOf("Notes on the items:"), a.indexOf("## Output"));
+    expect(a.indexOf("Notes on the items:")).toBeGreaterThan(a.indexOf("| 11. "));
+    expect(notes.replace(/\s+/g, " ")).toContain("Every happy-path criterion has at least one unhappy partner");
+    const order = [...notes.matchAll(/^(\d+a?)\. \*\*/gm)].map((m) => m[1]);
+    expect(order).toEqual(["0", "1", "2", "3", "4", "5", "5a", "6", "7", "8", "9", "10", "11"]);
   });
 
   it("Q1 AC-4: the spec role prompt tells the role about the loop and the files", () => {
@@ -134,5 +145,29 @@ describe("Q1 spec-approve card", () => {
     expect(t).not.toContain("NOT CLEAN");
     const none = await card(null);
     expect(none).not.toContain("NOT CLEAN");
+  }, 60_000);
+
+  it("Q1 AC-5: the driver removes the findings and excerpts files of an earlier spec attempt before the spec role runs again", async () => {
+    const r: Repo = repo({ extra: { specFlow: "branch" } });
+    git(r.dir, "switch", "-q", "-c", "release/1.0");
+    const specFile = `docs/specs/${STAGE}/SPEC.md`;
+    r.script([scout(), clarify(), spec(), spec({ writes: { [specFile]: `${specMd()}\nOne more line.\n` } })]);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(r.run().next).toBe("gate:spec-approve");
+    const folder = runDir(r.dir, r.run().id);
+    writeFileSync(join(folder, "spec-findings.md"), F);
+    writeFileSync(join(folder, "spec-excerpts.md"), "old excerpts\n");
+    r.out.length = 0;
+    expect(await resumeRun({ ...r.opts({ gate: ["r say who greets"] }) }), text(r)).toBe(3);
+    expect(r.run().next).toBe("gate:spec-approve");
+    expect(existsSync(join(folder, "spec-findings.md"))).toBe(false);
+    expect(existsSync(join(folder, "spec-excerpts.md"))).toBe(false);
+    // The resume shows the card of the earlier attempt first; the card after the new spec call is what counts.
+    const all = text(r);
+    expect(all).toContain("full pass 3 of 3");
+    const t = all.slice(all.lastIndexOf("-> spec"));
+    expect(t).toContain("Spec B1: approve");
+    expect(t).not.toContain("full pass");
+    expect(t).not.toContain("NOT CLEAN");
   }, 60_000);
 });

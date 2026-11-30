@@ -21,7 +21,7 @@ import { requireRecordedChange, section, specBlob, specChanged } from "./spec-ch
 import { boundsFeedback, checkRole, guardRole, requireBranch, requireClean, undoGit, undoOutside, under, withFeedback, type RoleMark } from "./role-bounds.js";
 import { toLimit } from "./task-core.js";
 import { commandName } from "./command.js";
-import { findingsFacts, readFindings } from "./spec-findings.js";
+import { clearReviewFiles, findingsFacts, readFindings } from "./spec-findings.js";
 import { readMapLines, scoutMapPath } from "./steps-scout.js";
 
 /**
@@ -133,6 +133,8 @@ const specStep: StepHandler = async (ctx) => {
   for (let round = 0; round < 2; round++) {
     // AC-32: the denials of a call that is undone are dropped.
     const kept = run.humanDecisions.length;
+    // F1: the findings and excerpts of an earlier spec attempt must not reach the spec-approve card.
+    clearReviewFiles(dir, run.id);
     const r = await guardRole(ctx, mark, () => judgeCall(ctx, "spec", (fb) => withFeedback(base, [human, feedback, fb]), parseSpecOut));
     if (r.kind === "fuse") {
       undoGit(ctx, mark);
