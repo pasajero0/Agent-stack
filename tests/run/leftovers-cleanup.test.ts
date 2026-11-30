@@ -15,8 +15,8 @@ const TOKEN = "r-20261129-120000:4242";
 const OTHER = "r-20200101-000000:77";
 const AT = "2026-11-29T12:00:00.000Z";
 
-const entry = (over: Partial<ProcEntry>): ProcEntry => ({
-  pid: 100, ppid: 1, pgid: 100, zombie: false, ageSec: 5, name: "sleep", owner: TOKEN, ...over,
+const entry =(over: Partial<ProcEntry>): ProcEntry => ({
+  pid: 100, ppid: 1, pgid: 100, zombie: false, ageSec: 5, name: "sleep", owner: TOKEN, start: "1", ...over,
 });
 
 /** A fake io: each read gives the next list (the last one repeats); kill records the pid or throws. */
@@ -28,6 +28,9 @@ function fakeIo(lists: ProcEntry[][], killError: (pid: number) => string | null 
       const list = lists[Math.min(reads, lists.length - 1)] ?? [];
       reads++;
       return list;
+    },
+    readAsync() {
+      return Promise.resolve(this.read());
     },
     kill(pid) {
       killed.push(pid);
@@ -87,7 +90,12 @@ describe("scan: what a scan keeps", () => {
   });
 
   it("stop1 AC-15: a read error gives the error", () => {
-    const io: ProcessIo = { read: () => ({ error: "ps not found" }), kill: () => {}, markCheck: () => null };
+    const io: ProcessIo = {
+      read: () => ({ error: "ps not found" }),
+      readAsync: () => Promise.resolve({ error: "ps not found" }),
+      kill: () => {},
+      markCheck: () => null,
+    };
     expect(scan(io, TOKEN)).toEqual({ error: "ps not found" });
     expect(cleanup(io, TOKEN, "call").error).toBe("ps not found");
   });

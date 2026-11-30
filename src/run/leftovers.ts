@@ -3,7 +3,7 @@
  * environment of every claude call and every check, so everything they start inherits it.
  */
 
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 
 import { clock } from "./engine/timing.js";
@@ -17,14 +17,18 @@ export interface ProcEntry {
   ageSec: number | null;
   name: string;
   owner: string | null;
+  /** The start time; null when the list does not give it. */
+  start: string | null;
 }
 
 export interface ProcessIo {
   /** The processes of the list, or the reason the list cannot be read. */
   read(): ProcEntry[] | { error: string };
+  /** One reading that does not block the event loop while `ps` runs. Same result and reasons as `read()`. */
+  readAsync(): Promise<ProcEntry[] | { error: string }>;
   /** SIGKILL to one pid; throws as process.kill does. */
   kill(pid: number): void;
-  /** null when a marked test process shows in `read()`, else the reason. */
+  /** null when the driver sees its own test child with its parent pid and start time, else the reason. */
   markCheck(): string | null;
 }
 
@@ -81,6 +85,10 @@ function ownerOf(envPart: string): string | null {
   }
 }
 
+/** pid ppid pgid state etime, then `lstart` (five C-locale words, groups 6 to 10), then the command (group 11). */
+const MAC_LINE =
+  /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\S+)\s+([A-Z][a-z]{2}) +([A-Z][a-z]{2}) +(\d{1,2}) +(\d{2}:\d{2}:\d{2}) +(\d{4})\s+(.*)$/;
+
 /** Joins the two macOS `ps` outputs (with and without the environment) into entries. */
 export function parseMacList(withEnv: string, plain: string): ProcEntry[] {
   const commands = new Map<number, string>();
@@ -90,10 +98,10 @@ export function parseMacList(withEnv: string, plain: string): ProcEntry[] {
   }
   const out: ProcEntry[] = [];
   for (const line of withEnv.split("\n")) {
-    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\S+)\s+(.*)$/.exec(line);
+    const m = MAC_LINE.exec(line);
     if (!m) continue;
     const pid = Number(m[1]);
-    const full = m[6] ?? "";
+    const full = m[11] ?? "";
     const own = commands.get(pid);
     let owner: string | null = null;
     if (own !== undefined && full.startsWith(own)) owner = ownerOf(full.slice(own.length).replace(/^ /, ""));
@@ -105,9 +113,19 @@ export function parseMacList(withEnv: string, plain: string): ProcEntry[] {
       ageSec: etimeToAgeSec(m[5] ?? ""),
       name: procName(own ?? full),
       owner,
+      start: `${m[6]} ${m[7]} ${m[8]} ${m[9]} ${m[10]}`,
     });
   }
   return out;
+}
+
+/** Field 22 of a Linux `/proc/<pid>/stat` line (the 20th after the last `)`), or null when missing or not a number. */
+export function linuxStart(stat: string): string | null {
+  const close = stat.lastIndexOf(")");
+  if (close < 0) return null;
+  const f = stat.slice(close + 1).trim().split(/\s+/);
+  const v = f[19];
+  return v !== undefined && /^[0-9]+$/.test(v) ? v : null;
 }
 
 /** State, ppid and pgrp of a Linux `/proc/<pid>/stat` line: the fields after the last `)`. */
@@ -121,21 +139,31 @@ export function parseLinuxStat(stat: string): { state: string; ppid: number; pgi
   return { state: f[0], ppid, pgid };
 }
 
-const NOT_VISIBLE = "the run mark is not visible in the process list";
+const NOT_VISIBLE = "the driver's child is not visible in the process list";
+const NO_START = "the process list gives no start time";
+const TIMED_OUT = "ps timed out after 10 s";
 
-/** null when an entry holds the exact owner `check:<pid>`, else the reason. */
-export function markReason(list: ProcEntry[], pid: number): string | null {
-  return list.some((e) => e.owner === `check:${pid}`) ? null : NOT_VISIBLE;
+/** null when the list has the child with parent pid `driverPid` and a start time, else the reason. */
+export function markReason(list: ProcEntry[], childPid: number, driverPid: number): string | null {
+  const e = list.find((x) => x.pid === childPid && x.ppid === driverPid);
+  if (!e) return NOT_VISIBLE;
+  return e.start === null ? NO_START : null;
 }
+
+const psEnv = (): NodeJS.ProcessEnv => ({ ...process.env, LC_ALL: "C" });
+
+const MAC_FIRST = ["-A", "-ww", "-E", "-o", "pid=,ppid=,pgid=,state=,etime=,lstart=,command="];
+const MAC_SECOND = ["-A", "-ww", "-o", "pid=,command="];
 
 function runPs(args: string[], deadline: number, bin: string): string | { error: string } {
   const left = deadline - Date.now();
-  if (left <= 0) return { error: "ps timed out after 10 s" };
+  if (left <= 0) return { error: TIMED_OUT };
   try {
     return execFileSync(bin, args, {
       encoding: "utf8",
       timeout: left,
       maxBuffer: PS_MAX_BUFFER,
+      env: psEnv(),
       stdio: ["ignore", "pipe", "pipe"],
     });
   } catch (err) {
@@ -143,10 +171,46 @@ function runPs(args: string[], deadline: number, bin: string): string | { error:
   }
 }
 
+function runPsAsync(args: string[], deadline: number, bin: string): Promise<string | { error: string }> {
+  const left = deadline - Date.now();
+  if (left <= 0) return Promise.resolve({ error: TIMED_OUT });
+  return new Promise((resolve) => {
+    try {
+      execFile(
+        bin,
+        args,
+        { encoding: "utf8", timeout: left, maxBuffer: PS_MAX_BUFFER, env: psEnv() },
+        (err, stdout, stderr) => {
+          if (!err) {
+            resolve(String(stdout));
+            return;
+          }
+          const e = err as { killed?: unknown; signal?: unknown; code?: unknown; stderr?: unknown };
+          if (e.killed === true && e.signal) {
+            resolve({ error: TIMED_OUT });
+            return;
+          }
+          resolve({ error: psFailure({ code: e.code, stderr: e.stderr ?? stderr }) });
+        },
+      );
+    } catch (err) {
+      resolve({ error: psFailure(err) });
+    }
+  });
+}
+
 function readMac(deadline: number): ProcEntry[] | { error: string } {
-  const withEnv = runPs(["-A", "-ww", "-E", "-o", "pid=,ppid=,pgid=,state=,etime=,command="], deadline, "/bin/ps");
+  const withEnv = runPs(MAC_FIRST, deadline, "/bin/ps");
   if (typeof withEnv !== "string") return withEnv;
-  const plain = runPs(["-A", "-ww", "-o", "pid=,command="], deadline, "/bin/ps");
+  const plain = runPs(MAC_SECOND, deadline, "/bin/ps");
+  if (typeof plain !== "string") return plain;
+  return parseMacList(withEnv, plain);
+}
+
+async function readMacAsync(deadline: number): Promise<ProcEntry[] | { error: string }> {
+  const withEnv = await runPsAsync(MAC_FIRST, deadline, "/bin/ps");
+  if (typeof withEnv !== "string") return withEnv;
+  const plain = await runPsAsync(MAC_SECOND, deadline, "/bin/ps");
   if (typeof plain !== "string") return plain;
   return parseMacList(withEnv, plain);
 }
@@ -159,15 +223,30 @@ function readFileOrNull(path: string): string | null {
   }
 }
 
-function readLinux(deadline: number): ProcEntry[] | { error: string } {
-  let names: string[];
+const LINUX_PS = ["-A", "-o", "pid=,etime="];
+
+function procNames(): string[] | null {
   try {
-    names = readdirSync("/proc");
+    return readdirSync("/proc");
   } catch {
-    return { error: "/proc cannot be read" };
+    return null;
   }
+}
+
+function readLinux(deadline: number): ProcEntry[] | { error: string } {
+  const names = procNames();
+  if (names === null) return { error: "/proc cannot be read" };
+  return linuxEntries(names, runPs(LINUX_PS, deadline, "ps"));
+}
+
+async function readLinuxAsync(deadline: number): Promise<ProcEntry[] | { error: string }> {
+  const names = procNames();
+  if (names === null) return { error: "/proc cannot be read" };
+  return linuxEntries(names, await runPsAsync(LINUX_PS, deadline, "ps"));
+}
+
+function linuxEntries(names: string[], ps: string | { error: string }): ProcEntry[] {
   const ages = new Map<number, number | null>();
-  const ps = runPs(["-A", "-o", "pid=,etime="], deadline, "ps");
   if (typeof ps === "string") {
     for (const line of ps.split("\n")) {
       const m = /^\s*(\d+)\s+(\S+)\s*$/.exec(line);
@@ -202,6 +281,7 @@ function readLinux(deadline: number): ProcEntry[] | { error: string } {
       ageSec: ages.get(pid) ?? null,
       name: procName(command || comm),
       owner,
+      start: linuxStart(stat),
     });
   }
   return out;
@@ -219,24 +299,32 @@ function readReal(): ProcEntry[] | { error: string } {
   return process.platform === "darwin" ? readMac(deadline) : readLinux(deadline);
 }
 
+async function readRealAsync(): Promise<ProcEntry[] | { error: string }> {
+  const bad = unsupported();
+  if (bad) return { error: bad };
+  const deadline = Date.now() + READ_BUDGET_MS;
+  return process.platform === "darwin" ? readMacAsync(deadline) : readLinuxAsync(deadline);
+}
+
 export const realProcesses: ProcessIo = {
   read: readReal,
+  readAsync: readRealAsync,
   kill(pid) {
     process.kill(pid, "SIGKILL");
   },
   markCheck() {
     const bad = unsupported();
     if (bad) return bad;
-    const child = spawn("/bin/sleep", ["30"], {
-      env: { ...process.env, AGENT_STACK_OWNER: `check:${process.pid}` },
-      stdio: "ignore",
+    const child = spawn("/bin/sleep", ["30"], { stdio: "ignore" });
+    let spawnError = "/bin/sleep did not start";
+    child.on("error", (err: Error) => {
+      spawnError = err.message;
     });
-    child.on("error", () => {});
     try {
-      if (child.pid === undefined) return "sleep could not start: /bin/sleep did not start";
+      if (child.pid === undefined) return `sleep could not start: ${spawnError}`;
       const list = readReal();
       if ("error" in list) return list.error;
-      return markReason(list, process.pid);
+      return markReason(list, child.pid, process.pid);
     } finally {
       child.kill("SIGKILL");
     }

@@ -1,12 +1,12 @@
 /** Process io read, unit parts with fake `ps` output (stop1 AC-17, AC-26, AC-27, AC-31). */
 import type { ChildProcess } from "node:child_process";
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("node:child_process", async (orig) => {
   const real = await orig<typeof import("node:child_process")>();
-  return { ...real, execFileSync: vi.fn(), spawn: vi.fn() };
+  return { ...real, execFile: vi.fn(), execFileSync: vi.fn(), spawn: vi.fn() };
 });
 vi.mock("node:fs", async (orig) => {
   const real = await orig<typeof import("node:fs")>();
@@ -26,8 +26,11 @@ import {
 } from "../../src/run/leftovers.js";
 
 const entry = (over: Partial<ProcEntry>): ProcEntry => ({
-  pid: 1, ppid: 0, pgid: 1, zombie: false, ageSec: null, name: "x", owner: null, ...over,
+  pid: 1, ppid: 0, pgid: 1, zombie: false, ageSec: null, name: "x", owner: null, start: "1", ...over,
 });
+
+const LSTART = "Tue Nov  3 04:05:06 2026";
+const START = "Tue Nov 3 04:05:06 2026";
 
 describe("procName: the name rule", () => {
   it("stop1 AC-17: base name of the first word, bracket title kept, arguments dropped", () => {
@@ -58,17 +61,17 @@ describe("etimeToAgeSec", () => {
 
 describe("parseMacList: joins the two ps outputs", () => {
   const first = [
-    "  10     1    10 Ss    05:07 /bin/sleep 30 AGENT_STACK_OWNER=r-20261128-031500:77 HOME=/h",
-    "  11    10    10 Z     01:02:03 node (vitest 2) PATH=/bin",
-    "  12     1    12 S     bad node changed=1",
-    "  13     1    13 S     00:09 only first AGENT_STACK_OWNER=x:1",
+    `  10     1    10 Ss    05:07 ${LSTART} /bin/sleep 30 AGENT_STACK_OWNER=r-20261128-031500:77 HOME=/h`,
+    `  11    10    10 Z     01:02:03 ${LSTART} node (vitest 2) PATH=/bin`,
+    `  12     1    12 S     bad ${LSTART} node changed=1`,
+    `  13     1    13 S     00:09 ${LSTART} only first AGENT_STACK_OWNER=x:1`,
   ].join("\n");
   const second = ["  10 /bin/sleep 30", "  11 node (vitest 2)", "  12 node different"].join("\n");
 
   it("stop1 AC-17: takes the owner from the environment part and the name from the command", () => {
     const list = parseMacList(first, second);
     expect(list.find((e) => e.pid === 10)).toEqual({
-      pid: 10, ppid: 1, pgid: 10, zombie: false, ageSec: 307, name: "sleep", owner: "r-20261128-031500:77",
+      pid: 10, ppid: 1, pgid: 10, zombie: false, ageSec: 307, name: "sleep", owner: "r-20261128-031500:77", start: START,
     });
     const z = list.find((e) => e.pid === 11);
     expect(z?.zombie).toBe(true);
@@ -91,7 +94,7 @@ describe("parseMacList: joins the two ps outputs", () => {
     const lines2: string[] = [];
     for (let i = 1; i <= 12000; i++) {
       const cmd = `/usr/bin/tool${i} ${"x".repeat(60)}`;
-      lines1.push(`${i} 1 ${i} S 00:10 ${cmd} AGENT_STACK_OWNER=o:${i} ${"E=y".repeat(30)}`);
+      lines1.push(`${i} 1 ${i} S 00:10 ${LSTART} ${cmd} AGENT_STACK_OWNER=o:${i} ${"E=y".repeat(30)}`);
       lines2.push(`${i} ${cmd}`);
     }
     const a = lines1.join("\n");
@@ -117,14 +120,18 @@ describe("psFailure: the ps error mapping", () => {
   });
 });
 
-describe("markReason: the owner match", () => {
-  it("stop1 AC-17: null when an entry has the exact check owner", () => {
-    expect(markReason([entry({ owner: "check:42" })], 42)).toBeNull();
+describe("markReason: the child match", () => {
+  it("watch1 AC-9: null when the child has the driver as parent and a start time", () => {
+    expect(markReason([entry({ pid: 42, ppid: 7, start: "5" })], 42, 7)).toBeNull();
   });
 
-  it("stop1 AC-17: the not-visible reason when no entry matches", () => {
-    const reason = "the run mark is not visible in the process list";
-    expect(markReason([entry({ owner: "check:421" }), entry({ owner: null })], 42)).toBe(reason);
+  it("watch1 AC-14: not visible when the pid is missing or its parent is not the driver", () => {
+    const reason = "the driver's child is not visible in the process list";
+    expect(markReason([entry({ pid: 421, ppid: 7 }), entry({ pid: 42, ppid: 1 })], 42, 7)).toBe(reason);
+  });
+
+  it("watch1 AC-14: no start time when the entry has start null", () => {
+    expect(markReason([entry({ pid: 42, ppid: 7, start: null })], 42, 7)).toBe("the process list gives no start time");
   });
 });
 
@@ -163,12 +170,15 @@ const fakeSleep = (pid: number | undefined) => {
   return child;
 };
 
+type AsyncCb = (err: Error | null, stdout: string, stderr: string) => void;
+
 const psOptions = (call: number) => vi.mocked(execFileSync).mock.calls[call]?.[2];
 
 describe("realProcesses on macOS, with a fake ps", () => {
   beforeEach(() => {
     setPlatform("darwin");
     vi.mocked(execFileSync).mockReset();
+    vi.mocked(execFile).mockReset();
     vi.mocked(spawn).mockReset();
     vi.spyOn(Date, "now").mockReturnValue(1_000_000);
   });
@@ -178,13 +188,13 @@ describe("realProcesses on macOS, with a fake ps", () => {
   });
 
   it("stop1 AC-31: read runs both ps calls with a 64 MiB buffer and the 10 s budget", () => {
-    vi.mocked(execFileSync).mockImplementation(fakePs("  7 1 7 S 00:05 /bin/sleep 30 A=1", "  7 /bin/sleep 30"));
+    vi.mocked(execFileSync).mockImplementation(fakePs(`  7 1 7 S 00:05 ${LSTART} /bin/sleep 30 A=1`, "  7 /bin/sleep 30"));
     expect(realProcesses.read()).toEqual([
-      { pid: 7, ppid: 1, pgid: 7, zombie: false, ageSec: 5, name: "sleep", owner: null },
+      { pid: 7, ppid: 1, pgid: 7, zombie: false, ageSec: 5, name: "sleep", owner: null, start: START },
     ]);
     const calls = vi.mocked(execFileSync).mock.calls;
     expect(calls.map((c) => [c[0], c[1]])).toEqual([
-      ["/bin/ps", ["-A", "-ww", "-E", "-o", "pid=,ppid=,pgid=,state=,etime=,command="]],
+      ["/bin/ps", ["-A", "-ww", "-E", "-o", "pid=,ppid=,pgid=,state=,etime=,lstart=,command="]],
       ["/bin/ps", ["-A", "-ww", "-o", "pid=,command="]],
     ]);
     for (const i of [0, 1]) {
@@ -232,21 +242,93 @@ describe("realProcesses on macOS, with a fake ps", () => {
     }
   });
 
-  it("stop1 AC-17: markCheck starts /bin/sleep 30 with check:<pid>, finds it, and kills it", () => {
+  it("watch1 AC-9: markCheck starts /bin/sleep 30, finds it with parent pid and start, gives null, kills it", () => {
     const child = fakeSleep(4242);
-    const own = `check:${process.pid}`;
     vi.mocked(execFileSync).mockImplementation(
-      fakePs(`  4242 1 4242 S 00:00 /bin/sleep 30 HOME=/h AGENT_STACK_OWNER=${own} X=1`, "  4242 /bin/sleep 30"),
+      fakePs(`  4242 ${process.pid} 4242 S 00:00 ${LSTART} /bin/sleep 30`, "  4242 /bin/sleep 30"),
     );
     expect(realProcesses.markCheck()).toBeNull();
-    const [file, args, opts] = vi.mocked(spawn).mock.calls[0] ?? [];
+    const [file, args] = vi.mocked(spawn).mock.calls[0] ?? [];
     expect(file).toBe("/bin/sleep");
     expect(args).toEqual(["30"]);
-    expect((opts as { env?: NodeJS.ProcessEnv } | undefined)?.env?.AGENT_STACK_OWNER).toBe(own);
+    expect(vi.mocked(execFileSync).mock.calls.length).toBe(2);
     expect(child.kill).toHaveBeenCalledWith("SIGKILL");
   });
 
-  it("stop1 AC-17: markCheck gives the ps failed reason of a closed sandbox and still kills the sleep", () => {
+  it("watch1 AC-10: macOS lstart gives start with spaces collapsed, also for a vitest title; ps gets LC_ALL=C", () => {
+    vi.mocked(execFileSync).mockImplementation(
+      fakePs(
+        `  7 1 7 S 00:05 ${LSTART} node (vitest 9) A=1\n  8 1 8 S 00:05 Wed Dec 10 11:12:13 2026 /bin/sleep 5`,
+        "  7 node (vitest 9)\n  8 /bin/sleep 5",
+      ),
+    );
+    const list = realProcesses.read();
+    expect("error" in list ? [] : list.map((e) => [e.name, e.start])).toEqual([
+      ["node (vitest 9)", START],
+      ["sleep", "Wed Dec 10 11:12:13 2026"],
+    ]);
+    for (const i of [0, 1]) expect((psOptions(i) as { env?: NodeJS.ProcessEnv })?.env?.["LC_ALL"]).toBe("C");
+  });
+
+  it("watch1 AC-21: a macOS line whose lstart is - or not in the C form is dropped", () => {
+    vi.mocked(execFileSync).mockImplementation(
+      fakePs(
+        [
+          `  7 1 7 S 00:05 ${LSTART} /bin/ok`,
+          "  8 1 8 S 00:05 - - - - - /bin/dash",
+          "  9 1 9 S 00:05 lun. 3 nov. 2026 04:05:06 /bin/fr",
+        ].join("\n"),
+        "  7 /bin/ok\n  8 /bin/dash\n  9 /bin/fr",
+      ),
+    );
+    const list = realProcesses.read();
+    expect("error" in list ? [] : list.map((e) => e.pid)).toEqual([7]);
+  });
+
+  it("watch1 AC-10: readAsync gives the same entries as read for the same fake output", async () => {
+    const withEnv = `  7 1 7 S 00:05 ${LSTART} node (vitest 9) A=1`;
+    vi.mocked(execFileSync).mockImplementation(fakePs(withEnv, "  7 node (vitest 9)"));
+    vi.mocked(execFile).mockImplementation(
+      fakeImpl<typeof execFile>((_f: string, args: readonly string[], _o: unknown, cb: AsyncCb) =>
+        cb(null, args.includes("-E") ? withEnv : "  7 node (vitest 9)", ""),
+      ),
+    );
+    const sync = realProcesses.read();
+    expect(await realProcesses.readAsync()).toEqual(sync);
+    expect((vi.mocked(execFile).mock.calls[0]?.[2] as { env?: NodeJS.ProcessEnv })?.env?.["LC_ALL"]).toBe("C");
+  });
+
+  it("watch1 AC-23: readAsync gives the reasons of read: timeout, ENOENT, bad option", async () => {
+    const cases: [Record<string, unknown>, string, string][] = [
+      [{ killed: true, signal: "SIGTERM" }, "", "ps timed out after 10 s"],
+      [{ code: "ENOENT" }, "", "ps not found"],
+      [{ code: 1 }, "bad option\nusage\n", "ps failed: bad option"],
+    ];
+    for (const [fields, stderr, reason] of cases) {
+      vi.mocked(execFile).mockImplementation(
+        fakeImpl<typeof execFile>((_f: string, _a: unknown, _o: unknown, cb: AsyncCb) =>
+          cb(Object.assign(new Error("x"), fields), "", stderr),
+        ),
+      );
+      expect(await realProcesses.readAsync()).toEqual({ error: reason });
+    }
+  });
+
+  it("watch1 AC-23: the second macOS ps of readAsync gets only the time left", async () => {
+    let now = 1_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    vi.mocked(execFile).mockImplementation(
+      fakeImpl<typeof execFile>((_f: string, _a: unknown, _o: unknown, cb: AsyncCb) => {
+        now += 4_000;
+        cb(null, "", "");
+      }),
+    );
+    await realProcesses.readAsync();
+    const timeouts = vi.mocked(execFile).mock.calls.map((c) => (c[2] as { timeout?: number }).timeout);
+    expect(timeouts).toEqual([10_000, 6_000]);
+  });
+
+  it("watch1 AC-14: markCheck gives the ps failed reason of a closed sandbox and still kills the sleep", () => {
     const child = fakeSleep(4242);
     vi.mocked(execFileSync).mockImplementation(() => {
       throw Object.assign(new Error("Command failed: /bin/ps"), {
@@ -258,33 +340,63 @@ describe("realProcesses on macOS, with a fake ps", () => {
     expect(child.kill).toHaveBeenCalledWith("SIGKILL");
   });
 
-  it("stop1 AC-17: markCheck gives the not-visible reason when the list hides the mark, and kills the sleep", () => {
+  it("watch1 AC-14: markCheck gives not visible for an entry whose parent is not the driver, and kills the sleep", () => {
     const child = fakeSleep(4242);
     vi.mocked(execFileSync).mockImplementation(
-      fakePs(`  4242 1 4242 S 00:00 /bin/sleep 30 AGENT_STACK_OWNER=check:${process.pid}1`, "  4242 /bin/sleep 30"),
+      fakePs(`  4242 1 4242 S 00:00 ${LSTART} /bin/sleep 30`, "  4242 /bin/sleep 30"),
     );
-    expect(realProcesses.markCheck()).toBe("the run mark is not visible in the process list");
+    expect(realProcesses.markCheck()).toBe("the driver's child is not visible in the process list");
     expect(child.kill).toHaveBeenCalledWith("SIGKILL");
   });
 
-  it("stop1 AC-17: markCheck gives sleep could not start when the sleep has no pid", () => {
+  it("watch1 AC-14: markCheck gives the no-start-time reason on Linux when field 22 is missing", () => {
+    setPlatform("linux");
+    const child = fakeSleep(4242);
+    vi.mocked(readdirSync).mockImplementation(fakeImpl<typeof readdirSync>(() => ["4242"]));
+    vi.mocked(readFileSync).mockImplementation(
+      fakeImpl<typeof readFileSync>((path: string) => {
+        if (path === "/proc/4242/stat") return `4242 (sleep) S ${process.pid} 4242 4242 0 -1`;
+        throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+      }),
+    );
+    vi.mocked(execFileSync).mockImplementation(fakeImpl<typeof execFileSync>(() => ""));
+    try {
+      expect(realProcesses.markCheck()).toBe("the process list gives no start time");
+      expect(child.kill).toHaveBeenCalledWith("SIGKILL");
+    } finally {
+      vi.mocked(readdirSync).mockImplementation(realFs.readdirSync);
+      vi.mocked(readFileSync).mockImplementation(realFs.readFileSync);
+    }
+  });
+
+  it("watch1 AC-14: markCheck gives sleep could not start when the sleep has no pid", () => {
     fakeSleep(undefined);
     expect(realProcesses.markCheck()).toMatch(/^sleep could not start: /);
     expect(vi.mocked(execFileSync)).not.toHaveBeenCalled();
   });
 });
 
+/** A `/proc/<pid>/stat` line: 20 fields after `)`, the 20th is `start` (omitted: the line ends before it). */
+const statLine = (head: string, state: string, ppid: number, pgid: number, start?: string): string => {
+  const f = [state, String(ppid), String(pgid), ...Array<string>(16).fill("0")];
+  if (start !== undefined) f.push(start);
+  return `${head} ${f.join(" ")}`;
+};
+
 describe("realProcesses on Linux, with a fake /proc", () => {
   const files: Record<string, string> = {
-    "/proc/42/stat": "42 (my) proc) S 1 40 40 0 -1",
+    "/proc/42/stat": statLine("42 (my) proc)", "S", 1, 40, "123456"),
     "/proc/42/cmdline": "/bin/sleep\u000030\u0000",
     "/proc/42/environ": "A=1\u0000AGENT_STACK_OWNER=r-20261128-031500:77\u0000",
-    "/proc/1/stat": "1 (init) S 0 1 1 0 -1",
+    "/proc/1/stat": statLine("1 (init)", "S", 0, 1, "5"),
     "/proc/1/cmdline": "/sbin/init\u0000",
   };
+  const saved = { ...files };
   beforeEach(() => {
     setPlatform("linux");
+    Object.assign(files, saved);
     vi.mocked(execFileSync).mockReset();
+    vi.mocked(execFile).mockReset();
     vi.spyOn(Date, "now").mockReturnValue(1_000_000);
     vi.mocked(readdirSync).mockImplementation(
       fakeImpl<typeof readdirSync>(() => ["1", "42", "self", "abc"]),
@@ -310,9 +422,31 @@ describe("realProcesses on Linux, with a fake /proc", () => {
     });
     const list = realProcesses.read();
     expect(list).toEqual([
-      { pid: 1, ppid: 0, pgid: 1, zombie: false, ageSec: null, name: "init", owner: null },
-      { pid: 42, ppid: 1, pgid: 40, zombie: false, ageSec: null, name: "sleep", owner: "r-20261128-031500:77" },
+      { pid: 1, ppid: 0, pgid: 1, zombie: false, ageSec: null, name: "init", owner: null, start: "5" },
+      { pid: 42, ppid: 1, pgid: 40, zombie: false, ageSec: null, name: "sleep", owner: "r-20261128-031500:77", start: "123456" },
     ]);
+  });
+
+  it("watch1 AC-10: field 22 is start, also when the name holds `) `; readAsync gives the same entries", async () => {
+    files["/proc/42/stat"] = statLine("42 (a) b) c)", "S", 1, 40, "123456");
+    vi.mocked(execFileSync).mockImplementation(fakeImpl<typeof execFileSync>(() => "   42 05:07\n"));
+    vi.mocked(execFile).mockImplementation(
+      fakeImpl<typeof execFile>((_f: string, _a: unknown, _o: unknown, cb: AsyncCb) => cb(null, "   42 05:07\n", "")),
+    );
+    const sync = realProcesses.read();
+    expect("error" in sync ? [] : sync.map((e) => [e.pid, e.start])).toEqual([[1, "5"], [42, "123456"]]);
+    expect(await realProcesses.readAsync()).toEqual(sync);
+    expect((psOptions(0) as { env?: NodeJS.ProcessEnv })?.env?.["LC_ALL"]).toBe("C");
+  });
+
+  it("watch1 AC-21: fewer than 20 fields after ) or a 20th field abc gives start null, the entry stays", () => {
+    files["/proc/42/stat"] = statLine("42 (x)", "S", 1, 40);
+    files["/proc/1/stat"] = statLine("1 (init)", "S", 0, 1, "abc");
+    vi.mocked(execFileSync).mockImplementation(() => {
+      throw Object.assign(new Error("spawnSync ps ENOENT"), { code: "ENOENT" });
+    });
+    const list = realProcesses.read();
+    expect("error" in list ? [] : list.map((e) => [e.pid, e.start])).toEqual([[1, null], [42, null]]);
   });
 
   it("stop1 AC-26: age from ps etime; a pid not in the ps output gets ageSec null", () => {
