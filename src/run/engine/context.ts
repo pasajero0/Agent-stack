@@ -8,7 +8,18 @@ import type { Progress } from "./progress.js";
 import type { Next, RunConfig, RunFile, RunTask } from "../types.js";
 import type { StepEvent, StepKind } from "./transitions.js";
 import { commandName } from "./command.js";
-import { ownerValue, type ProcessIo } from "../leftovers.js";
+import {
+  cleanup,
+  cleanupLine,
+  cleanupOffLine,
+  cleanupOn,
+  cleanupRecord,
+  ownerValue,
+  turnCleanupOff,
+  type CleanupWhen,
+  type ProcessIo,
+} from "../leftovers.js";
+import { ownSet, startWatch, type ProcessWatch } from "../process-watch.js";
 
 export interface Ctx {
   projectDir: string;
@@ -128,6 +139,49 @@ export const resumeHint = (id: string): string => `${commandName()} run --resume
 
 /** The hint to cancel a run, with the command name (AC-73, AC-74). */
 export const cancelHint = (id: string): string => `${commandName()} run --cancel ${id}`;
+
+/** The watch the engine started for one spawned child of a call or a check (watch1). */
+export interface ChildWatch {
+  child: number;
+  watch: ProcessWatch;
+}
+
+/** watch1 AC-15: a reading error turns cleanup off for this io: the line once, `run.cleanupOff`. The loop writes the run. */
+function cleanupOffAfterError(ctx: Ctx, reason: string): void {
+  if (turnCleanupOff(ctx.processes, reason)) ctx.out(cleanupOffLine(reason));
+  ctx.run.cleanupOff = reason;
+}
+
+/**
+ * watch1 AC-1: the watch of the spawned child `child`, or null when cleanup is off for `ctx.processes`. The own set
+ * takes the child and what carries the own token `<run id>:<driver pid>`.
+ */
+export function watchChild(ctx: Ctx, child: number): ChildWatch | null {
+  if (!cleanupOn(ctx.processes)) return null;
+  const set = ownSet(child, `${ctx.run.id}:${process.pid}`);
+  return { child, watch: startWatch(ctx.processes, set, (reason) => cleanupOffAfterError(ctx, reason)) };
+}
+
+/**
+ * watch1 AC-5, AC-6: after the group kill, stops the watch (a reading in flight is added), then cleans up the own
+ * set. A cleanup that counts adds its record to `run.cleanups` and prints its line through the output and
+ * `progress.log`. A reading error (of the watch or of cleanup) turns cleanup off; what was counted stays recorded.
+ */
+export async function cleanUpChild(ctx: Ctx, w: ChildWatch | null, when: CleanupWhen): Promise<void> {
+  if (w === null) return;
+  await w.watch.stop();
+  // AC-15: after a watch reading error no further reading goes through this io.
+  if (!cleanupOn(ctx.processes)) return;
+  const result = cleanup(ctx.processes, w.watch.set, when, w.child);
+  const record = cleanupRecord(result, ctx.run.next);
+  if (record !== null) {
+    (ctx.run.cleanups ??= []).push(record);
+    const line = cleanupLine(record);
+    ctx.out(line);
+    ctx.progress.line(line);
+  }
+  if (result.error !== null) cleanupOffAfterError(ctx, result.error);
+}
 
 /**
  * A check the driver runs. Only the harness scripts (`.claude/bin/…`: verify, trace) get `AGENT_STACK_RUN`, so

@@ -23,7 +23,7 @@ import {
   takeOverLock,
   writeRun,
 } from "../store.js";
-import { markCheckOnce, realProcesses, type ProcessIo } from "../leftovers.js";
+import { cleanupOffLine, markCheckOnce, realProcesses, type ProcessIo } from "../leftovers.js";
 import type { Mode, RunConfig, RunFile } from "../types.js";
 import { findTask, type Ctx, type ModeSteps } from "./context.js";
 import { cancelledText, costText } from "./gates.js";
@@ -94,7 +94,7 @@ function markCheckAtStart(ctx: Ctx): void {
     if (ctx.run.cleanupOff === undefined) return;
     delete ctx.run.cleanupOff;
   } else {
-    ctx.out(`Cleanup is off: the driver cannot read the process list here (${reason}). It cannot find processes this run leaves behind. Run the driver from a terminal outside the sandbox.`);
+    ctx.out(cleanupOffLine(reason));
     ctx.run.cleanupOff = reason;
   }
   writeRun(ctx.projectDir, ctx.run);

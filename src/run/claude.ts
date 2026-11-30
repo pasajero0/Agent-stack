@@ -59,6 +59,8 @@ export interface CallIo {
   signal?: AbortSignal;
   /** Called with one line per tool the role starts, while the call runs (AC-78). */
   onTool?: (line: string) => void;
+  /** Called once, right after the spawn, when the child has a pid (watch1: the engine starts the watch). */
+  onSpawn?: (pid: number) => void;
   /** The driver runs inside an OS sandbox; unset = ask the OS (`insideOuterSandbox`). Tests set it. */
   outerSandbox?: boolean;
   /** The home folder that holds the token file; unset = the user's. Tests set it. */
@@ -294,6 +296,7 @@ export async function callClaude(spec: CallSpec, io: CallIo): Promise<CallOutcom
     reject: false,
     stripFinalNewline: false,
   });
+  if (sub.pid !== undefined) io.onSpawn?.(sub.pid);
   if (io.onTool) {
     // AC-78: one line per tool the role starts, while it runs.
     const onTool = io.onTool;

@@ -346,6 +346,23 @@ export function markCheckOnce(io: ProcessIo): string | null {
   return answer;
 }
 
+/** watch1: cleanup is on for this io (its mark check passed and no reading error turned it off since). */
+export const cleanupOn = (io: ProcessIo): boolean => markCheckOnce(io) === null;
+
+/**
+ * watch1 AC-15: a reading error turns cleanup off for this io, for the life of the process. False when it was off
+ * already, so the caller prints the cleanup-off line once.
+ */
+export function turnCleanupOff(io: ProcessIo, reason: string): boolean {
+  if (typeof markAnswers.get(io) === "string") return false;
+  markAnswers.set(io, reason);
+  return true;
+}
+
+/** The line the driver prints when cleanup turns off (watch1 Contract, "Cleanup off"). */
+export const cleanupOffLine = (reason: string): string =>
+  `Cleanup is off: the driver cannot read the process list here (${reason}). It cannot find processes this run leaves behind. Run the driver from a terminal outside the sandbox.`;
+
 /** One entry of the run mark: `<run id>:<driver pid>`. */
 const MARK_TOKEN = /^r-[0-9]{8}-[0-9]{6}:[1-9][0-9]*$/;
 
