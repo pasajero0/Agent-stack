@@ -6,7 +6,9 @@
 # Usage: .claude/bin/verify [--dry] [TASK_ID ...]     (no ids → every task)
 #   --dry: the same guard and run, but nothing is recorded (no passes, no fails, no verify.log). The driver's
 #          start check uses it before a task's first attempt (v04 AC-63).
-# Exit:  0 all requested tasks pass · 1 some fail · 2 no active stage / bad tasks.json
+#   Each verify is checked first by .claude/bin/allowed (the allow list, allow1), then by guard-bash.
+# Exit:  0 all requested tasks pass · 1 some fail · 2 no active stage / bad tasks.json / the allow list cannot
+#        be read · 3 some requested verify is refused by the allow list (wins over 1)
 set -uo pipefail
 
 PROJECT_DIR=$(cd "$(dirname "$0")/../.." && pwd)
@@ -48,6 +50,39 @@ until mkdir "$lock" 2>/dev/null; do
 done
 trap 'rmdir "$lock" 2>/dev/null' EXIT
 
+# The allow list first, for every requested task, so a list that cannot be read runs no task at all.
+# A_RC / A_LINE: allowed's exit and its one line, in the order of $ids (bash 3.2: indexed arrays only).
+allowed_bin="$PROJECT_DIR/.claude/bin/allowed"
+A_RC=()
+A_LINE=()
+n=0
+while IFS= read -r id; do
+  [ -z "$id" ] && continue
+  cmd=$(jq -r --arg id "$id" '.tasks[] | select(.id == $id) | .verify // empty' "$tasks")
+  a_rc=0
+  a_line=""
+  if [ -n "$cmd" ]; then
+    if [ -f "$allowed_bin" ]; then
+      a_out=$(bash "$allowed_bin" "$cmd" 2>&1)
+      a_rc=$?
+      a_line=$(printf '%s\n' "$a_out" | sed '/^[[:space:]]*$/d' | tail -n 1)
+    else
+      a_rc=127
+      a_line=".claude/bin/allowed is missing"
+    fi
+    case $a_rc in
+      0 | 1) ;;
+      *)
+        echo "verify: the allow list cannot be read: ${a_line:-.claude/bin/allowed exited $a_rc}" >&2
+        exit 2
+        ;;
+    esac
+  fi
+  A_RC[$n]=$a_rc
+  A_LINE[$n]=$a_line
+  n=$((n + 1))
+done <<<"$ids"
+
 log="$(dirname "$tasks")/verify.log"
 [ "$dry" -eq 1 ] && log=/dev/null
 {
@@ -55,9 +90,26 @@ log="$(dirname "$tasks")/verify.log"
 } >>"$log"
 
 failed=0
+refused=0
+n=0
 while IFS= read -r id; do
   [ -z "$id" ] && continue
   cmd=$(jq -r --arg id "$id" '.tasks[] | select(.id == $id) | .verify // empty' "$tasks")
+  a_rc=${A_RC[$n]}
+  a_line=${A_LINE[$n]}
+  n=$((n + 1))
+  if [ -n "$cmd" ] && [ "$a_rc" -eq 1 ]; then
+    # Refused by the allow list: not run; passes becomes false, fails stays (a refusal is not a red check).
+    refused=1
+    echo "FAIL $id — verify command refused by the allow list (${a_line#refused: }): $cmd"
+    if [ "$dry" -eq 0 ]; then
+      tmp="$tasks.tmp.$$"
+      jq --arg id "$id" '.tasks |= map(if .id == $id then .passes = false else . end)' "$tasks" >"$tmp" &&
+        mv "$tmp" "$tasks"
+    fi
+    echo "--- $id (refused): $cmd" >>"$log"
+    continue
+  fi
   # The plan is agent-written, so every verify command passes the same guard as a Bash call:
   # verify must not become a way around the push / package-manager / install rules.
   guard_out=""
@@ -104,10 +156,12 @@ while IFS= read -r id; do
   fi
 done <<<"$ids"
 
+status=$failed
+[ "$refused" -eq 1 ] && status=3
 if [ "$dry" -eq 1 ]; then
   echo "dry run: nothing recorded"
-  exit "$failed"
+  exit "$status"
 fi
 summary=$(jq -r '"\([.tasks[] | select(.passes == true)] | length)/\(.tasks | length) tasks passing"' "$tasks")
 echo "$summary — log: ${log#"$PROJECT_DIR"/}"
-exit "$failed"
+exit "$status"

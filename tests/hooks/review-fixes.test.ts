@@ -19,6 +19,12 @@ function repo(): string {
   return dir;
 }
 
+/** Set `run.allowedCommands` (allow1), so verify runs these fixture commands. */
+function allowList(dir: string, list: string[]): void {
+  const gates = JSON.parse(readFileSync(join(dir, ".claude/gates.json"), "utf-8")) as { run?: Record<string, unknown> };
+  patchGates(dir, { run: { ...(gates.run ?? {}), allowedCommands: list } });
+}
+
 describe("review fixes", () => {
   it("symlinked project dir: a /private/... file_path still hits the gates", () => {
     // A project reached through a symlink (macOS: /var → /private/var) must not read as "outside".
@@ -97,6 +103,7 @@ describe("review fixes", () => {
 
   it("verify: a command reading stdin does not swallow the next tasks", () => {
     const dir = repo();
+    allowList(dir, ["cat", "true"]);
     git(dir, "checkout", "-q", "-b", "A0-work");
     write(
       dir,
@@ -111,6 +118,7 @@ describe("review fixes", () => {
 
   it("verify: parallel runs do not lose each other's results", () => {
     const dir = repo();
+    allowList(dir, ["sleep"]);
     git(dir, "checkout", "-q", "-b", "A0-work");
     const tasks = Array.from({ length: 4 }, (_, i) => ({ id: `T${i}`, verify: "sleep 0.2", passes: false }));
     write(dir, ".claude/tmp/A0/tasks.json", JSON.stringify({ tasks }));

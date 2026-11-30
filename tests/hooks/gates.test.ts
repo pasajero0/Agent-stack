@@ -264,8 +264,13 @@ interface Task {
   fails?: number;
 }
 
-function stageWithTasks(tasks: Task[]): string {
+/** `list`, when given, becomes `run.allowedCommands` (allow1), so verify reaches guard-bash and the run. */
+function stageWithTasks(tasks: Task[], list?: string[]): string {
   const dir = repo();
+  if (list) {
+    const gates = JSON.parse(readFileSync(join(dir, ".claude/gates.json"), "utf-8")) as { run?: Record<string, unknown> };
+    patchGates(dir, { run: { ...(gates.run ?? {}), allowedCommands: list } });
+  }
   setStage(dir, "A0");
   write(dir, ".claude/tmp/A0/tasks.json", JSON.stringify({ stage: "A0", tasks }, null, 2));
   return dir;
@@ -284,7 +289,7 @@ describe("verify runner", () => {
     const dir = stageWithTasks([
       { id: "T1", verify: "true", passes: false },
       { id: "T2", verify: "echo boom; exit 3", passes: false },
-    ]);
+    ], ["true", "echo", "exit"]);
     let r = verify(dir);
     expect(r.code).toBe(1);
     expect(r.out).toContain("PASS T1");
@@ -306,7 +311,7 @@ describe("verify runner", () => {
     const dir = stageWithTasks([
       { id: "T1", verify: "pnpm test && git push", passes: false },
       { id: "T2", verify: "pnpm add left-pad", passes: false },
-    ]);
+    ], ["pnpm test", "git push", "pnpm add"]);
     const r = verify(dir);
     expect(r.code).toBe(1);
     expect(r.out).toContain("FAIL T1 — verify command refused by guard-bash");
@@ -318,7 +323,7 @@ describe("verify runner", () => {
     const dir = stageWithTasks([
       { id: "T1", verify: "true", passes: false },
       { id: "T2", verify: "pnpm add left-pad", passes: false },
-    ]);
+    ], ["true", "pnpm add"]);
     const before = readFileSync(join(dir, ".claude/tmp/A0/tasks.json"), "utf-8");
     let r = verify(dir, "--dry", "T1");
     expect(r.code).toBe(0);

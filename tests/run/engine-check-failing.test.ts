@@ -1,6 +1,6 @@
 /** Defect 60: the feedback of a red check holds the lines that name failing tests, from the whole output. */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { cleanupProjects } from "../hooks/fixture.js";
+import { cleanupProjects, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { DESC, impl, makeFakeExecutable, repo, review, text } from "./engine-fixture.js";
 import { plan, toPlanApprove } from "./engine-task-fixture.js";
@@ -42,8 +42,10 @@ describe("defect 60: failing lines in the feedback of a red check", () => {
   });
 
   it("Q1 failing: the verify check of a task takes the failing lines from the whole verify.log", async () => {
-    const r = repo();
-    const verify = "test -f bye.txt || { echo 'FAIL tests/v.test.ts > bye'; seq 1 60; exit 1; }";
+    // allow1: the braces live in a script file the allow list names.
+    const r = repo({ run: { allowedCommands: ["true", "test", "bash .git/check-bye.sh"] } });
+    write(r.dir, ".git/check-bye.sh", "test -f bye.txt || { echo 'FAIL tests/v.test.ts > bye'; seq 1 60; exit 1; }\n");
+    const verify = "bash .git/check-bye.sh";
     const tasks = [
       { id: "T1", ac: ["AC-1"], tier: "L" as const, verify: "test -f hello.txt" },
       { id: "T2", ac: ["AC-2"], tier: "S" as const, verify },
