@@ -123,6 +123,7 @@ Detected for node, python, go and rust (other stacks get empty defaults to fill 
 | `packageManager`, `forbiddenPackageManagers` | the one package manager, the blocked ones |
 | `installPatterns`, `cheatPatterns` | what counts as an install / a cheat (POSIX regex) |
 | `commands.test`, `commands.lint`, `lintMatch` | test command; per-file lint command with `{file}`; files to lint |
+| `commands.testFile` | optional; a prefix that runs the test files given after it (for example `pnpm vitest run`). The driver lets the implement role run it with any arguments, to check one test file |
 | `testGlobs` | where `trace` looks for tests that name criteria; also the tests `agent-stack run` keeps frozen during a task |
 | `glossary` | the glossary `trace` checks spec Terms against: each `- **Term**` in a spec's `## Terms` is a headword there or is marked `(local)`. Default `docs/GLOSSARY.md` when it exists; `""` turns the check off. Optional, not in the seed |
 | `slo` | code-health limits on changed files: `maxFileLines` (400), `newDependencies` (null = report only) |

@@ -171,6 +171,8 @@ export function planPrompt(
     "",
     "The spec is approved and the branch exists: skip the precondition and step 1; do not run verify, commit or implement.",
     "",
+    "Do not make a task whose only work is to run every check: the driver runs every verify again before the accept gate. A verify that calls `.claude/bin/trace` must name its stage; a verify must not call `.claude/bin/health`.",
+    "",
     "Do not write tasks.json: return the tasks in your output (`tasks`); the program writes the file.",
   ];
   if (p.comment) lines.push("", "The human rejected the previous plan. Their comment:", p.comment);
@@ -221,6 +223,9 @@ export function implementPrompt(
     "",
     p.commands.verify.trim() === "" ? "This task has no verify command." : `The task's verify: \`${p.commands.verify}\` (the driver runs it after you).`,
     p.commands.test.trim() === "" ? "No test command is listed: do not try to run tests; say so in the report." : `The test command: \`${p.commands.test}\`. Run the task's verify (it runs this task's tests; it is allowed exactly as written); do not run the full test command, the driver runs it after you.`,
+    ...(p.commands.testFile?.trim()
+      ? [`To run one test file, use \`${p.commands.testFile.trim()} <file>\`. The test command with a file path after it may run the whole suite, so do not use it for that.`]
+      : []),
     "",
     "Shell commands you may run (anything else is denied, so do not try it):",
     ...allowedCommandLines(p.commands),

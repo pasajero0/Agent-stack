@@ -46,8 +46,9 @@ argument-hint: "<stage id, e.g. A0>"
    - **Tests first, inside each task:** the task writes its failing tests, sees them
      fail, then writes the code that makes them pass. The test name rule lives in
      `.claude/agents/implementer.md`.
-   - **Last task:** `"verify": ".claude/bin/trace && .claude/bin/health && <full test command>"` — every
-     criterion has a test, no test invents one, code health within its SLOs, everything green.
+   - **No task whose only work is to run every check.** The driver runs every verify again before the accept
+     gate. A verify that calls `.claude/bin/trace` must name its stage (`.claude/bin/trace <stage>`). A verify
+     must not call `.claude/bin/health`.
    - **`verify` is a real check of this task only** — tests filtered by AC id, a type check, a script.
      Never `true`, except a task that changes only documentation (Markdown, comments, no behaviour), whose
      verify is `true`: the driver accepts exactly that. Never the whole suite unless the task is "everything

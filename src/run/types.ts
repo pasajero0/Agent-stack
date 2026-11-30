@@ -181,7 +181,8 @@ export interface RunConfig {
   stepTimeoutMin: number;
   checkTimeoutMin: number;
   quickReviewLines: number;
-  commands: { test: string; lint: string };
+  /** `testFile`: a prefix that runs the test files given after it (e.g. `pnpm vitest run`); the implement role may use it. */
+  commands: { test: string; lint: string; testFile?: string };
   lintMatch: string[];
   /** Test files (`gates.json → testGlobs`): their tests are frozen at a task's base (AC-66). */
   testGlobs: string[];

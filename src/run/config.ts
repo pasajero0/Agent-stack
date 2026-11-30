@@ -122,7 +122,12 @@ export function loadRunConfig(projectDir: string): RunConfig {
     stepTimeoutMin: positive(run, "stepTimeoutMin", DEFAULTS.stepTimeoutMin),
     checkTimeoutMin: positive(run, "checkTimeoutMin", DEFAULTS.checkTimeoutMin),
     quickReviewLines: positiveInt(run, "quickReviewLines", DEFAULTS.quickReviewLines),
-    commands: { test: str(cmds, "test", "", "commands.test"), lint: str(cmds, "lint", "", "commands.lint") },
+    commands: {
+      test: str(cmds, "test", "", "commands.test"),
+      lint: str(cmds, "lint", "", "commands.lint"),
+      // Optional: left out when absent or empty, so a config without it reads as before.
+      ...(str(cmds, "testFile", "", "commands.testFile").trim() ? { testFile: str(cmds, "testFile", "", "commands.testFile").trim() } : {}),
+    },
     lintMatch: strings(parsed, "lintMatch"),
     testGlobs: strings(parsed, "testGlobs"),
     specsDir: dirPath(str(parsed, "specsDir", DEFAULTS.specsDir)),

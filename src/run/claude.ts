@@ -18,6 +18,8 @@ export interface CallCommands {
   test: string;
   lint: string;
   verify: string;
+  /** Optional prefix that runs the test files given after it. */
+  testFile?: string;
 }
 
 interface CallSpecBase {
@@ -127,6 +129,8 @@ function implementAllowed(c: CallCommands): string[] {
   const verify = c.verify.trim();
   const out: string[] = [];
   if (test) out.push(`Bash(${test}:*)`);
+  const testFile = c.testFile?.trim() ?? "";
+  if (testFile) out.push(`Bash(${testFile}:*)`);
   if (lintPrefix) out.push(`Bash(${lintPrefix}:*)`);
   out.push("Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)");
   if (verify) out.push(`Bash(${verify})`);

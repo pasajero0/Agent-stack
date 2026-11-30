@@ -23,6 +23,10 @@ Code is written by the driver only. A chat no longer edits code; it runs the wor
 - **Changed: main and minor questions:** the clarify step now loads the `/grill` skill
   (its `## Under the driver` section). It asks at most 5 main questions and at most 10 minor ones, each minor question with a
   recommended answer. gate:answers shows minor answers as `m<n>` lines; the spec states the minor decisions.
+- **Added: `commands.testFile` in `gates.json`:** an optional prefix that runs the test files given after it, for
+  example `pnpm vitest run`. When it is set, the implement role may run it with any arguments and its prompt says
+  how to run one test file. The plan role and the plan skill now say: no task whose only work is to run every
+  check; a verify names its stage when it calls `.claude/bin/trace` and does not call `.claude/bin/health`.
 - **Upgrading:** run `update` so the new `/grill` and `/drive` skill files arrive. `update` drops evidence-gate from `settings.json`, removes the removed files that you did not
   change, and prints the codeBy line. `evidenceGate` in `gates.json` is read by nothing and can be deleted.
 

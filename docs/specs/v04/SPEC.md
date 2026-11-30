@@ -436,7 +436,7 @@ The binary is `$AGENT_STACK_CLAUDE` when it is set (the fake in tests), otherwis
 | clarify | opus | Read,Glob,Grep | default | — |
 | spec | opus | Read,Glob,Grep,Write,Edit,Agent | acceptEdits | — |
 | plan | opus | Read,Glob,Grep | default | — |
-| implement | the route (AC-16, effort1) | Read,Glob,Grep,Edit,Write,Bash | acceptEdits | `Bash(<test command>:*)`, `Bash(<lint prefix>:*)`, `Bash(git status:*)`, `Bash(git diff:*)`, `Bash(git log:*)`, `Bash(git show:*)`, and `Bash(<this task's verify command, verbatim>)` (human-approved at gate:plan-approve; never `.claude/bin/verify`, which writes `passes`); an entry whose command is empty is left out |
+| implement | the route (AC-16, effort1) | Read,Glob,Grep,Edit,Write,Bash | acceptEdits | `Bash(<test command>:*)`, `Bash(<commands.testFile>:*)` (only when `gates.json → commands.testFile` is set), `Bash(<lint prefix>:*)`, `Bash(git status:*)`, `Bash(git diff:*)`, `Bash(git log:*)`, `Bash(git show:*)`, and `Bash(<this task's verify command, verbatim>)` (human-approved at gate:plan-approve; never `.claude/bin/verify`, which writes `passes`); an entry whose command is empty is left out |
 | review | opus | Read,Glob,Grep | default | — |
 
 **Role prompts** (AC-4) start with what the driver has already done, and what the role must not do.
@@ -1204,6 +1204,10 @@ Manual check, once, with the real `claude` on a scratch repo:
   questions (at most 5) and minor questions (at most 10, each with a recommendation). gate:answers gets the
   `minor>` prompt, minor answers go into `answers`, and the spec prompt asks for `### Minor decisions`. The
   floor stays 0.4.1 until the release raises it to 0.6.0.
+- 2026-11-30 — Role table (implement's allowed commands): Q1. Why: the test command may be two commands joined by
+  AND, so a file path reaches only the second one and the whole suite runs (run r-20261130-004515, T6, 37
+  minutes). The new optional key `commands.testFile` is a prefix that runs the test files after it. When it is
+  set, the implement role may run it with any arguments and its prompt says how. Absent or empty: nothing changes.
 - 2026-11-27 — AC-18 (deleted), AC-67 (first sub-bullet), AC-71, Contract (`codeBy`), Decisions ("The driver from
   a chat"): drive1. Why: evidence-gate is gone, so AC-18 has nothing to hold. The implementer has one mode
   section, "Under the driver"; the chat mode is gone. `codeBy` now follows this Contract: a missing key means
