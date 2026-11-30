@@ -299,7 +299,17 @@ and the driver exits with code 3.
   change (AC-88): `a` approve the changed spec, `c` cancel. The card shows the spec's line count and criteria
   count with the budget of the confirmed size (task: 150 lines, 8 criteria; story: 300 lines, 15 criteria). When
   the spec is over either number, the card adds `OVER BUDGET` and the spec's `Over budget: <why>` line. The
-  budget is soft: the driver refuses no run for size (spec size1).
+  budget is soft: the driver refuses no run for size (spec size1). The card also reads `spec-findings.md` in the
+  run's folder (Q1): `review: full pass N of 3`, the count of suggestions, the warnings in one block, and, when a
+  critical finding is open, `NOT CLEAN` with each open critical finding (section and line) under a heading that
+  says the author and the reviewer did not close them. With no open critical finding there is no such mark.
+- **Spec review loop (Q1):** the spec step reviews by one fixed loop: excerpts once (`spec-excerpts.md` in the
+  run's folder), full pass, point fixes with Edit, full pass again; at most 3 full passes. The reviewer's
+  severities are critical (red), warning and suggestion, set per rubric item in
+  `templates/claude/agents/spec-reviewer.md`. Only a critical finding is red; notes never open a pass. The
+  findings are lines `- <severity> | <open|closed> | <section> | <line> | <text>` under `Full passes: N`.
+  The spec-reviewer has no Write tool: the spec role writes what the reviewer returns into `spec-findings.md`
+  after each reviewer call. With no such file, the card shows no review line and no mark.
 - **Spec role budget (size1):** the spec prompt and `/spec` tell the role the confirmed size and its budget,
   and what to cut first: repeats of an earlier spec or the glossary (link instead), a local term used once,
   more than one criterion per behaviour, a section that only restates the task. A role over budget writes one
@@ -1277,6 +1287,10 @@ Manual check, once, with the real `claude` on a scratch repo:
 - 2026-11-30 — Gate card (spec-approve), spec role prompt: size1. Why: in run r-20261130-004515 a small task got
   a spec of 584 lines and 23 criteria (a plan of 10 tasks, 157 minutes against 63). The spec role gets a soft
   size budget by the confirmed size; the card shows the counts and marks a spec over budget.
+- 2026-11-30 — Gate card (spec-approve), spec role prompt, spec skill and spec-reviewer agent: Q1 (review loop).
+  Why: in run r-20261130-145227 the spec step took 38.5 minutes, 33 of them in 6 review rounds (the skill says
+  3) with 129 file reads. The review is one fixed loop with 3 severities; the card shows the full passes, the open
+  critical findings and the notes.
 - 2026-11-30 — Role table (implement's allowed commands): Q1. Why: the test command may be two commands joined by
   AND, so a file path reaches only the second one and the whole suite runs (run r-20261130-004515, T6, 37
   minutes). The new optional key `commands.testFile` is a prefix that runs the test files after it. When it is

@@ -1,0 +1,67 @@
+/**
+ * The spec review findings file `<run folder>/spec-findings.md` and what the gate:spec-approve card shows of it.
+ * Spec: docs/specs/v04/SPEC.md, "Gate card" (spec-approve). The loop itself is in templates/claude/skills/spec/SKILL.md.
+ * Form: `Full passes: N` and one line per finding: `- <critical|warning|suggestion> | <open|closed> | <section> | <line> | <what is wrong>`.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { runDir } from "../store.js";
+
+/** The most full passes the spec step makes. */
+export const MAX_FULL_PASSES = 3;
+
+export type Severity = "critical" | "warning" | "suggestion";
+
+export interface SpecFinding {
+  severity: Severity;
+  open: boolean;
+  section: string;
+  line: string;
+  text: string;
+}
+
+export interface SpecFindings {
+  passes: number;
+  findings: SpecFinding[];
+}
+
+const LINE = /^- (critical|warning|suggestion) \| (open|closed) \| ([^|]*)\| ([^|]*)\| (.*)$/;
+
+/** Parses the findings text; a line that is not in the form is ignored. */
+export function parseFindings(md: string): SpecFindings {
+  const passes = Number(/^Full passes:[ \t]*(\d+)/m.exec(md)?.[1] ?? "0");
+  const findings: SpecFinding[] = [];
+  for (const l of md.split("\n")) {
+    const m = LINE.exec(l.trim());
+    if (m === null) continue;
+    findings.push({ severity: m[1] as Severity, open: m[2] === "open", section: (m[3] ?? "").trim(), line: (m[4] ?? "").trim(), text: (m[5] ?? "").trim() });
+  }
+  return { passes, findings };
+}
+
+/** The findings file of a run, or null when the spec role wrote none. */
+export function readFindings(projectDir: string, runId: string): SpecFindings | null {
+  const file = join(runDir(projectDir, runId), "spec-findings.md");
+  return existsSync(file) ? parseFindings(readFileSync(file, "utf8")) : null;
+}
+
+/** The card lines: the count of full passes, the open red findings, the warnings, the count of suggestions. */
+export function findingsFacts(f: SpecFindings): { facts: string[]; whole: string[] } {
+  const facts = [`review: full pass ${f.passes} of ${MAX_FULL_PASSES}`];
+  const whole: string[] = [];
+  const red = f.findings.filter((x) => x.severity === "critical" && x.open);
+  if (red.length > 0) {
+    whole.push(
+      `NOT CLEAN — the author and the reviewer did not close these ${red.length} red (critical) findings:\n${red
+        .map((x) => `  - ${x.section}, line ${x.line}: ${x.text}`)
+        .join("\n")}`
+    );
+  }
+  const warnings = f.findings.filter((x) => x.severity === "warning");
+  if (warnings.length > 0) {
+    whole.push(`warnings (fix after the release of this stage):\n${warnings.map((x) => `  - ${x.section}, line ${x.line}: ${x.text}`).join("\n")}`);
+  }
+  const suggestions = f.findings.filter((x) => x.severity === "suggestion").length;
+  if (suggestions > 0) facts.push(`suggestions: ${suggestions} (all are in spec-findings.md in the run's folder)`);
+  return { facts, whole };
+}

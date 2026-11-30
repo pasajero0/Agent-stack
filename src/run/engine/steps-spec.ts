@@ -9,7 +9,7 @@ import { RunError } from "../errors.js";
 import { baseRef, branchExists, checkout, commitPaths, createBranch, currentBranch, dirtyPaths, existsOnRef, git, headSha, normaliseHeader, restorePaths, slugify } from "../git.js";
 import { specPrompt } from "../prompts.js";
 import { parseClarify, parseSpecOut, type ClarifyOutput } from "../schemas.js";
-import { writeRun } from "../store.js";
+import { runDir, writeRun } from "../store.js";
 import type { GateRecord, RunConfig, RunFile } from "../types.js";
 import { judgeCall } from "./call.js";
 import { CommandRefused, driverCheck, resumeHint, type Ctx, type StepHandler } from "./context.js";
@@ -21,6 +21,7 @@ import { requireRecordedChange, section, specBlob, specChanged } from "./spec-ch
 import { boundsFeedback, checkRole, guardRole, requireBranch, requireClean, undoGit, undoOutside, under, withFeedback, type RoleMark } from "./role-bounds.js";
 import { toLimit } from "./task-core.js";
 import { commandName } from "./command.js";
+import { findingsFacts, readFindings } from "./spec-findings.js";
 import { readMapLines, scoutMapPath } from "./steps-scout.js";
 
 /**
@@ -125,7 +126,7 @@ const specStep: StepHandler = async (ctx) => {
   requireBranch(ctx, name);
   const mark: RoleMark = { head: headSha(dir), branch: name };
   const file = specPath(cfg, stage);
-  const base = specPrompt(dir, { stage, title, description: run.description, answers: run.answers, map: readMapLines(scoutMapPath(ctx)), budget: specBudget(run.size) });
+  const base = specPrompt(dir, { stage, title, description: run.description, answers: run.answers, map: readMapLines(scoutMapPath(ctx)), budget: specBudget(run.size), runFolder: runDir(dir, run.id) });
   const human = humanFeedback(run);
   let feedback: string | null = null;
   let last: string[] = [];
@@ -250,6 +251,12 @@ function specApproveCard(ctx: Ctx, stage: string, file: string, blob: string, ag
   const over = lines > b.lines || ids.length > b.criteria;
   f.add(`size: ${lines} lines, ${ids.length} criteria; budget for a ${b.size}: ${b.lines} lines, ${b.criteria} criteria`);
   if (over) f.whole(`OVER BUDGET — the spec role says: ${overBudgetReason(md) || "(no reason given)"}`);
+  const found = readFindings(ctx.projectDir, run.id);
+  if (found !== null) {
+    const x = findingsFacts(found);
+    f.add(...x.facts);
+    f.whole(...x.whole);
+  }
   for (const c of criteriaOf(md, ids)) f.add(c.split("\n")[0]?.trim() ?? c);
   for (const o of items(section(md, "Out of scope"))) f.add(`out of scope: ${o}`);
   if (again && run.specApproved !== null) {

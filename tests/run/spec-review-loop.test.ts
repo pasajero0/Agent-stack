@@ -1,0 +1,138 @@
+/**
+ * Q1: the spec step reviews by one fixed loop (full pass, point fixes, full pass again); the spec-approve card
+ * shows the count of full passes, the open red findings and the notes.
+ * Spec: docs/specs/v04/SPEC.md, "Gate card" (spec-approve).
+ */
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { cleanupProjects, git } from "../hooks/fixture.js";
+import { resumeRun, startRun } from "../../src/run/engine/index.js";
+import { findingsFacts, parseFindings } from "../../src/run/engine/spec-findings.js";
+import { runDir } from "../../src/run/store.js";
+import { specPrompt } from "../../src/run/prompts.js";
+import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
+import { clarify, scout, spec, TASK_DESC } from "./engine-task-fixture.js";
+
+const TEMPLATES = join(dirname(fileURLToPath(import.meta.url)), "../../templates/claude");
+const read = (p: string): string => readFileSync(join(TEMPLATES, p), "utf8").replace(/\s+/g, " ");
+
+describe("Q1 texts", () => {
+  it("Q1 AC-1: the skill holds the loop, the pass in words and the limit of 3 full passes", () => {
+    const s = read("skills/spec/SKILL.md");
+    for (const w of ["Excerpts once", "Full pass", "Point fixes", "Full pass again", "full pass 1 of 3", "At most 3 full passes", "spec-excerpts.md", "spec-findings.md", "with Edit"]) {
+      expect(s).toContain(w);
+    }
+    expect(s).toContain("did not close these");
+    expect(s).not.toContain("max 3 rounds");
+    // The reviewer has no Write tool: the author writes its findings into the file after each call.
+    expect(s).toContain("After each reviewer call, you write what it returns into `spec-findings.md`");
+    expect(s).not.toMatch(/reviewer[^.]*writes[^.]*spec-findings\.md/);
+  });
+
+  it("Q1 AC-2: the agent holds the two modes, the three severities and no old severity words", () => {
+    const a = read("agents/spec-reviewer.md");
+    for (const w of ["Full pass", "Point check", "critical", "warning", "suggestion", "spec-excerpts.md", "at most 3", "the one place that says what is critical", "always critical"]) {
+      expect(a).toContain(w);
+    }
+    expect(a).not.toMatch(/\b(blocker|major|minor)\b/i);
+    for (const c of ["stop1", "AC-61", "ps -E"]) expect(a).toContain(c);
+  });
+
+  it("Q1 AC-3: every rubric item has a row with a severity for each kind of failure", () => {
+    const a = readFileSync(join(TEMPLATES, "agents/spec-reviewer.md"), "utf8");
+    const rows = a.split("\n").filter((l) => /^\| (0|1|2|3|4|5|5a|6|7|8|9|10|11)\. /.test(l));
+    expect(rows).toHaveLength(13);
+    for (const r of rows) expect(r.split("|").length, r).toBe(6);
+  });
+
+  it("Q1 AC-4: the spec role prompt tells the role about the loop and the files", () => {
+    const dir = mkdtempSync(join(tmpdir(), "q1-"));
+    mkdirSync(join(dir, ".claude/skills/spec"), { recursive: true });
+    writeFileSync(join(dir, ".claude/skills/spec/SKILL.md"), "SKILL for $ARGUMENTS\n");
+    const p = specPrompt(dir, { stage: "A1", title: "T", description: "D", answers: [], runFolder: "/r/run-1" });
+    expect(p).toContain("/r/run-1/spec-excerpts.md");
+    expect(p).toContain("/r/run-1/spec-findings.md");
+    expect(p).toContain("full pass 1 of 3");
+    expect(p).toContain("with Edit");
+    expect(p).toContain("After each spec-reviewer call, you write what it returns into `/r/run-1/spec-findings.md`");
+    expect(p).not.toMatch(/spec-reviewer writes/);
+  });
+
+  it("Q1 AC-4: the agent has no Write tool and says the caller writes the findings file", () => {
+    const raw = readFileSync(join(TEMPLATES, "agents/spec-reviewer.md"), "utf8");
+    expect(raw).toMatch(/^tools: Read, Glob, Grep$/m);
+    expect(read("agents/spec-reviewer.md")).toContain("The caller writes what you return into it");
+  });
+});
+
+const F = [
+  "Full passes: 3",
+  "- critical | open | Acceptance criteria | 41 | AC-3 has no outcome a test can assert",
+  "- critical | closed | Contract | 12 | a closed one",
+  "- warning | open | NFR | 60 | no load condition",
+  "- suggestion | open | Terms | 9 | a wording",
+  "- suggestion | open | Terms | 10 | another wording",
+].join("\n");
+
+describe("Q1 findings", () => {
+  it("Q1 AC-5: the card lines show the pass count, the open red findings, the warnings and the count of suggestions", () => {
+    const x = findingsFacts(parseFindings(F));
+    expect(x.facts).toContain("review: full pass 3 of 3");
+    expect(x.facts.join("\n")).toContain("suggestions: 2");
+    const w = x.whole.join("\n");
+    expect(w).toContain("NOT CLEAN");
+    expect(w).toContain("did not close");
+    expect(w).toContain("Acceptance criteria, line 41");
+    expect(w).not.toContain("a closed one");
+    expect(w).toContain("no load condition");
+    expect(w).not.toContain("a wording");
+  });
+
+  it("Q1 AC-6: with no open critical finding there is no NOT CLEAN mark", () => {
+    const x = findingsFacts(parseFindings("Full passes: 2\n- critical | closed | Contract | 12 | done\n- warning | open | NFR | 6 | w\n"));
+    expect(x.whole.join("\n")).not.toContain("NOT CLEAN");
+    expect(x.facts).toContain("review: full pass 2 of 3");
+  });
+
+  it("Q1 AC-6: a line not in the form is ignored", () => {
+    expect(parseFindings("Full passes: 1\n- major | open | A | 1 | old word\nnoise").findings).toEqual([]);
+  });
+});
+
+describe("Q1 spec-approve card", () => {
+  beforeAll(makeFakeExecutable);
+  afterEach(() => cleanupProjects());
+
+  async function card(findings: string | null): Promise<string> {
+    const r: Repo = repo({ extra: { specFlow: "branch" } });
+    git(r.dir, "switch", "-q", "-c", "release/1.0");
+    r.script([scout(), clarify(), spec()]);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    if (findings !== null) {
+      const file = join(runDir(r.dir, r.run().id), "spec-findings.md");
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, findings);
+    }
+    r.out.length = 0;
+    expect(await resumeRun({ ...r.opts({ gate: [""] }) }), text(r)).toBe(3);
+    return text(r);
+  }
+
+  it("Q1 AC-5: the card shows the open red findings and marks the spec as not clean", async () => {
+    const t = await card(F);
+    expect(t).toContain("full pass 3 of 3");
+    expect(t).toContain("NOT CLEAN");
+    expect(t).toContain("Acceptance criteria, line 41");
+  }, 60_000);
+
+  it("Q1 AC-6: a spec with no red finding shows no such mark", async () => {
+    const t = await card("Full passes: 1\n- warning | open | NFR | 6 | w\n");
+    expect(t).toContain("full pass 1 of 3");
+    expect(t).not.toContain("NOT CLEAN");
+    const none = await card(null);
+    expect(none).not.toContain("NOT CLEAN");
+  }, 60_000);
+});

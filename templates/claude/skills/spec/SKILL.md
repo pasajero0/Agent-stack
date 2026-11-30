@@ -72,8 +72,29 @@ refuse a spec for size; the spec-approve card shows the line count, the criteria
    add a table or a package.
 5. **NFRs only with numbers** ("p99 < 300 ms at 50 rps"), never "fast" or "scalable".
 6. **How to verify** — the exact commands (tests filtered by AC id, load profile, manual check).
-7. **Review.** Run `.claude/bin/trace --terms <stage>` and fix what it names. Then run the `spec-reviewer` subagent on the file. Fix every blocker; argue or fix the rest.
-   Repeat until it returns PASS (max 3 rounds — then list what is left under NEEDS HUMAN DECISION).
+7. **Review.** Run `.claude/bin/trace --terms <stage>` and fix what it names. Then review by one fixed loop.
+   Say the pass in words each time: "full pass 1 of 3". Red means a critical finding; warnings and suggestions
+   are the notes. The run's folder is the driver's run folder; with no driver, use `.claude/tmp/<stage>-review/`.
+   1. **Excerpts once.** Before you write, put the code and doc excerpts the spec stands on into
+      `spec-excerpts.md` in the run's folder, each with its path and line numbers. After that, you and the
+      `spec-reviewer` read that file, not the code. Once, in the first full pass, the reviewer may name files
+      it misses; you add them to the file.
+   2. **Full pass.** The `spec-reviewer` reads the whole spec and `spec-excerpts.md`. It gives a verdict per
+      section (ok or fix) and returns every finding: section, line, severity (critical, warning, suggestion)
+      and what is wrong. The reviewer cannot write files. After each reviewer call, you write what it returns
+      into `spec-findings.md` in the run's folder, in this form: `Full passes: N`, then one line per finding:
+      `- <critical|warning|suggestion> | <open|closed> | <section> | <line> | <what is wrong>`. Each reviewer
+      call starts with no memory, so the file is the memory; after a point check, update the open or closed
+      mark of each finding.
+   3. **Point fixes.** Change only the lines of the red findings, with Edit — never write the file again. Do not
+      touch a section with verdict ok. Then run the reviewer in point-check mode: it checks only those findings
+      against the changed lines and marks each one closed or open. Repeat until every red finding is closed.
+   4. **Full pass again**, only when every red finding is closed. A new red finding sends you back to item 3.
+      No red finding: the spec is done.
+   5. **The stop.** At most 3 full passes. Never report the spec as done while a red finding is open: after the
+      third full pass, list the open red findings (section and line) under NEEDS HUMAN DECISION, under the
+      heading "The author and the reviewer did not close these". Notes never open a new pass. List the
+      warnings as the fix-later list of the stage; give only the count of the suggestions.
    Skipping the review is allowed only when the human says so; then say in the report that it was skipped.
 8. **Hand over.** Read `specFlow` in `.claude/gates.json` (missing means `merge`).
    - **`branch`:** commit the spec on the current branch and tell the human it is ready. The human's approval

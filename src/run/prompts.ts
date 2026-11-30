@@ -115,7 +115,7 @@ export function clarifyPrompt(projectDir: string, p: { description: string; used
 
 export function specPrompt(
   projectDir: string,
-  p: { stage: string; title: string; description: string; answers: AnswerRecord[]; map?: readonly string[]; budget?: { size: string; lines: number; criteria: number } }
+  p: { stage: string; title: string; description: string; answers: AnswerRecord[]; map?: readonly string[]; budget?: { size: string; lines: number; criteria: number }; runFolder?: string }
 ): string {
   const skill = loadSkill(projectDir, "spec", `${p.stage} ${p.title}`);
   const budget =
@@ -124,6 +124,13 @@ export function specPrompt(
       : [
           `Size budget: the human confirmed size ${p.budget.size}; the spec has at most ${p.budget.lines} lines and ${p.budget.criteria} criteria. Cut first: what an earlier spec or the glossary already says (link to it); a local term used once; extra criteria (one criterion per behaviour, edge cases as sub-points); a section that only restates the task. The budget is soft: if you go over it, write one line \`Over budget: <why>\` in the spec and in your summary. The driver does not refuse a spec for size; the human sees the counts and your line.`,
           "",
+        ];
+  const review =
+    p.runFolder === undefined
+      ? []
+      : [
+          "",
+          `Under the driver, the step Review of the skill above is one fixed loop: excerpts once, full pass, point fixes, full pass again; at most 3 full passes (count them in words: full pass 1 of 3). Put the code and doc excerpts the spec stands on, each with its path and line numbers, into \`${p.runFolder}/spec-excerpts.md\` before you write; you and the spec-reviewer read that file, not the code. The spec-reviewer cannot write files. After each spec-reviewer call, you write what it returns into \`${p.runFolder}/spec-findings.md\`: \`Full passes: N\`, then one line per finding: \`- <critical|warning|suggestion> | <open|closed> | <section> | <line> | <what is wrong>\`; after a point check, update the open or closed mark of each finding. The driver reads this file for the spec-approve card: if you do not write it, the card shows no review. Fix only the lines of the open critical findings, with Edit, never by writing the file again. After the third full pass an open critical finding is not fixed again: the driver shows it to the human on the spec-approve card. Warnings and suggestions never start a new pass.`,
         ];
   const answers = p.answers
     .filter((a) => a.group !== "minor")
@@ -164,6 +171,8 @@ export function specPrompt(
     "The /spec skill follows.",
     "",
     skill,
+    // Last, after the skill: the answers stay near the top of the prompt and the map stays right before the skill.
+    ...review,
   ].join("\n");
 }
 
