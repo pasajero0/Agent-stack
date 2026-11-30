@@ -1,17 +1,17 @@
 /**
  * watch1, engine halves of AC-9 and AC-14: the mark check runs through `ctx.processes` at every start and resume;
  * a reason turns cleanup off (one line, `run.cleanupOff`), a pass removes `cleanupOff`. AC-5, AC-16 (call half) and
- * AC-22: the watch and cleanup around a claude call.
+ * AC-22: the watch and cleanup around a claude call. AC-6, AC-15 and AC-16 (check half): the same around a check.
  * Spec: docs/specs/watch1/SPEC.md, "Cleanup off", "Engine options" and "Where cleanup runs".
  */
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { cleanupLine, type ProcEntry, type ProcessIo } from "../../src/run/leftovers.js";
+import { cleanupLine, cleanupOffLine, type CleanupWhen, type ProcEntry, type ProcessIo } from "../../src/run/leftovers.js";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
+import { DESC, impl, makeFakeExecutable, quietProcesses, repo, text, type Repo } from "./engine-fixture.js";
 
 /** watch1 AC-16: `sandbox.on` makes `callClaude` see an outer sandbox (the refusal case); off for every other test. */
 const sandbox = vi.hoisted(() => ({ on: false }));
@@ -165,10 +165,10 @@ const LEFT = 4_000_001;
 const LEFT_NAME = "node (vitest 9)";
 
 /**
- * A process io whose readings show one entry with this run's own token while the run is at `implement:Q1`, until the
- * fake `kill` gets its pid. The mark check passes.
+ * A process io whose readings show one entry with this run's own token while the run is at `step` (`implement:Q1`
+ * unless given), until the fake `kill` gets its pid. The mark check passes.
  */
-function markedIo(r: Repo): FakeIo {
+function markedIo(r: Repo, step = "implement:Q1"): FakeIo {
   let killed = false;
   const listing = (): ProcEntry[] => {
     if (killed) return [];
@@ -178,7 +178,7 @@ function markedIo(r: Repo): FakeIo {
     } catch {
       return [];
     }
-    if (run.next !== "implement:Q1") return [];
+    if (run.next !== step) return [];
     return [
       {
         pid: LEFT,
@@ -287,7 +287,8 @@ describe("watch1 AC-16: no spawn, no watch (call half)", () => {
     sandbox.on = true;
     vi.stubEnv("HOME", mkdtempSync(join(tmpdir(), "watch1-home-")));
     for (const k of ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"]) vi.stubEnv(k, "");
-    const r = repo();
+    // An empty test command: base-check spawns nothing (AC-16), so the only possible reading is the refusal's.
+    const r = repo({ test: "" });
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     const io = markedIo(r);
     expect(await startRun({ ...r.opts(), processes: io, mode: "quick", description: DESC })).toBe(1);
@@ -297,5 +298,207 @@ describe("watch1 AC-16: no spawn, no watch (call half)", () => {
     expect(io.readAsync).not.toHaveBeenCalled();
     expect(io.kill).not.toHaveBeenCalled();
     expect(r.run().cleanups).toBeUndefined();
+  });
+});
+
+/** The step the run file shows, or "" before it exists. */
+function stepOf(r: Repo): string {
+  try {
+    return r.run().next;
+  } catch {
+    return "";
+  }
+}
+
+/** Checks the one record of the marked fake at `step`: in the run file, in the output once, in progress.log. */
+function expectRecord(r: Repo, io: FakeIo, when: CleanupWhen, step: string): void {
+  const cleanups = r.run().cleanups ?? [];
+  expect(cleanups).toHaveLength(1);
+  const rec = cleanups[0];
+  if (!rec) throw new Error("no cleanup record");
+  expect(rec).toMatchObject({ when, step, count: 1, failed: 0, killed: [{ name: LEFT_NAME, ageSec: 12 }] });
+  expect(io.kill).toHaveBeenCalledWith(LEFT);
+  expect(cleanupLines(r)).toEqual([cleanupLine(rec)]);
+  expect(cleanupLine(rec).startsWith(`Cleanup after ${step} (${when}): killed 1 leftover process of this run: ${LEFT_NAME} (`)).toBe(true);
+  expect(progressLog(r)).toContain(cleanupLine(rec));
+}
+
+const FIXED = { "README.md": "# demo\nfixed\n" };
+const NOTES = { "notes.txt": "n\n" };
+
+describe("watch1 AC-6: cleanup after a check", () => {
+  it("watch1 AC-6: a green check adds one record when check at checks:Q1 with count 1, and kill got the pid", async () => {
+    const r = repo();
+    r.script([impl({ writes: FIXED })]);
+    const io = markedIo(r, "checks:Q1");
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC });
+    expect(code, text(r)).toBe(0);
+    expect(io.readAsync).toHaveBeenCalled();
+    expectRecord(r, io, "check", "checks:Q1");
+  });
+
+  it("watch1 AC-6: a red check (green on its rerun) adds one record when check, and kill got the pid", async () => {
+    const r = repo({ test: "if [ -f notes.txt ] && [ ! -f .git/red-once ]; then touch .git/red-once; exit 1; fi" });
+    r.script([impl({ writes: NOTES })]);
+    const io = markedIo(r, "checks:Q1");
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC });
+    expect(code, text(r)).toBe(0);
+    expect(r.run().tasks[0]?.checks[0]).toMatchObject({ exit: 0, firstExit: 1 });
+    expectRecord(r, io, "check", "checks:Q1");
+  });
+
+  it("watch1 AC-6: a check that times out adds one record when check, and kill got the pid", async () => {
+    const r = repo({ test: "if [ -f notes.txt ]; then sleep 60; fi", run: { checkTimeoutMin: 0.01 } });
+    r.script([impl({ writes: NOTES })]);
+    const io = markedIo(r, "checks:Q1");
+    expect(await startRun({ ...r.opts(), processes: io, mode: "quick", description: DESC })).toBe(1);
+    expect(text(r)).toMatch(/timed out after .*checkTimeoutMin/);
+    expectRecord(r, io, "check", "checks:Q1");
+  });
+
+  it("watch1 AC-6: an abort while the check runs adds one record when check, and the run is written interrupted", async () => {
+    const r = repo({ test: "if [ -f notes.txt ]; then : > .git/in-check; sleep 60; fi" });
+    r.script([impl({ writes: NOTES })]);
+    const io = markedIo(r, "checks:Q1");
+    const ac = new AbortController();
+    const poll = setInterval(() => {
+      if (existsSync(join(r.dir, ".git", "in-check"))) ac.abort();
+    }, 50);
+    try {
+      expect(await startRun({ ...r.opts({ signal: ac.signal }), processes: io, mode: "quick", description: DESC })).toBe(1);
+    } finally {
+      clearInterval(poll);
+    }
+    expect(text(r)).toContain("Interrupted at checks:Q1");
+    expect(r.run().next).toBe("checks:Q1");
+    expectRecord(r, io, "check", "checks:Q1");
+  });
+});
+
+const PS_TIMEOUT = "ps timed out after 10 s";
+/** The test check sleeps past the 2 s gap of the watch at checks:Q1 only, so its watch makes a second reading. */
+const SLOW_TEST = "if [ -f notes.txt ]; then sleep 3; fi; echo test-ok";
+const LINT = "echo lint-ok";
+
+describe("watch1 AC-15: a reading error around a check turns cleanup off", () => {
+  it(
+    "watch1 AC-15: the second watch reading of a check gives an error: one line, cleanupOff, the same check result, no later reading",
+    async () => {
+      const on = repo({ test: SLOW_TEST, lint: LINT });
+      on.script([impl({ writes: NOTES })]);
+      expect(await startRun({ ...on.opts({ gate: ["a"] }), processes: quietProcesses(), mode: "quick", description: DESC }), text(on)).toBe(0);
+
+      const r = repo({ test: SLOW_TEST, lint: LINT });
+      r.script([impl({ writes: NOTES })]);
+      const io = fakeIo(null);
+      let atCheck = 0;
+      let failed = false;
+      let afterError = 0;
+      io.read.mockImplementation(() => {
+        if (failed) afterError++;
+        return [];
+      });
+      io.readAsync.mockImplementation(async () => {
+        if (failed) afterError++;
+        if (stepOf(r) === "checks:Q1" && ++atCheck === 2) {
+          failed = true;
+          return { error: PS_TIMEOUT };
+        }
+        return [];
+      });
+      const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC });
+      expect(code, text(r)).toBe(0);
+      expect(atCheck).toBe(2);
+      expect(offLines(r)).toEqual([cleanupOffLine(PS_TIMEOUT)]);
+      expect(r.run().cleanupOff).toBe(PS_TIMEOUT);
+      expect(runFileOff(r)).toBe(PS_TIMEOUT);
+      const checks = r.run().tasks[0]?.checks ?? [];
+      expect(checks).toEqual(on.run().tasks[0]?.checks);
+      // The lint check runs after the test check: it makes no reading, nor does cleanup after the error.
+      expect(checks.map((c) => c.cmd)).toContain(LINT);
+      expect(afterError).toBe(0);
+      expect(cleanupLines(r)).toEqual([]);
+    },
+    60_000
+  );
+
+  it("watch1 AC-15: the second cleanup reading after a check gives an error: one record count 1, cleanupOff, no later reading", async () => {
+    const r = repo({ test: "true", lint: LINT });
+    r.script([impl({ writes: FIXED })]);
+    const io = markedIo(r, "checks:Q1");
+    const shown = io.read.getMockImplementation();
+    const shownAsync = io.readAsync.getMockImplementation();
+    let atCheck = 0;
+    let failed = false;
+    let afterError = 0;
+    io.read.mockImplementation(() => {
+      if (failed) afterError++;
+      if (stepOf(r) === "checks:Q1" && ++atCheck === 2) {
+        failed = true;
+        return { error: PS_TIMEOUT };
+      }
+      return shown ? shown() : [];
+    });
+    io.readAsync.mockImplementation(async () => {
+      if (failed) afterError++;
+      return shownAsync ? shownAsync() : [];
+    });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC });
+    expect(code, text(r)).toBe(0);
+    expect(atCheck).toBe(2);
+    expectRecord(r, io, "check", "checks:Q1");
+    expect(offLines(r)).toEqual([cleanupOffLine(PS_TIMEOUT)]);
+    expect(r.run().cleanupOff).toBe(PS_TIMEOUT);
+    expect(r.run().tasks[0]?.checks.map((c) => c.cmd)).toContain(LINT);
+    expect(afterError).toBe(0);
+  });
+});
+
+describe("watch1 AC-16: no spawn, no watch (check half)", () => {
+  it("watch1 AC-16: an empty commands.test at base-check starts no watch and makes no reading", async () => {
+    const r = repo({ test: "" });
+    r.script([impl({ writes: FIXED })]);
+    const io = fakeIo(null);
+    const steps: string[] = [];
+    io.read.mockImplementation(() => {
+      steps.push(stepOf(r));
+      return [];
+    });
+    io.readAsync.mockImplementation(async () => {
+      steps.push(stepOf(r));
+      return [];
+    });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC });
+    expect(code, text(r)).toBe(0);
+    // The io is live: the claude call makes readings; the skipped checks make none.
+    expect(steps).toContain("implement:Q1");
+    expect(steps).not.toContain("base-check");
+    expect(steps).not.toContain("checks:Q1");
+  });
+
+  it("watch1 AC-16: a check started after the signal aborted makes no reading", async () => {
+    // The first check at checks:Q1 is red; its cleanup reading aborts the signal, so the rerun starts aborted.
+    const r = repo({ test: "test ! -f notes.txt" });
+    r.script([impl({ writes: NOTES })]);
+    const ac = new AbortController();
+    const io = fakeIo(null);
+    let atCheck = 0;
+    let afterAbort = 0;
+    io.read.mockImplementation(() => {
+      if (ac.signal.aborted) afterAbort++;
+      else if (stepOf(r) === "checks:Q1") {
+        atCheck++;
+        ac.abort();
+      }
+      return [];
+    });
+    io.readAsync.mockImplementation(async () => {
+      if (ac.signal.aborted) afterAbort++;
+      return [];
+    });
+    expect(await startRun({ ...r.opts({ signal: ac.signal }), processes: io, mode: "quick", description: DESC })).toBe(1);
+    expect(text(r)).toContain("Interrupted at checks:Q1");
+    expect(atCheck).toBe(1);
+    expect(afterAbort).toBe(0);
   });
 });

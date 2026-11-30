@@ -187,12 +187,21 @@ export async function cleanUpChild(ctx: Ctx, w: ChildWatch | null, when: Cleanup
  * A check the driver runs. Only the harness scripts (`.claude/bin/…`: verify, trace) get `AGENT_STACK_RUN`, so
  * they find the stage of a run in spec flow branch, whose branch name has none (AC-89); the project's own
  * commands (test, lint) do not, so nothing they start passes as a driver call. Every check gets the run mark
- * `AGENT_STACK_OWNER` (stop1 AC-1).
+ * `AGENT_STACK_OWNER` (stop1 AC-1). watch1 AC-6: the watch starts at the spawn; however the check ends, runCheck's
+ * group kill has run, then the watch stops and cleanup runs before the result, unchanged, is returned. No spawn (an
+ * empty command, an aborted signal): no watch, no reading (AC-16).
  */
-export function driverCheck(ctx: Ctx, cmd: string): Promise<CheckRun> {
+export async function driverCheck(ctx: Ctx, cmd: string): Promise<CheckRun> {
   const env: Record<string, string> = {
     ...(/^\s*\.claude\/bin\//.test(cmd) ? { AGENT_STACK_RUN: ctx.run.id } : {}),
     AGENT_STACK_OWNER: ownerValue(process.env["AGENT_STACK_OWNER"], ctx.run.id, process.pid),
   };
-  return runCheck(cmd, ctx.projectDir, ctx.cfg.checkTimeoutMin * 60_000, ctx.signal, env);
+  let watched: ChildWatch | null = null;
+  try {
+    return await runCheck(cmd, ctx.projectDir, ctx.cfg.checkTimeoutMin * 60_000, ctx.signal, env, (pid) => {
+      watched = watchChild(ctx, pid);
+    });
+  } finally {
+    await cleanUpChild(ctx, watched, "check");
+  }
 }
