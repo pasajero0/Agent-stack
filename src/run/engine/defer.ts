@@ -18,10 +18,11 @@ import { parseNext, type StepEvent } from "./transitions.js";
 
 type DeferLimit = Deferred["limitReason"];
 
-const LIMITS: readonly DeferLimit[] = ["attempts", "blocked", "review-loop"];
+/** The limit reasons where `d` and `e` apply (also used by replace-verify.ts). */
+export const LIMITS: readonly DeferLimit[] = ["attempts", "blocked", "review-loop"];
 const MAX_REASON = 200;
 /** C0, DEL and C1 control characters. */
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+export const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 const short = (sha: string): string => sha.slice(0, 7);
 

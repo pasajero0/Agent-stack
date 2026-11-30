@@ -18,6 +18,7 @@ import { timedOutError } from "./task-core.js";
 import { parseNext, taskNext, type StepEvent } from "./transitions.js";
 import { specChanged, toSpecApprove } from "./spec-change.js";
 import { deferAnswer, isDeferAnswer, resumeDefer } from "./defer.js";
+import { isReplaceAnswer, replaceVerifyAnswer } from "./replace-verify.js";
 import { deferredIds, deferredLine, everyTaskDeferred, finalScope, taskCount } from "./accept-card.js";
 
 const short = (sha: string): string => sha.slice(0, 7);
@@ -389,6 +390,12 @@ export const limitGate: StepHandler = async (ctx) => {
     if (isDeferAnswer(s) && t && run.limitReason !== null && defersOffered(run.limitReason, { mode: run.mode, task })) {
       // defer1 AC-1, AC-8: a refusal returns null at a terminal and asks again.
       const ev = deferAnswer(ctx, t, s);
+      if (ev !== null) return ev;
+      continue;
+    }
+    if (isReplaceAnswer(s) && t && run.limitReason !== null && defersOffered(run.limitReason, { mode: run.mode, task })) {
+      // defer1 AC-3, AC-9: a refusal returns null at a terminal and asks again; a failed allow list check exits 1.
+      const ev = replaceVerifyAnswer(ctx, t, s);
       if (ev !== null) return ev;
       continue;
     }
