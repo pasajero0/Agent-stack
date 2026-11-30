@@ -7,6 +7,7 @@ import { execFile, execFileSync, spawn } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 
 import { clock } from "./engine/timing.js";
+import type { OwnSet } from "./process-watch.js";
 import type { Next } from "./types.js";
 
 export interface ProcEntry {
@@ -383,8 +384,11 @@ function holds(owner: string | null, match: TokenMatch): boolean {
   return owner.split(",").some(test);
 }
 
-/** The driver and its ancestors, by the ppid chain from `process.pid` in this list. */
-function protectedPids(list: ProcEntry[]): Set<number> {
+/** The key of the same process (watch1): pid and start time. */
+export const procKey = (pid: number, start: string): string => `${pid} ${start}`;
+
+/** The protected pids: 1, the driver and its ancestors, by the ppid chain from `process.pid` in this list. */
+export function protectedPids(list: ProcEntry[]): Set<number> {
   const parent = new Map(list.map((e) => [e.pid, e.ppid]));
   const out = new Set<number>([1]);
   let pid: number | undefined = process.pid;
@@ -413,33 +417,43 @@ function killFailed(io: ProcessIo, pid: number): boolean {
 }
 
 /**
- * Scans, sends SIGKILL to each new entry, and scans again, at most 3 scans; stops at the first scan with no new
- * pid. An entry in `group` (the group step one just killed) gets SIGKILL but is not counted. A kill error other
- * than ESRCH counts the pid as failed.
+ * Kills the leftovers of an own process set (watch1). Each reading (at most 3, through `read()`): `set.add`, then
+ * SIGKILL to each set entry the reading shows as the same process (pid and start time), not a zombie, not protected,
+ * and not signalled yet. Stops at the first reading that signals no new pid. An entry in `group` (the group step one
+ * just killed) gets SIGKILL but is not counted. A kill error other than ESRCH counts the pid as failed. Counted
+ * entries carry the name and age of the latest reading that showed them alive.
  */
-export function cleanup(io: ProcessIo, match: TokenMatch, when: CleanupWhen, group?: number): CleanupResult {
-  const seen = new Set<number>();
-  const counted: ProcEntry[] = [];
+export function cleanup(io: ProcessIo, set: OwnSet, when: CleanupWhen, group?: number): CleanupResult {
+  const signalled = new Set<string>();
+  const counted = new Map<string, ProcEntry>();
   let failed = 0;
   let error: string | null = null;
   for (let i = 0; i < MAX_SCANS; i++) {
-    const found = scan(io, match);
-    if ("error" in found) {
-      error = found.error;
+    const list = io.read();
+    if ("error" in list) {
+      error = list.error;
       break;
     }
-    const fresh = found.filter((e) => !seen.has(e.pid));
-    if (fresh.length === 0) break;
-    for (const e of fresh) {
-      seen.add(e.pid);
+    set.add(list);
+    const own = new Set(set.members().map((m) => procKey(m.pid, m.start)));
+    const skip = protectedPids(list);
+    let fresh = 0;
+    for (const e of list) {
+      if (e.start === null || e.zombie || skip.has(e.pid)) continue;
+      const key = procKey(e.pid, e.start);
+      if (!own.has(key)) continue;
+      if (counted.has(key)) counted.set(key, e);
+      if (signalled.has(key)) continue;
+      signalled.add(key);
+      fresh++;
       const bad = killFailed(io, e.pid);
       if (group !== undefined && e.pgid === group) continue;
-      counted.push(e);
+      counted.set(key, e);
       if (bad) failed++;
     }
+    if (fresh === 0) break;
   }
-  counted.sort((a, b) => a.pid - b.pid);
-  return { when, counted, failed, error };
+  return { when, counted: [...counted.values()].sort((a, b) => a.pid - b.pid), failed, error };
 }
 
 /** The cleanup record, or null when the cleanup counted nothing. */

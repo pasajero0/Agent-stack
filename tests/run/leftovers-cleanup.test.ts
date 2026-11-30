@@ -10,10 +10,13 @@ import {
   type ProcEntry,
   type ProcessIo,
 } from "../../src/run/leftovers.js";
+import { ownSet } from "../../src/run/process-watch.js";
 
 const TOKEN = "r-20261129-120000:4242";
 const OTHER = "r-20200101-000000:77";
 const AT = "2026-11-29T12:00:00.000Z";
+/** A fresh own process set whose child is in no list, so entries join by the mark rule (the token). */
+const own = () => ownSet(99999, TOKEN);
 
 const entry =(over: Partial<ProcEntry>): ProcEntry => ({
   pid: 100, ppid: 1, pgid: 100, zombie: false, ageSec: 5, name: "sleep", owner: TOKEN, start: "1", ...over,
@@ -67,7 +70,7 @@ describe("scan: what a scan keeps", () => {
       entry({ pid: 500, ppid: 1, zombie: true }),
     ];
     const { io, killed } = fakeIo([list]);
-    const result = cleanup(io, TOKEN, "check");
+    const result = cleanup(io, own(), "check");
     expect(killed).toEqual([]);
     expect(cleanupRecord(result, "checks:T3", AT)).toBeNull();
   });
@@ -97,7 +100,7 @@ describe("scan: what a scan keeps", () => {
       markCheck: () => null,
     };
     expect(scan(io, TOKEN)).toEqual({ error: "ps not found" });
-    expect(cleanup(io, TOKEN, "call").error).toBe("ps not found");
+    expect(cleanup(io, own(), "call").error).toBe("ps not found");
   });
 });
 
@@ -109,7 +112,7 @@ describe("cleanup: the record and the line", () => {
       entry({ pid: 21, name: procName("node (vitest 2)"), ageSec: null }),
     ];
     const { io, killed } = fakeIo([list]);
-    const result = cleanup(io, TOKEN, "check");
+    const result = cleanup(io, own(), "check");
     expect(killed).toEqual([20, 21]);
     const record = cleanupRecord(result, "checks:T3", AT);
     expect(record).toEqual({
@@ -134,7 +137,7 @@ describe("cleanup: the record and the line", () => {
 
   it("stop1 AC-6: one process says process, in the singular", () => {
     const { io } = fakeIo([[entry({ pid: 30, ageSec: 65 })]]);
-    const record = cleanupRecord(cleanup(io, TOKEN, "call"), "implement:T4", AT);
+    const record = cleanupRecord(cleanup(io, own(), "call"), "implement:T4", AT);
     if (!record) throw new Error("no record");
     expect(cleanupLine(record)).toBe(
       "Cleanup after implement:T4 (call): killed 1 leftover process of this run: sleep (1:05)",
@@ -143,7 +146,7 @@ describe("cleanup: the record and the line", () => {
 
   it("stop1 AC-6: a cleanup that counts nothing gives no record and so no line", () => {
     const { io, killed, reads } = fakeIo([[entry({ pid: 40, owner: OTHER })]]);
-    const result = cleanup(io, TOKEN, "end");
+    const result = cleanup(io, own(), "end");
     expect(killed).toEqual([]);
     expect(reads()).toBe(1);
     expect(cleanupRecord(result, "base-check", AT)).toBeNull();
@@ -151,7 +154,7 @@ describe("cleanup: the record and the line", () => {
 
   it("stop1 AC-6: names and killed entries are in pid order", () => {
     const { io } = fakeIo([[entry({ pid: 52, name: "b" }), entry({ pid: 51, name: "a" })]]);
-    const record = cleanupRecord(cleanup(io, TOKEN, "call"), "implement:T1", AT);
+    const record = cleanupRecord(cleanup(io, own(), "call"), "implement:T1", AT);
     expect(record?.killed.map((k) => k.name)).toEqual(["a", "b"]);
   });
 });
@@ -160,7 +163,7 @@ describe("cleanup: kill errors", () => {
   it("stop1 AC-16: an EPERM counts as failed; killed shows count − failed and could not kill", () => {
     const list = [entry({ pid: 60 }), entry({ pid: 61 }), entry({ pid: 62 })];
     const { io, killed } = fakeIo([list], (pid) => (pid === 61 ? "EPERM" : null));
-    const result = cleanup(io, TOKEN, "check");
+    const result = cleanup(io, own(), "check");
     expect(killed).toEqual([60, 61, 62]);
     const record = cleanupRecord(result, "checks:T3", AT);
     expect(record?.count).toBe(3);
@@ -173,10 +176,10 @@ describe("cleanup: kill errors", () => {
 
   it("stop1 AC-16: ESRCH is not a failure; all failed gives killed 0 and the names still follow", () => {
     const { io } = fakeIo([[entry({ pid: 70 })]], () => "ESRCH");
-    expect(cleanupRecord(cleanup(io, TOKEN, "call"), "implement:T1", AT)?.failed).toBe(0);
+    expect(cleanupRecord(cleanup(io, own(), "call"), "implement:T1", AT)?.failed).toBe(0);
 
     const bad = fakeIo([[entry({ pid: 71 })]], () => "EPERM");
-    const record = cleanupRecord(cleanup(bad.io, TOKEN, "call"), "implement:T1", AT);
+    const record = cleanupRecord(cleanup(bad.io, own(), "call"), "implement:T1", AT);
     if (!record) throw new Error("no record");
     expect(record.failed).toBe(1);
     expect(cleanupLine(record)).toBe(
@@ -186,7 +189,7 @@ describe("cleanup: kill errors", () => {
 
   it("stop1 AC-16: a failed pid that shows again is not a new pid, so the cleanup stops", () => {
     const { io, killed, reads } = fakeIo([[entry({ pid: 80 })]], () => "EPERM");
-    cleanup(io, TOKEN, "call");
+    cleanup(io, own(), "call");
     expect(killed).toEqual([80]);
     expect(reads()).toBe(2);
   });
@@ -198,7 +201,7 @@ describe("cleanup: more scans", () => {
     const second = [entry({ pid: 90 }), entry({ pid: 91, ppid: 90 })];
     const third = [entry({ pid: 91, ppid: 90 })];
     const { io, killed, reads } = fakeIo([first, second, third]);
-    const record = cleanupRecord(cleanup(io, TOKEN, "call"), "implement:T2", AT);
+    const record = cleanupRecord(cleanup(io, own(), "call"), "implement:T2", AT);
     expect(killed).toEqual([90, 91]);
     expect(reads()).toBe(3);
     expect(record?.count).toBe(2);
@@ -207,7 +210,7 @@ describe("cleanup: more scans", () => {
   it("stop1 AC-24: at most 3 scans in one cleanup", () => {
     const lists = [1, 2, 3, 4, 5].map((n) => [entry({ pid: 200 + n })]);
     const { io, killed, reads } = fakeIo(lists);
-    const record = cleanupRecord(cleanup(io, TOKEN, "check"), "checks:T1", AT);
+    const record = cleanupRecord(cleanup(io, own(), "check"), "checks:T1", AT);
     expect(reads()).toBe(3);
     expect(killed).toEqual([201, 202, 203]);
     expect(record?.count).toBe(3);
@@ -218,7 +221,7 @@ describe("cleanup: caps", () => {
   it("stop1 AC-25: more than 5 gives 5 names and and <m> more; more than 20 keeps 20 killed and the full count", () => {
     const list = Array.from({ length: 25 }, (_, i) => entry({ pid: 300 + i, name: `node (vitest ${i + 2})`, ageSec: 2701 }));
     const { io } = fakeIo([list.slice().reverse()]);
-    const record = cleanupRecord(cleanup(io, TOKEN, "check"), "checks:T3", AT);
+    const record = cleanupRecord(cleanup(io, own(), "check"), "checks:T3", AT);
     if (!record) throw new Error("no record");
     expect(record.count).toBe(25);
     expect(record.killed.length).toBe(20);
@@ -232,7 +235,7 @@ describe("cleanup: caps", () => {
 
   it("stop1 AC-25: exactly 5 gives no and more", () => {
     const list = Array.from({ length: 5 }, (_, i) => entry({ pid: 400 + i }));
-    const record = cleanupRecord(cleanup(fakeIo([list]).io, TOKEN, "call"), "implement:T1", AT);
+    const record = cleanupRecord(cleanup(fakeIo([list]).io, own(), "call"), "implement:T1", AT);
     if (!record) throw new Error("no record");
     expect(cleanupLine(record)).not.toContain("more");
   });
@@ -242,7 +245,7 @@ describe("cleanup: the killed group", () => {
   it("stop1 AC-30: an entry in the killed group gets SIGKILL but is not counted", () => {
     const list = [entry({ pid: 501, pgid: 500 }), entry({ pid: 600, pgid: 600 })];
     const { io, killed } = fakeIo([list]);
-    const record = cleanupRecord(cleanup(io, TOKEN, "check", 500), "checks:T3", AT);
+    const record = cleanupRecord(cleanup(io, own(), "check", 500), "checks:T3", AT);
     expect(killed).toEqual([501, 600]);
     expect(record?.count).toBe(1);
     expect(record?.killed.map((k) => k.ageSec)).toEqual([5]);
@@ -251,7 +254,7 @@ describe("cleanup: the killed group", () => {
   it("stop1 AC-30: a cleanup that finds only group entries gives no record", () => {
     const list = [entry({ pid: 501, pgid: 500 }), entry({ pid: 502, pgid: 500 })];
     const { io, killed } = fakeIo([list]);
-    const record = cleanupRecord(cleanup(io, TOKEN, "call", 500), "implement:T1", AT);
+    const record = cleanupRecord(cleanup(io, own(), "call", 500), "implement:T1", AT);
     expect(killed).toEqual([501, 502]);
     expect(record).toBeNull();
   });
