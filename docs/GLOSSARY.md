@@ -93,13 +93,19 @@ it here first.
 - **Run mark** — the variable `AGENT_STACK_OWNER` that the driver puts into the environment of every Claude call
   and every check; what they start inherits it. Its value is one or more tokens `<run id>:<driver pid>`. Not
   `AGENT_STACK_RUN`: that one marks a driver call for the hooks, and the project's own tests must not get it.
-- **Leftover process** — a process that holds a mark token of this run and is still alive after the call or
-  check that started it has ended (or after the driver that started it died), also when it left the process group
-  and its parent is PID 1.
-- **Cleanup** — what the driver does after the group kill when a call or a check ends, when the driver ends, and
-  when `--resume` starts: it reads the process list and kills every leftover process. It never kills by name or
-  folder. When the process list cannot be read (a closed sandbox), cleanup is off, and the driver says so at the
-  start of the run.
+- **Own process set** — the processes that the driver counts as started by one claude call or one check: the
+  child it spawned, every process that shows the driver's own run mark token, and every process whose parent is
+  already in the set. The driver keeps the set while the call or check runs: it reads the process list every 2
+  seconds. Each entry is a pid with its start time, so a pid that the system gave to a new process does not count.
+  An entry stays after its parent dies and after it changes its title. Not found: a process with no mark whose
+  parent started it and ended inside one 2-second gap.
+- **Leftover process** — a process of the own process set of a call or a check that is still alive after that call
+  or check has ended (or after the driver that started it died), also when it left the process group, changed its
+  title, or has parent PID 1.
+- **Cleanup** — what the driver does after the group kill when a call or a check ends, also when the driver ends
+  while one runs: it reads the process list and kills every leftover process. It never kills by name or folder.
+  When the process list cannot be read (a closed sandbox), cleanup is off, and the driver says so at the start of
+  the run.
 - **Stop mark** — the file `.claude/tmp/runs/<run id>/STOP`, written by `run --stop`. A live driver that sees it
   stops the run as interrupted; `--resume` removes it and goes on.
 - **Mode** — the path a run takes: **quick** (a small fix: implement → checks → review → accept), **task**
