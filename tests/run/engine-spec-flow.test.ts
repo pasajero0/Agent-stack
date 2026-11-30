@@ -207,7 +207,7 @@ describe("spec flow branch: a spec changed after its approval (AC-88)", () => {
     expect(run.next).toBe("gate:spec-approve");
     expect(run.returnTo).toBe("gate:plan-approve");
     expect(run.card?.facts.join("\n")).toContain("AC-2: bye in one line");
-    expect(run.card?.prompts[0]?.answers.map((a) => a.key)).toEqual(["a", "c"]);
+    expect(run.card?.prompts[0]?.answers.map((a) => a.key)).toEqual(["a", "r", "c"]);
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
     run = r.run();
     expect(run.next).toBe("gate:plan-approve");
@@ -235,9 +235,11 @@ describe("spec flow branch: a spec changed after its approval (AC-88)", () => {
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
     changeSpec(r, false);
     r.out.length = 0;
-    expect(await resumeRun({ ...r.opts() })).toBe(1);
+    // defer1 AC-4: the gate shows the change; a plain a is refused (defer1 AC-11).
+    expect(await resumeRun({ ...r.opts() }), text(r)).toBe(3);
+    expect(await resumeRun({ ...r.opts(), answers: ["a"] })).toBe(1);
     expect(text(r)).toContain("## Changes");
-    expect(r.run().next).toBe("gate:plan-approve");
+    expect(r.run().next).toBe("gate:spec-approve");
   });
 
   it("v04 AC-88: an uncommitted spec edit before an implement attempt exits 1 and asks for a commit with a ## Changes entry", async () => {
@@ -248,11 +250,15 @@ describe("spec flow branch: a spec changed after its approval (AC-88)", () => {
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) })).toBe(1);
     write(r.dir, SPEC_PATH, `${specMd()}\nedit\n`);
     r.out.length = 0;
-    expect(await resumeRun({ ...r.opts() })).toBe(1);
+    // defer1 AC-4: the gate shows the uncommitted change; a plain a is refused (defer1 AC-11).
+    expect(await resumeRun({ ...r.opts() }), text(r)).toBe(3);
+    expect(r.run().card?.facts.join("\n")).toContain("uncommitted: yes");
+    expect(await resumeRun({ ...r.opts(), answers: ["a"] })).toBe(1);
     const t = text(r);
-    expect(t).toContain("uncommitted changes");
+    expect(t).toContain("one line on why the spec changed");
     expect(t).toContain("## Changes");
-    expect(r.run().next).toBe("implement:T1");
+    expect(r.run().next).toBe("gate:spec-approve");
+    expect(r.run().returnTo).toBe("implement:T1");
   });
 
   it("v04 AC-88: a spec change while gate:accept waits comes back to gate:spec-approve, and a returns to gate:accept", async () => {

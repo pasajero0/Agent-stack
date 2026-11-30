@@ -36,7 +36,7 @@ import { estimate, times } from "./timing.js";
 import { quickMode } from "./steps-quick.js";
 import { taskMode } from "./steps-task.js";
 import { parseNext } from "./transitions.js";
-import { requirePlanOnResume } from "./plan-file.js";
+import { requirePlanOnResume, specPath } from "./plan-file.js";
 import { commandName, requireHarness } from "./command.js";
 
 export type { ExitCode } from "./loop.js";
@@ -129,8 +129,9 @@ async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode: ModeS
   }
 }
 
-function refuseDirty(dir: string, when: string): void {
-  const dirty = dirtyPaths(dir);
+/** Refuses a dirty tree; `spec`, when given, is the approved spec file, which may change uncommitted (defer1 AC-4). */
+function refuseDirty(dir: string, when: string, spec: string | null = null): void {
+  const dirty = dirtyPaths(dir).filter((p) => p !== spec);
   if (dirty.length === 0) return;
   throw new RunError(`The tree is not clean ${when}. Commit or stash these changes first:\n${dirty.map((p) => `  ${p}`).join("\n")}`, 1);
 }
@@ -282,7 +283,11 @@ export function resumeRun(o: EngineOptions & { id?: string }): Promise<ExitCode>
       }
     }
     requirePlanOnResume(dir, cfg, run);
-    if (CLEAN_ON_RESUME.has(kind)) refuseDirty(dir, `to resume at ${run.next}`);
+    // defer1 AC-4: after an approval in spec flow branch the spec may change uncommitted, and gate:spec-approve
+    // then resumes as the step it returns to (implement and gate:accept may have task work in the tree).
+    const changedSpec = run.specFlow === "branch" && run.specApproved !== null && run.stage !== null ? specPath(cfg, run.stage) : null;
+    const cleanAt = kind === "gate:spec-approve" && changedSpec !== null && run.returnTo !== null ? parseNext(run.returnTo).kind : kind;
+    if (CLEAN_ON_RESUME.has(cleanAt)) refuseDirty(dir, `to resume at ${run.next}`, changedSpec);
     const interrupted = run.status === "running";
     return drive(o, cfg, run, mode, (ctx) => {
       const pid = o.pid ?? process.pid;
