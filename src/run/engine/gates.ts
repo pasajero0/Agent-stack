@@ -18,6 +18,7 @@ import { timedOutError } from "./task-core.js";
 import { parseNext, taskNext, type StepEvent } from "./transitions.js";
 import { specChanged, toSpecApprove } from "./spec-change.js";
 import { deferAnswer, isDeferAnswer, resumeDefer } from "./defer.js";
+import { deferredIds, deferredLine, everyTaskDeferred, finalScope, taskCount } from "./accept-card.js";
 
 const short = (sha: string): string => sha.slice(0, 7);
 
@@ -144,7 +145,9 @@ function acceptCard(ctx: Ctx, final: CheckRun | null): CardInput {
   for (const t of run.tasks) {
     // A skipped command is named once, in Skipped: below.
     const checks = t.checks.filter((c) => !c.skipped).map((c) => `${c.cmd} → ${c.exit}`).join("; ");
-    f.add(`${t.id}: ${commitText(t.commit)}; attempts ${t.attempts}; checks: ${checks || "none"}`);
+    // A deferred task's line is whole: its patch path must not be cut.
+    if (t.deferred) f.whole(deferredLine(t));
+    else f.add(`${t.id}: ${commitText(t.commit)}; attempts ${t.attempts}; checks: ${checks || "none"}`);
     // Defect 56: a check that was green only on its rerun may be unstable; the human sees each one.
     for (const c of t.checks) if (c.firstExit !== undefined) f.whole(`${t.id} check passed on a second run: ${c.cmd} (first exit ${c.firstExit})`);
     for (const n of t.notes) f.add(`${t.id} note: ${n}`);
@@ -153,7 +156,7 @@ function acceptCard(ctx: Ctx, final: CheckRun | null): CardInput {
   }
   if (final !== null) {
     const isRed = final.exit !== 0;
-    f.add(`Final check: ${final.cmd} (every task) → ${final.exit}${isRed ? " RED" : ""}; on ${short(headSha(ctx.projectDir))}`);
+    f.add(`Final check: ${final.cmd} ${finalScope(run)} → ${final.exit}${isRed ? " RED" : ""}; on ${short(headSha(ctx.projectDir))}`);
     // A hand fix made while the gate waited is not committed: say so, or the green is taken for the branch's.
     if (dirtyPaths(ctx.projectDir).length > 0) f.add("The final check ran on uncommitted changes; the commits alone may differ.");
     if (isRed) {
@@ -161,12 +164,13 @@ function acceptCard(ctx: Ctx, final: CheckRun | null): CardInput {
       f.add("A later task broke an earlier one: r with a comment adds a fix task; a accepts a red result.");
     }
   }
+  if (final === null && everyTaskDeferred(run)) f.add("Final check: none (every task is deferred)");
   const skips = skipped(ctx);
   if (skips.length > 0) f.add(`Skipped: ${skips.join("; ")}`);
   f.whole(...decisionFacts(ctx));
   return {
     gate: "accept",
-    title: `Accept: ${run.mode === "task" ? (run.stage ?? "task") : "quick"} · ${run.tasks.length} task(s)`,
+    title: `Accept: ${run.mode === "task" ? (run.stage ?? "task") : "quick"} · ${taskCount(run)}`,
     facts: f.list,
     keep: f.keep,
     prompts: [{ text: "accept the result", default: null, answers: [{ ...A.approve, label: "accept" }, { ...A.reject, label: "reject (a comment follows; it becomes a fix task)" }, A.cancel] }],
@@ -435,5 +439,7 @@ export function cancelledText(projectDir: string, run: RunFile): string {
 
 export function finishedText(run: RunFile): string {
   const n = run.tasks.filter((t) => t.commit !== null && t.commit !== "empty").length;
-  return `Run ${run.id} finished on ${run.branch} with ${n} commit(s). Nothing was pushed: push and merge are yours.`;
+  const d = deferredIds(run);
+  const left = d.length > 0 ? `; deferred: ${d.join(", ")}` : "";
+  return `Run ${run.id} finished on ${run.branch} with ${n} commit(s)${left}. Nothing was pushed: push and merge are yours.`;
 }
