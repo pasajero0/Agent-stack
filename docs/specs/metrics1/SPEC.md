@@ -13,8 +13,8 @@ replace machine paths, `grep` for secrets.
 After this stage:
 - `agent-stack metrics` writes three CSV files from the run records: `runs.csv`, `steps.csv`, `stops.csv`. A
   program writes them, so they compare across releases and, later, across installs.
-- `agent-stack metrics archive <version>` packs `.claude/tmp/runs/` into `docs/metrics/runs/runs-<version>.tgz`.
-  It replaces the machine paths in a temporary copy and refuses when the copy still holds a secret.
+- `agent-stack metrics archive <version>` packs the run folders of `.claude/tmp/runs/` that no earlier archive
+  holds into `docs/metrics/runs/runs-<version>.tgz`. It replaces the machine paths in a temporary copy and refuses when the copy still holds a secret.
 - `docs/metrics/README.md` describes the tables, their columns and the archive rules.
 
 What exists: `run --stats` reads every run folder (stats1, [SPEC](../stats1/SPEC.md)). The metrics command reads
@@ -29,7 +29,8 @@ runs with the same code (`collectStats`, `countRun`, `readCalls`), and adds the 
 
 Leonid decided these in the grill (2026-12-01):
 - **D1 Reserved test domains.** The archive passes an e-mail address in a reserved test domain and refuses every
-  other one. Today's records hold `test@example.com` and `eval@example.invalid`.
+  other one. Today's records hold `test@example.com` and `eval@example.invalid`. Later (human, 2026-12-01): four
+  service addresses pass too (AC-15).
 - **D2 Call to step by `progress.log`.** A call file does not name its step. The head line `-> … call N` in
   `progress.log`, inside a step entry's start..end, links call N to that step. A call with no such line counts
   only in `runs.csv`.
@@ -78,6 +79,7 @@ stats1 meaning here.
 - **Linked call** (local): a call that a head line links to a step entry.
 - **Clean copy** (local): the temporary copy of `.claude/tmp/runs/` in which `metrics archive` replaces paths and
   looks for secrets.
+- **New run folder** (local): a run folder that `metrics archive` packs; defined in the Contract (Archive).
 - **Hit** (local): a line of the clean copy that holds the home path or a secret of one of the four kinds (AC-9).
 
 ## Model and state transitions
@@ -86,8 +88,8 @@ stats1 meaning here.
 
 | State | Event | New state | Criterion |
 | --- | --- | --- | --- |
-| start | version, target file, live runs, runs folder checked | copying | AC-5, AC-10 |
-| copying | `.claude/tmp/runs/` copied to the clean copy | replacing | AC-5, AC-10 |
+| start | version, target file, live runs, earlier archives, new run folders checked | copying | AC-5, AC-10 |
+| copying | the new run folders copied to the clean copy | replacing | AC-5, AC-10 |
 | replacing | three path kinds replaced | scanning | AC-5 |
 | scanning | no hit | packing | AC-5 |
 | scanning | one or more hits | refused (clean copy removed) | AC-9 |
@@ -141,7 +143,11 @@ with `format` (now `1`). Rows are sorted by run id; within a run, by `step_no` o
 last `gate:limit` entry). `time` is that entry's `start`; `task` is the task of the entry just before it, if that
 is a task step. `answer` is the record's `decision` (`retry`, `raise`, `cancel`, `defer`, …); empty for an open stop.
 
-**Archive:** `runs-<version>.tgz` holds one folder `runs/`, a copy of `.claude/tmp/runs/` after replacement.
+**Archive:** `runs-<version>.tgz` holds one folder `runs/` with the new run folders after replacement. A *new run
+folder* (local) is an entry of `.claude/tmp/runs/` whose name is a run id (`isRunId` in `src/run/store.ts`) and
+that no earlier archive holds. An earlier archive is any `docs/metrics/runs/*.tgz`; `tar -tzf` lists its entries,
+and an entry path part that is a run id marks that run as held. Other entries of `.claude/tmp/runs/` (the lock
+file, any name that is not a run id) are skipped without a line.
 
 ## Constraints
 
@@ -179,18 +185,26 @@ is a task step. `answer` is the record's `decision` (`retry`, `raise`, `cancel`,
   - A call with no head line, or a head line outside every window, SHALL count in no step row.
 - **AC-4:** WHEN metrics writes `stops.csv`, THE SYSTEM SHALL write one row per limit stop as stats1 AC-4 and
   AC-23 count them, with the reason stats1 gives, and `task`, `answer` and `time` as the Contract says (m9).
-- **AC-5:** WHEN `agent-stack metrics archive <version>` runs and no check refuses, THE SYSTEM SHALL copy
-  `.claude/tmp/runs/` into a clean copy under `os.tmpdir()`, replace paths in every file of it, pack it with
-  `tar -czf` into `docs/metrics/runs/runs-<version>.tgz`, remove the clean copy, and exit 0 (m4, m7).
+- **AC-5:** WHEN `agent-stack metrics archive <version>` runs and no check refuses, THE SYSTEM SHALL copy the
+  new run folders (Contract, Archive) into a clean copy under `os.tmpdir()`, replace paths in every file of it,
+  pack it with `tar -czf` into `docs/metrics/runs/runs-<version>.tgz`, remove the clean copy, and exit 0 (m4, m7).
+  - A run folder that an earlier archive holds SHALL not be in the new archive (test: a fixture archive that
+    holds one of two run ids).
   - In this order (m4): the repo path → `<repo>`; then `os.tmpdir()`, `/private/var/folders/<a>/<b>/T`,
     `/var/folders/<a>/<b>/T`, `/private/tmp`, `/tmp` → `<tmp>`; then the home folder → `~`. The repo, temp and
     home paths are taken both as given and by `realpath`.
   - A path SHALL match only when the next character is not one of `A-Za-z0-9._-`. `/private/tmp` and `/tmp` SHALL
     also need a previous character that is not one of `A-Za-z0-9._~-`, so `.claude/tmp` stays.
   - `tar` SHALL write `runs-<version>.tgz.partial`, renamed to `runs-<version>.tgz` after exit 0.
+  - Every archive entry SHALL have owner and group 0 with empty names, and no macOS `._` entry. When
+    `tar --version` names `bsdtar`: `COPYFILE_DISABLE=1 tar --uid 0 --gid 0 --uname '' --gname '' -czf …`
+    (checked on this machine 2026-12-01, bsdtar 3.5.3). When it names `GNU tar`:
+    `tar --owner=0 --group=0 --numeric-owner -czf …`. The test lists the archive with `tar -tvzf` and checks
+    owner 0, group 0 and no `._` entry.
 - **AC-6:** THE SYSTEM SHALL ship `docs/metrics/README.md` that names the three tables, every column of each with
   one line of meaning, the format version rule, the empty-cell rule, both commands, and the archive rules (paths
-  replaced, the five hit kinds, the reserved test domains, no override). The test SHALL read the column names from
+  replaced, only new run folders packed, the five hit kinds, the reserved test domains and service addresses, no
+  override). The test SHALL read the column names from
   the code constants and find each in the README.
 
 ### Unhappy path
@@ -217,14 +231,15 @@ is a task step. `answer` is the record's `decision` (`retry`, `raise`, `cancel`,
   - `github token`: `ghp_`, `gho_` or `ghs_` followed by 36 of `A-Za-z0-9`, or `github_pat_` followed by 22 or more
     of `A-Za-z0-9_` (m3);
   - `private key`: `-----BEGIN ` then any `A-Z ` then `PRIVATE KEY-----` (m3);
-  - `e-mail`: an address outside the reserved test domains (AC-15) (D1).
+  - `e-mail`: an address that is not in a reserved test domain and not a service address (AC-15) (D1).
 - **AC-10:** IF `metrics archive` meets one of these, THEN THE SYSTEM SHALL print the line below, write nothing
   under `docs/metrics/runs/`, leave no clean copy, and exit 1 (partner of AC-5), checked in this order:
   - `<version>` does not match m5: `version must look like 1.2.3 or 1.2.3-rc.1`;
   - the target exists: `docs/metrics/runs/runs-<version>.tgz exists; choose another version` (m6);
   - a run is live: `run <id> is live; archive it when it ends` (D4);
-  - no runs folder, or no folder in it: `no runs to archive`;
-  - an entry of the runs folder is not a plain file or folder (a symlink): `<path under runs/>: not a file or folder`;
+  - an earlier archive cannot be listed: `cannot list <path of the archive>`;
+  - no runs folder, or no new run folder: `no new runs to archive`;
+  - an entry of a new run folder is not a plain file or folder (a symlink): `<path under runs/>: not a file or folder`;
   - `tar` fails: `tar failed: exit <code>`, and the `.partial` file is removed.
 - **AC-11:** IF metrics cannot create the out folder or write a file, THEN THE SYSTEM SHALL print `cannot write
   <path>`, remove its temporary file, and exit 1 (partner of AC-1). A file already renamed stays.
@@ -240,6 +255,8 @@ is a task step. `answer` is the record's `decision` (`retry`, `raise`, `cancel`,
 - **AC-15:** WHEN the clean copy holds an e-mail address whose domain (lowercase) is `example.com`, `example.org`,
   `example.net`, a subdomain of one of them, or ends with `.example`, `.invalid`, `.test` or `.localhost`, THE
   SYSTEM SHALL not count it as a hit (D1).
+  - The service addresses `noreply@anthropic.com`, `noreply@github.com`, `git@github.com` and any address in the
+    domain `users.noreply.github.com` SHALL not be a hit. Every other real address stays a hit.
   - A bare `github_pat_` or `sk-ant-` with fewer characters than AC-9 needs SHALL not be a hit (m3).
 
 ## Non-functional requirements
@@ -272,3 +289,6 @@ rm docs/metrics/runs/runs-0.0.0-check.tgz                        # the check arc
 ```
 
 ## Changes
+
+- 2026-12-01 — AC-5, AC-10, Contract (Archive): the archive packs only new run folders; AC-15, AC-9: four service
+  addresses pass; AC-5: tar owner and group 0, no `._` entries — the human's review of the first draft.

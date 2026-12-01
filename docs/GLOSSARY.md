@@ -201,8 +201,9 @@ it here first.
   metrics` from the run records: one row per run, per step and per limit stop. The first column `format` is the
   format version; new columns are only added at the end.
 - **Run archive** — `docs/metrics/runs/runs-<version>.tgz`, written by `agent-stack metrics archive`: the run
-  folders of a release, with the machine paths replaced (`<repo>`, `<tmp>`, `~`). It is refused when a secret or
-  the home path is left.
+  folders under `.claude/tmp/runs/` whose id no earlier archive in `docs/metrics/runs/` holds (it reads their file
+  lists), with the machine paths replaced (`<repo>`, `<tmp>`, `~`). Entries that are not run ids are skipped. It is
+  refused when a secret or the home path is left.
 
 ## Evals
 
