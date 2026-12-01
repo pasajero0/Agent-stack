@@ -25,6 +25,14 @@ export interface SpecFindings {
   findings: SpecFinding[];
 }
 
+/** The m1 cleaning of a finding text: drop control characters (keep tab, LF, VT, FF, CR), fold each whitespace run to one space, trim. */
+export function cleanFindingText(s: string): string {
+  return s
+    .replace(/[\u0000-\u0008\u000E-\u001F\u007F-\u009F]/gu, "")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
 const LINE = /^- (critical|warning|suggestion) \| (open|closed) \| ([^|]*)\| ([^|]*)\| (.*)$/;
 
 /** Parses the findings text; a line that is not in the form is ignored. */

@@ -60,10 +60,26 @@ export const clarify = (
   },
 });
 
-export const spec = (o: { writes?: Record<string, string>; needs?: string[]; stage?: string } = {}): Json => ({
+export const spec = (
+  o: {
+    writes?: Record<string, string>;
+    needs?: string[];
+    stage?: string;
+    fullPasses?: number;
+    findings?: unknown[];
+    excerpts?: string;
+  } = {}
+): Json => ({
   expectRole: "spec",
   writes: o.writes ?? { [`docs/specs/${o.stage ?? STAGE}/SPEC.md`]: specMd(o.stage) },
-  output: { specPath: `docs/specs/${o.stage ?? STAGE}/SPEC.md`, summary: "the spec", needsHumanDecision: o.needs ?? [] },
+  output: {
+    specPath: `docs/specs/${o.stage ?? STAGE}/SPEC.md`,
+    summary: "the spec",
+    needsHumanDecision: o.needs ?? [],
+    fullPasses: o.fullPasses ?? 0,
+    findings: o.findings ?? [],
+    excerpts: o.excerpts ?? "",
+  },
 });
 
 export interface PlanTask {

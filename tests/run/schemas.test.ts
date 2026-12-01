@@ -19,6 +19,73 @@ const review = (over: Record<string, unknown> = {}): Record<string, unknown> => 
   ...over,
 });
 
+const finding = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
+  severity: "warning",
+  status: "open",
+  section: "Contract",
+  line: "12",
+  text: "something is wrong",
+  ...over,
+});
+
+const specOut = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
+  specPath: "p",
+  summary: "s",
+  needsHumanDecision: [],
+  fullPasses: 0,
+  findings: [],
+  excerpts: "",
+  ...over,
+});
+
+describe("spec review fields", () => {
+  it("review1 AC-1: the spec schema requires the three fields with enums, minLength and integer bounds", () => {
+    const s = roleSchemas.spec;
+    expect(s.required).toEqual(expect.arrayContaining(["fullPasses", "findings", "excerpts"]));
+    expect(s.properties.fullPasses).toEqual({ type: "integer", minimum: 0, maximum: 3 });
+    const json = JSON.stringify(s.properties.findings);
+    expect(json).toContain('"enum":["critical","warning","suggestion"]');
+    expect(json).toContain('"enum":["open","closed"]');
+    expect(json).toContain('"minLength":1');
+  });
+
+  it("review1 AC-1: parseSpecOut returns the three fields", () => {
+    const out = parseSpecOut(specOut({ fullPasses: 2, findings: [finding()], excerpts: "ex" }));
+    expect(out).toMatchObject({ fullPasses: 2, findings: [finding()], excerpts: "ex" });
+  });
+
+  it("review1 AC-7: a valid answer passes", () => {
+    expect(validateOutput("spec", specOut({ fullPasses: 3, findings: [finding({ severity: "critical", status: "closed" })] }))).toBeNull();
+  });
+
+  const bad: [string, Record<string, unknown>][] = [
+    ["fullPasses missing", { fullPasses: undefined }],
+    ["findings missing", { findings: undefined }],
+    ["excerpts missing", { excerpts: undefined }],
+    ["fullPasses 4", { fullPasses: 4 }],
+    ["fullPasses -1", { fullPasses: -1 }],
+    ["fullPasses 1.5", { fullPasses: 1.5 }],
+    ["fullPasses a string", { fullPasses: "1" }],
+    ["findings not an array", { fullPasses: 1, findings: "x" }],
+    ["a finding not an object", { fullPasses: 1, findings: ["x"] }],
+    ["unknown severity", { fullPasses: 1, findings: [finding({ severity: "bad" })] }],
+    ["unknown status", { fullPasses: 1, findings: [finding({ status: "done" })] }],
+    ["section not a string", { fullPasses: 1, findings: [finding({ section: 3 })] }],
+    ["line not a string", { fullPasses: 1, findings: [finding({ line: 3 })] }],
+    ["text missing", { fullPasses: 1, findings: [finding({ text: undefined })] }],
+    ["text not a string", { fullPasses: 1, findings: [finding({ text: 5 })] }],
+    ["text empty", { fullPasses: 1, findings: [finding({ text: "" })] }],
+    ["text only U+001B", { fullPasses: 1, findings: [finding({ text: "\u001B" })] }],
+    ["excerpts not a string", { excerpts: 5 }],
+    ["findings with fullPasses 0", { fullPasses: 0, findings: [finding()] }],
+  ];
+  for (const [name, over] of bad) {
+    it(`review1 AC-7: ${name} gives a mismatch text`, () => {
+      expect(typeof validateOutput("spec", specOut(over))).toBe("string");
+    });
+  }
+});
+
 describe("role schemas", () => {
   it("v04 AC-37: has one object schema per role with required fields", () => {
     for (const role of ["clarify", "spec", "plan", "implement", "review"] as const) {
@@ -37,7 +104,7 @@ describe("role schemas", () => {
         split: [{ id: "A2", goal: "g" }],
       })
     ).toBeNull();
-    expect(validateOutput("spec", { specPath: "p", summary: "s", needsHumanDecision: [] })).toBeNull();
+    expect(validateOutput("spec", specOut())).toBeNull();
     expect(validateOutput("plan", { summary: "s", tasks: [], needsHumanDecision: ["x"] })).toBeNull();
     expect(
       validateOutput("implement", {
@@ -80,7 +147,7 @@ describe("role schemas", () => {
 describe("exact required arrays", () => {
   it("v04 AC-37: roleSchemas.required matches the spec's Role outputs", () => {
     expect(roleSchemas.clarify.required).toEqual(["questions", "size", "stage"]);
-    expect(roleSchemas.spec.required).toEqual(["specPath", "summary", "needsHumanDecision"]);
+    expect(roleSchemas.spec.required).toEqual(["specPath", "summary", "needsHumanDecision", "fullPasses", "findings", "excerpts"]);
     expect(roleSchemas.plan.required).toEqual(["summary", "tasks", "needsHumanDecision"]);
     expect(roleSchemas.implement.required).toEqual(["status", "report", "commit", "needsHumanDecision"]);
     expect(roleSchemas.review.required).toEqual(["spec", "quality", "verifyProves", "findings"]);
@@ -122,11 +189,7 @@ describe("typed parse functions", () => {
   });
 
   it("v04 AC-37: parseSpecOut and parsePlanOut", () => {
-    expect(parseSpecOut({ specPath: "p", summary: "s", needsHumanDecision: ["x"] })).toEqual({
-      specPath: "p",
-      summary: "s",
-      needsHumanDecision: ["x"],
-    });
+    expect(parseSpecOut(specOut({ needsHumanDecision: ["x"] }))).toEqual(specOut({ needsHumanDecision: ["x"] }));
     expect(typeof parseSpecOut({ summary: "s" })).toBe("string");
     const task = { id: "T1", ac: ["AC-1"], tier: "S", complexity: "low", desc: "d", verify: "true", passes: false };
     expect(parsePlanOut({ summary: "s", tasks: [task], needsHumanDecision: [] })).toEqual({ summary: "s", tasks: [task], needsHumanDecision: [] });

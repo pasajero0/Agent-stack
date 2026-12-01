@@ -61,8 +61,28 @@ export const roleSchemas: Record<Role, RoleSchema> = {
   },
   spec: {
     type: "object",
-    required: ["specPath", "summary", "needsHumanDecision"],
-    properties: { specPath: { type: "string" }, summary: { type: "string" }, needsHumanDecision: strArray },
+    required: ["specPath", "summary", "needsHumanDecision", "fullPasses", "findings", "excerpts"],
+    properties: {
+      specPath: { type: "string" },
+      summary: { type: "string" },
+      needsHumanDecision: strArray,
+      fullPasses: { type: "integer", minimum: 0, maximum: 3 },
+      findings: {
+        type: "array",
+        items: {
+          type: "object",
+          required: ["severity", "status", "section", "line", "text"],
+          properties: {
+            severity: { enum: ["critical", "warning", "suggestion"] },
+            status: { enum: ["open", "closed"] },
+            section: { type: "string" },
+            line: { type: "string" },
+            text: { type: "string", minLength: 1 },
+          },
+        },
+      },
+      excerpts: { type: "string" },
+    },
   },
   plan: {
     type: "object",
