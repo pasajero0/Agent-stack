@@ -2,6 +2,7 @@
 import type { SpecFlow } from "./spec-flow.js";
 import type { CleanupRecord } from "./leftovers.js";
 import type { Routing } from "./routing.js";
+import type { RunEnv } from "./env.js";
 
 export type Mode = "task" | "quick";
 
@@ -215,6 +216,8 @@ export interface RunFile {
   quietStops?: QuietStop[];
   /** Set when the user stopped the run (stop1). */
   interruptedBy?: "stop";
+  /** The machine and tool versions at the start (checks1 AC-3). Optional: an older run file has none. */
+  env?: RunEnv;
 }
 
 /** gates.json values the driver needs, with the `run` key's defaults filled in. */

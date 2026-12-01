@@ -29,6 +29,12 @@ function flag(name) {
   return i >= 0 && i + 1 < argv.length ? argv[i + 1] : null;
 }
 
+// checks1 AC-3: `--version` answers first: no stdin, no log line, no script, no counter.
+if (argv[0] === "--version") {
+  process.stdout.write("fake-claude 0.0.0\n");
+  process.exit(0);
+}
+
 const prompt = readStdin();
 
 const LOGGED_ENV = ["AGENT_STACK_RUN", "ENABLE_CLAUDEAI_MCP_SERVERS", "CLAUDE_CODE_DISABLE_AUTO_MEMORY", "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS"];

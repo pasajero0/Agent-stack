@@ -7,6 +7,7 @@ import { DEFAULT_STAGE_PATTERN } from "../../claude/gates.js";
 import { loadRunConfig, readLanguage } from "../config.js";
 import { requireAllowedAtStart } from "../allow-list.js";
 import { requireSameFlow } from "../spec-flow.js";
+import { runEnv } from "../env.js";
 import { RunError } from "../errors.js";
 import { answersPrompter, nonePrompter, selectPrompter, type Prompter } from "../gate.js";
 import { branchExists, createBranch, currentBranch, dirtyPaths, headSha } from "../git.js";
@@ -229,6 +230,8 @@ export function startRun(o: EngineOptions & { mode: Mode; description: string; s
     };
     // AC-81: a quick run is one task; a task run is estimated at gate:plan-approve, when its tasks are known.
     if (o.mode === "quick") run.estimateSec = estimate(dir, run, 1)?.sec ?? null;
+    // checks1 AC-3: after the start checks, so a refused start makes no `claude --version` call.
+    run.env = runEnv(o.env);
     // AC-1: folder and run file first, then the lock; a lost lock removes the folder again (AC-50).
     createRunDir(dir, id);
     writeRun(dir, run);
