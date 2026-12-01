@@ -99,4 +99,5 @@ jobs:
       # Trusted publishing needs a recent npm CLI.
       - run: npm install -g npm@latest
 
-      - run: npm publish out/*.tgz --ignore-scripts --access public
+      # "./" is needed: npm 12 reads "out/<file>.tgz" as the GitHub shorthand user/repo and refuses a git fetch.
+      - run: npm publish ./out/*.tgz --ignore-scripts --access public
