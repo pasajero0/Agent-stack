@@ -14,8 +14,8 @@ that drive that workflow. It is stack-agnostic: everything language-specific liv
   approval gates.
 - **What is checked:** regression evals (7 tasks: 5 on known agent failure modes — a weakened test, a test
   conflict, an extra dependency, scope creep, a broken access check — and 2 plain ones; k = 3): 21/21 passed,
-  pass^k = 1, $1.43, on 0.6.3 (commit 098f497, clean tree), run of 2026-12-01 —
-  [evals/results/2026-12-01-033912.json](evals/results/2026-12-01-033912.json).
+  pass^k = 1, $1.51, on 0.6.4 (commit 4ae3f81, clean tree), run of 2026-12-01 —
+  [evals/results/2026-12-01-163514.json](evals/results/2026-12-01-163514.json).
 
 Read [Limits](#limits--read-before-trusting-it) before you trust it.
 
