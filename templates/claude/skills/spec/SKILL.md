@@ -74,7 +74,8 @@ refuse a spec for size; the spec-approve card shows the line count, the criteria
 6. **How to verify** — the exact commands (tests filtered by AC id, load profile, manual check).
 7. **Review.** Run `.claude/bin/trace --terms <stage>` and fix what it names. Then review by one fixed loop.
    Say the pass in words each time: "full pass 1 of 3". Red means a critical finding; warnings and suggestions
-   are the notes. The two review files live in the stage folder `.claude/tmp/<stage>/`, with or without the driver.
+   are the notes. The two review files live in the stage folder `.claude/tmp/<stage>/`, in chat.
+   Under the driver, return the excerpts, full passes and findings in your answer; the driver writes the two files; write nothing under .claude/.
    1. **Excerpts once.** Before you write, put the code and doc excerpts the spec stands on into
       `spec-excerpts.md` in the stage folder `.claude/tmp/<stage>/`, each with its path and line numbers. After that, you and the
       `spec-reviewer` read that file, not the code. Once, in the first full pass, the reviewer may name files
