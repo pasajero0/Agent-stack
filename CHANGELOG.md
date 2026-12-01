@@ -1,7 +1,27 @@
 # Changelog
 
-## 0.6.4 — The spec review reaches the card
+## 0.6.4 — Current dependencies, Node 22, and checks that prove something
 
+Every dependency moves to a current major version, one update per run, with the full check after each.
+
+- **Breaking: Node 20 is no longer supported** (`engines.node` is `>=22.13`). Node 20 reached end of life on
+  30/04/2026; chalk 6, ora 10, commander 15 and execa 10 need Node 22, and `@inquirer/prompts` 8 needs 22.13.
+- **Security: execa 10 removes a critical advisory** in `cross-spawn` that execa 9 pulled into 0.6.3. The
+  development tools had 30 more advisories (commitlint, tsup and vitest dependencies); they are updated too, and
+  `pnpm audit` finds none.
+- **Dependencies:** chalk 6, ora 10, commander 15, `@inquirer/prompts` 8, execa 10; for development TypeScript 6.0,
+  vitest 5.1, tsup 9, commitlint 21, vite 6.4. The build targets Node 22. TypeScript stays on 6: TypeScript 7
+  ships no compiler API, and tsup builds the `.d.ts` files through it.
+- **A verify that runs no test is red** (defect #92): when a test filter (`vitest -t`) matches no test, vitest
+  skips them all and exits 0; `.claude/bin/verify` now fails such a run with `no test ran: the test filter matched
+  no test`, also in the start check before a task.
+- **Dependabot:** minor and patch updates come in one pull request per ecosystem; each major update comes alone.
+  Major updates of `@types/node` (the types follow the lowest supported Node) and of TypeScript (until tsup
+  supports 7) are not proposed.
+- **The implementer and code-reviewer rules list where macOS and Linux differ** (temp folder, `tar`, `mktemp`,
+  `sed -i`, BSD and GNU flags, `ps`, file name case, the Linux sandbox tools).
+- **Local test runs use at most 4 workers**: with 7 workers the slow tests pushed the load of an 8-core Mac to 77
+  and hung. CI keeps `--maxWorkers=2`.
 - **The spec role returns its review in its answer** (`fullPasses`, `findings`, `excerpts`) and the driver writes
   `spec-findings.md` and `spec-excerpts.md`. Claude Code refuses a headless role any write under `.claude/`
   (defect #83), so the card showed no review. With no full pass, the card says

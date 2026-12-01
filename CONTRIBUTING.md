@@ -55,13 +55,15 @@ becomes the one commit on `main`, is `feat(release): …` (see Pull requests).
 
 ## Tests
 
+Development needs Node 22.13 or later (tsup 9, vitest 5 and commitlint 21 need Node 22), bash, git and jq.
+
 Two groups (`vitest.config.ts`):
 
 - **fast** — no outside process, about 2 s: `pnpm test:fast`;
 - **slow** — spawns bash and git in temp repos (hooks, e2e, the driver engine, frozen, git): `pnpm test:slow`.
 
 `pnpm test` runs fast, then slow. CI runs slow in 2 processes, since many at once on a loaded runner made
-unrelated tests fail. A new test file that spawns bash or git goes into the `SLOW` list. A shell test prints the
+unrelated tests fail; locally `vitest.config.ts` caps every run at 4 processes. A new test file that spawns bash or git goes into the `SLOW` list. A shell test prints the
 tool's exit and output when it fails, so a CI failure says why.
 
 ## Evals
