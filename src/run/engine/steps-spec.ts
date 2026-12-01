@@ -21,7 +21,7 @@ import { approveChanged, changeFacts, isReasonAnswer, isRestoreAnswer, restoreCh
 import { boundsFeedback, checkRole, guardRole, requireBranch, requireClean, undoGit, undoOutside, under, withFeedback, type RoleMark } from "./role-bounds.js";
 import { toLimit } from "./task-core.js";
 import { commandName } from "./command.js";
-import { clearReviewFiles, findingsFacts, readFindings } from "./spec-findings.js";
+import { clearReviewFiles, findingsFacts, readFindings, writeReviewFiles } from "./spec-findings.js";
 import { readMapLines, scoutMapPath } from "./steps-scout.js";
 
 /**
@@ -160,9 +160,13 @@ const specStep: StepHandler = async (ctx) => {
       // alone is undone); the card says so.
       if (branchFlow && rejectedAt !== undefined && !paths.includes(file)) {
         restorePaths(dir, "HEAD", paths);
+        writeReviewFiles(dir, stage, r.value);
         run.humanDecisions.push(...r.value.needsHumanDecision);
         return done;
       }
+      // review1 AC-2, AC-3: the accepted answer's review files go to the stage folder, which is not in bounds,
+      // so the commit never holds them.
+      writeReviewFiles(dir, stage, r.value);
       const c = commitPaths(dir, paths, header);
       if (!c.ok) {
         // AC-32: a resume re-runs the spec role, so this call's items would be shown twice.
@@ -258,6 +262,8 @@ function specApproveCard(ctx: Ctx, stage: string, file: string, blob: string, ag
     const x = findingsFacts(found, stageTmp(stage));
     f.add(...x.facts);
     f.whole(...x.whole);
+  } else {
+    f.add("review: none — the spec role made no full pass");
   }
   for (const c of criteriaOf(md, ids)) f.add(c.split("\n")[0]?.trim() ?? c);
   for (const o of items(section(md, "Out of scope"))) f.add(`out of scope: ${o}`);

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, git } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { findingsFacts, parseFindings } from "../../src/run/engine/spec-findings.js";
+import { findingsFacts, parseFindings, readFindings } from "../../src/run/engine/spec-findings.js";
 import { stageTmp } from "../../src/run/engine/plan-file.js";
 import { specPrompt } from "../../src/run/prompts.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
@@ -180,7 +180,101 @@ describe("Q1 spec-approve card", () => {
     expect(all).toContain("full pass 3 of 3");
     const t = all.slice(all.lastIndexOf("-> spec"));
     expect(t).toContain("Spec B1: approve");
-    expect(t).not.toContain("full pass");
+    expect(t).toContain("review: none");
     expect(t).not.toContain("NOT CLEAN");
+  }, 60_000);
+});
+
+const FINDING = { severity: "critical", status: "open", section: "Acceptance criteria", line: "41", text: "AC-3 has no outcome a test can assert" };
+
+describe("review1 spec step writes the review files", () => {
+  beforeAll(makeFakeExecutable);
+  afterEach(() => cleanupProjects());
+
+  const folderOf = (r: Repo): string => join(r.dir, stageTmp(STAGE));
+  async function toCard(r: Repo, script: unknown[]): Promise<void> {
+    r.script(script as never[]);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  }
+  const branchRepo = (): Repo => {
+    const r: Repo = repo({ extra: { specFlow: "branch" } });
+    git(r.dir, "switch", "-q", "-c", "release/1.0");
+    return r;
+  };
+
+  it("review1 AC-2: an open critical finding gives the pass count, NOT CLEAN, the section and the line on the card", async () => {
+    const r = branchRepo();
+    await toCard(r, [scout(), clarify(), spec({ fullPasses: 2, findings: [FINDING] })]);
+    const t = text(r);
+    expect(t).toContain("review: full pass 2 of 3");
+    expect(t).toContain("NOT CLEAN");
+    expect(t).toContain("Acceptance criteria, line 41");
+    const got = readFindings(r.dir, STAGE);
+    expect(got?.passes).toBe(2);
+    expect(got?.findings).toEqual([{ severity: "critical", open: true, section: "Acceptance criteria", line: "41", text: FINDING.text }]);
+  }, 60_000);
+
+  it("review1 AC-3: the excerpts file is written as returned and the spec commit holds no .claude/tmp path", async () => {
+    const r = branchRepo();
+    const ex = "## Excerpts\n\n  two spaces kept\n";
+    await toCard(r, [scout(), clarify(), spec({ excerpts: ex })]);
+    expect(readFileSync(join(folderOf(r), "spec-excerpts.md"), "utf8")).toBe(ex);
+    const names = git(r.dir, "show", "--name-only", "--format=", "HEAD");
+    expect(names).toContain(`docs/specs/${STAGE}/SPEC.md`);
+    expect(names).not.toContain(".claude/tmp");
+  }, 60_000);
+
+  it("review1 AC-3: an excerpts of only whitespace writes no file", async () => {
+    const r = branchRepo();
+    await toCard(r, [scout(), clarify(), spec({ excerpts: "  \n\t\n" })]);
+    expect(existsSync(join(folderOf(r), "spec-excerpts.md"))).toBe(false);
+  }, 60_000);
+
+  it("review1 AC-4: a full pass with no findings shows the pass line and no NOT CLEAN", async () => {
+    const r = branchRepo();
+    await toCard(r, [scout(), clarify(), spec({ fullPasses: 1 })]);
+    const t = text(r);
+    expect(t).toContain("review: full pass 1 of 3");
+    expect(t).not.toContain("NOT CLEAN");
+  }, 60_000);
+
+  it("review1 AC-5: fullPasses 0, no findings and no excerpts leave no file and the card says so", async () => {
+    const r = branchRepo();
+    await toCard(r, [scout(), clarify(), spec()]);
+    expect(existsSync(join(folderOf(r), "spec-findings.md"))).toBe(false);
+    expect(existsSync(join(folderOf(r), "spec-excerpts.md"))).toBe(false);
+    expect(text(r)).toContain("review: none — the spec role made no full pass");
+  }, 60_000);
+
+  it("review1 AC-6: the AC-87 nothing-changed path writes the review files from the answer", async () => {
+    const r = branchRepo();
+    await toCard(r, [scout(), clarify(), spec(), spec({ fullPasses: 1, findings: [FINDING], excerpts: "ex\n" })]);
+    const head = git(r.dir, "rev-parse", "HEAD");
+    r.out.length = 0;
+    expect(await resumeRun({ ...r.opts({ gate: ["r say who greets"] }) }), text(r)).toBe(3);
+    expect(git(r.dir, "rev-parse", "HEAD")).toBe(head);
+    expect(readFindings(r.dir, STAGE)?.passes).toBe(1);
+    expect(readFileSync(join(folderOf(r), "spec-excerpts.md"), "utf8")).toBe("ex\n");
+    expect(text(r)).toContain("NOT CLEAN");
+  }, 60_000);
+
+  it("review1 AC-8: after the AC-57 decision stop neither file exists", async () => {
+    const r: Repo = repo();
+    r.script([scout(), clarify(), spec({ writes: {}, needs: ["Which greeting language?"], fullPasses: 1, findings: [FINDING], excerpts: "ex\n" })]);
+    await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
+    expect(r.run().next).toBe("gate:limit");
+    expect(existsSync(join(folderOf(r), "spec-findings.md"))).toBe(false);
+    expect(existsSync(join(folderOf(r), "spec-excerpts.md"))).toBe(false);
+  }, 60_000);
+
+  it("review1 AC-10: a findings file the role wrote itself does not reach the card when fullPasses is 0", async () => {
+    const r = branchRepo();
+    const own = { [`docs/specs/${STAGE}/SPEC.md`]: specMd(), [`${stageTmp(STAGE)}/spec-findings.md`]: `${F}\n` };
+    await toCard(r, [scout(), clarify(), spec({ writes: own })]);
+    const t = text(r);
+    expect(t).not.toContain("NOT CLEAN");
+    expect(t).not.toContain("full pass 3");
+    expect(t).toContain("review: none");
+    expect(existsSync(join(folderOf(r), "spec-findings.md"))).toBe(false);
   }, 60_000);
 });
