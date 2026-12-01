@@ -18,7 +18,7 @@ const defer1Entry = (spec: string): string => {
   expect(i, "no Changes section").toBeGreaterThanOrEqual(0);
   const section = spec.slice(i);
   const entries: string[] = [];
-  let a = section.indexOf("\n- ");
+  let a = section.indexOf("\n- "); // pins-ok: walks every entry, the entry is found by text below
   while (a !== -1) {
     const b = section.indexOf("\n- ", a + 3);
     entries.push(b === -1 ? section.slice(a) : section.slice(a, b));

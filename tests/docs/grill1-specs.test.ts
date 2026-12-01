@@ -17,15 +17,6 @@ const changes = (spec: string): string => {
   return i === -1 ? "" : spec.slice(i);
 };
 
-/** The first entry of a `## Changes` section: from the first `- ` line to the next one. */
-const firstEntry = (spec: string): string => {
-  const section = changes(spec);
-  const i = section.indexOf("\n- ");
-  expect(i, "no Changes entry").toBeGreaterThanOrEqual(0);
-  const j = section.indexOf("\n- ", i + 3);
-  return j === -1 ? section.slice(i) : section.slice(i, j);
-};
-
 /** The `## Changes` entry dated `date`: from its `- <date> — ` line to the next entry. Newer entries may come first. */
 const entryOn = (spec: string, date: string): string => {
   const section = changes(spec);
@@ -149,7 +140,7 @@ describe("grill1 specs: v04", () => {
 
 describe("grill1 specs: scout1", () => {
   it("grill1 AC-24: scout1 Changes entry has the date, names both places and why: grill1", () => {
-    const entry = firstEntry(scout1());
+    const entry = entryOn(scout1(), "2026-11-28");
     expect(entry).toMatch(/^\n- 2026-11-28 — /);
     expect(entry).toContain("The map section");
     expect(entry).toContain("Decisions");
