@@ -86,9 +86,18 @@ it here first.
   spec.
 - **Run** — one execution of the pipeline for one piece of work; its state is the **run file**
   (`.claude/tmp/runs/<run id>/run.json`), written only by the driver.
-- **HITL** — human in the loop: whether a step waits for a human decision. The operator chat marks it in one
-  fixed form: `HITL: no` at the end of a run status line, `**HITL: yes** — <question>` as the first line of a
-  message that needs the human.
+- **Run modes** — how much of a run the human decides. Three names on one scale:
+  - **Human in the loop** — semi-autonomous: the human approves actions as they happen. Here: a chat session
+    where the human answers the gates.
+  - **Human on the loop** — autonomous: the human sets the policy (the intent, in the evening), watches, steps in
+    on exceptions and checks the result (the PR, in the morning). The operator chat closes the gates. Here: a
+    night session with the operator.
+  - **Human out of the loop** — fully autonomous: even merge happens without the human. Not used and not
+    wanted: merge is by hand only.
+- **HITL** — short for human in the loop. In a message of the operator chat it marks whether the human is
+  needed now, in one fixed form: `HITL: no` at the end of a run status line, `**HITL: yes** — <question>` as the
+  first line of a message that needs the human. In human on the loop, `HITL: yes` is an exception, not a switch
+  of mode.
 - **Live run** — a run whose status is `running` and whose driver process is alive. spec-gate steps aside for
   a live run on its own branch: its `codeBy` check in any mode, its spec and plan checks in quick mode.
 - **Driver call** — a Claude process the driver started, with `AGENT_STACK_RUN=<run id>` in its environment;
