@@ -70,6 +70,16 @@ files; report a site outside the diff only if the change copies or depends on it
   key a user sets — that is neither in the stage spec's `## Terms` nor in the project glossary
   (`gates.json → glossary`, default `docs/GLOSSARY.md`), when the project has one. Words are how the next
   reader finds the idea; `trace` checks only what reached Terms. **Warning.**
+- macOS and Linux differ. A hit is a **warning** unless the code handles both. Check each item:
+  - temp folder: `os.tmpdir()` is a long unique path on macOS but `/tmp` on Linux, so a temp path can appear
+    inside other paths; match a path only at a path start;
+  - `tar`: bsdtar flags on macOS, GNU tar flags on Linux; a test fakes `tar` fully instead of calling the real one;
+  - `mktemp`: macOS ignores `TMPDIR` without a template;
+  - `sed -i`: macOS needs `sed -i ''`;
+  - `stat`, `date`, `readlink -f`: BSD and GNU flags differ;
+  - `ps` and process environment: macOS `ps -E` hides the env of system binaries; Linux reads `/proc/<pid>/environ`;
+  - file name case: macOS file systems are case-insensitive by default, Linux is case-sensitive;
+  - the OS sandbox on Linux needs `bubblewrap` and `socat`.
 - Verify tests tagged as executable actually assert (smoke-only = **warning**).
 - Verify async/portal/animated assertions wait on the final state rather than racing it
   (**warning**).
