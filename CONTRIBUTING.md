@@ -84,6 +84,16 @@ file. The tests (`tests/eval/`) use the fake `claude` only.
 For a release, raise the version in `package.json` first, then run the evals: the results file records
 `agentStack` from `package.json` next to the commit, and the README quotes that file (defect #48).
 
+**Release order** (the results file must say `dirty: false`):
+
+1. First commit: the version in `package.json`, `CHANGELOG.md` and the defect rows.
+2. Run the eval set on that clean tree.
+3. Second commit: the result file and the README eval line. The line names the version and the short commit
+   (first 7 characters) of the first commit.
+4. Run `pnpm evals:check`. It exits 1, with one line per problem, if the README version is not the file's
+   `agentStack`, the file has `dirty: true`, or the README does not name the short commit. The publish workflow
+   runs it before `pnpm pack`. `pnpm test` does not run it: the README changes only at release.
+
 ## Defects
 
 Every defect gets one row in [docs/defects.md](docs/defects.md): what broke, who found it, its class, its cause,

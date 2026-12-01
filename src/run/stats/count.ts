@@ -1,5 +1,5 @@
 /** Pure per-run counts for `run --stats` (spec stats1, AC-3, AC-4, AC-13, AC-14, AC-23). */
-import type { LimitReason, RunFile } from "../types.js";
+import type { GateRecord, LimitReason, RunFile } from "../types.js";
 
 export type StopReason = LimitReason | "unknown";
 
@@ -66,39 +66,50 @@ function derive(c: Raw): RunCount {
   };
 }
 
+/** One limit stop (AC-4, AC-23): its `gates` record, or null for the open stop, and its reason. */
+export interface LimitStop {
+  record: GateRecord | null;
+  reason: StopReason;
+}
+
+/** The limit stops of a run in stop order: each gate:limit record, then the open stop when there is one. */
+export function limitStops(run: RunFile): LimitStop[] {
+  const stops: LimitStop[] = run.gates
+    .filter((g) => g.gate === "gate:limit")
+    .map((g) => ({ record: g, reason: g.reason ?? (g.decision === "raise" ? "fuse" : "unknown") }));
+  if (run.next === "gate:limit") {
+    const last = run.gates[run.gates.length - 1];
+    if (!(last && last.gate === "gate:limit" && last.decision === "cancel")) {
+      stops.push({ record: null, reason: run.limitReason ?? "unknown" });
+    }
+  }
+  return stops;
+}
+
 export function countRun(run: RunFile): RunCount {
   const started = run.tasks.filter((t) => t.attempts >= 1);
   const firstPass = started.filter((t) => t.commit !== null && t.attempts === 1).length;
   const iterations = started.reduce((s, t) => s + t.attempts, 0);
 
   const rejected = { specApprove: 0, planApprove: 0, accept: 0 };
-  const stopsByReason = emptyReasons();
-  let limitStops = 0;
   for (const g of run.gates) {
     if (g.decision === "reject") {
       if (g.gate === "gate:spec-approve") rejected.specApprove++;
       else if (g.gate === "gate:plan-approve") rejected.planApprove++;
       else if (g.gate === "gate:accept") rejected.accept++;
     }
-    if (g.gate === "gate:limit") {
-      limitStops++;
-      stopsByReason[g.reason ?? (g.decision === "raise" ? "fuse" : "unknown")]++;
-    }
   }
-  if (run.next === "gate:limit") {
-    const last = run.gates[run.gates.length - 1];
-    if (!(last && last.gate === "gate:limit" && last.decision === "cancel")) {
-      limitStops++;
-      stopsByReason[run.limitReason ?? "unknown"]++;
-    }
-  }
+  const stops = limitStops(run);
+  const stopsByReason = emptyReasons();
+  for (const s of stops) stopsByReason[s.reason]++;
+  const limitStopCount = stops.length;
   const deferred = emptyDeferred();
   for (const t of run.tasks) {
     if (t.deferred === undefined) continue;
     deferred.total++;
     deferred.byReason[t.deferred.limitReason]++;
   }
-  return derive({ started: started.length, firstPass, iterations, rejected, limitStops, stopsByReason, deferred });
+  return derive({ started: started.length, firstPass, iterations, rejected, limitStops: limitStopCount, stopsByReason, deferred });
 }
 
 /** Sum the counts first, then divide (AC-3); never the mean of the runs' shares. */

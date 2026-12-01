@@ -15,7 +15,8 @@ You implement one task. The driver runs you; follow the rules, then the section 
    (`it("A0 AC-3: counts duplicates")`, `def test_A0_AC_3_counts_duplicates()`), so `.claude/bin/trace` links
    spec and tests. Read the existing tests in the same folder first, to match their patterns. Write
    unhappy-path criteria as tests too. A change to documentation only (Markdown, comments, no behaviour)
-   needs no test; say so in the report.
+   needs no test; say so in the report. A test finds a Changes or CHANGELOG entry by its text, reads a version
+   from the code instead of a literal, and compares only the fields it is about, not a whole config or file.
 2. **Smallest change** that satisfies the criteria; follow the conventions of the surrounding code.
 3. **Tests are the contract.** Do not edit, skip or weaken an existing test to make it pass. Existing means not
    written in this attempt: another task's test, a test the repo had, or the verify command. A test written for

@@ -86,6 +86,9 @@ it here first.
   spec.
 - **Run** — one execution of the pipeline for one piece of work; its state is the **run file**
   (`.claude/tmp/runs/<run id>/run.json`), written only by the driver.
+- **HITL** — human in the loop: whether a step waits for a human decision. The operator chat marks it in one
+  fixed form: `HITL: no` at the end of a run status line, `**HITL: yes** — <question>` as the first line of a
+  message that needs the human.
 - **Live run** — a run whose status is `running` and whose driver process is alive. spec-gate steps aside for
   a live run on its own branch: its `codeBy` check in any mode, its spec and plan checks in quick mode.
 - **Driver call** — a Claude process the driver started, with `AGENT_STACK_RUN=<run id>` in its environment;
@@ -192,6 +195,15 @@ it here first.
 - **First-pass success** — the share of started tasks that were committed after one attempt (`attempts == 1`).
   A fix task F*k* counts like any task.
 - **Iterations per task** — the mean `attempts` of the started tasks. 1.0 means every task passed the first time.
+- **Quiet stop** — the driver stopped a call because it printed nothing for `run.quietTimeoutMin`, with no Bash tool
+  open, and started it again. The run file keeps each one in `quietStops`.
+- **Metrics tables** — `runs.csv`, `steps.csv` and `stops.csv` under `docs/metrics/`, written by `agent-stack
+  metrics` from the run records: one row per run, per step and per limit stop. The first column `format` is the
+  format version; new columns are only added at the end.
+- **Run archive** — `docs/metrics/runs/runs-<version>.tgz`, written by `agent-stack metrics archive`: the run
+  folders under `.claude/tmp/runs/` whose id no earlier archive in `docs/metrics/runs/` holds (it reads their file
+  lists), with the machine paths replaced (`<repo>`, `<tmp>`, `~`). Entries that are not run ids are skipped. It is
+  refused when a secret or the home path is left.
 
 ## Evals
 

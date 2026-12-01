@@ -42,6 +42,8 @@ files; report a site outside the diff only if the change copies or depends on it
 
 ## Do
 
+- Test rule: a test finds a Changes or CHANGELOG entry by its text, reads a version from the code instead of a
+  literal, and compares only the fields it is about, not a whole config or file. **Warning.**
 - Verify type-only imports use the project's type-import convention where one exists.
 - Check proper error handling at system boundaries.
 - Confirm data-fetching/cache keys are consistent with existing patterns.

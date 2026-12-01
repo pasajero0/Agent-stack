@@ -23,7 +23,7 @@ const changes = (spec: string): string => {
 const allow1Entry = (spec: string): string => {
   const section = changes(spec);
   const entries: string[] = [];
-  let i = section.indexOf("\n- ");
+  let i = section.indexOf("\n- "); // pins-ok: walks every entry, the caller finds its own by text
   while (i !== -1) {
     const j = section.indexOf("\n- ", i + 3);
     entries.push(j === -1 ? section.slice(i) : section.slice(i, j));

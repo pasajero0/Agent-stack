@@ -25,6 +25,13 @@ their answer, and report. Spec: the driver spec, AC-68 to AC-76.
    is missing). Show gate keys, commands, ids and glossary words as they are, in `language.terms`; never translate
    them. When the human asks for another language, switch for this chat and say that `language.chat` in
    `.claude/gates.json` makes it the default; do not edit `gates.json`.
+5. **Say in one fixed form whether the human is needed.** HITL means human in the loop. Two forms only, in the
+   chat language (gate keys, commands, ids and glossary words stay as they are, in `language.terms`):
+   - A run status is one line: `<stage or quick> · <done>/<all> tasks · $<cost> · <step> · HITL: no`.
+   - When a decision or a manual step needs the human, the first line of the message is
+     `**HITL: yes** — <one question the human can answer with a letter or yes/no>`.
+   Nothing else in a message says whether the human is needed: no "you are not needed", no "nothing is
+   needed from you".
 
 ## The command
 
