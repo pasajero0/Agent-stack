@@ -1,6 +1,6 @@
 /** The `runs.csv` table (spec metrics1, AC-2). Built only from `collectStats` output. */
 import { times } from "../engine/timing.js";
-import { CALL_ROLES } from "../stats/calls.js";
+import { callTotal } from "../stats/calls.js";
 import type { RunStats } from "../stats/collect.js";
 import { STOP_REASONS } from "../stats/count.js";
 import { type Cell, costCell, METRICS_FORMAT } from "./csv.js";
@@ -26,8 +26,6 @@ export const RUNS_COLUMNS: readonly string[] = [
   "cost_unknown_calls",
 ];
 
-const callTotal = (r: RunStats): number => CALL_ROLES.reduce((s, role) => s + r.calls.roles[role].calls, 0) + r.calls.missing;
-
 function runRow(r: RunStats): Cell[] {
   const run = r.run;
   const steps = run.steps ?? [];
@@ -48,7 +46,7 @@ function runRow(r: RunStats): Cell[] {
     ...STOP_REASONS.map((s) => r.count.stopsByReason[s]),
     run.quietStops?.length ?? 0,
     r.count.deferred.total,
-    callTotal(r),
+    callTotal(r.calls),
     none ? null : ended.workSec,
     none ? null : ended.waitSec,
     costCell(run.costUsd),

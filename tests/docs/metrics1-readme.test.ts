@@ -49,6 +49,11 @@ describe("metrics1 docs", () => {
     expect(flat).toContain("never 0");
   });
 
+  it("metrics1 AC-6: README says what raises the format version, as the spec term does", () => {
+    const flat = readme.replace(/\s+/g, " ").toLowerCase();
+    expect(flat).toContain("a removed, renamed or reordered column, or a changed meaning, raises it");
+  });
+
   it("metrics1 AC-6: README names both commands", () => {
     expect(readme).toContain("agent-stack metrics [--out <dir>]");
     expect(readme).toContain("agent-stack metrics archive <version>");

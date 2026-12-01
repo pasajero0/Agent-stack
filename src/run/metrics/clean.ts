@@ -58,11 +58,10 @@ export function replacePaths(text: string, paths: CleanPaths): string {
 const API_KEY = /sk-ant-[A-Za-z0-9_-]{20,}/;
 const GITHUB_TOKEN = /(?:gh[pos]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,})/;
 const PRIVATE_KEY = /-----BEGIN [A-Z ]*PRIVATE KEY-----/;
-/**
- * The lookbehind lets a match start only where a run of local-part characters starts. The match is the same as
- * without it, but a long run with no `@` (a 20 KB padding) is scanned once, not once per start position.
- */
-const EMAIL = /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?![A-Za-z0-9-])/g;
+/** One local-part character: `A-Za-z0-9._%+-`. */
+const LOCAL_CHAR = /[A-Za-z0-9._%+-]/;
+/** The domain, read from just after an `@` (sticky: it must start there). */
+const DOMAIN = /((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?![A-Za-z0-9-])/y;
 
 const SERVICE_ADDRESSES: ReadonlySet<string> = new Set([
   "noreply@anthropic.com",
@@ -81,9 +80,28 @@ function isAllowedEmail(address: string, domain: string): boolean {
   return RESERVED_ENDINGS.some((e) => d.endsWith(e));
 }
 
+/**
+ * Each address of the line, found from its `@`. The local part runs left from the `@` over local-part characters,
+ * but not into the address before it, so `a@example.com+b@mail.org` gives `a@example.com` and `+b@mail.org`.
+ * Linear: a line with no `@` is not walked at all, and each left walk stops at the `@` before it.
+ */
+function* emails(line: string): Generator<{ address: string; domain: string }> {
+  let floor = 0; // the end of the previous address
+  for (let at = line.indexOf("@"); at !== -1; at = line.indexOf("@", at + 1)) {
+    let start = at;
+    while (start > floor && LOCAL_CHAR.test(line.charAt(start - 1))) start--;
+    if (start === at) continue;
+    DOMAIN.lastIndex = at + 1;
+    const m = DOMAIN.exec(line);
+    if (!m) continue;
+    floor = DOMAIN.lastIndex;
+    yield { address: line.slice(start, floor), domain: m[1] ?? "" };
+  }
+}
+
 function hasRealEmail(line: string): boolean {
-  for (const m of line.matchAll(EMAIL)) {
-    if (!isAllowedEmail(m[0], m[1] ?? "")) return true;
+  for (const e of emails(line)) {
+    if (!isAllowedEmail(e.address, e.domain)) return true;
   }
   return false;
 }

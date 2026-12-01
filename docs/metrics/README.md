@@ -24,7 +24,8 @@ agent-stack metrics archive <version>   write docs/metrics/runs/runs-<version>.t
 ## Rules for all three tables
 
 - **Format version.** The first column `format` (now `1`) is the format version. A new column is only added at the
-  end; the version does not change for that.
+  end; the version does not change for that. A removed, renamed or reordered column, or a changed meaning, raises
+  it.
 - **Empty cell.** A value that is not known is an empty cell, never 0 and never a guess.
 - Rows are sorted by run id. Integers are plain decimals. `cost_usd` has six decimals. Times are ISO strings.
 - Two `metrics` calls over the same run records write byte-equal files.

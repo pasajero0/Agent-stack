@@ -77,7 +77,12 @@ function fixture(): RunFile[] {
       mode: "quick",
       stage: "s1",
       status: "waiting",
-      tasks: [task("T1", 1, "abc"), task("T2", 2, "def")],
+      // T2 is deferred; calls 2 with no call file gives 2 missing calls.
+      tasks: [
+        task("T1", 1, "abc"),
+        { ...task("T2", 2, null), deferred: { reason: "r", limitReason: "attempts", at: "2026-01-02T00:03:00Z", patch: null } },
+      ],
+      calls: 2,
       gates: [{ gate: "gate:limit", at: "2026-01-02T00:02:00Z", decision: "raise", comment: null, reason: "attempts" }],
       quietStops: [{ role: "implement", at: "2026-01-02T00:00:00Z", seconds: 5 }],
       costUsd: 1.23456789,
@@ -128,6 +133,10 @@ describe("metrics runs table", () => {
     expect(cellOf(b, "work_sec")).toBe(60); // the open entry adds nothing
     expect(cellOf(b, "wait_sec")).toBe(120);
     expect(cellOf(b, "stops_attempts")).toBe(1);
+    // Non-zero calls (all missing) and deferred, so the shared columns above are not checked only on 0.
+    expect(cellOf(b, "calls")).toBe(2);
+    expect(cellOf(b, "deferred")).toBe(1);
+    expect(cellOf(b, "first_pass")).toBe(1);
     // no steps: empty cells; stage null: empty cell in the CSV
     expect(cellOf(a, "date")).toBeNull();
     expect(cellOf(a, "work_sec")).toBeNull();

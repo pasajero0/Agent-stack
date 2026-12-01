@@ -1,7 +1,7 @@
 /** Text and JSON output for `run --stats` (spec stats1, AC-1, AC-7, AC-11, AC-21, AC-22). Pure. */
 import { clock } from "../engine/timing.js";
 import type { Role } from "../types.js";
-import { CALL_KINDS, CALL_ROLES, type RoleCalls } from "./calls.js";
+import { CALL_KINDS, CALL_ROLES, callTotal, type RoleCalls } from "./calls.js";
 import { SHOWN_STATUSES, type RunStats, type Stats } from "./collect.js";
 import { DEFER_REASONS, STOP_REASONS } from "./count.js";
 
@@ -15,9 +15,6 @@ const two = (x: number | null): string => (x === null ? DASH : x.toFixed(2));
 const mss = (sec: number | null): string => (sec === null ? DASH : clock(Math.round(sec)));
 
 const dateOf = (id: string): string => `${id.slice(2, 6)}-${id.slice(6, 8)}-${id.slice(8, 10)}`;
-
-const callTotal = (r: { roles: Record<Role, RoleCalls>; missing: number }): number =>
-  CALL_ROLES.reduce((s, role) => s + r.roles[role].calls, 0) + r.missing;
 
 const denials = (roles: Record<Role, RoleCalls>): number => CALL_ROLES.reduce((s, role) => s + roles[role].denials, 0);
 

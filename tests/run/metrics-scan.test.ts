@@ -136,6 +136,31 @@ describe("findHits", () => {
     expect(hits(real)).toEqual([1, 2, 3, 4, 5, 6].map((line) => ({ line, kind: "e-mail" })));
   });
 
+  it("metrics1 AC-9: an address right after another one, with no space, is found", () => {
+    expect(hits("test@example.com+a.person@mail.org")).toEqual([{ line: 1, kind: "e-mail" }]);
+    expect(hits("a@example.com,b.c@corp.io")).toEqual([{ line: 1, kind: "e-mail" }]);
+    // The second address is read with its own domain: both reserved, so no hit.
+    expect(hits("test@example.com+a.person@example.org")).toEqual([]);
+    // A first part with no valid domain does not hide the address after it.
+    expect(hits("a@b+c@mail.org")).toEqual([{ line: 1, kind: "e-mail" }]);
+  });
+
+  it("metrics1 NFR: the e-mail scan stays linear on 20 KB runs with no @ and on runs of @", () => {
+    const lines = [
+      "x".repeat(20_000),
+      "a.".repeat(10_000),
+      "a+".repeat(10_000),
+      "a@".repeat(10_000),
+      `${"a.".repeat(10_000)}@`,
+      `@${"a.".repeat(10_000)}`,
+      "a@b.".repeat(5_000),
+    ];
+    const text = Array.from({ length: 10 }, () => lines.join("\n")).join("\n");
+    const start = Date.now();
+    hits(text);
+    expect(Date.now() - start).toBeLessThan(1_000);
+  });
+
   it("metrics1 AC-15: a bare or short sk-ant- or github_pat_ is not a hit (m3)", () => {
     const text = [
       `grep -n '${PAT}' src`,
