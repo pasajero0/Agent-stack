@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.6.3 — Metrics as tables, and fewer wasted attempts
+
+npm publishing started with 0.6.2; versions 0.2.0 to 0.6.1 exist only as git tags.
+
+- **Breaking: Node 18 is no longer supported** (`engines.node` is `>=20`).
+- **`agent-stack metrics`** writes `runs.csv`, `steps.csv` (with tokens, cache and file reads per step) and
+  `stops.csv` into `docs/metrics/` from the run records. `agent-stack metrics archive <version>` packs the run
+  folders no earlier archive holds, with machine paths replaced (`<repo>`, `<tmp>`, `~`) and owner names removed;
+  it refuses to write when it finds a home path, an API key, a GitHub token, a private key or a real e-mail address.
+- **A network or proxy failure of a model call does not count an attempt:** the driver waits 30 seconds and calls
+  again, at most twice, then stops with exit 1 and `next` kept.
+- **The operator chat says in one form whether the human is needed:** `HITL: no` at the end of a status line,
+  `**HITL: yes** — <question>` as a first line (drive skill, glossary).
+- **A guard test fails on tests that pin text that changes every release** (the first Changes entry, the first
+  CHANGELOG section, "unreleased"); the implementer and reviewer rubrics hold the rule.
+- **Release hygiene:** Dependabot for actions and npm; `SECURITY.md`; the publish workflow runs `pnpm evals:check`,
+  which refuses a README eval line that cites a dirty result, another version or no commit; CONTRIBUTING holds the
+  release order (version commit, eval set on the clean tree, result commit).
+
 ## 0.6.2 — Published from a tag
 
 - **npm releases come from GitHub Actions** (`.github/workflows/publish.yml`): a `v*` tag, or "Run workflow" with
