@@ -70,7 +70,7 @@ describe("checks1 run mode docs", () => {
     const modes = entry("Run modes");
     expect(modes).toContain("the Owner sets the policy");
     expect(modes).toContain("even merge happens without the Owner");
-    expect(entry("Emergency exit")).toContain("Only the Owner sets it");
+    expect(entry("Emergency exit")).toContain("Only a human sets it");
   });
 
   it("checks1 AC-6: HITL and Gate keep the human; the operator chat line is unchanged", () => {

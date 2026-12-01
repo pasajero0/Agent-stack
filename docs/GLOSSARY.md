@@ -254,7 +254,7 @@ it here first.
 - **`codeBy`** — `gates.json` → `codeBy`: who may edit code outside `openPaths`. spec-gate reads it.
   **driver** (the default, also when the key is missing): only a driver call of a live run on this branch. A chat
   runs the work with `/drive`, also a small fix (`run quick`).
-  - **Emergency exit** — `"codeBy": "anyone"`: every chat may edit code again. Only the Owner sets it, by hand, when
+  - **Emergency exit** — `"codeBy": "anyone"`: every chat may edit code again. Only a human sets it, by hand, when
     the driver itself is broken.
 - **OS sandbox** — Claude Code's own sandbox for the Bash tool and its child processes: macOS Seatbelt, or
   `bwrap` + `socat` on Linux and WSL2. It limits the files Bash reads and writes and the domains it reaches. It
