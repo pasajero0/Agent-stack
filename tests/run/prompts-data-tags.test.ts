@@ -4,11 +4,16 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { dataTag, implementPrompt, reviewPrompt } from "../../src/run/prompts.js";
 
-/** A project with `.claude/agents/<name>.md`. */
+/** The shipped portability skill: implement and review prompts need it (checks1 AC-5). */
+const PORTABILITY = readFileSync(new URL("../../templates/claude/skills/portability/SKILL.md", import.meta.url), "utf8");
+
+/** A project with `.claude/agents/<name>.md` and the shipped portability skill. */
 function agentProject(name: string, body: string): string {
   const dir = mkdtempSync(join(tmpdir(), "prompts-tags-"));
   mkdirSync(join(dir, ".claude", "agents"), { recursive: true });
   writeFileSync(join(dir, ".claude", "agents", `${name}.md`), body);
+  mkdirSync(join(dir, ".claude", "skills", "portability"), { recursive: true });
+  writeFileSync(join(dir, ".claude", "skills", "portability", "SKILL.md"), PORTABILITY);
   return dir;
 }
 

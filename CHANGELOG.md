@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.6.5 — Stop when process cleanup is off; checks of the shipped harness
+
+- **The driver stops at `gate:cleanup-off` when it cannot list processes** (for example in a closed sandbox, where
+  `ps` fails), at the start of a run and at each resume, before the first step. The card names the reason; `g`
+  goes on without cleanup and is recorded in `run.json → gates`, `c` cancels. If the run waits at another gate,
+  `--answer g` comes first. `run --status` names the gate.
+- **The drive skill starts the driver only as the bare command** `node bin/cli.mjs run …`, never joined with `&&`,
+  `;` or a pipe: a joined command runs inside the sandbox, where `ps` fails.
+- **A test checks the shipped skill and agent files** in `templates/claude`: kebab-case skill folders; a non-empty
+  `description` of at most 1024 characters; at most 500 lines and 17 500 characters; an agent's `name` equals its
+  file name; no repeated frontmatter key and no broken unquoted or quoted value; relative links in a `SKILL.md`
+  point to existing files.
+- **`run.json` records the run environment** (`env`): OS platform and release, Node version, agent-stack version
+  and the `claude --version` line (`null` when that call fails or takes over 5 s). Written once at the start; a
+  resume keeps it; a run file without `env` stays valid.
+- **New `portability` skill — the one place for macOS/Linux differences** (temp folder, `tar`, `mktemp`, sandbox
+  tools, `ps -E`, `sed -i`, `stat`/`date`, file name case) and the rule "A mock never proves another OS".
+  `implementer` and `code-reviewer` point to it in one line; the driver adds its text to every implement and review
+  prompt, and `run` stops at the start with an `update` hint when the skill is missing or out of date.
+- **The drive skill names the run mode** in a `Run mode: …` line before the first status line: human in the loop
+  (the default) or human on the loop; the glossary has the words **Owner** and **Run environment**.
+
 ## 0.6.4 — Node 22 and current dependencies
 
 Every dependency moves to a current major version, one update per run, with the full check after each.

@@ -25,11 +25,16 @@ const flat = (t: string): string => t.replace(/\s+/g, " ");
 
 const AGENT = "---\nname: code-reviewer\nmodel: opus\n---\n\nYou are a code reviewer. RULE-X: every issue needs evidence.\n8. **Task review**: judge it.\n";
 
-/** A project with `.claude/agents/<name>.md`. */
+/** The shipped portability skill: implement and review prompts need it (checks1 AC-5). */
+const PORTABILITY = readFileSync(new URL("../../templates/claude/skills/portability/SKILL.md", import.meta.url), "utf8");
+
+/** A project with `.claude/agents/<name>.md` and the shipped portability skill. */
 function agentProject(name = "code-reviewer", body = AGENT): string {
   const dir = mkdtempSync(join(tmpdir(), "prompts-"));
   mkdirSync(join(dir, ".claude", "agents"), { recursive: true });
   writeFileSync(join(dir, ".claude", "agents", `${name}.md`), body);
+  mkdirSync(join(dir, ".claude", "skills", "portability"), { recursive: true });
+  writeFileSync(join(dir, ".claude", "skills", "portability", "SKILL.md"), PORTABILITY);
   return dir;
 }
 

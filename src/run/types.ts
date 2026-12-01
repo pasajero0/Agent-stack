@@ -2,6 +2,7 @@
 import type { SpecFlow } from "./spec-flow.js";
 import type { CleanupRecord } from "./leftovers.js";
 import type { Routing } from "./routing.js";
+import type { RunEnv } from "./env.js";
 
 export type Mode = "task" | "quick";
 
@@ -127,7 +128,7 @@ export interface CardPrompt {
   answers: CardAnswer[];
 }
 
-export type CardGate = "answers" | "spec-merge" | "spec-approve" | "plan-approve" | "limit" | "accept";
+export type CardGate = "answers" | "spec-merge" | "spec-approve" | "plan-approve" | "limit" | "accept" | "cleanup-off";
 
 /** What a gate shows, built once and kept in the run file (AC-68, AC-69). */
 export interface GateCard {
@@ -215,6 +216,8 @@ export interface RunFile {
   quietStops?: QuietStop[];
   /** Set when the user stopped the run (stop1). */
   interruptedBy?: "stop";
+  /** The machine and tool versions at the start (checks1 AC-3). Optional: an older run file has none. */
+  env?: RunEnv;
 }
 
 /** gates.json values the driver needs, with the `run` key's defaults filled in. */

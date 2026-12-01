@@ -7,8 +7,10 @@ import { DEFAULT_STAGE_PATTERN } from "../../claude/gates.js";
 import { loadRunConfig, readLanguage } from "../config.js";
 import { requireAllowedAtStart } from "../allow-list.js";
 import { requireSameFlow } from "../spec-flow.js";
+import { runEnv } from "../env.js";
+import { loadPortability } from "../prompts.js";
 import { RunError } from "../errors.js";
-import { answersPrompter, selectPrompter, type Prompter } from "../gate.js";
+import { answersPrompter, nonePrompter, selectPrompter, type Prompter } from "../gate.js";
 import { branchExists, createBranch, currentBranch, dirtyPaths, headSha } from "../git.js";
 import {
   acquireLock,
@@ -28,6 +30,7 @@ import { cleanupOffLine, markCheckOnce, realProcesses, type ProcessIo } from "..
 import type { Mode, RunConfig, RunFile } from "../types.js";
 import { findTask, type Ctx, type ModeSteps } from "./context.js";
 import { cancelledText, costText } from "./gates.js";
+import { cleanupOffGate } from "./cleanup-gate.js";
 import { collectStats } from "../stats/collect.js";
 import { statsJson, statsText } from "../stats/format.js";
 import { runLoop, type ExitCode } from "./loop.js";
@@ -87,18 +90,30 @@ function modeSteps(mode: Mode): ModeSteps {
 
 /**
  * watch1 AC-9, AC-14: at every start and resume, before the first step. A reason turns cleanup off for this io:
- * one line, `run.cleanupOff`; a pass removes `cleanupOff`. The run goes on either way.
+ * one line, `run.cleanupOff`; a pass removes `cleanupOff`. Q1: a reason stops the run at gate:cleanup-off.
  */
-function markCheckAtStart(ctx: Ctx): void {
+function markCheckAtStart(ctx: Ctx): string | null {
   const reason = markCheckOnce(ctx.processes);
   if (reason === null) {
-    if (ctx.run.cleanupOff === undefined) return;
+    // F1: cleanup works now, so gate:cleanup-off is gone; its card and its answers are not used.
+    const stale = ctx.run.card?.gate === "cleanup-off";
+    if (stale) {
+      ctx.run.card = null;
+      if (ctx.answering) {
+        const left = ctx.prompter.left?.() ?? [];
+        ctx.out(`Process cleanup works now, so gate:cleanup-off is gone. Answers not used: ${left.map((a) => JSON.stringify(a)).join(", ")}.`);
+        ctx.prompter = nonePrompter;
+        ctx.answering = false;
+      }
+    }
+    if (ctx.run.cleanupOff === undefined && !stale) return null;
     delete ctx.run.cleanupOff;
   } else {
     ctx.out(cleanupOffLine(reason));
     ctx.run.cleanupOff = reason;
   }
   writeRun(ctx.projectDir, ctx.run);
+  return reason;
 }
 
 /** Builds the context, runs the loop and closes the prompter whatever happens. */
@@ -122,7 +137,12 @@ async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode: ModeS
   };
   try {
     before?.(ctx);
-    markCheckAtStart(ctx);
+    const off = markCheckAtStart(ctx);
+    if (off !== null) {
+      const outcome = await cleanupOffGate(ctx, off);
+      if (outcome === "wait") return 3;
+      if (outcome === "cancel") return 0;
+    }
     return await runLoop(ctx);
   } finally {
     prompter.close();
@@ -162,6 +182,8 @@ export function startRun(o: EngineOptions & { mode: Mode; description: string; s
     requireAllowedAtStart(dir, cfg, o.mode);
     // AC-72: an old harness stops the run here, before any call, not halfway at a missing agent section.
     requireHarness(dir);
+    // checks1 AC-7: a missing or old portability skill stops here, before the run folder, the lock and any call.
+    loadPortability(dir);
     if (o.mode === "task" && cfg.stagePattern !== DEFAULT_STAGE_PATTERN) {
       throw new RunError(`gates.json sets a custom stagePattern (${cfg.stagePattern}); task mode needs the default ${DEFAULT_STAGE_PATTERN}. Remove the key, or use run quick.`, 1);
     }
@@ -211,6 +233,8 @@ export function startRun(o: EngineOptions & { mode: Mode; description: string; s
     };
     // AC-81: a quick run is one task; a task run is estimated at gate:plan-approve, when its tasks are known.
     if (o.mode === "quick") run.estimateSec = estimate(dir, run, 1)?.sec ?? null;
+    // checks1 AC-3: after the start checks, so a refused start makes no `claude --version` call.
+    run.env = runEnv(o.env);
     // AC-1: folder and run file first, then the lock; a lost lock removes the folder again (AC-50).
     createRunDir(dir, id);
     writeRun(dir, run);
@@ -265,7 +289,8 @@ export function resumeRun(o: EngineOptions & { id?: string }): Promise<ExitCode>
       throw new RunError(`Run ${id} is live (pid ${lock.pid}); it is already running and cannot be resumed twice.`, 1);
     }
     // AC-70: answers reach only the gate the run waits at, and only one that reads input.
-    if (o.answers !== undefined && o.answers.length > 0 && (run.status !== "waiting" || !run.next.startsWith("gate:") || run.next === "gate:spec-merge")) {
+    const atCleanupOff = run.status === "waiting" && run.card?.gate === "cleanup-off";
+    if (o.answers !== undefined && o.answers.length > 0 && !atCleanupOff && (run.status !== "waiting" || !run.next.startsWith("gate:") || run.next === "gate:spec-merge")) {
       throw new RunError(`--answer needs a run waiting at a gate that takes an answer; run ${id} is ${run.status} at ${run.next}. Nothing was applied.`, 1);
     }
     requireHarness(dir);
@@ -382,7 +407,10 @@ export async function statusRun(o: EngineOptions & { id?: string; json?: boolean
     return 0;
   }
   const live = lock?.id === id && run.status === "running" ? (pidAlive(lock.pid) ? " (live)" : " (interrupted)") : "";
-  out(`Run ${run.id} — ${run.mode} mode, ${run.status}${live}, next ${run.next}`);
+  // F1: gate:cleanup-off is not a step, so `next` does not name it; the card does.
+  const atCleanupOff = run.status === "waiting" && run.card?.gate === "cleanup-off";
+  out(`Run ${run.id} — ${run.mode} mode, ${run.status}${atCleanupOff ? " at gate:cleanup-off" : ""}${live}, next ${run.next}`);
+  if (atCleanupOff) out(`Cleanup is off: ${run.cleanupOff ?? "the process list cannot be read"}. Answer g (go on without cleanup) or c (cancel).`);
   out(`Description: ${run.description}`);
   out(`Branch: ${run.branch}${run.baseCommit ? ` (base ${run.baseCommit.slice(0, 7)})` : ""}`);
   if (run.limitReason) out(`Limit: ${run.limitReason}, returns to ${run.returnTo ?? "-"}`);

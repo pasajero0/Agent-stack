@@ -52,10 +52,13 @@ const sleeping = (): Json => ({
   output: { status: "DONE", report: "changed a", commit: { type: "fix", subject: "Change the a file." }, needsHumanDecision: [] },
 });
 
-/** A claude wrapper that logs "<pid> <cwd>" and then becomes the fake (exec keeps the pid). */
+/**
+ * A claude wrapper that logs "<pid> <cwd>" and then becomes the fake (exec keeps the pid).
+ * The `--version` call that records the run environment (checks1 AC-3) is not logged: it ends at once.
+ */
 function claudeWrapper(pidLog: string): string {
   const file = join(tempDir(), "claude");
-  writeFileSync(file, `#!/bin/sh\necho "$$ $PWD" >> '${pidLog}'\nexec '${process.execPath}' '${FAKE}' "$@"\n`, { mode: 0o755 });
+  writeFileSync(file, `#!/bin/sh\n[ "$1" = "--version" ] || echo "$$ $PWD" >> '${pidLog}'\nexec '${process.execPath}' '${FAKE}' "$@"\n`, { mode: 0o755 });
   return file;
 }
 

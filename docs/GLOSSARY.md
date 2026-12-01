@@ -17,7 +17,7 @@ it here first.
 - **Spec leads the code.** No code for a stage before a human approves its spec (how: the spec flow); later
   spec changes are committed before the code they explain.
 - **The human approves at fixed points.** Approving a spec, approving a plan, accepting a result. Push and
-  merge are always the human's.
+  merge are always the Owner's.
 - **Cheapen mechanics, never judgment.** Use a cheaper model only where a program checks the result
   afterwards (implementation behind tests and `verify`). Where nothing checks after it — clarifying,
   specifying, planning, sizing, reviewing — use the strongest model. A missed defect in review costs more
@@ -86,9 +86,24 @@ it here first.
   spec.
 - **Run** — one execution of the pipeline for one piece of work; its state is the **run file**
   (`.claude/tmp/runs/<run id>/run.json`), written only by the driver.
-- **HITL** — human in the loop: whether a step waits for a human decision. The operator chat marks it in one
-  fixed form: `HITL: no` at the end of a run status line, `**HITL: yes** — <question>` as the first line of a
-  message that needs the human.
+- **Run environment** — the `env` object of the run file: the OS platform and release, the Node version, the
+  agent-stack version and the claude CLI version (null when `claude --version` fails). The driver writes it once,
+  when the run starts; a resume keeps it. A run file without it is valid.
+- **Owner** — the human whose repository and run it is. The Owner sets the intent and the policy, alone edits
+  `gates.json`, and does push, merge and tag. Not every "human" in this glossary: whoever answers a gate is "the
+  human", and in human on the loop the operator chat answers most gates.
+- **Run modes** — how much of a run the human decides. Three names on one scale:
+  - **Human in the loop** — semi-autonomous: the human approves actions as they happen. Here: a chat session
+    where the human answers the gates.
+  - **Human on the loop** — autonomous: the Owner sets the policy (the intent, in the evening), watches, steps in
+    on exceptions and checks the result (the PR, in the morning). The operator chat closes the gates. Here: a
+    night session with the operator.
+  - **Human out of the loop** — fully autonomous: even merge happens without the Owner. Not used and not
+    wanted: merge is by hand only.
+- **HITL** — short for human in the loop. In a message of the operator chat it marks whether the human is
+  needed now, in one fixed form: `HITL: no` at the end of a run status line, `**HITL: yes** — <question>` as the
+  first line of a message that needs the human. In human on the loop, `HITL: yes` is an exception, not a switch
+  of mode.
 - **Live run** — a run whose status is `running` and whose driver process is alive. spec-gate steps aside for
   a live run on its own branch: its `codeBy` check in any mode, its spec and plan checks in quick mode.
 - **Driver call** — a Claude process the driver started, with `AGENT_STACK_RUN=<run id>` in its environment;
@@ -107,8 +122,10 @@ it here first.
   title, or has parent PID 1.
 - **Cleanup** — what the driver does after the group kill when a call or a check ends, also when the driver ends
   while one runs: it reads the process list and kills every leftover process. It never kills by name or folder.
-  When the process list cannot be read (a closed sandbox), cleanup is off, and the driver says so at the start of
-  the run.
+  When the process list cannot be read (a closed sandbox), cleanup is off. Then the driver stops at
+  gate:cleanup-off at the start of the run and at each resume, before the first step. The gate names the reason.
+  `g` goes on without cleanup, and the driver records it in `run.json` `gates`; `c` cancels the run. If the run
+  waits at another gate, `--answer g` comes first, then the answer for that gate.
 - **Stop mark** — the file `.claude/tmp/runs/<run id>/STOP`, written by `run --stop`. A live driver that sees it
   stops the run as interrupted; `--resume` removes it and goes on.
 - **Mode** — the path a run takes: **quick** (a small fix: implement → checks → review → accept), **task**

@@ -14,6 +14,9 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "q1-testfile-"));
   mkdirSync(join(dir, ".claude", "agents"), { recursive: true });
   writeFileSync(join(dir, ".claude", "agents", "implementer.md"), readFileSync(new URL("templates/claude/agents/implementer.md", ROOT), "utf8"));
+  // checks1 AC-5: the implement prompt needs the shipped portability skill.
+  mkdirSync(join(dir, ".claude", "skills", "portability"), { recursive: true });
+  writeFileSync(join(dir, ".claude", "skills", "portability", "SKILL.md"), readFileSync(new URL("templates/claude/skills/portability/SKILL.md", ROOT), "utf8"));
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 

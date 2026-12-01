@@ -64,6 +64,19 @@ export function loadSkillRules(projectDir: string, name: string, args: string, n
   return body.split("${CLAUDE_SKILL_DIR}").join(skillDir).split("$ARGUMENTS").join(args);
 }
 
+/**
+ * The body of the portability skill (checks1 AC-5, m2). Implement and review embed it; `startRun` calls it as the
+ * start check, so a missing or old copy stops the run before any paid step (AC-7).
+ */
+export function loadPortability(projectDir: string): string {
+  return loadSkillRules(projectDir, "portability", "", { re: /^## Known differences[ \t]*$/m, what: '"## Known differences" section' });
+}
+
+/** The portability lines of the implement and review prompts (checks1 Contract): header, empty line, body, empty line. */
+function portabilityLines(projectDir: string): string[] {
+  return ["Portability rules (.claude/skills/portability/SKILL.md):", "", loadPortability(projectDir), ""];
+}
+
 /** The scout prompt (scout1 Contract, AC-3): the only role whose rules live in the prompt; there is no scout skill. */
 export function scoutPrompt(p: { description: string }): string {
   return [
@@ -237,6 +250,8 @@ export function implementPrompt(
     commands: CallCommands;
   }
 ): string {
+  // checks1 Contract: the agent loads first, so a missing agent still gives its own error.
+  const agent = loadAgent(projectDir, "implementer", { re: /^## Under the driver[ \t]*$/m, what: '"## Under the driver" section' });
   const lines = [
     "# Role: implement",
     "",
@@ -244,8 +259,9 @@ export function implementPrompt(
     "",
     "Rules (.claude/agents/implementer.md); follow 'Under the driver':",
     "",
-    loadAgent(projectDir, "implementer", { re: /^## Under the driver[ \t]*$/m, what: '"## Under the driver" section' }),
+    agent,
     "",
+    ...portabilityLines(projectDir),
     dataNotice(p.feedback ? ["task_description", "feedback"] : ["task_description"]),
     "",
     `Task ${p.taskId}:`,
@@ -292,6 +308,8 @@ export function reviewPrompt(
   projectDir: string,
   p: { taskId: string; taskDesc: string; criteria: string[]; diff: string; report: string; verify: string; verifyChanges?: { from: string; to: string }[] }
 ): string {
+  // checks1 Contract: the agent loads first, so a missing agent still gives its own error.
+  const agent = loadAgent(projectDir, "code-reviewer", { re: /Task review/, what: '"Task review" item' });
   return [
     "# Role: review",
     "",
@@ -299,8 +317,9 @@ export function reviewPrompt(
     "",
     "Review rules (.claude/agents/code-reviewer.md):",
     "",
-    loadAgent(projectDir, "code-reviewer", { re: /Task review/, what: '"Task review" item' }),
+    agent,
     "",
+    ...portabilityLines(projectDir),
     dataNotice(["task_description", "diff", "implementer_report"], ["to give a verdict"]),
     "",
     `Task ${p.taskId}:`,

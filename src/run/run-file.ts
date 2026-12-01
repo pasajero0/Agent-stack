@@ -4,6 +4,7 @@
  */
 import { isObj, parseFuse } from "./config.js";
 import type { CleanupRecord, CleanupWhen } from "./leftovers.js";
+import type { RunEnv } from "./env.js";
 import { parseCell } from "./routing.js";
 import { DEFAULT_SPEC_FLOW, SPEC_FLOWS } from "./spec-flow.js";
 import type {
@@ -179,7 +180,7 @@ function answer(v: unknown, f: string): AnswerRecord {
   return rec;
 }
 
-const CARD_GATES: readonly CardGate[] = ["answers", "spec-merge", "spec-approve", "plan-approve", "limit", "accept"];
+const CARD_GATES: readonly CardGate[] = ["answers", "spec-merge", "spec-approve", "plan-approve", "limit", "accept", "cleanup-off"];
 
 function cardAnswer(v: unknown, f: string): CardAnswer {
   const o = obj(v, f);
@@ -263,6 +264,19 @@ export function toRunFile(v: unknown, id: string): RunFile {
     ...(o.cleanups === undefined ? {} : { cleanups: arr(o.cleanups, "cleanups", cleanup) }),
     ...(o.cleanupOff === undefined ? {} : { cleanupOff: o.cleanupOff !== "" ? str(o.cleanupOff, "cleanupOff") : bad("cleanupOff") }),
     ...(o.interruptedBy === undefined ? {} : { interruptedBy: o.interruptedBy === "stop" ? ("stop" as const) : bad("interruptedBy") }),
+    // checks1 AC-4: a run file from before this stage has none.
+    ...(o.env === undefined ? {} : { env: envOf(o.env) }),
+  };
+}
+
+function envOf(v: unknown): RunEnv {
+  const o = obj(v, "env");
+  return {
+    platform: str(o.platform, "env"),
+    release: str(o.release, "env"),
+    node: str(o.node, "env"),
+    agentStack: str(o.agentStack, "env"),
+    claude: strOrNull(o.claude, "env"),
   };
 }
 
