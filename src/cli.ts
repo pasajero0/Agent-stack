@@ -7,7 +7,7 @@ import { updateCommand } from "./commands/update.js";
 import { syncCommand } from "./commands/sync.js";
 import { usageCommand } from "./commands/usage.js";
 import { runAction } from "./commands/run.js";
-import { metricsAction } from "./commands/metrics.js";
+import { metricsAction, metricsArchiveAction } from "./commands/metrics.js";
 import { toolVersion } from "./claude/harness.js";
 
 export const program = new Command();
@@ -84,8 +84,13 @@ program
   .option("--json", "with --status or --stats: print the run and its gate card, or the stats, as JSON")
   .action(runAction);
 
-program
+const metrics = program
   .command("metrics")
   .description("Write runs.csv, steps.csv and stops.csv from the run records into docs/metrics/; change no run")
   .option("--out <dir>", "write the three files into this folder instead of docs/metrics/")
   .action(metricsAction);
+
+metrics
+  .command("archive <version>")
+  .description("Pack the run folders no earlier archive holds into docs/metrics/runs/runs-<version>.tgz, paths replaced")
+  .action(metricsArchiveAction);

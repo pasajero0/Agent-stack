@@ -58,7 +58,11 @@ export function replacePaths(text: string, paths: CleanPaths): string {
 const API_KEY = /sk-ant-[A-Za-z0-9_-]{20,}/;
 const GITHUB_TOKEN = /(?:gh[pos]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,})/;
 const PRIVATE_KEY = /-----BEGIN [A-Z ]*PRIVATE KEY-----/;
-const EMAIL = /[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?![A-Za-z0-9-])/g;
+/**
+ * The lookbehind lets a match start only where a run of local-part characters starts. The match is the same as
+ * without it, but a long run with no `@` (a 20 KB padding) is scanned once, not once per start position.
+ */
+const EMAIL = /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?![A-Za-z0-9-])/g;
 
 const SERVICE_ADDRESSES: ReadonlySet<string> = new Set([
   "noreply@anthropic.com",

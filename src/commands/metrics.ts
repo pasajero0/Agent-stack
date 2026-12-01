@@ -1,9 +1,11 @@
 /**
  * `agent-stack metrics [--out <dir>]` (spec metrics1, AC-1, AC-8, AC-11, AC-12, AC-14): writes runs.csv, steps.csv
  * and stops.csv from the run records. Reads runs only through `collectStats`; writes nothing under the runs folder.
+ * `agent-stack metrics archive <version>` lives in `run/metrics/archive.ts`; this file holds its commander action.
  */
 import * as nodeFs from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { archiveRuns } from "../run/metrics/archive.js";
 import { type Cell, toCsv } from "../run/metrics/csv.js";
 import { RUNS_COLUMNS, runsRows } from "../run/metrics/runs-table.js";
 import { STEPS_COLUMNS, stepsRows } from "../run/metrics/steps-table.js";
@@ -105,4 +107,9 @@ export async function metricsCommand(options: MetricsOptions, io: MetricsIo = {}
 /** Commander action: runs and exits with the command's code. */
 export async function metricsAction(options: MetricsOptions): Promise<void> {
   process.exit(await metricsCommand(options));
+}
+
+/** Commander action of `metrics archive <version>` (AC-5, AC-9, AC-10): exits 0, or 1 when refused. */
+export async function metricsArchiveAction(version: string): Promise<void> {
+  process.exit(await archiveRuns(version));
 }

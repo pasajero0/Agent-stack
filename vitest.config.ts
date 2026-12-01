@@ -21,6 +21,8 @@ const SLOW = [
   "tests/run/scout-prompts.test.ts",
   "tests/run/timing.test.ts",
   "tests/run/watch.test.ts",
+  // metrics1: the archive tests spawn the system tar, and the NFR test packs about 10 MB.
+  "tests/run/metrics-archive.test.ts",
   "tests/eval/**/*.test.ts",
   "tests/scripts/defect-causes-cli.test.ts",
   "tests/claude/sandbox-update.test.ts",
