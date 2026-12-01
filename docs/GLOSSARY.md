@@ -82,6 +82,12 @@ it here first.
   answer. Only files the branch changed count, and a file that was already over the limit on the base branch
   fails only when it grows ("no worse than the base"). `.claude/bin/health` measures; `gates.json → slo` holds
   the limits (the key keeps its old name). It is not an SLO: it judges one snapshot, not a share over time.
+- **Old debt** — a changed code file that was over `slo.maxFileLines` on the merge-base with the base branch and
+  did not grow. `.claude/bin/health` lists it in the `oldDebt` row and does not count it as broken.
+- **Measure gate** — `gate:measure`, before gate:accept in quick and task mode. The driver runs the full test
+  command, `.claude/bin/health` and, in task mode, `.claude/bin/trace <stage>` on the final tree. All green: the
+  run goes on to gate:accept with no stop. Any red: the run waits for `f <text>` (a fix task), `a <reason>`
+  (accept; the run file keeps the reason) or `c` (cancel).
 
 ## Driver (ADR-0001)
 
@@ -140,7 +146,7 @@ it here first.
 - **Size** — task mode's own verdict on the work: **task** (full spec, one or two tasks), **story** (full spec,
   several tasks), **epic** (several stages; the run proposes a split and stops).
 - **Gate** — a point where the run waits for the human: answers, spec merge or spec approval, plan approval,
-  acceptance, limit.
+  measure, acceptance, limit.
 - **Spec flow** — `gates.json` → `specFlow`: how a human approves a spec. **merge** (the default, for a team):
   the spec comes on its own branch and merging it into the base branch is the approval. **branch** (for one
   person): spec, plan and code stay in the current branch, and the human's answer at gate:spec-approve is the
