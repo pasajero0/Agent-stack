@@ -8,6 +8,7 @@ import { loadRunConfig, readLanguage } from "../config.js";
 import { requireAllowedAtStart } from "../allow-list.js";
 import { requireSameFlow } from "../spec-flow.js";
 import { runEnv } from "../env.js";
+import { loadPortability } from "../prompts.js";
 import { RunError } from "../errors.js";
 import { answersPrompter, nonePrompter, selectPrompter, type Prompter } from "../gate.js";
 import { branchExists, createBranch, currentBranch, dirtyPaths, headSha } from "../git.js";
@@ -181,6 +182,8 @@ export function startRun(o: EngineOptions & { mode: Mode; description: string; s
     requireAllowedAtStart(dir, cfg, o.mode);
     // AC-72: an old harness stops the run here, before any call, not halfway at a missing agent section.
     requireHarness(dir);
+    // checks1 AC-7: a missing or old portability skill stops here, before the run folder, the lock and any call.
+    loadPortability(dir);
     if (o.mode === "task" && cfg.stagePattern !== DEFAULT_STAGE_PATTERN) {
       throw new RunError(`gates.json sets a custom stagePattern (${cfg.stagePattern}); task mode needs the default ${DEFAULT_STAGE_PATTERN}. Remove the key, or use run quick.`, 1);
     }
