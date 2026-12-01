@@ -46,17 +46,17 @@
     "url": "git+https://github.com/pasajero0/Agent-stack.git"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12"
   },
   "pnpm": {
     "onlyBuiltDependencies": ["esbuild"]
   },
   "dependencies": {
-    "@inquirer/prompts": "7.5.0",
-    "chalk": "5.4.1",
-    "commander": "13.1.0",
+    "@inquirer/prompts": "8.8.1",
+    "chalk": "6.0.1",
+    "commander": "15.1.0",
     "execa": "9.5.2",
-    "ora": "8.2.0"
+    "ora": "10.0.0"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",

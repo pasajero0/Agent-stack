@@ -24,9 +24,9 @@ describe("Q1: build and commit tools after the update", () => {
     if (out) rmSync(out, { recursive: true, force: true });
   });
 
-  it("Q1: tsup.config.ts targets node20, to match engines.node >=20", () => {
+  it("Q1: tsup.config.ts targets node22, to match engines.node >=22.12", () => {
     const config = tsupConfig as { target?: unknown };
-    expect(config.target).toBe("node20");
+    expect(config.target).toBe("node22");
   });
 
   it("Q1: the build writes dist/index.js and dist/index.d.ts, and bin/cli.mjs --help works", () => {
