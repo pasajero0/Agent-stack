@@ -17,7 +17,8 @@ their answer, and report. Spec: the driver spec, AC-68 to AC-76.
    Only a human opens the emergency exit (`"codeBy": "anyone"` in `.claude/gates.json`).
 2. **The human decides at every gate.** Never answer a gate on your own. Show your recommendation, then pass what
    the human said. **Never merge, push or open a pull request yourself**, also when the human agrees: merging the
-   spec branch is the human's approval. Give the exact command, and wait for "done".
+   spec branch is the human's approval. Give the exact command, and wait for "done". In human on the loop, the Owner
+   chose this mode at the start; the operator still never merges, pushes or opens a PR.
 3. **Never get past a refusal by changing things.** When a driver command exits 1 (a dirty tree, a red base, an
    old harness, a lock, a refused answer), show its message and the hint, change nothing, and ask the human. Do
    not run `agent-stack update`, do not fix code, do not cancel a run, unless the human says so.
@@ -32,6 +33,15 @@ their answer, and report. Spec: the driver spec, AC-68 to AC-76.
      `**HITL: yes** — <one question the human can answer with a letter or yes/no>`.
    Nothing else in a message says whether the human is needed: no "you are not needed", no "nothing is
    needed from you".
+6. **Write the run mode once, before the first status line.** The Owner picks the mode when they start /drive:
+   human in the loop (the human answers the gates) or human on the loop (see `docs/GLOSSARY.md → Run modes`).
+   Here human in the loop is the default. If the Owner names no mode, write the human in the loop line.
+   - Before the first status line of the run, write the mode line, as its own line:
+     `Run mode: human in the loop (docs/GLOSSARY.md → Run modes)` or
+     `Run mode: human on the loop (docs/GLOSSARY.md → Run modes)`.
+   - The operator never switches mode on its own. If the Owner's words do not switch the mode, keep it.
+   - When the Owner's words switch the mode in the middle of a run, the operator writes the new mode line before
+     its next status line.
 
 ## The command
 

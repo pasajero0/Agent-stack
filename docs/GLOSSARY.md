@@ -17,7 +17,7 @@ it here first.
 - **Spec leads the code.** No code for a stage before a human approves its spec (how: the spec flow); later
   spec changes are committed before the code they explain.
 - **The human approves at fixed points.** Approving a spec, approving a plan, accepting a result. Push and
-  merge are always the human's.
+  merge are always the Owner's.
 - **Cheapen mechanics, never judgment.** Use a cheaper model only where a program checks the result
   afterwards (implementation behind tests and `verify`). Where nothing checks after it — clarifying,
   specifying, planning, sizing, reviewing — use the strongest model. A missed defect in review costs more
@@ -95,10 +95,10 @@ it here first.
 - **Run modes** — how much of a run the human decides. Three names on one scale:
   - **Human in the loop** — semi-autonomous: the human approves actions as they happen. Here: a chat session
     where the human answers the gates.
-  - **Human on the loop** — autonomous: the human sets the policy (the intent, in the evening), watches, steps in
+  - **Human on the loop** — autonomous: the Owner sets the policy (the intent, in the evening), watches, steps in
     on exceptions and checks the result (the PR, in the morning). The operator chat closes the gates. Here: a
     night session with the operator.
-  - **Human out of the loop** — fully autonomous: even merge happens without the human. Not used and not
+  - **Human out of the loop** — fully autonomous: even merge happens without the Owner. Not used and not
     wanted: merge is by hand only.
 - **HITL** — short for human in the loop. In a message of the operator chat it marks whether the human is
   needed now, in one fixed form: `HITL: no` at the end of a run status line, `**HITL: yes** — <question>` as the
@@ -254,7 +254,7 @@ it here first.
 - **`codeBy`** — `gates.json` → `codeBy`: who may edit code outside `openPaths`. spec-gate reads it.
   **driver** (the default, also when the key is missing): only a driver call of a live run on this branch. A chat
   runs the work with `/drive`, also a small fix (`run quick`).
-  - **Emergency exit** — `"codeBy": "anyone"`: every chat may edit code again. Only a human sets it, by hand, when
+  - **Emergency exit** — `"codeBy": "anyone"`: every chat may edit code again. Only the Owner sets it, by hand, when
     the driver itself is broken.
 - **OS sandbox** — Claude Code's own sandbox for the Bash tool and its child processes: macOS Seatbelt, or
   `bwrap` + `socat` on Linux and WSL2. It limits the files Bash reads and writes and the domains it reaches. It
