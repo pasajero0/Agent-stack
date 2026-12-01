@@ -85,7 +85,7 @@ CODEMAP.md                 # where things live — a stub to fill in (yours afte
 ├── bin/health             # code-health SLIs on the branch's changes vs SLOs; time series in tmp/health.jsonl
 ├── agents/                # spec-reviewer, implementer, code-reviewer,
 │                          # researcher, pattern-scout — each with a model and effort level
-├── skills/                # grill, adr, spec (full + light template), plan, drive, migration, mr-description
+├── skills/                # grill, adr, spec (full + light template), plan, drive, migration, mr-description, portability
 ├── commands/              # /reflect, /review
 └── rules/                 # EMPTY by design — generate per repo with pattern-scout
 ```
