@@ -70,6 +70,9 @@ jobs:
 
       - run: pnpm test:slow --minWorkers=1 --maxWorkers=2
 
+      # The README eval line must match its result file: not dirty, same version, same short commit.
+      - run: pnpm evals:check
+
       # The checks above replace prepublishOnly; the tarball holds dist, bin, mcp and templates.
       - run: pnpm pack --pack-destination out
 
