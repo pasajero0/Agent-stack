@@ -86,6 +86,9 @@ it here first.
   spec.
 - **Run** — one execution of the pipeline for one piece of work; its state is the **run file**
   (`.claude/tmp/runs/<run id>/run.json`), written only by the driver.
+- **HITL** — human in the loop: whether a step waits for a human decision. The operator chat marks it in one
+  fixed form: `HITL: no` at the end of a run status line, `**HITL: yes** — <question>` as the first line of a
+  message that needs the human.
 - **Live run** — a run whose status is `running` and whose driver process is alive. spec-gate steps aside for
   a live run on its own branch: its `codeBy` check in any mode, its spec and plan checks in quick mode.
 - **Driver call** — a Claude process the driver started, with `AGENT_STACK_RUN=<run id>` in its environment;
