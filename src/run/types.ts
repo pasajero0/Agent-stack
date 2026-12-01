@@ -127,7 +127,7 @@ export interface CardPrompt {
   answers: CardAnswer[];
 }
 
-export type CardGate = "answers" | "spec-merge" | "spec-approve" | "plan-approve" | "limit" | "accept";
+export type CardGate = "answers" | "spec-merge" | "spec-approve" | "plan-approve" | "limit" | "accept" | "cleanup-off";
 
 /** What a gate shows, built once and kept in the run file (AC-68, AC-69). */
 export interface GateCard {

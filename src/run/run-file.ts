@@ -179,7 +179,7 @@ function answer(v: unknown, f: string): AnswerRecord {
   return rec;
 }
 
-const CARD_GATES: readonly CardGate[] = ["answers", "spec-merge", "spec-approve", "plan-approve", "limit", "accept"];
+const CARD_GATES: readonly CardGate[] = ["answers", "spec-merge", "spec-approve", "plan-approve", "limit", "accept", "cleanup-off"];
 
 function cardAnswer(v: unknown, f: string): CardAnswer {
   const o = obj(v, f);

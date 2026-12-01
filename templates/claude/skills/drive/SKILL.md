@@ -38,6 +38,11 @@ their answer, and report. Spec: the driver spec, AC-68 to AC-76.
 Use `agent-stack` when `command -v agent-stack` finds it. Otherwise take the command from the `hint` of a card
 (`node "<path>/cli.mjs"`), or ask the human once, and keep using it. Below, `<cmd>` is that command.
 
+**Start the driver only as the bare command**, for example `node bin/cli.mjs run ...`. Never join it with other
+commands by `&&`, `;` or a pipe. A joined command runs inside the sandbox, where `ps` fails, and the driver then
+has no process cleanup. If the driver stops at `gate:cleanup-off`, show the card; `g` goes on without cleanup,
+`c` cancels. Never answer it yourself.
+
 ## Steps
 
 1. **Start.** Pick the mode: `run quick` for a small fix, `run task` for anything with behaviour to specify. If

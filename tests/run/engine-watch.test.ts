@@ -72,7 +72,7 @@ describe("watch1 AC-9: the mark check at start and resume", () => {
   it("watch1 AC-9: a run started with a failing mark check has cleanupOff; a resume with a passing one removes it", async () => {
     const r = stopping();
     const failing = fakeIo(SANDBOX);
-    expect(await startRun({ ...r.opts(), processes: failing, mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r.opts({ gate: ["g"] }), processes: failing, mode: "quick", description: DESC })).toBe(1);
     expect(failing.markCheck).toHaveBeenCalledTimes(1);
     expect(r.run().cleanupOff).toBe(SANDBOX);
     expect(runFileOff(r)).toBe(SANDBOX);
@@ -111,7 +111,7 @@ describe("watch1 AC-14: a reason turns cleanup off for this io", () => {
       const r = repo();
       r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
       const io = fakeIo(reason);
-      const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC });
+      const code = await startRun({ ...r.opts({ gate: ["g", "a"] }), processes: io, mode: "quick", description: DESC });
       expect(code, text(r)).toBe(0);
       expect(offLines(r)).toEqual([
         `Cleanup is off: the driver cannot read the process list here (${reason}). It cannot find processes this run leaves behind. Run the driver from a terminal outside the sandbox.`,
@@ -129,7 +129,7 @@ describe("watch1 AC-14: a reason turns cleanup off for this io", () => {
     for (let i = 0; i < 2; i++) {
       const r = repo();
       r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-      expect(await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC }), text(r)).toBe(0);
+      expect(await startRun({ ...r.opts({ gate: ["g", "a"] }), processes: io, mode: "quick", description: DESC }), text(r)).toBe(0);
       expect(offLines(r)).toHaveLength(1);
       expect(r.run().cleanupOff).toBe(SANDBOX);
     }
@@ -140,9 +140,9 @@ describe("watch1 AC-14: a reason turns cleanup off for this io", () => {
   it("watch1 AC-14: once an io is off, a later mark check on it never passes", async () => {
     const r = stopping();
     const io = fakeIo(SANDBOX);
-    expect(await startRun({ ...r.opts(), processes: io, mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r.opts({ gate: ["g"] }), processes: io, mode: "quick", description: DESC })).toBe(1);
     io.markCheck.mockImplementation(() => null);
-    expect(await resumeRun({ ...r.opts(), processes: io })).toBe(1);
+    expect(await resumeRun({ ...r.opts({ gate: ["g"] }), processes: io })).toBe(1);
     expect(r.run().cleanupOff).toBe(SANDBOX);
   });
 
@@ -160,7 +160,7 @@ describe("watch1 AC-14: a reason turns cleanup off for this io", () => {
     const r = scripted("sleep 60 & echo $! > .git/bg.pid; sleep 60", { run: { checkTimeoutMin: 0.01 } });
     r.script([impl({ writes: { "notes.txt": "n\n" } })]);
     const io = fakeIo(SANDBOX);
-    expect(await startRun({ ...r.opts(), processes: io, mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r.opts({ gate: ["g"] }), processes: io, mode: "quick", description: DESC })).toBe(1);
     expect(text(r)).toMatch(/timed out after .*checkTimeoutMin/);
     const pid = Number(readFileSync(join(r.dir, ".git", "bg.pid"), "utf8").trim());
     await vi.waitFor(() => {

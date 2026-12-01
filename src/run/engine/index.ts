@@ -28,6 +28,7 @@ import { cleanupOffLine, markCheckOnce, realProcesses, type ProcessIo } from "..
 import type { Mode, RunConfig, RunFile } from "../types.js";
 import { findTask, type Ctx, type ModeSteps } from "./context.js";
 import { cancelledText, costText } from "./gates.js";
+import { cleanupOffGate } from "./cleanup-gate.js";
 import { collectStats } from "../stats/collect.js";
 import { statsJson, statsText } from "../stats/format.js";
 import { runLoop, type ExitCode } from "./loop.js";
@@ -87,18 +88,19 @@ function modeSteps(mode: Mode): ModeSteps {
 
 /**
  * watch1 AC-9, AC-14: at every start and resume, before the first step. A reason turns cleanup off for this io:
- * one line, `run.cleanupOff`; a pass removes `cleanupOff`. The run goes on either way.
+ * one line, `run.cleanupOff`; a pass removes `cleanupOff`. Q1: a reason stops the run at gate:cleanup-off.
  */
-function markCheckAtStart(ctx: Ctx): void {
+function markCheckAtStart(ctx: Ctx): string | null {
   const reason = markCheckOnce(ctx.processes);
   if (reason === null) {
-    if (ctx.run.cleanupOff === undefined) return;
+    if (ctx.run.cleanupOff === undefined) return null;
     delete ctx.run.cleanupOff;
   } else {
     ctx.out(cleanupOffLine(reason));
     ctx.run.cleanupOff = reason;
   }
   writeRun(ctx.projectDir, ctx.run);
+  return reason;
 }
 
 /** Builds the context, runs the loop and closes the prompter whatever happens. */
@@ -122,7 +124,12 @@ async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode: ModeS
   };
   try {
     before?.(ctx);
-    markCheckAtStart(ctx);
+    const off = markCheckAtStart(ctx);
+    if (off !== null) {
+      const outcome = await cleanupOffGate(ctx, off);
+      if (outcome === "wait") return 3;
+      if (outcome === "cancel") return 0;
+    }
     return await runLoop(ctx);
   } finally {
     prompter.close();
@@ -265,7 +272,8 @@ export function resumeRun(o: EngineOptions & { id?: string }): Promise<ExitCode>
       throw new RunError(`Run ${id} is live (pid ${lock.pid}); it is already running and cannot be resumed twice.`, 1);
     }
     // AC-70: answers reach only the gate the run waits at, and only one that reads input.
-    if (o.answers !== undefined && o.answers.length > 0 && (run.status !== "waiting" || !run.next.startsWith("gate:") || run.next === "gate:spec-merge")) {
+    const atCleanupOff = run.status === "waiting" && run.card?.gate === "cleanup-off";
+    if (o.answers !== undefined && o.answers.length > 0 && !atCleanupOff && (run.status !== "waiting" || !run.next.startsWith("gate:") || run.next === "gate:spec-merge")) {
       throw new RunError(`--answer needs a run waiting at a gate that takes an answer; run ${id} is ${run.status} at ${run.next}. Nothing was applied.`, 1);
     }
     requireHarness(dir);
