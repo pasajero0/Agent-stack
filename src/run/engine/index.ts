@@ -8,7 +8,7 @@ import { loadRunConfig, readLanguage } from "../config.js";
 import { requireAllowedAtStart } from "../allow-list.js";
 import { requireSameFlow } from "../spec-flow.js";
 import { RunError } from "../errors.js";
-import { answersPrompter, selectPrompter, type Prompter } from "../gate.js";
+import { answersPrompter, nonePrompter, selectPrompter, type Prompter } from "../gate.js";
 import { branchExists, createBranch, currentBranch, dirtyPaths, headSha } from "../git.js";
 import {
   acquireLock,
@@ -93,7 +93,18 @@ function modeSteps(mode: Mode): ModeSteps {
 function markCheckAtStart(ctx: Ctx): string | null {
   const reason = markCheckOnce(ctx.processes);
   if (reason === null) {
-    if (ctx.run.cleanupOff === undefined) return null;
+    // F1: cleanup works now, so gate:cleanup-off is gone; its card and its answers are not used.
+    const stale = ctx.run.card?.gate === "cleanup-off";
+    if (stale) {
+      ctx.run.card = null;
+      if (ctx.answering) {
+        const left = ctx.prompter.left?.() ?? [];
+        ctx.out(`Process cleanup works now, so gate:cleanup-off is gone. Answers not used: ${left.map((a) => JSON.stringify(a)).join(", ")}.`);
+        ctx.prompter = nonePrompter;
+        ctx.answering = false;
+      }
+    }
+    if (ctx.run.cleanupOff === undefined && !stale) return null;
     delete ctx.run.cleanupOff;
   } else {
     ctx.out(cleanupOffLine(reason));
@@ -390,7 +401,10 @@ export async function statusRun(o: EngineOptions & { id?: string; json?: boolean
     return 0;
   }
   const live = lock?.id === id && run.status === "running" ? (pidAlive(lock.pid) ? " (live)" : " (interrupted)") : "";
-  out(`Run ${run.id} — ${run.mode} mode, ${run.status}${live}, next ${run.next}`);
+  // F1: gate:cleanup-off is not a step, so `next` does not name it; the card does.
+  const atCleanupOff = run.status === "waiting" && run.card?.gate === "cleanup-off";
+  out(`Run ${run.id} — ${run.mode} mode, ${run.status}${atCleanupOff ? " at gate:cleanup-off" : ""}${live}, next ${run.next}`);
+  if (atCleanupOff) out(`Cleanup is off: ${run.cleanupOff ?? "the process list cannot be read"}. Answer g (go on without cleanup) or c (cancel).`);
   out(`Description: ${run.description}`);
   out(`Branch: ${run.branch}${run.baseCommit ? ` (base ${run.baseCommit.slice(0, 7)})` : ""}`);
   if (run.limitReason) out(`Limit: ${run.limitReason}, returns to ${run.returnTo ?? "-"}`);

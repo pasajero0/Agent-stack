@@ -15,9 +15,41 @@ export type CleanupOffOutcome = "go-on" | "cancel" | "wait";
 
 const KEYS = "g (go on without cleanup) | c (cancel)";
 
+/**
+ * F1: under `--answer` a run that waits at another gate keeps that gate's card. The first answer must be `g`
+ * (go on without cleanup); the answers after it reach the gate the run waits at. Anything else is refused.
+ */
+async function goOnFirst(ctx: Ctx, reason: string): Promise<CleanupOffOutcome> {
+  const { run } = ctx;
+  const at = run.card === null ? run.next : `gate:${run.card.gate}`;
+  const first = await ask(ctx, "cleanup-off> ");
+  if (first?.trim() !== "g") {
+    run.status = "waiting";
+    writeRun(ctx.projectDir, run);
+    throw new RunError(
+      [
+        `Run ${run.id} waits at ${at}, but process cleanup is off (${reason}), so the driver stops at gate:cleanup-off first.`,
+        `Nothing was applied; the run keeps waiting at ${at}.`,
+        `Answer g (go on without cleanup) first, then the answer for ${at}: ${resumeHint(run.id)} --answer g --answer <answer>`,
+        `To make cleanup work instead, start the driver as the bare command, outside the sandbox: ${resumeHint(run.id)}`,
+      ].join("\n"),
+      1
+    );
+  }
+  // Not recordGate: the answers left belong to the waiting gate, and its decisions stay for its card.
+  run.gates.push({ gate: "gate:cleanup-off", at: new Date().toISOString(), decision: "go-on", comment: reason });
+  if ((ctx.prompter.left?.() ?? []).length === 0) {
+    ctx.prompter = nonePrompter;
+    ctx.answering = false;
+  }
+  writeRun(ctx.projectDir, run);
+  return "go-on";
+}
+
 /** Stops at the gate; "wait" is exit 3, "cancel" ends the run, "go-on" lets the loop start. */
 export async function cleanupOffGate(ctx: Ctx, reason: string): Promise<CleanupOffOutcome> {
   const { run } = ctx;
+  if (ctx.answering && run.card?.gate !== "cleanup-off") return goOnFirst(ctx, reason);
   const f = new Facts();
   f.whole(
     `The driver cannot read the process list (${reason}), so it cannot find processes this run leaves behind.`,
@@ -45,7 +77,10 @@ export async function cleanupOffGate(ctx: Ctx, reason: string): Promise<CleanupO
       }
       const s = a.trim();
       if (s === "g") {
+        // The decisions belong to the gate the run waited at before; its card shows them again.
+        const decisions = run.humanDecisions;
         recordGate(ctx, "gate:cleanup-off", "go-on", reason);
+        run.humanDecisions = decisions;
         run.card = null;
         break;
       }

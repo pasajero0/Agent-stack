@@ -116,8 +116,10 @@ it here first.
   title, or has parent PID 1.
 - **Cleanup** — what the driver does after the group kill when a call or a check ends, also when the driver ends
   while one runs: it reads the process list and kills every leftover process. It never kills by name or folder.
-  When the process list cannot be read (a closed sandbox), cleanup is off, and the driver says so at the start of
-  the run.
+  When the process list cannot be read (a closed sandbox), cleanup is off. Then the driver stops at
+  gate:cleanup-off at the start of the run and at each resume, before the first step. The gate names the reason.
+  `g` goes on without cleanup, and the driver records it in `run.json` `gates`; `c` cancels the run. If the run
+  waits at another gate, `--answer g` comes first, then the answer for that gate.
 - **Stop mark** — the file `.claude/tmp/runs/<run id>/STOP`, written by `run --stop`. A live driver that sees it
   stops the run as interrupted; `--resume` removes it and goes on.
 - **Mode** — the path a run takes: **quick** (a small fix: implement → checks → review → accept), **task**
