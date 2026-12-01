@@ -24,7 +24,7 @@ describe("Q1: build and commit tools after the update", () => {
     if (out) rmSync(out, { recursive: true, force: true });
   });
 
-  it("Q1: tsup.config.ts targets node22, to match engines.node >=22.12", () => {
+  it("Q1: tsup.config.ts targets node22, to match engines.node >=22.13", () => {
     const config = tsupConfig as { target?: unknown };
     expect(config.target).toBe("node22");
   });

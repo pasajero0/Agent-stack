@@ -46,7 +46,7 @@
     "url": "git+https://github.com/pasajero0/Agent-stack.git"
   },
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.13"
   },
   "pnpm": {
     "onlyBuiltDependencies": ["esbuild"]
