@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.4 — Current dependencies, Node 22, and checks that prove something
+## 0.6.4 — Node 22 and current dependencies
 
 Every dependency moves to a current major version, one update per run, with the full check after each.
 
