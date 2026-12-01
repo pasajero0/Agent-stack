@@ -309,13 +309,16 @@ and the driver exits with code 3.
   stage folder `.claude/tmp/<stage>/` (Q1): `review: full pass N of 3`, the count of suggestions, the warnings in one block, and, when a
   critical finding is open, `NOT CLEAN` with each open critical finding (section and line) under a heading that
   says the author and the reviewer did not close them. With no open critical finding there is no such mark.
+  The driver writes `spec-findings.md` from the spec role's answer (review1). With no full pass, the card shows
+  `review: none — the spec role made no full pass`.
 - **Spec review loop (Q1):** the spec step reviews by one fixed loop: excerpts once (`spec-excerpts.md` in the
   stage folder), full pass, point fixes with Edit, full pass again; at most 3 full passes. The reviewer's
   severities are critical (red), warning and suggestion, set per rubric item in
   `templates/claude/agents/spec-reviewer.md`. Only a critical finding is red; notes never open a pass. The
   findings are lines `- <severity> | <open|closed> | <section> | <line> | <text>` under `Full passes: N`.
-  The spec-reviewer has no Write tool: the spec role writes what the reviewer returns into `spec-findings.md`
-  after each reviewer call. With no such file, the card shows no review line and no mark. Before each spec role
+  The spec role cannot write under `.claude/`, so it returns the review in its answer (`fullPasses`, `findings`,
+  `excerpts`) and the driver writes `spec-findings.md` and `spec-excerpts.md` from that answer. With no full
+  pass, the card shows the line `review: none — the spec role made no full pass` and no mark. Before each spec role
   call, the driver removes `spec-findings.md` and `spec-excerpts.md` from the stage folder (F1), so the card never
   shows a pass count or findings of an earlier spec attempt (after a reject or a retry).
 - **Spec role budget (size1):** the spec prompt and `/spec` tell the role the confirmed size and its budget,
@@ -534,6 +537,8 @@ rules, so an improved agent reaches the driver too.
 
 - **scout** (scout1): `{ entries: {path, why, lines?}[] }`. The driver checks the entries and writes
   `scout.md` itself (scout1 AC-12).
+- **spec** (review1): besides the spec, three fields: `fullPasses` (the number of full passes made),
+  `findings` (the finding lines) and `excerpts` (the excerpts text). The driver writes the two files from them.
 - **clarify**:
   - `questions`: `{text, recommended}[]`, the main questions, 0 to 5;
   - `minor`: `{text, recommended}[]`, at most 10, optional (a missing one reads as `[]`);
@@ -1308,6 +1313,10 @@ Manual check, once, with the real `claude` on a scratch repo:
 
 ## Changes
 
+- 2026-12-01 — Gate card (spec-approve), Spec review loop, Role outputs (spec): review1. Why: Claude Code
+  itself refuses a headless role any Write under `.claude/` (defect #83), so the spec role now returns
+  `fullPasses`, `findings` and `excerpts` in its answer and the driver writes the two files. With no full pass,
+  the card says `review: none — the spec role made no full pass`.
 - 2026-12-01 — AC-102 to AC-104: a network or proxy failure of a model call (`API Error:` with a connection word,
   at most 1 turn) is infra, not exec-error. The driver waits 30 seconds and starts the same call again, at most 2
   more times, and counts no attempt; a third failure ends the run with exit 1 and `next` kept. Why: Q1 — in run

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.4 — The spec review reaches the card
+
+- **The spec role returns its review in its answer** (`fullPasses`, `findings`, `excerpts`) and the driver writes
+  `spec-findings.md` and `spec-excerpts.md`. Claude Code refuses a headless role any write under `.claude/`
+  (defect #83), so the card showed no review. With no full pass, the card says
+  `review: none — the spec role made no full pass`.
+
 ## 0.6.3 — Metrics as tables, and fewer wasted attempts
 
 npm publishing started with 0.6.2; versions 0.2.0 to 0.6.1 exist only as git tags.
