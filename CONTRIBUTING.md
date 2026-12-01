@@ -117,6 +117,9 @@ is found, not when it is fixed.
 - One PR per release branch, into `main`.
 - **Squash and merge only.** The PR title becomes the commit on `main`: `feat(release): <version> — <title>`.
   Example: `feat(release): 0.4.2 — readable gates (#4)`.
+- **The title states a fact a user can check**: what they get or what changed (`Node 22 and current
+  dependencies`, `published from a tag`). No vague words (`better`, `checks that prove something`), no claim about
+  how good the work is. The same title heads the release in `CHANGELOG.md`.
 - The description has four parts: what changed, upgrading, what is not covered, and how it was verified
   (commands and their results).
 - **Before the merge**, check the release once more (defect #48). A fix found after the merge is a separate
