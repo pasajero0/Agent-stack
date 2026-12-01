@@ -86,6 +86,12 @@ it here first.
   spec.
 - **Run** — one execution of the pipeline for one piece of work; its state is the **run file**
   (`.claude/tmp/runs/<run id>/run.json`), written only by the driver.
+- **Run environment** — the `env` object of the run file: the OS platform and release, the Node version, the
+  agent-stack version and the claude CLI version (null when `claude --version` fails). The driver writes it once,
+  when the run starts; a resume keeps it. A run file without it is valid.
+- **Owner** — the human whose repository and run it is. The Owner sets the intent and the policy, alone edits
+  `gates.json`, and does push, merge and tag. Not every "human" in this glossary: whoever answers a gate is "the
+  human", and in human on the loop the operator chat answers most gates.
 - **Run modes** — how much of a run the human decides. Three names on one scale:
   - **Human in the loop** — semi-autonomous: the human approves actions as they happen. Here: a chat session
     where the human answers the gates.
