@@ -35,6 +35,9 @@ const USAGE_FIELDS = ["input_tokens", "output_tokens", "cache_read_input_tokens"
 const HEAD = /^-> .* · call ([1-9][0-9]*)(\/[0-9]+)? \.\.\.$/;
 const READ = "· Read ";
 const TASK = /^(?:implement|checks|review|commit):(.+)$/;
+
+/** The task id of a task step (`implement|checks|review|commit:<id>`), else null. */
+export const stepTask = (step: string): string | null => TASK.exec(step)?.[1] ?? null;
 /** A call file name, as `readCalls` admits it (stats1). */
 const CALL_NAME = /^(0|[1-9][0-9]*)-(scout|clarify|spec|plan|implement|review)\.json$/;
 
@@ -185,7 +188,7 @@ function runRows(projectDir: string, r: RunStats): Cell[][] {
       run.id,
       i + 1,
       s.step,
-      TASK.exec(s.step)?.[1] ?? null,
+      stepTask(s.step),
       s.start,
       entrySeconds(run, s),
       log === null ? null : (linked[i]?.size ?? 0),
