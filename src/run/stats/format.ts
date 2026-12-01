@@ -9,7 +9,7 @@ const DASH = "—";
 
 /** AC-22: each control character (U+0000..U+001F, U+007F..U+009F) prints as `?`. */
 const CONTROL = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f]", "g");
-const clean = (s: string): string => s.replace(CONTROL, "?");
+export const clean = (s: string): string => s.replace(CONTROL, "?");
 
 const two = (x: number | null): string => (x === null ? DASH : x.toFixed(2));
 const mss = (sec: number | null): string => (sec === null ? DASH : clock(Math.round(sec)));

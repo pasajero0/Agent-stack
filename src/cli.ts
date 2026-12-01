@@ -7,6 +7,7 @@ import { updateCommand } from "./commands/update.js";
 import { syncCommand } from "./commands/sync.js";
 import { usageCommand } from "./commands/usage.js";
 import { runAction } from "./commands/run.js";
+import { metricsAction } from "./commands/metrics.js";
 import { toolVersion } from "./claude/harness.js";
 
 export const program = new Command();
@@ -82,3 +83,9 @@ program
   .option("--stats", "print counts over every run in this repo; change nothing")
   .option("--json", "with --status or --stats: print the run and its gate card, or the stats, as JSON")
   .action(runAction);
+
+program
+  .command("metrics")
+  .description("Write runs.csv, steps.csv and stops.csv from the run records into docs/metrics/; change no run")
+  .option("--out <dir>", "write the three files into this folder instead of docs/metrics/")
+  .action(metricsAction);
