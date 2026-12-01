@@ -195,6 +195,14 @@ it here first.
 - **First-pass success** — the share of started tasks that were committed after one attempt (`attempts == 1`).
   A fix task F*k* counts like any task.
 - **Iterations per task** — the mean `attempts` of the started tasks. 1.0 means every task passed the first time.
+- **Quiet stop** — the driver stopped a call because it printed nothing for `run.quietTimeoutMin`, with no Bash tool
+  open, and started it again. The run file keeps each one in `quietStops`.
+- **Metrics tables** — `runs.csv`, `steps.csv` and `stops.csv` under `docs/metrics/`, written by `agent-stack
+  metrics` from the run records: one row per run, per step and per limit stop. The first column `format` is the
+  format version; new columns are only added at the end.
+- **Run archive** — `docs/metrics/runs/runs-<version>.tgz`, written by `agent-stack metrics archive`: the run
+  folders of a release, with the machine paths replaced (`<repo>`, `<tmp>`, `~`). It is refused when a secret or
+  the home path is left.
 
 ## Evals
 
