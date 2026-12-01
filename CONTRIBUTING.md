@@ -55,13 +55,15 @@ becomes the one commit on `main`, is `feat(release): …` (see Pull requests).
 
 ## Tests
 
+Development needs Node 22.13 or later (tsup 9, vitest 5 and commitlint 21 need Node 22), bash, git and jq.
+
 Two groups (`vitest.config.ts`):
 
 - **fast** — no outside process, about 2 s: `pnpm test:fast`;
 - **slow** — spawns bash and git in temp repos (hooks, e2e, the driver engine, frozen, git): `pnpm test:slow`.
 
 `pnpm test` runs fast, then slow. CI runs slow in 2 processes, since many at once on a loaded runner made
-unrelated tests fail. A new test file that spawns bash or git goes into the `SLOW` list. A shell test prints the
+unrelated tests fail; locally `vitest.config.ts` caps every run at 4 processes. A new test file that spawns bash or git goes into the `SLOW` list. A shell test prints the
 tool's exit and output when it fails, so a CI failure says why.
 
 ## Evals
@@ -115,6 +117,9 @@ is found, not when it is fixed.
 - One PR per release branch, into `main`.
 - **Squash and merge only.** The PR title becomes the commit on `main`: `feat(release): <version> — <title>`.
   Example: `feat(release): 0.4.2 — readable gates (#4)`.
+- **The title states a fact a user can check**: what they get or what changed (`Node 22 and current
+  dependencies`, `published from a tag`). No vague words (`better`, `checks that prove something`), no claim about
+  how good the work is. The same title heads the release in `CHANGELOG.md`.
 - The description has four parts: what changed, upgrading, what is not covered, and how it was verified
   (commands and their results).
 - **Before the merge**, check the release once more (defect #48). A fix found after the merge is a separate

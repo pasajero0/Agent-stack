@@ -1,5 +1,6 @@
 /** Hand-written validation and typed parsing of role outputs. Spec: docs/specs/v04/SPEC.md, "Role outputs". The JSON schemas are in role-schemas.ts. */
 import { COMMIT_TYPES, type CommitType } from "./role-schemas.js";
+import { cleanFindingText } from "./engine/spec-findings.js";
 import type { Role } from "./types.js";
 
 export { roleSchemas, type CommitType, type RoleSchema } from "./role-schemas.js";
@@ -33,6 +34,18 @@ export interface SpecOutput {
   specPath: string;
   summary: string;
   needsHumanDecision: string[];
+  /** Full review passes the spec role made, 0..3. */
+  fullPasses: number;
+  findings: SpecReviewFinding[];
+  excerpts: string;
+}
+
+export interface SpecReviewFinding {
+  severity: "critical" | "warning" | "suggestion";
+  status: "open" | "closed";
+  section: string;
+  line: string;
+  text: string;
 }
 
 export interface PlanOutput {
@@ -156,6 +169,29 @@ function checkReview(o: Obj): string | null {
   return null;
 }
 
+function checkSpecFinding(f: unknown): string | null {
+  if (!isObj(f)) return "each finding must be an object";
+  if (!oneOf(f.severity, ["critical", "warning", "suggestion"])) return "finding severity must be critical, warning or suggestion";
+  if (!oneOf(f.status, ["open", "closed"])) return "finding status must be open or closed";
+  if (!isStr(f.section)) return "finding section must be a string";
+  if (!isStr(f.line)) return "finding line must be a string";
+  if (!isStr(f.text) || cleanFindingText(f.text) === "") return "finding text must be a non-empty string";
+  return null;
+}
+
+function checkSpecReview(o: Obj): string | null {
+  const n = o.fullPasses;
+  if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > 3) return "fullPasses must be an integer from 0 to 3";
+  if (!Array.isArray(o.findings)) return "findings must be an array";
+  for (const f of o.findings) {
+    const err = checkSpecFinding(f);
+    if (err !== null) return err;
+  }
+  if (!isStr(o.excerpts)) return "excerpts must be a string";
+  if (o.findings.length > 0 && n === 0) return "findings need fullPasses of at least 1";
+  return null;
+}
+
 /** Returns null when `value` matches the role's schema, else a short description of the first mismatch. */
 export function validateOutput(role: Role, value: unknown): string | null {
   if (!isObj(value)) return "output must be an object";
@@ -165,7 +201,8 @@ export function validateOutput(role: Role, value: unknown): string | null {
     case "spec":
       if (!isStr(value.specPath)) return "specPath must be a string";
       if (!isStr(value.summary)) return "summary must be a string";
-      return isStrArray(value.needsHumanDecision) ? null : "needsHumanDecision must be a string array";
+      if (!isStrArray(value.needsHumanDecision)) return "needsHumanDecision must be a string array";
+      return checkSpecReview(value);
     case "plan":
       if (!isStr(value.summary)) return "summary must be a string";
       if (!Array.isArray(value.tasks)) return "tasks must be an array";
@@ -237,8 +274,23 @@ export function parseClarify(v: unknown): ClarifyOutput | string {
 export function parseSpecOut(v: unknown): SpecOutput | string {
   const err = validateOutput("spec", v);
   if (err !== null) return err;
-  if (!isObj(v) || !isStr(v.specPath) || !isStr(v.summary)) return "output must be an object";
-  return { specPath: v.specPath, summary: v.summary, needsHumanDecision: strings(v.needsHumanDecision) };
+  if (!isObj(v) || !isStr(v.specPath) || !isStr(v.summary) || typeof v.fullPasses !== "number" || !isStr(v.excerpts))
+    return "output must be an object";
+  const findings: SpecReviewFinding[] = [];
+  for (const f of Array.isArray(v.findings) ? v.findings : []) {
+    if (!isObj(f) || !isStr(f.section) || !isStr(f.line) || !isStr(f.text)) continue;
+    const severity = severityOf(f.severity);
+    if (severity === null || (f.status !== "open" && f.status !== "closed")) continue;
+    findings.push({ severity, status: f.status, section: f.section, line: f.line, text: f.text });
+  }
+  return {
+    specPath: v.specPath,
+    summary: v.summary,
+    needsHumanDecision: strings(v.needsHumanDecision),
+    fullPasses: v.fullPasses,
+    findings,
+    excerpts: v.excerpts,
+  };
 }
 
 /** Validates against the scout schema (scout1), then returns the typed entries; else the mismatch text. */

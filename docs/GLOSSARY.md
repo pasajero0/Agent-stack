@@ -165,10 +165,12 @@ it here first.
   run folder as `scout.md` and gives it to clarify, spec and plan as their starting map. The scout is never
   re-run after a failed call: the run goes on without a map.
 - **Excerpts file** — `spec-excerpts.md` in the stage folder: the code and doc excerpts a spec stands on, each with
-  its path and line numbers. The spec role writes it once, before the spec. After that the spec role and the
+  its path and line numbers. The spec role collects it once, before the spec. Under the driver the excerpts come
+  in the reviewer prompt, and the driver writes the file from the spec role's answer. After that the spec role and the
   spec-reviewer read this file, not the code. The driver removes it before each spec role call.
 - **Full pass** — a spec-reviewer call that reads the whole spec and the excerpts file, checks every rubric item
-  and gives a verdict per section (ok or fix). At most 3 per spec step; the role counts them in words
+  and gives a verdict per section (ok or fix). Under the driver the excerpts come in the reviewer prompt, and the
+  driver writes the files from the spec role's answer. At most 3 per spec step; the role counts them in words
   ("full pass 1 of 3").
 - **Point check** — a spec-reviewer call that checks only the named red findings against the changed lines and
   marks each one closed or open. It looks for no new findings.

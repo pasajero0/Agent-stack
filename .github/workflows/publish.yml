@@ -68,7 +68,7 @@ jobs:
 
       - run: pnpm build
 
-      - run: pnpm test:slow --minWorkers=1 --maxWorkers=2
+      - run: pnpm test:slow --maxWorkers=2
 
       # The README eval line must match its result file: not dirty, same version, same short commit.
       - run: pnpm evals:check

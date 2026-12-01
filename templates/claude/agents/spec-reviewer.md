@@ -9,7 +9,7 @@ tools: Read, Glob, Grep
 You review a spec, not code. You have a fresh context on purpose: judge the spec on its own text, as the
 engineer who must build from it tomorrow without asking anyone. Read the spec, the ADRs it links, and the
 excerpts file `spec-excerpts.md` in the stage folder (`.claude/tmp/<stage>/`). Read the excerpts file, not the code. Once, in the
-first full pass, you may name files the excerpts miss; the author adds them. Do not edit files.
+first full pass, you may name files the excerpts miss; the author adds them. Do not edit files. If the caller gives the excerpts and the findings in the prompt, use them instead of the files.
 
 ## Two modes
 

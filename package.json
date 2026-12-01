@@ -1,6 +1,6 @@
 {
   "name": "@pasajero_0/agent-stack",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "description": "CLI that deploys a Claude Code harness (hooks, subagents, skills, guards) onto your repo and manages MCP servers",
   "type": "module",
   "main": "./dist/index.js",
@@ -46,25 +46,28 @@
     "url": "git+https://github.com/pasajero0/Agent-stack.git"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild"]
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   },
   "dependencies": {
-    "@inquirer/prompts": "7.5.0",
-    "chalk": "5.4.1",
-    "commander": "13.1.0",
-    "execa": "9.5.2",
-    "ora": "8.2.0"
+    "@inquirer/prompts": "8.8.1",
+    "chalk": "6.0.1",
+    "commander": "15.1.0",
+    "execa": "10.2.1",
+    "ora": "10.0.0"
   },
   "devDependencies": {
-    "@commitlint/cli": "20.5.0",
-    "@commitlint/config-conventional": "20.5.0",
+    "@commitlint/cli": "21.2.4",
+    "@commitlint/config-conventional": "21.2.4",
     "@types/node": "22.15.3",
     "husky": "9.1.7",
-    "tsup": "8.4.0",
-    "typescript": "5.8.3",
-    "vitest": "3.1.2"
+    "tsup": "9.0.0",
+    "typescript": "6.0.3",
+    "vite": "6.4.6",
+    "vitest": "5.1.2"
   }
 }

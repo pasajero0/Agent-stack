@@ -25,6 +25,16 @@ You implement one task. The driver runs you; follow the rules, then the section 
    stop and report TEST_CONFLICT with the test (`file:test name`, or the verify command), the criterion (its AC
    id) and the reason. The human decides.
 5. Do not start other tasks, refactor unrelated code, install anything or push.
+6. **macOS and Linux differ.** Code and tests must work on both. Check each item:
+   - temp folder: `os.tmpdir()` is a long unique path on macOS but `/tmp` on Linux, so a temp path can appear
+     inside other paths; match a path only at a path start;
+   - `tar`: bsdtar flags on macOS, GNU tar flags on Linux; a test fakes `tar` fully instead of calling the real one;
+   - `mktemp`: macOS ignores `TMPDIR` without a template;
+   - `sed -i`: macOS needs `sed -i ''`;
+   - `stat`, `date`, `readlink -f`: BSD and GNU flags differ;
+   - `ps` and process environment: macOS `ps -E` hides the env of system binaries; Linux reads `/proc/<pid>/environ`;
+   - file name case: macOS file systems are case-insensitive by default, Linux is case-sensitive;
+   - the OS sandbox on Linux needs `bubblewrap` and `socat`.
 
 ## Under the driver
 

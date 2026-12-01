@@ -41,16 +41,20 @@ const PROCS = ["tests/run/engine-leftovers.test.ts"];
 export default defineConfig({
   test: {
     globals: true,
+    // Q1: locally, at most 4 workers (vitest 5 ran 7 on an 8-core Mac; the load reached 77 and slow tests hung).
+    // On CI keep vitest's default; `--maxWorkers` on the command line still wins over this value.
+    maxWorkers: process.env.CI ? undefined : 4,
     // The tests must not depend on the machine: no probe for an outer OS sandbox, no token file (defect #57).
     env: { AGENT_STACK_OUTER_SANDBOX: "0" },
-    workspace: [
+    projects: [
       {
         extends: true,
         test: { name: "fast", include: ["tests/**/*.test.ts"], exclude: [...SLOW, ...PROCS] },
       },
       {
         extends: true,
-        // Fewer processes on CI come from the CLI (`--maxWorkers`): vitest takes it per run, not per project.
+        // Fewer processes on CI come from the CLI (`--maxWorkers`); locally the top-level `maxWorkers` caps them.
+        // Vitest takes the worker count per run, not per project, so it is set at the top level.
         // 20 s a test: a whole driver path spawns git and the fake many times, and passed 5.04 s under load.
         test: { name: "slow", include: SLOW, exclude: PROCS, pool: "forks", testTimeout: 20_000 },
       },

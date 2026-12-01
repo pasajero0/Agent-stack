@@ -380,7 +380,7 @@ export async function callClaude(spec: CallSpec, io: CallIo): Promise<CallOutcom
         }, Math.min(1000, Math.max(20, Math.floor(quietMs / 5))));
   // Defect 49: once claude has ended, kill what is left of its group, once (also so a leftover holding the pipes
   // does not keep `await sub` waiting).
-  sub.on("exit", group.end);
+  sub.nodeChildProcess.on("exit", group.end);
   const timer = setTimeout(() => stop("timeout"), io.timeoutMs);
   const onAbort = (): void => stop("aborted");
   if (io.signal?.aborted) onAbort();
