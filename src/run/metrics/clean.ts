@@ -34,7 +34,11 @@ function forms(list: PathList): string[] {
   return [...new Set(all.filter((p) => p !== ""))].sort((a, b) => b.length - a.length);
 }
 
-const literal = (path: string): RegExp => new RegExp(`${escapeRe(path)}${NEXT_OK}`, "g");
+/**
+ * A given path matches only at a path start, as the fixed temp folders do: on Linux `os.tmpdir()` is `/tmp`, and
+ * without PREV_OK it would also cut `.claude/tmp/runs` and `/private/tmp`.
+ */
+const literal = (path: string): RegExp => new RegExp(`${PREV_OK}${escapeRe(path)}${NEXT_OK}`, "g");
 
 /** The fixed temp folders, in the order of AC-5. */
 const FIXED_TMP: readonly RegExp[] = [

@@ -209,7 +209,8 @@ describe("agent-stack metrics archive", () => {
 
   it("metrics1 AC-5: tar writes runs-<version>.tgz.partial with the bsdtar owner flags, then it is renamed", async () => {
     putRun(A);
-    const fake = fakeTar("bsdtar 3.5.3 - libarchive 3.5.3", 'exec tar "$@"');
+    // The fake writes the partial file itself: the real tar of a Linux runner is GNU tar and refuses bsdtar flags.
+    const fake = fakeTar("bsdtar 3.5.3 - libarchive 3.5.3", writePartialThenExit(0));
     const r = await archive("0.6.3", { tar: fake.path });
     expect(r.code).toBe(0);
     const log = readFileSync(fake.log, "utf8");

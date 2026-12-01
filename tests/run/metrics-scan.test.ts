@@ -60,6 +60,14 @@ describe("replacePaths", () => {
     expect(clean("(/tmp/a) \"/tmp\" =/tmp")).toBe("(<tmp>/a) \"<tmp>\" =<tmp>");
   });
 
+  it("metrics1 AC-5: on Linux os.tmpdir() is /tmp, and it still does not cut .claude/tmp or /private/tmp", () => {
+    // CI on Linux, 01/12: a given temp folder of /tmp turned .claude/tmp/runs into .claude<tmp>/runs.
+    const linux = { repo: "/home/u/proj", tmp: "/tmp", home: "/home/u" };
+    expect(replacePaths("keep .claude/tmp/runs", linux)).toBe("keep .claude/tmp/runs");
+    expect(replacePaths("log /tmp/x.log and /private/tmp/a", linux)).toBe("log <tmp>/x.log and <tmp>/a");
+    expect(replacePaths("cd /home/u/proj/src", linux)).toBe("cd <repo>/src");
+  });
+
   it("metrics1 AC-5: an empty or root path in the inputs replaces nothing", () => {
     expect(replacePaths("/a/b", { repo: ["", "/"], tmp: "", home: "/" })).toBe("/a/b");
   });
