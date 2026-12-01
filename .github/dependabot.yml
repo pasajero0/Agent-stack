@@ -20,6 +20,10 @@ updates:
       # this package supports (engines.node), so code cannot use an API the supported Node lacks.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # TypeScript 7 ships no compiler API, and tsup builds the .d.ts files through that API.
+      # Remove this entry when tsup supports TypeScript 7.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       npm:
         patterns: ["*"]
