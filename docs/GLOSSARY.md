@@ -76,6 +76,12 @@ it here first.
   missing or wrong.
 - **Verify** — a task's command that fails before the task and passes after it; `.claude/bin/verify` runs
   it and records `passes`.
+- **Requirement trace** — the link from each acceptance criterion of a spec to the tests that name it, checked
+  by `.claude/bin/trace`. Not the timing of a run's steps.
+- **Quality gate** — a check of the branch's code before gate:accept: a limit per measure and a pass or fail
+  answer. Only files the branch changed count, and a file that was already over the limit on the base branch
+  fails only when it grows ("no worse than the base"). `.claude/bin/health` measures; `gates.json → slo` holds
+  the limits (the key keeps its old name). It is not an SLO: it judges one snapshot, not a share over time.
 
 ## Driver (ADR-0001)
 
@@ -219,6 +225,11 @@ it here first.
 - **Metrics tables** — `runs.csv`, `steps.csv` and `stops.csv` under `docs/metrics/`, written by `agent-stack
   metrics` from the run records: one row per run, per step and per limit stop. The first column `format` is the
   format version; new columns are only added at the end.
+- **Driver SLO** — a target for a share of good runs or tasks over a window, the last 20 runs of a mode — for
+  example "75 % of tasks pass on the first attempt". The gap between the target and 100 % is the error budget;
+  when it is spent, new features wait and the driver's reliability is fixed first.
+- **Throughput** — how much work the driver does for its time and money: tasks per hour of work, cost per task,
+  minutes a run waited for a human, plan estimate against actual time. Release sizes come from it.
 - **Run archive** — `docs/metrics/runs/runs-<version>.tgz`, written by `agent-stack metrics archive`: the run
   folders under `.claude/tmp/runs/` whose id no earlier archive in `docs/metrics/runs/` holds (it reads their file
   lists), with the machine paths replaced (`<repo>`, `<tmp>`, `~`). Entries that are not run ids are skipped. It is
