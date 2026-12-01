@@ -8,6 +8,7 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+        update-types: [minor, patch]
   # pnpm projects use the npm ecosystem; Dependabot updates pnpm-lock.yaml.
   - package-ecosystem: npm
     directory: /
@@ -17,3 +18,4 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+        update-types: [minor, patch]
