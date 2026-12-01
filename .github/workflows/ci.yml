@@ -53,7 +53,7 @@ jobs:
 
       # Slow tests spawn bash and git; fewer at once keeps a loaded runner from failing unrelated tests.
       - if: env.FULL == 'true'
-        run: pnpm test:slow --minWorkers=1 --maxWorkers=2
+        run: pnpm test:slow --maxWorkers=2
 
   commitlint:
     if: github.event_name == 'pull_request'

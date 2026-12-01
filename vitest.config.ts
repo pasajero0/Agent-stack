@@ -43,7 +43,7 @@ export default defineConfig({
     globals: true,
     // The tests must not depend on the machine: no probe for an outer OS sandbox, no token file (defect #57).
     env: { AGENT_STACK_OUTER_SANDBOX: "0" },
-    workspace: [
+    projects: [
       {
         extends: true,
         test: { name: "fast", include: ["tests/**/*.test.ts"], exclude: [...SLOW, ...PROCS] },
