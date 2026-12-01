@@ -130,6 +130,19 @@ while IFS= read -r id; do
     out=$(cd "$PROJECT_DIR" && bash -c "$cmd" </dev/null 2>&1)
     rc=$?
   fi
+  # A runner can exit 0 while a -t filter matched no test (vitest skips them all). If a summary line
+  # (vitest "Tests  N ...", jest "Tests: N ...") reports no passed test, the run is red. No summary line: unchanged.
+  no_test_line=""
+  if [ "$rc" -eq 0 ]; then
+    while IFS= read -r sline; do
+      [ -z "$sline" ] && continue
+      if ! printf '%s\n' "$sline" | grep -Eq '[0-9]+ passed'; then
+        no_test_line=$sline
+        break
+      fi
+    done <<<"$(printf '%s\n' "$out" | grep -E '^[[:space:]]*Tests:?[[:space:]]+[0-9]')"
+    [ -n "$no_test_line" ] && rc=1
+  fi
   pass=false
   [ "$rc" -eq 0 ] && pass=true
   if [ "$dry" -eq 0 ]; then
@@ -149,7 +162,12 @@ while IFS= read -r id; do
   else
     failed=1
     fails=$(jq -r --arg id "$id" '.tasks[] | select(.id == $id) | .fails // 0' "$tasks")
-    echo "FAIL $id (exit $rc, failed $fails time(s)) — $cmd"
+    if [ -n "$no_test_line" ]; then
+      echo "FAIL $id — no test ran: the test filter matched no test"
+      printf '%s\n' "$no_test_line"
+    else
+      echo "FAIL $id (exit $rc, failed $fails time(s)) — $cmd"
+    fi
     [ -n "$out" ] && printf '%s\n' "$out" | tail -n 20 | sed 's/^/    /'
     [ "${fails:-0}" -ge 2 ] 2>/dev/null &&
       echo "    → $id failed twice: escalate — a retry runs on the model of \`routing.retry\` in .claude/gates.json, under the driver and under /drive (see /plan)."
