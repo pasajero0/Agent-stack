@@ -109,7 +109,8 @@ export const PROJECT_ONLY_ENV: Readonly<Record<string, string>> = {
 export type CallOutcome =
   // costUsd is null when the cost is unknown: a killed call, or a result without total_cost_usd (AC-62).
   | { kind: "ok"; output: unknown; costUsd: number | null; denials: string[]; turns: number }
-  | { kind: "infra"; message: string; costUsd: number | null }
+  // Q1: `network` is set when the call failed to reach the API (network or proxy); the engine waits and calls again.
+  | { kind: "infra"; message: string; costUsd: number | null; network?: true }
   // Q1: the call printed nothing for `seconds` with no Bash tool open and was stopped.
   | { kind: "quiet"; message: string; costUsd: number | null; turns: number; seconds: number }
   | {
@@ -261,6 +262,14 @@ export function denialLine(d: unknown): string {
   return PREFIX + (line.length <= room ? line : `${line.slice(0, room - 1)}…`);
 }
 
+const CONNECTION_WORDS =
+  /connect|proxy|ERR_PROXY_TUNNEL|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|network/i;
+
+/** Q1: the result text of a call that could not reach the API: `API Error:` and a word of a connection failure. */
+export function isNetworkFailure(text: string): boolean {
+  return text.startsWith("API Error:") && CONNECTION_WORDS.test(text);
+}
+
 /** Classifies a parsed result by `subtype`, `is_error` and `num_turns`. */
 export function classify(result: Record<string, unknown>, validate?: (v: unknown) => string | null): CallOutcome {
   const num = (k: string): number => {
@@ -274,6 +283,10 @@ export function classify(result: Record<string, unknown>, validate?: (v: unknown
   const isError = result["is_error"] === true;
 
   if (subtype === "error_max_budget_usd") return { kind: "budget", message: "the dollar fuse was reached", costUsd, turns };
+  const resultText = typeof result["result"] === "string" ? result["result"] : "";
+  if (isError && turns <= 1 && isNetworkFailure(resultText)) {
+    return { kind: "infra", message: resultText, costUsd, network: true };
+  }
   if (isError && turns === 0) {
     const detail = typeof result["result"] === "string" ? `: ${result["result"]}` : "";
     return { kind: "infra", message: `claude failed before its first turn (${subtype || "no subtype"})${detail}`, costUsd };

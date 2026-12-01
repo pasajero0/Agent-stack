@@ -808,6 +808,18 @@ Before committing, the driver normalises the header so that `@commitlint/config-
   `gates.json`. `update` SHALL add the ones an existing `gates.json` lacks, or the whole `run` key, with their
   defaults, and SHALL NOT change a value already there. A second `update` changes nothing.
 
+- **AC-102:** WHEN a result has `is_error`, at most 1 turn, and a result text that starts with `API Error:` and
+  names a connection failure (connect, proxy, ERR_PROXY_TUNNEL, ECONNRESET, ECONNREFUSED, ETIMEDOUT, ENOTFOUND,
+  EAI_AGAIN, socket hang up, network), THE SYSTEM SHALL classify the call as infra with that text, not as
+  exec-error.
+- **AC-103:** WHEN a call ends as an infra failure of AC-102, THE SYSTEM SHALL wait 30 seconds, print and log one
+  line that names the failure, and start the same call again, at most 2 more times. No attempt is counted. The
+  fuse counts each call as usual. IF the third call fails the same way, THEN THE SYSTEM SHALL end the run as it
+  ends an infra failure (exit 1, `next` kept), with a message that says the network or proxy failed and to resume
+  with `--resume`.
+- **AC-104:** IF an `is_error` result does not match AC-102 (another text, or more than 1 turn), THEN THE SYSTEM
+  SHALL keep it an exec-error outcome that counts an attempt (AC-38).
+
 ### Unhappy path
 
 - **AC-33:** IF any check exits non-zero, THEN THE SYSTEM SHALL record feedback and return to implement as a
@@ -1296,6 +1308,10 @@ Manual check, once, with the real `claude` on a scratch repo:
 
 ## Changes
 
+- 2026-12-01 — AC-102 to AC-104: a network or proxy failure of a model call (`API Error:` with a connection word,
+  at most 1 turn) is infra, not exec-error. The driver waits 30 seconds and starts the same call again, at most 2
+  more times, and counts no attempt; a third failure ends the run with exit 1 and `next` kept. Why: Q1 — in run
+  defer1 task T10 lost all 3 attempts in 11 minutes to `ERR_PROXY_TUNNEL`, and the implementer never ran.
 - 2026-12-01 — Gate card (spec-approve), Spec review loop: Q1 (stage folder). Why: guard-file blocks every role
   write in the run folder, so in run defer1 the spec role kept `spec-findings.md` and `spec-excerpts.md` in its
   scratchpad and the card showed no review. The two files now live in the stage folder `.claude/tmp/<stage>/`

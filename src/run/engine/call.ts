@@ -75,6 +75,53 @@ function spec(ctx: Ctx, target: CallTarget, model: Model, effort?: string): Call
  * before the call (so the count survives a kill), the head and end lines, and the cost after it (AC-62).
  */
 async function callOnce(ctx: Ctx, target: CallTarget, model: Model, prompt: string, effort: string | undefined): Promise<SettledOutcome | null> {
+  let o = await callQuietSafe(ctx, target, model, prompt, effort);
+  // Q1: a network or proxy failure waits and starts the same call again, at most NETWORK_RETRIES more times; no
+  // attempt is counted, and the fuse counts each call as usual.
+  for (let retry = 1; retry <= NETWORK_RETRIES; retry++) {
+    if (o === null || o.kind !== "infra" || o.network !== true) return o;
+    const waitMs = networkWaitMs(ctx);
+    const line = `   network: the ${target.role} call failed (${o.message}); waiting ${Math.round(waitMs / 1000)}s, then call ${retry + 1} of ${NETWORK_RETRIES + 1}`;
+    ctx.out(line);
+    ctx.progress.line(line);
+    await pause(waitMs, ctx.signal);
+    o = await callQuietSafe(ctx, target, model, prompt, effort);
+  }
+  if (o !== null && o.kind === "infra" && o.network === true) {
+    return { ...o, message: `the network or proxy failed on ${NETWORK_RETRIES + 1} calls in a row: ${o.message}` };
+  }
+  return o;
+}
+
+/** Q1: at most this many more calls after a network or proxy failure. */
+const NETWORK_RETRIES = 2;
+const NETWORK_WAIT_MS = 30_000;
+
+/** The wait before the same call starts again; tests shorten it with `AGENT_STACK_NETWORK_WAIT_MS`. */
+function networkWaitMs(ctx: Ctx): number {
+  const n = Number(ctx.env["AGENT_STACK_NETWORK_WAIT_MS"] ?? process.env["AGENT_STACK_NETWORK_WAIT_MS"]);
+  return Number.isFinite(n) && n >= 0 && (ctx.env["AGENT_STACK_NETWORK_WAIT_MS"] ?? process.env["AGENT_STACK_NETWORK_WAIT_MS"]) !== undefined
+    ? n
+    : NETWORK_WAIT_MS;
+}
+
+/** A wait that an abort ends at once as `Interrupted` (v04 AC-51). */
+function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new Interrupted());
+    const onAbort = (): void => {
+      clearTimeout(t);
+      reject(new Interrupted());
+    };
+    const t = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+async function callQuietSafe(ctx: Ctx, target: CallTarget, model: Model, prompt: string, effort: string | undefined): Promise<SettledOutcome | null> {
   const first = await callAttempt(ctx, target, model, prompt, effort);
   if (first === null || first.kind !== "quiet") return first;
   // Q1: a silent call is stopped and started again once, with the same prompt; no attempt is counted, and the
