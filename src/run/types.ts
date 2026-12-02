@@ -88,6 +88,16 @@ export interface RunTask {
   commit: string | null;
 }
 
+/** metrics2 D1: who gave a gate answer (`--by`), and on what ground (`--ground`). */
+export type AnswerBy = "chat" | "human";
+export type AnswerGround = "policy" | "human";
+
+/** The answer source a gate record gets; an absent key is not written (D1, D8). */
+export interface AnswerSource {
+  by?: AnswerBy;
+  ground?: AnswerGround;
+}
+
 export interface GateRecord {
   gate: string;
   at: string;
@@ -103,6 +113,9 @@ export interface GateRecord {
   head?: string;
   /** A plan-approve reject: the commands the plan's tasks asked for that were refused (allow1). */
   refused?: string[];
+  /** metrics2 D1: the answer source; a run file from before it, or a record made without a known source, has none. */
+  by?: AnswerBy;
+  ground?: AnswerGround;
 }
 
 export interface AnswerRecord {

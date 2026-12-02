@@ -27,7 +27,7 @@ import {
   writeRun,
 } from "../store.js";
 import { cleanupOffLine, markCheckOnce, realProcesses, type ProcessIo } from "../leftovers.js";
-import type { Mode, RunConfig, RunFile } from "../types.js";
+import type { AnswerSource, Mode, RunConfig, RunFile } from "../types.js";
 import { findTask, type Ctx, type ModeSteps } from "./context.js";
 import { cancelledText, costText } from "./gates.js";
 import { cleanupOffGate } from "./cleanup-gate.js";
@@ -63,6 +63,8 @@ export interface EngineOptions {
   prompter?: Prompter;
   /** `--answer` lines for the gate the run waits at (AC-70); only `--resume` takes them. */
   answers?: string[];
+  /** `--by` and `--ground` (metrics2 D1): the answer source of the gate records the `answers` make. */
+  answerSource?: AnswerSource;
   /** The process list and kills (stop1, watch1); `realProcesses` by default. Tests pass a fake. */
   processes?: ProcessIo;
 }
@@ -122,6 +124,8 @@ async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode: ModeS
   const answering = o.answers !== undefined && o.answers.length > 0;
   // AC-70: `--answer` wins over AGENT_STACK_GATE_INPUT and the terminal.
   const prompter = answering ? answersPrompter(o.answers ?? []) : (o.prompter ?? selectPrompter({ ...process.env, ...env }, o.isTTY ?? Boolean(process.stdin.isTTY)));
+  // metrics2 D1, D8: `--answer` takes only the given flags; a terminal is human/human; AGENT_STACK_GATE_INPUT and no input give none.
+  const answerSource: AnswerSource = answering ? { ...(o.answerSource ?? {}) } : prompter.terminal === true ? { by: "human", ground: "human" } : {};
   const ctx: Ctx = {
     projectDir: o.projectDir,
     cfg,
@@ -129,6 +133,8 @@ async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode: ModeS
     mode,
     prompter,
     answering,
+    answerSource,
+    answered: false,
     out: outOf(o),
     env,
     signal: o.signal ?? new AbortController().signal,

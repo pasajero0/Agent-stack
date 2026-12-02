@@ -7,7 +7,7 @@ import { type CheckRun } from "../checks.js";
 import { loadRunConfig } from "../config.js";
 import { RunError } from "../errors.js";
 import { diffStat, dirtyPaths, git, headSha } from "../git.js";
-import type { GateRecord, LimitReason, MeasureResult, Measures, RunFile, RunTask } from "../types.js";
+import type { AnswerSource, GateRecord, LimitReason, MeasureResult, Measures, RunFile, RunTask } from "../types.js";
 import { measureLine } from "./measure.js";
 import { defersOffered, invalidLimitText, limitAnswers, limitPrompt, refusedFacts } from "./limit-prompt.js";
 import { requirePlanOnResume } from "./plan-file.js";
@@ -33,10 +33,24 @@ export async function ask(ctx: Ctx, prompt: string): Promise<string | null> {
     ctx.signal.addEventListener("abort", onAbort, { once: true });
   });
   try {
-    return await Promise.race([ctx.prompter.ask(prompt), aborted]);
+    const a = await Promise.race([ctx.prompter.ask(prompt), aborted]);
+    if (a !== null) ctx.answered = true;
+    return a;
   } finally {
     ctx.signal.removeEventListener("abort", onAbort);
   }
+}
+
+/**
+ * metrics2 D1, D8: the answer source for the gate record about to be written, then cleared. A record made without
+ * an answer read since the last one (gate:spec-merge `merged`) gets none: the driver never guesses.
+ */
+export function answerSourceOf(ctx: Ctx): AnswerSource {
+  const answered = ctx.answered === true;
+  ctx.answered = false;
+  const s = ctx.answerSource;
+  if (!answered || s === undefined) return {};
+  return { ...(s.by !== undefined ? { by: s.by } : {}), ...(s.ground !== undefined ? { ground: s.ground } : {}) };
 }
 
 export function recordGate(ctx: Ctx, gate: string, decision: string, comment: string | null = null, extra: Pick<GateRecord, "planSha256" | "asked" | "reason" | "head" | "refused"> = {}): void {
@@ -48,7 +62,7 @@ export function recordGate(ctx: Ctx, gate: string, decision: string, comment: st
       1
     );
   }
-  ctx.run.gates.push({ gate, at: new Date().toISOString(), decision, comment, ...extra });
+  ctx.run.gates.push({ gate, at: new Date().toISOString(), decision, comment, ...extra, ...answerSourceOf(ctx) });
   // Shown at this gate; a decision clears them (AC-32).
   ctx.run.humanDecisions = [];
 }

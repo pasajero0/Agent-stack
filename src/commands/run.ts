@@ -12,6 +12,8 @@ import {
 import { commandName } from "../run/engine/command.js";
 import type { ProcessIo } from "../run/leftovers.js";
 import { CELLS, show } from "../run/routing.js";
+import { ANSWER_BY, ANSWER_GROUND } from "../run/run-file.js";
+import type { AnswerSource } from "../run/types.js";
 
 const CELL_QUICK_ONLY = "--cell applies to run quick only.";
 
@@ -31,6 +33,10 @@ export interface RunOptions {
   json?: boolean;
   /** `--cell`, with run quick only: the routing cell Q1 uses instead of M·medium (effort1 AC-28, AC-30). */
   cell?: string;
+  /** `--by`, with `--resume` and `--answer`: who gave the answers, chat or human (metrics2 D1). */
+  by?: string;
+  /** `--ground`, with `--resume` and `--answer`: the ground of the answers, policy or human (metrics2 D1). */
+  ground?: string;
 }
 
 export interface RunIo {
@@ -42,6 +48,21 @@ export interface RunIo {
 
 const given = (v: string | boolean | undefined): boolean => v !== undefined && v !== false;
 const idOf = (v: string | boolean | undefined): string | undefined => (typeof v === "string" ? v : undefined);
+
+/**
+ * metrics2 D1, D8, AC-11: checks `--by` and `--ground` before any action. Gives the answer source, null when neither
+ * flag is given, or the refusal message.
+ */
+function answerSourceOf(options: RunOptions): AnswerSource | null | string {
+  const { by, ground } = options;
+  if (by === undefined && ground === undefined) return null;
+  const goodBy = ANSWER_BY.find((v) => v === by);
+  if (by !== undefined && goodBy === undefined) return "--by takes chat or human";
+  const goodGround = ANSWER_GROUND.find((v) => v === ground);
+  if (ground !== undefined && goodGround === undefined) return "--ground takes policy or human";
+  if (!given(options.resume) || (options.answer ?? []).length === 0) return "--by and --ground need --resume with --answer";
+  return { ...(goodBy !== undefined ? { by: goodBy } : {}), ...(goodGround !== undefined ? { ground: goodGround } : {}) };
+}
 
 async function withSignals(fn: (signal: AbortSignal) => Promise<ExitCode>): Promise<ExitCode> {
   const s = abortOnSignals();
@@ -61,6 +82,11 @@ export async function runCommand(
   const projectDir = io.projectDir ?? process.cwd();
   const out = io.out ?? ((line: string) => console.log(line));
   const base = { projectDir, out, ...(io.processes ? { processes: io.processes } : {}) };
+  const source = answerSourceOf(options);
+  if (typeof source === "string") {
+    out(source);
+    return 1;
+  }
   const stats = options.stats === true;
   const actions = [options.resume, options.status, options.cancel, options.watch, stats].filter(given).length;
   if (actions > 1) {
@@ -93,7 +119,11 @@ export async function runCommand(
   if (given(options.status)) return statusRun({ ...base, id: idOf(options.status), json: options.json === true });
   if (given(options.cancel)) return cancelRun({ ...base, id: idOf(options.cancel) });
   if (given(options.watch)) return withSignals((signal) => watchRun({ ...base, signal, id: idOf(options.watch) }));
-  if (given(options.resume)) return withSignals((signal) => resumeRun({ ...base, signal, id: idOf(options.resume), ...(answers.length > 0 ? { answers } : {}) }));
+  if (given(options.resume)) {
+    return withSignals((signal) =>
+      resumeRun({ ...base, signal, id: idOf(options.resume), ...(answers.length > 0 ? { answers } : {}), ...(source !== null ? { answerSource: source } : {}) })
+    );
+  }
   if (mode === undefined) {
     out(`Say what to run: ${commandName()} run quick "<description>" or run task "<description>"; or --resume, --status, --cancel.`);
     return 1;

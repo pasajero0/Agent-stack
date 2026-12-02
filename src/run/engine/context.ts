@@ -10,7 +10,7 @@ import { RunError } from "../errors.js";
 import type { Prompter } from "../gate.js";
 import { tasksPath } from "./plan-file.js";
 import { cutTarget, type Progress } from "./progress.js";
-import type { Next, RunConfig, RunFile, RunTask } from "../types.js";
+import type { AnswerSource, Next, RunConfig, RunFile, RunTask } from "../types.js";
 import type { StepEvent, StepKind } from "./transitions.js";
 import { commandName } from "./command.js";
 import {
@@ -39,6 +39,13 @@ export interface Ctx {
    * reach only that gate. Cleared once it decides.
    */
   answering: boolean;
+  /**
+   * metrics2 D1, D8: the answer source of this driver: the `--by`/`--ground` flags under `--answer`, human/human at a
+   * terminal, none otherwise (absent = none). A gate record gets it only when an answer was read since the last record.
+   */
+  answerSource?: AnswerSource;
+  /** An answer was read since the last gate record; `ask` sets it, a gate record clears it. */
+  answered?: boolean;
   out: (line: string) => void;
   /** Extra environment for Claude calls (AGENT_STACK_CLAUDE and the fake's variables in tests). */
   env: Record<string, string>;

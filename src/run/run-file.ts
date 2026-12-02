@@ -8,6 +8,8 @@ import type { RunEnv } from "./env.js";
 import { parseCell } from "./routing.js";
 import { DEFAULT_SPEC_FLOW, SPEC_FLOWS } from "./spec-flow.js";
 import type {
+  AnswerBy,
+  AnswerGround,
   AnswerRecord,
   CardAnswer,
   CardGate,
@@ -43,6 +45,9 @@ const STATUSES: readonly RunStatus[] = ["running", "waiting", "finished", "cance
 const MODES: readonly Mode[] = ["task", "quick"];
 const LIMITS: readonly LimitReason[] = ["attempts", "blocked", "review-loop", "fuse", "decision", "test-conflict", "tests-changed", "refused-command"];
 const SIZES = ["task", "story", "epic"] as const;
+/** metrics2 D1: the values `--by` and `--ground` take, and a gate record may hold. */
+export const ANSWER_BY: readonly AnswerBy[] = ["chat", "human"];
+export const ANSWER_GROUND: readonly AnswerGround[] = ["policy", "human"];
 const FIXED_NEXT = [
   "scout",
   "clarify",
@@ -167,6 +172,9 @@ function gate(v: unknown, f: string): GateRecord {
   if (o.reason !== undefined) g.reason = oneOf(LIMITS, o.reason, `${f}.reason`);
   if (o.head !== undefined) g.head = gitId(o.head, `${f}.head`);
   if (o.refused !== undefined) g.refused = strings(o.refused, `${f}.refused`);
+  // metrics2 D1, AC-12: a run file from before the answer source has none; another value is a bad run file.
+  if (o.by !== undefined) g.by = oneOf(ANSWER_BY, o.by, `${f}.by`);
+  if (o.ground !== undefined) g.ground = oneOf(ANSWER_GROUND, o.ground, `${f}.ground`);
   return g;
 }
 
