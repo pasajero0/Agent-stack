@@ -4,6 +4,9 @@
  * (ADR-0001). All green or skipped: on to gate:accept with no stop. One or more red: one card with every red line and
  * its output tail. Spec: docs/specs/measure2/SPEC.md, AC-1, AC-2, AC-3, AC-6.
  */
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { RunError } from "../errors.js";
 import type { MeasureName, MeasureResult, Measures } from "../types.js";
 import { A, Facts, invalid, showCard, type CardInput } from "./card.js";
 import { driverCheck, Interrupted, resumeHint, type Ctx, type StepHandler } from "./context.js";
@@ -36,9 +39,18 @@ async function measure(ctx: Ctx, source: string): Promise<Measures> {
   const f = await finalCheck(ctx);
   const results: MeasureResult[] = [];
   for (const c of commands(ctx)) {
+    const script = c.name === "tests" ? null : c.name;
+    // measure2 AC-8 (m1): a harness script that is not there cannot be measured.
+    if (script !== null && !existsSync(join(ctx.projectDir, ".claude", "bin", script))) {
+      throw new RunError(`The harness has no .claude/bin/${script}: run agent-stack update, then commit .claude/.`, 1);
+    }
     const r = await driverCheck(ctx, c.cmd, c.what, { measure: true });
     if (r.aborted) throw new Interrupted();
     if (r.timedOut) throw timedOutError(ctx, `gate:measure (${c.name})`, r);
+    // measure2 AC-8: exit 2 of health or trace means "cannot run", not red (m6: a test command's 2 is red).
+    if (script !== null && !r.skipped && r.exit === 2) {
+      throw new RunError(`gate:measure: \`${c.cmd}\` exited 2 (.claude/bin/${script} could not run). Fix it, then ${resumeHint(ctx.run.id)} runs the measurements again.\n${r.tail}`, 1);
+    }
     // Only a red measurement keeps its tail: the card shows it, and a green output stays out of the run file.
     const red = !r.skipped && r.exit !== 0;
     results.push({ name: c.name, cmd: c.cmd, exit: r.skipped ? null : r.exit, skipped: r.skipped, tail: red ? r.tail : "" });
