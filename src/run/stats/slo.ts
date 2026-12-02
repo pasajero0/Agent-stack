@@ -1,6 +1,7 @@
 /** Pure SLO data for `run --stats`: window, five measures, verdicts, error budget (spec slo1, AC-1, AC-2, AC-8, AC-11, AC-13, AC-14). */
 import type { DriverTargets } from "../config.js";
-import type { Mode } from "../types.js";
+import type { Mode, Role } from "../types.js";
+import { CALL_ROLES } from "./calls.js";
 import { countRun, sumCounts } from "./count.js";
 import type { RunStats } from "./collect.js";
 
@@ -38,12 +39,39 @@ export interface SloBudget {
   basedOn: number;
 }
 
+/** One role over the window call files (AC-4). */
+export interface SloRole {
+  calls: number;
+  ok: number;
+  /** ok / calls; null at 0 calls. */
+  okShare: number | null;
+  schema: number;
+  maxTurns: number;
+}
+
+/** Throughput over the window runs with `steps` (AC-5, AC-12). */
+export interface SloThroughput {
+  /** Committed tasks of the runs with steps. */
+  committed: number;
+  workSec: number;
+  /** null when no window run has steps, or work seconds are 0. */
+  tasksPerHour: number | null;
+  /** null when no window run has steps. */
+  waitSecPerRun: number | null;
+  /** Window runs without steps. */
+  runsWithoutTimes: number;
+  /** Over runs with both estimateSec and steps; null when none (m8). */
+  estimate: { runs: number; estimateSec: number; actualSec: number } | null;
+}
+
 export interface SloBlock {
   mode: Mode;
   /** Window run count. */
   runs: number;
   measures: Record<MeasureName, SloMeasure>;
   budget: SloBudget;
+  roles: Record<Role, SloRole>;
+  throughput: SloThroughput;
 }
 
 export interface Slo {
@@ -70,6 +98,65 @@ function measure(name: MeasureName, num: number, of: number, targets: DriverTarg
   return { value, of, target, direction, verdict: ok ? "ok" : "below" };
 }
 
+function roleStats(w: RunStats[]): Record<Role, SloRole> {
+  const out = {} as Record<Role, SloRole>;
+  for (const role of CALL_ROLES) {
+    let calls = 0;
+    let ok = 0;
+    let schema = 0;
+    let maxTurns = 0;
+    for (const r of w) {
+      // A RunStats built without calls (the slo1-measures fixtures) counts none.
+      const c = r.calls?.roles[role];
+      if (!c) continue;
+      calls += c.calls;
+      ok += c.outcomes.ok;
+      schema += c.outcomes.schema;
+      maxTurns += c.outcomes["max-turns"];
+    }
+    out[role] = { calls, ok, okShare: calls === 0 ? null : ok / calls, schema, maxTurns };
+  }
+  return out;
+}
+
+/** Seconds come from `runTime` only; a run without `steps` has null times (AC-12). */
+function throughput(w: RunStats[]): SloThroughput {
+  let committed = 0;
+  let workSec = 0;
+  let waitSec = 0;
+  let withSteps = 0;
+  let without = 0;
+  let estRuns = 0;
+  let estSum = 0;
+  let estActual = 0;
+  for (const r of w) {
+    // A RunStats built without time (the slo1-measures fixtures) has no times.
+    const work = r.time?.workSec ?? null;
+    const wait = r.time?.waitSec ?? null;
+    if (work === null || wait === null) {
+      without++;
+      continue;
+    }
+    withSteps++;
+    workSec += work;
+    waitSec += wait;
+    committed += r.run.tasks.filter((t) => t.commit !== null).length;
+    if (r.run.estimateSec !== null && r.run.estimateSec !== undefined) {
+      estRuns++;
+      estSum += r.run.estimateSec;
+      estActual += work;
+    }
+  }
+  return {
+    committed,
+    workSec,
+    tasksPerHour: withSteps === 0 || workSec === 0 ? null : committed / (workSec / 3600),
+    waitSecPerRun: withSteps === 0 ? null : waitSec / withSteps,
+    runsWithoutTimes: without,
+    estimate: estRuns === 0 ? null : { runs: estRuns, estimateSec: estSum, actualSec: estActual },
+  };
+}
+
 function block(runs: RunStats[], mode: Mode, targets: DriverTargets): SloBlock {
   const w = windowRuns(runs, mode);
   const sum = sumCounts(w.map((r) => r.run).map(countRun));
@@ -90,6 +177,8 @@ function block(runs: RunStats[], mode: Mode, targets: DriverTargets): SloBlock {
     runs: w.length,
     measures,
     budget: { below, spent: w.length === 0 ? null : below.length > 0, basedOn: w.length },
+    roles: roleStats(w),
+    throughput: throughput(w),
   };
 }
 
