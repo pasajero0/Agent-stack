@@ -36,11 +36,16 @@ if [ -n "$ref" ] && ! git merge-base HEAD "$ref" >/dev/null 2>&1; then
 fi
 
 # Changed on this branch: committed since the base, staged / unstaged, and new untracked files.
+mb=""
+[ -n "$ref" ] && mb=$(git merge-base HEAD "$ref" 2>/dev/null)
+# One diff of the work tree against the merge-base: committed, staged and unstaged, renames (-M) included.
+# With no base_ref the diff is against HEAD. renames = "<path>TAB<old path or empty>" per changed file.
+renames=$(git -c core.quotepath=false diff -M --name-status --diff-filter=ACMR "${mb:-HEAD}" 2>/dev/null |
+  awk -F'\t' 'NF >= 2 { if ($1 ~ /^R/) print $3 "\t" $2; else print $2 "\t" }')
 changed=$({
-  [ -n "$ref" ] && git -c core.quotepath=false diff --name-only --diff-filter=ACMR "$ref"...HEAD 2>/dev/null
-  git -c core.quotepath=false diff --name-only --diff-filter=ACMR HEAD 2>/dev/null
+  printf '%s\n' "$renames" | cut -f1
   git -c core.quotepath=false ls-files -o --exclude-standard
-} | sort -u)
+} | sed '/^$/d' | sort -u)
 
 # Code = changed files that are not docs/open paths, generated files or tests.
 open_globs=$(gate_list '.openPaths')
@@ -58,9 +63,45 @@ code_count=$(printf '%s\n' "$code" | sed '/^$/d' | wc -l | tr -d ' ')
 # --- built-in: longest changed file ---
 max_lines=0
 max_file=""
+old_debt_count=0
+old_debt_files=""
+over_text=""
+over_json='[]'
+size_limit=$(gate_get '.slo.maxFileLines')
+case "$size_limit" in "" | null | *[!0-9]*) size_limit="" ;; esac
 while IFS= read -r f; do
   [ -z "$f" ] && continue
   n=$(wc -l <"$f" | tr -d ' ')
+  if [ -n "$size_limit" ] && [ "$n" -gt "$size_limit" ]; then
+    # Over the limit: read the base on the merge-base (one git show), at the old path for a rename.
+    old=$(F="$f" awk -F'\t' '$1 == ENVIRON["F"] { print $2; exit }' <<<"$renames")
+    old=${old:-$f}
+    base_n=""
+    if [ -n "$mb" ]; then
+      base_n=$(git show "$mb:$old" 2>/dev/null | wc -l | tr -d ' ') || base_n=""
+    fi
+    base_txt="new"
+    base_js="null"
+    if [ -n "$base_n" ]; then
+      base_txt=$base_n
+      base_js=$base_n
+    fi
+    [ "$old" != "$f" ] && base_txt="$base_txt ($old)"
+    if [ -n "$base_n" ] && [ "$base_n" -gt "$size_limit" ] && [ "$n" -le "$base_n" ]; then
+      st_txt="old debt"
+      st_js="oldDebt"
+      old_debt_count=$((old_debt_count + 1))
+      old_debt_files="$old_debt_files$f "
+    else
+      st_txt="broken"
+      st_js="broken"
+    fi
+    over_text="$over_text  over limit: $f base $base_txt now $n limit $size_limit $st_txt
+"
+    over_json=$(printf '%s' "$over_json" | jq -c --arg f "$f" --argjson b "$base_js" --argjson n "$n" --arg s "$st_js" \
+      '. + [{file: $f, base: $b, now: $n, status: $s}]')
+    [ "$st_js" = "oldDebt" ] && continue
+  fi
   if [ "$n" -gt "$max_lines" ]; then
     max_lines=$n
     max_file=$f
@@ -133,6 +174,7 @@ record() { # name value limit detail
 
 limit_max_lines=$(gate_get '.slo.maxFileLines')
 record maxFileLines "$max_lines" "$limit_max_lines" "${max_file}"
+record oldDebt "$old_debt_count" "" "${old_debt_files% }"
 record newDependencies "$new_dep_count" "$(gate_get '.slo.newDependencies')" "$new_deps"
 if [ -n "$docs_layout" ]; then
   # Never a limit: the layout is a convention, so a misplaced doc is a hint, not a broken SLO.
@@ -178,12 +220,17 @@ fi
 
 echo "health vs ${ref:-(no base branch)} — $code_count changed code file(s)"
 printf '%s' "$rows"
+printf '%s' "$over_text"
 
 mkdir -p "$PROJECT_DIR/.claude/tmp"
+head_sha=$(git rev-parse --verify -q HEAD 2>/dev/null || true)
 jq -nc --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   --arg branch "$(git symbolic-ref --quiet --short HEAD 2>/dev/null || echo detached)" \
   --arg stage "$(active_stage)" --argjson metrics "$json" --arg broken "${broken# }" \
-  '{at: $at, branch: $branch, stage: $stage, metrics: $metrics, broken: ($broken | split(" ") | map(select(. != "")))}' \
+  --arg sha "$head_sha" --arg run "${AGENT_STACK_RUN:-}" --argjson over "$over_json" \
+  '{at: $at, branch: $branch, stage: $stage, sha: (if $sha == "" then null else $sha end),
+    run: (if $run == "" then null else $run end), metrics: $metrics,
+    broken: ($broken | split(" ") | map(select(. != ""))), overLimit: $over}' \
   >>"$PROJECT_DIR/.claude/tmp/health.jsonl"
 
 if [ -n "$broken" ]; then

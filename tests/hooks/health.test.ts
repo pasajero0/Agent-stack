@@ -43,7 +43,142 @@ describe("health", () => {
     const r = health(dir);
     expect(r.code).toBe(1);
     expect(r.out).toMatch(/maxFileLines\s+450\s+limit 400\s+BROKEN/);
+    expect(r.out).toContain("over limit: src/big.ts base new now 450 limit 400 broken");
     expect(r.out).toContain("ADR");
+  });
+
+  const series = (dir: string) =>
+    readFileSync(join(dir, ".claude/tmp/health.jsonl"), "utf-8").trim().split("\n").map((l) => JSON.parse(l));
+
+  it("measure2 AC-11 (new): a new file over the limit is broken, exit 1", () => {
+    const dir = repo();
+    write(dir, "src/big.ts", lines(450));
+    const r = health(dir);
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/maxFileLines\s+450\s+limit 400\s+BROKEN/);
+    expect(r.out).toContain("over limit: src/big.ts base new now 450 limit 400 broken");
+  });
+
+  it("measure2 AC-11 (old debt): a legacy file edited without growth is old debt, exit 0", () => {
+    const dir = repo();
+    write(dir, "src/legacy.ts", lines(900).replace("v0 = 0", "v0 = 100"));
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "edit");
+    const r = health(dir);
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/maxFileLines\s+0\s+limit 400\s+ok/);
+    expect(r.out).toMatch(/oldDebt\s+1\s+limit —\s+report\s+src\/legacy\.ts/);
+    expect(r.out).toContain("over limit: src/legacy.ts base 900 now 900 limit 400 old debt");
+  });
+
+  it("measure2 AC-11 (grown): a legacy file that grew is broken, exit 1", () => {
+    const dir = repo();
+    write(dir, "src/legacy.ts", lines(910));
+    const r = health(dir);
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/maxFileLines\s+910\s+limit 400\s+BROKEN/);
+    expect(r.out).toContain("over limit: src/legacy.ts base 900 now 910 limit 400 broken");
+    expect(r.out).toMatch(/oldDebt\s+0\s/);
+  });
+
+  it("measure2 AC-11 (D1): a file under the limit on the merge-base and over it now is broken", () => {
+    const dir = deployHarness();
+    git(dir, "init", "-q", "-b", "main");
+    write(dir, "src/mid.ts", lines(300));
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "base");
+    git(dir, "checkout", "-q", "-b", "A0-work");
+    write(dir, "src/mid.ts", lines(450));
+    const r = health(dir);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("over limit: src/mid.ts base 300 now 450 limit 400 broken");
+  });
+
+  it("measure2 AC-11 (unchanged): a file the branch did not change is not measured", () => {
+    const dir = repo();
+    write(dir, "src/a.ts", lines(5));
+    const r = health(dir);
+    expect(r.code).toBe(0);
+    expect(r.out).not.toContain("over limit:");
+    expect(r.out).not.toContain("legacy.ts");
+  });
+
+  it("measure2 AC-11 (null limit): no over limit lines and oldDebt 0", () => {
+    const dir = repo();
+    patchGates(dir, { slo: { maxFileLines: null, newDependencies: null } });
+    write(dir, "src/big.ts", lines(450));
+    const r = health(dir);
+    expect(r.code).toBe(0);
+    expect(r.out).not.toContain("over limit:");
+    expect(r.out).toMatch(/oldDebt\s+0\s/);
+    const last = series(dir).pop();
+    expect(last.overLimit).toEqual([]);
+    expect(last.metrics.oldDebt).toBe(0);
+  });
+
+  it("measure2 AC-12 (committed rename): base is read at the old path", () => {
+    const dir = deployHarness();
+    git(dir, "init", "-q", "-b", "main");
+    write(dir, "src/a.ts", lines(300));
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "base");
+    git(dir, "checkout", "-q", "-b", "A0-work");
+    git(dir, "mv", "src/a.ts", "src/b.ts");
+    write(dir, "src/b.ts", lines(420));
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "rename");
+    const r = health(dir);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("over limit: src/b.ts base 300 (src/a.ts) now 420 limit 400 broken");
+  });
+
+  it("measure2 AC-12 (staged rename): a renamed legacy file without growth is old debt", () => {
+    const dir = repo();
+    git(dir, "mv", "src/legacy.ts", "src/moved.ts");
+    const r = health(dir);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("over limit: src/moved.ts base 900 (src/legacy.ts) now 900 limit 400 old debt");
+  });
+
+  it("measure2 AC-12 (untracked copy): a copy of a long file counts as new", () => {
+    const dir = repo();
+    write(dir, "src/copy.ts", lines(900));
+    const r = health(dir);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("over limit: src/copy.ts base new now 900 limit 400 broken");
+  });
+
+  it("measure2 AC-13: each health.jsonl line adds sha, run, overLimit and metrics.oldDebt", () => {
+    const dir = repo();
+    write(dir, "src/big.ts", lines(450));
+    write(dir, "src/legacy.ts", lines(900).replace("v0 = 0", "v0 = 100"));
+    const r = spawnSync(join(dir, ".claude/bin/health"), [], {
+      cwd: dir,
+      encoding: "utf-8",
+      env: { ...process.env, AGENT_STACK_RUN: "r-test" },
+    });
+    expect(r.status).toBe(1);
+    const sha = git(dir, "rev-parse", "HEAD").trim();
+    const last = series(dir).pop();
+    expect(last.sha).toBe(sha);
+    expect(last.run).toBe("r-test");
+    expect(last.metrics.oldDebt).toBe(1);
+    expect(last.overLimit).toEqual([
+      { file: "src/big.ts", base: null, now: 450, status: "broken" },
+      { file: "src/legacy.ts", base: 900, now: 900, status: "oldDebt" },
+    ]);
+  });
+
+  it("measure2 AC-13 (no commit, no run): sha and run are null", () => {
+    const dir = deployHarness();
+    git(dir, "init", "-q", "-b", "main");
+    write(dir, "src/a.ts", lines(5));
+    const env = { ...process.env };
+    delete env.AGENT_STACK_RUN;
+    spawnSync(join(dir, ".claude/bin/health"), [], { cwd: dir, encoding: "utf-8", env });
+    const last = series(dir).pop();
+    expect(last.sha).toBeNull();
+    expect(last.run).toBeNull();
   });
 
   it("reports new dependencies, and blocks them once the human sets a limit", () => {
@@ -117,7 +252,9 @@ describe("health", () => {
     health(dir);
     const series = readFileSync(join(dir, ".claude/tmp/health.jsonl"), "utf-8").trim().split("\n").map((l) => JSON.parse(l));
     expect(series).toHaveLength(2);
-    expect(series[0]).toMatchObject({ branch: "A0-work", stage: "A0", metrics: { maxFileLines: 10 }, broken: [] });
+    expect(series[0]).toMatchObject({ branch: "A0-work", stage: "A0", metrics: { maxFileLines: 10, oldDebt: 0 }, broken: [], overLimit: [] });
+    expect(series[0]).toHaveProperty("sha");
+    expect(series[0]).toHaveProperty("run");
   });
 
   it("has no misplacedDocs row with the default gates", () => {
