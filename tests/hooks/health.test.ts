@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { cleanupProjects, deployHarness, git, patchGates, runHook, write } from "./fixture.js";
@@ -58,19 +58,47 @@ describe("health", () => {
     expect(r.out).toContain("SLO broken: newDependencies");
   });
 
-  it("runs project metric commands on the changed files; --quick skips them", () => {
+  it("measure2 AC-14 (argument): health with an argument, --quick too, exits 2 with one stderr line and no health.jsonl line", () => {
+    const dir = repo();
+    write(dir, "src/a.ts", lines(5));
+    for (const arg of ["--quick", "foo"]) {
+      const r = spawnSync(join(dir, ".claude/bin/health"), [arg], { cwd: dir, encoding: "utf-8" });
+      expect(r.status).toBe(2);
+      expect(r.stderr.trim().split("\n")).toHaveLength(1);
+      expect(existsSync(join(dir, ".claude/tmp/health.jsonl"))).toBe(false);
+    }
+  });
+
+  it("measure2 AC-14 (no git): outside a git repository exits 2 and appends no line", () => {
+    const dir = deployHarness();
+    const r = spawnSync(join(dir, ".claude/bin/health"), [], { cwd: dir, encoding: "utf-8" });
+    expect(r.status).toBe(2);
+    expect(r.stderr.trim().split("\n")).toHaveLength(1);
+    expect(existsSync(join(dir, ".claude/tmp/health.jsonl"))).toBe(false);
+  });
+
+  it("measure2 AC-14 (merge-base): base_ref without a merge-base with HEAD exits 2 and appends no line", () => {
+    const dir = repo();
+    git(dir, "checkout", "-q", "--orphan", "unrelated");
+    write(dir, "other.txt", "x\n");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "unrelated");
+    const r = spawnSync(join(dir, ".claude/bin/health"), [], { cwd: dir, encoding: "utf-8" });
+    expect(r.status).toBe(2);
+    expect(r.stderr.trim().split("\n")).toHaveLength(1);
+    expect(existsSync(join(dir, ".claude/tmp/health.jsonl"))).toBe(false);
+  });
+
+  it("runs project metric commands on the changed files", () => {
     const dir = repo();
     patchGates(dir, {
       health: [{ name: "todos", command: "cat {files} | grep -c TODO || true", max: 0 }],
     });
     write(dir, "src/a.ts", "// TODO one\n// TODO two\n");
     write(dir, "src/a.test.ts", "// TODO in a test file is not measured\n");
-    let r = health(dir);
+    const r = health(dir);
     expect(r.code).toBe(1);
     expect(r.out).toMatch(/todos\s+2\s+limit 0\s+BROKEN/);
-    r = health(dir, "--quick");
-    expect(r.code).toBe(0);
-    expect(r.out).not.toContain("todos");
   });
 
   it("says n/a instead of failing when a metric command breaks", () => {

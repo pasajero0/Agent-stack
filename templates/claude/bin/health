@@ -13,10 +13,14 @@
 #                        "max" }] — the command prints one number, e.g. functions over complexity 10.
 # null limit = report only. Each run appends a line to .claude/tmp/health.jsonl (the time series).
 #
-# Usage: .claude/bin/health [--quick]     (--quick: built-in metrics only — fast)
+# Usage: .claude/bin/health               (no argument; any argument exits 2)
 # Exit:  0 within SLOs · 1 an SLO is broken · 2 cannot run
 set -uo pipefail
 
+if [ "$#" -gt 0 ]; then
+  echo "usage: .claude/bin/health (takes no argument)" >&2
+  exit 2
+fi
 PROJECT_DIR=$(cd "$(dirname "$0")/../.." && pwd)
 export CLAUDE_PROJECT_DIR="$PROJECT_DIR"
 . "$PROJECT_DIR/.claude/hooks/gates-lib.sh"
@@ -25,9 +29,11 @@ if ! git rev-parse --git-dir >/dev/null 2>&1; then
   echo "health: not a git repository." >&2
   exit 2
 fi
-quick=no
-[ "${1:-}" = "--quick" ] && quick=yes
 ref=$(base_ref)
+if [ -n "$ref" ] && ! git merge-base HEAD "$ref" >/dev/null 2>&1; then
+  echo "health: $ref has no merge-base with HEAD." >&2
+  exit 2
+fi
 
 # Changed on this branch: committed since the base, staged / unstaged, and new untracked files.
 changed=$({
@@ -135,7 +141,7 @@ if [ -n "$docs_layout" ]; then
   record misplacedDocs "$misplaced_count" "" "$hint"
 fi
 
-if [ "$quick" = no ]; then
+{
   # Project commands get the changed code files (narrowed to lintMatch when set), shell-quoted.
   lint_globs=$(gate_list '.lintMatch')
   files=""
@@ -168,7 +174,7 @@ if [ "$quick" = no ]; then
       *) record "$name" "$out" "$limit" "" ;;
     esac
   done
-fi
+}
 
 echo "health vs ${ref:-(no base branch)} — $code_count changed code file(s)"
 printf '%s' "$rows"
