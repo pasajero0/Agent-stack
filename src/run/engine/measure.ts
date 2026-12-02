@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { RunError } from "../errors.js";
 import type { MeasureName, MeasureResult, Measures } from "../types.js";
-import { A, Facts, invalid, showCard, type CardInput } from "./card.js";
+import { A, Facts, GateChanged, invalid, showCard, type CardInput } from "./card.js";
 import { driverCheck, Interrupted, resumeHint, type Ctx, type StepHandler } from "./context.js";
 import { acceptSource, ask, comment, finalCheck, newFixTask, NO_INPUT, recordGate } from "./gates.js";
 import { timedOutError } from "./task-core.js";
@@ -92,11 +92,16 @@ export const measureGate: StepHandler = async (ctx) => {
   const source = acceptSource(ctx.projectDir);
   // The kept measurements of this source are not run again.
   const kept = ctx.run.measures;
-  const m = kept !== undefined && kept.source === source ? kept : await measure(ctx, source);
+  // measure2 AC-9: a source other than the kept one measures again before any answer.
+  const changed = kept !== undefined && kept.source !== source;
+  const m = kept !== undefined && !changed ? kept : await measure(ctx, source);
   ctx.run.measures = m;
   // AC-2: every measurement green or skipped; a red final check keeps its answers on gate:accept (A6).
-  if (!m.results.some(isRed)) return { type: "measured" };
+  // A changed source: the answers were meant for another card; gate:accept refuses them as v04 AC-68 does.
+  if (!m.results.some(isRed)) return { type: "measured", unseen: changed };
   showCard(ctx, measureCard(ctx, m));
+  // v04 AC-68: the card of the new source was not seen yet, so an --answer is refused.
+  if (changed && ctx.answering) throw new GateChanged(resumeHint(ctx.run.id));
   for (;;) {
     const a = await ask(ctx, "measure> ");
     if (a === null) return NO_INPUT;

@@ -197,11 +197,16 @@ async function acceptShown(ctx: Ctx): Promise<void> {
     return;
   }
   const changed = kept !== null && kept.gate === "accept";
-  // measure2 AC-2: what gate:measure ran on this source is shown, not run again.
+  // measure2 AC-2: what gate:measure ran on this source is shown, not run again (acceptGate checked the source).
   const m = ctx.run.measures;
-  if (m !== undefined && m.source === source) showCard(ctx, acceptCard(ctx, m.final, m.results));
-  else showCard(ctx, acceptCard(ctx, await finalCheck(ctx), []));
+  showCard(ctx, acceptCard(ctx, m?.final ?? null, m?.results ?? []));
   if (changed && ctx.answering) throw new GateChanged(resumeHint(ctx.run.id));
+}
+
+/** measure2 AC-9: the measurements are missing (an old run file) or were taken on another source. */
+function needsMeasure(ctx: Ctx): boolean {
+  const m = ctx.run.measures;
+  return m === undefined || m.source !== acceptSource(ctx.projectDir);
 }
 
 /** The fix task F<k> for a gate:accept reject (AC-22, AC-25). */
@@ -226,6 +231,8 @@ export function fixComment(run: RunFile, id: string): string {
 export const acceptGate: StepHandler = async (ctx) => {
   // AC-88: the result is accepted only on the approved spec.
   if (specChanged(ctx)) return toSpecApprove(ctx);
+  // measure2 AC-9: gate:measure runs the final check and the measurements again before any answer.
+  if (needsMeasure(ctx)) return { type: "remeasure", unseen: true };
   await acceptShown(ctx);
   for (;;) {
     const a = await ask(ctx, "accept> ");
@@ -233,7 +240,8 @@ export const acceptGate: StepHandler = async (ctx) => {
     const s = a.trim();
     if (s === "a" || s === "r" || s.startsWith("r ")) {
       if (specChanged(ctx)) return toSpecApprove(ctx);
-      // AC-68: the human decides on what the card showed; a moved HEAD rebuilds it first.
+      // AC-68: the human decides on what the card showed; a moved source measures again, then rebuilds the card.
+      if (needsMeasure(ctx)) return { type: "remeasure", unseen: true };
       if (ctx.run.card?.source !== acceptSource(ctx.projectDir)) {
         await acceptShown(ctx);
         continue;

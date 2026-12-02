@@ -39,6 +39,7 @@ export type EventType =
   | "committed" // commit made (or empty diff); `task` is the next task
   | "committed-last" // commit made (or empty diff) and no task follows
   | "measured" // gate:measure: every measurement green or skipped (measure2 AC-2)
+  | "remeasure" // gate:accept: the measure source changed or measures are missing (measure2 AC-9)
   | "accept"
   | "reject" // gate:accept reject; `task` is the new fix task
   | "cancel"
@@ -63,6 +64,8 @@ export interface StepEvent {
   type: EventType;
   /** The task an event moves to, where the target needs one. */
   task?: string;
+  /** The gate decided nothing on a changed source: the answers stay for the next gate, which refuses them (measure2 AC-9). */
+  unseen?: boolean;
 }
 
 type Target =
@@ -99,6 +102,7 @@ export const TABLE: readonly Row[] = [
   // measure2 AC-1 (A7): the last commit goes through gate:measure, which runs the final check and the measurements.
   { from: ["commit"], event: "committed-last", to: "gate:measure", ac: "AC-21, AC-25, measure2 AC-1" },
   { from: ["gate:measure"], event: "measured", to: "gate:accept", ac: "measure2 AC-2" },
+  { from: ["gate:accept"], event: "remeasure", to: "gate:measure", ac: "measure2 AC-9" },
   { from: ["gate:accept"], event: "accept", to: "finished", ac: "AC-22" },
   { from: ["gate:accept", "gate:measure"], event: "reject", to: "implement:<event>", ac: "AC-22, measure2 AC-4" },
   // ---- task mode only: scout, clarify, gate:answers, spec, gate:spec-merge, plan, gate:plan-approve ----

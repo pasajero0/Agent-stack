@@ -73,8 +73,11 @@ export async function runLoop(ctx: Ctx): Promise<ExitCode> {
           if (snap !== null && e instanceof RunError && !(e instanceof DeferFailed)) {
             // A changed gate keeps its new card, so --status shows what to read again (AC-68).
             const card = e instanceof GateChanged ? run.card : snap.card;
+            // measure2 AC-9: the measurements of the new source stay with the new card, so a resume runs nothing again.
+            const measures = e instanceof GateChanged ? run.measures : snap.measures;
             restore(run, snap);
             run.card = card;
+            if (measures !== undefined) run.measures = measures;
             run.status = "waiting";
           }
           throw e;
@@ -96,7 +99,8 @@ export async function runLoop(ctx: Ctx): Promise<ExitCode> {
         ctx.out(waitingLine(run));
         return 3;
       }
-      if (snap !== null) {
+      // measure2 AC-9: the answers stay for the next gate, which shows its new card and refuses them (v04 AC-68).
+      if (snap !== null && event.unseen !== true) {
         // AC-88: a gate that found a changed spec read none of its answers; say so, they are not applied.
         const unused = event.type === "spec-changed" ? (ctx.prompter.left?.() ?? []) : [];
         if (unused.length > 0) ctx.out(`Not used: ${unused.map((a) => JSON.stringify(a)).join(", ")} — the spec changed, so ${run.next} decided nothing. Read the new card.`);
