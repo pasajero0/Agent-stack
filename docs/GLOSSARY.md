@@ -229,9 +229,14 @@ it here first.
 - **Iterations per task** — the mean `attempts` of the started tasks. 1.0 means every task passed the first time.
 - **Quiet stop** — the driver stopped a call because it printed nothing for `run.quietTimeoutMin`, with no Bash tool
   open, and started it again. The run file keeps each one in `quietStops`.
-- **Metrics tables** — `runs.csv`, `steps.csv` and `stops.csv` under `docs/metrics/`, written by `agent-stack
-  metrics` from the run records: one row per run, per step and per limit stop. The first column `format` is the
-  format version; new columns are only added at the end.
+- **Metrics tables** — the CSV files under `docs/metrics/` that `agent-stack metrics` writes: from the run records
+  `runs.csv`, `steps.csv`, `stops.csv`, `gates.csv` and `calls.csv` (one row per run, step, limit stop, gate answer
+  and call); from the repo `evals.csv` (eval results files), `defects.csv` (`docs/defects.md`) and `health.csv`
+  (`.claude/tmp/health.jsonl`). The first column `format` is the format version; new columns are only added at the
+  end.
+- **Answer source** — who answered a gate and on what ground, kept in the gate record as `by` (`chat`: the operator
+  chat; `human`) and `ground` (`policy`: the Owner's policy; `human`: the human's word). The operator chat passes
+  them with `run --resume --by … --ground …`; a terminal answer is `human`/`human`. An unknown source stays absent.
 - **Driver SLO** — a target for a share of good runs or tasks over a window, the last 20 runs of a mode — for
   example "75 % of tasks pass on the first attempt". The gap between the target and 100 % is the error budget;
   when it is spent, new features wait and the driver's reliability is fixed first.
