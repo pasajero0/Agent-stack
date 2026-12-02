@@ -242,6 +242,8 @@ it here first.
   when it is spent, new features wait and the driver's reliability is fixed first.
 - **Throughput** — how much work the driver does for its time and money: tasks per hour of work, cost per task,
   minutes a run waited for a human, plan estimate against actual time. Release sizes come from it.
+- **Rework** — work the driver does again on a task: every step entry of a task from its second `implement` entry
+  on, and every step entry of a fix task F*k*. `run --stats` shows its share of work time and of cost.
 - **Run archive** — `docs/metrics/runs/runs-<version>.tgz`, written by `agent-stack metrics archive`: the run
   folders under `.claude/tmp/runs/` whose id no earlier archive in `docs/metrics/runs/` holds (it reads their file
   lists), with the machine paths replaced (`<repo>`, `<tmp>`, `~`). Entries that are not run ids are skipped. It is
