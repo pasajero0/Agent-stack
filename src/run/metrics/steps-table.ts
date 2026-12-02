@@ -76,7 +76,7 @@ export interface CallValues {
 const UNKNOWN: CallValues = { cost: null, tokens: USAGE_FIELDS.map(() => null) };
 
 /** The call files of a run by number; a number with more than one file is unknown. */
-function listCalls(dir: string): Map<number, string[]> {
+export function listCalls(dir: string): Map<number, string[]> {
   const byNo = new Map<number, string[]>();
   let names: string[];
   try {
