@@ -122,24 +122,27 @@ function entrySeconds(run: RunFile, entry: RunFile["steps"][number]): number | n
 }
 
 /**
- * The index of the step entry whose window holds `at`, or -1. A window is start..end, both included; an open
- * entry ends just before the next entry's start; only the last open entry has no end. The earlier entry wins.
+ * True when the window of step entry `i` holds `at`. A window is start..end, both included; an open entry ends
+ * just before the next entry's start; only the last open entry has no end.
  */
-function windowOf(steps: RunFile["steps"], at: number): number {
-  for (let i = 0; i < steps.length; i++) {
-    const s = steps[i] as RunFile["steps"][number];
-    const start = Date.parse(s.start);
-    if (Number.isNaN(start) || at < start) continue;
-    if (s.end !== null) {
-      const end = Date.parse(s.end);
-      if (!Number.isNaN(end) && at <= end) return i;
-      continue;
-    }
-    const next = steps[i + 1];
-    if (next === undefined) return i;
-    const nextStart = Date.parse(next.start);
-    if (Number.isNaN(nextStart) || at < nextStart) return i;
+export function windowHolds(steps: RunFile["steps"], i: number, at: number): boolean {
+  const s = steps[i];
+  if (s === undefined || Number.isNaN(at)) return false;
+  const start = Date.parse(s.start);
+  if (Number.isNaN(start) || at < start) return false;
+  if (s.end !== null) {
+    const end = Date.parse(s.end);
+    return !Number.isNaN(end) && at <= end;
   }
+  const next = steps[i + 1];
+  if (next === undefined) return true;
+  const nextStart = Date.parse(next.start);
+  return Number.isNaN(nextStart) || at < nextStart;
+}
+
+/** The index of the step entry whose window holds `at`, or -1. The earlier entry wins. */
+function windowOf(steps: RunFile["steps"], at: number): number {
+  for (let i = 0; i < steps.length; i++) if (windowHolds(steps, i, at)) return i;
   return -1;
 }
 
