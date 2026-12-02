@@ -68,7 +68,7 @@ function readLog(dir: string): LogLine[] | null {
 }
 
 /** What one call file gives a step row: cost and the four token fields, each null when unknown (AC-7). */
-interface CallValues {
+export interface CallValues {
   cost: number | null;
   tokens: (number | null)[];
 }
@@ -93,7 +93,8 @@ function listCalls(dir: string): Map<number, string[]> {
   return byNo;
 }
 
-function readCallValues(path: string): CallValues {
+/** Cost and the four token fields of one call file (m1, AC-7); metrics2 calls.csv reuses it. */
+export function readCallValues(path: string): CallValues {
   let rec: unknown;
   try {
     rec = JSON.parse(readFileSync(path, "utf8"));
@@ -148,25 +149,37 @@ function windowOf(steps: RunFile["steps"], at: number): number {
 
 const add = (sum: number | null, v: number | null): number | null => (sum === null || v === null ? null : sum + v);
 
+/** Per step entry: its linked calls (by head line) and its reads. */
+export interface StepLinks {
+  linked: Set<number>[];
+  reads: number[];
+}
+
+/** The head-line link of a run folder's `progress.log` (D2); null when it cannot be read. */
+export function stepLinks(dir: string, steps: RunFile["steps"]): StepLinks | null {
+  const log = readLog(dir);
+  if (log === null) return null;
+  const linked: Set<number>[] = steps.map(() => new Set<number>());
+  const reads: number[] = steps.map(() => 0);
+  for (const line of log) {
+    const isRead = line.text.startsWith(READ);
+    const m = HEAD.exec(line.text);
+    if (!isRead && !m) continue;
+    const i = windowOf(steps, line.at);
+    if (i < 0) continue;
+    if (isRead) reads[i] = (reads[i] ?? 0) + 1;
+    if (m) linked[i]?.add(Number(m[1]));
+  }
+  return { linked, reads };
+}
+
 function runRows(projectDir: string, r: RunStats): Cell[][] {
   const run = r.run;
   const steps = run.steps ?? [];
   const dir = runDir(projectDir, run.id);
-  const log = readLog(dir);
-
-  const linked: Set<number>[] = steps.map(() => new Set<number>());
-  const reads: number[] = steps.map(() => 0);
-  if (log !== null) {
-    for (const line of log) {
-      const isRead = line.text.startsWith(READ);
-      const m = HEAD.exec(line.text);
-      if (!isRead && !m) continue;
-      const i = windowOf(steps, line.at);
-      if (i < 0) continue;
-      if (isRead) reads[i] = (reads[i] ?? 0) + 1;
-      if (m) linked[i]?.add(Number(m[1]));
-    }
-  }
+  const log = stepLinks(dir, steps);
+  const linked = log?.linked ?? [];
+  const reads = log?.reads ?? [];
   const files = log !== null && linked.some((s) => s.size > 0) ? listCalls(dir) : new Map<number, string[]>();
   const values = (n: number): CallValues => {
     const names = files.get(n);
