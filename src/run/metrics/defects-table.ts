@@ -44,7 +44,7 @@ export function defectsTable(projectDir: string): DefectsTable {
     raw = readFileSync(join(projectDir, DEFECTS_REL), "utf8");
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
-    return { rows: [], skipped: code === "ENOENT" ? [] : [`skipped: ${DEFECTS_REL} — cannot read`] };
+    return { rows: [], skipped: code === "ENOENT" || code === "ENOTDIR" ? [] : [`skipped: ${DEFECTS_REL} — cannot read`] };
   }
   const found: { n: number; order: number; row: Cell[] }[] = [];
   const skipped: string[] = [];

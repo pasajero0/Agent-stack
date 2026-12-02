@@ -79,7 +79,7 @@ export function evalsTable(projectDir: string): EvalsTable {
     names = readdirSync(dir).filter((n) => n.endsWith(".json"));
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
-    return { rows: [], skipped: code === "ENOENT" ? [] : [`skipped: ${RESULTS_REL} — cannot read`] };
+    return { rows: [], skipped: code === "ENOENT" || code === "ENOTDIR" ? [] : [`skipped: ${RESULTS_REL} — cannot read`] };
   }
   const found: { file: string; time: number; row: Cell[] }[] = [];
   const skipped: string[] = [];

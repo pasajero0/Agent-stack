@@ -89,7 +89,7 @@ program
 const metrics = program
   .command("metrics")
   .description("Write runs.csv, steps.csv and stops.csv from the run records into docs/metrics/; change no run")
-  .option("--out <dir>", "write the three files into this folder instead of docs/metrics/")
+  .option("--out <dir>", "write the eight files into this folder instead of docs/metrics/")
   .action(metricsAction);
 
 metrics

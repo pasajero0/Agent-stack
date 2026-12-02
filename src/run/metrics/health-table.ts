@@ -27,7 +27,7 @@ export function healthTable(projectDir: string): HealthTable {
     raw = readFileSync(join(projectDir, HEALTH_REL), "utf8");
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
-    return { rows: [], skipped: code === "ENOENT" ? [] : [`skipped: ${HEALTH_REL} — cannot read`] };
+    return { rows: [], skipped: code === "ENOENT" || code === "ENOTDIR" ? [] : [`skipped: ${HEALTH_REL} — cannot read`] };
   }
   const rows: Cell[][] = [];
   const skipped: string[] = [];

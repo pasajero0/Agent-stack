@@ -24,7 +24,9 @@ afterEach(() => {
 
 const runs = (): string => join(dir, ".claude", "tmp", "runs");
 const metricsDir = (): string => join(dir, "docs", "metrics");
-const FILES = ["runs.csv", "steps.csv", "stops.csv"] as const;
+const FILES = ["runs.csv", "steps.csv", "stops.csv", "gates.csv", "calls.csv", "evals.csv", "defects.csv", "health.csv"] as const;
+/** The wrote lines of the five tables metrics2 added, each with no rows, under `base`. */
+const extraWrote = (base: string): string[] => FILES.slice(3).map((f) => `wrote ${join(base, f)} (0 rows)`);
 const header = (cols: readonly string[]): string => toCsv(cols, []);
 
 function runFile(id: string, over: Record<string, unknown> = {}): Record<string, unknown> {
@@ -107,13 +109,14 @@ describe("agent-stack metrics command", () => {
         `wrote ${join("docs", "metrics", "runs.csv")} (1 rows)`,
         `wrote ${join("docs", "metrics", "steps.csv")} (1 rows)`,
         `wrote ${join("docs", "metrics", "stops.csv")} (0 rows)`,
+        ...extraWrote(join("docs", "metrics")),
       ],
     });
     const stats = collectStats(dir, new Date());
     expect(read(metricsDir(), "runs.csv")).toBe(toCsv(RUNS_COLUMNS, runsRows(stats.runs)));
     expect(read(metricsDir(), "steps.csv")).toBe(toCsv(STEPS_COLUMNS, stepsRows(dir, stats.runs)));
     expect(read(metricsDir(), "stops.csv")).toBe(header(STOPS_COLUMNS));
-    expect(readdirSync(metricsDir()).sort()).toEqual([...FILES]);
+    expect(readdirSync(metricsDir()).sort()).toEqual([...FILES].sort());
   });
 
   it("metrics1 AC-1: --out creates a missing folder; a path outside the repo prints as given", async () => {
@@ -125,8 +128,9 @@ describe("agent-stack metrics command", () => {
       `wrote ${join(out, "runs.csv")} (1 rows)`,
       `wrote ${join(out, "steps.csv")} (1 rows)`,
       `wrote ${join(out, "stops.csv")} (0 rows)`,
+      ...extraWrote(out),
     ]);
-    expect(readdirSync(out).sort()).toEqual([...FILES]);
+    expect(readdirSync(out).sort()).toEqual([...FILES].sort());
     expect(existsSync(metricsDir())).toBe(false);
   });
 
@@ -143,8 +147,8 @@ describe("agent-stack metrics command", () => {
     expect((await call({}, { fs: recordingFs(log) })).code).toBe(0);
     const writes = log.filter((l) => l.startsWith("write "));
     const renames = log.filter((l) => l.startsWith("rename "));
-    expect(writes).toHaveLength(3);
-    expect(renames).toHaveLength(3);
+    expect(writes).toHaveLength(FILES.length);
+    expect(renames).toHaveLength(FILES.length);
     FILES.forEach((name, i) => {
       const target = join(metricsDir(), name);
       const tmp = (writes[i] as string).slice("write ".length);
@@ -169,6 +173,7 @@ describe("agent-stack metrics command", () => {
       `wrote ${join("docs", "metrics", "runs.csv")} (0 rows)`,
       `wrote ${join("docs", "metrics", "steps.csv")} (0 rows)`,
       `wrote ${join("docs", "metrics", "stops.csv")} (0 rows)`,
+      ...extraWrote(join("docs", "metrics")),
     ]);
     expect(read(metricsDir(), "runs.csv")).toBe(header(RUNS_COLUMNS));
     expect(read(metricsDir(), "steps.csv")).toBe(header(STEPS_COLUMNS));
@@ -184,7 +189,7 @@ describe("agent-stack metrics command", () => {
       "skipped: not-a-run — not a run id",
       "skipped: r-20261120-090000 — run.json is missing",
     ]);
-    expect(r.out.slice(2)).toHaveLength(3);
+    expect(r.out.slice(2)).toHaveLength(FILES.length);
     expect(read(metricsDir(), "runs.csv")).toBe(header(RUNS_COLUMNS));
     expect(read(metricsDir(), "steps.csv")).toBe(header(STEPS_COLUMNS));
     expect(read(metricsDir(), "stops.csv")).toBe(header(STOPS_COLUMNS));
@@ -203,6 +208,7 @@ describe("agent-stack metrics command", () => {
       `wrote ${join("docs", "metrics", "runs.csv")} (1 rows)`,
       `wrote ${join("docs", "metrics", "steps.csv")} (1 rows)`,
       `wrote ${join("docs", "metrics", "stops.csv")} (0 rows)`,
+      ...extraWrote(join("docs", "metrics")),
     ]);
     for (const name of FILES) {
       expect(read(metricsDir(), name)).not.toContain("r-20261121-083000");

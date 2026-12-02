@@ -1,6 +1,7 @@
 /**
- * `agent-stack metrics [--out <dir>]` (spec metrics1, AC-1, AC-8, AC-11, AC-12, AC-14): writes runs.csv, steps.csv
- * and stops.csv from the run records. Reads runs only through `collectStats`; writes nothing under the runs folder.
+ * `agent-stack metrics [--out <dir>]` (spec metrics1, AC-1, AC-8, AC-11, AC-12, AC-14; metrics2, AC-1, AC-13, AC-14):
+ * writes eight files: runs.csv, steps.csv, stops.csv, gates.csv, calls.csv, evals.csv, defects.csv and health.csv.
+ * Reads runs only through `collectStats`; writes nothing under the runs folder and changes no source file.
  * `agent-stack metrics archive <version>` lives in `run/metrics/archive.ts`; this file holds its commander action.
  */
 import * as nodeFs from "node:fs";
@@ -10,6 +11,11 @@ import { type Cell, toCsv } from "../run/metrics/csv.js";
 import { RUNS_COLUMNS, runsRows } from "../run/metrics/runs-table.js";
 import { STEPS_COLUMNS, stepsRows } from "../run/metrics/steps-table.js";
 import { STOPS_COLUMNS, stopsRows } from "../run/metrics/stops-table.js";
+import { GATES_COLUMNS, gatesRows } from "../run/metrics/gates-table.js";
+import { CALLS_COLUMNS, callsRows } from "../run/metrics/calls-table.js";
+import { EVALS_COLUMNS, evalsTable } from "../run/metrics/evals-table.js";
+import { DEFECTS_COLUMNS, defectsTable } from "../run/metrics/defects-table.js";
+import { HEALTH_COLUMNS, healthTable } from "../run/metrics/health-table.js";
 import { collectStats } from "../run/stats/collect.js";
 import { clean } from "../run/stats/format.js";
 
@@ -17,7 +23,7 @@ import { clean } from "../run/stats/format.js";
 export const METRICS_DIR = join("docs", "metrics");
 
 export interface MetricsOptions {
-  /** `--out <dir>`: the folder for the three files; relative to the repo. */
+  /** `--out <dir>`: the folder for the eight files; relative to the repo. */
   out?: string;
 }
 
@@ -76,15 +82,25 @@ export async function metricsCommand(options: MetricsOptions, io: MetricsIo = {}
   const folder = resolve(projectDir, options.out ?? METRICS_DIR);
 
   const stats = collectStats(projectDir, io.now ?? new Date());
-  // D4: a live run is left out of all three files.
+  // D4: a live run is left out of every run table.
   const counted = stats.runs.filter((r) => r.status !== "running");
   for (const r of stats.runs) if (r.status === "running") out(clean(`left out: ${r.run.id} is live`));
   for (const k of stats.skipped) out(clean(`skipped: ${k.id} — ${k.reason}`));
+
+  const evals = evalsTable(projectDir);
+  const defects = defectsTable(projectDir);
+  const health = healthTable(projectDir);
+  for (const line of [...evals.skipped, ...defects.skipped, ...health.skipped]) out(clean(line));
 
   const tables: [string, readonly string[], Cell[][]][] = [
     ["runs.csv", RUNS_COLUMNS, runsRows(counted)],
     ["steps.csv", STEPS_COLUMNS, stepsRows(projectDir, counted)],
     ["stops.csv", STOPS_COLUMNS, stopsRows(counted)],
+    ["gates.csv", GATES_COLUMNS, gatesRows(counted)],
+    ["calls.csv", CALLS_COLUMNS, callsRows(projectDir, counted)],
+    ["evals.csv", EVALS_COLUMNS, evals.rows],
+    ["defects.csv", DEFECTS_COLUMNS, defects.rows],
+    ["health.csv", HEALTH_COLUMNS, health.rows],
   ];
 
   try {
