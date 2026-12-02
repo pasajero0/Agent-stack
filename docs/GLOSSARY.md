@@ -86,7 +86,8 @@ it here first.
   did not grow. `.claude/bin/health` lists it in the `oldDebt` row and does not count it as broken.
 - **Measure gate** — `gate:measure`, before gate:accept in quick and task mode. The driver runs the full test
   command, `.claude/bin/health` and, in task mode, `.claude/bin/trace <stage>` on the final tree. All green: the
-  run goes on to gate:accept with no stop. Any red: the run waits for `f <text>` (a fix task), `a <reason>`
+  run goes on to gate:accept with no stop. Any red: the driver still runs the other measurements, then shows one
+  card that names every red measurement with its output tail. The run waits for `f <text>` (a fix task), `a <reason>`
   (accept; the run file keeps the reason) or `c` (cancel).
 
 ## Driver (ADR-0001)
