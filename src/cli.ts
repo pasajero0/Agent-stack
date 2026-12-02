@@ -82,7 +82,7 @@ program
   .option("--answer <text>", 'with --resume: one line of input for the gate the run waits at; repeat it; "" is Enter', (v: string, all: string[]) => [...all, v], [] as string[])
   .option("--by <who>", "with --resume and --answer: who gave the answers, chat or human")
   .option("--ground <why>", "with --resume and --answer: the ground of the answers, policy or human")
-  .option("--stats", "print counts over every run in this repo; change nothing")
+  .option("--stats", "print counts and the driver SLO over every run in this repo; change nothing")
   .option("--json", "with --status or --stats: print the run and its gate card, or the stats, as JSON")
   .action(runAction);
 

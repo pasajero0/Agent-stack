@@ -196,13 +196,14 @@ export interface SloReport {
   splits: Record<Mode, ReturnType<typeof buildSplit>>;
 }
 
-export function buildSloReport(projectDir: string, runs: RunStats[], targets: DriverTargets): SloReport {
+/** The split and rework per mode; reads the `progress.log` of each window run with `steps`. */
+export function buildSplits(projectDir: string, runs: RunStats[]): SloReport["splits"] {
   return {
-    targets,
-    slo: buildSlo(runs, targets),
-    splits: {
-      quick: buildSplit(projectDir, windowRuns(runs, "quick")),
-      task: buildSplit(projectDir, windowRuns(runs, "task")),
-    },
+    quick: buildSplit(projectDir, windowRuns(runs, "quick")),
+    task: buildSplit(projectDir, windowRuns(runs, "task")),
   };
+}
+
+export function buildSloReport(runs: RunStats[], targets: DriverTargets, splits: SloReport["splits"]): SloReport {
+  return { targets, slo: buildSlo(runs, targets), splits };
 }

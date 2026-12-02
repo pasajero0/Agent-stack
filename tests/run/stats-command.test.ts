@@ -46,6 +46,16 @@ function putRun(id: string, calls: number, pad = 0): void {
   for (let n = 1; n <= calls; n++) writeFileSync(join(d, "calls", `${n}-review.json`), body);
 }
 
+/** A progress.log of `lines` lines in the run's implement:T1 window, with one head line per call (slo1). */
+function putLog(id: string, calls: number, lines = calls + 1): void {
+  const out: string[] = [];
+  for (let i = 0; i < lines; i++) {
+    const at = new Date(Date.parse("2026-11-20T10:15:00.000Z") + Math.floor((i * 299_000) / lines)).toISOString();
+    out.push(i < calls ? `${at}\timplement:T1\t-> review · call ${i + 1}/${calls} ...` : `${at}\timplement:T1\t· Read src/file-${i}.ts`);
+  }
+  writeFileSync(join(runs(), id, "progress.log"), out.join("\n") + "\n");
+}
+
 function snapshot(root: string): string[] {
   const lines: string[] = [];
   const walk = (d: string): void => {
@@ -114,6 +124,9 @@ describe("run --stats command", () => {
     process.env["AGENT_STACK_CLAUDE"] = fake;
     putRun("r-20261120-101500", 3);
     putRun("r-20261121-083000", 2);
+    putLog("r-20261120-101500", 3);
+    putLog("r-20261121-083000", 2);
+    writeFileSync(join(dir, ".claude", "gates.json"), JSON.stringify({ driverTargets: { firstPass: 0.5, costPerTask: "x" } }));
     mkdirSync(join(runs(), "not-a-run"));
     writeFileSync(join(dir, "README.md"), "x");
     expect(existsSync(join(dir, ".claude", ".harness.json"))).toBe(false);
@@ -125,8 +138,12 @@ describe("run --stats command", () => {
     expect(existsSync(marker)).toBe(false);
   });
 
-  it("stats1 NFR: 100 runs with 40 call files of about 20 KB end in under 3 s", async () => {
-    for (let i = 0; i < 100; i++) putRun(`r-20261120-10${String(i).padStart(4, "0")}`, 40, 20_000);
+  it("stats1 NFR: 100 runs with 40 call files of about 20 KB and a 2,000-line progress.log end in under 3 s", async () => {
+    for (let i = 0; i < 100; i++) {
+      const id = `r-20261120-10${String(i).padStart(4, "0")}`;
+      putRun(id, 40, 20_000);
+      putLog(id, 40, 2000);
+    }
     const start = Date.now();
     const r = await call(undefined, { stats: true });
     expect(r.code).toBe(0);
