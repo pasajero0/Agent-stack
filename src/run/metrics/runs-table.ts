@@ -1,4 +1,5 @@
 /** The `runs.csv` table (spec metrics1, AC-2). Built only from `collectStats` output. */
+import { hasTaskCommit } from "../engine/gates.js";
 import { times } from "../engine/timing.js";
 import { callTotal } from "../stats/calls.js";
 import type { RunStats } from "../stats/collect.js";
@@ -24,6 +25,11 @@ export const RUNS_COLUMNS: readonly string[] = [
   "wait_sec",
   "cost_usd",
   "cost_unknown_calls",
+  // metrics2 AC-9: added last, so the metrics1 columns keep their places.
+  "cleanup_off",
+  "size",
+  "plan_estimate_sec",
+  "commits",
 ];
 
 function runRow(r: RunStats): Cell[] {
@@ -51,6 +57,10 @@ function runRow(r: RunStats): Cell[] {
     none ? null : ended.waitSec,
     costCell(run.costUsd),
     run.costUnknownCalls,
+    run.gates.filter((g) => g.gate === "gate:cleanup-off").length, // D4 counts every decision, 0 when none
+    run.size ?? null,
+    run.estimateSec ?? null, // an old run file may have no key
+    run.tasks.filter(hasTaskCommit).length, // D3
   ];
 }
 

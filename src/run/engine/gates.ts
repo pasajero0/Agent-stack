@@ -481,8 +481,13 @@ export function cancelledText(projectDir: string, run: RunFile): string {
   ].join("\n");
 }
 
+/** A task commit is a sha: not null, not "empty". The spec commit is not a task's, so it never counts (metrics2 D3). */
+export function hasTaskCommit(t: RunFile["tasks"][number]): boolean {
+  return t.commit !== null && t.commit !== "empty";
+}
+
 export function finishedText(run: RunFile): string {
-  const n = run.tasks.filter((t) => t.commit !== null && t.commit !== "empty").length;
+  const n = run.tasks.filter(hasTaskCommit).length;
   const d = deferredIds(run);
   const left = d.length > 0 ? `; deferred: ${d.join(", ")}` : "";
   return `Run ${run.id} finished on ${run.branch} with ${n} commit(s)${left}. Nothing was pushed: push and merge are yours.`;
