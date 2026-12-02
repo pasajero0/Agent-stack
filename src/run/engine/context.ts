@@ -206,9 +206,12 @@ export interface CheckNote {
   final?: boolean;
   /** A rerun of a red check. */
   rerun?: boolean;
+  /** A measurement of gate:measure (measure2): the full tests, health or trace. */
+  measure?: boolean;
 }
 
 export function checkName(n: CheckNote): string {
+  if (n.measure === true) return "measurement";
   const base = n.final === true ? "final check" : "check";
   const place = n.count !== undefined && n.count > 1 && n.number !== undefined ? ` ${n.number}/${n.count}` : "";
   return `${base}${place}${n.rerun === true ? " rerun" : ""}`;

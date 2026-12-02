@@ -13,6 +13,7 @@ import { closeStep, openStep } from "./timing.js";
 import { cancelHint, CommandRefused, Interrupted, resumeHint, type Ctx, type StepHandler } from "./context.js";
 import { acceptGate, cancelledText, finishedText, limitGate } from "./gates.js";
 import { DeferFailed } from "./defer.js";
+import { measureGate } from "./measure.js";
 import { commonHandlers } from "./steps-common.js";
 import { toLimit } from "./task-core.js";
 import { parseNext, transition, type StepEvent, type StepKind } from "./transitions.js";
@@ -42,6 +43,7 @@ function restore(run: RunFile, snap: RunFile): void {
 export async function runLoop(ctx: Ctx): Promise<ExitCode> {
   const handlers: Partial<Record<StepKind, StepHandler>> = {
     ...commonHandlers,
+    "gate:measure": measureGate,
     "gate:accept": acceptGate,
     "gate:limit": limitGate,
     ...ctx.mode.handlers,

@@ -351,7 +351,7 @@ describe("task mode: base-check, tasks and gate:accept", () => {
 
     it("v04 AC-63: only the first attempt is start-checked", async () => {
       // allow1: the redirect into .git/ lives in a script file the allow list names.
-      const r = repo({ run: { allowedCommands: ["true", "test", ".claude/bin/verify", ".claude/bin/trace", "bash .git/count-run.sh"] } });
+      const r = repo({ run: { allowedCommands: ["true", "test", ".claude/bin/verify", ".claude/bin/trace", ".claude/bin/health", "bash .git/count-run.sh"] } });
       write(r.dir, ".git/count-run.sh", "echo run >> .git/verify-runs && test -f hello.txt\n");
       const verify = "bash .git/count-run.sh";
       await toPlanApprove(r, [

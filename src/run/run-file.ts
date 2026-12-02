@@ -18,6 +18,9 @@ import type {
   GateCard,
   GateRecord,
   LimitReason,
+  MeasureName,
+  MeasureResult,
+  Measures,
   Mode,
   Next,
   QuietStop,
@@ -50,6 +53,7 @@ const FIXED_NEXT = [
   "plan",
   "gate:plan-approve",
   "base-check",
+  "gate:measure",
   "gate:accept",
   "gate:limit",
 ] as const;
@@ -180,7 +184,7 @@ function answer(v: unknown, f: string): AnswerRecord {
   return rec;
 }
 
-const CARD_GATES: readonly CardGate[] = ["answers", "spec-merge", "spec-approve", "plan-approve", "limit", "accept", "cleanup-off"];
+const CARD_GATES: readonly CardGate[] = ["answers", "spec-merge", "spec-approve", "plan-approve", "limit", "measure", "accept", "cleanup-off"];
 
 function cardAnswer(v: unknown, f: string): CardAnswer {
   const o = obj(v, f);
@@ -266,6 +270,30 @@ export function toRunFile(v: unknown, id: string): RunFile {
     ...(o.interruptedBy === undefined ? {} : { interruptedBy: o.interruptedBy === "stop" ? ("stop" as const) : bad("interruptedBy") }),
     // checks1 AC-4: a run file from before this stage has none.
     ...(o.env === undefined ? {} : { env: envOf(o.env) }),
+    // measure2: a run file from before this stage has none.
+    ...(o.measures === undefined ? {} : { measures: measuresOf(o.measures) }),
+  };
+}
+
+const MEASURE_NAMES: readonly MeasureName[] = ["tests", "health", "trace"];
+
+function measuresOf(v: unknown): Measures {
+  const f = "measures";
+  const o = obj(v, f);
+  const final = o.final === null ? null : obj(o.final, `${f}.final`);
+  return {
+    source: nonEmpty(o.source, `${f}.source`),
+    final: final === null ? null : { cmd: str(final.cmd, `${f}.final`), exit: int(final.exit, `${f}.final`), tail: str(final.tail, `${f}.final`) },
+    results: arr(o.results, `${f}.results`, (x, g): MeasureResult => {
+      const r = obj(x, g);
+      return {
+        name: oneOf(MEASURE_NAMES, r.name, g),
+        cmd: str(r.cmd, g),
+        exit: r.exit === null ? null : int(r.exit, g),
+        skipped: bool(r.skipped, g),
+        tail: str(r.tail, g),
+      };
+    }),
   };
 }
 

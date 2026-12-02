@@ -49,7 +49,7 @@ describe("defect 60: failing lines in the feedback of a red check", () => {
 
   it("Q1 failing: the verify check of a task takes the failing lines from the whole verify.log", async () => {
     // allow1: the braces live in a script file the allow list names.
-    const r = repo({ run: { allowedCommands: ["true", "test", ".claude/bin/verify", ".claude/bin/trace", "bash .git/check-bye.sh"] } });
+    const r = repo({ run: { allowedCommands: ["true", "test", ".claude/bin/verify", ".claude/bin/trace", ".claude/bin/health", "bash .git/check-bye.sh"] } });
     write(r.dir, ".git/check-bye.sh", "test -f bye.txt || { echo 'FAIL tests/v.test.ts > bye'; seq 1 60; exit 1; }\n");
     const verify = "bash .git/check-bye.sh";
     const tasks = [

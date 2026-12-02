@@ -7,7 +7,8 @@ import { type CheckRun } from "../checks.js";
 import { loadRunConfig } from "../config.js";
 import { RunError } from "../errors.js";
 import { diffStat, dirtyPaths, git, headSha } from "../git.js";
-import type { GateRecord, LimitReason, RunFile, RunTask } from "../types.js";
+import type { GateRecord, LimitReason, MeasureResult, Measures, RunFile, RunTask } from "../types.js";
+import { measureLine } from "./measure.js";
 import { defersOffered, invalidLimitText, limitAnswers, limitPrompt, refusedFacts } from "./limit-prompt.js";
 import { requirePlanOnResume } from "./plan-file.js";
 import { timeFacts } from "./timing.js";
@@ -106,7 +107,7 @@ function commitText(c: string | null): string {
 }
 
 /** The mode's final check, run once more before gate:accept (AC-21, AC-61); null when the mode has none. */
-async function finalCheck(ctx: Ctx): Promise<CheckRun | null> {
+export async function finalCheck(ctx: Ctx): Promise<CheckRun | null> {
   const item = ctx.mode.finalCheck?.(ctx) ?? null;
   if (item === null) return null;
   const r = await driverCheck(ctx, item.cmd, "final verify", { final: true });
@@ -117,9 +118,9 @@ async function finalCheck(ctx: Ctx): Promise<CheckRun | null> {
 
 /**
  * What gate:accept decides on: the HEAD commit, plus a hash of the uncommitted changes when there are any, so a
- * hand edit made while the gate waited rebuilds the card (AC-68).
+ * hand edit made while the gate waited rebuilds the card (AC-68). It is the measure source of gate:measure too.
  */
-function acceptSource(dir: string): string {
+export function acceptSource(dir: string): string {
   const head = headSha(dir);
   const dirty = dirtyPaths(dir);
   if (dirty.length === 0) return head;
@@ -130,8 +131,11 @@ function acceptSource(dir: string): string {
   return `${head}+${sha256(dirty.join("\n") + diff + untracked.join("\n") + blobs).slice(0, 12)}`;
 }
 
-/** The gate:accept card (AC-21, AC-46, AC-61, AC-68); `source` is what the final check ran on. */
-function acceptCard(ctx: Ctx, final: CheckRun | null): CardInput {
+/**
+ * The gate:accept card (AC-21, AC-46, AC-61, AC-68); `source` is what the final check ran on. `measured` are the
+ * measurements gate:measure ran on the same source, one line each (measure2 AC-2).
+ */
+function acceptCard(ctx: Ctx, final: Measures["final"], measured: readonly MeasureResult[]): CardInput {
   const { run } = ctx;
   const f = new Facts();
   // AC-68: the summary first, then the time and the cost, then the details.
@@ -166,6 +170,7 @@ function acceptCard(ctx: Ctx, final: CheckRun | null): CardInput {
     }
   }
   if (final === null && everyTaskDeferred(run)) f.add("Final check: none (every task is deferred)");
+  for (const m of measured) f.add(measureLine(m));
   const skips = skipped(ctx);
   if (skips.length > 0) f.add(`Skipped: ${skips.join("; ")}`);
   f.whole(...decisionFacts(ctx));
@@ -183,12 +188,16 @@ function acceptCard(ctx: Ctx, final: CheckRun | null): CardInput {
 /** The kept card when it still holds (same HEAD), so a resume does not run the final check again (AC-68). */
 async function acceptShown(ctx: Ctx): Promise<void> {
   const kept = ctx.run.card;
-  if (kept !== null && kept.gate === "accept" && kept.source === acceptSource(ctx.projectDir)) {
+  const source = acceptSource(ctx.projectDir);
+  if (kept !== null && kept.gate === "accept" && kept.source === source) {
     ctx.out(cardText(kept));
     return;
   }
   const changed = kept !== null && kept.gate === "accept";
-  showCard(ctx, acceptCard(ctx, await finalCheck(ctx)));
+  // measure2 AC-2: what gate:measure ran on this source is shown, not run again.
+  const m = ctx.run.measures;
+  if (m !== undefined && m.source === source) showCard(ctx, acceptCard(ctx, m.final, m.results));
+  else showCard(ctx, acceptCard(ctx, await finalCheck(ctx), []));
   if (changed && ctx.answering) throw new GateChanged(resumeHint(ctx.run.id));
 }
 

@@ -15,6 +15,7 @@ export type StepKind =
   | "plan"
   | "gate:plan-approve"
   | "base-check"
+  | "gate:measure"
   | "gate:accept"
   | "gate:limit"
   | "implement"
@@ -37,6 +38,7 @@ export type EventType =
   | "pass" // review does not block
   | "committed" // commit made (or empty diff); `task` is the next task
   | "committed-last" // commit made (or empty diff) and no task follows
+  | "measured" // gate:measure: every measurement green or skipped (measure2 AC-2)
   | "accept"
   | "reject" // gate:accept reject; `task` is the new fix task
   | "cancel"
@@ -82,7 +84,7 @@ interface Row {
 }
 
 const TASK_STEPS: readonly StepKind[] = ["implement", "checks", "review", "commit"];
-const GATES: readonly StepKind[] = ["gate:answers", "gate:spec-merge", "gate:spec-approve", "gate:plan-approve", "gate:accept", "gate:limit"];
+const GATES: readonly StepKind[] = ["gate:answers", "gate:spec-merge", "gate:spec-approve", "gate:plan-approve", "gate:measure", "gate:accept", "gate:limit"];
 /** Steps that make a Claude call, so the fuse can stop them. */
 const CALL_STEPS: readonly StepKind[] = ["scout", "clarify", "spec", "plan", "implement", "review"];
 
@@ -94,7 +96,9 @@ export const TABLE: readonly Row[] = [
   { from: ["checks"], event: "commit", to: "commit:<same>", ac: "AC-25" },
   { from: ["review"], event: "pass", to: "commit:<same>", ac: "AC-20" },
   { from: ["commit"], event: "committed", to: "implement:<event>", ac: "AC-20, AC-46" },
-  { from: ["commit"], event: "committed-last", to: "gate:accept", ac: "AC-21, AC-25" },
+  // measure2 AC-1 (A7): the last commit goes through gate:measure, which runs the final check and the measurements.
+  { from: ["commit"], event: "committed-last", to: "gate:measure", ac: "AC-21, AC-25, measure2 AC-1" },
+  { from: ["gate:measure"], event: "measured", to: "gate:accept", ac: "measure2 AC-2" },
   { from: ["gate:accept"], event: "accept", to: "finished", ac: "AC-22" },
   { from: ["gate:accept"], event: "reject", to: "implement:<event>", ac: "AC-22" },
   // ---- task mode only: scout, clarify, gate:answers, spec, gate:spec-merge, plan, gate:plan-approve ----
@@ -119,11 +123,12 @@ export const TABLE: readonly Row[] = [
   { from: TASK_STEPS, event: "limit", to: "gate:limit", ac: "AC-33, AC-34, AC-38, AC-39" },
   { from: CALL_STEPS, event: "fuse", to: "gate:limit", ac: "AC-35" },
   { from: ["spec", "plan"], event: "limit", to: "gate:limit", ac: "AC-57" },
-  // allow1 AC-10: a refused check command at base-check or at gate:accept's final check.
-  { from: ["base-check", "gate:accept"], event: "limit", to: "gate:limit", ac: "allow1 AC-10" },
+  // allow1 AC-10: a refused check command at base-check, at gate:measure's final check or measurement, or at
+  // gate:accept's final check (a run file without kept measurements).
+  { from: ["base-check", "gate:measure", "gate:accept"], event: "limit", to: "gate:limit", ac: "allow1 AC-10, measure2 AC-10" },
   { from: ["gate:limit"], event: "resume", to: "<returnTo>", ac: "AC-31" },
   { from: ["gate:limit"], event: "deferred", to: "implement:<event>", ac: "defer1 AC-1, AC-13" },
-  { from: ["gate:limit"], event: "deferred-last", to: "gate:accept", ac: "defer1 AC-1, AC-13" },
+  { from: ["gate:limit"], event: "deferred-last", to: "gate:measure", ac: "defer1 AC-1, AC-13, measure2 AC-1" },
 ];
 
 const FIXED: readonly FixedStep[] = [
@@ -136,6 +141,7 @@ const FIXED: readonly FixedStep[] = [
   "plan",
   "gate:plan-approve",
   "base-check",
+  "gate:measure",
   "gate:accept",
   "gate:limit",
 ];
