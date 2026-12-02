@@ -4,7 +4,8 @@
  */
 import { rmSync } from "node:fs";
 import { DEFAULT_STAGE_PATTERN } from "../../claude/gates.js";
-import { loadRunConfig, readLanguage } from "../config.js";
+import { loadRunConfig, readDriverTargets, readLanguage } from "../config.js";
+import { buildSloReport } from "../stats/slo.js";
 import { requireAllowedAtStart } from "../allow-list.js";
 import { requireSameFlow } from "../spec-flow.js";
 import { runEnv } from "../env.js";
@@ -428,9 +429,13 @@ export async function statusRun(o: EngineOptions & { id?: string; json?: boolean
 /** `run --stats [--json]` (stats1, AC-1, AC-7, AC-11): reads every run folder, changes nothing; always exit 0. */
 export async function statsRun(o: EngineOptions & { json?: boolean }): Promise<ExitCode> {
   const out = outOf(o);
-  const stats = collectStats(o.projectDir, o.now ?? new Date());
-  if (o.json) out(JSON.stringify(statsJson(stats)));
-  else for (const line of statsText(stats)) out(line);
+  const collected = collectStats(o.projectDir, o.now ?? new Date());
+  // slo1 AC-10: the target warnings come before the run warnings.
+  const { targets, warnings } = readDriverTargets(o.projectDir);
+  const stats = { ...collected, warnings: [...warnings, ...collected.warnings] };
+  const report = buildSloReport(o.projectDir, stats.runs, targets);
+  if (o.json) out(JSON.stringify(statsJson(stats, report)));
+  else for (const line of statsText(stats, report)) out(line);
   return 0;
 }
 

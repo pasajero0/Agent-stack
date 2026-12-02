@@ -1,9 +1,11 @@
 /** Text and JSON output for `run --stats` (spec stats1, AC-1, AC-7, AC-11, AC-21, AC-22). Pure. */
 import { clock } from "../engine/timing.js";
-import type { Role } from "../types.js";
+import type { Mode, Role } from "../types.js";
 import { CALL_KINDS, CALL_ROLES, callTotal, type RoleCalls } from "./calls.js";
 import { SHOWN_STATUSES, type RunStats, type Stats } from "./collect.js";
 import { DEFER_REASONS, STOP_REASONS } from "./count.js";
+import { MEASURES, WINDOW_SIZE, type MeasureName, type SloBlock, type SloMeasure, type SloReport } from "./slo.js";
+import { STEP_KINDS, type buildSplit } from "./split.js";
 
 const DASH = "—";
 
@@ -79,11 +81,140 @@ function totalsLines(s: Stats): string[] {
   ];
 }
 
-/** The text lines (AC-1, AC-11, AC-22). */
-export function statsText(s: Stats): string[] {
+const pct = (x: number): string => `${Math.round(x * 100)}%`;
+const usd = (x: number | null): string => (x === null ? DASH : `$${x.toFixed(2)}`);
+const round2 = (x: number | null): number | null => (x === null ? null : Math.round(x * 100) / 100);
+const whole = (x: number | null): number | null => (x === null ? null : Math.round(x));
+const callsNote = (k: number): string => (k > 0 ? ` · ${plural(k, "call", "calls")} with unknown cost` : "");
+
+const MEASURE_LABEL: Record<MeasureName, string> = {
+  firstPass: "first pass",
+  finished: "finished",
+  noStop: "without a stop",
+  attemptsPerTask: "attempts per task",
+  costPerTask: "cost per task",
+};
+
+const MODES = ["quick", "task"] as const;
+
+function measureLine(name: MeasureName, m: SloMeasure): string {
+  const dir = m.direction === ">=" ? "≥" : "≤";
+  const verdict = m.verdict === null ? "" : ` · ${m.verdict}`;
+  let shown: string;
+  let target: string;
+  if (name === "attemptsPerTask") {
+    shown = m.value === null ? DASH : `${m.value.toFixed(2)} (${m.num}/${m.of})`;
+    target = m.target.toFixed(2);
+  } else if (name === "costPerTask") {
+    shown = m.value === null ? DASH : `$${m.value.toFixed(2)} (${plural(m.of, "task", "tasks")})`;
+    shown += callsNote(m.costUnknownCalls ?? 0);
+    target = `$${m.target.toFixed(2)}`;
+  } else {
+    shown = m.value === null ? DASH : `${pct(m.value)} (${m.num}/${m.of})`;
+    target = pct(m.target);
+  }
+  return `${MEASURE_LABEL[name]} ${shown} · target ${dir} ${target}${verdict}`;
+}
+
+function roleLines(b: SloBlock): string[] {
+  const lines = CALL_ROLES.filter((r) => b.roles[r].calls > 0).map((r) => {
+    const x = b.roles[r];
+    return `role ${r}: ok ${pct(x.ok / x.calls)} (${x.ok}/${x.calls}) · schema ${x.schema} · max-turns ${x.maxTurns}`;
+  });
+  return lines.length > 0 ? lines : ["roles: no calls"];
+}
+
+function throughputLine(b: SloBlock): string {
+  const t = b.throughput;
+  const cost = b.measures.costPerTask.value;
+  const est = t.estimate === null ? "estimate —" : `estimate ${mss(t.estimate.estimateSec)} → actual ${mss(t.estimate.actualSec)} (${plural(t.estimate.runs, "run", "runs")})`;
+  const without = t.runsWithoutTimes > 0 ? ` · ${plural(t.runsWithoutTimes, "run", "runs")} without times` : "";
+  return `throughput: ${two(t.tasksPerHour)} tasks per hour · ${usd(cost)} per task · waited ${mss(t.waitSecPerRun)} per run · ${est}${without}`;
+}
+
+function splitLines(b: SloBlock, sp: ReturnType<typeof buildSplit>): string[] {
+  const { split, rework } = sp;
+  const timed = b.runs - b.throughput.runsWithoutTimes > 0;
+  const time = timed ? STEP_KINDS.map((k) => `${k} ${mss(split.byKind[k].workSec)}`).join(" · ") : DASH;
+  const unknownRuns = split.runsUnknownSplit > 0 ? ` · ${plural(split.runsUnknownSplit, "run", "runs")} with unknown split` : "";
+  const cost =
+    split.runsUnknownSplit === b.runs
+      ? `unknown (${plural(split.runsUnknownSplit, "run", "runs")} with unknown split)`
+      : `${STEP_KINDS.map((k) => `${k} ${usd(split.byKind[k].costUsd)}`).join(" · ")} · not linked ${usd(split.notLinkedCostUsd)}${callsNote(split.costUnknownCalls)}${unknownRuns}`;
+  const timePart = rework.workShare === null ? "— of work time" : `${pct(rework.workShare)} of work time (${mss(rework.workSec)})`;
+  const costPart = rework.costShare === null ? "— of cost" : `${pct(rework.costShare)} of cost (${usd(rework.costUsd)})`;
+  return [`time by step: ${time}`, `cost by step: ${cost}`, `rework: ${timePart} · ${costPart}`];
+}
+
+function budgetLine(b: SloBlock): string {
+  const based = b.runs < WINDOW_SIZE ? ` · based on ${plural(b.runs, "run", "runs")}` : "";
+  const body = b.budget.below.length > 0 ? `spent — ${b.budget.below.map((n) => MEASURE_LABEL[n]).join(", ")} below target; new features wait` : "ok — every measure meets its target";
+  return `error budget: ${body}${based}`;
+}
+
+/** One SLO block (AC-1, AC-8, AC-11, AC-12, AC-14). */
+function sloLines(mode: Mode, b: SloBlock, sp: ReturnType<typeof buildSplit>): string[] {
+  if (b.runs === 0) return [`driver SLO · ${mode} · no runs in the window`];
+  const head = `driver SLO · ${mode} · ${b.runs < WINDOW_SIZE ? `${plural(b.runs, "run", "runs")} (fewer than ${WINDOW_SIZE})` : plural(b.runs, "run", "runs")}`;
+  const body = [...MEASURES.map((n) => measureLine(n, b.measures[n])), ...roleLines(b), throughputLine(b), ...splitLines(b, sp), budgetLine(b)];
+  return [head, ...body.map((l) => `  ${l}`)];
+}
+
+/** The text lines (AC-1, AC-11, AC-22; slo1 AC-1). */
+export function statsText(s: Stats, report: SloReport): string[] {
   const tail = [...s.skipped.map((k) => clean(`skipped: ${k.id} — ${k.reason}`)), ...s.warnings.map((w) => clean(`warning: ${w}`))];
   if (s.runs.length === 0) return [s.folders === 0 ? "no runs in this repo" : "no runs counted", ...tail];
-  return [...table([HEAD, ...s.runs.map(runRow)]), ...totalsLines(s), ...tail];
+  const blocks = MODES.flatMap((m) => sloLines(m, report.slo[m], report.splits[m]).map(clean));
+  return [...table([HEAD, ...s.runs.map(runRow)]), ...totalsLines(s), ...blocks, ...tail];
+}
+
+function measureJson(name: MeasureName, m: SloMeasure): Record<string, unknown> {
+  const base = name === "attemptsPerTask" || name === "costPerTask" ? { sum: m.num, of: m.of } : { good: m.num, of: m.of };
+  return {
+    ...base,
+    value: round2(m.value),
+    ...(name === "costPerTask" ? { costUnknownCalls: m.costUnknownCalls ?? 0 } : {}),
+    verdict: m.verdict,
+  };
+}
+
+function sloBlockJson(b: SloBlock, sp: ReturnType<typeof buildSplit>): Record<string, unknown> {
+  const t = b.throughput;
+  const { split, rework } = sp;
+  return {
+    window: WINDOW_SIZE,
+    runs: b.runs,
+    measures: Object.fromEntries(MEASURES.map((n) => [n, measureJson(n, b.measures[n])])),
+    roles: Object.fromEntries(
+      CALL_ROLES.map((r) => {
+        const x = b.roles[r];
+        return [r, { calls: x.calls, ok: x.ok, okShare: round2(x.okShare), schema: x.schema, maxTurns: x.maxTurns }];
+      }),
+    ),
+    throughput: {
+      committed: t.committed,
+      workSec: whole(t.workSec),
+      tasksPerHour: round2(t.tasksPerHour),
+      waitSecPerRun: whole(t.waitSecPerRun),
+      runsWithoutTimes: t.runsWithoutTimes,
+      estimate: t.estimate === null ? null : { runs: t.estimate.runs, estimateSec: whole(t.estimate.estimateSec), actualSec: whole(t.estimate.actualSec) },
+    },
+    split: {
+      byKind: Object.fromEntries(STEP_KINDS.map((k) => [k, { workSec: whole(split.byKind[k].workSec), costUsd: split.byKind[k].costUsd }])),
+      notLinkedCostUsd: split.notLinkedCostUsd,
+      costUnknownCalls: split.costUnknownCalls,
+      runsUnknownSplit: split.runsUnknownSplit,
+    },
+    rework: { workSec: whole(rework.workSec), workShare: round2(rework.workShare), costUsd: rework.costUsd, costShare: round2(rework.costShare) },
+    budget: { spent: b.budget.spent, below: [...b.budget.below], basedOn: b.budget.basedOn },
+  };
+}
+
+function sloJson(r: SloReport): Record<string, unknown> {
+  return {
+    targets: { ...r.targets },
+    modes: { quick: sloBlockJson(r.slo.quick, r.splits.quick), task: sloBlockJson(r.slo.task, r.splits.task) },
+  };
 }
 
 function byRole(roles: Record<Role, RoleCalls>): Record<string, Record<string, number>> {
@@ -102,13 +233,13 @@ const deferredJson = (d: { total: number; byReason: Record<string, number> }): {
   byReason: { ...d.byReason },
 });
 
-/** The JSON object, version 4 (AC-7, AC-11; defer1 AC-6). JSON escapes control characters itself (AC-22). */
-export function statsJson(s: Stats): Record<string, unknown> {
+/** The JSON object, version 5 (AC-7, AC-11; defer1 AC-6; slo1 AC-9). JSON escapes control characters itself (AC-22). */
+export function statsJson(s: Stats, report: SloReport): Record<string, unknown> {
   const t = s.totals;
   const c = t.count;
   const noTimes = t.time.runsWithoutTimes === s.runs.length;
   return {
-    version: 4,
+    version: 5,
     runs: s.runs.map((r) => ({
       id: r.run.id,
       date: dateOf(r.run.id),
@@ -149,5 +280,6 @@ export function statsJson(s: Stats): Record<string, unknown> {
     },
     skipped: s.skipped.map((k) => ({ id: k.id, reason: k.reason })),
     warnings: [...s.warnings],
+    slo: sloJson(report),
   };
 }

@@ -4,6 +4,7 @@ import type { Mode, Role } from "../types.js";
 import { CALL_ROLES } from "./calls.js";
 import { countRun, sumCounts } from "./count.js";
 import type { RunStats } from "./collect.js";
+import { buildSplit } from "./split.js";
 
 export const WINDOW_SIZE = 20;
 
@@ -23,6 +24,8 @@ export type Verdict = "ok" | "below";
 export interface SloMeasure {
   /** The exact value (not rounded); null when `of` is 0. */
   value: number | null;
+  /** The counted part: good runs or tasks, summed attempts, or summed cost (not rounded). */
+  num: number;
   /** What the value is divided by: started tasks, or window runs. */
   of: number;
   target: number;
@@ -92,10 +95,10 @@ export function windowRuns(runs: RunStats[], mode: Mode): RunStats[] {
 function measure(name: MeasureName, num: number, of: number, targets: DriverTargets): SloMeasure {
   const target = targets[name];
   const direction = DIRECTION[name];
-  if (of === 0) return { value: null, of, target, direction, verdict: null };
+  if (of === 0) return { value: null, num, of, target, direction, verdict: null };
   const value = num / of;
   const ok = direction === ">=" ? value >= target : value <= target;
-  return { value, of, target, direction, verdict: ok ? "ok" : "below" };
+  return { value, num, of, target, direction, verdict: ok ? "ok" : "below" };
 }
 
 function roleStats(w: RunStats[]): Record<Role, SloRole> {
@@ -184,4 +187,22 @@ function block(runs: RunStats[], mode: Mode, targets: DriverTargets): SloBlock {
 
 export function buildSlo(runs: RunStats[], targets: DriverTargets): Slo {
   return { quick: block(runs, "quick", targets), task: block(runs, "task", targets) };
+}
+
+/** Everything the SLO output needs: the blocks, the split and rework per mode, the targets used. */
+export interface SloReport {
+  targets: DriverTargets;
+  slo: Slo;
+  splits: Record<Mode, ReturnType<typeof buildSplit>>;
+}
+
+export function buildSloReport(projectDir: string, runs: RunStats[], targets: DriverTargets): SloReport {
+  return {
+    targets,
+    slo: buildSlo(runs, targets),
+    splits: {
+      quick: buildSplit(projectDir, windowRuns(runs, "quick")),
+      task: buildSplit(projectDir, windowRuns(runs, "task")),
+    },
+  };
 }
