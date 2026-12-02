@@ -47,7 +47,15 @@ it here first.
 
 ## Pipeline
 
-- **Stage** — a unit of planned work with an id (`A0`, `PAY-12`, `v04`), one spec and one branch. The gates
+- **Size ladder** — the sizes of work, in Jira's words (decided 02/12/2026). Each size has one word:
+  - **Task** — one change with no new contract. `agent-stack run quick` runs it.
+  - **Story** — a feature: one spec, one plan, several sub-tasks, one branch. `agent-stack run task` runs it.
+  - **Epic** — work that does not fit one story. `agent-stack run task` proposes a split into stories and stops.
+  - **Sub-task** — one step of a story's plan: one reviewable change, roughly one commit, with a `verify` command.
+
+  The code is older than these words and is renamed before 1.0. Until then the code says "task" for a sub-task
+  (`tasks.json`, `T1`) and names the story mode `run task`; read those as sub-task and story.
+- **Stage** — the id of a story (`A0`, `PAY-12`, `v04`), with one spec and one branch. The gates
   read the stage from the branch name (`stagePattern`). The id names what the stage does: a word, then a
   number (`stats1`), not a code that only a plan explains (`M1`).
 - **Spec** — `docs/specs/<stage>/SPEC.md`: acceptance criteria in EARS, unhappy paths, edge cases, numeric
@@ -59,13 +67,12 @@ it here first.
   id in their names.
 - **ADR** — a numbered architecture decision (`docs/adr/NNNN-*.md`): context, decision, rejected
   alternatives, consequences. Accepted when merged.
-- **Plan** — `.claude/tmp/<stage>/tasks.json`, written by `/plan`: every criterion covered by a task, each
-  task with a `verify` command and a tier. Written once; only `verify` changes it.
-- **Task** (in a plan) — one reviewable step, roughly one commit.
-- **Tier** — a task's S / M / L: how much work it is. With the complexity it picks the implementer's route;
-  `.claude/gates.json → routing` holds the mapping. An L task that is not split into blocks says why
-  (`splitReason`). Not the *size* of task mode (task, story, epic).
-- **Complexity** — a task's low / medium / high: how hard its logic is, not how many files it touches. The plan
+- **Plan** — `.claude/tmp/<stage>/tasks.json`, written by `/plan`: every criterion covered by a sub-task, each
+  sub-task with a `verify` command and a tier. Written once; only `verify` changes it.
+- **Tier** — a sub-task's S / M / L: how much work it is. With the complexity it picks the implementer's route;
+  `.claude/gates.json → routing` holds the mapping. An L sub-task that is not split into blocks says why
+  (`splitReason`). Not a size of the size ladder (task, story, epic).
+- **Complexity** — a sub-task's low / medium / high: how hard its logic is, not how many files it touches. The plan
   sets it from four yes/no questions in the `/plan` skill.
 - **Effort** — the level Claude Code thinks at, `claude --effort`: low, medium, high, xhigh or max.
 - **Route** — the model and the effort of one implement or scout call, written `model·effort` (`sonnet·low`).
@@ -141,11 +148,12 @@ it here first.
   waits at another gate, `--answer g` comes first, then the answer for that gate.
 - **Stop mark** — the file `.claude/tmp/runs/<run id>/STOP`, written by `run --stop`. A live driver that sees it
   stops the run as interrupted; `--resume` removes it and goes on.
-- **Mode** — the path a run takes: **quick** (a small fix: implement → checks → review → accept), **task**
-  (scout → clarify → spec → plan → implement → checks → review → accept), **bug** (a failing test first),
-  **refactor** (green before and after, tests untouched). There is no separate "big task" mode.
-- **Size** — task mode's own verdict on the work: **task** (full spec, one or two tasks), **story** (full spec,
-  several tasks), **epic** (several stages; the run proposes a split and stops).
+- **Mode** — the path a run takes: **quick** (a task: implement → checks → review → measure → accept), **task**
+  (a story: scout → clarify → spec → plan → per sub-task implement → checks → review → commit → measure →
+  accept). Not built yet: **bug** (a failing test first), **refactor** (green before and after, tests untouched).
+- **Size** — clarify's verdict on the work, on the size ladder: **story** or **epic** (the run proposes a split
+  and stops). Until the rename clarify may also answer **task** (a full spec with one or two sub-tasks); that
+  answer goes away, because a task is a quick run.
 - **Gate** — a point where the run waits for the human: answers, spec merge or spec approval, plan approval,
   measure, acceptance, limit.
 - **Spec flow** — `gates.json` → `specFlow`: how a human approves a spec. **merge** (the default, for a team):
