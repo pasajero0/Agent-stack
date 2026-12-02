@@ -137,6 +137,27 @@ describe("slo1 format", () => {
     expect(l).not.toContain("  roles: no calls");
   });
 
+  it("slo1 AC-8: one error budget line per block: spent names the measures below; ok over a full window; based on n runs", async () => {
+    // task: 20 runs, each one task passed on the first attempt → every measure ok, full window.
+    for (let n = 0; n < 20; n++) {
+      const id = `r-20261101-1015${String(n).padStart(2, "0")}`;
+      putRun(id, run(id, { costUsd: 1, tasks: [task("T1", 1, "abc")] }));
+    }
+    // quick: 2 runs, each one task on the second attempt → first pass and attempts per task below.
+    for (const id of ["r-20261102-101500", "r-20261102-101501"]) {
+      putRun(id, run(id, { mode: "quick", costUsd: 0.5, tasks: [task("T1", 2, "abc")] }));
+    }
+    const l = await text();
+    const budget = l.filter((x) => x.startsWith("  error budget:"));
+    expect(budget).toEqual([
+      "  error budget: spent — first pass, attempts per task below target; new features wait · based on 2 runs",
+      "  error budget: ok — every measure meets its target",
+    ]);
+    const j = await json();
+    expect(j["slo"]["modes"]["quick"]["budget"]).toEqual({ spent: true, below: ["firstPass", "attemptsPerTask"], basedOn: 2 });
+    expect(j["slo"]["modes"]["task"]["budget"]).toEqual({ spent: false, below: [], basedOn: 20 });
+  });
+
   it("slo1 AC-9: --json is version 5 with every v4 key and the slo object", async () => {
     seedTask();
     const j = await json();

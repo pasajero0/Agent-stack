@@ -233,8 +233,11 @@ const deferredJson = (d: { total: number; byReason: Record<string, number> }): {
   byReason: { ...d.byReason },
 });
 
-/** The JSON object, version 5 (AC-7, AC-11; defer1 AC-6; slo1 AC-9). JSON escapes control characters itself (AC-22). */
-export function statsJson(s: Stats, report: SloReport): Record<string, unknown> {
+/**
+ * The JSON object, version 5 (AC-7, AC-11; defer1 AC-6; slo1 AC-9). JSON escapes control characters itself (AC-22).
+ * Without a report (callers that need only the run rows, such as the metrics tables) the `slo` key is left out.
+ */
+export function statsJson(s: Stats, report?: SloReport): Record<string, unknown> {
   const t = s.totals;
   const c = t.count;
   const noTimes = t.time.runsWithoutTimes === s.runs.length;
@@ -280,6 +283,6 @@ export function statsJson(s: Stats, report: SloReport): Record<string, unknown> 
     },
     skipped: s.skipped.map((k) => ({ id: k.id, reason: k.reason })),
     warnings: [...s.warnings],
-    slo: sloJson(report),
+    ...(report === undefined ? {} : { slo: sloJson(report) }),
   };
 }
