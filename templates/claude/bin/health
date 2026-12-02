@@ -150,6 +150,7 @@ misplaced_count=$(printf '%s' "$misplaced" | sed '/^$/d' | wc -l | tr -d ' ')
 # --- report + SLO check ---
 broken=""
 json='{}'
+limits='{}'
 rows=""
 record() { # name value limit detail
   local name=$1 value=$2 limit=$3 detail=$4 status
@@ -165,6 +166,10 @@ record() { # name value limit detail
   fi
   rows="$rows$(printf '  %-18s %-6s limit %-6s %-7s %s' "$name" "$value" "${limit:-—}" "$status" "$detail")
 "
+  case "$limit" in
+    "" | *[!0-9]*) limits=$(printf '%s' "$limits" | jq -c --arg k "$name" '. + {($k): null}') ;;
+    *) limits=$(printf '%s' "$limits" | jq -c --arg k "$name" --argjson v "$limit" '. + {($k): $v}') ;;
+  esac
   if [ "$value" = "n/a" ]; then
     json=$(printf '%s' "$json" | jq -c --arg k "$name" '. + {($k): null}')
   else
@@ -226,10 +231,10 @@ mkdir -p "$PROJECT_DIR/.claude/tmp"
 head_sha=$(git rev-parse --verify -q HEAD 2>/dev/null || true)
 jq -nc --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   --arg branch "$(git symbolic-ref --quiet --short HEAD 2>/dev/null || echo detached)" \
-  --arg stage "$(active_stage)" --argjson metrics "$json" --arg broken "${broken# }" \
+  --arg stage "$(active_stage)" --argjson metrics "$json" --argjson limits "$limits" --arg broken "${broken# }" \
   --arg sha "$head_sha" --arg run "${AGENT_STACK_RUN:-}" --argjson over "$over_json" \
   '{at: $at, branch: $branch, stage: $stage, sha: (if $sha == "" then null else $sha end),
-    run: (if $run == "" then null else $run end), metrics: $metrics,
+    run: (if $run == "" then null else $run end), metrics: $metrics, limits: $limits,
     broken: ($broken | split(" ") | map(select(. != ""))), overLimit: $over}' \
   >>"$PROJECT_DIR/.claude/tmp/health.jsonl"
 
