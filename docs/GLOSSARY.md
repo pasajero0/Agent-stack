@@ -76,6 +76,19 @@ it here first.
   missing or wrong.
 - **Verify** — a task's command that fails before the task and passes after it; `.claude/bin/verify` runs
   it and records `passes`.
+- **Requirement trace** — the link from each acceptance criterion of a spec to the tests that name it, checked
+  by `.claude/bin/trace`. Not the timing of a run's steps.
+- **Quality gate** — a check of the branch's code before gate:accept: a limit per measure and a pass or fail
+  answer. Only files the branch changed count, and a file that was already over the limit on the base branch
+  fails only when it grows ("no worse than the base"). `.claude/bin/health` measures; `gates.json → slo` holds
+  the limits (the key keeps its old name). It is not an SLO: it judges one snapshot, not a share over time.
+- **Old debt** — a changed code file that was over `slo.maxFileLines` on the merge-base with the base branch and
+  did not grow. `.claude/bin/health` lists it in the `oldDebt` row and does not count it as broken.
+- **Measure gate** — `gate:measure`, before gate:accept in quick and task mode. The driver runs the full test
+  command, `.claude/bin/health` and, in task mode, `.claude/bin/trace <stage>` on the final tree. All green: the
+  run goes on to gate:accept with no stop. Any red: the driver still runs the other measurements, then shows one
+  card that names every red measurement with its output tail. The run waits for `f <text>` (a fix task), `a <reason>`
+  (accept; the run file keeps the reason) or `c` (cancel).
 
 ## Driver (ADR-0001)
 
@@ -134,7 +147,7 @@ it here first.
 - **Size** — task mode's own verdict on the work: **task** (full spec, one or two tasks), **story** (full spec,
   several tasks), **epic** (several stages; the run proposes a split and stops).
 - **Gate** — a point where the run waits for the human: answers, spec merge or spec approval, plan approval,
-  acceptance, limit.
+  measure, acceptance, limit.
 - **Spec flow** — `gates.json` → `specFlow`: how a human approves a spec. **merge** (the default, for a team):
   the spec comes on its own branch and merging it into the base branch is the approval. **branch** (for one
   person): spec, plan and code stay in the current branch, and the human's answer at gate:spec-approve is the
@@ -216,9 +229,21 @@ it here first.
 - **Iterations per task** — the mean `attempts` of the started tasks. 1.0 means every task passed the first time.
 - **Quiet stop** — the driver stopped a call because it printed nothing for `run.quietTimeoutMin`, with no Bash tool
   open, and started it again. The run file keeps each one in `quietStops`.
-- **Metrics tables** — `runs.csv`, `steps.csv` and `stops.csv` under `docs/metrics/`, written by `agent-stack
-  metrics` from the run records: one row per run, per step and per limit stop. The first column `format` is the
-  format version; new columns are only added at the end.
+- **Metrics tables** — the CSV files under `docs/metrics/` that `agent-stack metrics` writes: from the run records
+  `runs.csv`, `steps.csv`, `stops.csv`, `gates.csv` and `calls.csv` (one row per run, step, limit stop, gate answer
+  and call); from the repo `evals.csv` (eval results files), `defects.csv` (`docs/defects.md`) and `health.csv`
+  (`.claude/tmp/health.jsonl`). The first column `format` is the format version; new columns are only added at the
+  end.
+- **Answer source** — who answered a gate and on what ground, kept in the gate record as `by` (`chat`: the operator
+  chat; `human`) and `ground` (`policy`: the Owner's policy; `human`: the human's word). The operator chat passes
+  them with `run --resume --by … --ground …`; a terminal answer is `human`/`human`. An unknown source stays absent.
+- **Driver SLO** — a target for a share of good runs or tasks over a window, the last 20 runs of a mode — for
+  example "75 % of tasks pass on the first attempt". The gap between the target and 100 % is the error budget;
+  when it is spent, new features wait and the driver's reliability is fixed first.
+- **Throughput** — how much work the driver does for its time and money: tasks per hour of work, cost per task,
+  minutes a run waited for a human, plan estimate against actual time. Release sizes come from it.
+- **Rework** — work the driver does again on a task: every step entry of a task from its second `implement` entry
+  on, and every step entry of a fix task F*k*. `run --stats` shows its share of work time and of cost.
 - **Run archive** — `docs/metrics/runs/runs-<version>.tgz`, written by `agent-stack metrics archive`: the run
   folders under `.claude/tmp/runs/` whose id no earlier archive in `docs/metrics/runs/` holds (it reads their file
   lists), with the machine paths replaced (`<repo>`, `<tmp>`, `~`). Entries that are not run ids are skipped. It is

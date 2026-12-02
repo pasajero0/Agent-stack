@@ -94,6 +94,10 @@ has no process cleanup. If the driver stops at `gate:cleanup-off`, show the card
      is epic). One `--answer ""` accepts all minor recommendations;
    - a free answer that is exactly `c` cancels the run: send it only when the human means cancel.
    One `--resume` answers one gate. Extra answers are refused; nothing is applied.
+   The answer source is recorded in the gate record. The operator chat adds it to `--resume`:
+   - `--by chat --ground human` when it passes the human's reply;
+   - `--by chat --ground policy` when it answers by the Owner's policy without asking the human.
+   Both flags are optional. A run without them stays valid.
 4. **On exit 1**, follow rule 3. "The gate changed since its card was shown" means the plan or the code moved:
    read `--status --json` again and show the new card.
 5. **At the end** (exit 0), report in the chat language: what was done, the commits (sha and subject as they

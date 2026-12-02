@@ -4,7 +4,8 @@
  */
 import { rmSync } from "node:fs";
 import { DEFAULT_STAGE_PATTERN } from "../../claude/gates.js";
-import { loadRunConfig, readLanguage } from "../config.js";
+import { loadRunConfig, readDriverTargets, readLanguage } from "../config.js";
+import { buildSloReport, buildSplits } from "../stats/slo.js";
 import { requireAllowedAtStart } from "../allow-list.js";
 import { requireSameFlow } from "../spec-flow.js";
 import { runEnv } from "../env.js";
@@ -27,7 +28,7 @@ import {
   writeRun,
 } from "../store.js";
 import { cleanupOffLine, markCheckOnce, realProcesses, type ProcessIo } from "../leftovers.js";
-import type { Mode, RunConfig, RunFile } from "../types.js";
+import type { AnswerSource, Mode, RunConfig, RunFile } from "../types.js";
 import { findTask, type Ctx, type ModeSteps } from "./context.js";
 import { cancelledText, costText } from "./gates.js";
 import { cleanupOffGate } from "./cleanup-gate.js";
@@ -63,6 +64,8 @@ export interface EngineOptions {
   prompter?: Prompter;
   /** `--answer` lines for the gate the run waits at (AC-70); only `--resume` takes them. */
   answers?: string[];
+  /** `--by` and `--ground` (metrics2 D1): the answer source of the gate records the `answers` make. */
+  answerSource?: AnswerSource;
   /** The process list and kills (stop1, watch1); `realProcesses` by default. Tests pass a fake. */
   processes?: ProcessIo;
 }
@@ -122,6 +125,8 @@ async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode: ModeS
   const answering = o.answers !== undefined && o.answers.length > 0;
   // AC-70: `--answer` wins over AGENT_STACK_GATE_INPUT and the terminal.
   const prompter = answering ? answersPrompter(o.answers ?? []) : (o.prompter ?? selectPrompter({ ...process.env, ...env }, o.isTTY ?? Boolean(process.stdin.isTTY)));
+  // metrics2 D1, D8: `--answer` takes only the given flags; a terminal is human/human; AGENT_STACK_GATE_INPUT and no input give none.
+  const answerSource: AnswerSource = answering ? { ...(o.answerSource ?? {}) } : prompter.terminal === true ? { by: "human", ground: "human" } : {};
   const ctx: Ctx = {
     projectDir: o.projectDir,
     cfg,
@@ -129,6 +134,8 @@ async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode: ModeS
     mode,
     prompter,
     answering,
+    answerSource,
+    answered: false,
     out: outOf(o),
     env,
     signal: o.signal ?? new AbortController().signal,
@@ -419,12 +426,21 @@ export async function statusRun(o: EngineOptions & { id?: string; json?: boolean
   return 0;
 }
 
-/** `run --stats [--json]` (stats1, AC-1, AC-7, AC-11): reads every run folder, changes nothing; always exit 0. */
+/**
+ * `run --stats [--json]` (stats1, AC-1, AC-7, AC-11; slo1 AC-1, AC-9, AC-10, AC-15): reads every run folder,
+ * changes nothing; always exit 0. Read order (slo1 Contract): the run folders, then the `progress.log` of each
+ * window run with `steps`, then `.claude/gates.json` once.
+ */
 export async function statsRun(o: EngineOptions & { json?: boolean }): Promise<ExitCode> {
   const out = outOf(o);
-  const stats = collectStats(o.projectDir, o.now ?? new Date());
-  if (o.json) out(JSON.stringify(statsJson(stats)));
-  else for (const line of statsText(stats)) out(line);
+  const collected = collectStats(o.projectDir, o.now ?? new Date());
+  const splits = buildSplits(o.projectDir, collected.runs);
+  // slo1 AC-10: the target warnings come before the run warnings.
+  const { targets, warnings } = readDriverTargets(o.projectDir);
+  const stats = { ...collected, warnings: [...warnings, ...collected.warnings] };
+  const report = buildSloReport(stats.runs, targets, splits);
+  if (o.json) out(JSON.stringify(statsJson(stats, report)));
+  else for (const line of statsText(stats, report)) out(line);
   return 0;
 }
 

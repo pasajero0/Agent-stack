@@ -17,8 +17,20 @@ export interface RoleCalls {
   denials: number;
 }
 
+/** One call file `readCalls` counts, with the CallKind it gives the file (metrics2 D9). */
+export interface CountedCall {
+  /** N from `<N>-<role>.json`. */
+  n: number;
+  role: Role;
+  /** The file name in `calls/`. */
+  name: string;
+  kind: CallKind;
+}
+
 export interface RunCalls {
   roles: Record<Role, RoleCalls>;
+  /** Each counted call file, in file name order; the outcome counts in `roles` are their sum. */
+  files: CountedCall[];
   /** Call numbers from 1 to `calls` with no call file. */
   missing: number;
   warnings: string[];
@@ -95,7 +107,8 @@ export function readCalls(runDir: string, run: RunFile, live: boolean): RunCalls
   };
   const warnings: string[] = [];
   const total = run.calls;
-  const out: RunCalls = { roles, missing: 0, warnings };
+  const files: CountedCall[] = [];
+  const out: RunCalls = { roles, files, missing: 0, warnings };
   const dir = join(runDir, "calls");
 
   let entries: { name: string; dir: boolean }[] = [];
@@ -129,11 +142,13 @@ export function readCalls(runDir: string, run: RunFile, live: boolean): RunCalls
       if (live && n >= total) continue;
       roles[role].calls++;
       roles[role].outcomes.unreadable++;
+      files.push({ n, role, name: e.name, kind: "unreadable" });
       warnings.push(`${run.id}: calls/${e.name} is unreadable: ${r.why}`);
       continue;
     }
     roles[role].calls++;
     roles[role].outcomes[r.kind]++;
+    files.push({ n, role, name: e.name, kind: r.kind });
     roles[role].denials += r.denials;
   }
   for (const [n, c] of seen) if (c > 1) warnings.push(`${run.id}: calls/${n}-*.json: more than one file`);

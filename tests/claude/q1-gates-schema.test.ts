@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildGatesConfig, DEFAULT_STAGE_PATTERN, GATES_SCHEMA_REF, runSettingDefaults } from "../../src/claude/gates.js";
+import { buildGatesConfig, DEFAULT_STAGE_PATTERN, GATES_SCHEMA_REF, driverTargetDefaults, runSettingDefaults } from "../../src/claude/gates.js";
 import { buildHarnessFiles } from "../../src/claude/harness.js";
 import { loadRunConfig } from "../../src/run/config.js";
 import { SPEC_FLOWS } from "../../src/run/spec-flow.js";
@@ -86,6 +86,13 @@ describe("Q1 gates.json schema", () => {
     for (const k of ["mode", "specGate", "codeBy", "cheatGuard"]) expect(p[k]!.default, k).toEqual(built[k]);
     expect(p.run!.properties!.fuse!.default).toEqual(runSettingDefaults().fuse);
     for (const [k, v] of Object.entries(runSettingDefaults())) expect(p.run!.properties![k]!.default, k).toEqual(v);
+  });
+
+  it("Q1 AC-3: each driverTargets schema default equals driverTargetDefaults()", () => {
+    const props = schema.properties.driverTargets!.properties!;
+    const defaults = driverTargetDefaults();
+    expect(Object.keys(props).sort()).toEqual(Object.keys(defaults).sort());
+    for (const [k, v] of Object.entries(defaults)) expect(props[k]!.default, k).toBe(v);
   });
 
   it("Q1 AC-4: every key the generator writes or the code reads is in the schema, and nothing else", () => {

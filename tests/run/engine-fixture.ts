@@ -1,5 +1,5 @@
 /** Shared setup for the v04 engine tests: a temp repo with the harness, the fake claude, gate input files. */
-import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deployHarness, git, patchGates, write } from "../hooks/fixture.js";
@@ -65,8 +65,28 @@ export const quietProcesses = (): ProcessIo => ({
   markCheck: () => null,
 });
 
+/**
+ * measure2 m10: green measurements for the engine tests. Their specs have no tests that name the criteria, so the
+ * real `trace <stage>` of gate:measure would be red: here it is green, and `trace --terms` (the spec step, v04 AC-59)
+ * runs the real script. `health` is a fast green script, so a test with a short checkTimeoutMin does not time out
+ * on it; tests/hooks/health.test.ts tests the real one.
+ */
+function greenMeasurements(dir: string): void {
+  const bin = join(dir, ".claude", "bin");
+  renameSync(join(bin, "trace"), join(bin, "trace-real"));
+  write(
+    dir,
+    ".claude/bin/trace",
+    `#!/usr/bin/env bash\nif [ "\${1:-}" = "--terms" ]; then exec "$(dirname "$0")/trace-real" "$@"; fi\necho "trace \${1:-}: green (engine test fixture)"\nexit 0\n`
+  );
+  write(dir, ".claude/bin/health", `#!/usr/bin/env bash\necho "health: green (engine test fixture)"\nexit 0\n`);
+  chmodSync(join(bin, "trace"), 0o755);
+  chmodSync(join(bin, "health"), 0o755);
+}
+
 export function repo(gates: { test?: string; lint?: string; run?: Json; extra?: Json } = {}): Repo {
   const dir = deployHarness();
+  greenMeasurements(dir);
   patchGates(dir, {
     commands: { test: gates.test ?? "true", lint: gates.lint ?? "" },
     ...(gates.run ? { run: gates.run } : {}),

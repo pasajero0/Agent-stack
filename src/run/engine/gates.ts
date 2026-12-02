@@ -7,7 +7,8 @@ import { type CheckRun } from "../checks.js";
 import { loadRunConfig } from "../config.js";
 import { RunError } from "../errors.js";
 import { diffStat, dirtyPaths, git, headSha } from "../git.js";
-import type { GateRecord, LimitReason, RunFile, RunTask } from "../types.js";
+import type { AnswerSource, GateRecord, LimitReason, MeasureResult, Measures, RunFile, RunTask } from "../types.js";
+import { measureLine } from "./measure.js";
 import { defersOffered, invalidLimitText, limitAnswers, limitPrompt, refusedFacts } from "./limit-prompt.js";
 import { requirePlanOnResume } from "./plan-file.js";
 import { timeFacts } from "./timing.js";
@@ -32,10 +33,24 @@ export async function ask(ctx: Ctx, prompt: string): Promise<string | null> {
     ctx.signal.addEventListener("abort", onAbort, { once: true });
   });
   try {
-    return await Promise.race([ctx.prompter.ask(prompt), aborted]);
+    const a = await Promise.race([ctx.prompter.ask(prompt), aborted]);
+    if (a !== null) ctx.answered = true;
+    return a;
   } finally {
     ctx.signal.removeEventListener("abort", onAbort);
   }
+}
+
+/**
+ * metrics2 D1, D8: the answer source for the gate record about to be written, then cleared. A record made without
+ * an answer read since the last one (gate:spec-merge `merged`) gets none: the driver never guesses.
+ */
+export function answerSourceOf(ctx: Ctx): AnswerSource {
+  const answered = ctx.answered === true;
+  ctx.answered = false;
+  const s = ctx.answerSource;
+  if (!answered || s === undefined) return {};
+  return { ...(s.by !== undefined ? { by: s.by } : {}), ...(s.ground !== undefined ? { ground: s.ground } : {}) };
 }
 
 export function recordGate(ctx: Ctx, gate: string, decision: string, comment: string | null = null, extra: Pick<GateRecord, "planSha256" | "asked" | "reason" | "head" | "refused"> = {}): void {
@@ -47,7 +62,7 @@ export function recordGate(ctx: Ctx, gate: string, decision: string, comment: st
       1
     );
   }
-  ctx.run.gates.push({ gate, at: new Date().toISOString(), decision, comment, ...extra });
+  ctx.run.gates.push({ gate, at: new Date().toISOString(), decision, comment, ...extra, ...answerSourceOf(ctx) });
   // Shown at this gate; a decision clears them (AC-32).
   ctx.run.humanDecisions = [];
 }
@@ -106,7 +121,7 @@ function commitText(c: string | null): string {
 }
 
 /** The mode's final check, run once more before gate:accept (AC-21, AC-61); null when the mode has none. */
-async function finalCheck(ctx: Ctx): Promise<CheckRun | null> {
+export async function finalCheck(ctx: Ctx): Promise<CheckRun | null> {
   const item = ctx.mode.finalCheck?.(ctx) ?? null;
   if (item === null) return null;
   const r = await driverCheck(ctx, item.cmd, "final verify", { final: true });
@@ -117,9 +132,9 @@ async function finalCheck(ctx: Ctx): Promise<CheckRun | null> {
 
 /**
  * What gate:accept decides on: the HEAD commit, plus a hash of the uncommitted changes when there are any, so a
- * hand edit made while the gate waited rebuilds the card (AC-68).
+ * hand edit made while the gate waited rebuilds the card (AC-68). It is the measure source of gate:measure too.
  */
-function acceptSource(dir: string): string {
+export function acceptSource(dir: string): string {
   const head = headSha(dir);
   const dirty = dirtyPaths(dir);
   if (dirty.length === 0) return head;
@@ -130,8 +145,11 @@ function acceptSource(dir: string): string {
   return `${head}+${sha256(dirty.join("\n") + diff + untracked.join("\n") + blobs).slice(0, 12)}`;
 }
 
-/** The gate:accept card (AC-21, AC-46, AC-61, AC-68); `source` is what the final check ran on. */
-function acceptCard(ctx: Ctx, final: CheckRun | null): CardInput {
+/**
+ * The gate:accept card (AC-21, AC-46, AC-61, AC-68); `source` is what the final check ran on. `measured` are the
+ * measurements gate:measure ran on the same source, one line each (measure2 AC-2).
+ */
+function acceptCard(ctx: Ctx, final: Measures["final"], measured: readonly MeasureResult[]): CardInput {
   const { run } = ctx;
   const f = new Facts();
   // AC-68: the summary first, then the time and the cost, then the details.
@@ -166,6 +184,10 @@ function acceptCard(ctx: Ctx, final: CheckRun | null): CardInput {
     }
   }
   if (final === null && everyTaskDeferred(run)) f.add("Final check: none (every task is deferred)");
+  for (const m of measured) f.add(measureLine(m));
+  // measure2 AC-5: the human accepted the red measurements at gate:measure; the reason stays on the card.
+  const last = run.gates.at(-1);
+  if (last?.gate === "gate:measure" && last.decision === "accept") f.whole(`Accepted at gate:measure: ${last.comment ?? ""}`);
   const skips = skipped(ctx);
   if (skips.length > 0) f.add(`Skipped: ${skips.join("; ")}`);
   f.whole(...decisionFacts(ctx));
@@ -183,34 +205,48 @@ function acceptCard(ctx: Ctx, final: CheckRun | null): CardInput {
 /** The kept card when it still holds (same HEAD), so a resume does not run the final check again (AC-68). */
 async function acceptShown(ctx: Ctx): Promise<void> {
   const kept = ctx.run.card;
-  if (kept !== null && kept.gate === "accept" && kept.source === acceptSource(ctx.projectDir)) {
+  const source = acceptSource(ctx.projectDir);
+  if (kept !== null && kept.gate === "accept" && kept.source === source) {
     ctx.out(cardText(kept));
     return;
   }
   const changed = kept !== null && kept.gate === "accept";
-  showCard(ctx, acceptCard(ctx, await finalCheck(ctx)));
+  // measure2 AC-2: what gate:measure ran on this source is shown, not run again (acceptGate checked the source).
+  const m = ctx.run.measures;
+  showCard(ctx, acceptCard(ctx, m?.final ?? null, m?.results ?? []));
   if (changed && ctx.answering) throw new GateChanged(resumeHint(ctx.run.id));
 }
 
+/** measure2 AC-9: the measurements are missing (an old run file) or were taken on another source. */
+function needsMeasure(ctx: Ctx): boolean {
+  const m = ctx.run.measures;
+  return m === undefined || m.source !== acceptSource(ctx.projectDir);
+}
+
 /** The fix task F<k> for a gate:accept reject (AC-22, AC-25). */
-function newFixTask(ctx: Ctx, comment: string): string {
+export function newFixTask(ctx: Ctx, comment: string, feedback = `The human rejected the result at gate:accept: ${comment}`): string {
   const k = ctx.run.tasks.filter((t) => /^F\d+$/.test(t.id)).length + 1;
   const task = newTask(`F${k}`);
-  task.lastFeedback = `The human rejected the result at gate:accept: ${comment}`;
+  task.lastFeedback = feedback;
   ctx.run.tasks.push(task);
   return task.id;
 }
 
-/** The comment of the gate:accept reject that made fix task `id` (F<k> ↔ the k-th reject). */
+/**
+ * The comment of the record that made fix task `id`: F<k> is the k-th gate:accept reject or gate:measure fix, one
+ * sequence in gates-list order (measure2 A2).
+ */
 export function fixComment(run: RunFile, id: string): string {
   const k = Number(id.slice(1));
-  const rejects = run.gates.filter((g) => g.gate === "gate:accept" && g.decision === "reject");
+  const rejects = run.gates.filter((g) => (g.gate === "gate:accept" && g.decision === "reject") || (g.gate === "gate:measure" && g.decision === "fix"));
   return rejects[k - 1]?.comment ?? "";
 }
 
 export const acceptGate: StepHandler = async (ctx) => {
   // AC-88: the result is accepted only on the approved spec.
   if (specChanged(ctx)) return toSpecApprove(ctx);
+  // measure2 AC-9: gate:measure runs the final check and the measurements again before any answer.
+  if (needsMeasure(ctx)) return { type: "remeasure", unseen: true };
   await acceptShown(ctx);
   for (;;) {
     const a = await ask(ctx, "accept> ");
@@ -218,7 +254,8 @@ export const acceptGate: StepHandler = async (ctx) => {
     const s = a.trim();
     if (s === "a" || s === "r" || s.startsWith("r ")) {
       if (specChanged(ctx)) return toSpecApprove(ctx);
-      // AC-68: the human decides on what the card showed; a moved HEAD rebuilds it first.
+      // AC-68: the human decides on what the card showed; a moved source measures again, then rebuilds the card.
+      if (needsMeasure(ctx)) return { type: "remeasure", unseen: true };
       if (ctx.run.card?.source !== acceptSource(ctx.projectDir)) {
         await acceptShown(ctx);
         continue;
@@ -444,8 +481,13 @@ export function cancelledText(projectDir: string, run: RunFile): string {
   ].join("\n");
 }
 
+/** A task commit is a sha: not null, not "empty". The spec commit is not a task's, so it never counts (metrics2 D3). */
+export function hasTaskCommit(t: RunFile["tasks"][number]): boolean {
+  return t.commit !== null && t.commit !== "empty";
+}
+
 export function finishedText(run: RunFile): string {
-  const n = run.tasks.filter((t) => t.commit !== null && t.commit !== "empty").length;
+  const n = run.tasks.filter(hasTaskCommit).length;
   const d = deferredIds(run);
   const left = d.length > 0 ? `; deferred: ${d.join(", ")}` : "";
   return `Run ${run.id} finished on ${run.branch} with ${n} commit(s)${left}. Nothing was pushed: push and merge are yours.`;

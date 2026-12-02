@@ -76,7 +76,7 @@ describe("run stats format", () => {
     expect(l[0]).toMatch(/^run +date +mode +stage +status +1st pass +iter +rejected s\/p\/a +limits +calls +work +wait +cost$/);
     expect(l[1]?.split(/ {2,}/)).toEqual([A, "2026-11-20", "task", "v04", "finished", "2/3", "1.33", "0/1/0", "0", "0", "14:05", "3:10", "$1.23 · 1 unknown"]);
     expect(l[2]?.split(/ {2,}/)).toEqual([B, "2026-11-21", "quick", "—", "cancelled", "0/0", "—", "0/0/0", "0", "0", "—", "—", "$0.00"]);
-    expect(l.slice(3)).toEqual([
+    expect(l.slice(3, l.findIndex((x) => x.startsWith("  cost:")) + 1)).toEqual([
       "total: 2 runs · finished 1 · cancelled 1 · waiting 0 · interrupted 0 · running 0",
       "  first pass 2/3 (67%) · iterations per task 1.33",
       "  rejected: spec 0 · plan 1 · accept 0",
@@ -125,7 +125,7 @@ describe("run stats format", () => {
   it("stats1 AC-11: --json with nothing counted gives the empty shape", async () => {
     putRun(A, "{oops");
     const j = await json();
-    expect(j["version"]).toBe(4);
+    expect(j["version"]).toBe(5);
     expect(j["runs"]).toEqual([]);
     expect(j["skipped"]).toEqual([{ id: A, reason: "run.json is malformed: not JSON" }]);
     expect(j["warnings"]).toEqual([]);
@@ -139,7 +139,7 @@ describe("run stats format", () => {
   it("stats1 AC-7: --json holds the Contract's shape and the same numbers as the text", async () => {
     seed();
     const j = await json();
-    expect(j["version"]).toBe(4);
+    expect(j["version"]).toBe(5);
     expect(j["runs"]).toHaveLength(2);
     const r = j["runs"][0];
     expect(r).toMatchObject({

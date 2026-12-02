@@ -139,6 +139,20 @@ export function runSettingDefaults(): Record<string, unknown> {
   };
 }
 
+/**
+ * The targets of the driver (`gates.json → driverTargets`, slo1 D3). Not written by generate or update: a missing
+ * key means these. A fresh object each time.
+ */
+export function driverTargetDefaults(): {
+  firstPass: number;
+  finished: number;
+  noStop: number;
+  attemptsPerTask: number;
+  costPerTask: number;
+} {
+  return { firstPass: 0.75, finished: 0.9, noStop: 0.6, attemptsPerTask: 1.3, costPerTask: 2 };
+}
+
 /** Where gates.json points to its schema: the file `generate` and `update` deploy next to it (Q1). */
 export const GATES_SCHEMA_REF = "./gates.schema.json";
 

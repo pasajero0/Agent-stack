@@ -24,6 +24,7 @@ export type Next =
   | "plan"
   | "gate:plan-approve"
   | "base-check"
+  | "gate:measure"
   | "gate:accept"
   | "gate:limit"
   | `implement:${string}`
@@ -87,6 +88,16 @@ export interface RunTask {
   commit: string | null;
 }
 
+/** metrics2 D1: who gave a gate answer (`--by`), and on what ground (`--ground`). */
+export type AnswerBy = "chat" | "human";
+export type AnswerGround = "policy" | "human";
+
+/** The answer source a gate record gets; an absent key is not written (D1, D8). */
+export interface AnswerSource {
+  by?: AnswerBy;
+  ground?: AnswerGround;
+}
+
 export interface GateRecord {
   gate: string;
   at: string;
@@ -102,6 +113,9 @@ export interface GateRecord {
   head?: string;
   /** A plan-approve reject: the commands the plan's tasks asked for that were refused (allow1). */
   refused?: string[];
+  /** metrics2 D1: the answer source; a run file from before it, or a record made without a known source, has none. */
+  by?: AnswerBy;
+  ground?: AnswerGround;
 }
 
 export interface AnswerRecord {
@@ -128,7 +142,29 @@ export interface CardPrompt {
   answers: CardAnswer[];
 }
 
-export type CardGate = "answers" | "spec-merge" | "spec-approve" | "plan-approve" | "limit" | "accept" | "cleanup-off";
+export type CardGate = "answers" | "spec-merge" | "spec-approve" | "plan-approve" | "limit" | "measure" | "accept" | "cleanup-off";
+
+/** One measurement before gate:accept (measure2). */
+export type MeasureName = "tests" | "health" | "trace";
+
+/** What one measurement gave; `exit` is null and `skipped` true for an empty command (m7). */
+export interface MeasureResult {
+  name: MeasureName;
+  cmd: string;
+  exit: number | null;
+  skipped: boolean;
+  /** The last lines of its output (`CheckRun.tail`). */
+  tail: string;
+}
+
+/** The final check and the measurements of one measure source (measure2 Contract "Run file"). */
+export interface Measures {
+  /** The HEAD commit, plus a hash of the uncommitted changes outside `.claude/tmp` (the accept source). */
+  source: string;
+  /** The final check, null when the mode has none. */
+  final: { cmd: string; exit: number; tail: string } | null;
+  results: MeasureResult[];
+}
 
 /** What a gate shows, built once and kept in the run file (AC-68, AC-69). */
 export interface GateCard {
@@ -218,6 +254,8 @@ export interface RunFile {
   interruptedBy?: "stop";
   /** The machine and tool versions at the start (checks1 AC-3). Optional: an older run file has none. */
   env?: RunEnv;
+  /** The last measurements before gate:accept (measure2). Optional: an older run file has none. */
+  measures?: Measures;
 }
 
 /** gates.json values the driver needs, with the `run` key's defaults filled in. */

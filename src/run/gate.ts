@@ -7,6 +7,8 @@ export interface Prompter {
   ask(prompt: string): Promise<string | null>;
   /** Answers not read yet; only `--answer` input counts them (AC-70). */
   left?(): string[];
+  /** True when a person types the answers at a terminal: metrics2 D1 records them as by human, ground human. */
+  terminal?: boolean;
   /** Releases the input. Safe to call more than once. */
   close(): void;
 }
@@ -68,6 +70,7 @@ export function terminalPrompter(input: NodeJS.ReadableStream, output: NodeJS.Wr
   });
 
   return {
+    terminal: true,
     ask(prompt) {
       output.write(prompt);
       const queued = buffered.shift();

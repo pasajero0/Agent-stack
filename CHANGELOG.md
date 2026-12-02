@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.6.6 — Measurements: the accept card tells the truth, every number in CSV, driver targets in `run --stats`
+
+- **New `gate:measure` before `gate:accept`, in quick and task mode** (stage `measure2`). After the last task the
+  driver runs, on the final tree, the full test command (`commands.test`), `.claude/bin/health` and, in task mode,
+  `.claude/bin/trace <stage>`. All green: the run goes on with no stop. Any red: one card names every red
+  measurement with its output tail; answers `f <text>` (a fix task F*k*), `a <reason>` (accept; the reason is kept in
+  the run file and shown on the accept card) or `c`. An accept holds only for the tree it was given on. A script
+  that exits 2 or is missing, or a timeout, stops the run and is never taken as green. The accept card shows one
+  line per measurement. Before this, the card could say "checks green" while a test outside the task verifies was
+  red (defect #96).
+- **`health` no longer blocks on old debt.** A changed file over `slo.maxFileLines` is broken when it is new, when it
+  was at or under the limit on the merge-base with the base branch, or when it was over and grew; a file that was
+  over and did not grow is listed as `oldDebt`. A renamed file is compared with its old path. Each `health.jsonl`
+  line adds the commit, the run id, the files over the limit and the limit of each measure. **Breaking:** `health`
+  takes no argument; `--quick` is gone and exits 2.
+- **`agent-stack metrics` writes eight tables** (stage `metrics2`): new `gates.csv` (one row per gate answer: asked,
+  answered, seconds waited, whether it had a comment, who answered and on what ground), `calls.csv` (one row per
+  role call: model, effort, outcome, turns, duration, cost, tokens, refusals), `evals.csv`, `defects.csv` and
+  `health.csv` (one row per measure of a line, so a new measure needs no new column); `runs.csv` gets
+  `cleanup_off`, `size`, `plan_estimate_sec` and `commits` at the end.
+- **`run --resume --by chat|human --ground policy|human`** records who answered a gate and why; the drive skill
+  tells the operator chat to pass them. A run file without them stays valid.
+- **`run --stats` shows the driver SLO per mode** (stage `slo1`): over the last 20 runs of quick and of task, five
+  measures against targets (first pass, finished, without a stop, attempts per task, cost per task), call outcomes
+  per role, throughput (tasks per hour, cost per task, minutes waited, estimate against actual), time and cost by
+  step kind, the share of rework, and one `error budget:` line. Targets live in `gates.json → driverTargets`
+  (defaults ≥ 75 %, ≥ 90 %, ≥ 60 %, ≤ 1.3, ≤ $2). `--stats --json` is version 5.
+- **Glossary:** quality gate, driver SLO, requirement trace, throughput, measure gate, old debt.
+
 ## 0.6.5 — Stop when process cleanup is off; checks of the shipped harness
 
 - **The driver stops at `gate:cleanup-off` when it cannot list processes** (for example in a closed sandbox, where

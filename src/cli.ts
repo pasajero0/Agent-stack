@@ -80,14 +80,16 @@ program
   .option("--cancel [id]", "cancel a waiting or interrupted run")
   .option("--watch [id]", "show the run live until it ends (default: the locked one); change nothing")
   .option("--answer <text>", 'with --resume: one line of input for the gate the run waits at; repeat it; "" is Enter', (v: string, all: string[]) => [...all, v], [] as string[])
-  .option("--stats", "print counts over every run in this repo; change nothing")
+  .option("--by <who>", "with --resume and --answer: who gave the answers, chat or human")
+  .option("--ground <why>", "with --resume and --answer: the ground of the answers, policy or human")
+  .option("--stats", "print counts and the driver SLO over every run in this repo; change nothing")
   .option("--json", "with --status or --stats: print the run and its gate card, or the stats, as JSON")
   .action(runAction);
 
 const metrics = program
   .command("metrics")
-  .description("Write runs.csv, steps.csv and stops.csv from the run records into docs/metrics/; change no run")
-  .option("--out <dir>", "write the three files into this folder instead of docs/metrics/")
+  .description("Write runs.csv, steps.csv, stops.csv, gates.csv, calls.csv, evals.csv, defects.csv and health.csv into docs/metrics/ from the run records, the eval results, docs/defects.md and .claude/tmp/health.jsonl; change no run or source")
+  .option("--out <dir>", "write the eight files into this folder instead of docs/metrics/")
   .action(metricsAction);
 
 metrics

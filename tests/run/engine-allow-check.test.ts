@@ -112,14 +112,14 @@ describe("allow1: a refused command at a check stops at gate:limit", () => {
     expect(factsOf(r)).toContain("Stopped before base-check.");
   });
 
-  it("allow1 AC-10: a final verify refused by the list stops at gate:accept", async () => {
+  it("allow1 AC-10: a final verify refused by the list stops at gate:measure", async () => {
     const list = ["true", "test", ".claude/bin/verify T1", ".claude/bin/verify T2", ".claude/bin/verify --dry", ".claude/bin/trace"];
     const r = repo({ run: { allowedCommands: list } });
     await toPlanApprove(r, [plan(), ...twoTasksDone()]);
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
     const run = r.run();
     expect(run.next).toBe("gate:limit");
-    expect(run.returnTo).toBe("gate:accept");
+    expect(run.returnTo).toBe("gate:measure");
     expect(run.refused).toEqual({ what: "final verify", cmd: ".claude/bin/verify", why: "not on the list: .claude/bin/verify" });
     expect(run.tasks.map((t) => t.commit !== null)).toEqual([true, true]);
   });

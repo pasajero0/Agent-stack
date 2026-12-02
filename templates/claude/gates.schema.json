@@ -200,6 +200,18 @@
       "description": "Which model and effort each task runs on, by size S, M, L (low, medium, high), and for retry, risky and scout.",
       "x-group": "models"
     },
+    "driverTargets": {
+      "type": "object",
+      "description": "The targets of the driver that run --stats compares with: shares 0 to 1, attempts and cost per task.",
+      "properties": {
+        "firstPass": { "type": "number", "minimum": 0, "maximum": 1, "description": "The share of tasks that pass on the first attempt.", "default": 0.75 },
+        "finished": { "type": "number", "minimum": 0, "maximum": 1, "description": "The share of runs that finish.", "default": 0.9 },
+        "noStop": { "type": "number", "minimum": 0, "maximum": 1, "description": "The share of runs that never stop for a human.", "default": 0.6 },
+        "attemptsPerTask": { "type": "number", "minimum": 1, "description": "The most attempts per task, on average.", "default": 1.3 },
+        "costPerTask": { "type": "number", "minimum": 0, "description": "The most cost per task, in USD, on average.", "default": 2 }
+      },
+      "x-group": "run"
+    },
     "run": {
       "type": "object",
       "description": "The settings of the driver (agent-stack run).",

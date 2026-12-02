@@ -35,7 +35,8 @@ describe("defect 56: one rerun of a red check", () => {
     expect(task?.attempts).toBe(1);
     expect(task?.commit).not.toBeNull();
     expect(task?.checks.find((c) => c.cmd === cmd)).toEqual({ cmd, exit: 0, skipped: false, firstExit: 3 });
-    expect(runs(r.dir)).toBe(2);
+    // measure2 AC-1: the extra run is the measure run at gate:measure.
+    expect(runs(r.dir)).toBe(3);
     expect(r.logged().length).toBe(1);
     expect(text(r)).toContain(`check passed on a second run: ${cmd} (first exit 3)`);
   });
@@ -51,7 +52,8 @@ describe("defect 56: one rerun of a red check", () => {
     const task = r.run().tasks[0];
     expect(task?.attempts).toBe(2);
     // Two runs in the red attempt, one green run in the second attempt.
-    expect(runs(r.dir)).toBe(3);
+    // measure2 AC-1: the extra run is the measure run at gate:measure.
+    expect(runs(r.dir)).toBe(4);
     const feedback = r.logged()[1]?.prompt ?? "";
     expect(feedback).toContain("red-run-2");
     expect(feedback).not.toContain("red-run-1");
@@ -63,7 +65,8 @@ describe("defect 56: one rerun of a red check", () => {
     const r = checkRepo(COUNT);
     r.script([impl({ writes: { "notes.txt": "n\n", ".git/on": "" } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
-    expect(runs(r.dir)).toBe(1);
+    // measure2 AC-1: the extra run is the measure run at gate:measure.
+    expect(runs(r.dir)).toBe(2);
     expect(r.run().tasks[0]?.checks.every((c) => c.firstExit === undefined)).toBe(true);
     expect(text(r)).not.toContain("check passed on a second run");
   });

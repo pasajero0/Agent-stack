@@ -79,10 +79,10 @@ describe("defer1 stats", () => {
     expect(l[i + 1]).toBe("  deferred tasks: 3 (attempts 1 · blocked 2 · review-loop 0)");
   });
 
-  it("defer1 AC-6: --json is version 4 with deferred per run and in the totals", async () => {
+  it("defer1 AC-6: --json is version 5 with deferred per run and in the totals", async () => {
     seed();
     const j = JSON.parse((await out(true))[0] ?? "");
-    expect(j.version).toBe(4);
+    expect(j.version).toBe(5);
     expect(j.runs[0].deferred).toEqual({ total: 3, byReason: { attempts: 1, blocked: 2, "review-loop": 0 } });
     expect(j.runs[1].deferred).toEqual({ total: 0, byReason: { attempts: 0, blocked: 0, "review-loop": 0 } });
     expect(j.totals.deferred).toEqual({ total: 3, byReason: { attempts: 1, blocked: 2, "review-loop": 0 } });

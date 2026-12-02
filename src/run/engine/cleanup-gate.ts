@@ -9,7 +9,7 @@ import { releaseLock, writeRun } from "../store.js";
 import { A, cardText, Facts, GateChanged, invalid, showCard } from "./card.js";
 import { commandName } from "./command.js";
 import { resumeHint, type Ctx } from "./context.js";
-import { ask, cancelledText, recordGate } from "./gates.js";
+import { answerSourceOf, ask, cancelledText, recordGate } from "./gates.js";
 
 export type CleanupOffOutcome = "go-on" | "cancel" | "wait";
 
@@ -37,7 +37,7 @@ async function goOnFirst(ctx: Ctx, reason: string): Promise<CleanupOffOutcome> {
     );
   }
   // Not recordGate: the answers left belong to the waiting gate, and its decisions stay for its card.
-  run.gates.push({ gate: "gate:cleanup-off", at: new Date().toISOString(), decision: "go-on", comment: reason });
+  run.gates.push({ gate: "gate:cleanup-off", at: new Date().toISOString(), decision: "go-on", comment: reason, ...answerSourceOf(ctx) });
   if ((ctx.prompter.left?.() ?? []).length === 0) {
     ctx.prompter = nonePrompter;
     ctx.answering = false;

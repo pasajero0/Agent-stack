@@ -8,6 +8,8 @@ import type { RunEnv } from "./env.js";
 import { parseCell } from "./routing.js";
 import { DEFAULT_SPEC_FLOW, SPEC_FLOWS } from "./spec-flow.js";
 import type {
+  AnswerBy,
+  AnswerGround,
   AnswerRecord,
   CardAnswer,
   CardGate,
@@ -18,6 +20,9 @@ import type {
   GateCard,
   GateRecord,
   LimitReason,
+  MeasureName,
+  MeasureResult,
+  Measures,
   Mode,
   Next,
   QuietStop,
@@ -40,6 +45,9 @@ const STATUSES: readonly RunStatus[] = ["running", "waiting", "finished", "cance
 const MODES: readonly Mode[] = ["task", "quick"];
 const LIMITS: readonly LimitReason[] = ["attempts", "blocked", "review-loop", "fuse", "decision", "test-conflict", "tests-changed", "refused-command"];
 const SIZES = ["task", "story", "epic"] as const;
+/** metrics2 D1: the values `--by` and `--ground` take, and a gate record may hold. */
+export const ANSWER_BY: readonly AnswerBy[] = ["chat", "human"];
+export const ANSWER_GROUND: readonly AnswerGround[] = ["policy", "human"];
 const FIXED_NEXT = [
   "scout",
   "clarify",
@@ -50,6 +58,7 @@ const FIXED_NEXT = [
   "plan",
   "gate:plan-approve",
   "base-check",
+  "gate:measure",
   "gate:accept",
   "gate:limit",
 ] as const;
@@ -163,6 +172,9 @@ function gate(v: unknown, f: string): GateRecord {
   if (o.reason !== undefined) g.reason = oneOf(LIMITS, o.reason, `${f}.reason`);
   if (o.head !== undefined) g.head = gitId(o.head, `${f}.head`);
   if (o.refused !== undefined) g.refused = strings(o.refused, `${f}.refused`);
+  // metrics2 D1, AC-12: a run file from before the answer source has none; another value is a bad run file.
+  if (o.by !== undefined) g.by = oneOf(ANSWER_BY, o.by, `${f}.by`);
+  if (o.ground !== undefined) g.ground = oneOf(ANSWER_GROUND, o.ground, `${f}.ground`);
   return g;
 }
 
@@ -180,7 +192,7 @@ function answer(v: unknown, f: string): AnswerRecord {
   return rec;
 }
 
-const CARD_GATES: readonly CardGate[] = ["answers", "spec-merge", "spec-approve", "plan-approve", "limit", "accept", "cleanup-off"];
+const CARD_GATES: readonly CardGate[] = ["answers", "spec-merge", "spec-approve", "plan-approve", "limit", "measure", "accept", "cleanup-off"];
 
 function cardAnswer(v: unknown, f: string): CardAnswer {
   const o = obj(v, f);
@@ -266,6 +278,30 @@ export function toRunFile(v: unknown, id: string): RunFile {
     ...(o.interruptedBy === undefined ? {} : { interruptedBy: o.interruptedBy === "stop" ? ("stop" as const) : bad("interruptedBy") }),
     // checks1 AC-4: a run file from before this stage has none.
     ...(o.env === undefined ? {} : { env: envOf(o.env) }),
+    // measure2: a run file from before this stage has none.
+    ...(o.measures === undefined ? {} : { measures: measuresOf(o.measures) }),
+  };
+}
+
+const MEASURE_NAMES: readonly MeasureName[] = ["tests", "health", "trace"];
+
+function measuresOf(v: unknown): Measures {
+  const f = "measures";
+  const o = obj(v, f);
+  const final = o.final === null ? null : obj(o.final, `${f}.final`);
+  return {
+    source: nonEmpty(o.source, `${f}.source`),
+    final: final === null ? null : { cmd: str(final.cmd, `${f}.final`), exit: int(final.exit, `${f}.final`), tail: str(final.tail, `${f}.final`) },
+    results: arr(o.results, `${f}.results`, (x, g): MeasureResult => {
+      const r = obj(x, g);
+      return {
+        name: oneOf(MEASURE_NAMES, r.name, g),
+        cmd: str(r.cmd, g),
+        exit: r.exit === null ? null : int(r.exit, g),
+        skipped: bool(r.skipped, g),
+        tail: str(r.tail, g),
+      };
+    }),
   };
 }
 

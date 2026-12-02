@@ -584,7 +584,7 @@ describe("transitions", () => {
   it("v04 AC-1: the next step comes from the table; an unknown (next, event) pair throws", () => {
     expect(transition("base-check", { type: "green", task: "Q1" }, null)).toEqual({ next: "implement:Q1", status: "running" });
     expect(transition("checks:Q1", { type: "review" }, null)).toEqual({ next: "review:Q1", status: "running" });
-    expect(transition("commit:Q1", { type: "committed-last" }, null)).toEqual({ next: "gate:accept", status: "running" });
+    expect(transition("commit:Q1", { type: "committed-last" }, null)).toEqual({ next: "gate:measure", status: "running" });
     expect(transition("gate:limit", { type: "resume" }, "review:Q1")).toEqual({ next: "review:Q1", status: "running" });
     expect(transition("gate:accept", { type: "accept" }, null)).toEqual({ next: "gate:accept", status: "finished" });
     expect(() => transition("base-check", { type: "accept" }, null)).toThrow(/base-check/);
