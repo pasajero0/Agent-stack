@@ -7,7 +7,7 @@ step, stop, run archive, metrics tables. For the hook and harness numbers, see
 
 | File | What | Language |
 |---|---|---|
-| `runs.csv`, `steps.csv`, `stops.csv` | the metrics tables: one row per run, per step, per limit stop | — |
+| `runs.csv`, `steps.csv`, `stops.csv`, `gates.csv`, `calls.csv`, `evals.csv`, `defects.csv`, `health.csv` | the eight metrics tables: one row per run, step, limit stop, gate answer, call, eval result, defect, health measure | — |
 | `measures-2026-11.md` | one row per notable step: time, cost, actions, what took the time and why, the candidate fix | Russian (operator notes) |
 | `operator-log-2026-11.md` | the operator's log of runs and gate answers, with the reason for each answer | Russian (operator notes) |
 | `runs/runs-<version>.tgz` | the run archive: the raw run records of `.claude/tmp/runs/` at the release | — |
@@ -62,6 +62,110 @@ One row per run that is not live.
 | `wait_sec` | seconds of ended gate steps; empty when the run has no step |
 | `cost_usd` | cost of the run in USD |
 | `cost_unknown_calls` | calls whose cost is not known |
+| `cleanup_off` | number of `gate:cleanup-off` answers of the run (cleanup was switched off) |
+| `size` | the size class recorded in the run record; empty when not recorded |
+| `plan_estimate_sec` | the plan estimate in seconds; empty when the run has none |
+| `commits` | number of commits the run made; empty when not known |
+
+## `gates.csv`
+
+One row per gate answer of each run in `runs.csv`.
+
+| Column | Meaning |
+|---|---|
+| `format` | the format version |
+| `run_id` | the run id |
+| `gate` | the gate name, for example `gate:cleanup-off` |
+| `answer` | the answer given |
+| `asked` | time the gate was asked; empty when the gate has no step entry |
+| `answered` | time the gate was answered |
+| `wait_sec` | seconds between asked and answered, never below 0; empty when not known |
+| `has_comment` | `yes` when the answer has a comment, else `no` (the comment text is not copied) |
+| `by` | who answered: `chat` or `human` |
+| `ground` | on what ground: `policy` or `human` |
+
+## `calls.csv`
+
+One row per call file the run counts, so the outcome counts equal `run --stats`.
+
+| Column | Meaning |
+|---|---|
+| `format` | the format version |
+| `run_id` | the run id |
+| `call_no` | the number of the call in the run, from 1 |
+| `role` | the role that made the call |
+| `step_no` | the step entry linked by the head line; empty when not linked |
+| `step` | the name of the linked step |
+| `model` | the model of the call |
+| `effort` | the effort level of the call |
+| `outcome` | how the call ended |
+| `turns` | number of turns |
+| `duration_ms` | duration in milliseconds |
+| `cost_usd` | cost of the call in USD |
+| `input_tokens` | input tokens |
+| `output_tokens` | output tokens |
+| `cache_read_tokens` | cache-read tokens |
+| `cache_write_tokens` | cache-write tokens |
+| `denials` | number of refused commands in the call |
+
+## `evals.csv`
+
+One row per `*.json` file directly in `evals/results/`, as `scripts/eval/report.mjs` writes it. Sorted by `started_at`.
+
+| Column | Meaning |
+|---|---|
+| `format` | the format version |
+| `file` | the results file name |
+| `started_at` | start time of the eval |
+| `release` | the agent-stack version that ran it |
+| `commit` | the commit of the repo |
+| `dirty` | `yes` when the working tree had changes, else `no` |
+| `k` | tries allowed per task |
+| `tasks` | number of tasks |
+| `tries` | number of tries made |
+| `pass1` | tasks that passed at the first try |
+| `pass_k` | tasks that passed within `k` tries |
+| `cost_usd` | total cost in USD |
+| `cost_unknown_calls` | calls whose cost is not known |
+| `duration_sec` | total duration in seconds |
+
+## `defects.csv`
+
+One row per row of the table in `docs/defects.md`. Sorted by `number`.
+
+| Column | Meaning |
+|---|---|
+| `format` | the format version |
+| `number` | the defect number |
+| `date` | the date of the defect |
+| `cause` | the cause |
+| `class` | the defect class |
+| `guarded` | whether a guard now stops it |
+| `release` | the release that fixed it |
+
+## `health.csv`
+
+One row per measure of each line in `.claude/tmp/health.jsonl`, measures sorted by name.
+
+| Column | Meaning |
+|---|---|
+| `format` | the format version |
+| `at` | time of the health check |
+| `commit` | the commit of the check |
+| `run_id` | the run id of the check |
+| `measure` | the name of the measure |
+| `value` | the measured value |
+| `limit` | the limit of the measure; empty when it has none |
+| `broke` | `yes` when the measure broke its limit, else `no`; empty when not known |
+
+## Sources and skipped lines
+
+- `runs.csv`, `steps.csv`, `stops.csv`, `gates.csv`, `calls.csv` come from the run records in `.claude/tmp/runs/`.
+- `evals.csv` comes from `evals/results/*.json`; `defects.csv` from `docs/defects.md`; `health.csv` from
+  `.claude/tmp/health.jsonl`.
+- A file or line that cannot be read is skipped. `metrics` prints a `skipped:` line with the file (and line number)
+  and the reason, and never writes a row for it. A source that does not exist gives an empty table, with no message.
+- An empty cell means unknown, in every table.
 
 ## `steps.csv`
 
