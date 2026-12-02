@@ -171,6 +171,9 @@ function acceptCard(ctx: Ctx, final: Measures["final"], measured: readonly Measu
   }
   if (final === null && everyTaskDeferred(run)) f.add("Final check: none (every task is deferred)");
   for (const m of measured) f.add(measureLine(m));
+  // measure2 AC-5: the human accepted the red measurements at gate:measure; the reason stays on the card.
+  const last = run.gates.at(-1);
+  if (last?.gate === "gate:measure" && last.decision === "accept") f.whole(`Accepted at gate:measure: ${last.comment ?? ""}`);
   const skips = skipped(ctx);
   if (skips.length > 0) f.add(`Skipped: ${skips.join("; ")}`);
   f.whole(...decisionFacts(ctx));
@@ -202,18 +205,21 @@ async function acceptShown(ctx: Ctx): Promise<void> {
 }
 
 /** The fix task F<k> for a gate:accept reject (AC-22, AC-25). */
-function newFixTask(ctx: Ctx, comment: string): string {
+export function newFixTask(ctx: Ctx, comment: string, feedback = `The human rejected the result at gate:accept: ${comment}`): string {
   const k = ctx.run.tasks.filter((t) => /^F\d+$/.test(t.id)).length + 1;
   const task = newTask(`F${k}`);
-  task.lastFeedback = `The human rejected the result at gate:accept: ${comment}`;
+  task.lastFeedback = feedback;
   ctx.run.tasks.push(task);
   return task.id;
 }
 
-/** The comment of the gate:accept reject that made fix task `id` (F<k> ↔ the k-th reject). */
+/**
+ * The comment of the record that made fix task `id`: F<k> is the k-th gate:accept reject or gate:measure fix, one
+ * sequence in gates-list order (measure2 A2).
+ */
 export function fixComment(run: RunFile, id: string): string {
   const k = Number(id.slice(1));
-  const rejects = run.gates.filter((g) => g.gate === "gate:accept" && g.decision === "reject");
+  const rejects = run.gates.filter((g) => (g.gate === "gate:accept" && g.decision === "reject") || (g.gate === "gate:measure" && g.decision === "fix"));
   return rejects[k - 1]?.comment ?? "";
 }
 

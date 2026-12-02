@@ -100,7 +100,7 @@ export const TABLE: readonly Row[] = [
   { from: ["commit"], event: "committed-last", to: "gate:measure", ac: "AC-21, AC-25, measure2 AC-1" },
   { from: ["gate:measure"], event: "measured", to: "gate:accept", ac: "measure2 AC-2" },
   { from: ["gate:accept"], event: "accept", to: "finished", ac: "AC-22" },
-  { from: ["gate:accept"], event: "reject", to: "implement:<event>", ac: "AC-22" },
+  { from: ["gate:accept", "gate:measure"], event: "reject", to: "implement:<event>", ac: "AC-22, measure2 AC-4" },
   // ---- task mode only: scout, clarify, gate:answers, spec, gate:spec-merge, plan, gate:plan-approve ----
   { from: ["scout"], event: "scouted", to: "clarify", ac: "scout1 AC-4, AC-19" },
   { from: ["clarify"], event: "clarified", to: "gate:answers", ac: "AC-6" },

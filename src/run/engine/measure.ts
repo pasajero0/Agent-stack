@@ -7,7 +7,7 @@
 import type { MeasureName, MeasureResult, Measures } from "../types.js";
 import { A, Facts, invalid, showCard, type CardInput } from "./card.js";
 import { driverCheck, Interrupted, resumeHint, type Ctx, type StepHandler } from "./context.js";
-import { acceptSource, ask, finalCheck, NO_INPUT, recordGate } from "./gates.js";
+import { acceptSource, ask, comment, finalCheck, newFixTask, NO_INPUT, recordGate } from "./gates.js";
 import { timedOutError } from "./task-core.js";
 
 const LABEL: Record<MeasureName, string> = { tests: "Full tests", health: "Health", trace: "Trace" };
@@ -88,9 +88,29 @@ export const measureGate: StepHandler = async (ctx) => {
   for (;;) {
     const a = await ask(ctx, "measure> ");
     if (a === null) return NO_INPUT;
-    if (a.trim() === "c") {
+    const s = a.trim();
+    if (s === "c") {
       recordGate(ctx, "gate:measure", "cancel");
       return { type: "cancel" };
+    }
+    // measure2 AC-4: f <text> sends the result back as a fix task; the text asked for when missing, as `r` does.
+    if (/^f(\s|$)/.test(s)) {
+      const c = await comment(ctx, s);
+      if (c === null) return NO_INPUT;
+      recordGate(ctx, "gate:measure", "fix", c);
+      const tails = m.results.filter(isRed).map((r) => (r.tail === "" ? measureLine(r) : `${measureLine(r)}\n${r.tail}`));
+      const feedback = [`The human sent the result back at gate:measure: ${c}`, ...tails].join("\n");
+      return { type: "reject", task: newFixTask(ctx, c, feedback) };
+    }
+    // measure2 AC-5, AC-7: a <reason> accepts the red result; a blank reason is refused and nothing is recorded.
+    if (/^a(\s|$)/.test(s)) {
+      const reason = s.slice(1).replace(/[\r\n]+/g, " ").trim();
+      if (reason === "") {
+        invalid(ctx, "Give a reason after a, for example: a the health limit is known.");
+        continue;
+      }
+      recordGate(ctx, "gate:measure", "accept", reason);
+      return { type: "measured" };
     }
     invalid(ctx, "Answer f (fix, then a text), a (accept, then a reason) or c (cancel).");
   }
