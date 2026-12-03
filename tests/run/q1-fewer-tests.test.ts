@@ -6,8 +6,9 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanupProjects, git, write } from "../hooks/fixture.js";
+import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
+import { writeRun } from "../../src/run/store.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -76,6 +77,72 @@ describe("Q1: fewer tests in a driver run", () => {
     expect(log(r).length - before).toBe(2);
   });
 
+  it("Q1 AC-1: a green gate:measure saves the test command next to the tree", async () => {
+    const r = stubbed();
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(r.run().greenTestCmd).toBe("bash .git/test.sh");
+  });
+
+  it("Q1 AC-1: base-check runs the test command when the saved test command is another one or is missing", async () => {
+    const r = stubbed();
+    r.script([
+      impl({ writes: { "README.md": "# demo\nfixed\n" } }),
+      impl({ writes: { "README.md": "# demo\nfixed again\n" } }),
+      impl({ writes: { "README.md": "# demo\nfixed a third time\n" } }),
+    ]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    // The same tree, but the last run saved another test command: base-check runs the test command.
+    writeRun(r.dir, { ...r.run(), greenTestCmd: "bash .git/other.sh" });
+    let before = log(r).length;
+    r.out.length = 0;
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: "Fix the README line again" }), text(r)).toBe(0);
+    expect(r.run().next).toBe("gate:accept");
+    expect(r.out).not.toContain(SKIP_LINE);
+    expect(log(r).length - before).toBe(2);
+    // A run file with a tree but without a test command (an older one): base-check runs the test command.
+    const { greenTestCmd: _, ...older } = r.run();
+    writeRun(r.dir, older);
+    before = log(r).length;
+    r.out.length = 0;
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: "Fix the README line a third time" }), text(r)).toBe(0);
+    expect(r.run().next).toBe("gate:accept");
+    expect(r.out).not.toContain(SKIP_LINE);
+    expect(log(r).length - before).toBe(2);
+  });
+
+  it("Q1 AC-1: a skipped tests measurement (an empty test command) saves no green tree", async () => {
+    const r = stubbed();
+    patchGates(r.dir, { commands: { test: "", lint: "", testFile: "bash .git/tf.sh" } });
+    git(r.dir, "add", "-A");
+    git(r.dir, "commit", "-q", "-m", "chore: no test command");
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n", "tests/new.test.ts": "// new\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    const run = r.run();
+    expect(run.next).toBe("gate:accept");
+    expect(run.greenTree).toBeUndefined();
+    expect(run.greenTestCmd).toBeUndefined();
+  });
+
+  it("Q1 AC-3: a check that changes a file marks nothing green, so gate:measure runs the test command on the commit tree", async () => {
+    const r = stubbed();
+    // A lint command that fixes a file, as `lint --fix` does: the commit tree is not the tree the test command ran on.
+    write(r.dir, ".git/fix.sh", `#!/usr/bin/env bash\necho "lint" >> ${LOG}\necho "fixed by lint" >> README.md\n`);
+    patchGates(r.dir, {
+      run: { allowedCommands: [...LIST, "bash .git/fix.sh"] },
+      commands: { test: "bash .git/test.sh", lint: "bash .git/fix.sh", testFile: "bash .git/tf.sh" },
+    });
+    git(r.dir, "add", "-A");
+    git(r.dir, "commit", "-q", "-m", "chore: lint fixes");
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(r.run().next).toBe("gate:accept");
+    expect(readFileSync(join(r.dir, "README.md"), "utf8")).toContain("fixed by lint");
+    // base-check, the checks (test, lint), then gate:measure tests the commit tree again.
+    expect(log(r), text(r)).toEqual(["tests", "tests", "lint", "tests"]);
+    expect(r.out).not.toContain(MEASURE_SKIP);
+  });
+
   it("Q1 AC-2, AC-3: the test files a task added run first with testFile, then the usual checks; gate:measure runs nothing twice", async () => {
     const r = stubbed();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n", "tests/new.test.ts": "// new\n" } })]);
@@ -97,7 +164,8 @@ describe("Q1: fewer tests in a driver run", () => {
     git(r.dir, "add", "-A");
     git(r.dir, "commit", "-q", "-m", "chore: notes");
     r.out.length = 0;
-    await resumeRun({ ...r.opts({ gate: ["a"] }) });
+    expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(0);
+    expect(r.run().next).toBe("gate:accept");
     expect(log(r).slice(before), text(r)).toEqual(["tests", "tf ./tests/new.test.ts"]);
     expect(r.out).not.toContain(MEASURE_SKIP);
   });
@@ -111,8 +179,11 @@ describe("Q1: fewer tests in a driver run", () => {
 
   it("Q1 AC-2: a red new test stops the checks at once; the test command is not run for that attempt", async () => {
     const r = stubbed(1);
-    r.script([impl({ writes: { "tests/new.test.ts": "// new\n" } })]);
-    await startRun({ ...r.opts({ gate: ["c"] }), mode: "quick", description: DESC });
+    // Both attempts leave the new test red; gate:limit (attempts) then waits, and `c` cancels the run there.
+    r.script([impl({ writes: { "tests/new.test.ts": "// new\n" } }), impl({ writes: { "tests/new.test.ts": "// new 2\n" }, model: "opus" })]);
+    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(r.run().status).toBe("cancelled");
+    expect(r.run().next).toBe("gate:limit");
     const lines = log(r);
     // Only base-check ran the test command; every later line is the red testFile run.
     expect(lines.filter((l) => l === "tests")).toHaveLength(1);

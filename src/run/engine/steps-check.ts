@@ -14,7 +14,7 @@ import { newChanges, newPassedChanges, testChangesText } from "./frozen.js";
 import { specPath } from "./plan-file.js";
 import { finishReplaceVerify } from "./replace-verify.js";
 import { lastImplement, START_NOTE } from "./steps-implement.js";
-import { changedTestFiles, headTree, noteGreen, testFileCommand } from "./test-files.js";
+import { changedTestFiles, noteGreen, testFileCommand, workTree } from "./test-files.js";
 import { baseOf, failAttempt, taskOf, timedOutError, toLimit } from "./task-core.js";
 import { taskNext, type StepEvent } from "./transitions.js";
 
@@ -80,6 +80,8 @@ export const checks: StepHandler = async (ctx, id) => {
   const fileCmd = testFileCommand(ctx.cfg.commands.testFile, changedTestFiles(ctx.projectDir, baseOf(task), ctx.cfg.testGlobs));
   if (fileCmd !== "") items.unshift({ label: "test-files", cmd: fileCmd });
   const runs: CheckRun[] = [];
+  // Q1: the tree the checks run on; a check that changes a file leaves no tree to mark green.
+  const tree = workTree(ctx.projectDir);
   // Q1 AC-78: the number and the count of the lines are of the commands that run; an empty one is skipped.
   const count = items.filter((it) => it.cmd.trim() !== "").length;
   let number = 0;
@@ -98,6 +100,11 @@ export const checks: StepHandler = async (ctx, id) => {
     skipped: r.skipped,
     ...(r.firstExit === undefined ? {} : { firstExit: r.firstExit }),
   }));
+  // Q1: a command green on its first run is marked green on the tree the checks ran on. gate:measure skips it only
+  // when the commit tree is that same tree.
+  if (tree !== null && workTree(ctx.projectDir) === tree) {
+    for (const c of task.checks) if (!c.skipped && c.exit === 0 && c.firstExit === undefined) noteGreen(ctx.run, tree, c.cmd);
+  }
   const red = runs.flatMap((r, i) => {
     const item = items[i];
     return item && !r.skipped && r.exit !== 0 ? [checkFeedback(ctx, item, r)] : [];
@@ -202,11 +209,6 @@ export const commit: StepHandler = async (ctx, id) => {
   const dir = ctx.projectDir;
   const base = baseOf(task);
   const after = (): StepEvent => {
-    // Q1: a clean tree after the commit is the tree the checks ran on; gate:measure does not run their green commands again.
-    if (dirtyPaths(dir).length === 0) {
-      const tree = headTree(dir);
-      for (const c of task.checks) if (!c.skipped && c.exit === 0 && c.firstExit === undefined) noteGreen(ctx.run, tree, c.cmd);
-    }
     const next = ctx.mode.nextTaskAfter(ctx, task.id);
     return next === null ? { type: "committed-last" } : { type: "committed", task: next };
   };

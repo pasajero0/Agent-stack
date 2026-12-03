@@ -3,8 +3,10 @@
  * a green gate:measure records. They let a driver run start fewer tests: the new tests run first, and a base that
  * gate:measure already found green is not tested again.
  */
-import { statSync } from "node:fs";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { dashSafe, shellQuote } from "../checks.js";
 import { git, taskDiffPaths } from "../git.js";
 import { listRuns, readRun } from "../store.js";
@@ -38,7 +40,7 @@ export function headTree(dir: string): string | null {
   return r.ok && t !== "" ? t : null;
 }
 
-/** Q1: records that `cmd` exited 0 on the clean tree `tree` in this run; an empty command or tree is not recorded. */
+/** Q1: records that `cmd` exited 0 on the tree `tree` in this run; an empty command or tree is not recorded. */
 export function noteGreen(run: RunFile, tree: string | null, cmd: string): void {
   if (tree === null || cmd.trim() === "" || ranGreen(run, tree, cmd)) return;
   run.greenRuns = [...(run.greenRuns ?? []), { tree, cmd }];
@@ -49,13 +51,36 @@ export function ranGreen(run: RunFile, tree: string | null, cmd: string): boolea
   return tree !== null && (run.greenRuns ?? []).some((g) => g.tree === tree && g.cmd === cmd);
 }
 
-/** The tree hash the last finished run (other than `exceptId`) found green at gate:measure, or null. */
-export function lastGreenTree(dir: string, exceptId: string): string | null {
+/**
+ * Q1: the tree hash of the files as they are now (tracked and untracked, ignored files and `.claude/tmp/` left out),
+ * or null when git cannot say. A copy of the index is used, so the real index does not change.
+ */
+export function workTree(dir: string): string | null {
+  const tmp = mkdtempSync(join(tmpdir(), "agent-stack-tree-"));
+  try {
+    const index = join(tmp, "index");
+    const env = { ...process.env, GIT_INDEX_FILE: index };
+    const run = (args: string[]) => spawnSync("git", args, { cwd: dir, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    const real = git(dir, ["rev-parse", "--git-path", "index"]).stdout.trim();
+    if (real !== "" && existsSync(resolve(dir, real))) copyFileSync(resolve(dir, real), index);
+    else if (run(["read-tree", "HEAD"]).status !== 0) return null;
+    if (run(["add", "-A", "--", ".", ":(exclude).claude/tmp"]).status !== 0) return null;
+    const r = run(["write-tree"]);
+    const t = (r.stdout ?? "").trim();
+    return r.status === 0 && t !== "" ? t : null;
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/** Q1: the tree and the test command the last finished run (other than `exceptId`) found green at gate:measure, or null. */
+export function lastGreen(dir: string, exceptId: string): { tree: string; cmd: string } | null {
   for (const id of listRuns(dir).reverse()) {
     if (id === exceptId) continue;
     const run = readRun(dir, id);
     if (run === null || run.status !== "finished") continue;
-    return run.greenTree ?? null;
+    // A run file without the command (from before the command was saved) never skips base-check.
+    return run.greenTree !== undefined && run.greenTestCmd !== undefined ? { tree: run.greenTree, cmd: run.greenTestCmd } : null;
   }
   return null;
 }

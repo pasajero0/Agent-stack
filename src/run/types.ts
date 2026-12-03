@@ -258,6 +258,8 @@ export interface RunFile {
   measures?: Measures;
   /** Q1: the tree hash of HEAD when gate:measure found every measurement green on a clean tree. Optional. */
   greenTree?: string;
+  /** Q1: the test command that ran green on `greenTree`; base-check skips only when the command is still the same. */
+  greenTestCmd?: string;
   /** Q1: the commands this run saw exit 0 on a clean tree, so gate:measure does not run them again there. Optional. */
   greenRuns?: GreenRun[];
 }

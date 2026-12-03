@@ -7,7 +7,7 @@ import { driverCheck, Interrupted, resumeHint, type StepHandler } from "./contex
 import { requireClean } from "./role-bounds.js";
 import { checks, commit, review } from "./steps-check.js";
 import { implement } from "./steps-implement.js";
-import { headTree, lastGreenTree, noteGreen } from "./test-files.js";
+import { headTree, lastGreen, noteGreen } from "./test-files.js";
 import { timedOutError } from "./task-core.js";
 import type { StepKind } from "./transitions.js";
 
@@ -17,9 +17,10 @@ import type { StepKind } from "./transitions.js";
  */
 const baseCheck: StepHandler = async (ctx) => {
   requireClean(ctx.projectDir, "before base-check");
-  // Q1: the last finished run found this very tree green at gate:measure, so the test command does not run again.
+  // Q1: the last finished run found this very tree green at gate:measure with this very test command, so it does not run again.
   const tree = headTree(ctx.projectDir);
-  if (tree !== null && ctx.cfg.commands.test.trim() !== "" && lastGreenTree(ctx.projectDir, ctx.run.id) === tree) {
+  const green = lastGreen(ctx.projectDir, ctx.run.id);
+  if (tree !== null && ctx.cfg.commands.test.trim() !== "" && green?.tree === tree && green.cmd === ctx.cfg.commands.test) {
     const line = "base-check: skipped; gate:measure of the last finished run found this tree green";
     ctx.out(line);
     ctx.progress.line(line);
