@@ -15,7 +15,9 @@
 ## Decision
 
 - Two run modes (`docs/GLOSSARY.md`, Run modes):
-  - **Human on the loop** — the default. The operator chat answers the gates; the human only for a hard stop.
+  - **Human on the loop** — the default of the operator in this repository. The operator chat answers the gates;
+    the human only for a hard stop. The product default is human in the loop: the `/drive` skill asks the human at
+    every gate unless the Owner names on the loop (`templates/claude/skills/drive/SKILL.md:38`).
   - **Human in the loop** — the human answers each gate, with the operator's recommendation; in the chat or at the
     terminal.
 - Hard stops — the operator always asks the human:

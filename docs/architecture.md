@@ -104,8 +104,8 @@ Source: ADR 0005; `docs/GLOSSARY.md`, Run modes.
 ```mermaid
 flowchart LR
   card["gate card"] --> mode{"run mode"}
-  mode -- "human on the loop (default)" --> op["the operator chat answers<br/>with the recommended answer"]
-  mode -- "human in the loop" --> hu["the human answers<br/>the operator gives a recommendation"]
+  mode -- "human on the loop (Owner names it)" --> op["the operator chat answers<br/>with the recommended answer"]
+  mode -- "human in the loop (default)" --> hu["the human answers<br/>the operator gives a recommendation"]
   op -- "hard stop" --> hu
 ```
 
