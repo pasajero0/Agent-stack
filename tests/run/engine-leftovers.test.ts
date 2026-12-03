@@ -108,6 +108,9 @@ async function until(cond: () => boolean, what: string, ms = POLL_MS): Promise<v
 /** The check command: the launcher in `mode`. */
 const launcher = (mode: "exit" | "stay"): string => `'${process.execPath}' '${launcherFile}' '${childFile}' '${otherFile}' ${mode}`;
 
+/** A fixture whose test command is the launcher, allowed by that exact command in run.allowedCommands. */
+const launcherRepo = (mode: "exit" | "stay"): Repo => repo({ test: launcher(mode), run: { allowedCommands: [launcher(mode)] } });
+
 /** The environment of a process with no run mark. */
 function unmarked(): NodeJS.ProcessEnv {
   const env = { ...process.env };
@@ -129,7 +132,7 @@ const checkRecords = (r: Repo): CleanupRecord[] => (r.run().cleanups ?? []).filt
 
 /** A quick run in this process with `realProcesses`; its test command is the launcher that exits after 5 s. */
 async function launcherRun(): Promise<Repo> {
-  const r = repo({ test: launcher("exit") });
+  const r = launcherRepo("exit");
   r.script([impl({ writes: FIXED })]);
   const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: realProcesses, mode: "quick", description: DESC });
   expect(code, text(r)).toBe(0);
@@ -229,7 +232,7 @@ describe("watch1 AC-7: SIGTERM while a check runs", () => {
     "watch1 AC-7: the driver exits 1 within 30 s, the node is dead, the run is interrupted at base-check with a record when check",
     async () => {
       requireOpenList();
-      const r = repo({ test: launcher("stay") });
+      const r = launcherRepo("stay");
       const d = startDriver(r.dir, "signal");
       const child = await checkChild(d);
       await delay(5_000);
@@ -251,7 +254,7 @@ describe("watch1 AC-8: an uncaught error while a check runs", () => {
     "watch1 AC-8: within 30 s the node is dead and the run file holds one record when end at base-check",
     async () => {
       requireOpenList();
-      const r = repo({ test: launcher("stay") });
+      const r = launcherRepo("stay");
       const d = startDriver(r.dir, "throw");
       const child = await checkChild(d);
       // The driver throws 6 s after the node started; then 30 s.
