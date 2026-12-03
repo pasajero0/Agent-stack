@@ -1,6 +1,6 @@
 # 0011. Layers of `src/`: who may import whom
 
-- **Status:** Proposed — becomes Accepted when the human adds the `layers` block to `.claude/gates.json`
+- **Status:** Accepted — the human added the `layers` block to `.claude/gates.json` on 2026-12-03
 - **Decided:** 2026-12-03 (release 0.6.7 revision, step R5)
 - **Recorded:** 2026-12-03
 - **Applies to:** `src/` of this repository
@@ -51,6 +51,8 @@ blocked (exit 2), each allowed import passed (exit 0), and an edit next to an ex
 ## Consequences
 
 - From the day the block is added, an agent cannot add a new wrong-way import. The message names this ADR.
+- Audit 2026-12-03 (`.claude/tmp/review/r5-layers.md`): the 8 rules find exactly the 24 known wrong-way imports.
+  By fix: move 1 — 13, move 2 — 6, move 3 — 3, move 4 — 2.
 - The 24 existing wrong-way imports stay until the refactor release (0.6.9). Planned moves:
   1. Shared files out of `run/engine/` into the driver core: `command.ts`, `timing.ts`, `progress.ts`,
      `skip-marks.ts`, the parser of `spec-findings.ts`. Removes 7 core → engine and 6 of 7 reports → engine imports.
