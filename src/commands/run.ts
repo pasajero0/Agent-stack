@@ -156,7 +156,10 @@ export async function runCommand(
   );
 }
 
-/** Commander action: runs and exits with the engine's code. */
+/** Commander action: runs and exits with the engine's code, after stdout has drained (a pipe is async in Node). */
 export async function runAction(mode: string | undefined, description: string | undefined, options: RunOptions): Promise<void> {
-  process.exit(await runCommand(mode, description, options));
+  const code = await runCommand(mode, description, options);
+  // An empty write calls back after every earlier write of this stream is done.
+  await new Promise<void>((resolve) => process.stdout.write("", () => resolve()));
+  process.exit(code);
 }
