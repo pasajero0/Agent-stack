@@ -35,6 +35,22 @@ export function deferredLine(t: RunTask): string {
   return `${t.id}: deferred (${d.limitReason}): ${d.reason}; attempts ${t.attempts}; ${patch}`;
 }
 
+/** The card line when no final check ran because every plan task is deferred; empty otherwise. */
+export const allDeferredLines = (run: RunFile): string[] =>
+  everyTaskDeferred(run) ? ["Final check: none (every task is deferred)"] : [];
+
+/**
+ * After a fix task the final check is skipped on purpose: one line says why and what ran instead (the fix task's
+ * checks, with their commands and exits); empty when the last task is not a fix task. No colon after "check", so
+ * the line is not counted as a final check result.
+ */
+export function fixSkipLines(run: RunFile): string[] {
+  const last = run.tasks.at(-1);
+  if (last === undefined || !isFix(last.id)) return [];
+  const ran = last.checks.filter((c) => !c.skipped).map((c) => `${c.cmd} → ${c.exit}`).join("; ");
+  return [`Final check skipped after fix task ${last.id}: its own checks cover every task's verify; ran instead: ${ran || "none"}`];
+}
+
 /** The final check line's scope: `(every task)`, or the left-out ids when a task is deferred. */
 export function finalScope(run: RunFile): string {
   const d = deferredIds(run);

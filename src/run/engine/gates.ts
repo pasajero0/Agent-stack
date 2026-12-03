@@ -20,7 +20,7 @@ import { parseNext, taskNext, type StepEvent } from "./transitions.js";
 import { specChanged, toSpecApprove } from "./spec-change.js";
 import { deferAnswer, isDeferAnswer, resumeDefer } from "./defer.js";
 import { isReplaceAnswer, replaceVerifyAnswer } from "./replace-verify.js";
-import { deferredIds, deferredLine, everyTaskDeferred, finalScope, taskCount } from "./accept-card.js";
+import { allDeferredLines, deferredIds, deferredLine, finalScope, fixSkipLines, taskCount } from "./accept-card.js";
 
 const short = (sha: string): string => sha.slice(0, 7);
 
@@ -183,14 +183,7 @@ function acceptCard(ctx: Ctx, final: Measures["final"], measured: readonly Measu
       f.add("A later task broke an earlier one: r with a comment adds a fix task; a accepts a red result.");
     }
   }
-  if (final === null && everyTaskDeferred(run)) f.add("Final check: none (every task is deferred)");
-  // After a fix task the final check is skipped on purpose: say why and what ran instead. No colon after "check",
-  // so the line is not counted as a final check result.
-  const lastTask = run.tasks.at(-1);
-  if (final === null && lastTask !== undefined && /^F\d+$/.test(lastTask.id)) {
-    const ran = lastTask.checks.filter((c) => !c.skipped).map((c) => `${c.cmd} → ${c.exit}`).join("; ");
-    f.whole(`Final check skipped after fix task ${lastTask.id}: its own checks cover every task's verify; ran instead: ${ran || "none"}`);
-  }
+  if (final === null) f.add(...allDeferredLines(run)).whole(...fixSkipLines(run));
   for (const m of measured) f.add(measureLine(m));
   // measure2 AC-5: the human accepted the red measurements at gate:measure; the reason stays on the card.
   const last = run.gates.at(-1);
