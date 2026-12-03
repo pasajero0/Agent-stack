@@ -6,6 +6,7 @@ import { isObj, parseFuse } from "./config.js";
 import type { CleanupRecord, CleanupWhen } from "./leftovers.js";
 import type { RunEnv } from "./env.js";
 import { parseCell } from "./routing.js";
+import { measureFields } from "./run-file-measure.js";
 import { DEFAULT_SPEC_FLOW, SPEC_FLOWS } from "./spec-flow.js";
 import type {
   AnswerBy,
@@ -19,7 +20,6 @@ import type {
   VerifyChange,
   GateCard,
   GateRecord,
-  GreenRun,
   LimitReason,
   MeasureName,
   MeasureResult,
@@ -279,18 +279,7 @@ export function toRunFile(v: unknown, id: string): RunFile {
     ...(o.interruptedBy === undefined ? {} : { interruptedBy: o.interruptedBy === "stop" ? ("stop" as const) : bad("interruptedBy") }),
     // checks1 AC-4: a run file from before this stage has none.
     ...(o.env === undefined ? {} : { env: envOf(o.env) }),
-    // measure2: a run file from before this stage has none.
-    ...(o.measures === undefined ? {} : { measures: measuresOf(o.measures) }),
-    // Q1: a run file from before this stage has none.
-    ...(o.greenTree === undefined ? {} : { greenTree: gitId(o.greenTree, "greenTree") }),
-    ...(o.greenRuns === undefined
-      ? {}
-      : {
-          greenRuns: arr(o.greenRuns, "greenRuns", (x, g): GreenRun => {
-            const r = obj(x, g);
-            return { tree: gitId(r.tree, `${g}.tree`), cmd: nonEmpty(r.cmd, `${g}.cmd`) };
-          }),
-        }),
+    ...measureFields(o, { bad, gitId, measures: measuresOf }),
   };
 }
 
