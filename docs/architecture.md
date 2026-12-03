@@ -1,0 +1,153 @@
+# Architecture
+
+What agent-stack is made of, how one run goes, and where the architecture is going and why. Words follow
+`docs/GLOSSARY.md`. Decisions are in `docs/adr/`.
+
+State: release 0.6.7, 2026-12-03. Facts are checked against the code; each section names its source.
+
+## 1. The product: three parts
+
+```mermaid
+flowchart TB
+  subgraph pkg["npm package @pasajero_0/agent-stack"]
+    inst["Installer<br/>src/claude/, src/detect/<br/>generate · update"]
+    drv["Driver<br/>src/run/<br/>run quick · run task"]
+  end
+  subgraph proj["Your project (any git repository)"]
+    harness[".claude/ = the harness<br/>hooks/ · agents/ · skills/ · bin/ · gates.json"]
+    code["your code · docs/specs/ · docs/adr/"]
+  end
+  inst -- "copies templates/claude/" --> harness
+  drv -- "reads roles, steps, checks, settings" --> harness
+  drv -- "claude -p (one role), hooks on" --> code
+  harness -. "hooks guard every action" .-> code
+```
+
+| Part | Where | Language | Job |
+| --- | --- | --- | --- |
+| **Harness** | `templates/claude/` → `.claude/` in the project | bash, markdown | The rules: hooks guard each action, agents and skills hold the text of roles and steps, `bin/` holds the checks, `gates.json` the settings. Works without the driver too: in a chat the hooks guard and the skills are commands. |
+| **Driver** | `src/run/` | TypeScript | Runs the work step by step through the harness. Refuses a harness older than `HARNESS_FLOOR` (`src/run/engine/command.ts:15`). |
+| **Installer** | `src/claude/`, `src/detect/` | TypeScript | Delivers and updates the harness: reads the project (stack, package manager, test command) and writes `.claude/`. |
+
+Smaller parts in the same package: `src/mcp/` (MCP servers), `src/usage/` (which harness parts acted, from the
+Claude Code logs).
+
+### Using it on another project
+
+```text
+pnpm dlx @pasajero_0/agent-stack generate            # install the harness into .claude/
+pnpm dlx @pasajero_0/agent-stack run quick "fix X"   # one change
+pnpm dlx @pasajero_0/agent-stack run task "add Y"    # a story: spec → plan → code → checks
+pnpm dlx @pasajero_0/agent-stack update              # after a new agent-stack release
+```
+
+The project needs: git, the `claude` CLI logged in, a test command (`gates.json → commands.test`), and the
+allowed check commands (`run.allowedCommands`). `detect` knows Node, Python, Go and Rust. Each release runs
+`generate` then `run` on 7 fresh repositories (`scripts/eval/try.mjs:22,100`, `evals/tasks/`). Not measured yet:
+a large real project in Python or Go.
+
+## 2. One story: `run task`
+
+Source: the transition table `src/run/engine/transitions.ts`. The code picks the next step from this table, never
+the model (ADR 0001).
+
+```mermaid
+flowchart LR
+  scout --> clarify --> A{{"gate:answers"}}
+  A -- "epic" --> split["split.md, end"]
+  A -- "story" --> spec --> SA{{"gate:spec-approve"}}
+  SA -- "reject" --> spec
+  SA -- "approve" --> plan --> PA{{"gate:plan-approve"}}
+  PA -- "reject" --> plan
+  PA -- "approve" --> bc["base-check"] --> loop["sub-task loop (§3)"]
+  loop --> M{{"gate:measure"}} --> AC{{"gate:accept"}}
+  AC -- "accept" --> done(["finished"])
+  AC -- "reject: fix task" --> loop
+```
+
+| Step | What happens |
+| --- | --- |
+| scout | A role maps the code the task touches. |
+| clarify → gate:answers | Up to 5 questions with recommended answers; the human answers and confirms the size (story or epic). |
+| spec → gate:spec-approve | The spec role writes `SPEC.md` with EARS criteria; the review loop runs at most 3 full passes (ADR 0006). With spec flow `merge` the gate is gate:spec-merge. |
+| plan → gate:plan-approve | Sub-tasks, each with a verify command, a tier and a complexity. |
+| base-check | The tests are green before any change. |
+| gate:measure | Full tests, `health` (drift), `trace` (each criterion has a test). |
+| gate:accept | The human accepts, or rejects and the driver adds a fix task. |
+
+`run quick` is the short road: base-check → one task → gate:measure → gate:accept. No spec, no plan.
+
+## 3. One sub-task
+
+```mermaid
+flowchart LR
+  impl["implement<br/>test first, then code"] --> checks["checks<br/>verify, lint"]
+  checks -- "review needed" --> review --> commit
+  checks -- "small diff" --> commit
+  commit -- "next sub-task" --> impl
+  commit -- "last" --> M{{"gate:measure"}}
+  impl & checks & review -- "retry" --> impl
+  impl & checks & review -- "attempts used, BLOCKED, TEST_CONFLICT" --> L{{"gate:limit"}}
+  L -- "r retry · v take a fix · e new verify" --> impl
+  L -- "d defer" --> next["next sub-task"]
+  L -- "c" --> cancelled(["cancelled"])
+```
+
+## 4. Inside `src/`: layers
+
+Source: `.claude/tmp/review/r3-modules.md`, `r5-layers.md`; rules in `gates.json → layers` (ADR 0011). Arrows
+point down: a layer may import only the layers below it.
+
+| # | Layer | Folder | Files / lines | What is there |
+| --- | --- | --- | --- | --- |
+| 1 | Helpers | `utils/` | 2 / 57 | shell, logger |
+| 2 | Leaves | `detect/`, `usage/` | 6 / 705 | read the project; count harness use in logs |
+| 3 | MCP | `mcp/` | 3 / 68 | MCP catalog and install |
+| 4 | Installer | `claude/` | 8 / 1609 | deploy and update the harness |
+| 5 | Driver core | `run/*.ts` | 20 / 4053 | run file, config, git, one `claude` call, checks, process cleanup, allow list |
+| 6 | Step machine | `run/engine/` | 33 / 6139 | step table, steps, gates, cards, resume |
+| 7 | Reports | `run/stats/`, `run/metrics/` | 18 / 2290 | `run --stats`, SLO, metrics tables |
+| 8 | Commands | `commands/`, `cli.ts` | 12 / 928 | the CLI entry |
+
+The key border is between 5 and 6: the driver core does the work ("hands"), the step machine decides what comes
+next ("head").
+
+On 2026-12-03, 24 imports go against the layers. arch-guard blocks new ones; the old ones move in 0.6.9 (ADR
+0011): shared files out of `run/engine/` (13), a shared settings module for `claude/` and `run/` (6),
+`run --stats` wiring to `commands/run.ts` (3), two small pieces down (2).
+
+Not covered by the layers: the harness (`templates/claude/`, bash). Half of the product's rules live there.
+
+## 5. Where we are going, and why
+
+```mermaid
+flowchart LR
+  now["Now<br/>modular monolith<br/>8 layers, 24 wrong-way imports"]
+  hex["0.6.9<br/>ports and adapters<br/>inside the driver"]
+  mk["After the stable point<br/>microkernel for the harness<br/>hooks, roles, steps as plugins"]
+  pk["Only if needed<br/>separate packages"]
+  now --> hex --> mk -.-> pk
+```
+
+Ports and adapters and a microkernel are not rivals. They apply in different places: ports and adapters inside
+the driver, a microkernel around it.
+
+| Style | Where | Why | Why not earlier |
+| --- | --- | --- | --- |
+| **Modular monolith** (now) | the whole package | One person, one release, one build: the simplest thing that works. | Stays the base. |
+| **Ports and adapters** | inside the driver | The step machine talks to ports — model, git, run file, checks, processes; `claude -p`, git, the disk, `ps`/`kill` are adapters. (1) The step machine is tested without a real `claude` — the fake `claude` of the tests already acts as an adapter. (2) macOS and Linux differences stay in the adapters. (3) A second model (ADR 0007) is one more adapter. (4) The 24 wrong-way imports show that the core knows too much. | Starts in 0.6.9 with the four moves of ADR 0011. |
+| **Microkernel with plugins** | around the driver: the harness | Hooks, roles and steps become pluggable parts with a contract (input, output, exit code), so a part can come from another library. The harness is already files by convention; a contract makes it explicit. | The driver must be stable first, or the plugin contract changes every release. |
+| **Separate packages** | installer / driver | The build holds the border instead of rules. | Only when the two parts are released at different times; until then it is extra work. |
+
+### Alternatives not taken
+
+| Style | Why not |
+| --- | --- |
+| Service and client (the driver as a background process) | A live run panel and many runs under one control, but a process to start, watch and update. Too much for a CLI one person drives. |
+| An outside workflow engine | Reliable resume, but a heavy dependency; the step order and the gates are the product itself (ADR 0001). |
+| A ready spec-driven framework as the base | Keeps the order in prompts or turns the agent's permission checks off (ADR 0001). |
+
+## Sources
+
+`src/run/engine/transitions.ts`; `src/run/prompts.ts:22,41`; `src/run/engine/command.ts:15`;
+`scripts/eval/try.mjs`; `.claude/tmp/review/r3-modules.md`, `r5-layers.md`; ADR 0001, 0007, 0011.
