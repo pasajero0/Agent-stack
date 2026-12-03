@@ -295,6 +295,20 @@ the driver, a microkernel around it.
 | **Microkernel with plugins** | around the driver: the harness | Hooks, roles and steps become pluggable parts with a contract (input, output, exit code), so a part can come from another library. The harness is already files by convention; a contract makes it explicit. | The driver must be stable first, or the plugin contract changes every release. |
 | **Separate packages** | installer / driver | The build holds the border instead of rules. | Only when the two parts are released at different times; until then it is extra work. |
 
+### Plug points: where the harness meets the driver
+
+The step machine does not call hooks. Claude Code runs the hooks listed in `.claude/settings.json`; the driver
+starts `claude -p` in the project, so the hooks act on every step. The driver meets the harness at three points.
+The kernel of the future microkernel is the step machine, the run file and the gates; these three become plugins.
+
+| Point | Today | As a plugin |
+| --- | --- | --- |
+| **Guards** (hooks) | Claude Code runs whatever `settings.json` lists; `update` keeps hooks the user added. | Works today for a hook from another package, added by hand. Missing: a command that installs a hook from a package, and a written contract (Claude Code already fixes its input and exit codes). |
+| **Role and step texts** (`agents/`, `skills/`) | The driver reads them at fixed paths (`src/run/prompts.ts:22,41`). | A port "role source" (0.6.9 ports and adapters): a role from another package works if it has the sections the driver reads, such as "Under the driver". |
+| **Checks** (`bin/`: `allowed`, `verify`, `trace`, `health`) | The driver calls them by name. | A port "checks" with a contract: input, exit code, output. |
+
+Order: ports and adapters inside the driver first (0.6.9), plugin contracts after the stable point.
+
 ### Alternatives not taken
 
 | Style | Why not |
