@@ -47,7 +47,16 @@ it here first.
 
 ## Pipeline
 
-- **Stage** — a unit of planned work with an id (`A0`, `PAY-12`, `v04`), one spec and one branch. The gates
+- **Size ladder** — the sizes of work, in Jira's words (decided 02/12/2026). Each size has one word:
+  - **Task** — one change with no new contract. `agent-stack run quick` runs it.
+  - **Story** — a feature: one spec, one plan, several sub-tasks, one branch. `agent-stack run task` runs it.
+  - **Epic** — work that does not fit one story. `agent-stack run task` proposes a split into stories and stops.
+  - **Sub-task** — one step of a story's plan: one reviewable change, roughly one commit, with a `verify` command.
+
+  The code is older than these words and is renamed before 1.0. Until then the code says "task" for a sub-task
+  (`tasks.json`, `T1`) and names the story mode `run task`; read those as sub-task and story. Target commands
+  (decided 03/12/2026): `run task` runs a task (today `run quick`), `run story` runs a story (today `run task`).
+- **Stage** — the id of a story (`A0`, `PAY-12`, `v04`), with one spec and one branch. The gates
   read the stage from the branch name (`stagePattern`). The id names what the stage does: a word, then a
   number (`stats1`), not a code that only a plan explains (`M1`).
 - **Spec** — `docs/specs/<stage>/SPEC.md`: acceptance criteria in EARS, unhappy paths, edge cases, numeric
@@ -59,13 +68,12 @@ it here first.
   id in their names.
 - **ADR** — a numbered architecture decision (`docs/adr/NNNN-*.md`): context, decision, rejected
   alternatives, consequences. Accepted when merged.
-- **Plan** — `.claude/tmp/<stage>/tasks.json`, written by `/plan`: every criterion covered by a task, each
-  task with a `verify` command and a tier. Written once; only `verify` changes it.
-- **Task** (in a plan) — one reviewable step, roughly one commit.
-- **Tier** — a task's S / M / L: how much work it is. With the complexity it picks the implementer's route;
-  `.claude/gates.json → routing` holds the mapping. An L task that is not split into blocks says why
-  (`splitReason`). Not the *size* of task mode (task, story, epic).
-- **Complexity** — a task's low / medium / high: how hard its logic is, not how many files it touches. The plan
+- **Plan** — `.claude/tmp/<stage>/tasks.json`, written by `/plan`: every criterion covered by a sub-task, each
+  sub-task with a `verify` command and a tier. Written once; only `verify` changes it.
+- **Tier** — a sub-task's S / M / L: how much work it is. With the complexity it picks the implementer's route;
+  `.claude/gates.json → routing` holds the mapping. An L sub-task that is not split into blocks says why
+  (`splitReason`). Not a size of the size ladder (task, story, epic).
+- **Complexity** — a sub-task's low / medium / high: how hard its logic is, not how many files it touches. The plan
   sets it from four yes/no questions in the `/plan` skill.
 - **Effort** — the level Claude Code thinks at, `claude --effort`: low, medium, high, xhigh or max.
 - **Route** — the model and the effort of one implement or scout call, written `model·effort` (`sonnet·low`).
@@ -141,11 +149,12 @@ it here first.
   waits at another gate, `--answer g` comes first, then the answer for that gate.
 - **Stop mark** — the file `.claude/tmp/runs/<run id>/STOP`, written by `run --stop`. A live driver that sees it
   stops the run as interrupted; `--resume` removes it and goes on.
-- **Mode** — the path a run takes: **quick** (a small fix: implement → checks → review → accept), **task**
-  (scout → clarify → spec → plan → implement → checks → review → accept), **bug** (a failing test first),
-  **refactor** (green before and after, tests untouched). There is no separate "big task" mode.
-- **Size** — task mode's own verdict on the work: **task** (full spec, one or two tasks), **story** (full spec,
-  several tasks), **epic** (several stages; the run proposes a split and stops).
+- **Mode** — the path a run takes: **quick** (a task: implement → checks → review → measure → accept), **task**
+  (a story: scout → clarify → spec → plan → per sub-task implement → checks → review → commit → measure →
+  accept). Not built yet: **bug** (a failing test first), **refactor** (green before and after, tests untouched).
+- **Size** — clarify's verdict on the work, on the size ladder: **story** or **epic** (the run proposes a split
+  and stops). Until the rename clarify may also answer **task** (a full spec with one or two sub-tasks); that
+  answer goes away, because a task is a quick run.
 - **Gate** — a point where the run waits for the human: answers, spec merge or spec approval, plan approval,
   measure, acceptance, limit.
 - **Spec flow** — `gates.json` → `specFlow`: how a human approves a spec. **merge** (the default, for a team):
@@ -300,3 +309,20 @@ it here first.
 - **Seed files** — files `init` writes once and `update` leaves alone: `CLAUDE.md`, `CODEMAP.md`,
   `gates.json`, `settings.local.json`. One exception: `update` adds a missing `routing` block, or a missing top-level
   key of it, to `gates.json`.
+
+## Architecture
+
+The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
+
+- **Module** — a part of the code that does one job for the user and does not take code from a sibling module.
+  agent-stack has two: the **installer** (`claude/`, `detect/`, `mcp/`, `usage/`) and the **driver** (`run/`).
+- **Shared kernel** — code both modules use and that takes code from neither: the helpers (`utils/`) and, from
+  0.6.9, the shared settings (`gates.json` defaults, routing, spec flow).
+- **Layer** — a floor inside one module that may take code only from the floors below it. Only the driver has
+  layers: the **step machine** (`run/engine/`) above the **driver core** (`run/*.ts`). The **reports**
+  (`run/stats/`, `run/metrics/`) sit beside the step machine and only read run files.
+- **Entry** — `commands/` and `cli.ts`: the place that wires the modules together (a composition root). It may
+  take code from everything and has no rule.
+- **Dependency rule** — one entry of `gates.json → layers`: the files it covers may not add an import that
+  matches its `forbid` patterns. arch-guard checks it. The key is named `layers`, but a rule can guard a module,
+  a layer or the shared kernel.

@@ -1,6 +1,7 @@
 # 0002. The driver runs only check commands from an allow list
 
-- **Status:** Proposed — approved with the spec of allow1 (spec flow `branch`: the human's approval in the chat)
+- **Status:** Accepted — built and released in 0.6.x (`.claude/bin/allowed`, `src/run/allow-list.ts:85`); accepted
+  by the human in the chat 2026-12-03. Proposed before, with the spec of allow1.
 - **Decided:** 2026-11-30
 - **Recorded:** 2026-11-30
 - **Applies to:** allow1, and every later stage whose driver runs checks (project-wide)
@@ -45,3 +46,6 @@
     command line, not what the command runs. An OS sandbox for checks is a later decision.
   - A quote-aware splitter in bash 3.2 is new code to maintain.
   - Some harmless commands are refused (`awk`, `$VAR`); the plan role writes them another way.
+  - The list also refuses test data that does not follow it. Found 2026-12-02: 4 `procs` tests are red on `main`,
+    because the list refuses the test's `commands.test` (`node launcher.mjs …`); the run exits with code 1 before
+    the cleanup the tests check. Fix: the test's `run.allowedCommands` plus a CI step for `test:procs` (0.6.8 run 1).

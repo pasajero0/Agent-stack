@@ -107,6 +107,7 @@ at fixed gates. The stage order and the engine follow Purple Flow; the safety mo
 | Driver only in autonomous mode, hooks in interactive | Order would again depend on the model in the main mode, which was the lex-poc failure. Rejected by Leonid 18/11. |
 | Built-in Dynamic workflows (`.claude/workflows/*.js`) | No human input in the middle of a run, so the ✋ gates of the Purple Flow order cannot exist. It also needs paid plans and resumes only in the same session. |
 | Use Purple Flow as is | It disables our hooks and bypasses permissions, needs Electron and the OpenSpec CLI, and keeps its knowledge outside git. |
+| Adopt a ready spec-driven framework as the base (added 2026-12-03) | Such frameworks keep the step order in prompts, or run an engine with the agent's permission checks turned off. The order and the guards outside the model are the product itself. |
 | Do nothing; keep order in skills and delete the unused chain | Breaks D11, the main principle of the harness. |
 
 ## Consequences
@@ -146,3 +147,8 @@ at fixed gates. The stage order and the engine follow Purple Flow; the safety mo
   evidence-gate, the Report contract and the subagents test-writer and task-analyzer are removed. Why (Leonid): in a
   chat a rule is a request and the chat can skip a step; in the driver a rule is a program. The usage numbers
   agree: evidence-gate gave output once in all its runs, and task-analyzer was never called.
+- 2026-12-03 — **What is not built yet** (release 0.6.7 revision, `.claude/tmp/review/r9-adr.md`).
+  - The modes bug and refactor do not exist: `src/run/types.ts` has only `"quick"` and `"task"`. They are in the
+    roadmap backlog.
+  - "An infrastructure failure does not use up an attempt" holds only in part: an environment failure (a proxy
+    error) still uses one up (defect #80; fix planned in 0.7.0).

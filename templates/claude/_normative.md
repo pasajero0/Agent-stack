@@ -48,13 +48,16 @@ Hooks hold the steps:
 **Drift, measured like a service.** `.claude/bin/health` measures what the branch changed (file size,
 new dependencies, project metrics such as complexity) against SLOs in `.claude/gates.json` and appends
 each run to `.claude/tmp/health.jsonl`. arch-guard blocks new imports across layer boundaries. A broken
-SLO or boundary is fixed — or justified in an ADR, after which the human raises the limit.
+SLO or boundary is fixed — or justified in an ADR, after which the human raises the limit. Under the
+driver, gate:measure runs `health` and stops before gate:accept when an SLO is broken: the human fixes it or
+accepts it with a reason. In a chat nothing runs it for you.
 
 ## Modes
 
 `mode` in `.claude/gates.json` — switched only by the human.
 
-- **interactive** (default): show each diff and wait for confirmation before applying it.
+- **interactive** (default): show each diff and wait for confirmation before applying it. This is a rule for
+  you; no hook checks it.
 - **autonomous**: diffs need no confirmation. Hard limits stay: never install anything from outside
   (guard-bash denies it), never push. Commit per phase — Conventional Commits, the phase in the
   subject, what and why in the body. A decision you cannot make → NEEDS HUMAN DECISION, then move to
@@ -71,9 +74,11 @@ context — so do trivial things directly and delegate when it buys a cheaper mo
 | one task from tasks.json | implementer | from `.claude/gates.json → routing` |
 | spec review, code review | spec-reviewer, code-reviewer | opus |
 
-The implementer's model and effort live in one place: `.claude/gates.json → routing`. Under the driver
-(`agent-stack run`), the routing picks them from the task's tier × complexity (its cell), and a retry uses
-`routing.retry`. A chat runs the code with `/drive`. Every task ends green.
+Under the driver (`agent-stack run`), the implementer's model and effort come from `.claude/gates.json →
+routing`: the routing picks them from the task's tier × complexity (its cell), and a retry uses
+`routing.retry`. A chat runs the code with `/drive`. The implementer's own file
+(`.claude/agents/implementer.md`) also sets a model and effort; they hold only when a chat calls the subagent
+itself, which a chat does not do for code. Every task ends green.
 
 ## Multi-step migrations
 

@@ -1,0 +1,36 @@
+# Architecture decision records
+
+Each file records one decision: context, decision, alternatives, consequences. Words follow `docs/GLOSSARY.md`.
+
+## Numbers
+
+- A number is given when an ADR enters `docs/adr/`. It never changes.
+- A replaced or rejected ADR keeps its number and file; only its status changes (`Superseded by NNNN`,
+  `Rejected`).
+- A draft outside `docs/adr/` holds no number.
+- There are no gaps and no renumbering, so a link like "ADR 0002" in a plan, spec or commit stays valid.
+
+## Status
+
+- **Proposed** — written, not yet accepted or not built.
+- **Accepted** — the human accepted it (a merge, or the answer in the chat with spec flow `branch`).
+- **Superseded by NNNN**, **Rejected** — kept for history.
+
+A later change to an accepted ADR goes into its `## Amendments` with a date.
+
+## List
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-pipeline-driver.md) | A driver program holds the pipeline order | Accepted |
+| [0002](0002-allow-list-for-checks.md) | The driver runs only check commands from an allow list | Accepted |
+| [0003](0003-operator-chat-entry.md) | The operator chat is the entry point; one operator per feature | Accepted |
+| [0004](0004-chat-writes-no-code.md) | The chat writes no code; `codeBy: "anyone"` only as an emergency exit | Accepted |
+| [0005](0005-operator-closes-gates.md) | Human on the loop: the operator answers gates; fixed hard stops | Accepted |
+| [0006](0006-spec-review-loop.md) | Spec review: a fixed loop with three severities and a stop | Accepted |
+| [0007](0007-claude-code-only.md) | Claude Code only; a model port only when needed | Accepted |
+| [0008](0008-flat-gates-json-with-schema.md) | `gates.json` stays flat; a JSON Schema describes it | Accepted |
+| [0009](0009-spec-summary-first.md) | A spec opens with a summary the human approves from | Proposed |
+| [0010](0010-spec-stays-markdown.md) | The spec stays markdown; JSON only for role outputs | Accepted |
+| [0011](0011-layers.md) | Two modules on a shared kernel; five dependency rules in `src/` | Accepted |
+| [0012](0012-file-size.md) | One job per file: aim for 100–200 lines, limit 300 | Accepted |

@@ -4,6 +4,8 @@ stage: stop1
 
 # Cleanup of leftover processes, and `run --stop`
 
+> **Status (2026-12-03): partly built — 14 of 34 criteria.** Each criterion starts with its mark: `[built]`, `[moved to watch1]` (watch1 tests cover it under watch1 names) or `[deferred]` (not built; roadmap backlog). See `## Changes`.
+
 ## Purpose
 
 Goal (the task, verbatim): "The driver leaves no test process behind, and one command stops a run from anywhere."
@@ -452,17 +454,17 @@ null }[] (at most 20, the first 20 by pid) }`. A bad value refuses the run file 
 
 ### Happy path
 
-- **AC-1:** WHEN the driver starts a claude call or a check, THE SYSTEM SHALL put `AGENT_STACK_OWNER` into its
+- **AC-1:** `[built]` WHEN the driver starts a claude call or a check, THE SYSTEM SHALL put `AGENT_STACK_OWNER` into its
   environment with the Contract's value: the valid inherited tokens, then the own token, joined by `,`. A check
   `printf %s "$AGENT_STACK_OWNER" > <file>`, and a fake claude whose script `exec` runs the same command, SHALL
   each write a value whose last part is the own token (`fake-claude.mjs` does not change). `AGENT_STACK_RUN` SHALL stay as today: set for every call, set for a check only when it starts with
   `.claude/bin/`.
-- **AC-2:** WHEN a claude call ends in any way (ok, timeout, abort, error), THE SYSTEM SHALL kill its group first,
+- **AC-2:** `[moved to watch1]` WHEN a claude call ends in any way (ok, timeout, abort, error), THE SYSTEM SHALL kill its group first,
   then run cleanup with the own token and when `call`, before the outcome reaches the step. With `realProcesses`, a
   fake claude whose script starts `sleep 300` in its own session (a detached node child; its pid written to a file)
   and ends: that sleep SHALL be dead when the step goes on, and `run.cleanups` SHALL hold one record with
   `when: "call"`, the step, `count` 1 and a `killed` entry named `sleep`.
-- **AC-3:** WHEN a check ends in any way (green, red, timeout, abort), THE SYSTEM SHALL kill its group first, then
+- **AC-3:** `[moved to watch1]` WHEN a check ends in any way (green, red, timeout, abort), THE SYSTEM SHALL kill its group first, then
   run cleanup with the own token and when `check`. The orphan test, with `realProcesses`: a check runs a command
   that starts `sleep 300` in its own session (a detached node child, outside the check's group), writes its pid to
   a file and exits. After the check, that sleep SHALL be dead, the run file SHALL hold the record
@@ -471,58 +473,58 @@ null }[] (at most 20, the first 20 by pid) }`. A bad value refuses the run file 
   second case, the shape of the 28/11 leak: the detached child is a node process that sets
   `process.title = "node (vitest 9)"` and waits; it SHALL be dead after the check and recorded with the name
   `node (vitest 9)`.
-- **AC-4:** WHEN the driver ends (the loop returns or throws, SIGINT, SIGTERM, SIGHUP, an uncaught error, process
+- **AC-4:** `[signal part moved to watch1; the rest deferred]` WHEN the driver ends (the loop returns or throws, SIGINT, SIGTERM, SIGHUP, an uncaught error, process
   `exit`), THE SYSTEM SHALL run cleanup with the own token and when `end`, after `killLiveGroups`. A new test driver
   `tests/run/driver-stop.mjs` runs `startRun` (quick mode, with `realProcesses`) in a temp repo whose test command
   starts a detached process in its own session, writes its pid to a file and waits. When the test sends SIGTERM
   during that check, the detached process SHALL be dead within 30 s.
-- **AC-5:** WHEN `--resume` starts, THE SYSTEM SHALL, in the Contract's order and before the first step, kill every
+- **AC-5:** `[deferred]` WHEN `--resume` starts, THE SYSTEM SHALL, in the Contract's order and before the first step, kill every
   process that holds a token `<this run id>:<P>` whose driver pid P is not alive, and record it with when `resume`.
   Test: a `sleep 300` started with `AGENT_STACK_OWNER=<id>:<a dead pid>` for an interrupted run SHALL be dead before
   the first call of the resumed run, and the record SHALL say `resume`.
-- **AC-6:** WHEN a cleanup counts at least one process, THE SYSTEM SHALL print the Contract's line once and add one
+- **AC-6:** `[built]` WHEN a cleanup counts at least one process, THE SYSTEM SHALL print the Contract's line once and add one
   cleanup record, with at most 5 names in the line and at most 20 `killed` entries in the record. Each name SHALL be
   the Contract's `name`: with a fake process io, a process with the command line `node /x/vitest.mjs --token=abc`
   SHALL show as `node`, and `node (vitest 2)` as `node (vitest 2)`; `abc` SHALL appear neither in the output nor in
   `run.json`. WHEN it counts none, THE SYSTEM SHALL print nothing and add no record.
-- **AC-7:** WHEN a run has cleanup records or `cleanupOff`, THE SYSTEM SHALL show them in `run --status` (the
+- **AC-7:** `[deferred]` WHEN a run has cleanup records or `cleanupOff`, THE SYSTEM SHALL show them in `run --status` (the
   `Leftovers:` and `Cleanup: off` lines, and the JSON fields) and in `run --stats` (the `leftovers:` totals line by
   step kind, and the JSON `version: 3` fields), as the Contract says.
-- **AC-8:** WHEN `run --stop [id]` names the locked run, the run is `running` and its driver pid is alive, THE
+- **AC-8:** `[deferred]` WHEN `run --stop [id]` names the locked run, the run is `running` and its driver pid is alive, THE
   SYSTEM SHALL write `.claude/tmp/runs/<id>/STOP`, print the Contract's line, and exit 0. It SHALL change nothing
   else: not the run file, not the lock, no signal.
-- **AC-9:** WHEN the stop mark appears while a claude call runs, THE SYSTEM SHALL see it within 5 seconds, print
+- **AC-9:** `[deferred]` WHEN the stop mark appears while a claude call runs, THE SYSTEM SHALL see it within 5 seconds, print
   `Stop mark found: stopping run <id> at <next>.`, kill the call, run cleanup, write the run with status `running`
   and `interruptedBy: "stop"`, keep the lock, print the interrupted lines, and exit 1. Test: a fake claude that
   sleeps (its pid written to a file); the test runs `run --stop` and polls up to 30 s for the exit. The tests of
   AC-9, AC-10, AC-11 and AC-28 start the driver with `opts({ pid: process.pid })`, so the lock names a live pid
   (the default `DEAD_PID` would make `run --stop` say `interrupted at …`).
-- **AC-10:** WHEN the stop mark appears while a check runs, THE SYSTEM SHALL end the run as in AC-9; the check SHALL
+- **AC-10:** `[deferred]` WHEN the stop mark appears while a check runs, THE SYSTEM SHALL end the run as in AC-9; the check SHALL
   count as aborted, not red, and no attempt SHALL be counted.
-- **AC-11:** WHEN the stop mark appears between steps or while a terminal gate prompt waits, THE SYSTEM SHALL start
+- **AC-11:** `[deferred]` WHEN the stop mark appears between steps or while a terminal gate prompt waits, THE SYSTEM SHALL start
   no further step and end the run as in AC-9.
-- **AC-12:** WHEN `--resume` continues a run, THE SYSTEM SHALL remove the stop mark and `interruptedBy` before the
+- **AC-12:** `[deferred]` WHEN `--resume` continues a run, THE SYSTEM SHALL remove the stop mark and `interruptedBy` before the
   first step, so the resumed run is not stopped by the old mark; `run --status` SHALL then show no
   `interrupted by run --stop`.
 
 ### Unhappy path
 
-- **AC-13:** IF a run file holds a bad `cleanups` item (a missing or wrong-typed field, `count` 0, `failed` above
+- **AC-13:** `[built]` IF a run file holds a bad `cleanups` item (a missing or wrong-typed field, `count` 0, `failed` above
   `count`, `when` not one of the four, more than 20 `killed`), a `cleanupOff` that is not a non-empty string, or an
   `interruptedBy` other than `"stop"`, THEN THE SYSTEM SHALL refuse it with `run.json is malformed: <field>`
   (partner of AC-6, AC-9).
-- **AC-14:** IF a process holds no token that the cleanup matches (the own token; at `--resume`, a token of this run
+- **AC-14:** `[moved to watch1]` IF a process holds no token that the cleanup matches (the own token; at `--resume`, a token of this run
   whose driver pid is dead), THEN cleanup SHALL leave it alive (partner of AC-2, AC-3, AC-5). The
   same-name test, with `realProcesses`: during the AC-3 check, the test also starts `sleep 300` with no run mark,
   and another `sleep 300` with `AGENT_STACK_OWNER=r-20200101-000000:<live pid>` (another run). After the check both
   SHALL be alive; the test kills them. At `--resume`, a `sleep 300` with `<this run id>:<a live pid>` SHALL stay
   alive.
-- **AC-15:** IF an entry of the list is pid 1, the driver itself, an ancestor of the driver, or a zombie, THEN THE
+- **AC-15:** `[built]` IF an entry of the list is pid 1, the driver itself, an ancestor of the driver, or a zombie, THEN THE
   SYSTEM SHALL not signal it, also when it holds the token. Test with a fake process io.
-- **AC-16:** IF `kill` of a found pid fails with an error other than ESRCH, THEN THE SYSTEM SHALL count it in
+- **AC-16:** `[built]` IF `kill` of a found pid fails with an error other than ESRCH, THEN THE SYSTEM SHALL count it in
   `failed`, print `killed <count − failed>` and `; could not kill <f>`, and go on (partner of AC-6). Test with a fake
   process io.
-- **AC-17:** IF the mark check at the start of a run or a resume gives a reason, THEN THE SYSTEM SHALL print the
+- **AC-17:** `[built]` IF the mark check at the start of a run or a resume gives a reason, THEN THE SYSTEM SHALL print the
   Contract's `Cleanup is off: …` line at that start, set `run.cleanupOff` to the reason, run no scan through this
   process io, still kill groups, and go on with the run. It SHALL print no cleanup line and no line that says nothing
   was left (partner of AC-2, AC-3). The engine calls only `io.markCheck()`. Tests with a fake process io whose
@@ -530,34 +532,34 @@ null }[] (at most 20, the first 20 by pid) }`. A bad value refuses the run file 
   `markCheck()` returns `the run mark is not visible in the process list`. The reasons of `realProcesses.markCheck`
   are unit-tested on its parts (the `ps` error mapping, the owner match) with fake `ps` output. A second run in the same process with the same io
   SHALL print the line and set `cleanupOff` again.
-- **AC-18:** IF `read()` gives an error after the start, THEN THE SYSTEM SHALL print the cleanup-off line once, set
+- **AC-18:** `[deferred]` IF `read()` gives an error after the start, THEN THE SYSTEM SHALL print the cleanup-off line once, set
   `cleanupOff`, skip later scans through this process io, and give the step the result of its call or check unchanged
   (partner of AC-2, AC-3).
-- **AC-19:** IF `run --stop` names no live run, THEN THE SYSTEM SHALL write no file and exit 1 with the Contract's
+- **AC-19:** `[deferred]` IF `run --stop` names no live run, THEN THE SYSTEM SHALL write no file and exit 1 with the Contract's
   line: no lock (also an unreadable, stale or orphan lock); a waiting, interrupted, finished or cancelled run; a run
   that is not the locked one; a bad or missing id; a malformed run file; a write that fails (partner of AC-8).
-- **AC-20:** IF `--stop` comes with another action, a mode, `--stage`, `--answer`, `--json` or `--cell`, THEN THE
+- **AC-20:** `[deferred]` IF `--stop` comes with another action, a mode, `--stage`, `--answer`, `--json` or `--cell`, THEN THE
   SYSTEM SHALL refuse with the Contract's message for that case and exit 1, and write nothing (partner of AC-8).
-- **AC-21:** IF a run file has none of `cleanups`, `cleanupOff`, `interruptedBy` (a run from before this stage),
+- **AC-21:** `[built]` IF a run file has none of `cleanups`, `cleanupOff`, `interruptedBy` (a run from before this stage),
   THEN THE SYSTEM SHALL load it, resume it, and show it in `--status` and `--stats` with 0 leftovers and cleanup
   not off (partner of AC-7).
-- **AC-22:** IF the stop mark is in the folder of a run that is not live (written by hand), THEN `--resume` SHALL
+- **AC-22:** `[deferred]` IF the stop mark is in the folder of a run that is not live (written by hand), THEN `--resume` SHALL
   remove it before the first step and the run SHALL go on (partner of AC-12).
 
 ### Edge cases
 
-- **AC-23:** WHEN the driver's own `AGENT_STACK_OWNER` holds parts that are not mark tokens, THE SYSTEM SHALL drop
+- **AC-23:** `[built]` WHEN the driver's own `AGENT_STACK_OWNER` holds parts that are not mark tokens, THE SYSTEM SHALL drop
   them; WHEN it holds 8 or more tokens, THE SYSTEM SHALL keep the last 7 and add the own token (8 in all).
-- **AC-24:** WHEN a found process starts a new marked child between the kill and the next scan, THE SYSTEM SHALL
+- **AC-24:** `[built]` WHEN a found process starts a new marked child between the kill and the next scan, THE SYSTEM SHALL
   find it in the next scan, at most 3 scans in one cleanup, and count all of them in one record.
-- **AC-25:** WHEN cleanup counts more than 5 processes, the line SHALL name 5 and say `and <m> more`; WHEN more than
+- **AC-25:** `[built]` WHEN cleanup counts more than 5 processes, the line SHALL name 5 and say `and <m> more`; WHEN more than
   20, the record SHALL keep 20 `killed` entries and `count` SHALL be the full number.
-- **AC-26:** WHEN the process list cannot give a process's age, THE SYSTEM SHALL record `ageSec: null` and print `?`.
-- **AC-27:** WHEN the platform is not macOS or Linux, THE SYSTEM SHALL treat cleanup as off with the reason
+- **AC-26:** `[built]` WHEN the process list cannot give a process's age, THE SYSTEM SHALL record `ageSec: null` and print `?`.
+- **AC-27:** `[built]` WHEN the platform is not macOS or Linux, THE SYSTEM SHALL treat cleanup as off with the reason
   `platform <name> is not supported`.
-- **AC-28:** WHEN `run --stop` runs twice for the same live run, THE SYSTEM SHALL write the mark again and exit 0
+- **AC-28:** `[deferred]` WHEN `run --stop` runs twice for the same live run, THE SYSTEM SHALL write the mark again and exit 0
   both times; the run ends once.
-- **AC-29:** WHEN the stop mark appears after the top-of-step look and before the step writes its result, and that
+- **AC-29:** `[deferred]` WHEN the stop mark appears after the top-of-step look and before the step writes its result, and that
   result moves the run to `finished`, `cancelled` or `waiting`, THE SYSTEM SHALL end the run that way with its usual
   exit code, SHALL not set `interruptedBy`, and SHALL leave the stop mark in the folder; the `Stop mark found` line
   SHALL be printed only when the mark was seen. Two tests, each with a fake prompter at `gate:accept` that writes
@@ -565,17 +567,17 @@ null }[] (at most 20, the first 20 by pid) }`. A bad value refuses the run file 
   cleanup): the prompter answers accept → `finished`, exit 0; the prompter returns no input → `waiting`, exit 3
   (`src/run/engine/loop.ts:75-87`). Both assert: the STOP file is still there, no `interruptedBy`, and no
   `Stop mark found` line. A mark that is already there when a step starts is AC-11, not this case.
-- **AC-30:** WHEN a found entry is in the process group that step one just killed, THE SYSTEM SHALL send it SIGKILL
+- **AC-30:** `[built]` WHEN a found entry is in the process group that step one just killed, THE SYSTEM SHALL send it SIGKILL
   and SHALL not count it; a cleanup that finds only such entries SHALL print nothing.
-- **AC-31:** WHEN the macOS list output is larger than 1 MiB, THE SYSTEM SHALL parse it whole (the parser test feeds
+- **AC-31:** `[built]` WHEN the macOS list output is larger than 1 MiB, THE SYSTEM SHALL parse it whole (the parser test feeds
   2 MiB of `ps` text); the real call SHALL use a 64 MiB buffer.
-- **AC-32:** THE SYSTEM SHALL update the docs of the Contract's "Docs" part. The test checks: README.md holds
+- **AC-32:** `[deferred]` THE SYSTEM SHALL update the docs of the Contract's "Docs" part. The test checks: README.md holds
   `run --stop` and a heading `If the machine gets slow`; docs/GLOSSARY.md holds `**Run mark**`, `**Leftover
   process**`, `**Cleanup**` and `**Stop mark**`; the drive skill holds `run --stop` and `Cleanup is off`; the
   CHANGELOG.md section whose heading starts with `## 0.6.0 — ` holds `run --stop` (the test does not pin
   `unreleased`: defect #62); docs/defects.md has a row `| 63 |` with `child-processes-outlive-call`; the top comment
   of `src/run/process-group.ts` names `leftovers.ts`; CODEMAP.md names `leftovers.ts` and `stop-mark.ts`.
-- **AC-33:** THE SYSTEM SHALL edit the merged specs in place, each with a `## Changes` entry (date, what, why:
+- **AC-33:** `[deferred]` THE SYSTEM SHALL edit the merged specs in place, each with a `## Changes` entry (date, what, why:
   stop1):
   - **v04**: "CLI" (the `--stop` line), the run file fields (`cleanups`, `cleanupOff`, `interruptedBy`), the
     `--status` lines, and AC-51 (a stop mark ends a run like SIGTERM);
@@ -584,7 +586,7 @@ null }[] (at most 20, the first 20 by pid) }`. A bad value refuses the run file 
     (`docs/specs/stats1/SPEC.md:343-344`).
 
   Check: `.claude/bin/trace v04` and `.claude/bin/trace stats1` pass.
-- **AC-34:** IF the stop-mark path holds a symlink (also a dangling one) or a folder, THEN `run --stop` SHALL refuse
+- **AC-34:** `[deferred]` IF the stop-mark path holds a symlink (also a dangling one) or a folder, THEN `run --stop` SHALL refuse
   with the Contract's `it exists and is not a regular file` line, exit 1, and SHALL not write to the link's target;
   a live driver SHALL treat a symlink there as a stop mark and a folder as no stop mark (partner of AC-8, AC-28).
   Tests: a symlink `STOP` → a file outside the repo; after `run --stop` that file is unchanged; after `--resume`
@@ -650,6 +652,8 @@ pnpm test:procs                    # the real-process tests (AC-2 to AC-5, AC-14
 ```
 
 ## Changes
+
+- 2026-12-03 — Status marks added (release 0.6.7 revision, `.claude/tmp/review/r10-trace.md` at `47846df`). Built and tested: AC-1, 6, 13, 15, 16, 17, 21, 23, 24, 25, 26, 27, 30, 31. Moved to watch1: AC-2, 3, 14, and the signal part of AC-4. Deferred: the rest, including AC-32 and AC-33 — trace counts them only through a fixture line in `tests/fixtures/allow1-verifies.json`, not a test. No criterion text changed.
 
 - 2026-11-29 — Stage watch1 replaces the way to know an own process (the run mark in `ps -E` alone). Why: the
   check on macOS on 29/11 showed that `ps -E` does not show the mark of `/bin/sleep` and of a `node` with a
