@@ -118,6 +118,42 @@ On 2026-12-03, 24 imports go against the layers. arch-guard blocks new ones; the
 
 Not covered by the layers: the harness (`templates/claude/`, bash). Half of the product's rules live there.
 
+### File size
+
+**Rule (decided 2026-12-03):** one file does one job. Aim for 100–200 lines; the hard limit is **300**
+(`gates.json → slo.maxFileLines`, checked by `health` at gate:measure).
+
+Why: an agent reads a whole file to change part of it. A 500-line file with three jobs costs tokens and makes an
+Edit miss more often. A file cut too small spreads one feature over many reads. One job per file is the real
+rule; the line numbers measure it.
+
+How it is measured: file reads per sub-task (`docs/metrics/calls.csv`) before and after the splits.
+
+State on 2026-12-03: 102 files, mean 155 lines, median 113. **15 files are over 300.** `health` treats a file
+over the limit that did not grow as old debt, not a failure, so the limit holds from now on and the old debt goes
+in 0.6.9:
+
+| File | Lines | Split into |
+| --- | --- | --- |
+| `run/leftovers.ts` | 516 | `proc-list.ts` (read the process list: the macOS/Linux adapter) + `leftovers.ts` (cleanup) |
+| `claude/update-plan.ts` | 495 | `settings-merge.ts`, `manifest.ts`, `update-plan.ts`; `toolVersion` to the shared settings module |
+| `run/engine/gates.ts` | 494 | `gate-common.ts` (ask, recordGate, comment…), `accept-gate.ts`, `limit-gate.ts` — ends the import cycle of 5 files |
+| `run/engine/index.ts` | 448 | `index.ts` (start, resume, cancel) + `status.ts`; `run --stats` to `commands/run.ts` |
+| `claude/sandbox.ts` | 438 | `sandbox.ts` (what to allow) + `sandbox-merge.ts` (merge into `settings.json`) |
+| `run/claude.ts` | 421 | `run/claude/`: `args.ts`, `result.ts`, `call.ts` — the model adapter |
+| `run/prompts.ts` | 381 | seam chosen in the 0.6.9 plan |
+| `run/engine/steps-spec.ts` | 376 | seam chosen in the 0.6.9 plan |
+| `run/engine/context.ts` | 357 | seam chosen in the 0.6.9 plan |
+| `run/run-file.ts` | 354 | seam chosen in the 0.6.9 plan |
+| `run/schemas.ts` | 353 | seam chosen in the 0.6.9 plan |
+| `run/engine/steps-task.ts` | 352 | seam chosen in the 0.6.9 plan |
+| `run/engine/steps-plan.ts` | 326 | seam chosen in the 0.6.9 plan |
+| `run/engine/call.ts` | 318 | seam chosen in the 0.6.9 plan |
+| `run/engine/frozen.ts` | 312 | seam chosen in the 0.6.9 plan |
+
+The first six seams come from the names and line numbers of their functions; the bodies were not read. Line
+counts after a split are estimates.
+
 ## 5. Where we are going, and why
 
 ```mermaid
