@@ -120,7 +120,7 @@ Not covered by the layers: the harness (`templates/claude/`, bash). Half of the 
 
 ### File size
 
-**Rule (decided 2026-12-03):** one file does one job. Aim for 100–200 lines; the hard limit is **300**
+**Rule (decided 2026-12-03, ADR 0012):** one file does one job. Aim for 100–200 lines; the hard limit is **300**
 (`gates.json → slo.maxFileLines`, checked by `health` at gate:measure).
 
 Why: an agent reads a whole file to change part of it. A 500-line file with three jobs costs tokens and makes an

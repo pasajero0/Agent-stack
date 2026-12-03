@@ -33,3 +33,4 @@ A later change to an accepted ADR goes into its `## Amendments` with a date.
 | [0009](0009-spec-summary-first.md) | A spec opens with a summary the human approves from | Proposed |
 | [0010](0010-spec-stays-markdown.md) | The spec stays markdown; JSON only for role outputs | Accepted |
 | [0011](0011-layers.md) | Layers of `src/`: who may import whom | Accepted |
+| [0012](0012-file-size.md) | One job per file: aim for 100–200 lines, limit 300 | Accepted |
