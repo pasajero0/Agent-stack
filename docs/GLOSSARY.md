@@ -309,3 +309,20 @@ it here first.
 - **Seed files** — files `init` writes once and `update` leaves alone: `CLAUDE.md`, `CODEMAP.md`,
   `gates.json`, `settings.local.json`. One exception: `update` adds a missing `routing` block, or a missing top-level
   key of it, to `gates.json`.
+
+## Architecture
+
+The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
+
+- **Module** — a part of the code that does one job for the user and does not take code from a sibling module.
+  agent-stack has two: the **installer** (`claude/`, `detect/`, `mcp/`, `usage/`) and the **driver** (`run/`).
+- **Shared kernel** — code both modules use and that takes code from neither: the helpers (`utils/`) and, from
+  0.6.9, the shared settings (`gates.json` defaults, routing, spec flow).
+- **Layer** — a floor inside one module that may take code only from the floors below it. Only the driver has
+  layers: the **step machine** (`run/engine/`) above the **driver core** (`run/*.ts`). The **reports**
+  (`run/stats/`, `run/metrics/`) sit beside the step machine and only read run files.
+- **Entry** — `commands/` and `cli.ts`: the place that wires the modules together (a composition root). It may
+  take code from everything and has no rule.
+- **Dependency rule** — one entry of `gates.json → layers`: the files it covers may not add an import that
+  matches its `forbid` patterns. arch-guard checks it. The key is named `layers`, but a rule can guard a module,
+  a layer or the shared kernel.
