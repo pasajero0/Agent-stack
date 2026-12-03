@@ -577,7 +577,7 @@ stays unused is a candidate for removal.
 | `/grill` skill | never called | the clarify step asks the grill questions (at most 5 main and 10 minor); the driver loads the skill's `## Under the driver` section |
 | `evidence-gate` hook | ran 218 times, stopped nothing | ran 580 times, output once — removed in 0.6.0 |
 | `cheat-guard` hook | never blocked | blocked 11 times in the last 7 days; the driver also checks skip marks and frozen tests itself, from the same `cheatPatterns` |
-| `arch-guard` hook | never blocked (no `layers` until an ADR sets them) | this repo set 8 `layers` rules on 2026-12-03 ([ADR 0011](docs/adr/0011-layers.md)); no block yet |
+| `arch-guard` hook | never blocked (no `layers` until an ADR sets them) | this repo set 5 dependency rules in `layers` on 2026-12-03 ([ADR 0011](docs/adr/0011-layers.md)); no block yet |
 | `bin/health` | never run in the project | 31 runs in the last 7 days; since 0.6.6 gate `measure` runs it before every accept |
 | `post-edit-lint` hook | never reported (`lintMatch` empty) | still silent: this repo has no linter |
 | `task-analyzer` subagent | never called | never called; removed in 0.6.0 |

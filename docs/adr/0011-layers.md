@@ -1,4 +1,4 @@
-# 0011. Layers of `src/`: who may import whom
+# 0011. Modules, a shared kernel and dependency rules in `src/`
 
 - **Status:** Accepted — the human added the `layers` block to `.claude/gates.json` on 2026-12-03
 - **Decided:** 2026-12-03 (release 0.6.7 revision, step R5)
@@ -63,6 +63,21 @@ blocked (exit 2), each allowed import passed (exit 0), and an edit next to an ex
      piece down.
 - The runtime import cycle of 5 files inside `run/engine/` (`gates`, `measure`, `defer`, `replace-verify`,
   `spec-change`) is not a layer rule; step R4 (`gates.ts` split) handles it.
+
+## Amendments
+
+- 2026-12-03 — **Two modules on a shared kernel, five rules** (Leonid: "5 is better than 8: easier to keep; we can
+  add more later"). The eight floors above were not a real stack: the installer and the driver stand side by side
+  and take no code from each other; `utils/` (and the shared settings from 0.6.9) is a shared kernel under both;
+  `commands/` and `cli.ts` are the entry. Layers exist only inside the driver: the step machine over the driver
+  core, with the reports beside it. The words are in `docs/GLOSSARY.md` → Architecture; the picture in
+  `docs/architecture.md` §4. The `layers` block becomes five rules (`.claude/tmp/layers-block.json`): the shared
+  kernel takes nothing; the installer takes nothing from the driver or the entry; the driver core nothing from the
+  step machine, the reports or the installer; the step machine nothing from the reports or the installer; the
+  reports nothing from the step machine or the installer. `stats/` and `metrics/` are one part now, so
+  `stats/split.ts` → `metrics/steps-table.ts` is no longer wrong: **23** wrong-way imports remain. Checked with
+  the real `arch-guard.sh` in a scratch copy: 14 of 14 cases as meant. The model adapter of 0.6.9 goes to
+  `run/model/`, not `run/claude/`, because rule 3 reads `../claude/` as the installer.
 
 ## Sources
 

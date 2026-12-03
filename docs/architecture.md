@@ -187,30 +187,56 @@ What the stops cost (`.claude/tmp/review/r8-stops.md`, task runs up to 0.6.6): 7
 (33 %). `tests-changed` was needed 1 time in 23, `test-conflict` 8 in 28. False stops cost 111 min of waiting and
 one night of 8.3 h. Making the guards stop only for a dangerous action is work for 0.7; 33 % is the baseline.
 
-## 4. Inside `src/`: layers
+## 4. Inside `src/`: two modules on a shared kernel
 
-Source: `.claude/tmp/review/r3-modules.md`, `r5-layers.md`; rules in `gates.json → layers` (ADR 0011). Arrows
-point down: a layer may import only the layers below it.
+Source: `.claude/tmp/review/r3-modules.md`, `r5-layers.md`; rules in `gates.json → layers` (ADR 0011). Words:
+`docs/GLOSSARY.md` → Architecture.
 
-| # | Layer | Folder | Files / lines | What is there |
-| --- | --- | --- | --- | --- |
-| 1 | Helpers | `utils/` | 2 / 57 | shell, logger |
-| 2 | Leaves | `detect/`, `usage/` | 6 / 705 | read the project; count harness use in logs |
-| 3 | MCP | `mcp/` | 3 / 68 | MCP catalog and install |
-| 4 | Installer | `claude/` | 8 / 1609 | deploy and update the harness |
-| 5 | Driver core | `run/*.ts` | 20 / 4053 | run file, config, git, one `claude` call, checks, process cleanup, allow list |
-| 6 | Step machine | `run/engine/` | 33 / 6139 | step table, steps, gates, cards, resume |
-| 7 | Reports | `run/stats/`, `run/metrics/` | 18 / 2290 | `run --stats`, SLO, metrics tables |
-| 8 | Commands | `commands/`, `cli.ts` | 12 / 928 | the CLI entry |
+```mermaid
+flowchart TB
+  entry["Entry<br/>commands/, cli.ts"]
+  subgraph inst["Module: installer"]
+    i["claude/ · detect/ · mcp/ · usage/"]
+  end
+  subgraph drv["Module: driver"]
+    sm["Step machine<br/>run/engine/"] --> core["Driver core<br/>run/*.ts"]
+    rep["Reports<br/>run/stats/, run/metrics/"] --> core
+  end
+  kernel["Shared kernel<br/>utils/ · settings (from 0.6.9)"]
+  entry --> inst
+  entry --> drv
+  inst --> kernel
+  core --> kernel
+```
 
-The key border is between 5 and 6: the driver core does the work ("hands"), the step machine decides what comes
-next ("head").
+This is not a stack of layers. It is a modular monolith: two modules side by side that take no code from each
+other, a shared kernel under both, and an entry on top. Only the driver has layers inside: the step machine
+decides what comes next ("head"), the driver core does the work ("hands"). The reports only read run files.
 
-On 2026-12-03, 24 imports go against the layers. arch-guard blocks new ones; the old ones move in 0.6.9 (ADR
-0011): shared files out of `run/engine/` (13), a shared settings module for `claude/` and `run/` (6),
-`run --stats` wiring to `commands/run.ts` (3), two small pieces down (2).
+| Part | Folder | Files / lines | What is there |
+| --- | --- | --- | --- |
+| Shared kernel | `utils/` (+ settings from 0.6.9) | 2 / 57 | shell, logger |
+| Installer | `claude/`, `detect/`, `mcp/`, `usage/` | 17 / 2382 | read the project, deploy and update the harness, MCP, harness use in logs |
+| Driver core | `run/*.ts` | 20 / 4053 | run file, config, git, one `claude` call, checks, process cleanup, allow list |
+| Step machine | `run/engine/` | 33 / 6139 | step table, steps, gates, cards, resume |
+| Reports | `run/stats/`, `run/metrics/` | 18 / 2290 | `run --stats`, SLO, metrics tables |
+| Entry | `commands/`, `cli.ts` | 12 / 928 | the CLI; wires the modules |
 
-Not covered by the layers: the harness (`templates/claude/`, bash). Half of the product's rules live there.
+Five dependency rules (`gates.json → layers`, checked by arch-guard):
+
+| # | Rule | Wrong-way imports on 2026-12-03 |
+| --- | --- | --- |
+| 1 | The shared kernel takes nothing. | 0 |
+| 2 | The installer takes no code from the driver or the entry. | 2 |
+| 3 | The driver core takes no code from the step machine, the reports or the installer. | 9 |
+| 4 | The step machine takes no code from the reports or the installer. | 5 |
+| 5 | The reports take no code from the step machine or the installer. | 7 |
+
+23 in all. arch-guard blocks new ones; the old ones move in 0.6.9 (ADR 0011): shared files out of `run/engine/`,
+a shared settings module, `run --stats` wiring to `commands/run.ts`, two small pieces down. A sixth rule —
+the shared settings take nothing but the helpers — comes with the settings folder.
+
+Not covered by the rules: the harness (`templates/claude/`, bash). Half of the product's rules live there.
 
 ### File size
 
@@ -234,7 +260,7 @@ in 0.6.9:
 | `run/engine/gates.ts` | 494 | `gate-common.ts` (ask, recordGate, comment…), `accept-gate.ts`, `limit-gate.ts` — ends the import cycle of 5 files |
 | `run/engine/index.ts` | 448 | `index.ts` (start, resume, cancel) + `status.ts`; `run --stats` to `commands/run.ts` |
 | `claude/sandbox.ts` | 438 | `sandbox.ts` (what to allow) + `sandbox-merge.ts` (merge into `settings.json`) |
-| `run/claude.ts` | 421 | `run/claude/`: `args.ts`, `result.ts`, `call.ts` — the model adapter |
+| `run/claude.ts` | 421 | `run/model/`: `args.ts`, `result.ts`, `call.ts` — the model adapter (not `run/claude/`: rule 3 reads `../claude/` as the installer) |
 | `run/prompts.ts` | 381 | seam chosen in the 0.6.9 plan |
 | `run/engine/steps-spec.ts` | 376 | seam chosen in the 0.6.9 plan |
 | `run/engine/context.ts` | 357 | seam chosen in the 0.6.9 plan |
@@ -252,7 +278,7 @@ counts after a split are estimates.
 
 ```mermaid
 flowchart LR
-  now["Now<br/>modular monolith<br/>8 layers, 24 wrong-way imports"]
+  now["Now<br/>modular monolith<br/>2 modules, 5 rules, 23 wrong-way imports"]
   hex["0.6.9<br/>ports and adapters<br/>inside the driver"]
   mk["After the stable point<br/>microkernel for the harness<br/>hooks, roles, steps as plugins"]
   pk["Only if needed<br/>separate packages"]
@@ -265,7 +291,7 @@ the driver, a microkernel around it.
 | Style | Where | Why | Why not earlier |
 | --- | --- | --- | --- |
 | **Modular monolith** (now) | the whole package | One person, one release, one build: the simplest thing that works. | Stays the base. |
-| **Ports and adapters** | inside the driver | The step machine talks to ports — model, git, run file, checks, processes; `claude -p`, git, the disk, `ps`/`kill` are adapters. (1) The step machine is tested without a real `claude` — the fake `claude` of the tests already acts as an adapter. (2) macOS and Linux differences stay in the adapters. (3) A second model (ADR 0007) is one more adapter. (4) The 24 wrong-way imports show that the core knows too much. | Starts in 0.6.9 with the four moves of ADR 0011. |
+| **Ports and adapters** | inside the driver | The step machine talks to ports — model, git, run file, checks, processes; `claude -p`, git, the disk, `ps`/`kill` are adapters. (1) The step machine is tested without a real `claude` — the fake `claude` of the tests already acts as an adapter. (2) macOS and Linux differences stay in the adapters. (3) A second model (ADR 0007) is one more adapter. (4) The 23 wrong-way imports show that the core knows too much. | Starts in 0.6.9 with the four moves of ADR 0011. |
 | **Microkernel with plugins** | around the driver: the harness | Hooks, roles and steps become pluggable parts with a contract (input, output, exit code), so a part can come from another library. The harness is already files by convention; a contract makes it explicit. | The driver must be stable first, or the plugin contract changes every release. |
 | **Separate packages** | installer / driver | The build holds the border instead of rules. | Only when the two parts are released at different times; until then it is extra work. |
 
