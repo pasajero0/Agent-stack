@@ -54,7 +54,8 @@ it here first.
   - **Sub-task** — one step of a story's plan: one reviewable change, roughly one commit, with a `verify` command.
 
   The code is older than these words and is renamed before 1.0. Until then the code says "task" for a sub-task
-  (`tasks.json`, `T1`) and names the story mode `run task`; read those as sub-task and story.
+  (`tasks.json`, `T1`) and names the story mode `run task`; read those as sub-task and story. Target commands
+  (decided 03/12/2026): `run task` runs a task (today `run quick`), `run story` runs a story (today `run task`).
 - **Stage** — the id of a story (`A0`, `PAY-12`, `v04`), with one spec and one branch. The gates
   read the stage from the branch name (`stagePattern`). The id names what the stage does: a word, then a
   number (`stats1`), not a code that only a plan explains (`M1`).
