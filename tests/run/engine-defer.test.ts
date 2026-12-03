@@ -74,6 +74,17 @@ describe("defer1: d <reason> at gate:limit", () => {
     expectPatchHoldsT1(r);
   });
 
+  it("Q1: defer works when .gitignore ignores the whole .claude/ folder", async () => {
+    const r = repo();
+    write(r.dir, ".gitignore", ".claude/\n");
+    git(r.dir, "add", ".gitignore");
+    git(r.dir, "commit", "-q", "-m", "chore: ignore .claude");
+    await toBlockedT1(r);
+    expect(await resumeRun({ ...r.opts({ gate: ["d the API key is not there yet"] }) }), text(r)).toBe(3);
+    expectDeferredThenT2(r, "the API key is not there yet");
+    expectPatchHoldsT1(r);
+  });
+
   it("defer1 AC-1: deferring the last plan task goes to gate:accept", async () => {
     const r = repo();
     await toPlanApprove(r, [plan(), impl({ writes: { "hello.txt": "hello\n" }, subject: "Add the hello file" }), review(), impl({ status: "BLOCKED", report: "stuck", writes: { "bye.txt": "half\n" } })]);

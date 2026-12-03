@@ -76,7 +76,11 @@ function withTreeIndex<T>(ctx: Ctx, use: (g: (args: string[]) => GitResult) => T
   rmSync(index, { force: true });
   try {
     must(g(["read-tree", "HEAD"]), "read-tree");
-    must(g(["add", "-A", "--", ...taskPathspec(ctx)]), "add");
+    const added = g(["add", "-A", "--", ...taskPathspec(ctx)]);
+    // When `.gitignore` ignores `.claude/`, git refuses the exclude of `.claude/tmp`; `add -A` skips ignored paths
+    // by itself, so the plain `.` is enough there. The spec file stays out of the diff through the diff pathspec.
+    if (!added.ok && /ignored by one of your \.gitignore/.test(added.stderr)) must(g(["add", "-A", "--", "."]), "add");
+    else must(added, "add");
     return use(g);
   } finally {
     rmSync(index, { force: true });
