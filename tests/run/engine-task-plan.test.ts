@@ -416,4 +416,16 @@ describe("task mode: base-check, tasks and gate:accept", () => {
     // AC-63: a fix task is not start-checked (every verify is green before it, by design).
     expect(run.tasks.find((t) => t.id === "F1")?.notes.join("\n") ?? "").not.toContain("passed before");
   });
+
+  it("Q1: the gate:accept card after a fix task says the final check was skipped, why, and what ran instead", async () => {
+    const r = repo();
+    await toPlanApprove(r, [
+      plan(),
+      ...twoTasksDone(),
+      impl({ model: "opus", writes: { "hello.txt": "hello, world\n" }, subject: "Greet the world" }),
+      review(),
+    ]);
+    expect(await resumeRun({ ...r.opts({ gate: ["a", "r", "greet the world", "a"] }) }), text(r)).toBe(0);
+    expect(text(r)).toContain("Final check skipped after fix task F1: its own checks cover every task's verify; ran instead: .claude/bin/verify → 0");
+  });
 });

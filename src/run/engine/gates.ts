@@ -184,6 +184,13 @@ function acceptCard(ctx: Ctx, final: Measures["final"], measured: readonly Measu
     }
   }
   if (final === null && everyTaskDeferred(run)) f.add("Final check: none (every task is deferred)");
+  // After a fix task the final check is skipped on purpose: say why and what ran instead. No colon after "check",
+  // so the line is not counted as a final check result.
+  const lastTask = run.tasks.at(-1);
+  if (final === null && lastTask !== undefined && /^F\d+$/.test(lastTask.id)) {
+    const ran = lastTask.checks.filter((c) => !c.skipped).map((c) => `${c.cmd} → ${c.exit}`).join("; ");
+    f.whole(`Final check skipped after fix task ${lastTask.id}: its own checks cover every task's verify; ran instead: ${ran || "none"}`);
+  }
   for (const m of measured) f.add(measureLine(m));
   // measure2 AC-5: the human accepted the red measurements at gate:measure; the reason stays on the card.
   const last = run.gates.at(-1);
