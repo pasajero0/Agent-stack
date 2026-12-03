@@ -70,7 +70,8 @@ export async function runLoop(ctx: Ctx): Promise<ExitCode> {
         // allow1 AC-10: a refused check command stops at gate:limit, back to this step; nothing of it runs again.
         if (!(e instanceof CommandRefused)) {
           // defer1 AC-14: a deferral recorded before a failed patch write or reset is kept, so --resume finishes it.
-          if (snap !== null && e instanceof RunError && !(e instanceof DeferFailed)) {
+          // Q1: an error that is not a RunError (a git failure, say) puts the run back too, so the next --resume answer is accepted.
+          if (snap !== null && !(e instanceof Interrupted) && !(e instanceof DeferFailed)) {
             // A changed gate keeps its new card, so --status shows what to read again (AC-68).
             const card = e instanceof GateChanged ? run.card : snap.card;
             // measure2 AC-9: the measurements of the new source stay with the new card, so a resume runs nothing again.
