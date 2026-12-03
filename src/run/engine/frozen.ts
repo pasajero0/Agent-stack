@@ -40,7 +40,7 @@ export const SKIPS = SKIPS_REGEX;
 
 const count = (text: string, re: RegExp): number => (text.match(re) ?? []).length;
 
-const isTestFile = (globs: string[], p: string): boolean => globs.some((g) => globMatch(g, p));
+export const isTestFile = (globs: string[], p: string): boolean => globs.some((g) => globMatch(g, p));
 
 /** The kind of what is at `path` now: gone, a regular file, or something else (a folder, a submodule). */
 function kindOf(path: string): "gone" | "file" | "other" {

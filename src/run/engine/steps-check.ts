@@ -14,6 +14,7 @@ import { newChanges, newPassedChanges, testChangesText } from "./frozen.js";
 import { specPath } from "./plan-file.js";
 import { finishReplaceVerify } from "./replace-verify.js";
 import { lastImplement, START_NOTE } from "./steps-implement.js";
+import { changedTestFiles, headTree, noteGreen, testFileCommand } from "./test-files.js";
 import { baseOf, failAttempt, taskOf, timedOutError, toLimit } from "./task-core.js";
 import { taskNext, type StepEvent } from "./transitions.js";
 
@@ -43,6 +44,7 @@ export function needsRerun(r: CheckRun): boolean {
 /** What a refused check item is called on the gate:limit card (allow1). */
 function whatOf(item: CheckItem, taskId: string): string {
   if (item.label === "verify") return `${taskId} verify`;
+  if (item.label === "test-files") return "commands.testFile";
   return item.label === "test" ? "commands.test" : "commands.lint";
 }
 
@@ -74,6 +76,9 @@ export const checks: StepHandler = async (ctx, id) => {
   finishReplaceVerify(ctx, task);
   const info = ctx.mode.taskInfo(ctx, task.id);
   const items = ctx.mode.checkItems(ctx, task, info);
+  // Q1: the test files this task added or changed run first, so a red new test shows at once.
+  const fileCmd = testFileCommand(ctx.cfg.commands.testFile, changedTestFiles(ctx.projectDir, baseOf(task), ctx.cfg.testGlobs));
+  if (fileCmd !== "") items.unshift({ label: "test-files", cmd: fileCmd });
   const runs: CheckRun[] = [];
   // Q1 AC-78: the number and the count of the lines are of the commands that run; an empty one is skipped.
   const count = items.filter((it) => it.cmd.trim() !== "").length;
@@ -84,6 +89,8 @@ export const checks: StepHandler = async (ctx, id) => {
     if (r.aborted) throw new Interrupted();
     if (r.timedOut) throw timedOutError(ctx, "checks", r);
     runs.push(r);
+    // Q1: a red new test ends the checks here; the rest would only run on a tree that is already red.
+    if (item.label === "test-files" && !r.skipped && r.exit !== 0) break;
   }
   task.checks = runs.map((r, i) => ({
     cmd: r.cmd.trim() === "" ? `(empty ${items[i]?.label ?? "check"} command)` : r.cmd,
@@ -195,6 +202,11 @@ export const commit: StepHandler = async (ctx, id) => {
   const dir = ctx.projectDir;
   const base = baseOf(task);
   const after = (): StepEvent => {
+    // Q1: a clean tree after the commit is the tree the checks ran on; gate:measure does not run their green commands again.
+    if (dirtyPaths(dir).length === 0) {
+      const tree = headTree(dir);
+      for (const c of task.checks) if (!c.skipped && c.exit === 0 && c.firstExit === undefined) noteGreen(ctx.run, tree, c.cmd);
+    }
     const next = ctx.mode.nextTaskAfter(ctx, task.id);
     return next === null ? { type: "committed-last" } : { type: "committed", task: next };
   };

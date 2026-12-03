@@ -70,11 +70,13 @@ describe("measure2: the measurements before gate:accept", () => {
     const steps = run.steps.map((s) => s.step);
     expect(steps.indexOf("gate:measure")).toBeGreaterThan(steps.indexOf("commit:Q1"));
     expect(steps.indexOf("gate:accept")).toBeGreaterThan(steps.indexOf("gate:measure"));
-    // base-check, Q1's check, then the measurement: three runs of the test command; no trace in quick mode.
+    // base-check and Q1's check run the test command; Q1 (0.6.8): gate:measure does not run it again on the tree
+    // Q1's check found green, and says so. No trace in quick mode.
     const lines = measureLog(r);
-    expect(lines.length).toBe(4);
-    expect(lines.slice(0, 3).every((l) => testsLine(l, run.id)), lines.join("\n")).toBe(true);
-    expect(lines[3]).toBe(`health  run=${run.id}`);
+    expect(lines.length).toBe(3);
+    expect(lines.slice(0, 2).every((l) => testsLine(l, run.id)), lines.join("\n")).toBe(true);
+    expect(lines[2]).toBe(`health  run=${run.id}`);
+    expect(r.out).toContain("gate:measure: commands.test skipped; it already ran green on this tree in this run");
   });
 
   it("measure2 AC-1: task mode runs the final check, then the test command, health and trace <stage>, in this order", async () => {

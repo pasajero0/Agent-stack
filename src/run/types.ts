@@ -256,6 +256,16 @@ export interface RunFile {
   env?: RunEnv;
   /** The last measurements before gate:accept (measure2). Optional: an older run file has none. */
   measures?: Measures;
+  /** Q1: the tree hash of HEAD when gate:measure found every measurement green on a clean tree. Optional. */
+  greenTree?: string;
+  /** Q1: the commands this run saw exit 0 on a clean tree, so gate:measure does not run them again there. Optional. */
+  greenRuns?: GreenRun[];
+}
+
+/** Q1: one command that exited 0 (on its first run) on the clean tree `tree`. */
+export interface GreenRun {
+  tree: string;
+  cmd: string;
 }
 
 /** gates.json values the driver needs, with the `run` key's defaults filled in. */

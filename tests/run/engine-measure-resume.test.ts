@@ -151,7 +151,8 @@ describe("measure2 AC-9: the measure source", () => {
     const run = r.run();
     expect(run.next).toBe("gate:accept");
     expect(run.measures).toBeDefined();
-    expect(count(r, "tests")).toBe(before + 1);
+    // Q1 (0.6.8): the test command already ran green on this tree in this run, so gate:measure does not run it again.
+    expect(count(r, "tests")).toBe(before);
     expect(run.steps.filter((s) => s.step === "gate:measure").length).toBe(2);
   });
 });
