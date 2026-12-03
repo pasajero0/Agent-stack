@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.6.7 — Revision: the docs tell the truth; architecture, ADRs and layers written down
+
+No driver behaviour changes. Docs, the harness text `_normative.md`, and this repository's settings.
+
+- **README audited line by line** against the code (each claim: works / half / no, with a file and line). Every
+  "no" is rewritten to what works or marked "not yet". The README now uses the size ladder in Jira's words (task,
+  story, epic, sub-task) and links to the architecture and the ADRs.
+- **New `docs/architecture.md`:** the three parts of the product (harness, driver, installer), how work enters,
+  one story and one sub-task step by step, who answers the gates, when a run stops and what the stops cost, the
+  layers of `src/`, the file size rule, and where the architecture is going and why (ports and adapters inside the
+  driver, a microkernel for the harness later). 8 mermaid schemes.
+- **ADRs 0003–0012 recorded** in `docs/adr/`, with a list and the numbering rule (a number never changes). 0002
+  (allow list) is accepted. New: 0010 the spec stays markdown, 0011 layers of `src/`, 0012 one job per file
+  (aim 100–200 lines, limit 300). 0009 (spec summary first) stays proposed.
+- **`_normative.md`:** `mode: interactive` is a rule for the model, no hook checks it; under the driver a broken
+  SLO stops at gate:measure, in a chat nothing runs `health`; the implementer's model comes from `routing` under
+  the driver.
+- **Spec `stop1` marked:** each criterion carries `[built]`, `[moved to watch1]` or `[deferred]` (14 of 34 built).
+- **CODEMAP** names all 102 files of `src/`.
+- **Glossary:** the size ladder (task, story, epic, sub-task) and the target command names (`run task` for a task,
+  `run story` for a story, before 1.0).
+- **This repository's settings** (`.claude/gates.json`, by hand): 8 `layers` rules (arch-guard now checks them),
+  `slo.maxFileLines` 300, `codeBy: "driver"`, `evidenceGate` removed.
+
 ## 0.6.6 — Measurements: the accept card tells the truth, every number in CSV, driver targets in `run --stats`
 
 - **New `gate:measure` before `gate:accept`, in quick and task mode** (stage `measure2`). After the last task the
