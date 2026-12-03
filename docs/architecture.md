@@ -46,6 +46,26 @@ allowed check commands (`run.allowedCommands`). `detect` knows Node, Python, Go 
 `generate` then `run` on 7 fresh repositories (`scripts/eval/try.mjs:22,100`, `evals/tasks/`). Not measured yet:
 a large real project in Python or Go.
 
+### How work enters
+
+Source: ADR 0003, ADR 0004.
+
+```mermaid
+flowchart LR
+  h(["human"]) --> o1["operator chat<br/>feature X · worktree A"]
+  h --> o2["operator chat<br/>story Y · worktree B"]
+  o1 -- "one change" --> q["run quick"]
+  o1 -- "a feature" --> t["run task"]
+  t -- "too big: epic" --> split["split into stories"]
+  o2 --> t2["run task"]
+```
+
+- A human always talks to an operator chat: one operator per feature, story or release, each in its own
+  worktree. The run lock is per folder, so operators do not block each other.
+- The chat writes no code. A small fix is `run quick`. Only when the driver itself is broken does the human set
+  `codeBy: "anyone"` for one fix commit, then set it back (ADR 0004).
+- Merging branches and token spend are the human's. Preparing a worktree is manual today.
+
 ## 2. One story: `run task`
 
 Source: the transition table `src/run/engine/transitions.ts`. The code picks the next step from this table, never
@@ -77,6 +97,22 @@ flowchart LR
 
 `run quick` is the short road: base-check → one task → gate:measure → gate:accept. No spec, no plan.
 
+### Who answers the gates
+
+Source: ADR 0005; `docs/GLOSSARY.md`, Run modes.
+
+```mermaid
+flowchart LR
+  card["gate card"] --> mode{"run mode"}
+  mode -- "human on the loop (default)" --> op["the operator chat answers<br/>with the recommended answer"]
+  mode -- "human in the loop" --> hu["the human answers<br/>the operator gives a recommendation"]
+  op -- "hard stop" --> hu
+```
+
+Hard stops — the operator always asks the human: a check command with network, `rm` or a path outside the repo;
+high machine load; a fact only the human can probe; anything irreversible; a red result is never accepted. Push,
+merge and tag stay with the human in every mode. The mode is the operator's rule, not a driver setting.
+
 ## 3. One sub-task
 
 ```mermaid
@@ -88,10 +124,41 @@ flowchart LR
   commit -- "last" --> M{{"gate:measure"}}
   impl & checks & review -- "retry" --> impl
   impl & checks & review -- "attempts used, BLOCKED, TEST_CONFLICT" --> L{{"gate:limit"}}
-  L -- "r retry · v take a fix · e new verify" --> impl
+  L -- "r retry" --> impl
+  L -- "v I fixed it · e new verify" --> checks
   L -- "d defer" --> next["next sub-task"]
   L -- "c" --> cancelled(["cancelled"])
 ```
+
+### When a run stops
+
+Source: `src/run/engine/limit-prompt.ts`, `transitions.ts`, `cleanup-gate.ts`. Every stop is a gate: the driver
+writes the card, waits, and a `--resume` with the answer goes on.
+
+```mermaid
+flowchart LR
+  subgraph why["Why gate:limit opens"]
+    a["attempts used<br/>blocked<br/>review loop"]
+    tc["test-conflict<br/>the test and the spec disagree"]
+    tch["tests-changed<br/>the role changed a test"]
+    dec["decision<br/>the role asks the human"]
+    ref["refused-command<br/>not on the allow list"]
+    fuse["fuse<br/>calls or $ used up"]
+  end
+  a --> o1["r retry · v I fixed it · d defer · e new verify · c cancel"]
+  tc --> o2["r answer the implementer · c"]
+  tch --> o3["a allow these changes · r retry · c"]
+  dec --> o4["r answer · c"]
+  ref --> o5["r retry after editing the list · c"]
+  fuse --> o6["f raise the fuse · c"]
+```
+
+Other stops: gate:cleanup-off (process cleanup is off at a start or a resume: `g` go on, `c` cancel); a changed
+approved spec sends the run back to gate:spec-approve.
+
+What the stops cost (`.claude/tmp/review/r8-stops.md`, task runs up to 0.6.6): 76 stops, 25 needed a human
+(33 %). `tests-changed` was needed 1 time in 23, `test-conflict` 8 in 28. False stops cost 111 min of waiting and
+one night of 8.3 h. Making the guards stop only for a dangerous action is work for 0.7; 33 % is the baseline.
 
 ## 4. Inside `src/`: layers
 
