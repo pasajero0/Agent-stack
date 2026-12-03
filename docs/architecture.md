@@ -156,6 +156,33 @@ flowchart LR
 Other stops: gate:cleanup-off (process cleanup is off at a start or a resume: `g` go on, `c` cancel); a changed
 approved spec sends the run back to gate:spec-approve.
 
+### When the spec is wrong in the middle of a run
+
+Now (`src/run/engine/spec-change.ts`, flow `branch`): the human or the chat edits `SPEC.md` (a doc; spec-gate lets
+it through, `openPaths`) and commits. At the next implement, gate:plan-approve or gate:accept the driver sees the
+change and opens gate:spec-approve with the diff. `approve` with a reason returns the run to where it was;
+`restore` undoes the edit.
+
+**Known gap: the plan is not rebuilt.** The sub-tasks of the old plan do not cover a new or changed criterion.
+The only way out today is to cancel and start the story again. Example: run `r-20261202-003000` (stage measure1)
+stopped on a review "spec: unclear", was cancelled, and the work started again as a new spec (measure2) and a new
+run (`.claude/tmp/review/r8-stops.md`, stop 72). A story costs 96 min of work on average (`docs/metrics/runs.csv`).
+
+Target (planned for 0.6.8):
+
+```mermaid
+flowchart LR
+  edit["SPEC.md changed"] --> SA{{"gate:spec-approve<br/>changed criteria · sub-tasks not done"}}
+  SA -- "approve: keep the plan" --> back["back where the run was"]
+  SA -- "replan" --> plan["plan role: rebuild only the sub-tasks not done"] --> PA{{"gate:plan-approve"}} --> go["next sub-task"]
+  SA -- "restore" --> back
+```
+
+- The card names the criteria that were added, changed or removed (`AC-n` ids) and the sub-tasks not done yet.
+- `replan` keeps the commits of the done sub-tasks; the plan role writes the rest against the new spec.
+- Measured by: stories cancelled and started again because of the spec (the goal is 0), and the time from the
+  spec edit to the next sub-task.
+
 What the stops cost (`.claude/tmp/review/r8-stops.md`, task runs up to 0.6.6): 76 stops, 25 needed a human
 (33 %). `tests-changed` was needed 1 time in 23, `test-conflict` 8 in 28. False stops cost 111 min of waiting and
 one night of 8.3 h. Making the guards stop only for a dangerous action is work for 0.7; 33 % is the baseline.
