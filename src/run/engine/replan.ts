@@ -3,21 +3,22 @@
  * as `a` does, records `replan`, sets the replan marker, keeps the old plan copy and deletes tasks.json, so the plan
  * step rebuilds the sub-tasks not done; the open sub-task's work goes into the replan patch. While the marker is set,
  * the plan step gets the replan block and the checks of the new sub-tasks from here. Spec:
- * docs/specs/replan1/SPEC.md, Contract "`p <reason>` and plain `p`", "Plan step in replan", AC-2, AC-3, AC-4, AC-10,
- * AC-11, AC-13.
+ * docs/specs/replan1/SPEC.md, Contract "`p <reason>` and plain `p`", "Plan step in replan", "gate:plan-approve after a
+ * replan", AC-2, AC-3, AC-4, AC-6, AC-10, AC-11, AC-13, AC-14.
  */
 import { copyFileSync, existsSync, readFileSync, renameSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { writeRun } from "../store.js";
+import type { RunTask } from "../types.js";
 import { invalid } from "./card.js";
-import { resumeHint, type Ctx } from "./context.js";
+import { newTask, resumeHint, type Ctx } from "./context.js";
 import { aboveBase, CONTROL, diffEmpty, resetToBase, writePatch } from "./defer.js";
 import { recordGate } from "./gates/common.js";
 import { parsePlan, parseTasks, specAcIds, stageTmp, tasksPath, type PlanTask } from "./plan-file.js";
 import { blobText, commitReason, criteriaChange, criteriaLine, MAX_REASON, notDoneIds, rebaseOpenTask, recordedChange, specBlob, type CriteriaChange } from "./spec-change.js";
-import type { StepEvent } from "./transitions.js";
+import { parseNext, type StepEvent } from "./transitions.js";
 
 /** True for `p` alone or `p` and text: the answer approves a changed spec, then replans. */
 export const isReplanAnswer = (s: string): boolean => /^p(\s|$)/.test(s);
@@ -116,6 +117,38 @@ export function finishReplan(ctx: Ctx, stage: string): StepEvent {
   // Step 6.
   marker.finished = true;
   return { type: "replan" };
+}
+
+const isFix = (id: string): boolean => /^F\d+$/.test(id);
+/** Done (a commit) or deferred: the record stays as it is through a replan (replan1 Terms, m2). */
+const kept = (t: RunTask): boolean => t.deferred !== undefined || t.commit !== null;
+
+/**
+ * `a` at gate:plan-approve while the marker is set (replan1 AC-6, AC-14). `run.tasks` becomes the done and deferred
+ * records unchanged, a new record per new sub-task, then the fix records not done, each reset with its id kept.
+ * Done and deferred fix records stay before the new sub-tasks, so the last record is a plan sub-task or a fix not
+ * done. The marker and the old plan copy go. From implement or gate:accept the run goes to the first new sub-task
+ * (`replanned`, no base-check); from gate:plan-approve no plan was approved before, so base-check runs (`approve`).
+ */
+export function approveReplan(ctx: Ctx, stage: string, tasks: PlanTask[]): StepEvent {
+  const { run } = ctx;
+  const marker = run.replan;
+  if (marker === undefined) throw new Error("gate:plan-approve: no replan marker to approve");
+  const keptPlan = run.tasks.filter((t) => !isFix(t.id) && kept(t));
+  const keptFix = run.tasks.filter((t) => isFix(t.id) && kept(t));
+  const keptIds = new Set(keptPlan.map((t) => t.id));
+  const fresh = tasks.filter((t) => !keptIds.has(t.id)).map((t) => newTask(t.id));
+  const from = parseNext(marker.from).kind;
+  const goOn = from === "implement" || from === "gate:accept";
+  const first = fresh[0]?.id;
+  // The plan role always returns a new sub-task; only a hand edit of tasks.json while the gate waits removes them all.
+  if (goOn && first === undefined) throw new RunError(`The replanned plan has no new sub-task. Restore ${relative(ctx.projectDir, tasksPath(ctx.projectDir, stage))}, then ${resumeHint(run.id)}.`, 1);
+  // The fix keeps its id, so fixComment still finds its reject; its last feedback stays (at the reject, the human's text).
+  const fixes = run.tasks.filter((t) => isFix(t.id) && !kept(t)).map((t) => ({ ...newTask(t.id), lastFeedback: t.lastFeedback }));
+  run.tasks = [...keptPlan, ...keptFix, ...fresh, ...fixes];
+  delete run.replan;
+  rmSync(oldPlanPath(ctx.projectDir, stage), { force: true });
+  return goOn && first !== undefined ? { type: "replanned", task: first } : { type: "approve" };
 }
 
 /** One tasks.json entry as it is on disk: the driver copies done and deferred entries unchanged (m3). */

@@ -79,11 +79,16 @@ export const taskMode: ModeSteps = {
     return first.id;
   },
 
+  /**
+   * The next plan task; after the last one, the first fix task not done (replan1 AC-6: a replan keeps it after the
+   * new sub-tasks), else none, so gate:measure follows.
+   */
   nextTaskAfter(ctx, id) {
     if (isFix(id)) return null;
     const plan = ctx.run.tasks.filter((t) => !isFix(t.id));
     const i = plan.findIndex((t) => t.id === id);
-    return plan[i + 1]?.id ?? null;
+    const fix = ctx.run.tasks.find((t) => isFix(t.id) && t.commit === null && t.deferred === undefined);
+    return plan[i + 1]?.id ?? fix?.id ?? null;
   },
 
   /**

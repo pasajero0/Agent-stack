@@ -1,6 +1,6 @@
 /**
  * gate:plan-approve and its card. Spec: docs/specs/v04/SPEC.md, AC-12, AC-13, AC-14, AC-68, AC-88; allow1 AC-8,
- * AC-9; effort1 AC-8, AC-21.
+ * AC-9; effort1 AC-8, AC-21; replan1 AC-5, AC-6, AC-14.
  */
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
@@ -10,6 +10,7 @@ import { A, decisionFacts, Facts, GateChanged, invalid, sha256, showCard, type C
 import { Interrupted, newTask, resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { driverCheck } from "../driver-check.js";
 import { deletePlan, planSha256, readPlan, readSpec, tasksPath, type PlanTask } from "../plan-file.js";
+import { approveReplan } from "../replan.js";
 import { specChanged, toSpecApprove } from "../spec-change.js";
 import { allowFailed, effectiveList, implementRoute, planTaskInfo } from "../plan-helpers.js";
 import { stageOf } from "../spec-helpers.js";
@@ -205,6 +206,8 @@ export const planApproveGate: StepHandler = async (ctx) => {
     }
     if (s === "a") {
       recordGate(ctx, "gate:plan-approve", "approve");
+      // replan1 AC-6, AC-14: a replanned plan keeps the done and deferred records.
+      if (run.replan !== undefined) return approveReplan(ctx, stage, view.tasks);
       run.tasks = view.tasks.map((t) => newTask(t.id));
       return { type: "approve" };
     }

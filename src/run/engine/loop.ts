@@ -121,7 +121,8 @@ export async function runLoop(ctx: Ctx): Promise<ExitCode> {
       closeStep(run);
       const t = transition(run.next, event, run.returnTo);
       // replan1 AC-2: after p the run goes to plan with returnTo null; the marker keeps where it came from.
-      if (kind === "gate:limit" || event.type === "reapproved" || event.type === "replan") {
+      // replan1 AC-6: the approved replan goes on at its first new sub-task, so nothing returns anywhere.
+      if (kind === "gate:limit" || event.type === "reapproved" || event.type === "replan" || event.type === "replanned") {
         run.returnTo = null;
         run.limitReason = null;
       }
