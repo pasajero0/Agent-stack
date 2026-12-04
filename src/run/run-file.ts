@@ -31,6 +31,7 @@ import type { Mode, RunFile, RunStatus, RunTask } from "./types.js";
 const STATUSES: readonly RunStatus[] = ["running", "waiting", "finished", "cancelled"];
 const MODES: readonly Mode[] = ["task", "quick"];
 const SIZES = ["task", "story", "epic"] as const;
+const REVIEW_DEPTHS = ["small", "full"] as const;
 
 function task(v: unknown, f: string): RunTask {
   const o = obj(v, f);
@@ -46,6 +47,8 @@ function task(v: unknown, f: string): RunTask {
     // defer1 AC-12: a 0.6.x run file has neither.
     ...(o.deferred === undefined ? {} : { deferred: deferred(o.deferred, `${f}.deferred`) }),
     ...(o.verifyChanges === undefined ? {} : { verifyChanges: arr(o.verifyChanges, `${f}.verifyChanges`, verifyChange) }),
+    // cycle1 AC-5: a run file written before the review recorded its depth has none.
+    ...(o.reviewDepth === undefined ? {} : { reviewDepth: oneOf(REVIEW_DEPTHS, o.reviewDepth, `${f}.reviewDepth`) }),
     checks: arr(o.checks, `${f}.checks`, (x) => check(x, `${f}.checks`)),
     notes: strings(o.notes, `${f}.notes`),
     ...changeFields(o, f, strings),

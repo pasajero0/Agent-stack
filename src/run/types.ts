@@ -92,6 +92,8 @@ export interface RunTask {
   conflictChanges?: string[];
   /** Q1: the changes to existing tests the implementer listed (`test — reason`); the review checks them, gate:accept shows them. */
   listedChanges?: string[];
+  /** cycle1 AC-5: the depth the last review decided from the diff; both depths run on opus. A 0.6.x run file has none. */
+  reviewDepth?: "small" | "full";
   /** Test runner config changes that only list new test files and passed without a stop (defect 58). */
   passedChanges?: string[];
   /** sha, `"empty"` for an empty diff, or null before the commit. */

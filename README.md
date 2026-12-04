@@ -304,8 +304,11 @@ example `L·low`.
 5. The driver runs your test command once, then per task: implement (up to 3 attempts), checks (the task's
    `verify` plus lint), review on that task's diff, commit `<type>(<stage>): <subject>` (the scope in lower case:
    `A1` → `feat(a1): …`). A red check or a blocking review goes back to implement with the feedback, up to the
-   attempt limit. The implement and review roles take their rules from `.claude/agents/implementer.md` and
-   `.claude/agents/code-reviewer.md`, so a change to an agent reaches the driver too.
+   attempt limit. The review runs on opus at both depths: a small review (a diff of at most
+   `run.quickReviewLines`, 120 lines, with no never-skip file) and a full review. A review is judgment, so it gets
+   the strongest model. The run file records the depth on the task (`reviewDepth`). The implement and review roles
+   take their rules from `.claude/agents/implementer.md` and `.claude/agents/code-reviewer.md`, so a change to an
+   agent reaches the driver too.
 6. Gate `measure` (below), then **you decide** at gate `accept`: accept (the run finishes) or reject with a
    comment, which adds a fix task.
 

@@ -66,8 +66,9 @@ function blockingItems(r: ReviewOutput): string {
 }
 
 /**
- * Reviews the task diff (AC-20); blocking is a new attempt (AC-34) or the review loop (AC-39). A small review runs
- * on sonnet, a full one on opus, with the same prompt and output (cycle1 AC-5, A2).
+ * Reviews the task diff (AC-20); blocking is a new attempt (AC-34) or the review loop (AC-39). A small and a full
+ * review both run on opus, with the same prompt and output: the review is judgment (glossary: Cheapen mechanics,
+ * never judgment; the Owner decided so on 04/12). The depth is still decided and recorded on the task (cycle1 AC-5, A2).
  */
 export const review: StepHandler = async (ctx, id) => {
   const task = taskOf(ctx, id);
@@ -79,8 +80,8 @@ export const review: StepHandler = async (ctx, id) => {
     return feedback ? `${p}\n\n${feedback}` : p;
   };
   // cycle1 AC-5, A3: the depth comes from the diff now, so a resume or a retry decides it again.
-  const depth = reviewPlan(ctx.projectDir, baseOf(task), ctx.cfg, (task.listedChanges ?? []).length, stageSpec(ctx)).depth;
-  const r = await judgeCall(ctx, "review", prompt, parseReview, depth === "small" ? "sonnet" : "opus");
+  task.reviewDepth = reviewPlan(ctx.projectDir, baseOf(task), ctx.cfg, (task.listedChanges ?? []).length, stageSpec(ctx)).depth;
+  const r = await judgeCall(ctx, "review", prompt, parseReview, "opus");
   if (r.kind === "fuse") return toLimit(ctx, "fuse", ctx.run.next);
   // The start check's note (AC-63) outlives the review's own notes, which replace each other.
   task.notes = [...task.notes.filter((n) => n.startsWith(START_NOTE)), ...reviewNotes(r.value)];
