@@ -13,7 +13,7 @@ import { implementRoute } from "../../src/run/engine/plan-helpers.js";
 import { COMPLEXITIES, TIERS, type Routing } from "../../src/run/routing.js";
 import { runDir } from "../../src/run/store.js";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { DESC, FAKE, impl, makeFakeExecutable, repo, review, text, type Json, type Repo } from "./engine-fixture.js";
+import { DESC, FAKE, impl, lines, makeFakeExecutable, repo, review, text, type Json, type Repo } from "./engine-fixture.js";
 import { plan, toPlanApprove, type PlanTask } from "./engine-task-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -337,7 +337,7 @@ describe("implement route in a run", () => {
 
   it("effort1 AC-13: clarify, spec, plan and review pass no --effort and keep --model opus", async () => {
     const r = newRepo();
-    const code = await taskRun(r, ONE({}), [call("sonnet", "low", { writes: { "hello.txt": "hello\n" } }), review()]);
+    const code = await taskRun(r, ONE({}), [call("sonnet", "low", { writes: { "hello.txt": lines(200) } }), review()]);
     expect(code, text(r)).toBe(0);
     // scout1: the scout call has its own route and --effort; its argv is checked by the scout1 AC-2 test.
     const others = r.logged().filter((c) => !isImplement(c.prompt) && !c.prompt.startsWith("# Role: scout"));

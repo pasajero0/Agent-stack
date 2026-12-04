@@ -14,6 +14,7 @@ import { baseOf, taskOf, toLimit } from "../task-core.js";
 import { taskNext } from "../transitions.js";
 import { lastImplement, START_NOTE } from "./implement.js";
 import { failAttempt } from "./retry.js";
+import { reviewPlan } from "./review-rule.js";
 
 const MAX_FILE_CHARS = 20_000;
 
@@ -64,7 +65,10 @@ function blockingItems(r: ReviewOutput): string {
   return `The review blocks (count ${blockingCount(r)}):\n${items.map((i) => `- ${i}`).join("\n")}`;
 }
 
-/** Reviews the task diff (AC-20); blocking is a new attempt (AC-34) or the review loop (AC-39). */
+/**
+ * Reviews the task diff (AC-20); blocking is a new attempt (AC-34) or the review loop (AC-39). A small review runs
+ * on sonnet, a full one on opus, with the same prompt and output (cycle1 AC-5, A2).
+ */
 export const review: StepHandler = async (ctx, id) => {
   const task = taskOf(ctx, id);
   const info = ctx.mode.taskInfo(ctx, task.id);
@@ -74,7 +78,9 @@ export const review: StepHandler = async (ctx, id) => {
     const p = reviewPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, diff, report, verify: info.verify, verifyChanges: task.verifyChanges ?? [], listedChanges: task.listedChanges ?? [] });
     return feedback ? `${p}\n\n${feedback}` : p;
   };
-  const r = await judgeCall(ctx, "review", prompt, parseReview);
+  // cycle1 AC-5, A3: the depth comes from the diff now, so a resume or a retry decides it again.
+  const depth = reviewPlan(ctx.projectDir, baseOf(task), ctx.cfg, (task.listedChanges ?? []).length, stageSpec(ctx)).depth;
+  const r = await judgeCall(ctx, "review", prompt, parseReview, depth === "small" ? "sonnet" : "opus");
   if (r.kind === "fuse") return toLimit(ctx, "fuse", ctx.run.next);
   // The start check's note (AC-63) outlives the review's own notes, which replace each other.
   task.notes = [...task.notes.filter((n) => n.startsWith(START_NOTE)), ...reviewNotes(r.value)];

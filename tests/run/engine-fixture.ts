@@ -171,8 +171,10 @@ export const impl = (o: {
   },
 });
 
-export const review = (o: { quality?: "pass" | "fail"; verifyProves?: boolean; warning?: string } = {}): Json => ({
+/** A review response; `model` pins its `--model` (cycle1 AC-5: sonnet for a small review, opus for a full one). */
+export const review = (o: { quality?: "pass" | "fail"; verifyProves?: boolean; warning?: string; model?: "sonnet" | "opus" } = {}): Json => ({
   expectRole: "review",
+  ...(o.model ? { expectModel: o.model } : {}),
   output: {
     spec: "pass",
     quality: o.quality ?? "pass",

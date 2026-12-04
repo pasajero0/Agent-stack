@@ -7,7 +7,8 @@
 // A response: { expectRole?, expectModel?, writes?: {path: content}, deletes?: string[], exec?: string,
 //               exit?: number, stdout?: string | object, sleepMs?: number, output?: unknown }
 // With expectRole set, the fake exits 9 unless the prompt's first non-empty line names the role and
-// `--model` fits it (opus for every role but implement and scout; expectModel when given), and exits 9 when a role
+// `--model` fits it (opus for every role but implement, scout and review; sonnet or opus for review, by its depth,
+// cycle1 AC-5; expectModel when given), and exits 9 when a role
 // other than implement or scout gets `--effort` (effort1 AC-24, scout1 AC-24). With expectEffort set, it exits 9
 // unless `--effort` equals it.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -67,8 +68,9 @@ if (response.expectRole) {
   const header = (prompt.split("\n").find((l) => l.trim() !== "") ?? "").toLowerCase();
   // implement and scout (scout1 AC-24) take their model from the routing, so every --model fits unless expectModel.
   const routed = role === "implement" || role === "scout";
-  const wantModel = response.expectModel ?? (routed ? null : "opus");
-  const modelOk = wantModel === null ? model !== null : model === wantModel;
+  // cycle1 AC-5: the review depth picks sonnet (small) or opus (full); expectModel pins one.
+  const wantModel = response.expectModel ?? (routed ? null : role === "review" ? "sonnet|opus" : "opus");
+  const modelOk = wantModel === null ? model !== null : wantModel.split("|").includes(model);
   if (!modelOk || !header.includes(role.toLowerCase())) {
     process.stderr.write(`fake-claude: expected role ${role} (model ${wantModel ?? "any"}), got model ${model}, header "${header}"\n`);
     process.exit(9);
