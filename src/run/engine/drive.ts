@@ -47,6 +47,8 @@ export interface EngineOptions {
   load?: LoadIo;
   /** Starts the keep-awake tool (Q1); returns its stop. The real tool by default. Tests pass a fake. */
   awake?: (note: (line: string) => void) => () => void;
+  /** Q1: runs when the run has finished or been cancelled (the metrics tables); given by `commands/run.ts`. */
+  atEnd?: (projectDir: string, runId: string, out: (line: string) => void) => Promise<void>;
 }
 
 /** Prints a `RunError` and returns its code; anything else is a bug and propagates. */
@@ -141,6 +143,7 @@ export async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode
     progress: new Progress(o.projectDir, run.id, run.next),
     processes: o.processes ?? realProcesses,
     ...(o.load === undefined ? {} : { load: o.load }),
+    ...(o.atEnd === undefined ? {} : { atEnd: o.atEnd }),
   };
   // Q1 keep awake: while the run is live; the tool also ends by itself when this driver's pid is gone.
   let stopAwake: () => void = () => undefined;

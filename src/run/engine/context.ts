@@ -41,6 +41,8 @@ export interface Ctx {
   processes: ProcessIo;
   /** The load source of the load guard (Q1); absent means the real one (`os.loadavg`). Tests pass a fake. */
   load?: LoadIo;
+  /** Q1: the end-of-run step (the metrics tables); absent means none. */
+  atEnd?: (projectDir: string, runId: string, out: (line: string) => void) => Promise<void>;
 }
 
 /** `task` is the id from `next` (`implement:<task>` …), null for steps without one. */

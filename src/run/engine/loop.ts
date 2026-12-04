@@ -136,6 +136,12 @@ export async function runLoop(ctx: Ctx): Promise<ExitCode> {
       writeRun(ctx.projectDir, run);
       if (t.status === "finished" || t.status === "cancelled") {
         releaseLock(ctx.projectDir);
+        try {
+          await ctx.atEnd?.(ctx.projectDir, run.id, ctx.out);
+        } catch (e) {
+          // Q1: the end step never changes how the run ends.
+          ctx.out(`End step failed: ${e instanceof Error ? e.message : String(e)}`);
+        }
         ctx.out(t.status === "finished" ? finishedText(run) : cancelledText(ctx.projectDir, run));
         return 0;
       }
