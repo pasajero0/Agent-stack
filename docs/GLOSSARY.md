@@ -196,6 +196,23 @@ it here first.
     task back.
   - **Refused command** reason (`refused-command`): a check command is not allowed by the allow list, so the driver
     did not run it. The human changes the command or the list by hand and retries; no attempt is counted.
+  - **Load** reason (`load`): the load pause ended after 10 minutes with the load still not below `run.loadResume`.
+    The card shows the load, `run.maxLoad`, `run.loadResume` and the minutes waited. The human retries when the
+    machine is quiet, or cancels; no attempt is counted.
+- **Load guard** — the driver's protection of the machine from its own checks, in four parts (`run.loadWarn`,
+  `run.maxLoad`, `run.loadResume`):
+  - **Sensor**: the driver reads the 1-minute load average before each step and once a minute while a check
+    runs. It writes the number to `progress.log` and to the step's entry in the run file (the highest one). It reads
+    nothing on Windows.
+  - **Warning**: above `run.loadWarn` the driver prints one warning line in `progress.log` and in `run --watch`.
+  - **Load pause**: above `run.maxLoad` before a step, the driver cleans up the processes of this run, then waits
+    and checks every 30 s. It goes on when the load is below `run.loadResume`. After 10 minutes without that, it
+    stops at gate:limit with the reason `load`. Not the **fuse**: the fuse limits calls or cost, the load pause
+    limits the machine's load.
+  - **Valve**: when the check command is vitest, the driver adds `--maxWorkers=2`. `gates.json` stays as it is.
+- **Keep awake** — while a run is live the driver keeps the machine from sleeping: `caffeinate -i -w <driver pid>`
+  on macOS, `systemd-inhibit` on Linux. If neither exists, the driver writes one line in `progress.log` and
+  goes on. The tool ends when the driver ends.
 - **Listed change** — a change to an existing test that the task's text or a criterion orders. The implementer
   lists it in `testChanges` with the test (`file:test name`) and the reason. The driver does not stop for it: a
   listed test covers a deleted or replaced test file, and fewer tests or assertions, in its whole file. A listed

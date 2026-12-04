@@ -1,7 +1,7 @@
 /**
  * The load guard of the driver (Q1), in layers: (1) the sensor reads the 1-minute load average before each step and
  * once a minute while a check runs, and writes it to progress.log and the step's entry; (2) the light prints one
- * warning line above `run.loadWarn`; (3) the fuse, before a step above `run.maxLoad`, cleans up the run's own
+ * warning line above `run.loadWarn`; (3) the load pause, before a step above `run.maxLoad`, cleans up the run's own
  * processes and waits until the load is below `run.loadResume`, and after `holdMs` stops at gate:limit `load`.
  * Nothing here reads the load on a platform that has none (the source returns null).
  */
@@ -12,8 +12,8 @@ import { Interrupted, type Ctx } from "./context.js";
 import { toLimit } from "./task-core.js";
 import type { StepEvent, StepKind } from "./transitions.js";
 
-/** The steps before which the fuse may stop the run: each has a `limit` row in the transition table. */
-const FUSED: readonly StepKind[] = ["base-check", "implement", "checks", "review", "commit", "spec", "plan"];
+/** The steps before which the load pause may stop the run: each has a `limit` row in the transition table. */
+const PAUSED: readonly StepKind[] = ["base-check", "implement", "checks", "review", "commit", "spec", "plan"];
 
 const io = (ctx: Ctx): LoadIo => ctx.load ?? realLoad();
 
@@ -52,12 +52,12 @@ function cleanOwn(ctx: Ctx): void {
 }
 
 /**
- * Before a step: the sensor, then the fuse. Null means go on. A load that stays at or above `loadResume` for `holdMs`
+ * Before a step: the sensor, then the load pause. Null means go on. A load that stays at or above `loadResume` for `holdMs`
  * gives the `limit` event with the reason `load` and `returnTo` this step; `run.loadStop` keeps the numbers.
  */
 export async function guardLoad(ctx: Ctx, kind: StepKind): Promise<StepEvent | null> {
   let n = senseLoad(ctx);
-  if (n === null || n <= ctx.cfg.maxLoad || !FUSED.includes(kind)) return null;
+  if (n === null || n <= ctx.cfg.maxLoad || !PAUSED.includes(kind)) return null;
   const { loadResume, maxLoad } = ctx.cfg;
   say(ctx, `load ${loadText(n)} is above run.maxLoad ${maxLoad}: cleaning up this run's processes, then waiting for a load below run.loadResume ${loadResume}`);
   cleanOwn(ctx);

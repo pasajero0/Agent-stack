@@ -36,6 +36,12 @@ describe("Q1 load guard: the settings", () => {
     expect(() => config({ loadResume: "low" })).toThrow(/run\.loadResume/);
   });
 
+  it("Q1 load AC-6: loadResume must be below maxLoad, and loadWarn must not be above maxLoad", () => {
+    expect(() => config({ maxLoad: 10, loadResume: 10 })).toThrow(/loadResume .* below run\.maxLoad/);
+    expect(() => config({ maxLoad: 10, loadResume: 5, loadWarn: 11 })).toThrow(/loadWarn .* not be above run\.maxLoad/);
+    expect(config({ maxLoad: 10, loadResume: 5, loadWarn: 10 })).toMatchObject({ loadWarn: 10, maxLoad: 10, loadResume: 5 });
+  });
+
   it("Q1 load AC-3: the limit card for load offers retry without an attempt, or cancel", () => {
     const p = limitPrompt("load", routingDefaults());
     expect(p.answers.map((a) => a.key)).toEqual(["r", "c"]);

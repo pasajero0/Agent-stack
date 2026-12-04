@@ -69,7 +69,7 @@ export async function runLoop(ctx: Ctx): Promise<ExitCode> {
       const snap = gate && ctx.answering ? structuredClone(run) : null;
       let event: StepEvent;
       try {
-        // Q1 load guard: the sensor, the light and the fuse run before the step; a held load stops at gate:limit.
+        // Q1 load guard: the sensor, the light and the load pause run before the step; a held load stops at gate:limit.
         event = (gate ? null : await guardLoad(ctx, kind)) ?? (await handler(ctx, task));
       } catch (e) {
         // allow1 AC-10: a refused check command stops at gate:limit, back to this step; nothing of it runs again.

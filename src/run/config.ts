@@ -61,6 +61,20 @@ function positive(o: Obj, key: string, fallback: number): number {
   return v;
 }
 
+/** The three load levels of the load guard; loadResume must be below maxLoad and loadWarn must not be above it. */
+function loadLevels(o: Obj): { loadWarn: number; maxLoad: number; loadResume: number } {
+  const loadWarn = positive(o, "loadWarn", DEFAULTS.loadWarn);
+  const maxLoad = positive(o, "maxLoad", DEFAULTS.maxLoad);
+  const loadResume = positive(o, "loadResume", DEFAULTS.loadResume);
+  if (loadResume >= maxLoad) {
+    throw new RunError(`gates.json run.loadResume (${loadResume}) must be below run.maxLoad (${maxLoad}). Fix .claude/gates.json.`, 1);
+  }
+  if (loadWarn > maxLoad) {
+    throw new RunError(`gates.json run.loadWarn (${loadWarn}) must not be above run.maxLoad (${maxLoad}). Fix .claude/gates.json.`, 1);
+  }
+  return { loadWarn, maxLoad, loadResume };
+}
+
 function positiveInt(o: Obj, key: string, fallback: number): number {
   const v = o[key];
   if (v === undefined) return fallback;
@@ -127,10 +141,8 @@ export function loadRunConfig(projectDir: string): RunConfig {
     checkTimeoutMin: positive(run, "checkTimeoutMin", DEFAULTS.checkTimeoutMin),
     quietTimeoutMin: positive(run, "quietTimeoutMin", DEFAULTS.quietTimeoutMin),
     quickReviewLines: positiveInt(run, "quickReviewLines", DEFAULTS.quickReviewLines),
-    // Q1 load guard: the 1-minute load average above which the driver warns, waits (fuse) and goes on again.
-    loadWarn: positive(run, "loadWarn", DEFAULTS.loadWarn),
-    maxLoad: positive(run, "maxLoad", DEFAULTS.maxLoad),
-    loadResume: positive(run, "loadResume", DEFAULTS.loadResume),
+    // Q1 load guard: the 1-minute load average above which the driver warns, waits (the load pause) and goes on again.
+    ...loadLevels(run),
     commands: {
       test: str(cmds, "test", "", "commands.test"),
       lint: str(cmds, "lint", "", "commands.lint"),

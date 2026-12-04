@@ -1,5 +1,5 @@
 /**
- * The load source of the driver (Q1 load guard): the 1-minute load average, the waits and the timings of the fuse.
+ * The load source of the driver (Q1 load guard): the 1-minute load average, the waits and the timings of the load pause.
  * Tests pass a fake `LoadIo`; the real one reads `os.loadavg()`, and never on Windows, which has no load average.
  */
 import { loadavg } from "node:os";
@@ -11,9 +11,9 @@ export interface LoadIo {
   sleep(ms: number, signal?: AbortSignal): Promise<void>;
   /** The gap between two readings while a check runs. */
   minuteMs: number;
-  /** The gap between two readings while the fuse waits. */
+  /** The gap between two readings while the load pause waits. */
   pollMs: number;
-  /** How long the fuse waits for the load to fall before it stops the run. */
+  /** How long the load pause waits for the load to fall before it stops the run. */
   holdMs: number;
 }
 

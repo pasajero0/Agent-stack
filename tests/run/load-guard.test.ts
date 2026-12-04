@@ -112,7 +112,7 @@ describe("Q1 load guard: the light", () => {
   });
 });
 
-describe("Q1 load guard: the fuse", () => {
+describe("Q1 load guard: the load pause", () => {
   it("Q1 load AC-3: a load at or below run.maxLoad lets the step run; nothing waits", async () => {
     const io = fakeLoad([40]);
     const f = fake(io);

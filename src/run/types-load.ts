@@ -13,8 +13,8 @@ export interface LoadStop {
 export interface LoadSettings {
   /** Above this 1-minute load average the driver prints one warning line. */
   loadWarn: number;
-  /** Above this load before a step the driver cleans up and waits (the fuse). */
+  /** Above this load before a step the driver cleans up and waits (the load pause). */
   maxLoad: number;
-  /** The fuse waits until the load is below this. */
+  /** The load pause waits until the load is below this. */
   loadResume: number;
 }
