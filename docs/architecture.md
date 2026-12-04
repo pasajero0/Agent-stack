@@ -238,6 +238,16 @@ the shared settings take nothing but the helpers — comes with the settings fol
 
 Not covered by the rules: the harness (`templates/claude/`, bash). Half of the product's rules live there.
 
+### Groups are folders
+
+A group of files with one job lives in one folder, not under a name prefix or suffix (decided 2026-12-04). First
+case: every gate of the step machine in `src/run/engine/gates/` — `common.ts` (what every gate uses),
+`final-check.ts` (the final check, the accept source, the fix task), `accept.ts`, `limit.ts` with `limit-card.ts`,
+`measure.ts`, `cleanup-off.ts`, and the four gates that sit inside the steps today: answers, spec-merge,
+spec-approve, plan-approve. The end-of-run texts are not a gate (`end-texts.ts`). A folder is what the
+dependency rules, CODEMAP and a later settings page group by; no barrel file re-exports a folder, each file is
+imported where it is used.
+
 ### File size
 
 **Rule (decided 2026-12-03, ADR 0012):** one file does one job. Aim for 100–200 lines; the hard limit is **300**
