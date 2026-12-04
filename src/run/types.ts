@@ -1,9 +1,14 @@
 /** Shared types of the pipeline driver (`agent-stack run`). Spec: docs/specs/v04/SPEC.md. */
-// Q1, F1: this file imports only the two type files next to it, and they never import it, so no module can close
-// an import cycle through it. The types that other modules own live in `types-modules.ts`; `Next` in `types-steps.ts`.
+// Q1, F1: this file imports only the type files next to it; they never import it, so no import cycle closes here.
+// Types of other modules: `types-modules.ts`; `Next`: `types-steps.ts`; load guard: `types-load.ts`.
 import type { Next } from "./types-steps.js";
 import type { CleanupRecord, Routing, RunEnv, SpecFlow } from "./types-modules.js";
+import type { LoadSettings, LoadStop } from "./types-load.js";
+import type { Measures } from "./types-measure.js";
 
+export type { MeasureName, MeasureResult, Measures } from "./types-measure.js";
+
+export type { LoadSettings, LoadStop } from "./types-load.js";
 export type { Next } from "./types-steps.js";
 export type {
   CleanupRecord,
@@ -144,28 +149,6 @@ export interface CardPrompt {
 
 export type CardGate = "answers" | "spec-merge" | "spec-approve" | "plan-approve" | "limit" | "measure" | "accept" | "cleanup-off";
 
-/** One measurement before gate:accept (measure2). */
-export type MeasureName = "tests" | "health" | "trace";
-
-/** What one measurement gave; `exit` is null and `skipped` true for an empty command (m7). */
-export interface MeasureResult {
-  name: MeasureName;
-  cmd: string;
-  exit: number | null;
-  skipped: boolean;
-  /** The last lines of its output (`CheckRun.tail`). */
-  tail: string;
-}
-
-/** The final check and the measurements of one measure source (measure2 Contract "Run file"). */
-export interface Measures {
-  /** The HEAD commit, plus a hash of the uncommitted changes outside `.claude/tmp` (the accept source). */
-  source: string;
-  /** The final check, null when the mode has none. */
-  final: { cmd: string; exit: number; tail: string } | null;
-  results: MeasureResult[];
-}
-
 /** What a gate shows, built once and kept in the run file (AC-68, AC-69). */
 export interface GateCard {
   gate: CardGate;
@@ -181,14 +164,6 @@ export interface GateCard {
   source: string | null;
   /** The command to continue. */
   hint: string;
-}
-
-/** Q1 load guard: why the driver stopped at gate:limit `load`: the last reading, the two limits and the wait in seconds. */
-export interface LoadStop {
-  load: number;
-  maxLoad: number;
-  loadResume: number;
-  waitedSec: number;
 }
 
 /** One step as it ran (AC-81); `end` is null while it runs or a gate waits. */
@@ -283,7 +258,7 @@ export interface GreenRun {
 }
 
 /** gates.json values the driver needs, with the `run` key's defaults filled in. */
-export interface RunConfig {
+export interface RunConfig extends LoadSettings {
   maxTurns: number;
   fuse: Fuse;
   stepTimeoutMin: number;
@@ -291,12 +266,6 @@ export interface RunConfig {
   /** Q1: minutes a call may print nothing, with no Bash tool open, before the driver stops it and starts it again. */
   quietTimeoutMin: number;
   quickReviewLines: number;
-  /** Q1 load guard: above this 1-minute load average the driver prints one warning line. */
-  loadWarn: number;
-  /** Q1 load guard: above this load before a step the driver cleans up and waits (the fuse). */
-  maxLoad: number;
-  /** Q1 load guard: the fuse waits until the load is below this. */
-  loadResume: number;
   /** `testFile`: a prefix that runs the test files given after it (e.g. `pnpm vitest run`); the implement role may use it. */
   commands: { test: string; lint: string; testFile?: string };
   lintMatch: string[];
