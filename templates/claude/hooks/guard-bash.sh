@@ -15,6 +15,17 @@ if printf '%s' "$cmd" | grep -Eq "${CMD_START}git${GIT_OPTS}[[:space:]]+push([[:
   exit 2
 fi
 
+# The driver must be the bare command: joined with | && ; or a redirect, it runs inside the OS sandbox,
+# where it cannot see its processes. Only a command that starts the driver is checked (a mention passes).
+DRIVER='(agent-stack|(node[[:space:]]+)?[^[:space:];&|]*bin/cli\.mjs)[[:space:]]+run([[:space:]]|$)'
+cmd_unquoted=$(printf '%s' "$cmd" | sed -E "s/\"[^\"]*\"//g; s/'[^']*'//g")
+if printf '%s' "$cmd_unquoted" | grep -Eq "${CMD_START}${DRIVER}" &&
+  { printf '%s' "$cmd_unquoted" | grep -Eq "${DRIVER}.*[|;&<>]" ||
+    printf '%s' "$cmd_unquoted" | grep -Eq "[|;&][[:space:]]*${DRIVER}"; }; then
+  echo "Blocked: the driver is joined with |, &&, ;, a redirect or & — such a command runs inside the OS sandbox, where the driver cannot see its processes. Run the driver as the bare command: agent-stack run <stage> ..." >&2
+  exit 2
+fi
+
 # Merging a PR/MR is the human's approval (a merged spec opens the spec-gate) — never the agent's.
 if printf '%s' "$cmd" | grep -Eq "${CMD_START}((gh|glab)[[:space:]]+(pr|mr)[[:space:]]+merge|gh[[:space:]]+api[[:space:]].*/merge)"; then
   echo "Blocked: merging is the human's approval step — ask the human to review and merge." >&2

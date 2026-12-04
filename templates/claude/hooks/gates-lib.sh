@@ -106,7 +106,36 @@ is_secret_path() {
       case "$p" in .aws/credentials|*/.aws/credentials) hit=0 ;; esac ;;
   esac
   [ "$nocase" = 1 ] || shopt -u nocasematch
+  [ "$hit" = 0 ] || { is_home_secret "$p" && hit=0; }
   return "$hit"
+}
+
+# is_home_secret <path> — true for credential files of the user's home: ~/.ssh/*, ~/.aws/*, ~/.npmrc,
+# ~/.netrc, ~/.config/gh/*, ~/.docker/config.json. `~/`, `$HOME/` and the absolute home path all count;
+# a public key (*.pub) and known_hosts do not. Only the home folder: a project .npmrc is not matched.
+is_home_secret() {
+  local p=$1 home rest
+  home=${HOME:-}
+  [ -n "$home" ] || return 1
+  case "$p" in
+    "~/"*) rest=${p#"~/"} ;;
+    '$HOME/'*) rest=${p#'$HOME/'} ;;
+    '${HOME}/'*) rest=${p#'${HOME}/'} ;;
+    /*)
+      local croot
+      croot=$(canon_dir "$home")
+      case "$p" in
+        "$home"/*) rest=${p#"$home"/} ;;
+        *) [ -n "$croot" ] || return 1
+           case "$p" in "$croot"/*) rest=${p#"$croot"/} ;; *) return 1 ;; esac ;;
+      esac ;;
+    *) return 1 ;;
+  esac
+  case "$rest" in
+    .ssh/*.pub|.ssh/known_hosts) return 1 ;;
+    .ssh/*|.aws/*|.npmrc|.netrc|.config/gh/*|.docker/config.json) return 0 ;;
+  esac
+  return 1
 }
 
 # decide_ask <reason> — ask the human in interactive mode; in autonomous mode nobody is there to ask,
