@@ -4,7 +4,6 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { parseRoute, type Route, type Routing } from "../routing.js";
 import { isObj } from "../config.js";
 import { RunError } from "../errors.js";
 import { currentBranch, git, headSha, softReset } from "../git.js";
@@ -14,6 +13,7 @@ import { runDir } from "../store.js";
 import type { Role, RunTask } from "../types.js";
 import { roleCall } from "./call.js";
 import { driverCheck, Interrupted, requireAllowed, resumeHint, type Ctx, type StepHandler, type TaskInfo } from "./context.js";
+import { implementRoute } from "./plan-helpers.js";
 import { baseOf, failAttempt, taskOf, timedOutError, toLimit } from "./task-core.js";
 import { taskNext } from "./transitions.js";
 import { specChanged, toSpecApprove } from "./spec-change.js";
@@ -21,19 +21,6 @@ import { commandName } from "./command.js";
 
 const short = (sha: string): string => sha.slice(0, 7);
 const CONTINUE = "continue from `git status`.";
-
-/**
- * The route of an implement attempt, never stored (effort1 AC-2..AC-5, AC-17, AC-18). In order: retry (an attempt
- * after the first, or a fix task), risky, the cell `routing.<tier>.<complexity>`. Q1 carries the quick cell
- * (the run file's `cell`, else M·medium) in its task info; a fix task and Q1 are never risky.
- */
-export function implementRoute(routing: Routing, info: TaskInfo, task: RunTask): Route {
-  const value = task.attempts > 1 || info.fix ? routing.retry : info.risky ? routing.risky : routing[info.tier][info.complexity];
-  const route = parseRoute(value);
-  // The routing passed checkRouting when the run started or resumed.
-  if (route === null) throw new RunError(`gates.json routing has no valid route for ${info.id}: ${String(value)}.`, 1);
-  return route;
-}
 
 /**
  * Undoes a commit or a branch switch the role made (AC-43): soft-reset to taskBase, keeping the edits, and

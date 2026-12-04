@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { newTask, type TaskInfo } from "../../src/run/engine/context.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { implementRoute } from "../../src/run/engine/steps-implement.js";
+import { implementRoute } from "../../src/run/engine/plan-helpers.js";
 import { COMPLEXITIES, TIERS, type Routing } from "../../src/run/routing.js";
 import { runDir } from "../../src/run/store.js";
 import { cleanupProjects, write } from "../hooks/fixture.js";

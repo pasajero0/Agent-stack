@@ -14,8 +14,10 @@ import { fixComment } from "./gates/common.js";
 import { planSpec, readPlan } from "./plan-file.js";
 import { withFeedback } from "./role-bounds.js";
 import { lintItems, toLimit } from "./task-core.js";
-import { planHandlers, planTaskInfo } from "./steps-plan.js";
-import { specHandlers, stageOf } from "./steps-spec.js";
+import { planTaskInfo } from "./plan-helpers.js";
+import { stageOf } from "./spec-helpers.js";
+import { planHandlers } from "./steps-plan.js";
+import { specHandlers } from "./steps-spec.js";
 import { readMapLines, scout, scoutMapPath } from "./steps-scout.js";
 import { commandName } from "./command.js";
 

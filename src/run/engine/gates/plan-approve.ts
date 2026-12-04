@@ -10,9 +10,8 @@ import { A, decisionFacts, Facts, GateChanged, invalid, sha256, showCard, type C
 import { newTask, resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { deletePlan, planSha256, readPlan, readSpec, tasksPath, type PlanTask } from "../plan-file.js";
 import { specChanged, toSpecApprove } from "../spec-change.js";
-import { implementRoute } from "../steps-implement.js";
-import { allowFailed, effectiveList, planTaskInfo } from "../steps-plan.js";
-import { stageOf } from "../steps-spec.js";
+import { allowFailed, effectiveList, implementRoute, planTaskInfo } from "../plan-helpers.js";
+import { stageOf } from "../spec-helpers.js";
 import { estimate, estimateText } from "../timing.js";
 import { transition, type StepEvent } from "../transitions.js";
 import { ask, comment, NO_INPUT, recordGate } from "./common.js";

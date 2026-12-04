@@ -11,7 +11,7 @@ import { resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { criteriaOf, readSpec, specAcIds, specPath, stageTmp } from "../plan-file.js";
 import { approveChanged, changeFacts, isReasonAnswer, isRestoreAnswer, restoreChanged, section, specBlob, specChanged, treeBlob } from "../spec-change.js";
 import { findingsFacts, readFindings } from "../spec-findings.js";
-import { lastSpecReject, overBudgetReason, specBudget, stageOf } from "../steps-spec.js";
+import { lastSpecReject, overBudgetReason, specBudget, stageOf } from "../spec-helpers.js";
 import { ask, comment, NO_INPUT, recordGate } from "./common.js";
 
 /** The first paragraph of a section, as one line. */

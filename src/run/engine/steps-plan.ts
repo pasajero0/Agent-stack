@@ -4,29 +4,22 @@
  */
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { allowedList, checkFailed } from "../allow-list.js";
 import { RunError } from "../errors.js";
 import { headSha } from "../git.js";
-import { isRisky, planPrompt } from "../prompts.js";
+import { planPrompt } from "../prompts.js";
 import { parsePlanOut } from "../schemas.js";
 import type { GateRecord, RunFile } from "../types.js";
 import { judgeCall } from "./call.js";
-import { resumeHint, type Ctx, type StepHandler, type TaskInfo } from "./context.js";
+import { resumeHint, type Ctx, type StepHandler } from "./context.js";
 import { humanFeedback } from "./gates/common.js";
 import { planApproveGate } from "./gates/plan-approve.js";
-import { criteriaOf, deletePlan, parsePlan, planSha256, readSpec, tasksPath, type PlanTask } from "./plan-file.js";
+import { deletePlan, parsePlan, planSha256, readSpec, tasksPath, type PlanTask } from "./plan-file.js";
+import { effectiveList } from "./plan-helpers.js";
 import { boundsFeedback, checkRole, guardRole, requireBranch, requireClean, undoGit, undoOutside, withFeedback, type RoleMark } from "./role-bounds.js";
 import { lastCallOutput } from "./steps-implement.js";
 import { toLimit } from "./task-core.js";
 import { readMapLines, scoutMapPath } from "./steps-scout.js";
-import { proposalOf, stageOf } from "./steps-spec.js";
-
-/** A plan task as implement, checks and review see it; risky for every tier (effort1 AC-4). */
-export function planTaskInfo(t: PlanTask, specMd: string): TaskInfo {
-  const criteria = criteriaOf(specMd, t.ac);
-  const risky = [t.desc, ...criteria].some(isRisky);
-  return { id: t.id, desc: t.desc, criteria, tier: t.tier, complexity: t.complexity, risky, fix: false, verify: t.verify };
-}
+import { proposalOf, stageOf } from "./spec-helpers.js";
 
 const lastPlanGate = (run: RunFile): GateRecord | undefined => [...run.gates].reverse().find((g) => g.gate === "gate:plan-approve");
 
@@ -136,15 +129,5 @@ const planStep: StepHandler = async (ctx) => {
   }
   throw new RunError(`The plan role failed twice (${last.join("; ")}). The run stays at plan; ${resumeHint(run.id)} tries again.`, 1);
 };
-
-/** A broken allow list check: exit 1 with `next` kept and the resume hint (allow1 AC-5). */
-export const allowFailed = (ctx: Ctx, why: string): RunError => new RunError(checkFailed(why, resumeHint(ctx.run.id)), 1);
-
-/** `allowed --list`: the effective list (allow1 AC-13). */
-export function effectiveList(ctx: Ctx): string[] {
-  const list = allowedList(ctx.projectDir);
-  if (list.kind === "failed") throw allowFailed(ctx, list.why);
-  return list.entries;
-}
 
 export const planHandlers = { plan: planStep, "gate:plan-approve": planApproveGate };

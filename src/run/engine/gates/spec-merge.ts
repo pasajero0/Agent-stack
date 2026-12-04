@@ -6,7 +6,7 @@ import { baseRef, existsOnRef, headSha, slugify } from "../../git.js";
 import { decisionFacts, Facts, showCard } from "../card.js";
 import { resumeHint, type StepHandler } from "../context.js";
 import { specPath } from "../plan-file.js";
-import { enterRunBranch, proposalOf, stageOf } from "../steps-spec.js";
+import { enterRunBranch, proposalOf, stageOf } from "../spec-helpers.js";
 import { NO_INPUT, recordGate } from "./common.js";
 
 export const specMergeGate: StepHandler = async (ctx) => {
