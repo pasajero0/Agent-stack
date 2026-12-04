@@ -112,6 +112,7 @@ export function repo(gates: { test?: string; lint?: string; run?: Json; extra?: 
         AGENT_STACK_CLAUDE: FAKE,
         FAKE_CLAUDE_SCRIPT: scriptPath,
         FAKE_CLAUDE_LOG: logPath,
+        FAKE_CLAUDE_DEFAULT_REVIEW: "1",
       };
       if (o.gate) {
         const file = join(dir, ".git", `gate-${gateNo++}.txt`);
@@ -142,6 +143,15 @@ export function repo(gates: { test?: string; lint?: string; run?: Json; extra?: 
             .map(parseLogged)
         : [],
   };
+}
+
+/** Q1: like `repo`, but `run.reviewSkip` covers every path up to `quickReviewLines`, so a small diff skips the review. */
+export function quickRepo(gates: { test?: string; lint?: string; run?: Json; extra?: Json } = {}): Repo {
+  const quickReviewLines = typeof gates.run?.["quickReviewLines"] === "number" ? gates.run["quickReviewLines"] : 120;
+  return repo({
+    ...gates,
+    run: { ...gates.run, quickReviewLines, reviewSkip: { paths: ["**"], maxLines: quickReviewLines } },
+  });
 }
 
 export const impl = (o: {
