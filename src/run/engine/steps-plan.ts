@@ -13,8 +13,9 @@ import { judgeCall } from "./call.js";
 import { resumeHint, type Ctx, type StepHandler } from "./context.js";
 import { humanFeedback } from "./gates/common.js";
 import { planApproveGate } from "./gates/plan-approve.js";
-import { deletePlan, parsePlan, planSha256, readSpec, tasksPath, type PlanTask } from "./plan-file.js";
+import { deletePlan, parsePlan, planSha256, readSpec, tasksPath } from "./plan-file.js";
 import { effectiveList } from "./plan-helpers.js";
+import { checkReplan, leftoverPasses, newEntry, replanEntries, replanning, replanPrompt, type PlanEntry, type Replanning } from "./replan.js";
 import { boundsFeedback, checkRole, guardRole, requireBranch, requireClean, undoGit, undoOutside, withFeedback, type RoleMark } from "./role-bounds.js";
 import { lastCallOutput } from "./steps-implement.js";
 import { toLimit } from "./task-core.js";
@@ -35,7 +36,7 @@ function lastReject(run: RunFile): GateRecord | null {
  * reject and its deletion: its sha256, or for a record without one an mtime not newer than the reject) and an
  * invalid one are deleted; guard-file blocks the role from rewriting an existing file.
  */
-function keepLeftover(ctx: Ctx, stage: string, specMd: string): boolean {
+function keepLeftover(ctx: Ctx, stage: string, specMd: string, replan: Replanning | null): boolean {
   const dir = ctx.projectDir;
   const file = tasksPath(dir, stage);
   if (!existsSync(file)) return false;
@@ -43,7 +44,9 @@ function keepLeftover(ctx: Ctx, stage: string, specMd: string): boolean {
   const reject = lastReject(ctx.run);
   const rejected =
     reject !== null && (reject.planSha256 !== undefined ? reject.planSha256 === planSha256(text) : statSync(file).mtimeMs <= Date.parse(reject.at));
-  if (!rejected && typeof parsePlan(text, specMd) !== "string") {
+  // replan1: in replan only a tasks.json that passes the replan checks is kept; the old plan copy is never touched.
+  const valid = replan === null ? typeof parsePlan(text, specMd) !== "string" : leftoverPasses(replan, stage, specMd, text);
+  if (!rejected && valid) {
     const gate = lastPlanGate(ctx.run);
     const since = gate === undefined ? null : Date.parse(gate.at);
     ctx.run.humanDecisions.push(...(lastCallOutput(ctx, "plan", parsePlanOut, since)?.needsHumanDecision ?? []));
@@ -53,25 +56,30 @@ function keepLeftover(ctx: Ctx, stage: string, specMd: string): boolean {
   return false;
 }
 
-/** Writes the checked plan as `tasks.json` (AC-12): the role has no write tool, since Claude Code guards `.claude/`. */
-function writePlan(file: string, stage: string, tasks: PlanTask[]): void {
+/**
+ * Writes the checked plan as `tasks.json` (AC-12): the role has no write tool, since Claude Code guards `.claude/`.
+ * In replan the entries are the done and deferred ones unchanged, then the new sub-tasks (replan1 AC-4).
+ */
+function writePlan(file: string, stage: string, entries: PlanEntry[]): void {
   mkdirSync(dirname(file), { recursive: true });
-  const out = tasks.map((t) => ({
-    id: t.id,
-    ac: t.ac,
-    tier: t.tier,
-    complexity: t.complexity,
-    ...(t.splitReason !== undefined ? { splitReason: t.splitReason } : {}),
-    desc: t.desc,
-    verify: t.verify,
-    passes: false,
-  }));
-  writeFileSync(file, JSON.stringify({ stage, tasks: out }, null, 2) + "\n");
+  writeFileSync(file, JSON.stringify({ stage, tasks: entries }, null, 2) + "\n");
+}
+
+/** The entries to write, or the problems: a fresh plan, or in replan the checks of the new sub-tasks (replan1 AC-11). */
+function checkOutput(stage: string, specMd: string, replan: Replanning | null, tasks: unknown): { entries: PlanEntry[] } | { problems: string[] } {
+  if (replan !== null) {
+    const r = checkReplan(replan, stage, specMd, tasks);
+    return "tasks" in r ? { entries: replanEntries(replan, r.tasks) } : r;
+  }
+  const plan = parsePlan(JSON.stringify({ stage, tasks }), specMd);
+  return typeof plan === "string" ? { problems: [plan] } : { entries: plan.map(newEntry) };
 }
 
 /**
  * Runs the plan role, checks its tasks as a valid plan in bounds and writes them (AC-12). A violation is undone
- * and re-run once (AC-40, AC-45); a role that asks for a decision instead goes to gate:limit (AC-57).
+ * and re-run once (AC-40, AC-45); a role that asks for a decision instead goes to gate:limit (AC-57). While the
+ * replan marker is set, the role gets the replan block and returns only new sub-tasks (replan1 AC-4, AC-11); the
+ * marker and the old plan copy stay after a failure, so `--resume` replans again.
  */
 const planStep: StepHandler = async (ctx) => {
   const { run, cfg } = ctx;
@@ -83,7 +91,8 @@ const planStep: StepHandler = async (ctx) => {
   const stage = stageOf(run);
   const specMd = readSpec(dir, cfg, stage);
   const file = tasksPath(dir, stage);
-  if (keepLeftover(ctx, stage, specMd)) return { type: "planned" };
+  const replan = replanning(ctx, stage);
+  if (keepLeftover(ctx, stage, specMd, replan)) return { type: "planned" };
   const mark: RoleMark = { head: headSha(dir), branch: run.branch };
   const reject = lastReject(run);
   const base = planPrompt(dir, {
@@ -94,6 +103,7 @@ const planStep: StepHandler = async (ctx) => {
     // allow1 AC-13: the role writes each verify from the effective list; AC-9: it hears what the last plan had refused.
     allowed: effectiveList(ctx),
     refused: reject?.refused ?? [],
+    ...(replan !== null ? { replan: replanPrompt(replan) } : {}),
   });
   const human = humanFeedback(run);
   let feedback: string | null = null;
@@ -107,17 +117,17 @@ const planStep: StepHandler = async (ctx) => {
       return toLimit(ctx, "fuse", "plan");
     }
     const { problems, outside } = checkRole(ctx, mark, () => false);
-    const plan = parsePlan(JSON.stringify({ stage, tasks: r.value.tasks }), specMd);
+    const plan = checkOutput(stage, specMd, replan, r.value.tasks);
     // The role returns `tasks` and never sees the file, so the error names its output (it was told not to write).
-    if (typeof plan === "string") problems.push(plan.replace("tasks.json needs a non-empty tasks array", "your tasks output must be a non-empty array"));
-    if (problems.length === 0 && typeof plan !== "string") {
-      writePlan(file, stage, plan);
+    if ("problems" in plan) problems.push(...plan.problems.map((p) => p.replace("tasks.json needs a non-empty tasks array", "your tasks output must be a non-empty array")));
+    if (problems.length === 0 && "entries" in plan) {
+      writePlan(file, stage, plan.entries);
       run.humanDecisions.push(...r.value.needsHumanDecision);
       return { type: "planned" };
     }
     undoOutside(ctx, mark, outside);
     deletePlan(dir, stage);
-    if (typeof plan === "string" && r.value.needsHumanDecision.length > 0) {
+    if ("problems" in plan && r.value.needsHumanDecision.length > 0) {
       // AC-57: the role asks instead of planning; a blind re-run would ask again.
       run.humanDecisions.push(...r.value.needsHumanDecision);
       return toLimit(ctx, "decision", "plan");

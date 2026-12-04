@@ -1,19 +1,22 @@
 /**
  * replan1: the answer `p <reason>` and plain `p` at gate:spec-approve after a change. The driver approves the spec
  * as `a` does, records `replan`, sets the replan marker, keeps the old plan copy and deletes tasks.json, so the plan
- * step rebuilds the sub-tasks not done; the open sub-task's work goes into the replan patch. Spec:
- * docs/specs/replan1/SPEC.md, Contract "`p <reason>` and plain `p`", AC-2, AC-3, AC-10, AC-13.
+ * step rebuilds the sub-tasks not done; the open sub-task's work goes into the replan patch. While the marker is set,
+ * the plan step gets the replan block and the checks of the new sub-tasks from here. Spec:
+ * docs/specs/replan1/SPEC.md, Contract "`p <reason>` and plain `p`", "Plan step in replan", AC-2, AC-3, AC-4, AC-10,
+ * AC-11, AC-13.
  */
 import { copyFileSync, existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { writeRun } from "../store.js";
 import { invalid } from "./card.js";
 import { resumeHint, type Ctx } from "./context.js";
 import { aboveBase, CONTROL, diffEmpty, resetToBase, writePatch } from "./defer.js";
 import { recordGate } from "./gates/common.js";
-import { stageTmp, tasksPath } from "./plan-file.js";
-import { blobText, commitReason, criteriaChange, MAX_REASON, notDoneIds, rebaseOpenTask, recordedChange, specBlob } from "./spec-change.js";
+import { parsePlan, parseTasks, specAcIds, stageTmp, tasksPath, type PlanTask } from "./plan-file.js";
+import { blobText, commitReason, criteriaChange, criteriaLine, MAX_REASON, notDoneIds, rebaseOpenTask, recordedChange, specBlob, type CriteriaChange } from "./spec-change.js";
 import type { StepEvent } from "./transitions.js";
 
 /** True for `p` alone or `p` and text: the answer approves a changed spec, then replans. */
@@ -113,4 +116,121 @@ export function finishReplan(ctx: Ctx, stage: string): StepEvent {
   // Step 6.
   marker.finished = true;
   return { type: "replan" };
+}
+
+/** One tasks.json entry as it is on disk: the driver copies done and deferred entries unchanged (m3). */
+export type PlanEntry = Record<string, unknown>;
+
+/** What the plan step needs while the marker is set (replan1 Contract "Plan step in replan"). */
+export interface Replanning {
+  /** The entries of the done sub-tasks, from the old plan copy, in its order. */
+  done: PlanEntry[];
+  /** The entries of the deferred sub-tasks, from the old plan copy, in its order. */
+  deferred: PlanEntry[];
+  /** The ids of the done and deferred records of the run file: a new sub-task must not reuse one. */
+  keptIds: string[];
+  /** The criteria change between the marker's `before` and `specApproved`. */
+  change: CriteriaChange;
+}
+
+/**
+ * The entries of the old plan copy; none when it is missing or not a plan. The ids of the done and deferred records
+ * still stay out of the new sub-tasks (`keptIds`).
+ */
+function oldEntries(dir: string, stage: string): PlanEntry[] {
+  const file = oldPlanPath(dir, stage);
+  if (!existsSync(file)) return [];
+  try {
+    const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
+    return isRecord(raw) && Array.isArray(raw.tasks) ? raw.tasks.filter(isRecord) : [];
+  } catch {
+    return [];
+  }
+}
+
+const entryId = (e: PlanEntry): string => (typeof e.id === "string" ? e.id : "");
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+/** The replan state while the marker is set, or null with no marker. Done means the record has a commit (replan1 Terms). */
+export function replanning(ctx: Ctx, stage: string): Replanning | null {
+  const { run } = ctx;
+  const marker = run.replan;
+  if (marker === undefined) return null;
+  const dir = ctx.projectDir;
+  const rec = (e: PlanEntry) => run.tasks.find((t) => t.id === entryId(e));
+  const entries = oldEntries(dir, stage);
+  const after = run.specApproved === null ? "" : blobText(dir, run.specApproved);
+  return {
+    done: entries.filter((e) => rec(e)?.deferred === undefined && (rec(e)?.commit ?? null) !== null),
+    deferred: entries.filter((e) => rec(e)?.deferred !== undefined),
+    keptIds: run.tasks.filter((t) => t.deferred !== undefined || t.commit !== null).map((t) => t.id),
+    change: criteriaChange(blobText(dir, marker.before), after),
+  };
+}
+
+/** The replan block of the plan prompt (replan1 AC-4). */
+export function replanPrompt(r: Replanning): { done: { id: string; ac: string[]; desc: string; verify: string }[]; deferred: string[]; criteria: string } {
+  return {
+    done: r.done.map((e) => ({ id: entryId(e), ac: strings(e.ac), desc: typeof e.desc === "string" ? e.desc : "", verify: typeof e.verify === "string" ? e.verify : "" })),
+    deferred: r.deferred.map(entryId),
+    criteria: criteriaLine(r.change),
+  };
+}
+
+/** The tasks.json entry of a new sub-task, as the plan step writes it (`passes: false`). */
+export function newEntry(t: PlanTask): PlanEntry {
+  return {
+    id: t.id,
+    ac: t.ac,
+    tier: t.tier,
+    complexity: t.complexity,
+    ...(t.splitReason !== undefined ? { splitReason: t.splitReason } : {}),
+    desc: t.desc,
+    verify: t.verify,
+    passes: false,
+  };
+}
+
+/**
+ * The new sub-tasks of a replan output, or the problems that refuse it (replan1 Contract "Plan step in replan",
+ * AC-11): the rules of a fresh plan apart from coverage, no done or deferred id again, no id the spec lacks, every
+ * added or changed id in a new sub-task, and the whole plan covers the spec.
+ */
+export function checkReplan(r: Replanning, stage: string, specMd: string, tasks: unknown): { tasks: PlanTask[] } | { problems: string[] } {
+  const fresh = parseTasks(JSON.stringify({ stage, tasks }));
+  if (typeof fresh === "string") return { problems: [fresh] };
+  const kept = new Set([...r.done, ...r.deferred].map(entryId).concat(r.keptIds));
+  const specIds = specAcIds(specMd);
+  const problems: string[] = [];
+  for (const t of fresh) {
+    if (kept.has(t.id)) problems.push(`task ${t.id} is done or deferred; use a new id`);
+    for (const ac of t.ac) if (!specIds.includes(ac)) problems.push(`task ${t.id} covers ${ac}, which the spec does not have`);
+  }
+  const covered = new Set(fresh.flatMap((t) => t.ac));
+  const need = [...r.change.added, ...r.change.changed].filter((id) => !covered.has(id));
+  if (need.length > 0) problems.push(`no new sub-task covers ${need.join(", ")}, which were added or changed`);
+  if (problems.length > 0) return { problems };
+  const whole = parsePlan(JSON.stringify({ stage, tasks: replanEntries(r, fresh) }), specMd, false);
+  return typeof whole === "string" ? { problems: [whole] } : { tasks: fresh };
+}
+
+/** tasks.json of a replan: the done entries unchanged, then the deferred ones, then the new sub-tasks (AC-4). */
+export const replanEntries = (r: Replanning, fresh: PlanTask[]): PlanEntry[] => [...r.done, ...r.deferred, ...fresh.map(newEntry)];
+
+/**
+ * True when a leftover tasks.json passes the replan checks: it starts with the done and deferred entries of the old
+ * plan copy, unchanged, and the rest are new sub-tasks that `checkReplan` takes (replan1 Contract, `keepLeftover`).
+ */
+export function leftoverPasses(r: Replanning, stage: string, specMd: string, text: string): boolean {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  if (!isRecord(raw) || !Array.isArray(raw.tasks)) return false;
+  const kept = [...r.done, ...r.deferred];
+  if (JSON.stringify(raw.tasks.slice(0, kept.length)) !== JSON.stringify(kept)) return false;
+  // A new entry was written with passes: false, so the checks are those of the role's output.
+  return "tasks" in checkReplan(r, stage, specMd, raw.tasks.slice(kept.length));
 }

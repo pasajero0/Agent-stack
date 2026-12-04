@@ -110,6 +110,16 @@ function parseTask(v: unknown, i: number, seen: Set<string>, fresh: boolean): Pl
  * a run in progress is not stopped by a rule newer than its plan (AC-65).
  */
 export function parsePlan(text: string, specMd: string, fresh = true): PlanTask[] | string {
+  const tasks = parseTasks(text, fresh);
+  if (typeof tasks === "string") return tasks;
+  const covered = new Set(tasks.flatMap((t) => t.ac));
+  const missing = specAcIds(specMd).filter((id) => !covered.has(id));
+  if (missing.length > 0) return `no task covers ${missing.join(", ")} of the spec`;
+  return tasks;
+}
+
+/** The rules of parsePlan apart from the coverage of the spec: the new sub-tasks of a replan (replan1 Contract). */
+export function parseTasks(text: string, fresh = true): PlanTask[] | string {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -124,9 +134,6 @@ export function parsePlan(text: string, specMd: string, fresh = true): PlanTask[
     if (typeof t === "string") return t;
     tasks.push(t);
   }
-  const covered = new Set(tasks.flatMap((t) => t.ac));
-  const missing = specAcIds(specMd).filter((id) => !covered.has(id));
-  if (missing.length > 0) return `no task covers ${missing.join(", ")} of the spec`;
   return tasks;
 }
 

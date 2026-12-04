@@ -115,6 +115,8 @@ export function planPrompt(
     allowed?: readonly string[];
     /** The rejected plan's refusals, `<id>: <reason>: <text>` (allow1 AC-9). */
     refused?: readonly string[];
+    /** replan1 AC-4: the done sub-tasks, the deferred ids and the `criteria:` line of the change. */
+    replan?: { done: readonly { id: string; ac: readonly string[]; desc: string; verify: string }[]; deferred: readonly string[]; criteria: string };
   }
 ): string {
   const skill = loadSkill(projectDir, "plan", `${p.stage} ${p.title}`);
@@ -132,6 +134,17 @@ export function planPrompt(
     lines.push(
       "The allowed check commands (`.claude/bin/allowed --list`, the allow list): write every verify from these commands only; no $, no backslash. The plan gate refuses a plan with any other verify.",
       ...(p.allowed.length > 0 ? p.allowed.map((e) => `- ${e}`) : ["(none)"]),
+      ""
+    );
+  }
+  if (p.replan) {
+    const r = p.replan;
+    lines.push(
+      "This is a replan. The done sub-tasks are read-only: do not return them and do not reuse their ids.",
+      ...(r.done.length > 0 ? r.done.map((t) => `${t.id} [${t.ac.join(", ")}] done: ${t.desc}; verify: ${t.verify}`) : ["(no done sub-task)"]),
+      `Deferred sub-tasks (kept; do not return them and do not reuse their ids): ${r.deferred.length > 0 ? r.deferred.join(", ") : "none"}`,
+      `The spec changed since the old plan: ${r.criteria}`,
+      "Return only new sub-tasks. Put every added or changed criterion into the ac of a new sub-task.",
       ""
     );
   }
