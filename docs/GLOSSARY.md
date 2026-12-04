@@ -389,6 +389,10 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
   together with it (`docs/driver-tuning.md`).
 - **Tuning loop** — one change to the driver, then a measure of speed and of the quality floor, compared with
   the baseline and its noise band; the next change goes to the current bottleneck (`docs/driver-tuning.md`).
+- **Norm** — the usual speed and cost of a mode: over its last 10 finished runs, the median of work minutes and of
+  cost per committed task, with the band from the 25th to the 75th percentile as the noise band. `run --stats`
+  shows it under each driver SLO block and says whether the newest run is inside, above or below the band; with
+  fewer than 3 finished runs there is no norm yet. A speed target is read against the norm, not a fixed number.
 - **Retro** — one page per release, `docs/retro/<version>.md`, written before the merge: the release numbers
   with their source, what went well, what went badly, and what to improve with how each improvement is
   measured. A required step of the release order (`CONTRIBUTING.md`).
