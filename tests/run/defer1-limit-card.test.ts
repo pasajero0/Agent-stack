@@ -142,7 +142,7 @@ describe("defer1: the gate:limit card of a task run", () => {
 
   it("defer1 AC-8: d and e for a fix task F<k> are not listed and are refused with today's text", async () => {
     const r = repo();
-    await toPlanApprove(r, [plan(), ...twoTasksDone(), impl({ model: "opus", status: "BLOCKED", report: "stuck" })]);
+    await toPlanApprove(r, [plan(), ...twoTasksDone(), impl({ status: "BLOCKED", report: "stuck" })]);
     r.out.length = 0;
     expect(await resumeRun({ ...r.opts({ gate: ["a", "r", "greet the world"] }) }), text(r)).toBe(3);
     expect(r.run()).toMatchObject({ next: "gate:limit", limitReason: "blocked", returnTo: "implement:F1" });
