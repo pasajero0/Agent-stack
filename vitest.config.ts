@@ -23,6 +23,9 @@ const SLOW = [
   "tests/run/watch.test.ts",
   // metrics1: the archive tests spawn the system tar, and the NFR test packs about 10 MB.
   "tests/run/metrics-archive.test.ts",
+  // Q1: run-stdout-flush spawns node; the abort signal test spawns the fake claude and a grandchild.
+  "tests/run/run-stdout-flush.test.ts",
+  "tests/run/claude-abort.test.ts",
   "tests/eval/**/*.test.ts",
   "tests/scripts/defect-causes-cli.test.ts",
   "tests/claude/sandbox-update.test.ts",
@@ -49,7 +52,8 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { name: "fast", include: ["tests/**/*.test.ts"], exclude: [...SLOW, ...PROCS] },
+        // 15 s a test (defects 43 and 50): on a loaded machine a fast test passed the 5 s default. That is load, not a hang.
+        test: { name: "fast", include: ["tests/**/*.test.ts"], exclude: [...SLOW, ...PROCS], testTimeout: 15_000 },
       },
       {
         extends: true,

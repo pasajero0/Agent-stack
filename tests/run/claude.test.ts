@@ -400,20 +400,7 @@ describe("callClaude with the fake claude", () => {
     expect(await gone(pid)).toBe(true);
   });
 
-  it("v04 AC-51: an abort signal kills the whole process group and is an aborted outcome", async () => {
-    const pidFile = join(dir, "grandchild.pid");
-    const ctl = new AbortController();
-    const pending = callClaude(impl(), io([withGrandchild(pidFile)], { timeoutMs: 20_000, signal: ctl.signal }));
-    const pid = await grandchildPid(pidFile);
-    expect(alive(pid)).toBe(true);
-    const started = Date.now();
-    ctl.abort();
-    const out = await pending;
-    expect(out.kind).toBe("aborted");
-    expect(Date.now() - started).toBeLessThan(5_000);
-    expect(await gone(pid)).toBe(true);
-    expect(existsSync(join(dir, "calls", "1-implement.json"))).toBe(true);
-  });
+  // The abort signal test (v04 AC-51) lives in claude-abort.test.ts, in the slow group.
 
   it("v04 AC-51: an already aborted signal does not leave a child running", async () => {
     const ctl = new AbortController();
