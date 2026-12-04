@@ -71,8 +71,8 @@ program
 
 program
   .command("run")
-  .description('Drive the pipeline: run quick|task "<description>", or --resume / --status / --cancel a run')
-  .argument("[mode]", "quick or task")
+  .description('Drive the pipeline: run quick|story "<description>", or --resume / --status / --cancel a run')
+  .argument("[mode]", "quick (a task), story (a feature); task is the old name of story")
   .argument("[description]", "what to build or fix")
   .option("--stage <id>", "stage id the task gate proposes (still validated)")
   .option("--cell <cell>", "with run quick: the routing cell Q1 uses instead of M·medium, e.g. L·low")

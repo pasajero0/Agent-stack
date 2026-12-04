@@ -48,14 +48,23 @@ it here first.
 ## Pipeline
 
 - **Size ladder** — the sizes of work, in Jira's words (decided 02/12/2026). Each size has one word:
-  - **Task** — one change with no new contract. `agent-stack run quick` runs it.
-  - **Story** — a feature: one spec, one plan, several sub-tasks, one branch. `agent-stack run task` runs it.
-  - **Epic** — work that does not fit one story. `agent-stack run task` proposes a split into stories and stops.
-  - **Sub-task** — one step of a story's plan: one reviewable change, roughly one commit, with a `verify` command.
+  - **Task cycle** — the smallest unit of work: implement → checks → review → commit; a retry stays inside the
+    cycle. Today: split between `steps-quick.ts` and `steps-task.ts`. Not "task loop": "loop" is taken by the
+    driver's step loop and the tuning loop.
+  - **Sub-task** — one step of a story's plan: one task cycle, with the `verify` command the plan wrote. Today:
+    a plan task `T1…` in `tasks.json`.
+  - **Task** — one change with no new contract; a bug fix is a task. Base check → one task cycle → measure →
+    ✋ accept. Today: `agent-stack run quick`, ids `Q1`, fix `F1`.
+  - **Story** — a feature: requirements (clarify, ✋ answers) → spec + critic → ✋ approve → plan split into
+    sub-tasks → ✋ approve → sub-tasks, each a task cycle → measure → ✋ accept. One branch. Today:
+    `agent-stack run story` (`run task` does the same for now, with a notice).
+  - **Epic** — work that does not fit one story; made of stories. Today: `run story` proposes a split into
+    stories and stops.
+  - **Run** — one execution of the driver for a task or a story. Today: id `r-<date>-<time>`.
 
-  The code is older than these words and is renamed before 1.0. Until then the code says "task" for a sub-task
-  (`tasks.json`, `T1`) and names the story mode `run task`; read those as sub-task and story. Target commands
-  (decided 03/12/2026): `run task` runs a task (today `run quick`), `run story` runs a story (today `run task`).
+  The code is older than these words. Until the rename, the code says "task" for a sub-task (`tasks.json`,
+  `T1`) and for the story mode. Target commands (decided 03/12/2026): `run task` runs a task (today
+  `run quick`), `run story` runs a story. Step 1 (Q1): `run story` exists, and `run task` prints a notice.
 - **Stage** — the id of a story (`A0`, `PAY-12`, `v04`), with one spec and one branch. The gates
   read the stage from the branch name (`stagePattern`). The id names what the stage does: a word, then a
   number (`stats1`), not a code that only a plan explains (`M1`).

@@ -20,6 +20,8 @@ import { outOf } from "../utils/out-of.js";
 
 const CELL_QUICK_ONLY = "--cell applies to run quick only.";
 
+export const TASK_NOTICE = "run task will mean one change (today run quick) in the next release; use run story for a story.";
+
 export interface RunOptions {
   /** `true` for the flag alone, a run id when one is given. */
   resume?: string | boolean;
@@ -130,18 +132,20 @@ export async function runCommand(
     );
   }
   if (mode === undefined) {
-    out(`Say what to run: ${commandName()} run quick "<description>" or run task "<description>"; or --resume, --status, --cancel.`);
+    out(`Say what to run: ${commandName()} run quick "<description>" or run story "<description>"; or --resume, --status, --cancel.`);
     return 1;
   }
-  if (mode !== "quick" && mode !== "task") {
+  if (mode !== "quick" && mode !== "task" && mode !== "story") {
     out(`Unknown mode "${mode}": use quick or task.`);
     return 1;
   }
-  if (options.stage !== undefined && mode !== "task") {
+  // Q1 (Jira names, step 1): `run story` is the story mode that `run task` runs today; the engine still calls it "task".
+  const engineMode = mode === "story" ? "task" : mode;
+  if (options.stage !== undefined && engineMode !== "task") {
     out("--stage applies to run task only.");
     return 1;
   }
-  if (cell !== undefined && mode === "task") {
+  if (cell !== undefined && engineMode === "task") {
     out(CELL_QUICK_ONLY);
     return 1;
   }
@@ -149,13 +153,14 @@ export async function runCommand(
     out(`--cell must be one of ${CELLS.join(", ")}; got ${show(cell)}.`);
     return 1;
   }
+  if (mode === "task") out(TASK_NOTICE);
   const stale = staleBuildWarning(projectDir);
   if (stale !== null) out(stale);
   return withSignals((signal) =>
     startRun({
       ...base,
       signal,
-      mode,
+      mode: engineMode,
       description: description ?? "",
       ...(options.stage ? { stage: options.stage } : {}),
       ...(cell !== undefined ? { cell } : {}),
