@@ -104,7 +104,6 @@ describe("buildArgs", () => {
     const args = buildArgs(impl({ test: "pnpm test", lint: "eslint --fix {file}", verify }, { model: "opus" }), SCOPE);
     expect(valueAfter(args, "--model")).toBe("opus");
     expect(variadic(args, "--allowedTools")).toEqual([
-      "Bash(pnpm test:*)",
       "Bash(eslint --fix:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",

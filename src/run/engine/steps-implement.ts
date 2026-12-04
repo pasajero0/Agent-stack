@@ -110,7 +110,7 @@ export const implement: StepHandler = async (ctx, id) => {
     task.taskBase = base;
   }
   if (task.attempts === 0) task.attempts = 1;
-  const commands = { test: ctx.cfg.commands.test, lint: ctx.cfg.commands.lint, verify: info.verify, testFile: ctx.cfg.commands.testFile };
+  const commands = { test: ctx.cfg.commands.test, lint: ctx.cfg.commands.lint, verify: info.verify, testFile: ctx.cfg.commands.testFile, testGlobs: ctx.cfg.testGlobs };
   const prompt = implementPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, feedback: task.lastFeedback, humanAnswers: task.humanAnswers ?? [], commands });
   const route = implementRoute(ctx.cfg.routing, info, task);
   const r = await roleCall(ctx, { role: "implement", commands }, route.model, prompt, parseImplement, route.effort);

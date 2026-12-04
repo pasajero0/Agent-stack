@@ -237,7 +237,7 @@ describe("role prompts", () => {
   it("v04 AC-4: implement lists the shell commands it may run, from the same list as --allowedTools", () => {
     const commands = { test: "npm test", lint: "", verify: ".claude/bin/trace && npm test -- --test-name-pattern A2" };
     const p = implementPrompt(IMPL, { taskId: "T1", taskDesc: "d", criteria: [], feedback: null, commands });
-    expect(p).toContain("- `npm test` (any arguments)");
+    expect(p).not.toContain("- `npm test` (any arguments)");
     expect(p).toContain("- `git status`, `git diff`, `git log`, `git show` (any arguments)");
     expect(p).toContain("- `.claude/bin/trace && npm test -- --test-name-pattern A2` (exactly)");
     expect(p).toMatch(/anything else is denied, so do not try it/i);

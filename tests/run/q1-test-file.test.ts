@@ -48,18 +48,33 @@ describe("Q1: commands.testFile", () => {
     expect(() => loadRunConfig(dir)).toThrow(/commands\.testFile/);
   });
 
-  it("Q1: --allowedTools has the testFile prefix when it is set", () => {
-    const args = argsFor({ ...BASE, testFile: "pnpm vitest run" });
-    expect(args).toContain("Bash(pnpm vitest run:*)");
-    expect(allowedCommandLines({ ...BASE, testFile: "pnpm vitest run" })).toContain("- `pnpm vitest run` (any arguments)");
+  it("Q1: --allowedTools allows testFile only with a path that matches a test glob", () => {
+    const c = { ...BASE, testFile: "pnpm vitest run", testGlobs: ["*.test.*", "tests/*"] };
+    const args = argsFor(c);
+    expect(args).toContain("Bash(pnpm vitest run *.test.*)");
+    // a folder such as tests/run does not match: `tests/*` becomes `tests/*.*`
+    expect(args).toContain("Bash(pnpm vitest run tests/*.*)");
+    expect(args).not.toContain("Bash(pnpm vitest run:*)");
+    expect(args).not.toContain("Bash(pnpm vitest run tests/*)");
+    expect(allowedCommandLines(c)).toContain("- `pnpm vitest run <file>` (only test files: `*.test.*`, `tests/*.*`)");
   });
 
-  it("Q1: --allowedTools is as before when testFile is absent or empty", () => {
+  it("Q1: testFile with no test glob is not allowed at all", () => {
+    const args = argsFor({ ...BASE, testFile: "pnpm vitest run" });
+    expect(args.some((a) => a.startsWith("Bash(pnpm vitest run"))).toBe(false);
+  });
+
+  it("Q1: the full test command is not offered to implement", () => {
+    const c = { ...BASE, testFile: "pnpm vitest run", testGlobs: ["*.test.*"] };
+    expect(argsFor(c).some((a) => a.includes(BASE.test))).toBe(false);
+    expect(allowedCommandLines(c).join("\n")).not.toContain("pnpm typecheck && pnpm vitest run` (any");
+  });
+
+  it("Q1: --allowedTools has no test or testFile entry when testFile is absent or empty", () => {
     for (const c of [BASE, { ...BASE, testFile: "" }]) {
       const args = argsFor(c);
       expect(args).not.toContain("Bash(pnpm vitest run:*)");
       expect(args.filter((a) => a.startsWith("Bash("))).toEqual([
-        `Bash(${BASE.test}:*)`,
         "Bash(git status:*)",
         "Bash(git diff:*)",
         "Bash(git log:*)",
@@ -73,6 +88,12 @@ describe("Q1: commands.testFile", () => {
     expect(p).toContain("To run one test file, use `pnpm vitest run <file>`.");
     expect(p).toContain("may run the whole suite");
     expect(p).toContain("do not run the full test command, the driver runs it after you");
+  });
+
+  it("Q1: the implement prompt says to run only own test files by name, never a folder or the suite", () => {
+    const p = prompt("pnpm vitest run");
+    expect(p).toContain("Run only the test files of your own changes, by file name, plus typecheck.");
+    expect(p).toContain("Never run a folder, the whole suite or the test command: the driver runs them after the task.");
   });
 
   it("Q1: the implement prompt has no one-file line when testFile is absent", () => {

@@ -20,6 +20,8 @@ export interface CallCommands {
   verify: string;
   /** Optional prefix that runs the test files given after it. */
   testFile?: string;
+  /** Q1: the test globs (`gates.json → testGlobs`); `testFile` is allowed only with a path that matches one. */
+  testGlobs?: string[];
 }
 
 interface CallSpecBase {
@@ -130,15 +132,33 @@ const ROLE_TOOLS: Record<Role, { tools: string; mode: "default" | "acceptEdits" 
   review: { tools: "Read,Glob,Grep", mode: "default" },
 };
 
-/** implement's `--allowedTools`: test, lint prefix, read-only git, the task's verify verbatim; empty ones left out. */
+/**
+ * Q1: the patterns a test file argument may match: each test glob, with `.*` added when its last part has no
+ * extension (`tests/*` becomes `tests/*.*`), so a folder such as `tests/run` never matches.
+ */
+function testFilePatterns(globs: string[] | undefined): string[] {
+  const out = (globs ?? [])
+    .map((g) => g.trim())
+    .filter((g) => g !== "")
+    .map((g) => (g.endsWith("*") && !(g.split("/").pop() ?? "").includes(".") ? `${g}.*` : g));
+  return [...new Set(out)];
+}
+
+/** Q1: implement's `--allowedTools` entries for `commands.testFile`: one per test glob, none without globs. */
+function testFileEntries(c: CallCommands): string[] {
+  const testFile = c.testFile?.trim() ?? "";
+  if (!testFile) return [];
+  return testFilePatterns(c.testGlobs).map((p) => `Bash(${testFile} ${p})`);
+}
+
+/**
+ * implement's `--allowedTools`: the test-file command for test file paths only, lint prefix, read-only git, the
+ * task's verify verbatim; empty ones left out. Q1: the full test command is not offered.
+ */
 function implementAllowed(c: CallCommands): string[] {
   const lintPrefix = c.lint.split("{file}")[0]?.trim() ?? "";
-  const test = c.test.trim();
   const verify = c.verify.trim();
-  const out: string[] = [];
-  if (test) out.push(`Bash(${test}:*)`);
-  const testFile = c.testFile?.trim() ?? "";
-  if (testFile) out.push(`Bash(${testFile}:*)`);
+  const out: string[] = [...testFileEntries(c)];
   if (lintPrefix) out.push(`Bash(${lintPrefix}:*)`);
   out.push("Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)");
   if (verify) out.push(`Bash(${verify})`);
@@ -149,13 +169,17 @@ function implementAllowed(c: CallCommands): string[] {
 export function allowedCommandLines(c: CallCommands): string[] {
   const prefixes: string[] = [];
   const exact: string[] = [];
+  const testFile = c.testFile?.trim() ?? "";
+  const files = testFileEntries(c);
   for (const e of implementAllowed(c)) {
+    if (files.includes(e)) continue;
     const inner = e.slice("Bash(".length, -1);
     if (inner.endsWith(":*")) prefixes.push(inner.slice(0, -2));
     else exact.push(inner);
   }
   const git = prefixes.filter((p) => p.startsWith("git "));
   return [
+    ...(files.length > 0 ? [`- \`${testFile} <file>\` (only test files: ${testFilePatterns(c.testGlobs).map((p) => `\`${p}\``).join(", ")})`] : []),
     ...prefixes.filter((p) => !p.startsWith("git ")).map((p) => `- \`${p}\` (any arguments)`),
     ...(git.length > 0 ? [`- ${git.map((g) => `\`${g}\``).join(", ")} (any arguments)`] : []),
     ...exact.map((x) => `- \`${x}\` (exactly)`),
