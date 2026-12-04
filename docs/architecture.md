@@ -130,9 +130,11 @@ flowchart LR
   L -- "c" --> cancelled(["cancelled"])
 ```
 
-This is the **task cycle**. A task (`run quick`) runs the same cycle once. Planned in ADR 0014 (proposed): one set of
-rules for both, from `gates.json → run`: 2 attempts, the task's verify plus lint, `verify --dry` before the work,
-review by risk (shell scripts, hooks, `bin/`, `templates/claude/`, `.github/`, check config) and then by size. Code:
+This is the **task cycle**. A task (`run quick`) runs the same cycle once. Decided in ADR 0014 (accepted, from the
+measures): one set of rules for both, from `gates.json → run`: 2 attempts, the task's verify plus lint,
+`verify --dry` before the work, review by risk (shell scripts, hooks, `bin/`, `templates/claude/`, `.github/`, check
+config) and then by size, and before a story's gate:accept one final review of the sub-tasks the cycle did not
+review. Code:
 `src/run/engine/cycle/`; a mode gives only the work (text, criteria, verify). Today the rules differ per mode
 (`ModeSteps` in `context.ts`).
 

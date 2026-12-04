@@ -1,7 +1,7 @@
 # 0014. One task cycle with one set of rules for a task and a sub-task
 
-- **Status:** Proposed — waits for the Owner's decision
-- **Decided:** —
+- **Status:** Accepted — the Owner's decision in the chat, 2026-12-04, option (1) with a final review
+- **Decided:** 2026-12-04
 - **Recorded:** 2026-12-04
 - **Applies to:** the driver's implement → checks → review → commit steps (`src/run/engine/`)
 - **Supersedes:** —
@@ -39,18 +39,24 @@
     the plan wrote.
   - **check before the work:** `verify --dry` whenever the task has its own verify.
   - **review by risk, then by size:** always when the diff touches `bin/`, `hooks/`, `*.sh`, `templates/claude/`,
-    `.github/` or a check config; otherwise when the diff is over `quickReviewLines`. **Open for the Owner:**
-    see the question below.
+    `.github/` or a check config; otherwise when the diff is over `quickReviewLines`.
+  - **final review:** before gate:accept of a story, one review of the diff of every sub-task that the cycle did not
+    review. A finding becomes a fix task `F<k>`, as at gate:accept. Nothing reaches gate:accept unreviewed.
   - **a retry after a human answer keeps the route** (no move up to opus), as in 0.6.8.
 - **Code:** the cycle moves to `src/run/engine/cycle/` (implement, checks, review, commit, retry). `ModeSteps` loses
   `maxAttempts`, `needsReview` and `startCheck`; it keeps `start`, `taskInfo`, `firstTask`, `nextTaskAfter`,
   `finalCheck` and its own handlers.
 
-### Question for the Owner
+### How the decision was made
 
-Review of a sub-task: (1) **by risk, then by size**, the same rule as a task — faster, but a small safe sub-task is
-not reviewed; or (2) **always for a sub-task**, by risk and size for a task — the review rule stays different.
-Recommendation: (1), with the eval score as the check: if evals drop below 24/24, go back to (2).
+The decision comes from the measures above, not from a preference:
+
+- Review: two options were weighed. (1) by risk, then by size, the same rule for a task and a sub-task; (2) always
+  for a sub-task. The Owner chose (1). The gap of (1) — a small safe sub-task left unreviewed — is closed by the
+  final review, the Owner's addition: the cycle does not wait for a review of each small step, and nothing reaches
+  gate:accept unreviewed. Check: evals stay 24/24; if they drop, go back to (2).
+- Attempts: 2, because the third attempt saved 2.3 % of sub-tasks (4 of about 175). It is not useless: those 4
+  become stops with a question to the human. Check: if the share of story runs without a stop drops, go back to 3.
 
 ## Alternatives considered
 
@@ -65,5 +71,7 @@ Recommendation: (1), with the eval score as the check: if evals drop below 24/24
 - A measure of the cycle (first pass, attempts, review time) is comparable between task and story.
 - A task touching a shell script is always reviewed: about +$0.3 and +30 s per such run (0.6.8 review calls; a
   guess for the average).
+- A story gets one final review call when some sub-task skipped review: about $0.3–0.6 and 30–60 s (a guess from
+  the review calls of 2026-12-04; not measured on a story).
 - Tests that pin `maxAttempts` 3 or "review always" for sub-tasks change; they are listed in the story's plan.
 - How it is measured: `run --stats` stops by reason and the norm per mode, before and after; evals 24/24.
