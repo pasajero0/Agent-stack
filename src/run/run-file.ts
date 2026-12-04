@@ -6,6 +6,7 @@ import { isObj, parseFuse } from "./config.js";
 import type { CleanupRecord, CleanupWhen } from "./leftovers.js";
 import type { RunEnv } from "./env.js";
 import { parseCell } from "./routing.js";
+import { changeFields } from "./run-file-changes.js";
 import { measureFields } from "./run-file-measure.js";
 import { DEFAULT_SPEC_FLOW, SPEC_FLOWS } from "./spec-flow.js";
 import type {
@@ -150,11 +151,7 @@ function task(v: unknown, f: string): RunTask {
     ...(o.verifyChanges === undefined ? {} : { verifyChanges: arr(o.verifyChanges, `${f}.verifyChanges`, verifyChange) }),
     checks: arr(o.checks, `${f}.checks`, (x) => check(x, `${f}.checks`)),
     notes: strings(o.notes, `${f}.notes`),
-    // A run file from before AC-66 has none.
-    allowedChanges: o.allowedChanges === undefined ? [] : strings(o.allowedChanges, `${f}.allowedChanges`),
-    pendingChanges: o.pendingChanges === undefined ? [] : strings(o.pendingChanges, `${f}.pendingChanges`),
-    ...(o.listedChanges === undefined ? {} : { listedChanges: strings(o.listedChanges, `${f}.listedChanges`) }),
-    ...(o.passedChanges === undefined ? {} : { passedChanges: strings(o.passedChanges, `${f}.passedChanges`) }),
+    ...changeFields(o, f, strings),
     commit: strOrNull(o.commit, `${f}.commit`),
   };
 }

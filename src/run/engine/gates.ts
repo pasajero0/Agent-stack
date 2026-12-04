@@ -20,7 +20,7 @@ import { parseNext, taskNext, type StepEvent } from "./transitions.js";
 import { specChanged, toSpecApprove } from "./spec-change.js";
 import { deferAnswer, isDeferAnswer, resumeDefer } from "./defer.js";
 import { isReplaceAnswer, replaceVerifyAnswer } from "./replace-verify.js";
-import { allDeferredLines, deferredIds, deferredLine, finalScope, fixSkipLines, taskCount } from "./accept-card.js";
+import { allDeferredLines, deferredIds, deferredLine, finalScope, fixSkipLines, taskCount, testChangeLines } from "./accept-card.js";
 
 const short = (sha: string): string => sha.slice(0, 7);
 
@@ -170,9 +170,7 @@ function acceptCard(ctx: Ctx, final: Measures["final"], measured: readonly Measu
     // Defect 56: a check that was green only on its rerun may be unstable; the human sees each one.
     for (const c of t.checks) if (c.firstExit !== undefined) f.whole(`${t.id} check passed on a second run: ${c.cmd} (first exit ${c.firstExit})`);
     for (const n of t.notes) f.add(`${t.id} note: ${n}`);
-    for (const c of t.allowedChanges) f.whole(`${t.id} test change allowed: ${c}`);
-    for (const c of t.listedChanges ?? []) f.whole(`${t.id} test change listed: ${c}`);
-    for (const c of t.passedChanges ?? []) f.whole(`${t.id} ${c}`);
+    f.whole(...testChangeLines(t));
   }
   if (final !== null) {
     const isRed = final.exit !== 0;

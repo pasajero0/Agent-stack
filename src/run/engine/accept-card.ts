@@ -1,6 +1,6 @@
 /**
- * What gate:accept says about deferred tasks (defer1 AC-2): which ids the final check runs, and the card lines.
- * Pure functions of the run file, so the task mode and the card share one answer.
+ * What gate:accept says about deferred tasks (defer1 AC-2): which ids the final check runs, and the card lines;
+ * and each task's test change lines. Pure functions of the run file, so the task mode and the card share one answer.
  */
 import type { RunFile, RunTask } from "../types.js";
 
@@ -50,6 +50,16 @@ export function fixSkipLines(run: RunFile): string[] {
   const ran = last.checks.filter((c) => !c.skipped).map((c) => `${c.cmd} → ${c.exit}`).join("; ");
   return [`Final check skipped after fix task ${last.id}: its own checks cover every task's verify; ran instead: ${ran || "none"}`];
 }
+
+/**
+ * One task's test change lines, kept whole on the card: the changes the human allowed (AC-66), the changes the
+ * implementer listed with a reason (Q1), and the test runner config changes that passed (defect 58).
+ */
+export const testChangeLines = (t: RunTask): string[] => [
+  ...t.allowedChanges.map((c) => `${t.id} test change allowed: ${c}`),
+  ...(t.listedChanges ?? []).map((c) => `${t.id} test change listed: ${c}`),
+  ...(t.passedChanges ?? []).map((c) => `${t.id} ${c}`),
+];
 
 /** The final check line's scope: `(every task)`, or the left-out ids when a task is deferred. */
 export function finalScope(run: RunFile): string {

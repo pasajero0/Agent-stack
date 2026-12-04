@@ -8,8 +8,7 @@ import { lstatSync, readFileSync } from "node:fs";
 import { basename, isAbsolute, join, posix } from "node:path";
 import { globMatch } from "../checks.js";
 import { existsOnRef, git, taskDiffPaths } from "../git.js";
-import type { ListedChange } from "../schemas.js";
-import type { RunTask } from "../types.js";
+import type { ListedChange } from "../listed-changes.js";
 import { SKIPS_REGEX } from "./skip-marks.js";
 
 /** Check configs; a pattern with `/` matches the whole path, any other the file name in any folder. */
@@ -293,12 +292,6 @@ export function passedConfigChanges(dir: string, base: string, testGlobs: string
   );
 }
 
-/** The task's changes the human has not allowed (AC-66). */
-export function newChanges(dir: string, task: RunTask, testGlobs: string[]): string[] {
-  if (task.taskBase === null) return [];
-  return testChanges(dir, task.taskBase, testGlobs).filter((c) => !task.allowedChanges.includes(c));
-}
-
 /**
  * Q1: splits the changes into those a listed change covers and the rest. A listed `test` is `file` or
  * `file:test name`; it covers a deleted or replaced test file, or fewer tests or assertions, in its whole file:
@@ -314,17 +307,4 @@ export function splitListed(changes: string[], listed: ListedChange[]): { covere
     return file !== undefined && files.includes(file);
   };
   return { covered: changes.filter(covers), rest: changes.filter((c) => !covers(c)) };
-}
-
-/** The task's test runner config changes that passed without a stop (defect 58). */
-export function newPassedChanges(dir: string, task: RunTask, testGlobs: string[]): string[] {
-  return task.taskBase === null ? [] : passedConfigChanges(dir, task.taskBase, testGlobs);
-}
-
-/** The feedback and gate text for the changes (AC-66). */
-export function testChangesText(changes: string[]): string {
-  return [
-    "The task weakened tests it found, or changed a check config, a script or a dependency. Restore them, or return TEST_CONFLICT if a test is wrong:",
-    ...changes.map((c) => `- ${c}`),
-  ].join("\n");
 }

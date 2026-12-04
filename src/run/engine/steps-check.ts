@@ -10,12 +10,13 @@ import { reviewPrompt } from "../prompts.js";
 import { blockingCount, isBlocking, parseImplement, parseReview, type ReviewOutput } from "../schemas.js";
 import { judgeCall } from "./call.js";
 import { driverCheck, Interrupted, type CheckItem, type Ctx, type StepHandler } from "./context.js";
-import { newChanges, newPassedChanges, splitListed, testChangesText } from "./frozen.js";
+import { splitListed } from "./frozen.js";
 import { specPath } from "./plan-file.js";
 import { finishReplaceVerify } from "./replace-verify.js";
 import { lastCallOutput, lastImplement, START_NOTE } from "./steps-implement.js";
 import { changedTestFiles, noteGreen, testFileCommand, workTree } from "./test-files.js";
 import { baseOf, failAttempt, taskOf, timedOutError, toLimit } from "./task-core.js";
+import { newChanges, newPassedChanges, testChangesText } from "./task-changes.js";
 import { taskNext, type StepEvent } from "./transitions.js";
 
 /** Defect 60: the failing lines come from the whole output (the whole verify.log for a task's verify), the tail as before. */
