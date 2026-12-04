@@ -129,6 +129,8 @@ export function planPrompt(
     "",
     "Do not make a task whose only work is to run every check: the driver runs every verify again before the accept gate. A verify that calls `.claude/bin/trace` must name its stage; a verify must not call `.claude/bin/health`.",
     "",
+    "A task's verify runs only that task's own test files, never a whole folder or the full suite: the driver runs the wide suites itself at the final check and measure.",
+    "",
   ];
   if (p.allowed) {
     lines.push(

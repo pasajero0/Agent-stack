@@ -41,7 +41,27 @@ function planView(ctx: Ctx, tasks: PlanTask[]): PlanView {
 /** `<id>: <reason>: <text>` for each refused verify: the reject's record and the plan role's prompt (allow1 AC-9). */
 const refusedItems = (view: PlanView): string[] => [...view.refused].map(([id, why]) => `${id}: ${why}`);
 
-const NO_APPROVE = "This plan has refused verify commands: answer r (reject, then a comment) or c (cancel).";
+/** Q2: true when a verify runs a whole test folder or the full suite (`pnpm test`, `test:fast`, `vitest run` on no file). */
+export function isWideVerify(verify: string): boolean {
+  for (const seg of verify.split(/&&|\|\||;|\|/)) {
+    const words = seg.trim().split(/\s+/);
+    if (/^(?:pnpm|npm|yarn)$/.test(words[0] ?? "") && words.some((w) => /^test(?::[\w-]+)?$/.test(w))) return true;
+    if (words.some((w) => /^test:[\w-]+$/.test(w))) return true;
+    const i = words.indexOf("vitest");
+    if (i >= 0 && words[i + 1] === "run") {
+      const args = words.slice(i + 2).filter((w) => !w.startsWith("-"));
+      if (args.length === 0 || args.some((a) => !/\.(?:test|spec)\.[a-z]+$/.test(a))) return true;
+    }
+  }
+  return false;
+}
+
+/** Q2: true when a verify checks that a file is absent (`test ! -f x`, `! test -e x`, `[ ! -f x ]`). */
+export function checksAbsent(verify: string): boolean {
+  return /(?:\btest|\[)\s+!\s+-[fe]\b/.test(verify) || /(?:^|[\s;&|])!\s+(?:test|\[)\s+-[fe]\b/.test(verify);
+}
+
+const NO_APPROVE ="This plan has refused verify commands: answer r (reject, then a comment) or c (cancel).";
 
 /** `AC-1,3,5`: the ids with the `AC-` prefix written once (AC-68). */
 export function criteriaText(ids: string[]): string {
@@ -69,6 +89,8 @@ function planCard(ctx: Ctx, stage: string, view: PlanView, text: string, green: 
     f.add(`${t.id}  ${t.tier} · ${t.complexity} -> ${route.model} · ${route.effort}${info.risky ? " · risky" : ""}${split} · ${criteriaText(t.ac)}   ${t.desc}`);
     f.whole(`      verify: ${t.verify}`);
     if (green.has(t.id)) f.whole("      plan defect: this verify is already green on the base tree, before any work; it cannot show the task's work");
+    if (isWideVerify(t.verify)) f.whole(`      warning: ${t.id} verify runs a whole test folder or the full suite; narrow it to the task's own test files (the driver runs the wide suites at the final check and measure)`);
+    if (checksAbsent(t.verify)) f.whole(`      warning: ${t.id} verify checks that a file is absent; roles cannot delete files, so mark the file for deletion instead`);
     const why = refused.get(t.id);
     if (why !== undefined) {
       f.whole(`      refused: ${why}`);
