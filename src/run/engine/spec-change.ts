@@ -12,7 +12,10 @@ import { resumeHint } from "./context.js";
 import type { Ctx } from "./context.js";
 import { CONTROL } from "./defer.js";
 import { recordGate } from "./gates/common.js";
-import { parsePlan, specPath, tasksPath } from "./plan-file.js";
+import { isRecord } from "../../utils/is-record.js";
+import { criterionText } from "../prompts.js";
+import type { RunTask } from "../types.js";
+import { parsePlan, specAcIds, specPath, tasksPath } from "./plan-file.js";
 import type { StepEvent } from "./transitions.js";
 
 /** The git blob id of a file at HEAD, or null when HEAD has none. */
@@ -43,7 +46,7 @@ export function specChanged(ctx: Ctx): boolean {
 }
 
 /** A blob's text, or "" when it cannot be read. */
-const blobText = (dir: string, blob: string): string => {
+export const blobText = (dir: string, blob: string): string => {
   const r = git(dir, ["cat-file", "-p", blob]);
   return r.ok ? r.stdout : "";
 };
@@ -94,6 +97,69 @@ export function changeFacts(dir: string, file: string, approved: string, tree: s
   };
 }
 
+/** The AC ids added, changed and removed between two spec texts (replan1 Terms "Criteria change"). */
+export interface CriteriaChange {
+  added: string[];
+  changed: string[];
+  removed: string[];
+}
+
+/** A criterion's text with each whitespace run as one space and the ends trimmed. */
+const normalised = (md: string, id: string): string => criterionText(md, id).replace(/\s+/g, " ").trim();
+
+/** The criteria change from the approved spec text to the new one; ids come from `specAcIds`. */
+export function criteriaChange(before: string, after: string): CriteriaChange {
+  const old = specAcIds(before);
+  const now = specAcIds(after);
+  return {
+    added: now.filter((id) => !old.includes(id)),
+    changed: now.filter((id) => old.includes(id) && normalised(before, id) !== normalised(after, id)),
+    removed: old.filter((id) => !now.includes(id)),
+  };
+}
+
+/** The `criteria:` card line (replan1 Contract "Changed-spec card"); empty groups are left out. */
+export function criteriaLine(c: CriteriaChange): string {
+  const parts = [
+    c.added.length > 0 ? `added ${c.added.join(", ")}` : "",
+    c.changed.length > 0 ? `changed ${c.changed.join(", ")}` : "",
+    c.removed.length > 0 ? `removed ${c.removed.join(", ")}` : "",
+  ].filter((p) => p !== "");
+  return parts.length === 0 ? "criteria: none added, changed or removed" : `criteria: ${parts.join(" · ")}`;
+}
+
+/** The sub-task ids of the stage's tasks.json, in plan order; empty when it is missing or unreadable. */
+function planIds(dir: string, stage: string): string[] {
+  const file = tasksPath(dir, stage);
+  if (!existsSync(file)) return [];
+  try {
+    const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
+    if (!isRecord(raw) || !Array.isArray(raw.tasks)) return [];
+    return raw.tasks.flatMap((t: unknown) => (isRecord(t) && typeof t.id === "string" ? [t.id] : []));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The sub-task lines of a changed-spec card: `not done`, then `deferred (kept)` and `fix not done (kept)` when there
+ * is one. Done means the run-file record has a commit; a fix sub-task (F<k>) is never in `not done`.
+ */
+export function replanTaskLines(ctx: Ctx, stage: string): string[] {
+  const { tasks } = ctx.run;
+  const rec = (id: string): RunTask | undefined => tasks.find((t) => t.id === id);
+  const plan = planIds(ctx.projectDir, stage);
+  const ids = plan.length > 0 ? plan : tasks.filter((t) => !/^F\d+$/.test(t.id)).map((t) => t.id);
+  const deferred = ids.filter((id) => rec(id)?.deferred !== undefined);
+  const notDone = ids.filter((id) => rec(id)?.deferred === undefined && (rec(id)?.commit ?? null) === null);
+  const fixes = tasks.filter((t) => /^F\d+$/.test(t.id) && t.commit === null && t.deferred === undefined).map((t) => t.id);
+  return [
+    `not done: ${notDone.length > 0 ? notDone.join(", ") : "none"}`,
+    ...(deferred.length > 0 ? [`deferred (kept): ${deferred.join(", ")}`] : []),
+    ...(fixes.length > 0 ? [`fix not done (kept): ${fixes.join(", ")}`] : []),
+  ];
+}
+
 /** The refusal when the stage's tasks.json does not cover the changed spec; null when it does or is not there. */
 function planProblem(ctx: Ctx, stage: string, md: string): string | null {
   const file = tasksPath(ctx.projectDir, stage);
@@ -101,7 +167,7 @@ function planProblem(ctx: Ctx, stage: string, md: string): string | null {
   const r = parsePlan(readFileSync(file, "utf8"), md, false);
   if (typeof r !== "string") return null;
   const m = /^no task covers (.+) of the spec$/.exec(r);
-  const why = m === null ? `${r}. Fix tasks.json` : `no task covers ${m[1] ?? ""} of the spec. Remove the criterion`;
+  const why = m === null ? `${r}. Fix tasks.json` : `no task covers ${m[1] ?? ""} of the spec. Remove the criterion, answer p <reason> to rebuild the sub-tasks not done`;
   return `The changed spec cannot be approved with this plan: ${why}, or cancel.`;
 }
 

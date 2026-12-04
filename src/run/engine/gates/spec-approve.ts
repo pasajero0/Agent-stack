@@ -9,7 +9,7 @@ import { headSha } from "../../git.js";
 import { A, decisionFacts, Facts, GateChanged, invalid, showCard } from "../card.js";
 import { resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { criteriaOf, readSpec, specAcIds, specPath, stageTmp } from "../plan-file.js";
-import { approveChanged, changeFacts, isReasonAnswer, isRestoreAnswer, restoreChanged, section, specBlob, specChanged, treeBlob } from "../spec-change.js";
+import { approveChanged, blobText, changeFacts, criteriaChange, criteriaLine, replanTaskLines, isReasonAnswer, isRestoreAnswer, restoreChanged, section, specBlob, specChanged, treeBlob } from "../spec-change.js";
 import { findingsFacts, readFindings } from "../spec-findings.js";
 import { lastSpecReject, overBudgetReason, specBudget, stageOf } from "../spec-helpers.js";
 import { ask, comment, NO_INPUT, recordGate } from "./common.js";
@@ -62,7 +62,10 @@ function specApproveCard(ctx: Ctx, stage: string, file: string, blob: string, ag
     f.whole(change.diff);
     const entry = items(section(md, "Changes"))[0];
     if (entry !== undefined) f.whole(`newest ## Changes entry: ${entry}`);
+    f.add(criteriaLine(criteriaChange(blobText(ctx.projectDir, run.specApproved), md)));
+    f.add(...replanTaskLines(ctx, stage));
     f.add(`after a: back to ${run.returnTo ?? "the run"} with the same plan`);
+    f.add("after p: the plan role rebuilds the sub-tasks not done; then gate:plan-approve");
   }
   const rejected = lastSpecReject(run);
   if (!again && rejected?.head !== undefined && rejected.head === headSha(ctx.projectDir)) f.whole("the spec role changed nothing after your comment");
@@ -79,6 +82,7 @@ function specApproveCard(ctx: Ctx, stage: string, file: string, blob: string, ag
             default: null,
             answers: [
               { key: "a", follows: "text", label: "approve; the driver writes the ## Changes entry and commits the spec" },
+              { key: "p", follows: "text", label: "approve, then rebuild the sub-tasks not done against the new spec" },
               { key: "r", follows: null, label: "restore the approved spec" },
               A.cancel,
             ],
@@ -155,7 +159,7 @@ export const specApproveGate: StepHandler = async (ctx) => {
     invalid(
       ctx,
       again
-        ? "Answer a <reason> (approve; the driver writes the ## Changes entry and commits the spec), r (restore the approved spec) or c (cancel)."
+        ? "Answer a <reason> (approve, same plan), p <reason> (approve and rebuild the sub-tasks not done), r (restore the approved spec) or c (cancel)."
         : "Answer a (approve), r (reject, then a comment) or c (cancel)."
     );
   }
