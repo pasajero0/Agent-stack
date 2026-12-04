@@ -68,7 +68,7 @@ export function section(md: string, name: string): string[] {
 }
 
 /** Plain `a` after a change: the human committed it with a new `## Changes` entry, and nothing is uncommitted. */
-function recordedChange(dir: string, file: string, approved: string): boolean {
+export function recordedChange(dir: string, file: string, approved: string): boolean {
   if (!git(dir, ["diff", "--quiet", "HEAD", "--", file]).ok) return false;
   const now = specBlob(dir, file);
   if (now === null) return false;
@@ -77,7 +77,7 @@ function recordedChange(dir: string, file: string, approved: string): boolean {
 
 /** The longest diff the card shows, in lines (defer1 Contract "Spec change"). */
 const MAX_DIFF = 200;
-const MAX_REASON = 120;
+export const MAX_REASON = 120;
 
 /**
  * The card facts of a change: the size line, then the diff of the approved blob against the working-tree blob,
@@ -141,17 +141,28 @@ function planIds(dir: string, stage: string): string[] {
   }
 }
 
+/** The plan sub-tasks of a changed spec: those not done and not deferred, and the deferred ones, in plan order. */
+function planState(ctx: Ctx, stage: string): { notDone: string[]; deferred: string[] } {
+  const { tasks } = ctx.run;
+  const rec = (id: string): RunTask | undefined => tasks.find((t) => t.id === id);
+  const plan = planIds(ctx.projectDir, stage);
+  const ids = plan.length > 0 ? plan : tasks.filter((t) => !/^F\d+$/.test(t.id)).map((t) => t.id);
+  return {
+    notDone: ids.filter((id) => rec(id)?.deferred === undefined && (rec(id)?.commit ?? null) === null),
+    deferred: ids.filter((id) => rec(id)?.deferred !== undefined),
+  };
+}
+
+/** The plan sub-tasks that are not done and not deferred, in plan order (replan1 Contract). */
+export const notDoneIds = (ctx: Ctx, stage: string): string[] => planState(ctx, stage).notDone;
+
 /**
  * The sub-task lines of a changed-spec card: `not done`, then `deferred (kept)` and `fix not done (kept)` when there
  * is one. Done means the run-file record has a commit; a fix sub-task (F<k>) is never in `not done`.
  */
 export function replanTaskLines(ctx: Ctx, stage: string): string[] {
   const { tasks } = ctx.run;
-  const rec = (id: string): RunTask | undefined => tasks.find((t) => t.id === id);
-  const plan = planIds(ctx.projectDir, stage);
-  const ids = plan.length > 0 ? plan : tasks.filter((t) => !/^F\d+$/.test(t.id)).map((t) => t.id);
-  const deferred = ids.filter((id) => rec(id)?.deferred !== undefined);
-  const notDone = ids.filter((id) => rec(id)?.deferred === undefined && (rec(id)?.commit ?? null) === null);
+  const { notDone, deferred } = planState(ctx, stage);
   const fixes = tasks.filter((t) => /^F\d+$/.test(t.id) && t.commit === null && t.deferred === undefined).map((t) => t.id);
   return [
     `not done: ${notDone.length > 0 ? notDone.join(", ") : "none"}`,
@@ -214,17 +225,20 @@ function writeSpec(ctx: Ctx, file: string, decision: string, comment: string | n
   }
 }
 
-/** Writes the `## Changes` entry and commits only the spec file; the reason reaches git as argv (AC-4, AC-11). */
-function commitReason(ctx: Ctx, stage: string, file: string, reason: string): void {
+/**
+ * Records `decision`, writes the `## Changes` entry and commits only the spec file; the reason reaches git as argv
+ * (AC-4, AC-11). `p` records `replan` here (replan1 Contract).
+ */
+export function commitReason(ctx: Ctx, stage: string, file: string, reason: string, decision = "approve"): void {
   const entry = `- ${today()} — ${reason} (approved at gate:spec-approve, run ${ctx.run.id})`;
-  writeSpec(ctx, file, "approve", reason, (before) => withEntry(before, entry), normaliseHeader("docs", stage, `spec — ${reason}`));
+  writeSpec(ctx, file, decision, reason, (before) => withEntry(before, entry), normaliseHeader("docs", stage, `spec — ${reason}`));
 }
 
 /**
  * The spec file is never task work (Contract): after `a` or `r` the open task (task base set, no commit, not
  * deferred) gets HEAD as its base, so implement neither undoes a spec commit nor counts it as the task's.
  */
-function rebaseOpenTask(ctx: Ctx): void {
+export function rebaseOpenTask(ctx: Ctx): void {
   const head = headSha(ctx.projectDir);
   for (const t of ctx.run.tasks) if (t.taskBase !== null && t.commit === null && t.deferred === undefined) t.taskBase = head;
 }

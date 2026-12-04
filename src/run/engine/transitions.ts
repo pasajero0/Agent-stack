@@ -56,6 +56,7 @@ export type EventType =
   | "spec-committed" // spec, flow branch: SPEC.md committed on the run's branch (AC-85, AC-87)
   | "reapproved" // gate:spec-approve after a spec change: approved again (AC-88)
   | "spec-changed" // the spec changed since its approval; the handler set returnTo (AC-88)
+  | "replan" // gate:spec-approve after a change: `p` approved the spec and set the replan marker (replan1 AC-2)
   | "merged" // gate:spec-merge: the spec is on the base ref, <stage>-<slug> created
   | "planned" // plan: a valid plan in bounds
   | "approve"; // gate:plan-approve: approved (its reject reuses "reject")
@@ -117,6 +118,7 @@ export const TABLE: readonly Row[] = [
   { from: ["gate:spec-approve"], event: "approve", to: "plan", ac: "AC-87" },
   { from: ["gate:spec-approve"], event: "reject", to: "spec", ac: "AC-87" },
   { from: ["gate:spec-approve"], event: "reapproved", to: "<returnTo>", ac: "AC-88" },
+  { from: ["gate:spec-approve"], event: "replan", to: "plan", ac: "replan1 AC-2" },
   { from: ["implement", "gate:plan-approve", "gate:accept"], event: "spec-changed", to: "gate:spec-approve", ac: "AC-88" },
   { from: ["plan"], event: "planned", to: "gate:plan-approve", ac: "AC-12, AC-13" },
   { from: ["gate:plan-approve"], event: "approve", to: "base-check", ac: "AC-14" },

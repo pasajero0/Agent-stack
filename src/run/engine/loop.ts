@@ -120,7 +120,8 @@ export async function runLoop(ctx: Ctx): Promise<ExitCode> {
       if (gate) run.card = null;
       closeStep(run);
       const t = transition(run.next, event, run.returnTo);
-      if (kind === "gate:limit" || event.type === "reapproved") {
+      // replan1 AC-2: after p the run goes to plan with returnTo null; the marker keeps where it came from.
+      if (kind === "gate:limit" || event.type === "reapproved" || event.type === "replan") {
         run.returnTo = null;
         run.limitReason = null;
       }

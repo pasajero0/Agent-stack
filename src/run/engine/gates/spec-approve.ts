@@ -11,6 +11,7 @@ import { resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { criteriaOf, readSpec, specAcIds, specPath, stageTmp } from "../plan-file.js";
 import { approveChanged, blobText, changeFacts, criteriaChange, criteriaLine, replanTaskLines, isReasonAnswer, isRestoreAnswer, restoreChanged, section, specBlob, specChanged, treeBlob } from "../spec-change.js";
 import { findingsFacts, readFindings } from "../spec-findings.js";
+import { isReplanAnswer, replanChanged } from "../replan.js";
 import { lastSpecReject, overBudgetReason, specBudget, stageOf } from "../spec-helpers.js";
 import { ask, comment, NO_INPUT, recordGate } from "./common.js";
 
@@ -126,7 +127,7 @@ export const specApproveGate: StepHandler = async (ctx) => {
     const a = await ask(ctx, "spec> ");
     if (a === null) return NO_INPUT;
     const s = a.trim();
-    const deciding = s === "a" || (again && (isReasonAnswer(s) || isRestoreAnswer(s))) || (!again && (s === "r" || s.startsWith("r ")));
+    const deciding = s === "a" || (again && (isReasonAnswer(s) || isRestoreAnswer(s) || isReplanAnswer(s))) || (!again && (s === "r" || s.startsWith("r ")));
     if (deciding && treeBlob(dir, file) !== blob) {
       // The spec changed while the gate waited: show the new one before any decision (AC-68).
       blob = shown();
@@ -135,6 +136,12 @@ export const specApproveGate: StepHandler = async (ctx) => {
     if (again && (s === "a" || isReasonAnswer(s))) {
       // defer1 AC-4, AC-11: a refusal asks again at a terminal and changes no file.
       const ev = approveChanged(ctx, stage, file, s);
+      if (ev !== null) return ev;
+      continue;
+    }
+    if (again && isReplanAnswer(s)) {
+      // replan1 AC-2, AC-10: approve as a does, then replan; a refusal asks again at a terminal and changes nothing.
+      const ev = replanChanged(ctx, stage, file, s);
       if (ev !== null) return ev;
       continue;
     }
