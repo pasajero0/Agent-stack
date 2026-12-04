@@ -49,8 +49,8 @@ it here first.
 
 - **Size ladder** — the sizes of work, in Jira's words (decided 02/12/2026). Each size has one word:
   - **Task cycle** — the smallest unit of work: implement → checks → review → commit; a retry stays inside the
-    cycle. Today: split between `steps-quick.ts` and `steps-task.ts`. Not "task loop": "loop" is taken by the
-    driver's step loop and the tuning loop.
+    cycle. One set of rules for a task and a sub-task, from `gates.json → run` (ADR-0014); the mode gives only the
+    work. Not "task loop": "loop" is taken by the driver's step loop and the tuning loop.
   - **Sub-task** — one step of a story's plan: one task cycle, with the `verify` command the plan wrote. Today:
     a plan task `T1…` in `tasks.json`.
   - **Task** — one change with no new contract; a bug fix is a task. Base check → one task cycle → measure →
@@ -196,8 +196,12 @@ it here first.
   card, passes the human's answer with `--answer`, and reports at the end. It does no step's work itself; the
   driver's roles do. By default (`codeBy` `"driver"`) spec-gate holds this: code edits outside `openPaths` and outside a
   driver call are refused. It speaks `language.chat` (English by default) and keeps terms in `language.terms`.
-- **Attempt** — one pass of implement → checks → review for a task. Limited (task 3, quick 2); a later
-  attempt runs on the retry route, unless its cause was not the model's weakness (kept route).
+- **Attempt** — one pass of implement → checks → review for a task. Limited by `run.attempts` (default 2), the same
+  in every mode; a later attempt runs on the retry route, unless its cause was not the model's weakness (kept route).
+- **Final review** — in task mode, after the last commit and before gate:measure: one review call over the diffs of
+  the sub-tasks and fix tasks the task cycle committed without a review. A blocking finding becomes one fix task F*k*;
+  a warning becomes a note on the accept card. At most 2 rounds in a row; a third stops at gate:limit `review-loop`
+  (ADR-0014).
 - **Limit gate** — where a run stops when attempts run out, review findings stop shrinking, or the fuse
   blows: one more attempt (on the retry route), raise the fuse (only when the fuse blew), or cancel.
   - **Decision** reason: the spec or plan role asked the human instead of doing its job. The human answers,
