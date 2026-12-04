@@ -145,6 +145,32 @@ describe("Q1: the human's answers at gate:limit", () => {
     expect(r.run().gates.some((g) => g.decision === "fixed")).toBe(false);
     expect(r.run().next).toBe("gate:limit");
   });
+
+  it("Q1: cancel, a plain retry and a retry with a comment at an attempts stop record the reason", async () => {
+    for (const [answer, decision] of [["c", "cancel"], ["r", "retry"], ["r look again", "retry"]] as const) {
+      const r = repo({ test: "test ! -f bad.txt" });
+      await toAttemptsStop(r, [impl({ writes: { "bad.txt": "z\n" }, model: "opus" })]);
+      await resumeRun({ ...r.opts({ gate: [answer] }) });
+      const g = r.run().gates.filter((x) => x.gate === "gate:limit");
+      expect(g[0], answer).toMatchObject({ decision, reason: "attempts" });
+      cleanupProjects();
+    }
+  });
+
+  it("Q1: v at a review-loop stop and raise at a fuse stop record the reason", async () => {
+    const r = repo({ run: { quickReviewLines: 1 } });
+    r.script([impl({ writes: { "notes.txt": lines(4) } }), review({ verifyProves: false }), impl({ model: "opus" }), review({ quality: "fail" })]);
+    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(r.run().limitReason).toBe("review-loop");
+    await resumeRun({ ...r.opts({ gate: ["v"] }) });
+    expect(r.run().gates.find((g) => g.gate === "gate:limit")).toMatchObject({ decision: "fixed", reason: "review-loop" });
+
+    const f = repo({ run: { quickReviewLines: 1, fuse: { calls: 1 } } });
+    f.script([impl({ writes: { "notes.txt": lines(4) } }), review()]);
+    expect(await startRun({ ...f.opts(), mode: "quick", description: DESC })).toBe(3);
+    await resumeRun({ ...f.opts({ gate: ["f 3", "a"] }) });
+    expect(f.run().gates.find((g) => g.gate === "gate:limit")).toMatchObject({ decision: "raise", reason: "fuse" });
+  });
 });
 
 describe("Q1: a run file written by 0.6.0", () => {

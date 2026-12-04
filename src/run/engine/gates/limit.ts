@@ -94,7 +94,7 @@ export const limitGate: StepHandler = async (ctx) => {
     if (a === null) return NO_INPUT;
     const s = a.trim();
     if (s === "c") {
-      recordGate(ctx, "gate:limit", "cancel");
+      recordGate(ctx, "gate:limit", "cancel", null, { reason: run.limitReason ?? undefined });
       return { type: "cancel" };
     }
     if (run.limitReason === "fuse") {
@@ -104,7 +104,7 @@ export const limitGate: StepHandler = async (ctx) => {
         continue;
       }
       run.fuse = f;
-      recordGate(ctx, "gate:limit", "raise", s.slice(1).trim());
+      recordGate(ctx, "gate:limit", "raise", s.slice(1).trim(), { reason: "fuse" });
       return { type: "resume" };
     }
     if (run.limitReason === "decision" && (s === "r" || s.startsWith("r "))) {
@@ -162,7 +162,7 @@ export const limitGate: StepHandler = async (ctx) => {
         t.attempts += 1;
         if (c !== "") keepAnswer(t, c);
       }
-      recordGate(ctx, "gate:limit", "retry", c === "" ? null : c);
+      recordGate(ctx, "gate:limit", "retry", c === "" ? null : c, { reason: run.limitReason ?? undefined });
       return { type: "resume" };
     }
     if (s === "v" && t && run.limitReason !== null && HAND_FIX.includes(run.limitReason)) {
