@@ -179,7 +179,7 @@ describe("defer1: refused d answers", () => {
 
   it("defer1 AC-8: d for a fix task F<k> is refused with today's text", async () => {
     const r = repo();
-    await toPlanApprove(r, [plan(), ...twoTasksDone(), impl({ model: "opus", status: "BLOCKED", report: "stuck" })]);
+    await toPlanApprove(r, [plan(), ...twoTasksDone(), impl({ model: "sonnet", status: "BLOCKED", report: "stuck" })]);
     expect(await resumeRun({ ...r.opts({ gate: ["a", "r", "greet the world"] }) }), text(r)).toBe(3);
     expect(r.run()).toMatchObject({ next: "gate:limit", limitReason: "blocked", returnTo: "implement:F1" });
     const before = r.run();
