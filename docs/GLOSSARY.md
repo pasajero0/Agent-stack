@@ -29,6 +29,10 @@ it here first.
 - **A hook catches mistakes; walls come from other layers.** Hooks are a blocklist. Real walls are
   permissions, the OS sandbox, CI and branch protection.
 - **Every block has a test, and a legitimate input beside it.**
+- **A flag, not attention.** Whatever can be missed will be missed, by the Owner or by the model. So a miss is
+  fixed by a check that puts a flag on the gate card, phrased as a concrete question with concrete answers, not by
+  "be more careful". Recorded miss (2026-12-04): a plan task's verify ran three whole test folders; it was on the
+  plan card, the operator recommended approval, and the task then ran them 68 times. Now the plan card warns.
 - **Build only from a recorded miss.** A new mechanism needs a failure it would have prevented, or a need of
   the stage. Parts nobody uses are measured (`agent-stack usage`) and removed.
 - **One source of rules.** A rule lives in one place: a skill or an agent. The driver's steps load them and add

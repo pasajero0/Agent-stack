@@ -89,3 +89,9 @@ The decision comes from the measures above, not from a preference:
   - Removed: the final review step, `finalReviewRounds`, `RunTask.reviewed`, `run.reviewPaths`.
   - Kept: one cycle in `src/run/engine/cycle/`, `run.attempts` 2, the dry verify, `ModeSteps` with only the work.
   - Cost: a review call on tasks that review by size skipped (most small quick runs), mostly on sonnet; not measured.
+- 2026-12-04 — **State after story cycle1** (cancelled at F1). Done: one cycle in `src/run/engine/cycle/`,
+  `run.attempts`, the review rule (`reviewSkip`, never-skip list with `tsconfig*.json` and `.claude/` config, review
+  depth) — but review by default is **not wired yet**: quick still reviews by size. Turning it on changed the call
+  list of about 20 engine tests that script every model call; five attempts failed on that. It comes back after the
+  engine test fixture lets a test script only the calls it checks. An empty diff is always reviewed, also with
+  `reviewSkip` (the Owner).
