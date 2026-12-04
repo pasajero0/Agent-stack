@@ -47,6 +47,21 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # A change of only Markdown and docs/ files skips the slow tests and the process tests.
+      # Base: the pull request base sha, or the push before sha; missing or all zeros means run everything.
+      - name: Decide FULL
+        if: env.FULL == 'true'
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          full=true
+          if [ -n "$BASE_SHA" ] && ! printf '%s' "$BASE_SHA" | grep -qE '^0+$'; then
+            if files=$(git diff --name-only "$BASE_SHA" HEAD 2>/dev/null); then
+              full=$(printf '%s\n' "$files" | node scripts/ci-full.mjs)
+            fi
+          fi
+          echo "FULL=$full" >> "$GITHUB_ENV"
+
       - run: pnpm typecheck
 
       - run: pnpm test:fast
