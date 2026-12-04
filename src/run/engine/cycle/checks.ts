@@ -3,7 +3,6 @@
  * (cycle1).
  */
 import { verifyFailing, verifyTail, type CheckRun } from "../../checks.js";
-import { diffLines } from "../../git.js";
 import { parseImplement } from "../../schemas-parse.js";
 import { Interrupted, type CheckItem, type Ctx, type StepHandler } from "../context.js";
 import { driverCheck } from "../driver-check.js";
@@ -15,6 +14,8 @@ import { newChanges, newPassedChanges, pinnedTitles, testChangesText } from "../
 import { taskNext } from "../transitions.js";
 import { lastCallOutput } from "./implement.js";
 import { failAttempt } from "./retry.js";
+import { stageSpec } from "./review.js";
+import { reviewPlan } from "./review-rule.js";
 
 /** Defect 60: the failing lines come from the whole output (the whole verify.log for a task's verify), the tail as before. */
 function checkFeedback(ctx: Ctx, item: CheckItem, r: CheckRun): string {
@@ -134,6 +135,7 @@ export const checks: StepHandler = async (ctx, id) => {
   if (red.length > 0) return failAttempt(ctx, task, red.join("\n\n"));
   // Q1: a listed change replaces the tests-changed stop, so the review always checks it, in every mode.
   if ((task.listedChanges ?? []).length > 0) return { type: "review" };
-  // The mode decides, an empty diff included: task mode reviews it before commit "empty" (AC-20, AC-46).
-  return ctx.mode.needsReview(ctx, task, diffLines(ctx.projectDir, baseOf(task))) ? { type: "review" } : { type: "commit" };
+  // cycle1 AC-3: the review rule decides from the task diff, in every mode; an empty diff is reviewed too (AC-20, AC-46).
+  const plan = reviewPlan(ctx.projectDir, baseOf(task), ctx.cfg, 0, stageSpec(ctx));
+  return plan.review ? { type: "review" } : { type: "commit" };
 };

@@ -60,9 +60,6 @@ export const taskMode: ModeSteps = {
     return planTaskInfo(t, planSpec(ctx.projectDir, ctx.cfg, stage, run.specApproved));
   },
 
-  /** Task mode reviews every task, an empty diff included (AC-20, AC-46). */
-  needsReview: () => true,
-
   firstTask(ctx) {
     const first = ctx.run.tasks.find((t) => !isFix(t.id));
     if (!first) throw new RunError(`Run ${ctx.run.id} has no approved tasks; cancel it: ${commandName()} run --cancel ${ctx.run.id}.`, 1);

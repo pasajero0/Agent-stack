@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { runDir } from "../../src/run/store.js";
-import { DESC, impl, makeFakeExecutable, repo, sh, text, type Repo } from "./engine-fixture.js";
+import { DESC, impl, makeFakeExecutable, quickRepo, repo, sh, text, type Repo } from "./engine-fixture.js";
 import { mergeSpec, plan, toSpecMerge } from "./engine-task-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -40,7 +40,7 @@ describe("cycle1: one attempts limit", () => {
   });
 
   it("cycle1 AC-9: run.attempts 3 in gates.json gives a third attempt in quick mode", async () => {
-    const r = repo({ test: "test ! -f bad.txt", run: { attempts: 3 } });
+    const r = quickRepo({ test: "test ! -f bad.txt", run: { attempts: 3 } });
     r.script([
       impl({ writes: { "bad.txt": "x\n" } }),
       impl({ writes: { "bad.txt": "y\n" }, model: "opus" }),

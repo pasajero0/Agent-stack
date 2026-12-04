@@ -35,11 +35,6 @@ export const quickMode: ModeSteps = {
     return { id, desc, criteria: [], ...cell, risky: false, fix, verify: "", checkCmd: ctx.cfg.commands.test };
   },
 
-  /** Review only above `quickReviewLines` (AC-25), so never for an empty diff. */
-  needsReview(ctx, _task, diffLines) {
-    return diffLines > ctx.cfg.quickReviewLines;
-  },
-
   firstTask: () => "Q1",
   nextTaskAfter: () => null,
 };

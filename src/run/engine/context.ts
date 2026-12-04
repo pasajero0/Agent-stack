@@ -98,11 +98,6 @@ export interface ModeSteps {
   /** Mode refusals (a `RunError`) and the run's initial fields. */
   start(input: StartInput): StartPlan;
   taskInfo(ctx: Ctx, id: string): TaskInfo;
-  /**
-   * Whether the green checks are followed by a review (AC-20, AC-25). `diffLines` is the task diff size; an
-   * empty diff (0) is reviewed too unless the mode says otherwise (AC-46).
-   */
-  needsReview(ctx: Ctx, task: RunTask, diffLines: number): boolean;
   /** The task base-check hands over to. */
   firstTask(ctx: Ctx): string;
   /** The task after `id`, or null when gate:accept follows. */

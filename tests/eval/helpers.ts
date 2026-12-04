@@ -46,7 +46,7 @@ export function runEval(args: string[], opts: EvalOptions = {}): EvalResult {
   const outDir = join(dir, "out");
   mkdirSync(outDir, { recursive: true });
   let scriptCopy: string | null = null;
-  const env: Record<string, string | undefined> = { ...process.env, AGENT_STACK_CLAUDE: FAKE, ...opts.env };
+  const env: Record<string, string | undefined> = { ...process.env, AGENT_STACK_CLAUDE: FAKE, FAKE_CLAUDE_DEFAULT_REVIEW: "1", ...opts.env };
   if (opts.fakeScript) {
     scriptCopy = join(dir, "fake-script.json");
     copyFileSync(opts.fakeScript, scriptCopy);
