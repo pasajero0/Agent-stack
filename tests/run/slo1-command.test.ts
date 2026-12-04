@@ -177,6 +177,7 @@ const QUICK_BLOCK = [
   "  cost by step: spec $0.00 · plan $0.00 · implement $0.20 · checks $0.00 · base-check $0.00 · review $0.00 · other $0.00 · not linked $0.00",
   "  rework: 0% of work time (0:00) · 0% of cost ($0.00)",
   "  error budget: ok — every measure meets its target · based on 1 run",
+  "  norm: no norm yet (1 finished run, need 3)",
 ];
 
 const TASK_BLOCK = [
@@ -192,6 +193,7 @@ const TASK_BLOCK = [
   "  cost by step: spec $0.00 · plan $0.00 · implement $0.00 · checks $0.00 · base-check $0.00 · review $0.10 · other $0.00 · not linked $0.20 · 1 run with unknown split",
   "  rework: 23% of work time (5:00) · 0% of cost ($0.00)",
   "  error budget: spent — first pass, finished, attempts per task below target; new features wait · based on 2 runs",
+  "  norm: no norm yet (1 finished run, need 3)",
 ];
 
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
@@ -237,6 +239,8 @@ function linesFromJson(mode: string, m: Record<string, any>, t: Record<string, n
     b.spent
       ? `  error budget: spent — ${(b.below as string[]).map((n) => LABEL[n]).join(", ")} below target; new features wait${based}`
       : `  error budget: ok — every measure meets its target${based}`,
+    // The fixtures hold fewer than 3 finished runs per mode.
+    `  norm: no norm yet (${m["norm"].runs} finished ${m["norm"].runs === 1 ? "run" : "runs"}, need 3)`,
   ];
 }
 

@@ -6,6 +6,7 @@ import { SHOWN_STATUSES, type RunStats, type Stats } from "./collect.js";
 import { DEFER_REASONS, STOP_REASONS } from "./count.js";
 import { MEASURES, WINDOW_SIZE, type MeasureName, type SloBlock, type SloMeasure, type SloReport } from "./slo.js";
 import { sloJson } from "./slo-json.js";
+import { NORM_MIN_RUNS, type NormMeasure } from "./norm.js";
 import { STEP_KINDS, type buildSplit } from "./split.js";
 
 const DASH = "—";
@@ -168,11 +169,22 @@ function budgetLine(b: SloBlock): string {
   return `error budget: ${body}${based}`;
 }
 
+function normLine(b: SloBlock): string {
+  const n = b.norm;
+  if (n.runs < NORM_MIN_RUNS) return `norm: no norm yet (${plural(n.runs, "finished run", "finished runs")}, need ${NORM_MIN_RUNS})`;
+  const part = (label: string, m: NormMeasure | null, f: (x: number) => string): string => {
+    if (m === null) return `${label} ${DASH}`;
+    return `${label} median ${f(m.median)} (band ${f(m.p25)}–${f(m.p75)}) · newest ${m.newest ?? DASH}`;
+  };
+  const min = (x: number): string => `${x.toFixed(1)} min`;
+  return `norm (last ${plural(n.runs, "finished run", "finished runs")}): ${part("work per committed task", n.workMinPerTask, min)} · ${part("cost per committed task", n.costPerTask, (x) => `$${x.toFixed(2)}`)}`;
+}
+
 /** One SLO block (AC-1, AC-8, AC-11, AC-12, AC-14). */
 function sloLines(mode: Mode, b: SloBlock, sp: ReturnType<typeof buildSplit>): string[] {
   if (b.runs === 0) return [`driver SLO · ${mode} · no runs in the window`];
   const head = `driver SLO · ${mode} · ${b.runs < WINDOW_SIZE ? `${plural(b.runs, "run", "runs")} (fewer than ${WINDOW_SIZE})` : plural(b.runs, "run", "runs")}`;
-  const body = [...MEASURES.map((n) => measureLine(n, b.measures[n])), ...roleLines(b), throughputLine(b), ...splitLines(b, sp), budgetLine(b)];
+  const body = [...MEASURES.map((n) => measureLine(n, b.measures[n])), ...roleLines(b), throughputLine(b), ...splitLines(b, sp), budgetLine(b), normLine(b)];
   return [head, ...body.map((l) => `  ${l}`)];
 }
 
