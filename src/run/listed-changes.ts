@@ -12,6 +12,11 @@ export interface ListedChange {
   reason: string;
 }
 
+/** Q1: true when a listed test's title names an acceptance criterion id such as AC-3; such a test pins a spec decision. */
+export function namesAcId(test: string): boolean {
+  return /\bAC-\d+\b/.test(test);
+}
+
 /** The fields every implement output has. */
 export interface ImplementBase {
   /** Q1: each change to an existing test that the task's text or criterion orders. */

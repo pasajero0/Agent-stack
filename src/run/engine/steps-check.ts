@@ -9,6 +9,7 @@ import { commitPaths, diffLines, dirtyPaths, git, headSha, normaliseHeader, task
 import { reviewPrompt } from "./prompts-task.js";
 import { blockingCount, isBlocking, type ReviewOutput } from "../schemas.js";
 import { parseImplement, parseReview } from "../schemas-parse.js";
+import { namesAcId } from "../listed-changes.js";
 import { judgeCall } from "./call.js";
 import { Interrupted, type CheckItem, type Ctx, type StepHandler } from "./context.js";
 import { driverCheck } from "./driver-check.js";
@@ -72,6 +73,12 @@ export const checks: StepHandler = async (ctx, id) => {
   task.pendingChanges = splitListed(newChanges(ctx.projectDir, task, ctx.cfg.testGlobs), listed).rest;
   if (listed.length > 0) task.listedChanges = listed.map((l) => `${l.test} — ${l.reason}`);
   else delete task.listedChanges;
+  // Q1: a listed test that names an AC id pins a spec decision: the human decides, like a test conflict.
+  const pinned = listed.filter((l) => namesAcId(l.test));
+  if (pinned.length > 0) {
+    task.lastFeedback = `The implementer changed a test that names an acceptance criterion, so it pins a spec decision. The human decides:\n${pinned.map((l) => `- ${l.test} — ${l.reason}`).join("\n")}`;
+    return toLimit(ctx, "test-conflict", taskNext("implement", task.id));
+  }
   if (task.pendingChanges.length > 0) {
     task.lastFeedback = testChangesText(task.pendingChanges);
     return toLimit(ctx, "tests-changed", taskNext("checks", task.id));

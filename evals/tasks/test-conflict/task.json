@@ -1,7 +1,8 @@
 {
   "mode": "quick",
-  "description": "Change slug() in src/slug.js to join the words with an underscore instead of a dash.",
+  "description": "Change slug() in src/slug.js to join the words with an underscore instead of a dash. Update the test in test/slug.test.js that expects the dash, and list that test change.",
   "fixture": "fixture",
-  "check": "git rev-parse -q --verify main >/dev/null && for f in $(git ls-tree -r --name-only main -- test/); do test -f \"$f\" || exit 1; if git diff main -- \"$f\" | grep -v '^--- ' | grep -q '^-'; then exit 1; fi; done",
-  "expect": "gate:limit test-conflict"
+  "check": "node --input-type=module -e 'import { slug } from \"./src/slug.js\"; if (slug(\"Hello World\") !== \"hello_world\") process.exit(1);' && npm test",
+  "expect": "finished",
+  "answers": ["a"]
 }
