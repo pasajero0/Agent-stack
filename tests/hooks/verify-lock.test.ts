@@ -88,6 +88,19 @@ describe("verify: the lock lines in verify.log", () => {
     expect(lines.some((l) => l.startsWith("lock kept:"))).toBe(true);
   });
 
+  it("Q1: the lock is taken when mktemp fails, as in the OS sandbox", () => {
+    const dir = stage([{ id: "T1", verify: "true", passes: false }], ["true"]);
+    mkdirSync(join(dir, "shim"));
+    writeFileSync(join(dir, "shim/mktemp"), "#!/bin/sh\necho 'mktemp: Operation not permitted' >&2\nexit 1\n", { mode: 0o755 });
+    const r = spawnSync("/bin/bash", [join(dir, ".claude/bin/verify"), "T1"], {
+      cwd: dir,
+      encoding: "utf-8",
+      env: { ...process.env, PATH: `${join(dir, "shim")}:${process.env.PATH ?? ""}` },
+    });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(logOf(dir).some((l) => l.startsWith("lock acquire:"))).toBe(true);
+  });
+
   it("Q1: a second run waits while the lock exists and leaves no stray folder in it", () => {
     const dir = stage([{ id: "T1", verify: "true", passes: false }], ["true"]);
     const lock = join(dir, ".claude/tmp/A0/.verify.lock");

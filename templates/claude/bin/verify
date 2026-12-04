@@ -46,7 +46,11 @@ owner_pid=$$
 # so check for the lock first, then check that the owner file is ours and remove the stray copy.
 take_lock() {
   local tmp
-  tmp=$(mktemp -d "$lock.XXXXXX") || return 1
+  # Named by pid next to the lock, not mktemp: mktemp fails inside the OS sandbox. A folder left by a dead run
+  # with the same pid is removed first.
+  tmp="$lock.$$"
+  rm -rf "$tmp"
+  mkdir "$tmp" || return 1
   printf '%s\n' "$owner_pid" >"$tmp/owner"
   if [ ! -e "$lock" ]; then
     mv "$tmp" "$lock" 2>/dev/null
