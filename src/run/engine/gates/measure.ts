@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { CheckRun } from "../../checks.js";
 import { RunError } from "../../errors.js";
-import { headSha } from "../../git.js";
+import { git, headSha } from "../../git.js";
 import type { MeasureName, MeasureResult, Measures } from "../../types.js";
 import { A, Facts, GateChanged, invalid, showCard, type CardInput } from "../card.js";
 import { Interrupted, resumeHint, type Ctx, type StepHandler } from "../context.js";
@@ -139,12 +139,29 @@ export function overLimitFiles(tail: string): string[] {
 }
 
 /**
+ * Q1: true when every change of the tree from source `from` to source `to` is a commit of a fix task of this run:
+ * both sources are clean commits (no uncommitted change), `from` is an ancestor of `to`, and no other commit is between.
+ */
+function onlyFixCommits(ctx: Ctx, from: string, to: string): boolean {
+  if (from.includes("+") || to.includes("+")) return false;
+  const dir = ctx.projectDir;
+  if (!git(dir, ["merge-base", "--is-ancestor", from, to]).ok) return false;
+  const fixes = new Set(ctx.run.tasks.filter((t) => /^F\d+$/.test(t.id) && t.commit !== null && t.commit !== "empty").map((t) => t.commit));
+  const between = git(dir, ["rev-list", `${from}..${to}`]);
+  if (!between.ok) return false;
+  const shas = between.stdout.split(/\r?\n/).map((s) => s.trim()).filter((s) => s !== "");
+  return shas.length > 0 && shas.every((s) => fixes.has(s));
+}
+
+/**
  * Q1: the reason of the accept this red result repeats, or null. It repeats when the last gate:measure record is an
- * accept, health is the only red measurement in both, and the same files are over the limit with the same line counts.
+ * accept, only fix task commits changed the tree since it, health is the only red measurement in both, and the same
+ * files are over the limit with the same line counts.
  */
 function acceptedAgain(ctx: Ctx, before: Measures, now: Measures): string | null {
   const last = ctx.run.gates.filter((g) => g.gate === "gate:measure").at(-1);
   if (last === undefined || last.decision !== "accept") return null;
+  if (!onlyFixCommits(ctx, before.source, now.source)) return null;
   const onlyHealth = (m: Measures): MeasureResult | null => {
     const red = m.results.filter(isRed);
     return red.length === 1 && red[0]?.name === "health" ? red[0] : null;
@@ -184,11 +201,12 @@ export const measureGate: StepHandler = async (ctx) => {
     }
     return { type: "measured", unseen: changed };
   }
-  // Q1: the human accepted this same red health with a reason; only a fix task changed the tree. Keep the answer.
+  // Q1: the human accepted this same red health with a reason; only fix task commits changed the tree. Keep the answer.
+  // Any other change (a hand edit, another commit) shows the card again, and v04 AC-68 refuses an --answer below.
   const kept0 = changed ? kept : undefined;
   const accepted = kept0 === undefined ? null : acceptedAgain(ctx, kept0, m);
   if (accepted !== null) {
-    ctx.run.gates.push({ gate: "gate:measure", at: new Date().toISOString(), decision: "accept", comment: accepted });
+    recordGate(ctx, "gate:measure", "accept", accepted);
     const line = `gate:measure: the same files are over the limit with the same line counts as at the accepted answer; the answer stays (${accepted})`;
     ctx.out(line);
     ctx.progress.line(line);

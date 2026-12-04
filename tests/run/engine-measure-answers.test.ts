@@ -99,6 +99,25 @@ describe("measure2: the answers at gate:measure", () => {
     expect(text(r)).toContain("the same files are over the limit with the same line counts");
   });
 
+  it("Q1 AC-1: a hand edit after the accept shows the gate:measure card again, even with the same red health", async () => {
+    const r = await stopped();
+    expect(await resumeRun({ ...r.opts({ gate: ["a the limit is known"] }) }), text(r)).toBe(3);
+    expect(r.run().next).toBe("gate:accept");
+    // A hand edit, committed by the human while gate:accept waits: a commit that is not a fix task's.
+    write(r.dir, "notes.txt", "hand edit\n");
+    git(r.dir, "add", "notes.txt");
+    git(r.dir, "commit", "-q", "-m", "docs: hand notes");
+    // Health is red with the same file and line count, but the tree changed by hand: the card is shown again, and
+    // v04 AC-68 refuses the --answer given for the earlier card.
+    expect(await resumeRun({ ...r.opts(), answers: ["a the limit is known"] }), text(r)).toBe(1);
+    const run = r.run();
+    expect(run.next).toBe("gate:measure");
+    expect(run.card?.gate).toBe("measure");
+    const accepts = run.gates.filter((g) => g.gate === "gate:measure" && g.decision === "accept");
+    expect(accepts.map((g) => g.comment)).toEqual(["the limit is known"]);
+    expect(text(r)).not.toContain("the same files are over the limit with the same line counts");
+  });
+
   it("Q1 AC-1: overLimitFiles reads the file and the line count of each over-limit line, sorted", () => {
     const tail = ["  maxFileLines  450", "  over limit: src/b.ts base 300 now 450 limit 400 broken", "  over limit: src/a.ts base new now 500 limit 400 broken"].join("\r\n");
     expect(overLimitFiles(tail)).toEqual(["src/a.ts:500", "src/b.ts:450"]);
