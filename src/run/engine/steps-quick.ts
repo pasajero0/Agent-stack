@@ -6,7 +6,7 @@ import { RunError } from "../errors.js";
 import { branchExists, slugify } from "../git.js";
 import { parseCell } from "../routing.js";
 import { newTask, type ModeSteps } from "./context.js";
-import { fixComment } from "./gate-common.js";
+import { fixComment } from "./gates/common.js";
 import { lintItems } from "./task-core.js";
 
 export const quickMode: ModeSteps = {

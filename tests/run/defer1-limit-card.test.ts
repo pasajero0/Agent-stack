@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { invalidLimitText, limitAnswers } from "../../src/run/engine/limit-prompt.js";
+import { invalidLimitText, limitAnswers } from "../../src/run/engine/gates/limit-card.js";
 import type { Routing } from "../../src/run/routing.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 import { patchRun, plan, toPlanApprove, twoTasksDone, TWO_TASKS, type PlanTask } from "./engine-task-fixture.js";

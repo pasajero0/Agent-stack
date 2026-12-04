@@ -11,7 +11,7 @@ import { invalid } from "./card.js";
 import { resumeHint } from "./context.js";
 import type { Ctx } from "./context.js";
 import { CONTROL } from "./defer.js";
-import { recordGate } from "./gate-common.js";
+import { recordGate } from "./gates/common.js";
 import { parsePlan, specPath, tasksPath } from "./plan-file.js";
 import type { StepEvent } from "./transitions.js";
 

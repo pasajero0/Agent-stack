@@ -13,7 +13,7 @@ import type { RunTask } from "../types.js";
 import { invalid } from "./card.js";
 import { resumeHint, type Ctx } from "./context.js";
 import { CONTROL, LIMITS } from "./defer.js";
-import { recordGate } from "./gate-common.js";
+import { recordGate } from "./gates/common.js";
 import { neverFails, tasksPath } from "./plan-file.js";
 import { taskNext, type StepEvent } from "./transitions.js";
 

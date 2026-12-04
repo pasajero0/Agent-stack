@@ -9,7 +9,7 @@ import { lockedRunState, readLock, writeRun } from "../store.js";
 import { cleanupOffLine, markCheckOnce, realProcesses, type ProcessIo } from "../leftovers.js";
 import type { AnswerSource, Mode, RunConfig, RunFile } from "../types.js";
 import type { Ctx, ModeSteps } from "./context.js";
-import { cleanupOffGate } from "./cleanup-gate.js";
+import { cleanupOffGate } from "./gates/cleanup-off.js";
 import { runLoop, type ExitCode } from "./loop.js";
 import { Progress } from "./progress.js";
 import { quickMode } from "./steps-quick.js";

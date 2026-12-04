@@ -1,11 +1,11 @@
 /**
- * The texts the run prints at its end. Spec: AC-28. The gates are in gate-common.ts, accept-gate.ts and
- * limit-gate.ts.
+ * The texts the run prints at its end. Spec: AC-28. The gates are in gates/common.ts, gates/accept.ts and
+ * gates/limit.ts.
  */
 import { git } from "../git.js";
 import type { RunFile } from "../types.js";
 import { deferredIds } from "./accept-card.js";
-import { short } from "./gate-common.js";
+import { short } from "./gates/common.js";
 
 /** The branches and commits a cancelled run keeps (AC-28). */
 export function cancelledText(projectDir: string, run: RunFile): string {
