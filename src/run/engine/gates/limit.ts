@@ -41,7 +41,7 @@ function limitCard(ctx: Ctx): CardInput {
     f.add(`${t.id}: attempts ${t.attempts} of ${ctx.cfg.attempts}`);
     if (t.lastFeedback) f.whole(`Last feedback:\n${t.lastFeedback}`);
   }
-  const scope = { mode: run.mode, task };
+  const scope = { mode: run.mode, task, titles: reason === "test-conflict" && (t?.pendingChanges.length ?? 0) > 0 };
   if (t && defersOffered(reason, scope)) {
     // defer1 AC-7: the verify as it is now, kept whole, and each change the human made.
     f.whole(`${t.id} verify: ${ctx.mode.taskInfo(ctx, t.id).verify}`);
@@ -116,6 +116,18 @@ export const limitGate: StepHandler = async (ctx) => {
       recordGate(ctx, "gate:limit", "retry", c, { asked: [...run.humanDecisions], reason: "decision" });
       return { type: "resume" };
     }
+    if (run.limitReason === "test-conflict" && s.startsWith("a ") && s.slice(1).trim() !== "") {
+      const id = run.returnTo ? parseNext(run.returnTo).task : null;
+      const t = run.tasks.find((x) => x.id === id);
+      if (t && t.pendingChanges.length > 0) {
+        // Q1: exactly the titles on the card; the reason is in the gate record; no attempt is counted.
+        for (const c of t.pendingChanges) if (!t.allowedChanges.includes(c)) t.allowedChanges.push(c);
+        t.pendingChanges = [];
+        run.returnTo = taskNext("checks", t.id);
+        recordGate(ctx, "gate:limit", "allow", s.slice(1).trim(), { reason: "test-conflict" });
+        return { type: "resume" };
+      }
+    }
     if (run.limitReason === "test-conflict" && (s === "r" || s.startsWith("r "))) {
       // AC-64: the answer goes to implement with the conflict; no attempt is counted, so the model stays.
       const c = await comment(ctx, s, "answer for the implementer> ");
@@ -186,7 +198,7 @@ export const limitGate: StepHandler = async (ctx) => {
       if (ev !== null) return ev;
       continue;
     }
-    invalid(ctx, invalidLimitText(run.limitReason, { mode: run.mode, task }));
+    invalid(ctx, invalidLimitText(run.limitReason, { mode: run.mode, task, titles: t !== undefined && t.pendingChanges.length > 0 }));
   }
 };
 
