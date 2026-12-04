@@ -243,12 +243,14 @@ start to the start of the next `implement:*` entry; with no such entry it is not
   - IF the spec changes again before the replanned plan is approved and `p` is answered, THEN the marker keeps its
     `from` and `before`, so the first change still needs its new sub-tasks;
   - a removed criterion that a done sub-task covered stays in that sub-task's `ac`, and its commit stays (m4).
-- **AC-15:** THE SYSTEM SHALL update the docs, each merged spec with a `## Changes` entry (date, what, why: replan1):
-  - `docs/architecture.md` section 3: the replan moves from "Target" to "Now";
-  - `docs/GLOSSARY.md`: the new entry Replan; the Plan entry says a replan also changes it;
-  - v04 state table rows (AC-88 rows), defer1 AC-11 (the refusal text), stats1 (JSON `version: 6`);
-  - the drive skill (`templates/claude/skills/drive/SKILL.md`; the repo copy follows by `update`): `p <reason>`.
-  - The test checks each file for these words; `.claude/bin/trace v04`, `trace defer1` and `trace stats1` pass.
+
+**Docs to update (a done checklist, not a criterion: tests check facts, never doc wording):** each merged spec gets
+a `## Changes` entry (date, what, why: replan1):
+- `docs/architecture.md` section 3: the replan moves from "Target" to "Now";
+- `docs/GLOSSARY.md`: the new entry Replan; the Plan entry says a replan also changes it;
+- v04 state table rows (AC-88 rows), defer1 AC-11 (the refusal text), stats1 (JSON `version: 6`);
+- the drive skill (`templates/claude/skills/drive/SKILL.md`; the repo copy follows by `update`): `p <reason>`.
+- `.claude/bin/trace v04`, `trace defer1` and `trace stats1` pass.
 
 ## Non-functional requirements
 
@@ -275,5 +277,9 @@ pnpm typecheck && pnpm vitest run -t "replan1 AC-" && pnpm test
 ```
 
 ## Changes
+
+- 2026-12-04 — AC-15 removed: the doc updates became a done checklist under the criteria, because tests check facts
+  a doc takes from the code, never its wording (rule of 02/12). Why: T10 of the plan would add a test that reads doc
+  text.
 
 First version.
