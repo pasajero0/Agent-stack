@@ -33,38 +33,38 @@ function call(role: string, model = "opus", defaultReview = true) {
 
 const resp = (expectRole: string | undefined, tag: string) => ({ ...(expectRole ? { expectRole } : {}), ...(expectRole === "implement" ? { expectModel: "opus" } : {}), output: { tag } });
 
-describe("Q1 fake-claude: a call takes the response of its role", () => {
-  it("Q1 AC-1: a call of role X skips an earlier response for another role", () => {
+describe("fake-claude roles: a call takes the response of its role", () => {
+  it("fake-claude roles: a call of role X skips an earlier response for another role", () => {
     writeFileSync(script, JSON.stringify([resp("implement", "impl"), resp("review", "rev")]));
     expect(call("review")).toMatchObject({ code: 0, out: { tag: "rev" } });
     expect(call("implement")).toMatchObject({ code: 0, out: { tag: "impl" } });
   });
 
-  it("Q1 AC-2: the same role takes its responses in order, each once", () => {
+  it("fake-claude roles: the same role takes its responses in order, each once", () => {
     writeFileSync(script, JSON.stringify([resp("review", "r1"), resp("review", "r2")]));
     expect(call("review").out).toEqual({ tag: "r1" });
     expect(call("review").out).toEqual({ tag: "r2" });
   });
 
-  it("Q1 AC-3: a response with no expectRole is taken in the old order", () => {
+  it("fake-claude roles: a response with no expectRole is taken in the old order", () => {
     writeFileSync(script, JSON.stringify([resp(undefined, "free"), resp("review", "rev")]));
     expect(call("review").out).toEqual({ tag: "free" });
     expect(call("review").out).toEqual({ tag: "rev" });
   });
 
-  it("Q1 AC-4: a review call with no review response left gets a passing review answer", () => {
+  it("fake-claude roles: a review call with no review response left gets a passing review answer", () => {
     writeFileSync(script, JSON.stringify([resp("implement", "impl")]));
     expect(call("review")).toMatchObject({ code: 0, out: { spec: "pass", quality: "pass", verifyProves: true, findings: [] } });
     // the implement response stays for the implement call
     expect(call("implement").out).toEqual({ tag: "impl" });
   });
 
-  it("Q1 AC-7: without FAKE_CLAUDE_DEFAULT_REVIEW a review call with nothing left exits 2", () => {
+  it("fake-claude roles: without FAKE_CLAUDE_DEFAULT_REVIEW a review call with nothing left exits 2", () => {
     writeFileSync(script, "[]");
     expect(call("review", "opus", false).code).toBe(2);
   });
 
-  it("Q1 AC-8: a placeholder {} pads a re-written script: the counter passes it, so the next call takes the real response", () => {
+  it("fake-claude roles: a placeholder {} pads a re-written script: the counter passes it, so the next call takes the real response", () => {
     writeFileSync(script, JSON.stringify([resp("implement", "a")]));
     expect(call("implement").out).toEqual({ tag: "a" });
     // the second call finds nothing; the counter still moves on
@@ -73,13 +73,21 @@ describe("Q1 fake-claude: a call takes the response of its role", () => {
     expect(call("implement")).toMatchObject({ code: 0, out: { tag: "b" } });
   });
 
-  it("Q1 AC-9: a placeholder {} is taken only by the call whose counter is its index", () => {
+  it("fake-claude roles: a placeholder {} is taken only by the call whose counter is its index", () => {
     writeFileSync(script, JSON.stringify([{}, resp("review", "r")]));
     expect(call("review")).toMatchObject({ code: 0, out: null });
     expect(call("review").out).toEqual({ tag: "r" });
   });
 
-  it("Q1 AC-5: a call of another role with nothing for it still fails as before", () => {
+  it("fake-claude roles: the fallback never takes a placeholder, so a missing response exits 2", () => {
+    // counter at 1; responses 0 and 1 are used; only a placeholder is left, at index 2, not at the counter
+    writeFileSync(script, JSON.stringify([resp("review", "a"), resp("review", "b"), {}]));
+    writeFileSync(`${script}.idx`, "1");
+    writeFileSync(`${script}.used`, "[0,1]");
+    expect(call("implement").code).toBe(2);
+  });
+
+  it("fake-claude roles: a call of another role with nothing for it still fails as before", () => {
     writeFileSync(script, JSON.stringify([resp("review", "rev")]));
     expect(call("implement").code).toBe(9);
     writeFileSync(script, "[]");
@@ -87,8 +95,8 @@ describe("Q1 fake-claude: a call takes the response of its role", () => {
   });
 });
 
-describe("Q1 quickRepo", () => {
-  it("Q1 AC-6: gates.json run.reviewSkip has every path and maxLines equal to quickReviewLines", () => {
+describe("fake-claude roles: quickRepo", () => {
+  it("fake-claude roles: gates.json run.reviewSkip has every path and maxLines equal to quickReviewLines", () => {
     const r = quickRepo({ run: { quickReviewLines: 7 } });
     try {
       const gates = JSON.parse(readFileSync(join(r.dir, ".claude", "gates.json"), "utf8")) as { run: { quickReviewLines: number; reviewSkip: { paths: string[]; maxLines: number } } };

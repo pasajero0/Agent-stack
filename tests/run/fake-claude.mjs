@@ -65,7 +65,7 @@ const callHeader = (prompt.split("\n").find((l) => l.trim() !== "") ?? "").toLow
 const callRole = (callHeader.match(/^#\s*role:\s*(\w+)/)?.[1] ?? ROLES.find((r) => callHeader.includes(r))) ?? null;
 // Q1: a call takes the first unused response that has no expectRole or whose expectRole is its role.
 // With none left: a review call gets a passing review answer (FAKE_CLAUDE_DEFAULT_REVIEW=1); any other call takes
-// the first unused one (the old order).
+// the first unused one that is not a placeholder (the old order).
 // A placeholder (`{}`, a response with no keys) pads a re-written script so the call counter lands on the next real
 // response: it is taken only in index order, by the call whose counter is its index, and counts as used once the
 // counter has passed it.
@@ -82,7 +82,8 @@ let response;
 if (pick === undefined && callRole === "review" && process.env.FAKE_CLAUDE_DEFAULT_REVIEW === "1") {
   response = { output: { spec: "pass", quality: "pass", verifyProves: true, findings: [] } };
 } else {
-  pick ??= unused[0];
+  // The fallback never takes a placeholder: a missing response still exits 2 (or 9).
+  pick ??= unused.find((i) => !isPlaceholder(i));
   response = pick === undefined ? undefined : script[pick];
   if (pick !== undefined) writeFileSync(usedPath, JSON.stringify([...used, pick]));
 }
