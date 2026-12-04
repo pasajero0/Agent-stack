@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { classify } from "../../src/run/model/result.js";
 import { startRun } from "../../src/run/engine/index.js";
-import { NETWORK_FEEDBACK } from "../../src/run/engine/steps-implement.js";
+import { NETWORK_FEEDBACK } from "../../src/run/engine/cycle/implement.js";
 import { DESC, impl, lines, makeFakeExecutable, repo, review, text, type Json } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

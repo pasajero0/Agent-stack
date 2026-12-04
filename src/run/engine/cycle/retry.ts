@@ -1,0 +1,20 @@
+/**
+ * A failed attempt: a new attempt or gate:limit. Spec: docs/specs/v04/SPEC.md, AC-33; docs/specs/cycle1/SPEC.md,
+ * AC-9 (cycle1). Imports task-core.ts; task-core.ts never imports cycle/ (no cycle).
+ */
+import type { RunTask } from "../../types.js";
+import type { Ctx } from "../context.js";
+import { toLimit } from "../task-core.js";
+import { taskNext, type StepEvent } from "../transitions.js";
+
+/** A failed attempt: feedback recorded, then a new attempt or gate:limit (attempts) (AC-33). */
+export function failAttempt(ctx: Ctx, task: RunTask, feedback: string, keepRoute = false): StepEvent {
+  task.lastFeedback = feedback;
+  if (task.attempts < ctx.mode.maxAttempts) {
+    task.attempts += 1;
+    // Q1: a failure that is not the model's weakness does not move the retry to the retry model.
+    if (keepRoute) task.keptRoute = (task.keptRoute ?? 0) + 1;
+    return { type: "retry" };
+  }
+  return toLimit(ctx, "attempts", taskNext("implement", task.id));
+}

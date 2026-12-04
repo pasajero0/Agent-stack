@@ -1,6 +1,6 @@
 /**
- * Helpers every task step shares: the task, its base, the limit gate, a failed attempt, lint items and a check
- * timeout. Spec: docs/specs/v04/SPEC.md, AC-19, AC-31, AC-33, AC-56, AC-60. Imports no step module (no cycle).
+ * Helpers every task step shares: the task, its base, the limit gate, lint items and a check timeout (the failed
+ * attempt is in cycle/retry.ts). Spec: docs/specs/v04/SPEC.md, AC-19, AC-31, AC-33, AC-56, AC-60. Imports no step module (no cycle).
  */
 import { rmSync } from "node:fs";
 import { join } from "node:path";
@@ -9,7 +9,7 @@ import { RunError } from "../errors.js";
 import { taskDiffPaths } from "../git.js";
 import type { LimitReason, Next, RunTask } from "../types.js";
 import { findTask, resumeHint, type CheckItem, type Ctx } from "./context.js";
-import { taskNext, type StepEvent } from "./transitions.js";
+import type { StepEvent } from "./transitions.js";
 
 /** The task of a task step; a `next` without one is an engine bug. */
 export function taskOf(ctx: Ctx, id: string | null): RunTask {
@@ -27,18 +27,6 @@ export function toLimit(ctx: Ctx, reason: LimitReason, returnTo: Next): StepEven
   ctx.run.limitReason = reason;
   ctx.run.returnTo = returnTo;
   return { type: reason === "fuse" ? "fuse" : "limit" };
-}
-
-/** A failed attempt: feedback recorded, then a new attempt or gate:limit (attempts) (AC-33). */
-export function failAttempt(ctx: Ctx, task: RunTask, feedback: string, keepRoute = false): StepEvent {
-  task.lastFeedback = feedback;
-  if (task.attempts < ctx.mode.maxAttempts) {
-    task.attempts += 1;
-    // Q1: a failure that is not the model's weakness does not move the retry to the retry model.
-    if (keepRoute) task.keptRoute = (task.keptRoute ?? 0) + 1;
-    return { type: "retry" };
-  }
-  return toLimit(ctx, "attempts", taskNext("implement", task.id));
 }
 
 /** Lint entries of the checks: per lint file, once without `{file}`, or one skipped entry when empty (AC-19, AC-56). */

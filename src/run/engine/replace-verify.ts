@@ -2,7 +2,7 @@
  * gate:limit `e <command>`: replace the stopped plan task's verify. Spec: docs/specs/defer1/SPEC.md, Contract
  * "Replace verify", AC-3, AC-9, AC-10. Order: check the command; record the gate and the change, set `handFix` and
  * `returnTo`, write the run file; then write tasks.json. The checks run next with no implement call and no attempt;
- * a red check stops at gate:limit again through `handFix` (steps-check.ts).
+ * a red check stops at gate:limit again through `handFix` (cycle/checks.ts).
  */
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { checkAllowed, checkFailed } from "../allow-list.js";

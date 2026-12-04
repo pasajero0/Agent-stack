@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, write } from "../hooks/fixture.js";
 import { startRun } from "../../src/run/engine/index.js";
-import { needsRerun } from "../../src/run/engine/steps-check.js";
+import { needsRerun } from "../../src/run/engine/cycle/checks.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Json, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

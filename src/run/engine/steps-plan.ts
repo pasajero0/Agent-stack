@@ -17,7 +17,7 @@ import { deletePlan, parsePlan, planSha256, readSpec, tasksPath } from "./plan-f
 import { effectiveList } from "./plan-helpers.js";
 import { checkReplan, leftoverPasses, newEntry, replanEntries, replanning, replanPrompt, type PlanEntry, type Replanning } from "./replan.js";
 import { boundsFeedback, checkRole, guardRole, requireBranch, requireClean, undoGit, undoOutside, withFeedback, type RoleMark } from "./role-bounds.js";
-import { lastCallOutput } from "./steps-implement.js";
+import { lastCallOutput } from "./cycle/implement.js";
 import { toLimit } from "./task-core.js";
 import { readMapLines, scoutMapPath } from "./steps-scout.js";
 import { proposalOf, stageOf } from "./spec-helpers.js";
