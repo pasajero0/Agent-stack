@@ -9,7 +9,7 @@ import { runSettingDefaults } from "../../src/claude/gates.js";
 import { loadRunConfig } from "../../src/run/config.js";
 import { runDir, writeRun } from "../../src/run/store.js";
 import type { RunFile } from "../../src/run/types.js";
-import { detachedCommand, makeAwake, sweepAwake, type AwakeIo } from "../../src/run/engine/keep-awake.js";
+import { detachedCommand, isAwakeProcess, makeAwake, realAwakeIo, sweepAwake, type AwakeIo } from "../../src/run/engine/keep-awake.js";
 
 const ID = "r-20260101-000000";
 const here = dirname(fileURLToPath(import.meta.url));
@@ -39,6 +39,7 @@ function setup(platform: NodeJS.Platform = "darwin") {
     },
     kill: (p) => killed.push(p),
     platform,
+    enabled: true,
   };
   const file = join(runDir(dir, ID), "awake.pid");
   return { dir, io, spawned, killed, file };
@@ -93,6 +94,39 @@ describe("Q1 keep awake: the command", () => {
 
   it("Q1 keep AC-0: a platform with no tool gives null", () => {
     expect(detachedCommand("win32", null)).toBeNull();
+  });
+});
+
+describe("Q1 keep awake: safe kill and the enabled flag", () => {
+  it("Q1 keep AC-9: only a live caffeinate or systemd-inhibit counts; ps gets an argument array", () => {
+    expect(isAwakeProcess(1, () => "caffeinate")).toBe(true);
+    expect(isAwakeProcess(1, () => "/usr/bin/caffeinate")).toBe(true);
+    expect(isAwakeProcess(1, () => "systemd-inhibit")).toBe(true);
+    expect(isAwakeProcess(1, () => "node")).toBe(false);
+    expect(isAwakeProcess(1, () => null)).toBe(false);
+    // The real ps on this host: our own pid is alive and is not a keep-awake tool.
+    expect(isAwakeProcess(process.pid)).toBe(false);
+  });
+
+  it("Q1 keep AC-9: a disabled AwakeIo starts nothing, kills nothing, prints nothing", () => {
+    const t = setup();
+    const lines: string[] = [];
+    const a = makeAwake(t.dir, ID, 20, (l) => lines.push(l), { ...t.io, enabled: false });
+    a.step();
+    a.gate();
+    a.stop();
+    expect(t.spawned).toEqual([]);
+    expect(lines).toEqual([]);
+    expect(realAwakeIo("darwin", { AGENT_STACK_KEEP_AWAKE: "0" }).enabled).toBe(false);
+    expect(realAwakeIo("darwin", {}).enabled).toBe(true);
+  });
+
+  it("Q1 keep AC-9: a pid file of a dead pid is only removed by the real killer", () => {
+    const t = setup();
+    writeFileSync(t.file, "999999\n");
+    writeStatus(t.dir, ID, "finished");
+    sweepAwake(t.dir);
+    expect(existsSync(t.file)).toBe(false);
   });
 });
 

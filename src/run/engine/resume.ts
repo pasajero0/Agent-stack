@@ -14,6 +14,7 @@ import type { ExitCode } from "./loop.js";
 import { parseNext } from "./transitions.js";
 import { requirePlanOnResume, specPath } from "./plan-file.js";
 import { commandName, requireHarness } from "./command.js";
+import { sweepAwake } from "./keep-awake.js";
 import { drive, guard, lockRefusal, modeSteps, refuseDirty, type EngineOptions } from "./drive.js";
 
 /**
@@ -37,6 +38,7 @@ const INTERRUPTED_FEEDBACK = "The previous session was interrupted; continue fro
 export function resumeRun(o: EngineOptions & { id?: string }): Promise<ExitCode> {
   return guard(o, async () => {
     const dir = o.projectDir;
+    sweepAwake(dir, o.awakeIo?.kill);
     const lock = readLock(dir);
     const id = o.id ?? lock?.id;
     if (!id) throw new RunError(`No run to resume: no run holds the lock. Start one with ${commandName()} run quick "<description>".`, 1);

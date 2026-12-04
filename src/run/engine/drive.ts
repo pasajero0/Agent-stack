@@ -170,7 +170,8 @@ export async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode
     else awake.stop();
     return code;
   } catch (e) {
-    awake.stop();
+    if (run.status === "waiting") awake.gate();
+    else awake.stop();
     throw e;
   } finally {
     prompter.close();

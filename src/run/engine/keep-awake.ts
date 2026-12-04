@@ -8,7 +8,7 @@
  * when the run ends it stops it. Any driver command stops the process of a run that is not running or waiting
  * (`sweepAwake`). macOS: `caffeinate -i [-t seconds]`. Linux: `systemd-inhibit` holding `sleep <seconds|infinity>`.
  */
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { listRuns, pidAlive, readLock, readRun, runDir } from "../store.js";
@@ -58,11 +58,34 @@ export interface AwakeIo {
   spawner: Spawner;
   kill: Killer;
   platform: NodeJS.Platform;
+  /** False: keep awake starts nothing and prints nothing (the tests). */
+  enabled: boolean;
 }
 
 const realSpawn: Spawner = (cmd, args) => spawn(cmd, args, { stdio: "ignore", detached: true });
 
+/** The command name of `pid` (`ps -o comm= -p pid`, works on macOS and Linux), or null when the pid is not alive. */
+export type CommandOf = (pid: number) => string | null;
+
+const realCommandOf: CommandOf = (pid) => {
+  try {
+    const out = execFileSync("ps", ["-o", "comm=", "-p", String(pid)], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return out === "" ? null : out;
+  } catch {
+    return null;
+  }
+};
+
+/** True when `pid` is alive and its command is `caffeinate` or `systemd-inhibit`: only such a pid is ever killed. */
+export function isAwakeProcess(pid: number, commandOf: CommandOf = realCommandOf): boolean {
+  const c = commandOf(pid);
+  if (c === null) return false;
+  const name = c.split(/[\\/]/).pop();
+  return name === "caffeinate" || name === "systemd-inhibit";
+}
+
 const realKill: Killer = (pid) => {
+  if (!isAwakeProcess(pid)) return;
   try {
     process.kill(-pid, "SIGTERM");
   } catch {
@@ -82,10 +105,11 @@ export function realAwakeIo(platform: NodeJS.Platform = process.platform, env: N
         throw new Error("keep awake is off");
       },
       kill: () => undefined,
-      platform: "off" as NodeJS.Platform,
+      platform,
+      enabled: false,
     };
   }
-  return { spawner: realSpawn, kill: realKill, platform };
+  return { spawner: realSpawn, kill: realKill, platform, enabled: true };
 }
 
 /**
@@ -112,7 +136,10 @@ function readPid(file: string): number | null {
   }
 }
 
-/** Stops the process in the pid file of run `id` and removes the file. Nothing when there is no file. */
+/**
+ * Stops the process in the pid file of run `id` and removes the file. Nothing when there is no file. The real killer
+ * kills only a live caffeinate or systemd-inhibit (`isAwakeProcess`); for any other pid it only removes the file.
+ */
 export function stopAwakeOf(dir: string, id: string, kill: Killer): void {
   const file = pidFile(dir, id);
   if (!existsSync(file)) return;
@@ -150,10 +177,11 @@ export interface Awake {
  */
 export function makeAwake(dir: string, id: string, gateMin: number, note: (line: string) => void, io: AwakeIo): Awake {
   const start = (minutes: number | null): void => {
+    if (!io.enabled) return;
     stopAwakeOf(dir, id, io.kill);
     const c = detachedCommand(io.platform, minutes);
     if (c === null) {
-      if (io.platform !== ("off" as NodeJS.Platform)) note(`keep awake: no tool on ${io.platform}; the machine may sleep during the run`);
+      note(`keep awake: no tool on ${io.platform}; the machine may sleep during the run`);
       return;
     }
     let child: ChildProcess;

@@ -94,6 +94,7 @@ describe("Q1 load guard: the run wiring", () => {
       },
       kill: (p: number) => killed.push(p),
       platform: "darwin" as const,
+      enabled: true,
     };
     const code = await startRun({ ...r.opts(), mode: "quick", description: DESC, awakeIo });
     expect(code, text(r)).toBe(3);
@@ -103,5 +104,32 @@ describe("Q1 load guard: the run wiring", () => {
     expect(code2, text(r)).toBe(0);
     expect(spawned[2]).toEqual(["caffeinate", "-i"]);
     expect(killed).toEqual([501, 502, 503]);
+  });
+
+  it("Q1 keep AC-8: a throw while the run waits at a gate swaps the step process for a gate one", async () => {
+    const r = repo();
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
+    const spawned: string[][] = [];
+    const killed: number[] = [];
+    let pid = 600;
+    const awakeIo = {
+      spawner: (cmd: string, args: string[]) => {
+        spawned.push([cmd, ...args]);
+        return Object.assign(new EventEmitter(), { pid: ++pid, unref: () => undefined }) as unknown as ChildProcess;
+      },
+      kill: (p: number) => killed.push(p),
+      platform: "darwin" as const,
+      enabled: true,
+    };
+    const base = r.opts();
+    // The run is waiting when the driver prints its waiting line; that print throws.
+    const out = (line: string): void => {
+      if (r.run().status === "waiting") throw new Error("print broke");
+      base.out?.(line);
+    };
+    await expect(startRun({ ...base, out, mode: "quick", description: DESC, awakeIo })).rejects.toThrow("print broke");
+    expect(r.run().status).toBe("waiting");
+    expect(spawned).toEqual([["caffeinate", "-i"], ["caffeinate", "-i", "-t", "1200"]]);
+    expect(killed).toEqual([601]);
   });
 });
