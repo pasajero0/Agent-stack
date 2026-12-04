@@ -78,7 +78,7 @@ it here first.
 - **ADR** — a numbered architecture decision (`docs/adr/NNNN-*.md`): context, decision, rejected
   alternatives, consequences. Accepted when merged.
 - **Plan** — `.claude/tmp/<stage>/tasks.json`, written by `/plan`: every criterion covered by a sub-task, each
-  sub-task with a `verify` command and a tier. Written once; only `verify` changes it.
+  sub-task with a `verify` command and a tier. Written once; only `verify` and a replan change it.
 - **Tier** — a sub-task's S / M / L: how much work it is. With the complexity it picks the implementer's route;
   `.claude/gates.json → routing` holds the mapping. An L sub-task that is not split into blocks says why
   (`splitReason`). Not a size of the size ladder (task, story, epic).
@@ -230,6 +230,10 @@ it here first.
 - **Deferred task** — a plan task the human set aside at the limit gate (`d <reason>`). The driver saves its
   work as a patch in the run folder, resets the tree to the task's base, and goes on with the next task. A
   deferred task is not done: the accept card lists it with its reason, and the final check leaves it out.
+- **Replan** — the answer `p <reason>` at gate:spec-approve after a change to the approved spec. The driver approves
+  the change as `a <reason>` does, saves the open sub-task's work as a patch, and the plan role rebuilds only the
+  sub-tasks not done. Done sub-tasks keep their commits; deferred ones stay deferred. The new plan goes to
+  gate:plan-approve, then to the first new sub-task.
 - **Marked for deletion** — a file whose first line starts with `@deprecated delete:` and a reason (a comment
   opener such as `//` or `#` may come first). The implement role cannot delete a file, so it marks one. The accept
   card lists every marked file of the branch with its reason. Only `clean-deprecated` removes it.
