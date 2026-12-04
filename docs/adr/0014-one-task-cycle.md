@@ -95,3 +95,7 @@ The decision comes from the measures above, not from a preference:
   list of about 20 engine tests that script every model call; five attempts failed on that. It comes back after the
   engine test fixture lets a test script only the calls it checks. An empty diff is always reviewed, also with
   `reviewSkip` (the Owner).
+- 2026-12-04 — **Both review depths run on opus** (the Owner). The small review on sonnet above broke the glossary
+  idea "Cheapen mechanics, never judgment": a review is judgment, and nothing checks it afterwards. On 2026-12-04 the
+  opus review caught three real defects in four quick runs. The depth stays decided and recorded on the task
+  (`reviewDepth`); commit `08d3e16`.

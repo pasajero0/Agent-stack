@@ -205,9 +205,9 @@ it here first.
 - **Review skip** — `gates.json → run.reviewSkip` (`paths`, `maxLines`): the Owner's list of safe changes. Every task
   cycle ends with a review; a task skips it only when every changed file matches `paths` and the diff is at most
   `maxLines`. CI files, check configs, dependency manifests and executable files are never skipped (ADR-0014).
-- **Review depth** — how deep the review of a task goes: a **small review** on sonnet for a diff of at most
-  `run.quickReviewLines` (120) with none of the never-skipped files, else a **full review** on opus. Same prompt
-  (ADR-0014).
+- **Review depth** — how deep the review of a task goes: a **small review** for a diff of at most
+  `run.quickReviewLines` (120) with none of the never-skipped files, else a **full review**. Both run on opus with
+  the same prompt (Cheapen mechanics, never judgment); the depth is recorded on the task (ADR-0014).
 - **Limit gate** — where a run stops when attempts run out, review findings stop shrinking, or the fuse
   blows: one more attempt (on the retry route), raise the fuse (only when the fuse blew), or cancel.
   - **Decision** reason: the spec or plan role asked the human instead of doing its job. The human answers,
