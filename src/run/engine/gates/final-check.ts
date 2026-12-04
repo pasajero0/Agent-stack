@@ -6,7 +6,8 @@
 import { type CheckRun } from "../../checks.js";
 import { dirtyPaths, git, headSha } from "../../git.js";
 import { sha256 } from "../card.js";
-import { driverCheck, Interrupted, newTask, type Ctx } from "../context.js";
+import { Interrupted, newTask, type Ctx } from "../context.js";
+import { driverCheck } from "../driver-check.js";
 import { timedOutError } from "../task-core.js";
 
 /** The mode's final check, run once more before gate:accept (AC-21, AC-61); null when the mode has none. */

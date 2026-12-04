@@ -4,7 +4,8 @@
  */
 import { branchExists, checkout, createBranch, currentBranch } from "../git.js";
 import { RunError } from "../errors.js";
-import { parseClarify, type ClarifyOutput } from "../schemas.js";
+import type { ClarifyOutput } from "../schemas.js";
+import { parseClarify } from "../schemas-parse.js";
 import type { GateRecord, RunFile } from "../types.js";
 import { resumeHint, type Ctx } from "./context.js";
 import { requireClean } from "./role-bounds.js";

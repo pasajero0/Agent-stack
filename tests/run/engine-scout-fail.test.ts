@@ -35,8 +35,8 @@ vi.mock("node:fs", async (importOriginal) => {
   };
 });
 
-vi.mock("../../src/run/schemas.js", async (importOriginal) => {
-  const s = await importOriginal<typeof import("../../src/run/schemas.js")>();
+vi.mock("../../src/run/schemas-parse.js", async (importOriginal) => {
+  const s = await importOriginal<typeof import("../../src/run/schemas-parse.js")>();
   // A parse failure after `ok`: the call layer's schema check passed, the driver's parse does not.
   return { ...s, parseScout: (v: unknown) => (fail.parse ? "entries must be {path, lines?, why}[]" : s.parseScout(v)) };
 });

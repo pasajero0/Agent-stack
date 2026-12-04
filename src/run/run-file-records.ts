@@ -1,0 +1,205 @@
+/** The checks of the records inside a run file: a task's check, a gate, an answer, a card, a step time, and the rest. */
+import type { CleanupRecord, CleanupWhen } from "./leftovers.js";
+import type { RunEnv } from "./env.js";
+import { parseCell } from "./routing.js";
+import {
+  arr,
+  bad,
+  bool,
+  count,
+  gitId,
+  int,
+  isoTime,
+  LIMITS,
+  next,
+  nonEmpty,
+  obj,
+  oneOf,
+  str,
+  strings,
+  strOrNull,
+} from "./run-file-fields.js";
+import type {
+  AnswerBy,
+  AnswerGround,
+  AnswerRecord,
+  CardAnswer,
+  CardGate,
+  CardPrompt,
+  CheckResult,
+  Deferred,
+  VerifyChange,
+  GateCard,
+  GateRecord,
+  MeasureName,
+  MeasureResult,
+  Measures,
+  Mode,
+  QuietStop,
+  Role,
+  StepTime,
+} from "./types.js";
+
+/** metrics2 D1: the values `--by` and `--ground` take, and a gate record may hold. */
+export const ANSWER_BY: readonly AnswerBy[] = ["chat", "human"];
+export const ANSWER_GROUND: readonly AnswerGround[] = ["policy", "human"];
+
+export function check(v: unknown, f: string): CheckResult {
+  const o = obj(v, f);
+  return {
+    cmd: str(o.cmd, f),
+    exit: int(o.exit, f),
+    skipped: bool(o.skipped, f),
+    // A run file from before defect 56 has none.
+    ...(o.firstExit === undefined ? {} : { firstExit: int(o.firstExit, f) }),
+  };
+}
+
+const DEFER_LIMITS = ["attempts", "blocked", "review-loop"] as const;
+
+export function deferred(v: unknown, f: string): Deferred {
+  const o = obj(v, f);
+  const reason = str(o.reason, f);
+  if (reason.length < 1 || reason.length > 200) bad(f);
+  return { reason, limitReason: oneOf(DEFER_LIMITS, o.limitReason, f), at: isoTime(o.at, f), patch: strOrNull(o.patch, f) };
+}
+
+export function verifyChange(v: unknown, f: string): VerifyChange {
+  const o = obj(v, f);
+  return { from: nonEmpty(o.from, f), to: nonEmpty(o.to, f), at: isoTime(o.at, f) };
+}
+
+export function gate(v: unknown, f: string): GateRecord {
+  const o = obj(v, f);
+  const g: GateRecord = { gate: str(o.gate, f), at: str(o.at, f), decision: str(o.decision, f), comment: strOrNull(o.comment, f) };
+  if (o.planSha256 !== undefined) {
+    g.planSha256 = typeof o.planSha256 === "string" && /^[0-9a-f]{64}$/.test(o.planSha256) ? o.planSha256 : bad(`${f}.planSha256`);
+  }
+  if (o.asked !== undefined) g.asked = strings(o.asked, `${f}.asked`);
+  if (o.reason !== undefined) g.reason = oneOf(LIMITS, o.reason, `${f}.reason`);
+  if (o.head !== undefined) g.head = gitId(o.head, `${f}.head`);
+  if (o.refused !== undefined) g.refused = strings(o.refused, `${f}.refused`);
+  // metrics2 D1, AC-12: a run file from before the answer source has none; another value is a bad run file.
+  if (o.by !== undefined) g.by = oneOf(ANSWER_BY, o.by, `${f}.by`);
+  if (o.ground !== undefined) g.ground = oneOf(ANSWER_GROUND, o.ground, `${f}.ground`);
+  return g;
+}
+
+export function answer(v: unknown, f: string): AnswerRecord {
+  const o = obj(v, f);
+  const rec: AnswerRecord = { question: str(o.question, f), answer: str(o.answer, f) };
+  if (o.group !== undefined) {
+    if (o.group !== "minor") bad(f);
+    rec.group = "minor";
+  }
+  if (o.changed !== undefined) {
+    if (o.changed !== true || rec.group !== "minor") bad(f);
+    rec.changed = true;
+  }
+  return rec;
+}
+
+const CARD_GATES: readonly CardGate[] = ["answers", "spec-merge", "spec-approve", "plan-approve", "limit", "measure", "accept", "cleanup-off"];
+
+function cardAnswer(v: unknown, f: string): CardAnswer {
+  const o = obj(v, f);
+  const follows = o.follows === null ? null : oneOf(["text", "number"] as const, o.follows, `${f}.follows`);
+  return { key: str(o.key, f), follows, label: str(o.label, f) };
+}
+
+function cardPrompt(v: unknown, f: string): CardPrompt {
+  const o = obj(v, f);
+  return { text: str(o.text, f), default: strOrNull(o.default, `${f}.default`), answers: arr(o.answers, `${f}.answers`, cardAnswer) };
+}
+
+/** The kept gate card (AC-68); a run file from before it has none. */
+export function card(v: unknown, f: string): GateCard | null {
+  if (v === undefined || v === null) return null;
+  const o = obj(v, f);
+  return {
+    gate: oneOf(CARD_GATES, o.gate, `${f}.gate`),
+    run: str(o.run, `${f}.run`),
+    stage: strOrNull(o.stage, `${f}.stage`),
+    title: str(o.title, `${f}.title`),
+    facts: strings(o.facts, `${f}.facts`),
+    keep: arr(o.keep, `${f}.keep`, (x) => count(x, `${f}.keep`)),
+    prompts: arr(o.prompts, `${f}.prompts`, cardPrompt),
+    source: strOrNull(o.source, `${f}.source`),
+    hint: str(o.hint, `${f}.hint`),
+  };
+}
+
+export function stepTime(v: unknown, f: string): StepTime {
+  const o = obj(v, f);
+  return { step: next(o.step, `${f}.step`), start: str(o.start, `${f}.start`), end: strOrNull(o.end, `${f}.end`) };
+}
+
+const MEASURE_NAMES: readonly MeasureName[] = ["tests", "health", "trace"];
+
+export function measuresOf(v: unknown): Measures {
+  const f = "measures";
+  const o = obj(v, f);
+  const final = o.final === null ? null : obj(o.final, `${f}.final`);
+  return {
+    source: nonEmpty(o.source, `${f}.source`),
+    final: final === null ? null : { cmd: str(final.cmd, `${f}.final`), exit: int(final.exit, `${f}.final`), tail: str(final.tail, `${f}.final`) },
+    results: arr(o.results, `${f}.results`, (x, g): MeasureResult => {
+      const r = obj(x, g);
+      return {
+        name: oneOf(MEASURE_NAMES, r.name, g),
+        cmd: str(r.cmd, g),
+        exit: r.exit === null ? null : int(r.exit, g),
+        skipped: bool(r.skipped, g),
+        tail: str(r.tail, g),
+      };
+    }),
+  };
+}
+
+export function envOf(v: unknown): RunEnv {
+  const o = obj(v, "env");
+  return {
+    platform: str(o.platform, "env"),
+    release: str(o.release, "env"),
+    node: str(o.node, "env"),
+    agentStack: str(o.agentStack, "env"),
+    claude: strOrNull(o.claude, "env"),
+  };
+}
+
+const ROLES: readonly Role[] = ["clarify", "spec", "plan", "scout", "implement", "review"];
+
+export function quietStop(v: unknown, f: string): QuietStop {
+  const o = obj(v, f);
+  return {
+    role: oneOf(ROLES, o.role, f),
+    ...(o.task === undefined ? {} : { task: str(o.task, f) }),
+    at: isoTime(o.at, f),
+    seconds: count(o.seconds, f),
+  };
+}
+
+const CLEANUP_WHEN: readonly CleanupWhen[] = ["call", "check", "end", "resume"];
+
+export function cleanup(v: unknown, f: string): CleanupRecord {
+  const o = obj(v, f);
+  const n = count(o.count, f);
+  const failed = count(o.failed, f);
+  if (n === 0 || failed > n) bad(f);
+  const killed = arr(o.killed, f, (x) => {
+    const k = obj(x, f);
+    return { name: str(k.name, f), ageSec: k.ageSec === null ? null : count(k.ageSec, f) };
+  });
+  if (killed.length > 20) bad(f);
+  return { at: str(o.at, f), step: next(o.step, f), when: oneOf(CLEANUP_WHEN, o.when, f), count: n, failed, killed };
+}
+
+export function refusedOf(v: unknown): { what: string; cmd: string; why: string } {
+  const o = obj(v, "refused");
+  return { what: str(o.what, "refused"), cmd: str(o.cmd, "refused"), why: str(o.why, "refused") };
+}
+
+export function cellOf(v: unknown, mode: Mode): string | null {
+  if (v === null) return null;
+  return mode === "quick" && typeof v === "string" && parseCell(v) !== null ? v : bad("cell");
+}

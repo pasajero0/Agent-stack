@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { startRun } from "../../src/run/engine/index.js";
 import { splitListed } from "../../src/run/engine/frozen.js";
-import { parseImplement } from "../../src/run/schemas.js";
+import { parseImplement } from "../../src/run/schemas-parse.js";
 import { DESC, impl, makeFakeExecutable, repo, review, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

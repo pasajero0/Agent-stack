@@ -3,7 +3,8 @@
  * AC-15, AC-24, AC-41. The steps live in steps-implement.ts and steps-check.ts; their helpers in task-core.ts.
  */
 import { RunError } from "../errors.js";
-import { driverCheck, Interrupted, resumeHint, type StepHandler } from "./context.js";
+import { Interrupted, resumeHint, type StepHandler } from "./context.js";
+import { driverCheck } from "./driver-check.js";
 import { requireClean } from "./role-bounds.js";
 import { checks, commit, review } from "./steps-check.js";
 import { implement } from "./steps-implement.js";

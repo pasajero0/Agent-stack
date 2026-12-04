@@ -10,7 +10,8 @@ import { ownerValue } from "../leftovers.js";
 import { roleSchemas, validateOutput } from "../schemas.js";
 import { runDir, writeRun } from "../store.js";
 import type { Fuse, Role, RunFile } from "../types.js";
-import { cleanUpChild, Interrupted, resumeHint, watchChild, type ChildWatch, type Ctx } from "./context.js";
+import { cleanUpChild, watchChild, type ChildWatch } from "./child-watch.js";
+import { Interrupted, resumeHint, type Ctx } from "./context.js";
 
 export type CallTarget = { role: "implement"; commands: CallCommands } | { role: Exclude<Role, "implement"> };
 

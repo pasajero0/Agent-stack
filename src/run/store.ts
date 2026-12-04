@@ -3,7 +3,8 @@ import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync,
 import { join } from "node:path";
 import { isObj } from "./config.js";
 import { RunError } from "./errors.js";
-import { Malformed, toRunFile } from "./run-file.js";
+import { Malformed } from "./run-file-fields.js";
+import { toRunFile } from "./run-file.js";
 import type { RunFile } from "./types.js";
 
 /**

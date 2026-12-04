@@ -9,7 +9,7 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { RunError } from "../errors.js";
 import { scoutPrompt } from "../prompts.js";
 import { parseRoute } from "../routing.js";
-import { parseScout } from "../schemas.js";
+import { parseScout } from "../schemas-parse.js";
 import { runDir } from "../store.js";
 import { oneCall } from "./call.js";
 import type { Ctx, StepHandler } from "./context.js";

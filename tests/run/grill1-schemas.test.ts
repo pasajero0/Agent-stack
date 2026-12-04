@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseClarify, roleSchemas, validateOutput } from "../../src/run/schemas.js";
+import { roleSchemas, validateOutput } from "../../src/run/schemas.js";
+import { parseClarify } from "../../src/run/schemas-parse.js";
 
 const q = (n = 1) => Array.from({ length: n }, (_, i) => ({ text: `t${i}`, recommended: `r${i}` }));
 const clarify = (over: Record<string, unknown> = {}): Record<string, unknown> => ({

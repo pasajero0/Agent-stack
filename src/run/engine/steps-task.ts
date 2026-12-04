@@ -5,7 +5,7 @@
  */
 import { RunError } from "../errors.js";
 import { clarifyPrompt } from "../prompts.js";
-import { parseClarify } from "../schemas.js";
+import { parseClarify } from "../schemas-parse.js";
 import { judgeCall } from "./call.js";
 import { deferredIds, verifyIds } from "./accept-card.js";
 import { resumeHint, type ModeSteps, type StepHandler } from "./context.js";

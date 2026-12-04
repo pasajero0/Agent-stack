@@ -7,7 +7,7 @@ import { dirname } from "node:path";
 import { RunError } from "../errors.js";
 import { headSha } from "../git.js";
 import { planPrompt } from "../prompts.js";
-import { parsePlanOut } from "../schemas.js";
+import { parsePlanOut } from "../schemas-parse.js";
 import type { GateRecord, RunFile } from "../types.js";
 import { judgeCall } from "./call.js";
 import { resumeHint, type Ctx, type StepHandler } from "./context.js";
