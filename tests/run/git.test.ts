@@ -154,6 +154,22 @@ describe("commitPaths", () => {
     ]);
   });
 
+  it("Q1 AC-3: commits a deletion that is already staged", () => {
+    put("b.txt", "b\n");
+    sh("rm", "-q", "a.txt");
+    const r = commitPaths(dir, ["a.txt"], "chore: drop a");
+    expect(r.output).not.toContain("did not match");
+    expect(r.ok).toBe(true);
+    expect(sh("show", "--name-status", "--format=", "HEAD")).toBe("D\ta.txt");
+    expect(dirtyPaths(dir)).toEqual(["b.txt"]);
+  });
+
+  it("Q1 AC-3: a body goes under the header", () => {
+    put("a.txt", "changed\n");
+    commitPaths(dir, ["a.txt"], "chore: x", "- a.txt: why");
+    expect(sh("log", "-1", "--format=%B")).toBe("chore: x\n\n- a.txt: why");
+  });
+
   it("v04 AC-20: a hook that refuses gives ok:false with the hook output", () => {
     put("a.txt", "changed\n");
     const hook = join(dir, ".git", "hooks", "commit-msg");

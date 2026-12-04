@@ -1,6 +1,6 @@
 /** Git helpers of the pipeline driver. Spec: docs/specs/v04/SPEC.md (Terms, Commits). */
 import { spawnSync } from "node:child_process";
-import { readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { RunError } from "./errors.js";
 
@@ -152,14 +152,29 @@ export function diffStat(dir: string, base: string): string {
 
 /**
  * Stages exactly `paths` (never `.claude/tmp/`) and commits only them. A refusal (hook, nothing to
- * commit) gives `ok: false` with the git output.
+ * commit) gives `ok: false` with the git output. A `body` becomes the message body.
+ * A deletion that is already staged is no pathspec git accepts (`did not match any files`): then the other staged
+ * paths are unstaged, and the index, which holds only `paths`, is committed whole.
  */
-export function commitPaths(dir: string, paths: string[], header: string): CommitResult {
+export function commitPaths(dir: string, paths: string[], header: string, body?: string): CommitResult {
   const wanted = [...new Set(paths)].filter((p) => !isTmp(p));
   if (wanted.length === 0) return { ok: false, output: "no paths to commit", sha: null };
-  const add = git(dir, ["add", "-A", "--", ...wanted.map(lit)]);
-  if (!add.ok) return { ok: false, output: `${add.stdout}${add.stderr}`, sha: null };
-  const commit = git(dir, ["commit", "-q", "-m", header, "--only", "--", ...wanted.map(lit)]);
+  // `git add` also refuses a path that is neither on disk nor in the index: a deletion staged already.
+  const known = new Set(splitZ(mustGit(dir, ["ls-files", "-z"])));
+  const addable = wanted.filter((p) => known.has(p) || existsSync(join(dir, p)));
+  if (addable.length > 0) {
+    const add = git(dir, ["add", "-A", "--", ...addable.map(lit)]);
+    if (!add.ok) return { ok: false, output: `${add.stdout}${add.stderr}`, sha: null };
+  }
+  const message = body === undefined ? ["-m", header] : ["-m", header, "-m", body];
+  const staged = splitZ(mustGit(dir, ["diff", "--cached", "--name-only", "--no-renames", "-z"]));
+  const gone = splitZ(mustGit(dir, ["diff", "--cached", "--name-only", "--no-renames", "--diff-filter=D", "-z"]));
+  const stagedDeletion = gone.some((p) => wanted.includes(p));
+  if (stagedDeletion) {
+    const extra = staged.filter((p) => !wanted.includes(p));
+    if (extra.length > 0) git(dir, ["reset", "-q", "--", ...extra.map(lit)]);
+  }
+  const commit = git(dir, stagedDeletion ? ["commit", "-q", ...message] : ["commit", "-q", ...message, "--only", "--", ...wanted.map(lit)]);
   const output = `${commit.stdout}${commit.stderr}`;
   return commit.ok ? { ok: true, output, sha: headSha(dir) } : { ok: false, output, sha: null };
 }

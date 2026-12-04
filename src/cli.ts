@@ -7,6 +7,7 @@ import { updateCommand } from "./commands/update.js";
 import { syncCommand } from "./commands/sync.js";
 import { usageCommand } from "./commands/usage.js";
 import { runAction } from "./commands/run.js";
+import { cleanDeprecatedAction } from "./commands/clean-deprecated.js";
 import { metricsAction, metricsArchiveAction } from "./commands/metrics.js";
 import { toolVersion } from "./claude/harness.js";
 
@@ -85,6 +86,12 @@ program
   .option("--stats", "print counts and the driver SLO over every run in this repo; change nothing")
   .option("--json", "with --status or --stats: print the run and its gate card, or the stats, as JSON")
   .action(runAction);
+
+program
+  .command("clean-deprecated")
+  .description("List the files marked '@deprecated delete:'; with --yes remove them in one commit (a human runs it)")
+  .option("--yes", "remove the files and commit")
+  .action(cleanDeprecatedAction);
 
 const metrics = program
   .command("metrics")
