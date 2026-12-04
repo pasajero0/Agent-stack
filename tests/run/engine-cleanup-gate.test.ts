@@ -130,12 +130,32 @@ describe("Q1: gate:cleanup-off", () => {
     expect(r.logged()).toHaveLength(0);
   });
 
-  it("Q1 AC-1: --answer at a stale cleanup-off card is refused once cleanup works, names the gate the run is at, applies nothing", async () => {
+  it("F1 AC-3: --answer at a stale cleanup-off card is not used once cleanup works, and the run goes on", async () => {
+    const r = fixed();
+    expect(await startRun({ ...r.opts(), processes: failingPs(), mode: "quick", description: DESC })).toBe(3);
+    const code = await resumeRun({ ...r.opts(), processes: failingPs(null), answers: ["g"] });
+    expect(code, text(r)).toBe(3);
+    expect(text(r)).toContain("not used");
+    expect(runJson(r).card?.gate).toBe("accept");
+    expect(runJson(r).gates).toHaveLength(0);
+  });
+
+  it("Q1 AC-1: --answer c at a stale cleanup-off card still cancels the run", async () => {
+    const r = fixed();
+    expect(await startRun({ ...r.opts(), processes: failingPs(), mode: "quick", description: DESC })).toBe(3);
+    const code = await resumeRun({ ...r.opts(), processes: failingPs(null), answers: ["c"] });
+    expect(code, text(r)).toBe(0);
+    expect(runJson(r).status).toBe("cancelled");
+    expect(runJson(r).gates.map((g) => `${g.gate}:${g.decision}`)).toEqual(["gate:cleanup-off:cancel"]);
+    expect(r.logged()).toHaveLength(0);
+  });
+
+  it("Q1 AC-1: a different --answer at a stale cleanup-off card is refused once cleanup works, names the gate the run is at, applies nothing", async () => {
     const r = fixed();
     expect(await startRun({ ...r.opts(), processes: failingPs(), mode: "quick", description: DESC })).toBe(3);
     const next = r.run().next;
     r.out.length = 0;
-    const code = await resumeRun({ ...r.opts(), processes: failingPs(null), answers: ["g"] });
+    const code = await resumeRun({ ...r.opts(), processes: failingPs(null), answers: ["a"] });
     expect(code, text(r)).toBe(1);
     expect(text(r)).toContain("gate:cleanup-off is gone");
     expect(text(r)).toContain(`is at ${next}`);

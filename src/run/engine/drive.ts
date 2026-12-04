@@ -4,9 +4,11 @@
  */
 import { outOf } from "../../utils/out-of.js";
 import { RunError } from "../errors.js";
-import { answersPrompter, selectPrompter, type Prompter } from "../gate.js";
+import { answersPrompter, nonePrompter, selectPrompter, type Prompter } from "../gate.js";
+import { cancelledText } from "./end-texts.js";
+import { ask, recordGate } from "./gates/common.js";
 import { dirtyPaths } from "../git.js";
-import { lockedRunState, readLock, writeRun } from "../store.js";
+import { lockedRunState, readLock, releaseLock, writeRun } from "../store.js";
 import { cleanupOffLine, markCheckOnce, realProcesses, type ProcessIo } from "../leftovers.js";
 import type { AnswerSource, Mode, RunConfig, RunFile } from "../types.js";
 import { resumeHint, type Ctx, type ModeSteps } from "./context.js";
@@ -70,19 +72,40 @@ export function modeSteps(mode: Mode): ModeSteps {
  * watch1 AC-9, AC-14: at every start and resume, before the first step. A reason turns cleanup off for this io:
  * one line, `run.cleanupOff`; a pass removes `cleanupOff`. Q1: a reason stops the run at gate:cleanup-off.
  */
-function markCheckAtStart(ctx: Ctx): string | null {
+const CANCELLED = Symbol("cancelled");
+
+async function markCheckAtStart(ctx: Ctx): Promise<string | null | typeof CANCELLED> {
   const reason = markCheckOnce(ctx.processes);
   if (reason === null) {
     // F1: cleanup works now, so gate:cleanup-off is gone; its card and its answers are not used.
     const stale = ctx.run.card?.gate === "cleanup-off";
     if (stale && ctx.answering) {
-      // Q1: an answer for a gate that is gone is refused, not dropped; the run keeps waiting and nothing is applied.
-      ctx.run.status = "waiting";
-      writeRun(ctx.projectDir, ctx.run);
-      throw new RunError(
-        `Process cleanup works now, so gate:cleanup-off is gone and the answers were meant for it. Run ${ctx.run.id} is at ${ctx.run.next}. Nothing was applied. Resume without --answer: ${resumeHint(ctx.run.id)}`,
-        1
-      );
+      const left = ctx.prompter.left?.() ?? [];
+      const first = left[0]?.trim();
+      if (first === "c") {
+        // Q1: `c` still cancels the run, though the gate is gone.
+        await ask(ctx, "cleanup-off> ");
+        recordGate(ctx, "gate:cleanup-off", "cancel");
+        ctx.run.card = null;
+        ctx.run.status = "cancelled";
+        writeRun(ctx.projectDir, ctx.run);
+        releaseLock(ctx.projectDir);
+        ctx.out(cancelledText(ctx.projectDir, ctx.run));
+        return CANCELLED;
+      }
+      if (first !== "g") {
+        // Q1: every other answer for a gate that is gone is refused; the run keeps waiting and nothing is applied.
+        ctx.run.status = "waiting";
+        writeRun(ctx.projectDir, ctx.run);
+        throw new RunError(
+          `Process cleanup works now, so gate:cleanup-off is gone and the answer was meant for it. Run ${ctx.run.id} is at ${ctx.run.next}. Nothing was applied. Resume without --answer: ${resumeHint(ctx.run.id)}`,
+          1
+        );
+      }
+      // `g` is not needed any more: the answers are not used and the run goes on.
+      ctx.out(`Process cleanup works now, so gate:cleanup-off is gone. Answers not used: ${left.map((a) => JSON.stringify(a)).join(", ")}.`);
+      ctx.prompter = nonePrompter;
+      ctx.answering = false;
     }
     if (stale) ctx.run.card = null;
     if (ctx.run.cleanupOff === undefined && !stale) return null;
@@ -124,7 +147,8 @@ export async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode
   try {
     stopAwake = (o.awake ?? ((note) => keepAwake(note)))((line) => ctx.progress.line(line));
     before?.(ctx);
-    const off = markCheckAtStart(ctx);
+    const off = await markCheckAtStart(ctx);
+    if (off === CANCELLED) return 0;
     if (off !== null) {
       const outcome = await cleanupOffGate(ctx, off);
       if (outcome === "wait") return 3;
