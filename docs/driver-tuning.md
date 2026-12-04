@@ -36,8 +36,9 @@ may move. The real target is the fastest time that keeps the quality floor:
 
 1. Make the step faster and measure quality each time.
 2. If quality falls, undo the change: that time is too fast.
-3. If the last time with full quality repeats about three times in a row, the driver has reached its limit for now.
-   That time becomes the target (for example: story 45 min, not 30).
+3. Quality is checked by evals. If about three runs in a row keep full quality at about the same time (for example
+   43, 45 and 47 min), the driver has reached its limit for now. Their mean becomes the target (here 45 min, not 30);
+   the spread of those runs is the noise band.
 4. A later change that makes it faster without a quality drop moves the target again.
 
 A release does not wait for a speed target; it waits for the quality floor and for the measured limit to hold.
