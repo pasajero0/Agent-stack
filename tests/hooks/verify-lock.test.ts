@@ -1,7 +1,7 @@
 // Q1: verify writes one line per lock acquire and release to verify.log (pid, time, task ids), and a run never
 // releases a lock whose owner file names another run.
 import { afterAll, describe, expect, it } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { cleanupProjects, deployHarness, git, patchGates, write } from "./fixture.js";
@@ -76,5 +76,28 @@ describe("verify: the lock lines in verify.log", () => {
     expect(lines.some((l) => new RegExp(`^lock kept: pid \\d+, ${TIME}, tasks T1 — the owner is pid 999999$`).test(l))).toBe(
       true
     );
+  });
+
+  it("Q1: a release that finds no owner file keeps the lock", () => {
+    const dir = stage([{ id: "T1", verify: "rm .claude/tmp/A0/.verify.lock/owner", passes: false }], ["rm"]);
+    const r = verify(dir, "T1");
+    expect(r.code, r.out).toBe(0);
+    expect(existsSync(join(dir, ".claude/tmp/A0/.verify.lock"))).toBe(true);
+    const lines = logOf(dir);
+    expect(lines.some((l) => l.startsWith("lock release:")), lines.join("\n")).toBe(false);
+    expect(lines.some((l) => l.startsWith("lock kept:"))).toBe(true);
+  });
+
+  it("Q1: a second run waits while the lock exists and leaves no stray folder in it", () => {
+    const dir = stage([{ id: "T1", verify: "true", passes: false }], ["true"]);
+    const lock = join(dir, ".claude/tmp/A0/.verify.lock");
+    mkdirSync(lock);
+    writeFileSync(join(lock, "owner"), "999999\n");
+    const r = spawnSync("/bin/bash", ["-c", `(sleep 1; rm -rf '${lock}') & bash '${join(dir, ".claude/bin/verify")}' T1`], {
+      cwd: dir,
+      encoding: "utf-8",
+    });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(existsSync(lock)).toBe(false);
   });
 });
