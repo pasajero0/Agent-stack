@@ -18,8 +18,15 @@ fi
 # The driver must be the bare command: joined with | && ; or a redirect, it runs inside the OS sandbox,
 # where it cannot see its processes. Only a command that starts the driver is checked (a mention passes).
 DRIVER='(agent-stack|(node[[:space:]]+)?[^[:space:];&|]*bin/cli\.mjs)[[:space:]]+run([[:space:]]|$)'
-cmd_unquoted=$(printf '%s' "$cmd" | sed -E "s/\"[^\"]*\"//g; s/'[^']*'//g")
+# Quotes are cut on one line (newline -> \001), then a newline counts as a join (;).
+cmd_trim=$cmd
+while [ "${cmd_trim%$'\n'}" != "$cmd_trim" ]; do cmd_trim=${cmd_trim%$'\n'}; done
+cmd_unquoted=$(printf '%s' "$cmd_trim" | tr '\n' '\001' | sed -E "s/\"[^\"]*\"//g; s/'[^']*'//g" | tr '\001' ';')
+# Read-only forms start no run (--status, --stats, --watch): they may be piped. --resume starts one.
+DRIVER_READONLY='[[:space:]]--(status|stats|watch)([[:space:]=]|$|[;&|<>])'
 if printf '%s' "$cmd_unquoted" | grep -Eq "${CMD_START}${DRIVER}" &&
+  ! { printf '%s' "$cmd_unquoted" | grep -Eq "${DRIVER_READONLY}" &&
+      ! printf '%s' "$cmd_unquoted" | grep -Eq '[[:space:]]--resume([[:space:]=]|$|[;&|<>])'; } &&
   { printf '%s' "$cmd_unquoted" | grep -Eq "${DRIVER}.*[|;&<>]" ||
     printf '%s' "$cmd_unquoted" | grep -Eq "[|;&][[:space:]]*${DRIVER}"; }; then
   echo "Blocked: the driver is joined with |, &&, ;, a redirect or & — such a command runs inside the OS sandbox, where the driver cannot see its processes. Run the driver as the bare command: agent-stack run <stage> ..." >&2

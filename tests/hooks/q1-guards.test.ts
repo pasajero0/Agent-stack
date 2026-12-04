@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bash, cleanupProjects, deployHarness, edit, readTool, runHook, writeTool } from "./fixture.js";
@@ -10,7 +10,10 @@ beforeAll(() => {
   dir = deployHarness();
   home = mkdtempSync(join(tmpdir(), "q1-home-"));
 });
-afterAll(cleanupProjects);
+afterAll(() => {
+  cleanupProjects();
+  rmSync(home, { recursive: true, force: true });
+});
 
 const decision = (stdout: string) => JSON.parse(stdout).hookSpecificOutput.permissionDecision;
 
@@ -53,6 +56,23 @@ describe("guard-file: Read of secret files in the home folder", () => {
     }
   );
 
+  it.each([".SSH/id_work", ".NPMRC", ".Config/GH/hosts.yml", ".Docker/Config.json"])(
+    "Q1 AC-2: asks before Read of ~/%s in another letter case",
+    (rel) => {
+      const r = runHook(dir, "guard-file.sh", readTool(join(home, rel)), { HOME: home });
+      expect(r.code).toBe(0);
+      expect(decision(r.stdout)).toBe("ask");
+    }
+  );
+
+  it("Q1 AC-2: asks in guard-bash for ~/.SSH/id_work and $HOME/.NPMRC", () => {
+    for (const cmd of ["cat ~/.SSH/id_work", "cat $HOME/.NPMRC"]) {
+      const r = runHook(dir, "guard-bash.sh", bash(cmd), { HOME: home });
+      expect(r.code).toBe(0);
+      expect(decision(r.stdout)).toBe("ask");
+    }
+  });
+
   it("Q1 AC-2: a project .npmrc is not a home secret", () => {
     const r = runHook(dir, "guard-file.sh", readTool(join(dir, ".npmrc")), { HOME: home });
     expect(r.code).toBe(0);
@@ -80,6 +100,8 @@ describe("guard-bash: the driver as the bare command", () => {
     "node bin/cli.mjs run task x | cat",
     "./bin/cli.mjs run task x > out",
     "echo go | agent-stack run task x",
+    "agent-stack run task x\necho done",
+    "agent-stack run --resume r1 | cat",
   ])("Q1 AC-3: refuses %s", (cmd) => {
     const r = runHook(dir, "guard-bash.sh", bash(cmd));
     expect(r.code).toBe(2);
@@ -91,6 +113,11 @@ describe("guard-bash: the driver as the bare command", () => {
     'agent-stack run task "fix a; b | c"',
     "agent-stack run quick 'fix > x'",
     "node bin/cli.mjs run task x",
+    "agent-stack run --status r1 | cat",
+    "agent-stack run --status r1 --json | jq .",
+    "agent-stack run --stats --json | jq .",
+    "agent-stack run --watch r1 > log",
+    "agent-stack run task 'a\nb'\n",
     "agent-stack status | cat",
     "echo agent-stack run | cat",
     'git commit -m "docs: agent-stack run && more"',

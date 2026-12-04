@@ -114,28 +114,34 @@ is_secret_path() {
 # ~/.netrc, ~/.config/gh/*, ~/.docker/config.json. `~/`, `$HOME/` and the absolute home path all count;
 # a public key (*.pub) and known_hosts do not. Only the home folder: a project .npmrc is not matched.
 is_home_secret() {
-  local p=$1 home rest
+  local p=$1 home rest nocase=0 hit=1 croot
   home=${HOME:-}
   [ -n "$home" ] || return 1
+  # Case-insensitive (macOS folders are): .SSH and .NPMRC count. The prefix is cut by length, not by text.
+  shopt -q nocasematch && nocase=1
+  shopt -s nocasematch
+  rest=
   case "$p" in
-    "~/"*) rest=${p#"~/"} ;;
-    '$HOME/'*) rest=${p#'$HOME/'} ;;
-    '${HOME}/'*) rest=${p#'${HOME}/'} ;;
+    "~/"*) rest=${p:2} ;;
+    '$HOME/'*) rest=${p:6} ;;
+    '${HOME}/'*) rest=${p:8} ;;
     /*)
-      local croot
-      croot=$(canon_dir "$home")
       case "$p" in
-        "$home"/*) rest=${p#"$home"/} ;;
-        *) [ -n "$croot" ] || return 1
-           case "$p" in "$croot"/*) rest=${p#"$croot"/} ;; *) return 1 ;; esac ;;
+        "$home"/*) rest=${p:$((${#home} + 1))} ;;
+        *) croot=$(canon_dir "$home")
+           if [ -n "$croot" ]; then
+             case "$p" in "$croot"/*) rest=${p:$((${#croot} + 1))} ;; esac
+           fi ;;
       esac ;;
-    *) return 1 ;;
   esac
-  case "$rest" in
-    .ssh/*.pub|.ssh/known_hosts) return 1 ;;
-    .ssh/*|.aws/*|.npmrc|.netrc|.config/gh/*|.docker/config.json) return 0 ;;
-  esac
-  return 1
+  if [ -n "$rest" ]; then
+    case "$rest" in
+      .ssh/*.pub|.ssh/known_hosts) ;;
+      .ssh/*|.aws/*|.npmrc|.netrc|.config/gh/*|.docker/config.json) hit=0 ;;
+    esac
+  fi
+  [ "$nocase" = 1 ] || shopt -u nocasematch
+  return "$hit"
 }
 
 # decide_ask <reason> — ask the human in interactive mode; in autonomous mode nobody is there to ask,
