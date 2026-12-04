@@ -72,6 +72,27 @@ describe("Q1: the answer a at gate:limit test-conflict", () => {
     expect(r.run().tasks[0]?.allowedChanges).toEqual([]);
   });
 
+  it("Q1: after a pinned stop and r, an implementer TEST_CONFLICT card offers no a", async () => {
+    const r = repo();
+    write(r.dir, "tests/readme.test.ts", body("Q1 AC-3: a", 2));
+    git(r.dir, "add", "-A");
+    git(r.dir, "commit", "-q", "-m", "test: readme");
+    const conflict = { test: "tests/readme.test.ts:b", criterion: "AC-1", reason: "contradicts" };
+    r.script([
+      impl({ writes: { "tests/readme.test.ts": body("Q1: a", 1) }, testChanges: [{ test: "tests/readme.test.ts:a", reason: "ordered" }] }),
+      impl({ status: "TEST_CONFLICT", conflict }),
+    ]);
+    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(r.run().tasks[0]?.conflictChanges?.join("\n")).toContain("Q1 AC-3: a");
+    expect(text(r)).toContain("a <text> — allow exactly the test titles listed above");
+    await resumeRun({ ...r.opts({ gate: ["r try another way"] }) });
+    const run = r.run();
+    expect(run.limitReason).toBe("test-conflict");
+    expect(run.tasks[0]?.conflictChanges).toBeUndefined();
+    expect(limitAnswers("test-conflict", ROUTING, { mode: "quick", task: "T1", titles: false }).map((a) => a.key)).toEqual(["r", "c"]);
+    expect(run.tasks[0]?.allowedChanges).toEqual([]);
+  });
+
   it("Q1: a title removed after the card stops again", async () => {
     const before = body("Q1 AC-3: a", 2) + body("Q1 AC-4: b", 2);
     const r = setup(before, body("Q1: a", 1) + body("Q1 AC-4: b", 2), false);

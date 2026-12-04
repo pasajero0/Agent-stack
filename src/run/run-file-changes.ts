@@ -5,7 +5,7 @@
  */
 import type { RunTask } from "./types.js";
 
-type ChangeFields = Pick<RunTask, "allowedChanges" | "pendingChanges" | "listedChanges" | "passedChanges">;
+type ChangeFields = Pick<RunTask, "allowedChanges" | "pendingChanges" | "listedChanges" | "passedChanges" | "conflictChanges">;
 
 /** `strings` is the check of `run-file.ts`: it throws `Malformed` with the field name. */
 export function changeFields(o: Record<string, unknown>, f: string, strings: (v: unknown, f: string) => string[]): ChangeFields {
@@ -15,5 +15,6 @@ export function changeFields(o: Record<string, unknown>, f: string, strings: (v:
     pendingChanges: o.pendingChanges === undefined ? [] : strings(o.pendingChanges, `${f}.pendingChanges`),
     ...(o.listedChanges === undefined ? {} : { listedChanges: strings(o.listedChanges, `${f}.listedChanges`) }),
     ...(o.passedChanges === undefined ? {} : { passedChanges: strings(o.passedChanges, `${f}.passedChanges`) }),
+    ...(o.conflictChanges === undefined ? {} : { conflictChanges: strings(o.conflictChanges, `${f}.conflictChanges`) }),
   };
 }

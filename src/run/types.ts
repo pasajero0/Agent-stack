@@ -88,6 +88,8 @@ export interface RunTask {
   allowedChanges: string[];
   /** The changes gate:limit (tests changed) listed; `a` allows exactly these (AC-66). */
   pendingChanges: string[];
+  /** Q1: the test titles shown on a gate:limit test-conflict card; only checks sets it; `a` allows exactly these. */
+  conflictChanges?: string[];
   /** Q1: the changes to existing tests the implementer listed (`test — reason`); the review checks them, gate:accept shows them. */
   listedChanges?: string[];
   /** Test runner config changes that only list new test files and passed without a stop (defect 58). */

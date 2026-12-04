@@ -41,7 +41,7 @@ function limitCard(ctx: Ctx): CardInput {
     f.add(`${t.id}: attempts ${t.attempts} of ${ctx.cfg.attempts}`);
     if (t.lastFeedback) f.whole(`Last feedback:\n${t.lastFeedback}`);
   }
-  const scope = { mode: run.mode, task, titles: reason === "test-conflict" && (t?.pendingChanges.length ?? 0) > 0 };
+  const scope = { mode: run.mode, task, titles: reason === "test-conflict" && (t?.conflictChanges?.length ?? 0) > 0 };
   if (t && defersOffered(reason, scope)) {
     // defer1 AC-7: the verify as it is now, kept whole, and each change the human made.
     f.whole(`${t.id} verify: ${ctx.mode.taskInfo(ctx, t.id).verify}`);
@@ -119,10 +119,10 @@ export const limitGate: StepHandler = async (ctx) => {
     if (run.limitReason === "test-conflict" && s.startsWith("a ") && s.slice(1).trim() !== "") {
       const id = run.returnTo ? parseNext(run.returnTo).task : null;
       const t = run.tasks.find((x) => x.id === id);
-      if (t && t.pendingChanges.length > 0) {
+      if (t && (t.conflictChanges?.length ?? 0) > 0) {
         // Q1: exactly the titles on the card; the reason is in the gate record; no attempt is counted.
-        for (const c of t.pendingChanges) if (!t.allowedChanges.includes(c)) t.allowedChanges.push(c);
-        t.pendingChanges = [];
+        for (const c of t.conflictChanges ?? []) if (!t.allowedChanges.includes(c)) t.allowedChanges.push(c);
+        delete t.conflictChanges;
         run.returnTo = taskNext("checks", t.id);
         recordGate(ctx, "gate:limit", "allow", s.slice(1).trim(), { reason: "test-conflict" });
         return { type: "resume" };
@@ -134,7 +134,10 @@ export const limitGate: StepHandler = async (ctx) => {
       if (c === null) return NO_INPUT;
       const task = run.returnTo ? parseNext(run.returnTo).task : null;
       const t = run.tasks.find((x) => x.id === task);
-      if (t) keepAnswer(t, c);
+      if (t) {
+        keepAnswer(t, c);
+        delete t.conflictChanges; // Q1: a later card shows its own titles
+      }
       recordGate(ctx, "gate:limit", "retry", c, { reason: "test-conflict" });
       return { type: "resume" };
     }
@@ -198,7 +201,7 @@ export const limitGate: StepHandler = async (ctx) => {
       if (ev !== null) return ev;
       continue;
     }
-    invalid(ctx, invalidLimitText(run.limitReason, { mode: run.mode, task, titles: t !== undefined && t.pendingChanges.length > 0 }));
+    invalid(ctx, invalidLimitText(run.limitReason, { mode: run.mode, task, titles: run.limitReason === "test-conflict" && (t?.conflictChanges?.length ?? 0) > 0 }));
   }
 };
 

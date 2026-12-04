@@ -71,7 +71,8 @@ export const checks: StepHandler = async (ctx, id) => {
   const pinned = pinnedTitles(ctx.projectDir, task, listed);
   if (pinned.length > 0) {
     // Q1: the titles on the card are what answer a allows; a title that appears later stops again.
-    task.pendingChanges = pinned;
+    task.conflictChanges = pinned;
+    task.pendingChanges = [];
     task.lastFeedback = `The implementer changed a test that names an acceptance criterion, so it pins a spec decision. The human decides:\n${pinned.map((p) => `- ${p}`).join("\n")}`;
     return toLimit(ctx, "test-conflict", taskNext("implement", task.id));
   }

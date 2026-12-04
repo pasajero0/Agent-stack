@@ -142,6 +142,7 @@ export const implement: StepHandler = async (ctx, id) => {
   }
   if (r.value.status === "TEST_CONFLICT") {
     // AC-64: the human decides; the attempt is not counted and its edits stay.
+    delete task.conflictChanges; // Q1: this card shows no titles, so it offers no a
     task.lastFeedback = conflictText(r.value.conflict, info.criteria);
     return toLimit(ctx, "test-conflict", taskNext("implement", task.id));
   }
