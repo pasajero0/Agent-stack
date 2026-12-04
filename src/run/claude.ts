@@ -9,6 +9,7 @@ import { execa } from "execa";
 import { lineSplitter, toolLines } from "./engine/progress.js";
 import { insideOuterSandbox, NO_TOKEN_MESSAGE, outerSandboxEnv } from "./outer-sandbox.js";
 import { trackGroup } from "./process-group.js";
+import { testFileEntries, testFileLines } from "./test-permissions.js";
 import type { Role } from "./types.js";
 
 export type Model = "opus" | "sonnet" | "haiku";
@@ -132,33 +133,11 @@ const ROLE_TOOLS: Record<Role, { tools: string; mode: "default" | "acceptEdits" 
   review: { tools: "Read,Glob,Grep", mode: "default" },
 };
 
-/**
- * Q1: the patterns a test file argument may match: each test glob, with `.*` added when its last part has no
- * extension (`tests/*` becomes `tests/*.*`), so a folder such as `tests/run` never matches.
- */
-function testFilePatterns(globs: string[] | undefined): string[] {
-  const out = (globs ?? [])
-    .map((g) => g.trim())
-    .filter((g) => g !== "")
-    .map((g) => (g.endsWith("*") && !(g.split("/").pop() ?? "").includes(".") ? `${g}.*` : g));
-  return [...new Set(out)];
-}
-
-/** Q1: implement's `--allowedTools` entries for `commands.testFile`: one per test glob, none without globs. */
-function testFileEntries(c: CallCommands): string[] {
-  const testFile = c.testFile?.trim() ?? "";
-  if (!testFile) return [];
-  return testFilePatterns(c.testGlobs).map((p) => `Bash(${testFile} ${p})`);
-}
-
-/**
- * implement's `--allowedTools`: the test-file command for test file paths only, lint prefix, read-only git, the
- * task's verify verbatim; empty ones left out. Q1: the full test command is not offered.
- */
+/** implement's `--allowedTools` after the test-file entries: lint prefix, read-only git, verify verbatim; Q1: no test command. */
 function implementAllowed(c: CallCommands): string[] {
   const lintPrefix = c.lint.split("{file}")[0]?.trim() ?? "";
   const verify = c.verify.trim();
-  const out: string[] = [...testFileEntries(c)];
+  const out: string[] = [];
   if (lintPrefix) out.push(`Bash(${lintPrefix}:*)`);
   out.push("Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)");
   if (verify) out.push(`Bash(${verify})`);
@@ -169,17 +148,14 @@ function implementAllowed(c: CallCommands): string[] {
 export function allowedCommandLines(c: CallCommands): string[] {
   const prefixes: string[] = [];
   const exact: string[] = [];
-  const testFile = c.testFile?.trim() ?? "";
-  const files = testFileEntries(c);
   for (const e of implementAllowed(c)) {
-    if (files.includes(e)) continue;
     const inner = e.slice("Bash(".length, -1);
     if (inner.endsWith(":*")) prefixes.push(inner.slice(0, -2));
     else exact.push(inner);
   }
   const git = prefixes.filter((p) => p.startsWith("git "));
   return [
-    ...(files.length > 0 ? [`- \`${testFile} <file>\` (only test files: ${testFilePatterns(c.testGlobs).map((p) => `\`${p}\``).join(", ")})`] : []),
+    ...testFileLines(c),
     ...prefixes.filter((p) => !p.startsWith("git ")).map((p) => `- \`${p}\` (any arguments)`),
     ...(git.length > 0 ? [`- ${git.map((g) => `\`${g}\``).join(", ")} (any arguments)`] : []),
     ...exact.map((x) => `- \`${x}\` (exactly)`),
@@ -223,7 +199,7 @@ export function buildArgs(spec: CallSpec, scope: CallScope): string[] {
   if (spec.budgetUsd !== null) args.push("--max-budget-usd", String(spec.budgetUsd));
   if (spec.role === "implement") {
     // Variadic flag, one argv element per entry (entries hold spaces); kept last so nothing follows its values.
-    args.push("--allowedTools", ...implementAllowed(spec.commands));
+    args.push("--allowedTools", ...testFileEntries(spec.commands), ...implementAllowed(spec.commands));
   }
   return args;
 }

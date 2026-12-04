@@ -278,9 +278,7 @@ export function implementPrompt(
     p.commands.verify.trim() === "" ? "This task has no verify command." : `The task's verify: \`${p.commands.verify}\` (the driver runs it after you).`,
     p.commands.test.trim() === "" ? "No test command is listed: do not try to run tests; say so in the report." : `The test command: \`${p.commands.test}\`. Run the task's verify (it runs this task's tests; it is allowed exactly as written); do not run the full test command, the driver runs it after you.`,
     "Run only the test files of your own changes, by file name, plus typecheck. Never run a folder, the whole suite or the test command: the driver runs them after the task.",
-    ...(p.commands.testFile?.trim()
-      ? [`To run one test file, use \`${p.commands.testFile.trim()} <file>\`. The test command with a file path after it may run the whole suite, so do not use it for that.`]
-      : []),
+    ...(p.commands.testFile?.trim() ? [`To run one test file, use \`${p.commands.testFile.trim()} <file>\`. The test command with a file path after it may run the whole suite, so do not use it for that.`] : []),
     "",
     "Shell commands you may run (anything else is denied, so do not try it):",
     ...allowedCommandLines(p.commands),
