@@ -105,3 +105,4 @@ format,run_id,task,reason,answer,time
 1,r-20261204-162607,F1,attempts,cancel,2026-12-04T20:22:23.090Z
 1,r-20261204-213030,Q1,test-conflict,retry,2026-12-04T20:34:23.449Z
 1,r-20261204-213030,Q1,tests-changed,allow,2026-12-04T20:35:48.260Z
+1,r-20261204-215910,Q1,test-conflict,allow,2026-12-04T21:00:44.459Z
