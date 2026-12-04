@@ -326,3 +326,8 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
 - **Dependency rule** — one entry of `gates.json → layers`: the files it covers may not add an import that
   matches its `forbid` patterns. arch-guard checks it. The key is named `layers`, but a rule can guard a module,
   a layer or the shared kernel.
+- **Quality floor** — the quality measures that must not drop while the driver is made faster: evals with
+  traps, zero weakened tests, zero "done" on red, no growth in `health`, green CI. Each speed measure is read
+  together with it (`docs/driver-tuning.md`).
+- **Tuning loop** — one change to the driver, then a measure of speed and of the quality floor, compared with
+  the baseline and its noise band; the next change goes to the current bottleneck (`docs/driver-tuning.md`).

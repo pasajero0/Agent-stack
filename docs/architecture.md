@@ -309,6 +309,11 @@ The kernel of the future microkernel is the step machine, the run file and the g
 
 Order: ports and adapters inside the driver first (0.6.9), plugin contracts after the stable point.
 
+### How the driver is tuned
+
+Speed with a quality floor, one bottleneck at a time: `docs/driver-tuning.md` (targets, the loop, and the
+engineering ideas behind it).
+
 ### Alternatives not taken
 
 | Style | Why not |
