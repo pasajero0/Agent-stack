@@ -1,6 +1,7 @@
 /** Git helpers of the pipeline driver. Spec: docs/specs/v04/SPEC.md (Terms, Commits). */
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RunError } from "./errors.js";
 
@@ -21,9 +22,15 @@ export interface CommitResult {
   sha: string | null;
 }
 
-/** Runs `git <args>` in `dir`. Never throws on a non-zero exit. */
-export function git(dir: string, args: string[], input?: string): GitResult {
-  const r = spawnSync("git", args, { cwd: dir, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...(input !== undefined ? { input } : {}) });
+/** Runs `git <args>` in `dir`. Never throws on a non-zero exit. `env` is added to the process environment. */
+export function git(dir: string, args: string[], input?: string, env?: Record<string, string>): GitResult {
+  const r = spawnSync("git", args, {
+    cwd: dir,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    ...(input !== undefined ? { input } : {}),
+    ...(env !== undefined ? { env: { ...process.env, ...env } } : {}),
+  });
   const code = r.status ?? 1;
   return { ok: code === 0, code, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
@@ -150,33 +157,64 @@ export function diffStat(dir: string, base: string): string {
   return [stat, ...fresh].filter((s) => s !== "").join("\n");
 }
 
+function failed(r: GitResult): CommitResult {
+  return { ok: false, output: `${r.stdout}${r.stderr}`, sha: null };
+}
+
+/**
+ * Stages `wanted` with `git add -A` in the index that `env` names (the default index when `env` is empty).
+ * `git add` refuses a path that is neither on disk nor in that index (a deletion staged already), so such a path
+ * is left out. Gives the first failed git result, or null.
+ */
+function stage(dir: string, wanted: string[], env?: Record<string, string>): GitResult | null {
+  const listed = git(dir, ["ls-files", "-z"], undefined, env);
+  if (!listed.ok) return listed;
+  const known = new Set(splitZ(listed.stdout));
+  const addable = wanted.filter((p) => known.has(p) || existsSync(join(dir, p)));
+  if (addable.length === 0) return null;
+  const add = git(dir, ["add", "-A", "--", ...addable.map(lit)], undefined, env);
+  return add.ok ? null : add;
+}
+
+/**
+ * Commits HEAD plus `wanted` through a temporary index (`GIT_INDEX_FILE`), so the real index keeps every other
+ * staged path and its staged content.
+ */
+function commitThroughTempIndex(dir: string, wanted: string[], message: string[]): GitResult {
+  const tmp = mkdtempSync(join(tmpdir(), "agent-stack-index-"));
+  const env = { GIT_INDEX_FILE: join(tmp, "index") };
+  try {
+    const read = git(dir, ["read-tree", "HEAD"], undefined, env);
+    if (!read.ok) return read;
+    const add = stage(dir, wanted, env);
+    if (add) return add;
+    return git(dir, ["commit", "-q", ...message], undefined, env);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 /**
  * Stages exactly `paths` (never `.claude/tmp/`) and commits only them. A refusal (hook, nothing to
- * commit) gives `ok: false` with the git output. A `body` becomes the message body.
- * A deletion that is already staged is no pathspec git accepts (`did not match any files`): then the other staged
- * paths are unstaged, and the index, which holds only `paths`, is committed whole.
+ * commit) or any failed git step gives `ok: false` with the git output. A `body` becomes the message body.
+ * A deletion that is already staged is no pathspec `git commit --only` accepts (`did not match any files`): then
+ * the commit goes through a temporary index built from HEAD, and other staged paths stay staged.
  */
 export function commitPaths(dir: string, paths: string[], header: string, body?: string): CommitResult {
   const wanted = [...new Set(paths)].filter((p) => !isTmp(p));
   if (wanted.length === 0) return { ok: false, output: "no paths to commit", sha: null };
-  // `git add` also refuses a path that is neither on disk nor in the index: a deletion staged already.
-  const known = new Set(splitZ(mustGit(dir, ["ls-files", "-z"])));
-  const addable = wanted.filter((p) => known.has(p) || existsSync(join(dir, p)));
-  if (addable.length > 0) {
-    const add = git(dir, ["add", "-A", "--", ...addable.map(lit)]);
-    if (!add.ok) return { ok: false, output: `${add.stdout}${add.stderr}`, sha: null };
-  }
+  const add = stage(dir, wanted);
+  if (add) return failed(add);
   const message = body === undefined ? ["-m", header] : ["-m", header, "-m", body];
-  const staged = splitZ(mustGit(dir, ["diff", "--cached", "--name-only", "--no-renames", "-z"]));
-  const gone = splitZ(mustGit(dir, ["diff", "--cached", "--name-only", "--no-renames", "--diff-filter=D", "-z"]));
-  const stagedDeletion = gone.some((p) => wanted.includes(p));
-  if (stagedDeletion) {
-    const extra = staged.filter((p) => !wanted.includes(p));
-    if (extra.length > 0) git(dir, ["reset", "-q", "--", ...extra.map(lit)]);
-  }
-  const commit = git(dir, stagedDeletion ? ["commit", "-q", ...message] : ["commit", "-q", ...message, "--only", "--", ...wanted.map(lit)]);
-  const output = `${commit.stdout}${commit.stderr}`;
-  return commit.ok ? { ok: true, output, sha: headSha(dir) } : { ok: false, output, sha: null };
+  const gone = git(dir, ["diff", "--cached", "--name-only", "--no-renames", "--diff-filter=D", "-z"]);
+  if (!gone.ok) return failed(gone);
+  const stagedDeletion = splitZ(gone.stdout).some((p) => wanted.includes(p));
+  const commit = stagedDeletion
+    ? commitThroughTempIndex(dir, wanted, message)
+    : git(dir, ["commit", "-q", ...message, "--only", "--", ...wanted.map(lit)]);
+  if (!commit.ok) return failed(commit);
+  const head = git(dir, ["rev-parse", "HEAD"]);
+  return head.ok ? { ok: true, output: `${commit.stdout}${commit.stderr}`, sha: head.stdout.trim() } : failed(head);
 }
 
 /** Moves HEAD to `sha`, keeping the index and the working tree. */

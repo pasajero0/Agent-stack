@@ -194,6 +194,13 @@ it here first.
 - **Deferred task** — a plan task the human set aside at the limit gate (`d <reason>`). The driver saves its
   work as a patch in the run folder, resets the tree to the task's base, and goes on with the next task. A
   deferred task is not done: the accept card lists it with its reason, and the final check leaves it out.
+- **Marked for deletion** — a file whose first line starts with `@deprecated delete:` and a reason (a comment
+  opener such as `//` or `#` may come first). The implement role cannot delete a file, so it marks one. The accept
+  card lists every marked file of the branch with its reason. Only `clean-deprecated` removes it.
+- **`clean-deprecated`** — `agent-stack clean-deprecated`: lists the files marked for deletion in the working tree.
+  With `--yes` it removes them in one commit `chore: remove deprecated files`; the commit body names each file and
+  its reason, so `git revert` brings them back. It refuses on a dirty tree and when another file still imports a
+  marked file. Only a human runs it.
 - **Replaced verify** — a task's verify the human changed at the limit gate (`e <command>`). The driver checks it
   like a plan verify, writes it into the plan file, keeps the old one in the run file, and runs the checks again
   with no attempt counted. The reviewer is told.
