@@ -136,13 +136,13 @@ export async function runCommand(
     return 1;
   }
   if (mode !== "quick" && mode !== "task" && mode !== "story") {
-    out(`Unknown mode "${mode}": use quick or task.`);
+    out(`Unknown mode "${mode}": use quick, task or story.`);
     return 1;
   }
   // Q1 (Jira names, step 1): `run story` is the story mode that `run task` runs today; the engine still calls it "task".
   const engineMode = mode === "story" ? "task" : mode;
   if (options.stage !== undefined && engineMode !== "task") {
-    out("--stage applies to run task only.");
+    out("--stage applies to run story and run task only.");
     return 1;
   }
   if (cell !== undefined && engineMode === "task") {

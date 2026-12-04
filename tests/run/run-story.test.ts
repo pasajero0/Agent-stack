@@ -45,11 +45,19 @@ describe("Q1 AC-1: run story runs a story", () => {
     expect(out).not.toContain(NOTICE);
   });
 
-  it("Q1 AC-1: run story takes --stage, run quick refuses it", async () => {
+  it("Q1 AC-1: run quick refuses --stage with exit 1 and the message, and starts no run", async () => {
     const r = repo();
     const out: string[] = [];
-    expect(await runCommand("quick", DESC, { stage: "A0" }, { projectDir: r.dir, out: (l) => out.push(l) })).toBe(1);
-    expect(out).toEqual(["--stage applies to run task only."]);
+    const code = await runCommand("quick", DESC, { stage: "A0" }, { projectDir: r.dir, out: (l) => out.push(l) });
+    expect(code).toBe(1);
+    expect(out).toEqual(["--stage applies to run story and run task only."]);
+  });
+
+  it("Q1 AC-1: an unknown mode names quick, task and story", async () => {
+    const r = repo();
+    const out: string[] = [];
+    expect(await runCommand("fast", DESC, {}, { projectDir: r.dir, out: (l) => out.push(l) })).toBe(1);
+    expect(out).toEqual(['Unknown mode "fast": use quick, task or story.']);
   });
 
   it("Q1 AC-1: run story refuses --cell like run task", async () => {
