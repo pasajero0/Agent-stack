@@ -90,3 +90,5 @@ format,run_id,task,reason,answer,time
 1,r-20261204-105156,F1,tests-changed,retry,2026-12-04T10:19:57.506Z
 1,r-20261204-121922,Q1,unknown,retry,2026-12-04T11:21:12.508Z
 1,r-20261204-144904,Q1,tests-changed,allow,2026-12-04T13:50:33.736Z
+1,r-20261204-155219,Q1,tests-changed,retry,2026-12-04T14:54:29.120Z
+1,r-20261204-155219,Q1,tests-changed,allow,2026-12-04T14:55:23.864Z

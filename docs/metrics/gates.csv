@@ -320,3 +320,6 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261204-151255,gate:measure,accept,2026-12-04T14:45:45.593Z,2026-12-04T14:48:37.367Z,172,yes,chat,policy
 1,r-20261204-151255,gate:accept,reject,2026-12-04T14:48:37.368Z,2026-12-04T14:48:54.004Z,17,yes,chat,policy
 1,r-20261204-151255,gate:accept,accept,2026-12-04T14:51:05.965Z,2026-12-04T14:51:14.359Z,8,no,chat,policy
+1,r-20261204-155219,gate:limit,retry,2026-12-04T14:54:29.120Z,2026-12-04T14:54:46.256Z,17,yes,chat,policy
+1,r-20261204-155219,gate:limit,allow,2026-12-04T14:55:23.864Z,2026-12-04T14:55:32.084Z,8,no,chat,policy
+1,r-20261204-155219,gate:accept,accept,2026-12-04T14:56:52.693Z,2026-12-04T14:57:04.014Z,11,no,chat,policy
