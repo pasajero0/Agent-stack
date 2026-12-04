@@ -106,10 +106,14 @@ async function until(cond: () => boolean, what: string, ms = POLL_MS): Promise<v
 }
 
 /** The check command: the launcher in `mode`. */
-const launcher = (mode: "exit" | "stay"): string => `'${process.execPath}' '${launcherFile}' '${childFile}' '${otherFile}' ${mode}`;
+const launcher = (mode: "exit" | "stay"): string => `${process.execPath} ${launcherFile} ${childFile} ${otherFile} ${mode}`;
+
+/** The default allow list; a quick run also runs health and trace at gate:measure. */
+const DEFAULT_LIST = ["true", "test", "grep", ".claude/bin/verify", ".claude/bin/trace", ".claude/bin/health"];
 
 /** A fixture whose test command is the launcher, allowed by that exact command in run.allowedCommands. */
-const launcherRepo = (mode: "exit" | "stay"): Repo => repo({ test: launcher(mode), run: { allowedCommands: [launcher(mode)] } });
+const launcherRepo = (mode: "exit" | "stay"): Repo =>
+  repo({ test: launcher(mode), run: { allowedCommands: [...DEFAULT_LIST, launcher(mode)] } });
 
 /** The environment of a process with no run mark. */
 function unmarked(): NodeJS.ProcessEnv {
