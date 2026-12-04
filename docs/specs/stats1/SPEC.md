@@ -432,6 +432,8 @@ git status --porcelain            # the same before and after: run stats changed
 
 ## Changes
 
+- 2026-12-04 — JSON `version: 6`: runs and totals count spec changes, cancelled runs and edit waits. Why: replan1
+  adds these counts, so the shape changed and `version` rises.
 - 2026-11-30 — Decisions, Contract (text `deferred tasks:` line, JSON `deferred`), AC-7: a totals line
   `deferred tasks:` counts the deferred tasks by limit reason; each run and the totals gain `deferred`; JSON
   `version: 4`. Why: defer1 adds deferred tasks; the shape changed, so `version` rises.

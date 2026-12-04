@@ -158,17 +158,14 @@ approved spec sends the run back to gate:spec-approve.
 
 ### When the spec is wrong in the middle of a run
 
+Before the replan, the only way out was to cancel and start the story again; a story cost 96 min of work on average
+(`docs/metrics/runs.csv`). First live use: story replan1 on 2026-12-04 removed a criterion in the middle of the run
+and was approved at gate:spec-approve; its plan was still the old one, which is the case `p` now covers.
+
 Now (`src/run/engine/spec-change.ts`, flow `branch`): the human or the chat edits `SPEC.md` (a doc; spec-gate lets
 it through, `openPaths`) and commits. At the next implement, gate:plan-approve or gate:accept the driver sees the
 change and opens gate:spec-approve with the diff. `approve` with a reason returns the run to where it was;
-`restore` undoes the edit.
-
-**Known gap: the plan is not rebuilt.** The sub-tasks of the old plan do not cover a new or changed criterion.
-The only way out today is to cancel and start the story again. Example: run `r-20261202-003000` (stage measure1)
-stopped on a review "spec: unclear", was cancelled, and the work started again as a new spec (measure2) and a new
-run (`.claude/tmp/review/r8-stops.md`, stop 72). A story costs 96 min of work on average (`docs/metrics/runs.csv`).
-
-Target (planned for 0.6.8):
+`restore` undoes the edit; `p <reason>` is the replan:
 
 ```mermaid
 flowchart LR

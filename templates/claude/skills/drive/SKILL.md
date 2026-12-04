@@ -77,7 +77,8 @@ has no process cleanup. If the driver stops at `gate:cleanup-off`, show the card
    At gate:spec-approve (spec flow `branch`) show the spec short the same way; there is no merge: the human's
    answer is the approval (`a`, `r <what to change>`, `c`). When it comes back after a spec change, show the
    diff from the card; the human need not commit first. It takes `a <reason>` (the driver writes the
-   `## Changes` entry from the reason and commits the spec), `r` (restore the approved spec) or `c`. A plain `a`
+   `## Changes` entry from the reason and commits the spec), `p <reason>` (replan: approve the change, then
+   rebuild the sub-tasks not done), `r` (restore the approved spec) or `c`. A plain `a`
    works only when the human committed the change with a new `## Changes` entry.
    At gate:limit for a plan task (attempts, blocked, review loop), the card may also list `d <reason>` (defer
    the task: its work is saved as a patch, the next task starts) and `e <command>` (replace the task's verify;
