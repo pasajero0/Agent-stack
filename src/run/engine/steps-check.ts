@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { verifyFailing, verifyTail, type CheckRun } from "../checks.js";
 import { commitPaths, diffLines, dirtyPaths, git, headSha, normaliseHeader, taskDiffPaths } from "../git.js";
-import { reviewPrompt } from "../prompts.js";
+import { reviewPrompt } from "./prompts-task.js";
 import { blockingCount, isBlocking, type ReviewOutput } from "../schemas.js";
 import { parseImplement, parseReview } from "../schemas-parse.js";
 import { judgeCall } from "./call.js";

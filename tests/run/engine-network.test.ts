@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { classify } from "../../src/run/claude.js";
+import { classify } from "../../src/run/model/result.js";
 import { startRun } from "../../src/run/engine/index.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Json } from "./engine-fixture.js";
 

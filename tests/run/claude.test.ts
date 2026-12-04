@@ -4,7 +4,10 @@ import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { join } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { buildArgs, callClaude, callScope, DENIAL_MAX, denialLine, PROJECT_ONLY_ENV, type CallSpec, type CallIo, type CallScope } from "../../src/run/claude.js";
+import { callClaude } from "../../src/run/claude.js";
+import { buildArgs, callScope, PROJECT_ONLY_ENV } from "../../src/run/model/args.js";
+import { DENIAL_MAX, denialLine } from "../../src/run/model/result.js";
+import type { CallSpec, CallIo, CallScope } from "../../src/run/model/types.js";
 import type { Role } from "../../src/run/types.js";
 
 type Commands = { test: string; lint: string; verify: string };

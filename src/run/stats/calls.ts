@@ -1,7 +1,7 @@
 /** Per-run call outcomes for `run --stats` (spec stats1, AC-5, AC-10, AC-15, AC-19). */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { classify } from "../claude.js";
+import { classify } from "../model/result.js";
 import { validateOutput } from "../schemas.js";
 import type { Role, RunFile } from "../types.js";
 

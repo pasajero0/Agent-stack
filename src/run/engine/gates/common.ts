@@ -4,7 +4,7 @@
  */
 import { RunError } from "../../errors.js";
 import type { AnswerSource, GateRecord, RunFile } from "../../types.js";
-import { fuseText } from "../call.js";
+import { fuseText } from "../call-limits.js";
 import { Interrupted, type Ctx } from "../context.js";
 import type { StepEvent } from "../transitions.js";
 

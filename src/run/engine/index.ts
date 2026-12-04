@@ -8,7 +8,7 @@ import { DEFAULT_STAGE_PATTERN } from "../../claude/gates.js";
 import { loadRunConfig } from "../config.js";
 import { requireAllowedAtStart } from "../allow-list.js";
 import { runEnv } from "../env.js";
-import { loadPortability } from "../prompts.js";
+import { loadPortability } from "./prompt-load.js";
 import { RunError } from "../errors.js";
 import { createBranch, currentBranch, headSha } from "../git.js";
 import { acquireLock, createRunDir, newRunId, releaseLock, runDir, writeRun } from "../store.js";

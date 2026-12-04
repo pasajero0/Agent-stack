@@ -2,9 +2,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { buildArgs, allowedCommandLines, type CallSpec } from "../../src/run/claude.js";
+import { buildArgs, allowedCommandLines } from "../../src/run/model/args.js";
+import type { CallSpec } from "../../src/run/model/types.js";
 import { loadRunConfig } from "../../src/run/config.js";
-import { implementPrompt, planPrompt } from "../../src/run/prompts.js";
+import { planPrompt } from "../../src/run/prompts.js";
+import { implementPrompt } from "../../src/run/engine/prompts-task.js";
 
 const ROOT = new URL("../../", import.meta.url);
 const ROUTING: unknown = JSON.parse(readFileSync(new URL("templates/claude/_routing.json", ROOT), "utf8"));

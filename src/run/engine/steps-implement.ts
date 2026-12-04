@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { isObj } from "../config.js";
 import { RunError } from "../errors.js";
 import { currentBranch, git, headSha, softReset } from "../git.js";
-import { conflictText, implementPrompt } from "../prompts.js";
+import { conflictText, implementPrompt } from "./prompts-task.js";
 import type { ImplementOutput } from "../schemas.js";
 import { parseImplement } from "../schemas-parse.js";
 import { runDir } from "../store.js";
