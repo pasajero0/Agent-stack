@@ -3,13 +3,20 @@
  * Spec: docs/specs/v04/SPEC.md, AC-81, run file `steps` and `estimateSec`.
  */
 import { listRuns, readRun } from "../store.js";
-import type { Next, RunFile } from "../types.js";
+import type { Next, RunFile, StepTime } from "../types.js";
 import { parseNext, type StepKind } from "./transitions.js";
 
-export const isGate =(step: Next): boolean => step.startsWith("gate:");
+/** A step-times name: a `next`, or `measure` (F1). */
+type StepName = StepTime["step"];
+
+export const isGate =(step: StepName): boolean => step.startsWith("gate:");
+
+/** The step kind and task of an entry; the `measure` entry (F1) has kind `measure` and no task. */
+const entryKind = (step: StepName): { kind: StepKind | "measure"; task: string | null } =>
+  step === "measure" ? { kind: "measure", task: null } : parseNext(step);
 
 /** A step starts: a new entry, unless the last one is this step and still open (a gate waits across processes). */
-export function openStep(run: RunFile, step: Next, now: Date = new Date()): void {
+export function openStep(run: RunFile, step: StepName, now: Date = new Date()): void {
   const last = run.steps.at(-1);
   if (last && last.step === step && last.end === null) return;
   run.steps.push({ step, start: now.toISOString(), end: null });
@@ -19,6 +26,21 @@ export function openStep(run: RunFile, step: Next, now: Date = new Date()): void
 export function closeStep(run: RunFile, now: Date = new Date()): void {
   const last = run.steps.at(-1);
   if (last && last.end === null) last.end = now.toISOString();
+}
+
+/**
+ * F1: `work` runs in its own `measure` entry, as work; then the `gate` entry opens again to wait for the answer. The
+ * open gate entry ends first; it is removed when `waited` is false (opened for this visit, so it holds no waiting).
+ */
+export async function measureEntry<T>(run: RunFile, gate: Next, waited: boolean, work: () => Promise<T>): Promise<T> {
+  const last = run.steps.at(-1);
+  if (!waited && last?.step === gate && last.end === null) run.steps.pop();
+  else closeStep(run);
+  openStep(run, "measure");
+  const out = await work();
+  closeStep(run);
+  openStep(run, gate);
+  return out;
 }
 
 const seconds = (start: string, end: string | null, now: Date): number =>
@@ -54,8 +76,8 @@ function means(projectDir: string, exceptId: string): { mean: Partial<Record<Ste
     let used = false;
     for (const s of run.steps) {
       if (s.end === null) continue;
-      const { kind } = parseNext(s.step);
-      if (!ESTIMATED.includes(kind)) continue;
+      const { kind } = entryKind(s.step);
+      if (kind === "measure" || !ESTIMATED.includes(kind)) continue;
       const cur = sum[kind] ?? { total: 0, n: 0 };
       cur.total += seconds(s.start, s.end, new Date());
       cur.n += 1;
@@ -95,7 +117,7 @@ export function timeFacts(run: RunFile, now: Date = new Date()): string[] {
   const byTask = new Map<string, number>();
   for (const s of run.steps) {
     if (isGate(s.step)) continue;
-    const { kind, task } = parseNext(s.step);
+    const { kind, task } = entryKind(s.step);
     const d = seconds(s.start, s.end, now);
     byKind.set(kind, (byKind.get(kind) ?? 0) + d);
     if (task !== null) byTask.set(task, (byTask.get(task) ?? 0) + d);

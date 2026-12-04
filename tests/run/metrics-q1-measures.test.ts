@@ -95,6 +95,23 @@ describe("Q1 runs measures", () => {
     expect(text).toContain('"fix ""it"", now"');
   });
 
+  it("F1: test_sec counts the measure entry of gate:measure; the gate's waiting stays out", () => {
+    sh(["init", "-q"]);
+    const row = only(
+      run({
+        steps: [
+          step("checks:T1", "2026-01-01T00:00:00Z", "2026-01-01T00:00:20Z"),
+          step("measure", "2026-01-01T00:00:20Z", "2026-01-01T00:01:05Z"),
+          step("gate:measure", "2026-01-01T00:01:05Z", "2026-01-01T00:30:00Z"),
+          step("gate:accept", "2026-01-01T00:30:00Z", "2026-01-01T00:31:00Z"),
+        ],
+      }),
+    );
+    expect(cellOf(row, "test_sec")).toBe(65);
+    expect(cellOf(row, "model_sec")).toBe(0);
+    expect(cellOf(row, "work_sec")).toBe(65);
+  });
+
   it("Q1: no task commit gives changed_lines 0 and empty min_per_100_lines", () => {
     sh(["init", "-q"]);
     const row = only(run({ tasks: [task("T1", "empty")], steps: [step("implement:T1", "2026-01-01T00:00:00Z", "2026-01-01T00:01:00Z")] }));

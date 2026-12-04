@@ -187,7 +187,7 @@ export interface GateCard {
 
 /** One step as it ran (AC-81); `end` is null while it runs or a gate waits. */
 export interface StepTime {
-  step: Next;
+  step: Next | "measure"; // F1: `measure` is gate:measure running its measurements (work); never a `next`
   start: string;
   end: string | null;
 }

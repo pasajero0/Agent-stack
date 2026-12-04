@@ -52,7 +52,7 @@ describe("step times in a run (AC-81)", () => {
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: "Fix the README line." })).toBe(0);
     const first = r.run();
     expect(first.estimateSec).toBeNull();
-    expect(first.steps.map((s) => s.step)).toEqual(["base-check", "implement:Q1", "checks:Q1", "commit:Q1", "gate:measure", "gate:accept"]);
+    expect(first.steps.map((s) => s.step)).toEqual(["base-check", "implement:Q1", "checks:Q1", "commit:Q1", "measure", "gate:measure", "gate:accept"]);
     expect(first.steps.every((s) => s.end !== null)).toBe(true);
     expect(text(r)).toMatch(/time: \d+:\d\d work \+ \d+:\d\d waiting for you/);
     expect(text(r)).toMatch(/by task: Q1 \d+:\d\d/);

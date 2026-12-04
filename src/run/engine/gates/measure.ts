@@ -16,6 +16,7 @@ import { driverCheck } from "../driver-check.js";
 import { ask, comment, NO_INPUT, recordGate } from "./common.js";
 import { acceptSource, finalCheck, newFixTask } from "./final-check.js";
 import { timedOutError } from "../task-core.js";
+import { measureEntry } from "../timing.js";
 import { changedTestFiles, headTree, noteGreen, ranGreen, testFileCommand } from "../test-files.js";
 
 const LABEL: Record<MeasureName, string> = { tests: "Full tests", health: "Health", trace: "Trace" };
@@ -135,7 +136,10 @@ export const measureGate: StepHandler = async (ctx) => {
   const changed = kept !== undefined && kept.source !== source;
   // Q1: the HEAD tree when nothing is uncommitted (acceptSource is then the HEAD commit), else null.
   const tree = source === headSha(ctx.projectDir) ? headTree(ctx.projectDir) : null;
-  const m = kept !== undefined && !changed ? kept : await measure(ctx, source, tree);
+  // F1: the measurements are work, in their own `measure` entry. The gate entry holds waiting only once the card is
+  // shown (a resume at this card), so an entry opened for this visit is replaced.
+  const waited = ctx.run.card?.gate === "measure";
+  const m = kept !== undefined && !changed ? kept : await measureEntry(ctx.run, "gate:measure", waited, () => measure(ctx, source, tree));
   ctx.run.measures = m;
   // AC-2: every measurement green or skipped; a red final check keeps its answers on gate:accept (A6).
   // A changed source: the answers were meant for another card; gate:accept refuses them as v04 AC-68 does.

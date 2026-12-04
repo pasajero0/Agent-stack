@@ -1,5 +1,5 @@
 /** The measure columns of `runs.csv` (task Q1). Values come from the run file and git only. */
-import { git } from "../git.js";
+import { git, numstatLines } from "../git.js";
 import type { RunFile } from "../types.js";
 import type { Cell } from "./csv.js";
 
@@ -11,7 +11,8 @@ export const MEASURE_COLUMNS: readonly string[] = [
   "description",
 ];
 
-const TEST_KINDS: readonly string[] = ["base-check", "checks"];
+// F1: `measure` is the time gate:measure spends running its measurements.
+const TEST_KINDS: readonly string[] = ["base-check", "checks", "measure"];
 const MODEL_KINDS: readonly string[] = ["implement", "review", "spec", "plan", "scout", "clarify"];
 
 /** Insertions plus deletions of the run's task commits. A commit git cannot show adds nothing; binary files count 0. */
@@ -20,11 +21,7 @@ export function changedLines(projectDir: string, run: RunFile): number {
   for (const t of run.tasks) {
     if (t.commit === null || t.commit === "empty") continue;
     const r = git(projectDir, ["show", "--numstat", "--format=", "--no-renames", t.commit]);
-    if (!r.ok) continue;
-    for (const line of r.stdout.split(/\r?\n/)) {
-      const [added, deleted] = line.split("\t");
-      total += (Number(added) || 0) + (Number(deleted) || 0);
-    }
+    if (r.ok) total += numstatLines(r.stdout);
   }
   return total;
 }

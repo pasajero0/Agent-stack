@@ -131,7 +131,8 @@ export function card(v: unknown, f: string): GateCard | null {
 
 export function stepTime(v: unknown, f: string): StepTime {
   const o = obj(v, f);
-  return { step: next(o.step, `${f}.step`), start: str(o.start, `${f}.start`), end: strOrNull(o.end, `${f}.end`) };
+  // F1: `measure` is the work entry of gate:measure; it is a step-times name only, never a `next`.
+  return { step: o.step === "measure" ? "measure" : next(o.step, `${f}.step`), start: str(o.start, `${f}.start`), end: strOrNull(o.end, `${f}.end`) };
 }
 
 const MEASURE_NAMES: readonly MeasureName[] = ["tests", "health", "trace"];

@@ -126,15 +126,19 @@ function countLines(path: string): number {
   return text.endsWith("\n") ? newlines : newlines + 1;
 }
 
-/** Added plus deleted lines since `base`, plus all lines of each untracked file. */
-export function diffLines(dir: string, base: string): number {
-  const out = mustGit(dir, ["diff", "--numstat", "--no-renames", base, "--", ".", TMP_EXCLUDE]);
+/** Added plus deleted lines of `git … --numstat` output (LF or CRLF). Binary files show "-" and count as 0. */
+export function numstatLines(out: string): number {
   let total = 0;
-  for (const line of out.split("\n")) {
+  for (const line of out.split(/\r?\n/)) {
     const [added, deleted] = line.split("\t");
-    // Binary files show "-" and count as 0.
     total += (Number(added) || 0) + (Number(deleted) || 0);
   }
+  return total;
+}
+
+/** Added plus deleted lines since `base`, plus all lines of each untracked file. */
+export function diffLines(dir: string, base: string): number {
+  let total = numstatLines(mustGit(dir, ["diff", "--numstat", "--no-renames", base, "--", ".", TMP_EXCLUDE]));
   for (const p of untrackedPaths(dir)) total += countLines(join(dir, p));
   return total;
 }
