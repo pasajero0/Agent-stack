@@ -95,6 +95,9 @@ For a release, raise the version in `package.json` first, then run the evals: th
 4. Run `pnpm evals:check`. It exits 1, with one line per problem, if the README version is not the file's
    `agentStack`, the file has `dirty: true`, or the README does not name the short commit. The publish workflow
    runs it before `pnpm pack`. `pnpm test` does not run it: the README changes only at release.
+5. Retro: `docs/retro/<version>.md`, before the merge. It answers four questions with numbers that name their
+   source: the numbers (wall time, commits, runs, cost, red CI pushes, evals, run speed, `health`), what went well,
+   what went badly, and what to improve and how each improvement is measured. Example: `docs/retro/0.6.8.md`.
 
 ## Defects
 

@@ -389,3 +389,6 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
   together with it (`docs/driver-tuning.md`).
 - **Tuning loop** — one change to the driver, then a measure of speed and of the quality floor, compared with
   the baseline and its noise band; the next change goes to the current bottleneck (`docs/driver-tuning.md`).
+- **Retro** — one page per release, `docs/retro/<version>.md`, written before the merge: the release numbers
+  with their source, what went well, what went badly, and what to improve with how each improvement is
+  measured. A required step of the release order (`CONTRIBUTING.md`).
