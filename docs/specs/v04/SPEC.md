@@ -324,7 +324,7 @@ and the driver exits with code 3.
 - **Spec role budget (size1):** the spec prompt and `/spec` tell the role the confirmed size and its budget,
   and what to cut first: repeats of an earlier spec or the glossary (link instead), a local term used once,
   more than one criterion per behaviour, a section that only restates the task. A role over budget writes one
-  line `Over budget: <why>` in the spec. The two pairs are constants `SPEC_BUDGET` in `steps-spec.ts`; the reason
+  line `Over budget: <why>` in the spec. The two pairs are constants `SPEC_BUDGET` in `spec-helpers.ts`; the reason
   is run r-20261130-004515 (584 lines, 23 criteria for a small task).
 - **limit**:
   - reasons attempts, blocked or review loop: `r` retry, `c` cancel;
