@@ -2,7 +2,7 @@
  * gate:accept and its card. Spec: AC-21, AC-22, AC-25, AC-46, AC-56, AC-61, AC-68, AC-88; measure2 AC-2, AC-5, AC-9.
  */
 import { diffStat, dirtyPaths, headSha } from "../git.js";
-import type { MeasureResult, Measures, RunFile } from "../types.js";
+import type { MeasureResult, Measures } from "../types.js";
 import { measureLine } from "./measure.js";
 import { timeFacts } from "./timing.js";
 import { A, cardText, decisionFacts, Facts, GateChanged, invalid, showCard, type CardInput } from "./card.js";
@@ -99,16 +99,6 @@ async function acceptShown(ctx: Ctx): Promise<void> {
 function needsMeasure(ctx: Ctx): boolean {
   const m = ctx.run.measures;
   return m === undefined || m.source !== acceptSource(ctx.projectDir);
-}
-
-/**
- * The comment of the record that made fix task `id`: F<k> is the k-th gate:accept reject or gate:measure fix, one
- * sequence in gates-list order (measure2 A2).
- */
-export function fixComment(run: RunFile, id: string): string {
-  const k = Number(id.slice(1));
-  const rejects = run.gates.filter((g) => (g.gate === "gate:accept" && g.decision === "reject") || (g.gate === "gate:measure" && g.decision === "fix"));
-  return rejects[k - 1]?.comment ?? "";
 }
 
 export const acceptGate: StepHandler = async (ctx) => {

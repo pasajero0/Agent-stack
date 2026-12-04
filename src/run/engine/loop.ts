@@ -13,7 +13,7 @@ import { closeStep, openStep } from "./timing.js";
 import { cancelHint, CommandRefused, Interrupted, resumeHint, type Ctx, type StepHandler } from "./context.js";
 import { acceptGate } from "./accept-gate.js";
 import { limitGate } from "./limit-gate.js";
-import { cancelledText, finishedText } from "./gates.js";
+import { cancelledText, finishedText } from "./end-texts.js";
 import { DeferFailed } from "./defer.js";
 import { measureGate } from "./measure.js";
 import { commonHandlers } from "./steps-common.js";

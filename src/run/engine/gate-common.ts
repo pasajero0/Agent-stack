@@ -84,6 +84,16 @@ export function humanFeedback(run: RunFile): string | null {
   return null;
 }
 
+/**
+ * The comment of the record that made fix task `id`: F<k> is the k-th gate:accept reject or gate:measure fix, one
+ * sequence in gates-list order (measure2 A2).
+ */
+export function fixComment(run: RunFile, id: string): string {
+  const k = Number(id.slice(1));
+  const rejects = run.gates.filter((g) => (g.gate === "gate:accept" && g.decision === "reject") || (g.gate === "gate:measure" && g.decision === "fix"));
+  return rejects[k - 1]?.comment ?? "";
+}
+
 /** The run's cost line (AC-21, AC-23, AC-62): unknown-cost calls are named, and a dollar fuse is flagged. */
 export function costText(run: RunFile): string {
   const unknown = run.costUnknownCalls > 0 ? `, ${run.costUnknownCalls} with unknown cost` : "";

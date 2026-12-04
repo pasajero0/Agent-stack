@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { resumeRun } from "../../src/run/engine/index.js";
-import { finishedText } from "../../src/run/engine/gates.js";
+import { finishedText } from "../../src/run/engine/end-texts.js";
 import { impl, makeFakeExecutable, repo, review, text, type Json } from "./engine-fixture.js";
 import { plan, toPlanApprove, type PlanTask } from "./engine-task-fixture.js";
 
