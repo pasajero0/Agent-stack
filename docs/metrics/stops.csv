@@ -108,3 +108,4 @@ format,run_id,task,reason,answer,time
 1,r-20261204-215910,Q1,test-conflict,allow,2026-12-04T21:00:44.459Z
 1,r-20261204-233155,Q1,test-conflict,allow,2026-12-04T22:34:11.009Z
 1,r-20261204-233155,Q1,test-conflict,allow,2026-12-04T22:39:15.744Z
+1,r-20261204-234326,Q1,test-conflict,retry,2026-12-04T22:48:04.155Z

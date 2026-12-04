@@ -353,3 +353,6 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261204-233155,gate:limit,allow,2026-12-04T22:34:11.009Z,2026-12-04T22:34:19.644Z,9,yes,chat,policy
 1,r-20261204-233155,gate:limit,allow,2026-12-04T22:39:15.744Z,2026-12-04T22:39:26.343Z,11,yes,chat,policy
 1,r-20261204-233155,gate:accept,accept,2026-12-04T22:42:45.449Z,2026-12-04T22:42:55.093Z,10,no,chat,policy
+1,r-20261204-234326,gate:limit,retry,2026-12-04T22:48:04.155Z,2026-12-04T22:48:16.691Z,13,yes,chat,policy
+1,r-20261204-234326,gate:accept,reject,2026-12-04T22:56:09.080Z,2026-12-04T22:56:23.624Z,15,yes,chat,policy
+1,r-20261204-234326,gate:accept,accept,2026-12-04T22:59:10.517Z,2026-12-04T23:07:07.215Z,477,no,chat,policy
