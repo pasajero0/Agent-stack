@@ -11,7 +11,7 @@ import { resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { criteriaOf, readSpec, specAcIds, specPath, stageTmp } from "../plan-file.js";
 import { approveChanged, blobText, changeFacts, criteriaChange, criteriaLine, replanTaskLines, isReasonAnswer, isRestoreAnswer, restoreChanged, section, specBlob, specChanged, treeBlob } from "../spec-change.js";
 import { findingsFacts, readFindings } from "../spec-findings.js";
-import { isReplanAnswer, replanChanged } from "../replan.js";
+import { finishReplan, isReplanAnswer, replanChanged } from "../replan.js";
 import { lastSpecReject, overBudgetReason, specBudget, stageOf } from "../spec-helpers.js";
 import { ask, comment, NO_INPUT, recordGate } from "./common.js";
 
@@ -109,6 +109,8 @@ export const specApproveGate: StepHandler = async (ctx) => {
   const missing = (): RunError => new RunError(`${file} is missing. Restore it, then ${resumeHint(run.id)}.`, 1);
   // defer1 AC-11: the gate shows the working-tree spec, so it must be there.
   if (!existsSync(join(dir, file))) throw missing();
+  // replan1 AC-13: the driver died after step 2 of p: steps 3 to 6 run again, with no answer.
+  if (run.replan?.finished === false) return finishReplan(ctx, stage);
   // The spec was put back as approved while the gate waited: nothing to approve again.
   if (again && !specChanged(ctx)) return { type: "reapproved" };
   const shown = (): string => {

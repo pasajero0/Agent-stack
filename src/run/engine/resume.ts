@@ -69,7 +69,9 @@ export function resumeRun(o: EngineOptions & { id?: string }): Promise<ExitCode>
     // defer1 AC-4: after an approval in spec flow branch the spec may change uncommitted, and gate:spec-approve
     // then resumes as the step it returns to (implement and gate:accept may have task work in the tree).
     const changedSpec = run.specFlow === "branch" && run.specApproved !== null && run.stage !== null ? specPath(cfg, run.stage) : null;
-    const cleanAt = kind === "gate:spec-approve" && changedSpec !== null && run.returnTo !== null ? parseNext(run.returnTo).kind : kind;
+    // replan1 AC-13: after a death in p, the marker's from is the step the run came from (returnTo may be another).
+    const back = run.replan?.finished === false ? run.replan.from : run.returnTo;
+    const cleanAt = kind === "gate:spec-approve" && changedSpec !== null && back !== null ? parseNext(back).kind : kind;
     if (CLEAN_ON_RESUME.has(cleanAt)) refuseDirty(dir, `to resume at ${run.next}`, changedSpec);
     const interrupted = run.status === "running";
     return drive(o, cfg, run, mode, (ctx) => {

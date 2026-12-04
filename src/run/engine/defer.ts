@@ -87,8 +87,8 @@ function withTreeIndex<T>(ctx: Ctx, use: (g: (args: string[]) => GitResult) => T
   }
 }
 
-/** True when the task diff since `base` is empty. */
-function diffEmpty(ctx: Ctx, base: string): boolean {
+/** True when the task diff since `base` is empty (also replan.ts). */
+export function diffEmpty(ctx: Ctx, base: string): boolean {
   return withTreeIndex(ctx, (g) => {
     const r = g(["diff", "--cached", "--quiet", "--no-ext-diff", base, "--", ...taskPathspec(ctx)]);
     if (r.code === 0) return true;
@@ -97,8 +97,8 @@ function diffEmpty(ctx: Ctx, base: string): boolean {
   });
 }
 
-/** Step 2: the task diff in `git diff --binary` form, through a temp file and a rename. */
-function writePatch(ctx: Ctx, base: string, rel: string): void {
+/** Step 2: the task diff in `git diff --binary` form, through a temp file and a rename (also the replan patch). */
+export function writePatch(ctx: Ctx, base: string, rel: string): void {
   const file = join(ctx.projectDir, rel);
   const tmp = `${file}.tmp`;
   withTreeIndex(ctx, (g) =>
@@ -110,8 +110,8 @@ function writePatch(ctx: Ctx, base: string, rel: string): void {
   renameSync(tmp, file);
 }
 
-/** Step 3: HEAD and the tree back at `base`; `.claude/tmp/` and the spec file are not touched. */
-function resetToBase(ctx: Ctx, base: string): void {
+/** Step 3: HEAD and the tree back at `base`; `.claude/tmp/` and the spec file are not touched (also replan.ts). */
+export function resetToBase(ctx: Ctx, base: string): void {
   const dir = ctx.projectDir;
   const paths = taskPathspec(ctx);
   must(git(dir, ["reset", "-q", base]), "reset");
@@ -119,7 +119,7 @@ function resetToBase(ctx: Ctx, base: string): void {
   must(git(dir, ["clean", "-fdq", "--", ...paths]), "clean");
 }
 
-const aboveBase = (ctx: Ctx, base: string): boolean => git(ctx.projectDir, ["merge-base", "--is-ancestor", base, "HEAD"]).ok;
+export const aboveBase = (ctx: Ctx, base: string): boolean => git(ctx.projectDir, ["merge-base", "--is-ancestor", base, "HEAD"]).ok;
 
 const notAbove = (task: string, base: string): string => `HEAD is not above ${task}'s base ${short(base)}; move the branch back, then`;
 
