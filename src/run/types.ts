@@ -1,80 +1,25 @@
 /** Shared types of the pipeline driver (`agent-stack run`). Spec: docs/specs/v04/SPEC.md. */
-// Q1: this file imports nothing, so no module can close an import cycle through it. The types that other
-// modules own (spec flow, routing, run env, cleanup record, process entry) are defined here and re-exported there.
+// Q1, F1: this file imports only the two type files next to it, and they never import it, so no module can close
+// an import cycle through it. The types that other modules own live in `types-modules.ts`; `Next` in `types-steps.ts`.
+import type { Next } from "./types-steps.js";
+import type { CleanupRecord, Routing, RunEnv, SpecFlow } from "./types-modules.js";
+
+export type { Next } from "./types-steps.js";
+export type {
+  CleanupRecord,
+  CleanupWhen,
+  Complexity,
+  OwnSet,
+  ProcEntry,
+  Routing,
+  RunEnv,
+  SpecFlow,
+  SpecOutput,
+  SpecReviewFinding,
+  Tier,
+} from "./types-modules.js";
 
 export type Mode = "task" | "quick";
-
-/** How a human approves a spec; `spec-flow.ts` holds the list of names. */
-export type SpecFlow = "merge" | "branch";
-
-export type Tier = "S" | "M" | "L";
-
-export type Complexity = "low" | "medium" | "high";
-
-/** A routing that passed `checkRouting`: every value is a route string. */
-export type Routing = Record<Tier, Record<Complexity, string>> & { retry: string; risky: string; scout: string };
-
-export interface RunEnv {
-  platform: string;
-  release: string;
-  node: string;
-  agentStack: string;
-  /** First line of `claude --version`, or null when it cannot be read. */
-  claude: string | null;
-}
-
-/** What the spec role returns (schemas.ts re-exports it). */
-export interface SpecOutput {
-  specPath: string;
-  summary: string;
-  needsHumanDecision: string[];
-  /** Full review passes the spec role made, 0..3. */
-  fullPasses: number;
-  findings: SpecReviewFinding[];
-  excerpts: string;
-}
-
-export interface SpecReviewFinding {
-  severity: "critical" | "warning" | "suggestion";
-  status: "open" | "closed";
-  section: string;
-  line: string;
-  text: string;
-}
-
-/** Which end ran a cleanup. */
-export type CleanupWhen = "call" | "check" | "end" | "resume";
-
-/** One entry of `run.cleanups`. */
-export interface CleanupRecord {
-  at: string;
-  step: Next;
-  when: CleanupWhen;
-  count: number;
-  failed: number;
-  killed: { name: string; ageSec: number | null }[];
-}
-
-/** One process of a reading of the process list. */
-export interface ProcEntry {
-  pid: number;
-  ppid: number;
-  pgid: number;
-  zombie: boolean;
-  ageSec: number | null;
-  name: string;
-  owner: string | null;
-  /** The start time; null when the list does not give it. */
-  start: string | null;
-}
-
-/** The own process set of one call or one check (watch1). */
-export interface OwnSet {
-  /** Applies the three rules to one reading; returns the entries that joined. */
-  add(list: ProcEntry[]): ProcEntry[];
-  /** The set entries: pid and start time. */
-  members(): { pid: number; start: string }[];
-}
 
 export type RunStatus = "running" | "waiting" | "finished" | "cancelled";
 
@@ -82,25 +27,6 @@ export type LimitReason = "attempts" | "blocked" | "review-loop" | "fuse" | "dec
 
 /** Roles the driver calls Claude in. */
 export type Role = "clarify" | "spec" | "plan" | "scout" | "implement" | "review";
-
-/** The step a run is at. `implement:<task>`, `checks:<task>`, `review:<task>`, `commit:<task>` carry a task id. */
-export type Next =
-  | "scout"
-  | "clarify"
-  | "gate:answers"
-  | "spec"
-  | "gate:spec-merge"
-  | "gate:spec-approve"
-  | "plan"
-  | "gate:plan-approve"
-  | "base-check"
-  | "gate:measure"
-  | "gate:accept"
-  | "gate:limit"
-  | `implement:${string}`
-  | `checks:${string}`
-  | `review:${string}`
-  | `commit:${string}`;
 
 /** `{calls: n}`, `{usd: n}` or `"off"`. */
 export type Fuse = { calls: number } | { usd: number } | "off";
