@@ -41,6 +41,10 @@ jobs:
       # Claude Code's sandbox needs bubblewrap and socat on Linux; the tests run on a machine like a Linux user's.
       - run: sudo apt-get update && sudo apt-get install -y bubblewrap socat
 
+      # On a push to release/X.Y.Z, package.json must say X.Y.Z; any other branch passes.
+      - if: github.event_name == 'push'
+        run: node scripts/release-version-check.mjs "$GITHUB_REF_NAME"
+
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm typecheck
