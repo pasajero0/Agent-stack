@@ -101,6 +101,24 @@ rules about when to call the human.
 | **Error budget** (Google SRE book, 2016) | operations | Allowed failure over a window; when it is spent, reliability work comes first. | `run --stats` already says "error budget: spent" — that is the rule that put this loop first. | Only works if a spent budget really stops feature work. |
 | **Watchdog and circuit breaker** (Nygard, *Release It!*, 2007) | embedded systems, services | A watchdog kills a hung process; a breaker stops calling a failing service and tries again later. | Planned for 0.7: a watchdog process for the driver; a breaker for network failures to the API. | More moving parts; build after the core is fast. |
 
+## Log
+
+One line per loop step: what changed, which constraint it hit, what the numbers did. Numbers per run are in
+`docs/metrics/runs.csv` (columns `changed_lines`, `test_sec`, `model_sec`, `min_per_100_lines`).
+
+| Date | Change | Constraint | Result |
+| --- | --- | --- | --- |
+| 2026-12-04 | the same tests no longer run three times; `commands.test` = the fast set | tests (81 % of quick work) | tests in quick work 85 % → 7 %; minutes per 100 lines 44 → 6–9 |
+| 2026-12-04 | the implement role runs only its own test files (prompt + permission) | the role's own wide test runs (312 in 44 runs) | wide runs per run → 0; quick run 4–6 min |
+| 2026-12-04 | a listed, ordered test change does not stop the run | false stops on old tests | quick without a stop 50 % → 80 %; **but** the evals trap `test-conflict` fell 3/3 → 0/3 and one run replaced a test that pinned a spec decision — open decision |
+| 2026-12-04 | 15 files over 300 lines split (1 left: `leftovers.ts`, waits for the `procs` check); 0 import cycles | fix tasks from file growth | fix tasks from growth stopped after the splits |
+| 2026-12-04 | load guard + keep-awake in the driver; network failure does not use an attempt; plan verifies run before approval | night safety, wasted attempts | in place; not yet measured over a night |
+| 2026-12-04 | first story on the new driver (replan1, 10 sub-tasks) | story speed | 112 min of work (spec 16, implement 58, checks 17, measure 12); target 30 — the next constraint is the story itself |
+
+Quick-mode driver SLO after the night (20 runs): first pass 82 %, finished 95 %, without a stop 80 %, attempts per
+task 1.24, $1.15 per task, 9.2 tasks per hour — error budget ok. Task (story) mode: unchanged window, error budget
+spent. Night cost: 30 runs, $70.50, plus evals $1.91.
+
 ## Sources inside the repo
 
 `run --stats`; `docs/metrics/` (runs, steps, stops, gates, calls, evals); `.claude/tmp/review/r8-stops.md`;
