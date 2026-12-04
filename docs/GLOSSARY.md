@@ -198,9 +198,11 @@ it here first.
   driver call are refused. It speaks `language.chat` (English by default) and keeps terms in `language.terms`.
 - **Attempt** — one pass of implement → checks → review for a task. Limited by `run.attempts` (default 2), the same
   in every mode; a later attempt runs on the retry route, unless its cause was not the model's weakness (kept route).
-- **Final review** — in task mode, after the last commit and before gate:measure: one review call over the diffs of
-  the sub-tasks and fix tasks the task cycle committed without a review. A blocking finding becomes one fix task F*k*;
-  a warning becomes a note on the accept card. At most 2 rounds in a row; a third stops at gate:limit `review-loop`
+- **Review skip** — `gates.json → run.reviewSkip` (`paths`, `maxLines`): the Owner's list of safe changes. Every task
+  cycle ends with a review; a task skips it only when every changed file matches `paths` and the diff is at most
+  `maxLines`. CI files, check configs, dependency manifests and executable files are never skipped (ADR-0014).
+- **Review depth** — how deep the review of a task goes: a **small review** on sonnet for a diff of at most
+  `run.quickReviewLines` (120) with none of the never-skipped files, else a **full review** on opus. Same prompt
   (ADR-0014).
 - **Limit gate** — where a run stops when attempts run out, review findings stop shrinking, or the fuse
   blows: one more attempt (on the retry route), raise the fuse (only when the fuse blew), or cancel.

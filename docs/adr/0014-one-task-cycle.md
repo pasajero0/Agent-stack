@@ -75,3 +75,17 @@ The decision comes from the measures above, not from a preference:
   the review calls of 2026-12-04; not measured on a story).
 - Tests that pin `maxAttempts` 3 or "review always" for sub-tasks change; they are listed in the story's plan.
 - How it is measured: `run --stats` stops by reason and the norm per mode, before and after; evals 24/24.
+
+## Amendments
+
+- 2026-12-04 — **Review by default** (the Owner, during the spec of stage cycle1). It replaces "review by risk, then
+  by size" and the final review above:
+  - Every task cycle ends with a review, in any repo and in both modes.
+  - `gates.json → run.reviewSkip` (`paths`, `maxLines`) is the Owner's list of safe changes. A task skips review only
+    when every changed file matches `paths` and the diff is at most `maxLines`. Without the key every task is reviewed.
+  - CI files, check configs, dependency manifests and executable files are never skipped (a built-in list).
+  - Review depth: a diff of at most 120 lines (`run.quickReviewLines`) with none of those files gets a small review on
+    sonnet; any other diff gets a full review on opus.
+  - Removed: the final review step, `finalReviewRounds`, `RunTask.reviewed`, `run.reviewPaths`.
+  - Kept: one cycle in `src/run/engine/cycle/`, `run.attempts` 2, the dry verify, `ModeSteps` with only the work.
+  - Cost: a review call on tasks that review by size skipped (most small quick runs), mostly on sonnet; not measured.
