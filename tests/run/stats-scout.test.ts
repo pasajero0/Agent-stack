@@ -52,7 +52,7 @@ describe("run stats scout", () => {
     const calls = (await text()).find((l) => l.startsWith("  calls:"));
     expect(calls).toMatch(/^  calls: scout 1 \(infra 1\) · clarify 0/);
     const j = await json();
-    expect(j["version"]).toBe(5);
+    expect(j["version"]).toBe(6);
     const by = j["totals"]["calls"]["byRole"];
     expect(Object.keys(by)).toEqual(["scout", "clarify", "spec", "plan", "implement", "review"]);
     expect(by["scout"]["infra"]).toBe(1);

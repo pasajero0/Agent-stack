@@ -60,6 +60,22 @@ function roleText(role: Role, c: RoleCalls): string {
   return `${role} ${c.calls}${parts.length > 0 ? ` (${parts.join(" · ")})` : ""}`;
 }
 
+/** The median of whole seconds (the mean of the two middle values for an even count), rounded; null for none. */
+function medianSec(list: number[]): number | null {
+  if (list.length === 0) return null;
+  const a = [...list].sort((x, y) => x - y);
+  const mid = Math.floor(a.length / 2);
+  return a.length % 2 === 1 ? (a[mid] ?? 0) : Math.round(((a[mid - 1] ?? 0) + (a[mid] ?? 0)) / 2);
+}
+
+const specChangeRuns = (s: Stats): number => s.runs.filter((r) => r.count.specChange.records > 0).length;
+
+function specChangeLine(s: Stats): string {
+  const c = s.totals.count.specChange;
+  const waits = c.toNextSubTaskSec;
+  return `  spec changes: runs ${specChangeRuns(s)} · cancelled after a change ${c.cancelledAfter} · edit to next sub-task ${waits.length} (median ${mss(medianSec(waits))})`;
+}
+
 function totalsLines(s: Stats): string[] {
   const t = s.totals;
   const c = t.count;
@@ -74,6 +90,7 @@ function totalsLines(s: Stats): string[] {
     `  rejected: spec ${c.rejected.specApprove} · plan ${c.rejected.planApprove} · accept ${c.rejected.accept}`,
     `  limit stops: ${STOP_REASONS.map((r) => `${r} ${c.stopsByReason[r]}`).join(" · ")}`,
     `  deferred tasks: ${c.deferred.total} (${DEFER_REASONS.map((r) => `${r} ${c.deferred.byReason[r]}`).join(" · ")})`,
+    specChangeLine(s),
     `  calls: ${[...CALL_ROLES.map((r) => roleText(r, t.calls.roles[r])), `missing ${t.calls.missing}`].join(" · ")}`,
     `  permission denials: ${denials(t.calls.roles)}`,
     `  time: ${time}${bracket}`,
@@ -234,7 +251,7 @@ const deferredJson = (d: { total: number; byReason: Record<string, number> }): {
 });
 
 /**
- * The JSON object, version 5 (AC-7, AC-11; defer1 AC-6; slo1 AC-9). JSON escapes control characters itself (AC-22).
+ * The JSON object, version 6 (AC-7, AC-11; defer1 AC-6; slo1 AC-9; replan1 AC-8). JSON escapes control characters itself (AC-22).
  * Without a report (callers that need only the run rows, such as the metrics tables) the `slo` key is left out.
  */
 export function statsJson(s: Stats, report?: SloReport): Record<string, unknown> {
@@ -242,7 +259,7 @@ export function statsJson(s: Stats, report?: SloReport): Record<string, unknown>
   const c = t.count;
   const noTimes = t.time.runsWithoutTimes === s.runs.length;
   return {
-    version: 5,
+    version: 6,
     runs: s.runs.map((r) => ({
       id: r.run.id,
       date: dateOf(r.run.id),
@@ -256,6 +273,11 @@ export function statsJson(s: Stats, report?: SloReport): Record<string, unknown>
       rejected: { spec: r.count.rejected.specApprove, plan: r.count.rejected.planApprove, accept: r.count.rejected.accept },
       limitStops: limits(r.count.stopsByReason),
       deferred: deferredJson(r.count.deferred),
+      specChange: {
+        records: r.count.specChange.records,
+        cancelledAfter: r.count.specChange.cancelledAfter,
+        toNextSubTaskSec: [...r.count.specChange.toNextSubTaskSec],
+      },
       calls: { total: callTotal(r.calls), missing: r.calls.missing, byRole: byRole(r.calls.roles) },
       quietStops: r.run.quietStops?.length ?? 0,
       workSec: r.time.workSec,
@@ -273,6 +295,11 @@ export function statsJson(s: Stats, report?: SloReport): Record<string, unknown>
       rejected: { spec: c.rejected.specApprove, plan: c.rejected.planApprove, accept: c.rejected.accept },
       limitStops: limits(c.stopsByReason),
       deferred: deferredJson(c.deferred),
+      specChange: {
+        runs: specChangeRuns(s),
+        cancelledAfter: c.specChange.cancelledAfter,
+        toNextSubTask: { count: c.specChange.toNextSubTaskSec.length, medianSec: medianSec(c.specChange.toNextSubTaskSec) },
+      },
       calls: { total: callTotal(t.calls), missing: t.calls.missing, byRole: byRole(t.calls.roles) },
       quietStops: s.runs.reduce((n, r) => n + (r.run.quietStops?.length ?? 0), 0),
       workSec: noTimes ? null : t.time.workSec,

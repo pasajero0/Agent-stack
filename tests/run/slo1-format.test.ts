@@ -161,7 +161,7 @@ describe("slo1 format", () => {
   it("slo1 AC-9: --json is version 5 with every v4 key and the slo object", async () => {
     seedTask();
     const j = await json();
-    expect(j["version"]).toBe(5);
+    expect(j["version"]).toBe(6);
     for (const k of ["runs", "totals", "skipped", "warnings"]) expect(j).toHaveProperty(k);
     expect(j["slo"]["targets"]).toEqual({ firstPass: 0.75, finished: 0.9, noStop: 0.6, attemptsPerTask: 1.3, costPerTask: 2 });
     expect(Object.keys(j["slo"]["modes"])).toEqual(["quick", "task"]);
