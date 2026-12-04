@@ -6,10 +6,11 @@
  */
 import { RunError } from "./errors.js";
 import { commandName } from "./engine/command.js";
+import type { SpecFlow } from "./types.js";
 
-export const SPEC_FLOWS = ["merge", "branch"] as const;
+export const SPEC_FLOWS = ["merge", "branch"] as const satisfies readonly SpecFlow[];
 
-export type SpecFlow = (typeof SPEC_FLOWS)[number];
+export type { SpecFlow };
 
 export const DEFAULT_SPEC_FLOW: SpecFlow = "merge";
 

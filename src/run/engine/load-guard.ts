@@ -1,0 +1,79 @@
+/**
+ * The load guard of the driver (Q1), in layers: (1) the sensor reads the 1-minute load average before each step and
+ * once a minute while a check runs, and writes it to progress.log and the step's entry; (2) the light prints one
+ * warning line above `run.loadWarn`; (3) the load pause, before a step above `run.maxLoad`, cleans up the run's own
+ * processes and waits until the load is below `run.loadResume`, and after `holdMs` stops at gate:limit `load`.
+ * Nothing here reads the load on a platform that has none (the source returns null).
+ */
+import { cleanup, cleanupLine, cleanupOn, cleanupRecord } from "../leftovers.js";
+import { loadText, realLoad, type LoadIo } from "../load-source.js";
+import { ownSet } from "../process-watch.js";
+import { Interrupted, type Ctx } from "./context.js";
+import { toLimit } from "./task-core.js";
+import type { StepEvent, StepKind } from "./transitions.js";
+
+/** The steps before which the load pause may stop the run: each has a `limit` row in the transition table. */
+const PAUSED: readonly StepKind[] = ["base-check", "implement", "checks", "review", "commit", "spec", "plan"];
+
+const io = (ctx: Ctx): LoadIo => ctx.load ?? realLoad();
+
+function say(ctx: Ctx, line: string): void {
+  ctx.out(line);
+  ctx.progress.line(line);
+}
+
+/** Layers 1 and 2: one reading, recorded and judged. Returns it, or null when the platform has no load. */
+export function senseLoad(ctx: Ctx): number | null {
+  const n = io(ctx).read();
+  if (n === null) return null;
+  const entry = ctx.run.steps.at(-1);
+  if (entry !== undefined) entry.load = Math.max(entry.load ?? 0, Math.round(n * 100) / 100);
+  ctx.progress.line(`   load ${loadText(n)}`);
+  if (n > ctx.cfg.loadWarn) say(ctx, `   warning: load ${loadText(n)} is above run.loadWarn ${ctx.cfg.loadWarn}`);
+  return n;
+}
+
+/** The sensor once a minute while a check runs; the returned function stops it, and the caller calls it in every way the check ends. */
+export function senseWhile(ctx: Ctx): () => void {
+  const timer = setInterval(() => senseLoad(ctx), io(ctx).minuteMs);
+  timer.unref();
+  return () => clearInterval(timer);
+}
+
+/** Kills what is left of this run's own processes (the ones that carry this driver's mark); records and prints it. */
+function cleanOwn(ctx: Ctx): void {
+  if (!cleanupOn(ctx.processes)) return;
+  const set = ownSet(-1, `${ctx.run.id}:${process.pid}`);
+  const result = cleanup(ctx.processes, set, "load");
+  const record = cleanupRecord(result, ctx.run.next);
+  if (record === null) return;
+  (ctx.run.cleanups ??= []).push(record);
+  say(ctx, cleanupLine(record));
+}
+
+/**
+ * Before a step: the sensor, then the load pause. Null means go on. A load that stays at or above `loadResume` for `holdMs`
+ * gives the `limit` event with the reason `load` and `returnTo` this step; `run.loadStop` keeps the numbers.
+ */
+export async function guardLoad(ctx: Ctx, kind: StepKind): Promise<StepEvent | null> {
+  let n = senseLoad(ctx);
+  if (n === null || n <= ctx.cfg.maxLoad || !PAUSED.includes(kind)) return null;
+  const { loadResume, maxLoad } = ctx.cfg;
+  say(ctx, `load ${loadText(n)} is above run.maxLoad ${maxLoad}: cleaning up this run's processes, then waiting for a load below run.loadResume ${loadResume}`);
+  cleanOwn(ctx);
+  const source = io(ctx);
+  let waitedMs = 0;
+  while (waitedMs < source.holdMs) {
+    await source.sleep(source.pollMs, ctx.signal);
+    if (ctx.signal.aborted) throw new Interrupted();
+    waitedMs += source.pollMs;
+    n = senseLoad(ctx);
+    if (n === null || n < loadResume) {
+      say(ctx, `load is below run.loadResume ${loadResume}: the run goes on`);
+      return null;
+    }
+  }
+  ctx.run.loadStop = { load: Math.round(n * 100) / 100, maxLoad, loadResume, waitedSec: Math.round(waitedMs / 1000) };
+  say(ctx, `load ${loadText(n)} stayed at or above run.loadResume ${loadResume} for ${Math.round(waitedMs / 60_000)} min: the run stops at gate:limit (load)`);
+  return toLimit(ctx, "load", ctx.run.next);
+}

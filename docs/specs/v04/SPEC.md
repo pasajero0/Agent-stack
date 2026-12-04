@@ -208,6 +208,7 @@ Run status moves `running` ⇄ `waiting` (at a gate), and ends `finished` | `can
 | implement:T*n*/F*k*, gate:plan-approve, gate:accept | the spec changed since its approval | gate:spec-approve → `returnTo` (approve again) or cancelled | AC-88 |
 | gate:spec-approve (after a change) | `a <reason>` or plain `a` | `returnTo` (the driver writes the `## Changes` entry and commits the spec) | AC-88 (defer1 AC-4) |
 | gate:spec-approve (after a change) | `r` | `returnTo`, the approved spec restored | AC-88 (defer1 AC-5) |
+| gate:spec-approve (after a change) | `p <reason>` or plain `p` | plan (replan); `returnTo` null | AC-88 (replan1 AC-2) |
 
 **Quick mode**
 
@@ -324,7 +325,7 @@ and the driver exits with code 3.
 - **Spec role budget (size1):** the spec prompt and `/spec` tell the role the confirmed size and its budget,
   and what to cut first: repeats of an earlier spec or the glossary (link instead), a local term used once,
   more than one criterion per behaviour, a section that only restates the task. A role over budget writes one
-  line `Over budget: <why>` in the spec. The two pairs are constants `SPEC_BUDGET` in `steps-spec.ts`; the reason
+  line `Over budget: <why>` in the spec. The two pairs are constants `SPEC_BUDGET` in `spec-helpers.ts`; the reason
   is run r-20261130-004515 (584 lines, 23 criteria for a small task).
 - **limit**:
   - reasons attempts, blocked or review loop: `r` retry, `c` cancel;
@@ -1313,6 +1314,8 @@ Manual check, once, with the real `claude` on a scratch repo:
 
 ## Changes
 
+- 2026-12-04 — state table (gate:spec-approve, AC-88): new row `p <reason>` or plain `p` → `replan` (plan role,
+  `returnTo` null), then gate:plan-approve and the first new sub-task. Why: replan1.
 - 2026-12-01 — Gate card (spec-approve), Spec review loop, Role outputs (spec): review1. Why: Claude Code
   itself refuses a headless role any Write under `.claude/` (defect #83), so the spec role now returns
   `fullPasses`, `findings` and `excerpts` in its answer and the driver writes the two files. With no full pass,

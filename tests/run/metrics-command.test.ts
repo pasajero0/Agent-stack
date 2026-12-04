@@ -113,7 +113,7 @@ describe("agent-stack metrics command", () => {
       ],
     });
     const stats = collectStats(dir, new Date());
-    expect(read(metricsDir(), "runs.csv")).toBe(toCsv(RUNS_COLUMNS, runsRows(stats.runs)));
+    expect(read(metricsDir(), "runs.csv")).toBe(toCsv(RUNS_COLUMNS, runsRows(stats.runs, dir)));
     expect(read(metricsDir(), "steps.csv")).toBe(toCsv(STEPS_COLUMNS, stepsRows(dir, stats.runs)));
     expect(read(metricsDir(), "stops.csv")).toBe(header(STOPS_COLUMNS));
     expect(readdirSync(metricsDir()).sort()).toEqual([...FILES].sort());

@@ -4,16 +4,18 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { parseRoute, type Route, type Routing } from "../routing.js";
-import { isObj } from "../config.js";
+import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { currentBranch, git, headSha, softReset } from "../git.js";
-import { conflictText, implementPrompt } from "../prompts.js";
-import { parseImplement, type ImplementOutput } from "../schemas.js";
+import { conflictText, implementPrompt } from "./prompts-task.js";
+import type { ImplementOutput } from "../schemas.js";
+import { parseImplement } from "../schemas-parse.js";
 import { runDir } from "../store.js";
 import type { Role, RunTask } from "../types.js";
-import { roleCall } from "./call.js";
-import { driverCheck, Interrupted, requireAllowed, resumeHint, type Ctx, type StepHandler, type TaskInfo } from "./context.js";
+import { NetworkStop, roleCall } from "./call.js";
+import { Interrupted, resumeHint, type Ctx, type StepHandler, type TaskInfo } from "./context.js";
+import { driverCheck, requireAllowed } from "./driver-check.js";
+import { implementRoute } from "./plan-helpers.js";
 import { baseOf, failAttempt, taskOf, timedOutError, toLimit } from "./task-core.js";
 import { taskNext } from "./transitions.js";
 import { specChanged, toSpecApprove } from "./spec-change.js";
@@ -21,19 +23,8 @@ import { commandName } from "./command.js";
 
 const short = (sha: string): string => sha.slice(0, 7);
 const CONTINUE = "continue from `git status`.";
-
-/**
- * The route of an implement attempt, never stored (effort1 AC-2..AC-5, AC-17, AC-18). In order: retry (an attempt
- * after the first, or a fix task), risky, the cell `routing.<tier>.<complexity>`. Q1 carries the quick cell
- * (the run file's `cell`, else M·medium) in its task info; a fix task and Q1 are never risky.
- */
-export function implementRoute(routing: Routing, info: TaskInfo, task: RunTask): Route {
-  const value = task.attempts > 1 || info.fix ? routing.retry : info.risky ? routing.risky : routing[info.tier][info.complexity];
-  const route = parseRoute(value);
-  // The routing passed checkRouting when the run started or resumed.
-  if (route === null) throw new RunError(`gates.json routing has no valid route for ${info.id}: ${String(value)}.`, 1);
-  return route;
-}
+/** Q1: the line a network stop adds in front of the feedback; added once, however many network stops follow. */
+export const NETWORK_FEEDBACK = "The previous call failed on the network or proxy; no attempt was counted; " + CONTINUE;
 
 /**
  * Undoes a commit or a branch switch the role made (AC-43): soft-reset to taskBase, keeping the edits, and
@@ -110,10 +101,22 @@ export const implement: StepHandler = async (ctx, id) => {
     task.taskBase = base;
   }
   if (task.attempts === 0) task.attempts = 1;
-  const commands = { test: ctx.cfg.commands.test, lint: ctx.cfg.commands.lint, verify: info.verify, testFile: ctx.cfg.commands.testFile };
+  const commands = { test: ctx.cfg.commands.test, lint: ctx.cfg.commands.lint, verify: info.verify, testFile: ctx.cfg.commands.testFile, testGlobs: ctx.cfg.testGlobs };
   const prompt = implementPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, feedback: task.lastFeedback, humanAnswers: task.humanAnswers ?? [], commands });
   const route = implementRoute(ctx.cfg.routing, info, task);
-  const r = await roleCall(ctx, { role: "implement", commands }, route.model, prompt, parseImplement, route.effort);
+  let r: Awaited<ReturnType<typeof roleCall<ImplementOutput>>>;
+  try {
+    r = await roleCall(ctx, { role: "implement", commands }, route.model, prompt, parseImplement, route.effort);
+  } catch (e) {
+    // Q1 (defect 80): the network failed on every call; no attempt is counted, and the human retries at gate:limit.
+    if (e instanceof NetworkStop) {
+      // The network line goes in front: the review findings and red checks of this attempt stay in the feedback.
+      const fb = task.lastFeedback;
+      if (!fb?.startsWith(NETWORK_FEEDBACK)) task.lastFeedback = fb ? `${NETWORK_FEEDBACK}\n\n${fb}` : NETWORK_FEEDBACK;
+      return toLimit(ctx, "network", ctx.run.next);
+    }
+    throw e;
+  }
   const stray = undoGitSideEffects(ctx, task);
   if (r.kind === "fuse") {
     // A call stopped by error_max_budget_usd left edits, like an interrupted implement (AC-30, AC-35).
@@ -124,7 +127,11 @@ export const implement: StepHandler = async (ctx, id) => {
   }
   if (r.kind === "failed") {
     const why = `The previous attempt ended early: ${r.message}. Its edits are kept; ${CONTINUE}`;
-    return failAttempt(ctx, task, stray ? `${why}\n${stray}` : why);
+    // Q1: an error during execution (an API or environment error) is not the model's weakness, so the retry keeps
+    // the route. Max turns and the step timeout are the model's own ending: the retry route. A network failure
+    // never gets here: it is infra, roleCall throws, and no attempt is counted. A commit or a branch switch by the
+    // role (stray) is the model's own: the retry route.
+    return failAttempt(ctx, task, stray ? `${why}\n${stray}` : why, r.ending === "exec-error" && stray === null);
   }
   ctx.run.humanDecisions.push(...r.value.needsHumanDecision);
   if (stray) return failAttempt(ctx, task, stray);
@@ -161,7 +168,7 @@ export function lastCallOutput<T>(ctx: Ctx, role: Role, parse: (v: unknown) => T
   } catch {
     return null;
   }
-  const out = parse(isObj(raw) && isObj(raw.result) ? raw.result.structured_output : undefined);
+  const out = parse(isRecord(raw) && isRecord(raw.result) ? raw.result.structured_output : undefined);
   return typeof out === "string" ? null : out;
 }
 

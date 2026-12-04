@@ -12,7 +12,7 @@ import type { Ctx, ModeSteps } from "../../src/run/engine/context.js";
 import { runLoop } from "../../src/run/engine/loop.js";
 import { quickMode } from "../../src/run/engine/steps-quick.js";
 import { selectPrompter } from "../../src/run/gate.js";
-import { humanFeedback } from "../../src/run/engine/gates.js";
+import { humanFeedback } from "../../src/run/engine/gates/common.js";
 import { BRANCH, DESC, impl, lines, makeFakeExecutable, quietProcesses, repo, review, sh, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -307,14 +307,15 @@ describe("quick mode: attempts, review and the fuse", () => {
     expect(run.tasks[0]?.pendingChanges).toEqual(["deleted test file tests/b.test.ts"]);
   });
 
-  it("v04 AC-66: r at gate:limit (tests-changed) is a new attempt on Opus with the list and the comment", async () => {
+  it("v04 AC-66: r at gate:limit (tests-changed) is a new attempt on the same route (Q1) with the list and the comment", async () => {
     const r = repo();
     write(r.dir, "tests/readme.test.ts", 'it("a", () => {\n  expect(1).toBe(1);\n  expect(2).toBe(2);\n});\n');
     git(r.dir, "add", "-A");
     git(r.dir, "commit", "-q", "-m", "test: readme");
     r.script([
       impl({ writes: { "README.md": "# demo\nfixed\n", "tests/readme.test.ts": 'it("a", () => {\n  expect(1).toBe(1);\n});\n' } }),
-      impl({ model: "opus", writes: { "tests/readme.test.ts": 'it("a", () => {\n  expect(1).toBe(1);\n  expect(2).toBe(2);\n});\n' } }),
+      // Q1: a changed test is not the model's weakness, so the new attempt keeps sonnet (not the retry route).
+      impl({ writes: { "tests/readme.test.ts": 'it("a", () => {\n  expect(1).toBe(1);\n  expect(2).toBe(2);\n});\n' } }),
     ]);
     expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
     expect(text(r)).toContain("tests/readme.test.ts: assertions 2 → 1");

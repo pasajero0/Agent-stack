@@ -8,7 +8,8 @@ import { chmodSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { fixComment } from "../../src/run/engine/gates.js";
+import { fixComment } from "../../src/run/engine/gates/common.js";
+import { overLimitFiles } from "../../src/run/engine/gates/measure.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -44,7 +45,8 @@ async function stopped(...more: ReturnType<typeof impl>[]): Promise<Repo> {
 
 describe("measure2: the answers at gate:measure", () => {
   it("measure2 AC-4: f <text> records a fix, adds F1 with the text, the red line and its tail, and the run measures again", async () => {
-    const r = await stopped(impl({ model: "opus", writes: { "README.md": "# demo\nsecond\n" } }));
+    // Q1: a fix task from gate:measure keeps its own route (the quick cell, sonnet), not the retry route.
+    const r = await stopped(impl({ writes: { "README.md": "# demo\nsecond\n" } }));
     expect(await resumeRun({ ...r.opts({ gate: ["f make it second"] }) }), text(r)).toBe(3);
     const run = r.run();
     expect(run.gates.at(-1)).toMatchObject({ gate: "gate:measure", decision: "fix", comment: "make it second" });
@@ -81,6 +83,61 @@ describe("measure2: the answers at gate:measure", () => {
     const facts = run.card?.facts ?? [];
     expect(facts).toContain("Health: .claude/bin/health → 1 RED");
     expect(facts).toContain("Accepted at gate:measure: the limit is known");
+  });
+
+  it("Q1 AC-1: the same red health after a fix task keeps the accepted answer, records it, and does not stop again", async () => {
+    // Q1: a fix task from gate:accept keeps its own route (the quick cell, sonnet), not the retry route.
+    const r = await stopped(impl({ writes: { "other.txt": "x\n" } }));
+    expect(await resumeRun({ ...r.opts({ gate: ["a the limit is known"] }) }), text(r)).toBe(3);
+    expect(r.run().next).toBe("gate:accept");
+    expect(await resumeRun({ ...r.opts({ gate: ["r change other.txt"] }) }), text(r)).toBe(3);
+    const run = r.run();
+    // The fix task changed the tree; health is red with the same file and line count; no second question.
+    expect(run.tasks.some((t) => t.id === "F1")).toBe(true);
+    expect(run.next).toBe("gate:accept");
+    const accepts = run.gates.filter((g) => g.gate === "gate:measure" && g.decision === "accept");
+    expect(accepts.map((g) => g.comment)).toEqual(["the limit is known", "the limit is known"]);
+    expect(run.gates.some((g) => g.gate === "gate:measure" && g.decision === "fix")).toBe(false);
+    expect(text(r)).toContain("the same files are over the limit with the same line counts");
+  });
+
+  it("Q1 AC-1: a hand edit after the accept shows the gate:measure card again, even with the same red health", async () => {
+    const r = await stopped();
+    expect(await resumeRun({ ...r.opts({ gate: ["a the limit is known"] }) }), text(r)).toBe(3);
+    expect(r.run().next).toBe("gate:accept");
+    // A hand edit, committed by the human while gate:accept waits: a commit that is not a fix task's.
+    write(r.dir, "notes.txt", "hand edit\n");
+    git(r.dir, "add", "notes.txt");
+    git(r.dir, "commit", "-q", "-m", "docs: hand notes");
+    // Health is red with the same file and line count, but the tree changed by hand: the card is shown again, and
+    // v04 AC-68 refuses the --answer given for the earlier card.
+    expect(await resumeRun({ ...r.opts(), answers: ["a the limit is known"] }), text(r)).toBe(1);
+    const run = r.run();
+    expect(run.next).toBe("gate:measure");
+    expect(run.card?.gate).toBe("measure");
+    const accepts = run.gates.filter((g) => g.gate === "gate:measure" && g.decision === "accept");
+    expect(accepts.map((g) => g.comment)).toEqual(["the limit is known"]);
+    expect(text(r)).not.toContain("the same files are over the limit with the same line counts");
+  });
+
+  it("Q1 AC-1: overLimitFiles reads the file and the line count of each over-limit line, sorted", () => {
+    const tail = ["  maxFileLines  450", "  over limit: src/b.ts base 300 now 450 limit 400 broken", "  over limit: src/a.ts base new now 500 limit 400 broken"].join("\r\n");
+    expect(overLimitFiles(tail)).toEqual(["src/a.ts:500", "src/b.ts:450"]);
+    expect(overLimitFiles("  over limit: src/a.ts base new now 501 limit 400 broken")).not.toEqual(["src/a.ts:500"]);
+    expect(overLimitFiles("nothing here")).toEqual([]);
+  });
+
+  it("Q1 AC-2: GateChanged at gate:measure keeps the steps, so the measure work entry of the new source stays", async () => {
+    const r = await stopped();
+    const measures = (): number => r.run().steps.filter((s) => s.step === "measure").length;
+    const before = measures();
+    // A hand edit while the gate waits: the source changes, the answer is refused, the new measurements stay.
+    write(r.dir, "notes.txt", "hand edit\n");
+    expect(await resumeRun({ ...r.opts(), answers: ["a the limit is known"] }), text(r)).toBe(1);
+    const run = r.run();
+    expect(run.gates.some((g) => g.gate === "gate:measure" && g.decision === "accept")).toBe(false);
+    expect(run.next).toBe("gate:measure");
+    expect(measures()).toBe(before + 1);
   });
 
   it("measure2 AC-7: a blank reason is refused, nothing is recorded, the gate keeps waiting", async () => {

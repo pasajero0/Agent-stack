@@ -34,3 +34,4 @@ A later change to an accepted ADR goes into its `## Amendments` with a date.
 | [0010](0010-spec-stays-markdown.md) | The spec stays markdown; JSON only for role outputs | Accepted |
 | [0011](0011-layers.md) | Two modules on a shared kernel; five dependency rules in `src/` | Accepted |
 | [0012](0012-file-size.md) | One job per file: aim for 100–200 lines, limit 300 | Accepted |
+| [0013](0013-tuning-loop-first.md) | Measure and speed up the driver until quality holds; no new features before that | Accepted |

@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { startRun } from "../../src/run/engine/index.js";
-import { limitAnswers } from "../../src/run/engine/gates.js";
+import { limitAnswers } from "../../src/run/engine/gates/limit.js";
 import type { Routing } from "../../src/run/routing.js";
 import { DESC, impl, makeFakeExecutable, repo, text } from "./engine-fixture.js";
 
@@ -21,8 +21,7 @@ const label = (reason: string, routing: Routing, key = "r"): string | undefined 
   limitAnswers(reason, routing).find((a) => a.key === key)?.label;
 
 describe("gate:limit answer labels", () => {
-  it("effort1 AC-11: tests-changed and an other reason show the retry route (default routing: opus · high)", () => {
-    expect(label("tests-changed", ROUTING)).toBe("retry with a comment (a new attempt, opus · high)");
+  it("effort1 AC-11: an other reason shows the retry route (default routing: opus · high)", () => {
     expect(label("blocked", ROUTING)).toBe("retry (a new attempt, opus · high)");
     expect(label("attempts", ROUTING)).toBe("retry (a new attempt, opus · high)");
     expect(label("review-loop", ROUTING)).toBe("retry (a new attempt, opus · high)");
@@ -30,8 +29,13 @@ describe("gate:limit answer labels", () => {
 
   it("effort1 AC-11: a changed retry route shows in the label", () => {
     const changed = { ...ROUTING, retry: "sonnet·max" };
-    expect(label("tests-changed", changed)).toBe("retry with a comment (a new attempt, sonnet · max)");
     expect(label("other", changed)).toBe("retry (a new attempt, sonnet · max)");
+  });
+
+  it("Q1: the tests-changed retry says the new attempt keeps its route, and names no retry route", () => {
+    for (const routing of [ROUTING, { ...ROUTING, retry: "sonnet·max" }]) {
+      expect(label("tests-changed", routing)).toBe("retry with a comment (a new attempt on the same route)");
+    }
   });
 
   it("effort1 AC-11: the card of a stopped run names the route of gates.json", async () => {

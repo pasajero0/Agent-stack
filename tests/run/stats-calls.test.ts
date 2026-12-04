@@ -127,10 +127,17 @@ describe("run stats calls", () => {
       "r1: calls/01-plan.json is not a call file",
       "r1: calls/2-other.json is not a call file",
       "r1: calls/notes.txt is not a call file",
-      "r1: calls/sub is not a call file",
     ]);
     expect(s.roles.review.calls).toBe(1);
     expect(s.roles.plan.calls).toBe(0);
+  });
+
+  it("Q1: a folder in calls/ (a .claude/) is skipped without a warning", () => {
+    put("1-review.json", rec(OK_REVIEW));
+    mkdirSync(join(dir, "calls", ".claude"));
+    const s = readCalls(dir, run(1), false);
+    expect(s.warnings).toEqual([]);
+    expect(s.roles.review.calls).toBe(1);
   });
 
   it("stats1 AC-19: files numbered 0 or above calls are outside the range; live, above is skipped", () => {
@@ -160,6 +167,36 @@ describe("run stats calls", () => {
     const s = readCalls(dir, run(3), false);
     expect(s.missing).toBe(3);
     expect(s.warnings).toEqual(["r1: calls/ cannot be listed"]);
+  });
+
+  it("Q1: a call file with outcome takes the outcome, not the schema check", () => {
+    put("1-plan.json", { ...(rec(OK_REVIEW) as object), outcome: "ok" });
+    put("2-plan.json", { ...(rec(OK_PLAN) as object), outcome: "max-turns" });
+    const s = readCalls(dir, run(2), false);
+    expect(s.roles.plan.outcomes).toMatchObject({ ok: 1, "max-turns": 1, schema: 0 });
+  });
+
+  it("Q1: an old call file takes the outcome of its progress.log end line", () => {
+    put("1-plan.json", rec(OK_REVIEW));
+    put("2-plan.json", rec(OK_PLAN));
+    writeFileSync(
+      join(dir, "progress.log"),
+      [
+        "2026-01-01T00:00:00.000Z\tspec\t-> spec · plan · opus · call 1/50 ...",
+        "2026-01-01T00:00:05.000Z\tspec\t   ok in 5s",
+        "2026-01-01T00:00:06.000Z\tspec\t-> spec · plan · opus · call 2/50 ...",
+        "2026-01-01T00:00:09.000Z\tspec\t   exec-error in 3s",
+      ].join("\n") + "\n"
+    );
+    const s = readCalls(dir, run(2), false);
+    expect(s.roles.plan.outcomes).toMatchObject({ ok: 1, "exec-error": 1, schema: 0 });
+  });
+
+  it("Q1: an old call file with no outcome and no log line falls back to the schema check", () => {
+    put("1-plan.json", rec(OK_REVIEW));
+    put("2-plan.json", rec(OK_PLAN));
+    const s = readCalls(dir, run(2), false);
+    expect(s.roles.plan.outcomes).toMatchObject({ ok: 1, schema: 1 });
   });
 
   it("stats1 AC-19: no calls/ with calls 0 gives no warning", () => {

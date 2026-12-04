@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { loadRunConfig } from "../../src/run/config.js";
 import { RunError } from "../../src/run/errors.js";
 import { readRunStrict, runDir } from "../../src/run/store.js";
-import { statsRun } from "../../src/run/engine/index.js";
+import { statsRun } from "../../src/run/stats/run.js";
 
 let dir: string;
 beforeEach(() => {

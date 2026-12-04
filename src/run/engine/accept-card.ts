@@ -1,6 +1,6 @@
 /**
- * What gate:accept says about deferred tasks (defer1 AC-2): which ids the final check runs, and the card lines.
- * Pure functions of the run file, so the task mode and the card share one answer.
+ * What gate:accept says about deferred tasks (defer1 AC-2): which ids the final check runs, and the card lines;
+ * and each task's test change lines. Pure functions of the run file, so the task mode and the card share one answer.
  */
 import type { RunFile, RunTask } from "../types.js";
 
@@ -34,6 +34,32 @@ export function deferredLine(t: RunTask): string {
   const patch = d.patch === null ? "no changes to keep" : `patch ${d.patch}`;
   return `${t.id}: deferred (${d.limitReason}): ${d.reason}; attempts ${t.attempts}; ${patch}`;
 }
+
+/** The card line when no final check ran because every plan task is deferred; empty otherwise. */
+export const allDeferredLines = (run: RunFile): string[] =>
+  everyTaskDeferred(run) ? ["Final check: none (every task is deferred)"] : [];
+
+/**
+ * After a fix task the final check is skipped on purpose: one line says why and what ran instead (the fix task's
+ * checks, with their commands and exits); empty when the last task is not a fix task. No colon after "check", so
+ * the line is not counted as a final check result.
+ */
+export function fixSkipLines(run: RunFile): string[] {
+  const last = run.tasks.at(-1);
+  if (last === undefined || !isFix(last.id)) return [];
+  const ran = last.checks.filter((c) => !c.skipped).map((c) => `${c.cmd} → ${c.exit}`).join("; ");
+  return [`Final check skipped after fix task ${last.id}: its own checks cover every task's verify; ran instead: ${ran || "none"}`];
+}
+
+/**
+ * One task's test change lines, kept whole on the card: the changes the human allowed (AC-66), the changes the
+ * implementer listed with a reason (Q1), and the test runner config changes that passed (defect 58).
+ */
+export const testChangeLines = (t: RunTask): string[] => [
+  ...t.allowedChanges.map((c) => `${t.id} test change allowed: ${c}`),
+  ...(t.listedChanges ?? []).map((c) => `${t.id} test change listed: ${c}`),
+  ...(t.passedChanges ?? []).map((c) => `${t.id} ${c}`),
+];
 
 /** The final check line's scope: `(every task)`, or the left-out ids when a task is deferred. */
 export function finalScope(run: RunFile): string {

@@ -1,7 +1,9 @@
-/** Hand-written validation and typed parsing of role outputs. Spec: docs/specs/v04/SPEC.md, "Role outputs". The JSON schemas are in role-schemas.ts. */
-import { COMMIT_TYPES, type CommitType } from "./role-schemas.js";
+/** Hand-written validation of role outputs, and their types. Parsing into typed values is in schemas-parse.ts. Spec: docs/specs/v04/SPEC.md, "Role outputs". The JSON schemas are in role-schemas.ts. */
+import { COMMIT_TYPES } from "./role-schemas.js";
 import { cleanFindingText } from "./engine/spec-findings.js";
-import type { Role } from "./types.js";
+import type { ImplementBase } from "./listed-changes.js";
+import type { Role, SpecOutput, SpecReviewFinding } from "./types.js";
+import { isRecord } from "../utils/is-record.js";
 
 export { roleSchemas, type CommitType, type RoleSchema } from "./role-schemas.js";
 
@@ -30,23 +32,7 @@ export interface ClarifyOutput {
   split?: { id: string; goal: string }[];
 }
 
-export interface SpecOutput {
-  specPath: string;
-  summary: string;
-  needsHumanDecision: string[];
-  /** Full review passes the spec role made, 0..3. */
-  fullPasses: number;
-  findings: SpecReviewFinding[];
-  excerpts: string;
-}
-
-export interface SpecReviewFinding {
-  severity: "critical" | "warning" | "suggestion";
-  status: "open" | "closed";
-  section: string;
-  line: string;
-  text: string;
-}
+export type { SpecOutput, SpecReviewFinding };
 
 export interface PlanOutput {
   summary: string;
@@ -68,12 +54,6 @@ export interface TestConflict {
   reason: string;
 }
 
-interface ImplementBase {
-  report: string;
-  commit: { type: CommitType; subject: string };
-  needsHumanDecision: string[];
-}
-
 /** A conflict comes exactly with TEST_CONFLICT (AC-64). */
 export type ImplementOutput =
   | (ImplementBase & { status: "DONE" | "BLOCKED"; conflict?: undefined })
@@ -81,11 +61,7 @@ export type ImplementOutput =
 
 type Obj = Record<string, unknown>;
 
-function isObj(v: unknown): v is Obj {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
-function isStr(v: unknown): v is string {
+export function isStr(v: unknown): v is string {
   return typeof v === "string";
 }
 
@@ -98,7 +74,7 @@ function oneOf(v: unknown, allowed: string[]): boolean {
 }
 
 function checkFinding(f: unknown): boolean {
-  if (!isObj(f)) return false;
+  if (!isRecord(f)) return false;
   return (
     oneOf(f.severity, ["critical", "warning", "suggestion"]) &&
     isStr(f.text) &&
@@ -108,7 +84,7 @@ function checkFinding(f: unknown): boolean {
 }
 
 function pair(v: unknown, a: string, b: string): boolean {
-  return isObj(v) && isStr(v[a]) && isStr(v[b]);
+  return isRecord(v) && isStr(v[a]) && isStr(v[b]);
 }
 
 function nonEmpty(v: unknown): boolean {
@@ -122,12 +98,12 @@ function checkClarify(o: Obj): string | null {
     o.minor !== undefined &&
     (!Array.isArray(o.minor) ||
       o.minor.length > 10 ||
-      !o.minor.every((m) => isObj(m) && nonEmpty(m.text) && nonEmpty(m.recommended)))
+      !o.minor.every((m) => isRecord(m) && nonEmpty(m.text) && nonEmpty(m.recommended)))
   )
     return "minor must be at most 10 of {text, recommended}, both non-empty";
   if (o.bigger !== undefined && !isStr(o.bigger)) return "bigger must be a string";
   if (!oneOf(o.size, ["task", "story", "epic"])) return "size must be task, story or epic";
-  if (!pair(o.stage, "id", "title") || !isObj(o.stage) || !nonEmpty(o.stage.id) || !nonEmpty(o.stage.title))
+  if (!pair(o.stage, "id", "title") || !isRecord(o.stage) || !nonEmpty(o.stage.id) || !nonEmpty(o.stage.title))
     return "stage must be {id, title}, both non-empty";
   if (o.split !== undefined && !(Array.isArray(o.split) && o.split.every((s) => pair(s, "id", "goal"))))
     return "split must be {id, goal}[]";
@@ -135,8 +111,8 @@ function checkClarify(o: Obj): string | null {
   return null;
 }
 
-function isConflict(v: unknown): v is TestConflict {
-  return isObj(v) && nonEmpty(v.test) && nonEmpty(v.criterion) && nonEmpty(v.reason);
+export function isConflict(v: unknown): v is TestConflict {
+  return isRecord(v) && nonEmpty(v.test) && nonEmpty(v.criterion) && nonEmpty(v.reason);
 }
 
 function checkImplement(o: Obj): string | null {
@@ -145,14 +121,14 @@ function checkImplement(o: Obj): string | null {
     return "TEST_CONFLICT needs conflict: {test, criterion, reason}, all non-empty";
   if (o.status !== "TEST_CONFLICT" && o.conflict !== undefined) return "conflict goes only with TEST_CONFLICT";
   if (!isStr(o.report)) return "report must be a string";
-  if (!isObj(o.commit) || !oneOf(o.commit.type, COMMIT_TYPES) || !nonEmpty(o.commit.subject))
+  if (!isRecord(o.commit) || !oneOf(o.commit.type, COMMIT_TYPES) || !nonEmpty(o.commit.subject))
     return "commit must be {type, subject} with a known type and a non-empty subject";
   if (!isStrArray(o.needsHumanDecision)) return "needsHumanDecision must be a string array";
   return null;
 }
 
 function checkEntry(e: unknown): boolean {
-  return isObj(e) && isStr(e.path) && isStr(e.why) && (e.lines === undefined || isStr(e.lines));
+  return isRecord(e) && isStr(e.path) && isStr(e.why) && (e.lines === undefined || isStr(e.lines));
 }
 
 function checkScout(o: Obj): string | null {
@@ -170,7 +146,7 @@ function checkReview(o: Obj): string | null {
 }
 
 function checkSpecFinding(f: unknown): string | null {
-  if (!isObj(f)) return "each finding must be an object";
+  if (!isRecord(f)) return "each finding must be an object";
   if (!oneOf(f.severity, ["critical", "warning", "suggestion"])) return "finding severity must be critical, warning or suggestion";
   if (!oneOf(f.status, ["open", "closed"])) return "finding status must be open or closed";
   if (!isStr(f.section)) return "finding section must be a string";
@@ -194,7 +170,7 @@ function checkSpecReview(o: Obj): string | null {
 
 /** Returns null when `value` matches the role's schema, else a short description of the first mismatch. */
 export function validateOutput(role: Role, value: unknown): string | null {
-  if (!isObj(value)) return "output must be an object";
+  if (!isRecord(value)) return "output must be an object";
   switch (role) {
     case "clarify":
       return checkClarify(value);
@@ -228,126 +204,4 @@ export function blockingCount(r: ReviewOutput): number {
 
 export function isBlocking(r: ReviewOutput): boolean {
   return blockingCount(r) > 0;
-}
-
-function strings(v: unknown): string[] {
-  return Array.isArray(v) ? v.filter(isStr) : [];
-}
-
-function oneLine(s: string): string {
-  return s.replace(/\s+/gu, " ").trim();
-}
-
-function sizeOf(v: unknown): ClarifyOutput["size"] | null {
-  return v === "task" || v === "story" || v === "epic" ? v : null;
-}
-
-function commitTypeOf(v: unknown): CommitType | null {
-  return COMMIT_TYPES.find((t) => t === v) ?? null;
-}
-
-/** Validates against the clarify schema, then returns the typed value; else the mismatch text. */
-export function parseClarify(v: unknown): ClarifyOutput | string {
-  const err = validateOutput("clarify", v);
-  if (err !== null) return err;
-  if (!isObj(v) || !isObj(v.stage)) return "output must be an object";
-  const size = sizeOf(v.size);
-  if (size === null || !isStr(v.stage.id) || !isStr(v.stage.title)) return "size must be task, story or epic";
-  const questions: ClarifyOutput["questions"] = [];
-  for (const q of Array.isArray(v.questions) ? v.questions : []) {
-    if (isObj(q) && isStr(q.text) && isStr(q.recommended)) questions.push({ text: q.text, recommended: q.recommended });
-  }
-  const minor: ClarifyOutput["minor"] = [];
-  for (const m of Array.isArray(v.minor) ? v.minor : []) {
-    if (isObj(m) && isStr(m.text) && isStr(m.recommended))
-      minor.push({ text: oneLine(m.text), recommended: oneLine(m.recommended) });
-  }
-  const out: ClarifyOutput = { questions, minor, size, stage: { id: v.stage.id, title: v.stage.title } };
-  if (isStr(v.bigger) && oneLine(v.bigger) !== "") out.bigger = oneLine(v.bigger);
-  if (Array.isArray(v.split)) {
-    out.split = [];
-    for (const s of v.split) if (isObj(s) && isStr(s.id) && isStr(s.goal)) out.split.push({ id: s.id, goal: s.goal });
-  }
-  return out;
-}
-
-export function parseSpecOut(v: unknown): SpecOutput | string {
-  const err = validateOutput("spec", v);
-  if (err !== null) return err;
-  if (!isObj(v) || !isStr(v.specPath) || !isStr(v.summary) || typeof v.fullPasses !== "number" || !isStr(v.excerpts))
-    return "output must be an object";
-  const findings: SpecReviewFinding[] = [];
-  for (const f of Array.isArray(v.findings) ? v.findings : []) {
-    if (!isObj(f) || !isStr(f.section) || !isStr(f.line) || !isStr(f.text)) continue;
-    const severity = severityOf(f.severity);
-    if (severity === null || (f.status !== "open" && f.status !== "closed")) continue;
-    findings.push({ severity, status: f.status, section: f.section, line: f.line, text: f.text });
-  }
-  return {
-    specPath: v.specPath,
-    summary: v.summary,
-    needsHumanDecision: strings(v.needsHumanDecision),
-    fullPasses: v.fullPasses,
-    findings,
-    excerpts: v.excerpts,
-  };
-}
-
-/** Validates against the scout schema (scout1), then returns the typed entries; else the mismatch text. */
-export function parseScout(v: unknown): ScoutOutput | string {
-  const err = validateOutput("scout", v);
-  if (err !== null) return err;
-  if (!isObj(v) || !Array.isArray(v.entries)) return "output must be an object";
-  const entries: ScoutOutput["entries"] = [];
-  for (const e of v.entries) {
-    if (!isObj(e) || !isStr(e.path) || !isStr(e.why)) return "entries must be {path, lines?, why}[]";
-    entries.push(isStr(e.lines) ? { path: e.path, lines: e.lines, why: e.why } : { path: e.path, why: e.why });
-  }
-  return { entries };
-}
-
-export function parsePlanOut(v: unknown): PlanOutput | string {
-  const err = validateOutput("plan", v);
-  if (err !== null) return err;
-  if (!isObj(v) || !isStr(v.summary) || !Array.isArray(v.tasks)) return "output must be an object";
-  return { summary: v.summary, tasks: v.tasks, needsHumanDecision: strings(v.needsHumanDecision) };
-}
-
-export function parseImplement(v: unknown): ImplementOutput | string {
-  const err = validateOutput("implement", v);
-  if (err !== null) return err;
-  if (!isObj(v) || !isObj(v.commit) || !isStr(v.report) || !isStr(v.commit.subject)) return "output must be an object";
-  const type = commitTypeOf(v.commit.type);
-  if (type === null) return "commit must be {type, subject} with a known type";
-  const base: ImplementBase = { report: v.report, commit: { type, subject: v.commit.subject }, needsHumanDecision: strings(v.needsHumanDecision) };
-  if (v.status === "TEST_CONFLICT") {
-    if (!isConflict(v.conflict)) return "TEST_CONFLICT needs conflict: {test, criterion, reason}, all non-empty";
-    return { ...base, status: "TEST_CONFLICT", conflict: { test: v.conflict.test, criterion: v.conflict.criterion, reason: v.conflict.reason } };
-  }
-  if (v.status === "DONE" || v.status === "BLOCKED") return { ...base, status: v.status };
-  return "status must be DONE, BLOCKED or TEST_CONFLICT";
-}
-
-function severityOf(v: unknown): Finding["severity"] | null {
-  return v === "critical" || v === "warning" || v === "suggestion" ? v : null;
-}
-
-export function parseReview(v: unknown): ReviewOutput | string {
-  const err = validateOutput("review", v);
-  if (err !== null) return err;
-  if (!isObj(v) || typeof v.verifyProves !== "boolean") return "output must be an object";
-  const spec = v.spec === "pass" || v.spec === "fail" || v.spec === "unclear" ? v.spec : null;
-  const quality = v.quality === "pass" || v.quality === "fail" ? v.quality : null;
-  if (spec === null || quality === null) return "spec or quality is invalid";
-  const findings: Finding[] = [];
-  for (const f of Array.isArray(v.findings) ? v.findings : []) {
-    if (!isObj(f) || !isStr(f.text)) continue;
-    const severity = severityOf(f.severity);
-    if (severity === null) continue;
-    const finding: Finding = { severity, text: f.text };
-    if (isStr(f.file)) finding.file = f.file;
-    if (typeof f.line === "number") finding.line = f.line;
-    findings.push(finding);
-  }
-  return { spec, quality, verifyProves: v.verifyProves, findings };
 }

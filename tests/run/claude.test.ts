@@ -4,7 +4,10 @@ import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { join } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { buildArgs, callClaude, callScope, DENIAL_MAX, denialLine, PROJECT_ONLY_ENV, type CallSpec, type CallIo, type CallScope } from "../../src/run/claude.js";
+import { callClaude } from "../../src/run/claude.js";
+import { buildArgs, callScope, PROJECT_ONLY_ENV } from "../../src/run/model/args.js";
+import { DENIAL_MAX, denialLine } from "../../src/run/model/result.js";
+import type { CallSpec, CallIo, CallScope } from "../../src/run/model/types.js";
 import type { Role } from "../../src/run/types.js";
 
 type Commands = { test: string; lint: string; verify: string };
@@ -104,7 +107,6 @@ describe("buildArgs", () => {
     const args = buildArgs(impl({ test: "pnpm test", lint: "eslint --fix {file}", verify }, { model: "opus" }), SCOPE);
     expect(valueAfter(args, "--model")).toBe("opus");
     expect(variadic(args, "--allowedTools")).toEqual([
-      "Bash(pnpm test:*)",
       "Bash(eslint --fix:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
@@ -259,6 +261,12 @@ describe("callClaude with the fake claude", () => {
     expect(entry.env).toMatchObject(PROJECT_ONLY_ENV);
   });
 
+  it("Q1: the child's Bash goes back to the project folder after each command, so a cd leaves no .claude/ in a run folder", async () => {
+    await callClaude(spec("review"), io([{ output: { ok: true } }]));
+    const [entry] = logged();
+    expect(entry.env.CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR).toBe("1");
+  });
+
   it("v04 AC-2: writes calls/<n>-<role>.json with argv, exit code and result, never the prompt", async () => {
     await callClaude(spec("review"), io([{ output: { ok: true } }], { callNo: 4 }));
     const file = join(dir, "calls", "4-review.json");
@@ -268,6 +276,12 @@ describe("callClaude with the fake claude", () => {
     expect(rec.argv).toContain("--json-schema");
     expect(rec.exitCode).toBe(0);
     expect(rec.result.subtype).toBe("success");
+  });
+
+  it("Q1: the call file stores the outcome the driver decided", async () => {
+    await callClaude(spec("review"), io([{ output: { ok: true } }], { callNo: 5 }));
+    const rec = JSON.parse(readFileSync(join(dir, "calls", "5-review.json"), "utf8")) as { outcome: string };
+    expect(rec.outcome).toBe("ok");
   });
 
   it("v04 AC-2: ok reports permission denials and the cost", async () => {

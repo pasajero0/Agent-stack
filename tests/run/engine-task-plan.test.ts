@@ -361,9 +361,10 @@ describe("task mode: base-check, tasks and gate:accept", () => {
         review(),
       ]);
       expect(await resumeRun({ ...r.opts({ gate: ["a", "a"] }) }), text(r)).toBe(0);
-      // start check (1) + red check of attempt 1 (2) + its rerun (3, defect 56) + check of attempt 2 (4);
-      // one task, so no final check.
-      expect(readFileSync(join(r.dir, ".git/verify-runs"), "utf8").trim().split("\n")).toHaveLength(4);
+      // Q1: the base check at gate:plan-approve runs once each time the card is built (toPlanApprove shows it, the
+      // resume builds it again): 2. Then the start check (3) + red check of attempt 1 (4) + its rerun (5, defect 56)
+      // + check of attempt 2 (6); one task, so no final check.
+      expect(readFileSync(join(r.dir, ".git/verify-runs"), "utf8").trim().split("\n")).toHaveLength(6);
     });
 
     it("v04 AC-63: a start check that times out exits 1 before the implement call (AC-60)", async () => {
@@ -393,12 +394,12 @@ describe("task mode: base-check, tasks and gate:accept", () => {
     });
   });
 
-  it("v04 AC-22: reject at gate:accept implements a fix task F1 on Opus, checks every task's verify, reviews, commits and returns to gate:accept", async () => {
+  it("v04 AC-22: reject at gate:accept implements a fix task F1 on its own route (sonnet), checks every task's verify, reviews, commits and returns to gate:accept", async () => {
     const r = repo();
     await toPlanApprove(r, [
       plan(),
       ...twoTasksDone(),
-      impl({ model: "opus", writes: { "hello.txt": "hello, world\n" }, subject: "Greet the world" }),
+      impl({ model: "sonnet", writes: { "hello.txt": "hello, world\n" }, subject: "Greet the world" }),
       review(),
     ]);
     const code = await resumeRun({ ...r.opts({ gate: ["a", "r", "greet the world", "a"] }) });
@@ -415,5 +416,17 @@ describe("task mode: base-check, tasks and gate:accept", () => {
     expect(text(r).match(/Final check:/g)?.length).toBe(1);
     // AC-63: a fix task is not start-checked (every verify is green before it, by design).
     expect(run.tasks.find((t) => t.id === "F1")?.notes.join("\n") ?? "").not.toContain("passed before");
+  });
+
+  it("Q1: the gate:accept card after a fix task says the final check was skipped, why, and what ran instead", async () => {
+    const r = repo();
+    await toPlanApprove(r, [
+      plan(),
+      ...twoTasksDone(),
+      impl({ model: "sonnet", writes: { "hello.txt": "hello, world\n" }, subject: "Greet the world" }),
+      review(),
+    ]);
+    expect(await resumeRun({ ...r.opts({ gate: ["a", "r", "greet the world", "a"] }) }), text(r)).toBe(0);
+    expect(text(r)).toContain("Final check skipped after fix task F1: its own checks cover every task's verify; ran instead: .claude/bin/verify → 0");
   });
 });

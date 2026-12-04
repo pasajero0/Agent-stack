@@ -47,6 +47,17 @@ describe("health", () => {
     expect(r.out).toContain("ADR");
   });
 
+  it("Q1 AC-3: data and Markdown files are not counted for maxFileLines", () => {
+    const dir = repo();
+    write(dir, "evals/results/run.json", Array.from({ length: 500 }, (_, i) => `{"a": ${i}}`).join("\n") + "\n");
+    write(dir, "notes.md", "line\n".repeat(500));
+    write(dir, "src/small.ts", lines(10));
+    const r = health(dir);
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/maxFileLines\s+10\s+limit 400\s+ok\s+src\/small\.ts/);
+    expect(r.out).not.toContain("run.json");
+  });
+
   const series = (dir: string) =>
     readFileSync(join(dir, ".claude/tmp/health.jsonl"), "utf-8").trim().split("\n").map((l) => JSON.parse(l));
 

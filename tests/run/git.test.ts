@@ -154,6 +154,48 @@ describe("commitPaths", () => {
     ]);
   });
 
+  it("Q1 AC-3: commits a deletion that is already staged", () => {
+    put("b.txt", "b\n");
+    sh("rm", "-q", "a.txt");
+    const r = commitPaths(dir, ["a.txt"], "chore: drop a");
+    expect(r.output).not.toContain("did not match");
+    expect(r.ok).toBe(true);
+    expect(sh("show", "--name-status", "--format=", "HEAD")).toBe("D\ta.txt");
+    expect(dirtyPaths(dir)).toEqual(["b.txt"]);
+  });
+
+  it("Q1 AC-3: an unrelated staged path stays staged after a staged deletion is committed", () => {
+    put("b.txt", "b\n");
+    sh("add", "--", "b.txt");
+    put("b.txt", "b2\n"); // the staged content differs from the working tree
+    sh("rm", "-q", "a.txt");
+    const r = commitPaths(dir, ["a.txt"], "chore: drop a");
+    expect(r.ok).toBe(true);
+    expect(sh("show", "--name-status", "--format=", "HEAD")).toBe("D\ta.txt");
+    expect(sh("diff", "--cached", "--name-only")).toBe("b.txt");
+    expect(sh("show", ":b.txt")).toBe("b");
+  });
+
+  it("Q1 AC-3: a refused commit of a staged deletion gives ok:false and keeps the index", () => {
+    put("b.txt", "b\n");
+    sh("add", "--", "b.txt");
+    sh("rm", "-q", "a.txt");
+    writeFileSync(join(dir, ".git", "hooks", "commit-msg"), '#!/bin/sh\necho "hook says no" >&2\nexit 1\n', { mode: 0o755 });
+    const before = headSha(dir);
+    const r = commitPaths(dir, ["a.txt"], "chore: drop a");
+    expect(r.ok).toBe(false);
+    expect(r.sha).toBeNull();
+    expect(r.output).toContain("hook says no");
+    expect(headSha(dir)).toBe(before);
+    expect(sh("diff", "--cached", "--name-status").split("\n").sort()).toEqual(["A\tb.txt", "D\ta.txt"]);
+  });
+
+  it("Q1 AC-3: a body goes under the header", () => {
+    put("a.txt", "changed\n");
+    commitPaths(dir, ["a.txt"], "chore: x", "- a.txt: why");
+    expect(sh("log", "-1", "--format=%B")).toBe("chore: x\n\n- a.txt: why");
+  });
+
   it("v04 AC-20: a hook that refuses gives ok:false with the hook output", () => {
     put("a.txt", "changed\n");
     const hook = join(dir, ".git", "hooks", "commit-msg");

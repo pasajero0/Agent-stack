@@ -16,6 +16,9 @@ const DEFAULTS = {
   checkTimeoutMin: 15,
   quietTimeoutMin: 5,
   quickReviewLines: 120,
+  loadWarn: 20,
+  maxLoad: 40,
+  loadResume: 20,
 };
 
 const dirs: string[] = [];

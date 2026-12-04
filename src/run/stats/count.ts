@@ -12,6 +12,8 @@ export const STOP_REASONS: readonly StopReason[] = [
   "test-conflict",
   "tests-changed",
   "refused-command",
+  "network",
+  "load",
   "unknown",
 ];
 
@@ -28,9 +30,38 @@ export interface RunCount {
   limitStops: number;
   stopsByReason: Record<StopReason, number>;
   deferred: DeferredCount;
+  specChange: SpecChangeCount;
 }
 
-export const DEFER_REASONS = ["attempts", "blocked", "review-loop"] as const;
+/** Spec changes of a run (replan1 AC-8). */
+export interface SpecChangeCount {
+  /** gate:spec-approve records after the run's first `approve` record. */
+  records: number;
+  /** 1 when the run is cancelled and has a record, else 0. */
+  cancelledAfter: number;
+  /** Seconds from each edit wait's start to the next `implement:*` start; a wait with no such entry is left out. */
+  toNextSubTaskSec: number[];
+}
+
+export function specChangeCount(run: RunFile): SpecChangeCount {
+  const first = run.gates.findIndex((g) => g.gate === "gate:spec-approve" && g.decision === "approve");
+  const records = first < 0 ? 0 : run.gates.slice(first + 1).filter((g) => g.gate === "gate:spec-approve").length;
+  const steps = run.steps ?? [];
+  const plan = steps.findIndex((s) => s.step === "plan");
+  const toNextSubTaskSec: number[] = [];
+  if (plan >= 0) {
+    steps.forEach((s, i) => {
+      if (i <= plan || s.step !== "gate:spec-approve") return;
+      const next = steps.slice(i + 1).find((n) => n.step.startsWith("implement:"));
+      if (next === undefined) return;
+      const sec = (Date.parse(next.start) - Date.parse(s.start)) / 1000;
+      if (Number.isFinite(sec)) toNextSubTaskSec.push(Math.max(0, Math.round(sec)));
+    });
+  }
+  return { records, cancelledAfter: run.status === "cancelled" && records > 0 ? 1 : 0, toNextSubTaskSec };
+}
+
+export const DEFER_REASONS =["attempts", "blocked", "review-loop"] as const;
 
 /** Tasks the human deferred at gate:limit (defer1 AC-6). */
 export interface DeferredCount {
@@ -52,6 +83,8 @@ function emptyReasons(): Record<StopReason, number> {
     "test-conflict": 0,
     "tests-changed": 0,
     "refused-command": 0,
+    network: 0,
+    load: 0,
     unknown: 0,
   };
 }
@@ -109,7 +142,7 @@ export function countRun(run: RunFile): RunCount {
     deferred.total++;
     deferred.byReason[t.deferred.limitReason]++;
   }
-  return derive({ started: started.length, firstPass, iterations, rejected, limitStops: limitStopCount, stopsByReason, deferred });
+  return derive({ started: started.length, firstPass, iterations, rejected, limitStops: limitStopCount, stopsByReason, deferred, specChange: specChangeCount(run) });
 }
 
 /** Sum the counts first, then divide (AC-3); never the mean of the runs' shares. */
@@ -122,8 +155,12 @@ export function sumCounts(counts: RunCount[]): RunCount {
     limitStops: 0,
     stopsByReason: emptyReasons(),
     deferred: emptyDeferred(),
+    specChange: { records: 0, cancelledAfter: 0, toNextSubTaskSec: [] },
   };
   for (const c of counts) {
+    sum.specChange.records += c.specChange.records;
+    sum.specChange.cancelledAfter += c.specChange.cancelledAfter;
+    sum.specChange.toNextSubTaskSec.push(...c.specChange.toNextSubTaskSec);
     sum.deferred.total += c.deferred.total;
     for (const r of DEFER_REASONS) sum.deferred.byReason[r] += c.deferred.byReason[r];
     sum.started += c.started;

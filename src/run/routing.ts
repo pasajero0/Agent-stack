@@ -3,12 +3,14 @@
  * `templates/claude/_routing.json` only — no route value is written in this file.
  */
 
+import type { Complexity, Routing, Tier } from "./types.js";
+import { isRecord } from "../utils/is-record.js";
+
 const MID = "·"; // U+00B7 MIDDLE DOT, the separator inside a route and a cell name
 
-export const TIERS = ["S", "M", "L"] as const;
-export const COMPLEXITIES = ["low", "medium", "high"] as const;
-export type Tier = (typeof TIERS)[number];
-export type Complexity = (typeof COMPLEXITIES)[number];
+export const TIERS = ["S", "M", "L"] as const satisfies readonly Tier[];
+export const COMPLEXITIES = ["low", "medium", "high"] as const satisfies readonly Complexity[];
+export type { Complexity, Routing, Tier };
 
 /** The 9 cell names, `S·low` … `L·high`. */
 export const CELLS: readonly string[] = TIERS.flatMap((t) => COMPLEXITIES.map((c) => `${t}${MID}${c}`));
@@ -28,9 +30,6 @@ export interface Route {
   effort: string;
 }
 
-/** A routing that passed `checkRouting`: every value is a route string. */
-export type Routing = Record<Tier, Record<Complexity, string>> & { retry: string; risky: string; scout: string };
-
 const ROUTE_PATTERN = /^(opus|sonnet|haiku)·(low|medium|high|xhigh|max)$/;
 
 /** "<model>·<effort>" → {model, effort}; null if the value breaks the route pattern. */
@@ -40,9 +39,6 @@ export function parseRoute(value: unknown): Route | null {
   // ROUTE_PATTERN limits group 1 to the three models.
   return m ? { model: m[1] as Route["model"], effort: m[2]! } : null;
 }
-
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 
 const has = (o: Record<string, unknown>, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
 
@@ -70,7 +66,7 @@ export function checkRouting(value: unknown, cmd = "agent-stack"): string[] {
   if (value === undefined) {
     return [`gates.json has no routing block. Run ${cmd} update to add it (CHANGELOG: Upgrading from 0.4.7).`];
   }
-  if (!isObject(value)) {
+  if (!isRecord(value)) {
     return [`gates.json routing must be an object; got ${show(value)}. Fix it, or remove the key and run ${cmd} update.`];
   }
   const lines: string[] = [];
@@ -80,7 +76,7 @@ export function checkRouting(value: unknown, cmd = "agent-stack"): string[] {
       continue;
     }
     const tier = value[t];
-    if (!isObject(tier)) {
+    if (!isRecord(tier)) {
       lines.push(`gates.json routing.${t} must be an object with low, medium and high; got ${show(tier)}.`);
       continue;
     }
@@ -104,7 +100,7 @@ export function checkRouting(value: unknown, cmd = "agent-stack"): string[] {
   const inner = new Set<string>(COMPLEXITIES);
   for (const t of TIERS) {
     const tier = value[t];
-    if (!isObject(tier)) continue;
+    if (!isRecord(tier)) continue;
     for (const k of Object.keys(tier)) {
       if (!inner.has(k)) lines.push(`gates.json routing.${t}.${show(k)} is not a routing key; remove it.`);
     }

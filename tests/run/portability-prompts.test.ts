@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RunError } from "../../src/run/errors.js";
-import { implementPrompt, reviewPrompt } from "../../src/run/prompts.js";
+import { implementPrompt, reviewPrompt } from "../../src/run/engine/prompts-task.js";
 
 const ROOT = new URL("../../", import.meta.url);
 const read = (rel: string): string => readFileSync(new URL(rel, ROOT), "utf8");

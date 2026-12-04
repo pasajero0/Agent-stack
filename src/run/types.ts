@@ -1,36 +1,40 @@
 /** Shared types of the pipeline driver (`agent-stack run`). Spec: docs/specs/v04/SPEC.md. */
-import type { SpecFlow } from "./spec-flow.js";
-import type { CleanupRecord } from "./leftovers.js";
-import type { Routing } from "./routing.js";
-import type { RunEnv } from "./env.js";
+// Q1, F1: this file imports only the type files next to it; they never import it, so no import cycle closes here.
+// Types of other modules: `types-modules.ts`; `Next`: `types-steps.ts`; load guard: `types-load.ts`.
+import type { Next } from "./types-steps.js";
+import type { CleanupRecord, Routing, RunEnv, SpecFlow } from "./types-modules.js";
+import type { LoadSettings, LoadStop } from "./types-load.js";
+import type { Measures } from "./types-measure.js";
+import type { Replan } from "./types-replan.js";
+
+export type { Replan } from "./types-replan.js";
+
+export type { MeasureName, MeasureResult, Measures } from "./types-measure.js";
+
+export type { LoadSettings, LoadStop } from "./types-load.js";
+export type { Next } from "./types-steps.js";
+export type {
+  CleanupRecord,
+  CleanupWhen,
+  Complexity,
+  OwnSet,
+  ProcEntry,
+  Routing,
+  RunEnv,
+  SpecFlow,
+  SpecOutput,
+  SpecReviewFinding,
+  Tier,
+} from "./types-modules.js";
 
 export type Mode = "task" | "quick";
 
 export type RunStatus = "running" | "waiting" | "finished" | "cancelled";
 
-export type LimitReason = "attempts" | "blocked" | "review-loop" | "fuse" | "decision" | "test-conflict" | "tests-changed" | "refused-command";
+export type LimitReason = "attempts" | "blocked" | "review-loop" | "fuse" | "decision" | "test-conflict" | "tests-changed" | "refused-command" | "network" | "load";
 
 /** Roles the driver calls Claude in. */
 export type Role = "clarify" | "spec" | "plan" | "scout" | "implement" | "review";
-
-/** The step a run is at. `implement:<task>`, `checks:<task>`, `review:<task>`, `commit:<task>` carry a task id. */
-export type Next =
-  | "scout"
-  | "clarify"
-  | "gate:answers"
-  | "spec"
-  | "gate:spec-merge"
-  | "gate:spec-approve"
-  | "plan"
-  | "gate:plan-approve"
-  | "base-check"
-  | "gate:measure"
-  | "gate:accept"
-  | "gate:limit"
-  | `implement:${string}`
-  | `checks:${string}`
-  | `review:${string}`
-  | `commit:${string}`;
 
 /** `{calls: n}`, `{usd: n}` or `"off"`. */
 export type Fuse = { calls: number } | { usd: number } | "off";
@@ -72,6 +76,8 @@ export interface RunTask {
   verifyChanges?: VerifyChange[];
   taskBase: string | null;
   attempts: number;
+  /** Q1: how many of the retries were not the model's weakness (a test-conflict answer, a refused command, a changed test, an early end); the retry model counts only the others. */
+  keptRoute?: number;
   blockingCount: number | null;
   lastFeedback: string | null;
   /** The human's answers at gate:limit for this task, oldest first; checks and review never overwrite them (Q1). A 0.6.0 run file has none. */
@@ -82,6 +88,8 @@ export interface RunTask {
   allowedChanges: string[];
   /** The changes gate:limit (tests changed) listed; `a` allows exactly these (AC-66). */
   pendingChanges: string[];
+  /** Q1: the changes to existing tests the implementer listed (`test — reason`); the review checks them, gate:accept shows them. */
+  listedChanges?: string[];
   /** Test runner config changes that only list new test files and passed without a stop (defect 58). */
   passedChanges?: string[];
   /** sha, `"empty"` for an empty diff, or null before the commit. */
@@ -144,28 +152,6 @@ export interface CardPrompt {
 
 export type CardGate = "answers" | "spec-merge" | "spec-approve" | "plan-approve" | "limit" | "measure" | "accept" | "cleanup-off";
 
-/** One measurement before gate:accept (measure2). */
-export type MeasureName = "tests" | "health" | "trace";
-
-/** What one measurement gave; `exit` is null and `skipped` true for an empty command (m7). */
-export interface MeasureResult {
-  name: MeasureName;
-  cmd: string;
-  exit: number | null;
-  skipped: boolean;
-  /** The last lines of its output (`CheckRun.tail`). */
-  tail: string;
-}
-
-/** The final check and the measurements of one measure source (measure2 Contract "Run file"). */
-export interface Measures {
-  /** The HEAD commit, plus a hash of the uncommitted changes outside `.claude/tmp` (the accept source). */
-  source: string;
-  /** The final check, null when the mode has none. */
-  final: { cmd: string; exit: number; tail: string } | null;
-  results: MeasureResult[];
-}
-
 /** What a gate shows, built once and kept in the run file (AC-68, AC-69). */
 export interface GateCard {
   gate: CardGate;
@@ -185,9 +171,11 @@ export interface GateCard {
 
 /** One step as it ran (AC-81); `end` is null while it runs or a gate waits. */
 export interface StepTime {
-  step: Next;
+  step: Next | "measure"; // F1: `measure` is gate:measure running its measurements (work); never a `next`
   start: string;
   end: string | null;
+  /** Q1 load guard: the highest 1-minute load average read during the step; absent when none was read (Windows). */
+  load?: number;
 }
 
 /** One call stopped for a silence (Q1): the role, the task if any, the ISO time and the seconds of silence. */
@@ -242,6 +230,8 @@ export interface RunFile {
   cell?: string | null;
   /** The command a gate:limit `refused-command` stop names (allow1); removed on retry or cancel. */
   refused?: { what: string; cmd: string; why: string };
+  /** The numbers of a gate:limit `load` stop (Q1 load guard); removed on retry or cancel. */
+  loadStop?: LoadStop;
   /** Q1: set by `v` at gate:limit (the stop's reason); the next checks run that is red stops there again, no attempt counted. */
   handFix?: LimitReason;
   /** The cleanups that killed leftover processes (stop1). Optional: an older run file has none. */
@@ -256,10 +246,24 @@ export interface RunFile {
   env?: RunEnv;
   /** The last measurements before gate:accept (measure2). Optional: an older run file has none. */
   measures?: Measures;
+  /** Q1: the tree hash of HEAD when gate:measure found every measurement green on a clean tree. Optional. */
+  greenTree?: string;
+  /** Q1: the test command that ran green on `greenTree`; base-check skips only when the command is still the same. */
+  greenTestCmd?: string;
+  /** Q1: the commands this run saw exit 0 on a clean tree, so gate:measure does not run them again there. Optional. */
+  greenRuns?: GreenRun[];
+  /** The replan marker (replan1). Optional: a 0.6.x run file has none. */
+  replan?: Replan;
+}
+
+/** Q1: one command that exited 0 (on its first run) on the clean tree `tree`. */
+export interface GreenRun {
+  tree: string;
+  cmd: string;
 }
 
 /** gates.json values the driver needs, with the `run` key's defaults filled in. */
-export interface RunConfig {
+export interface RunConfig extends LoadSettings {
   maxTurns: number;
   fuse: Fuse;
   stepTimeoutMin: number;

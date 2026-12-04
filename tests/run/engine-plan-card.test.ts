@@ -3,7 +3,7 @@
  * card line"; AC-8, AC-21).
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, patchGates } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
@@ -49,6 +49,27 @@ describe("plan-approve card line", () => {
     expect(facts).toContain("T1  M · high -> opus · high · AC-1,2,3   add the cache");
     expect(facts).toContain("T2  S · low -> opus · high · risky · AC-4   check the token expiry");
     expect(facts).toContain("T3  L · low -> sonnet · medium · not split: rename used by all modules?x · AC-5,6   rename getTotal");
+  });
+});
+
+describe("plan-approve base check", () => {
+  it("Q1 AC-1: a verify that is green on the base tree is marked on the card; a red one is not", async () => {
+    const r = repo();
+    const tasks = TASKS.map((t) => (t.id === "T2" ? { ...t, verify: "true" } : t));
+    await toGate(r, [plan({ tasks })]);
+    const facts = r.run().card?.facts ?? [];
+    const at = (id: string): string => facts.slice(facts.findIndex((f) => f.startsWith(`${id}  `))).slice(0, 3).join("\n");
+    expect(at("T2")).toContain("plan defect: this verify is already green on the base tree");
+    expect(at("T1").split("\n").slice(0, 2).join("\n")).not.toContain("plan defect");
+    expect(facts.filter((f) => f.includes("plan defect"))).toHaveLength(1);
+  });
+
+  it("Q1 AC-1: a refused verify is not run for the base check", async () => {
+    const r = repo();
+    const tasks = TASKS.map((t) => (t.id === "T1" ? { ...t, verify: "touch ran.txt" } : t));
+    await toGate(r, [plan({ tasks })]);
+    expect(existsSync(join(r.dir, "ran.txt"))).toBe(false);
+    expect((r.run().card?.facts ?? []).join("\n")).not.toContain("plan defect");
   });
 });
 

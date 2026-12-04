@@ -4,6 +4,7 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isRecord } from "../../utils/is-record.js";
 import { clean } from "../stats/format.js";
 import { type Cell, costCell, METRICS_FORMAT } from "./csv.js";
 
@@ -32,7 +33,6 @@ export interface EvalsTable {
 const RESULTS_DIR = ["evals", "results"];
 const RESULTS_REL = RESULTS_DIR.join("/");
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Free text goes through `clean`; a number is kept as held; anything else is an empty cell. */

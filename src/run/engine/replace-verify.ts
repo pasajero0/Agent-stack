@@ -6,14 +6,14 @@
  */
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { checkAllowed, checkFailed } from "../allow-list.js";
-import { isObj } from "../config.js";
+import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { writeRun } from "../store.js";
 import type { RunTask } from "../types.js";
 import { invalid } from "./card.js";
 import { resumeHint, type Ctx } from "./context.js";
 import { CONTROL, LIMITS } from "./defer.js";
-import { recordGate } from "./gates.js";
+import { recordGate } from "./gates/common.js";
 import { neverFails, tasksPath } from "./plan-file.js";
 import { taskNext, type StepEvent } from "./transitions.js";
 
@@ -44,8 +44,8 @@ function refusal(ctx: Ctx, id: string, now: string, cmd: string): string | null 
  */
 export function writeTaskVerify(file: string, id: string, verify: string): void {
   const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
-  if (!isObj(raw) || !Array.isArray(raw.tasks)) throw new RunError(`${file} has no tasks array; the new verify was not written.`, 1);
-  const tasks: unknown[] = raw.tasks.map((t: unknown) => (isObj(t) && t.id === id ? { ...t, verify, passes: false } : t));
+  if (!isRecord(raw) || !Array.isArray(raw.tasks)) throw new RunError(`${file} has no tasks array; the new verify was not written.`, 1);
+  const tasks: unknown[] = raw.tasks.map((t: unknown) => (isRecord(t) && t.id === id ? { ...t, verify, passes: false } : t));
   const tmp = `${file}.tmp`;
   writeFileSync(tmp, `${JSON.stringify({ ...raw, tasks }, null, 2)}\n`);
   renameSync(tmp, file);

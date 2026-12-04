@@ -158,11 +158,11 @@ export function globMatch(pattern: string, path: string): boolean {
 }
 
 /** `./name` for a relative path, so a name such as `--fix.ts` is not read as an option. */
-function dashSafe(f: string): string {
+export function dashSafe(f: string): string {
   return isAbsolute(f) ? f : `./${f}`;
 }
 
-function shellQuote(s: string): string {
+export function shellQuote(s: string): string {
   return `'${s.replace(/'/g, `'\\''`)}'`;
 }
 

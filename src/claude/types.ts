@@ -1,4 +1,4 @@
-import type { SandboxLine } from "./sandbox.js";
+import type { SandboxLine } from "./sandbox-read.js";
 
 /** Detected Claude Code install info. */
 export interface ProviderInfo {

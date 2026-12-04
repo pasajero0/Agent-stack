@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { isObj } from "../config.js";
+import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { git } from "../git.js";
 import { criterionText } from "../prompts.js";
@@ -74,7 +74,7 @@ export function neverFails(verify: string): string | null {
 /** One task of the plan, or why it is not valid. A verify that cannot fail is checked in a new plan only. */
 function parseTask(v: unknown, i: number, seen: Set<string>, fresh: boolean): PlanTask | string {
   const at = `tasks[${i}]`;
-  if (!isObj(v)) return `${at} is not an object`;
+  if (!isRecord(v)) return `${at} is not an object`;
   if (!nonEmptyStr(v.id)) return `${at} has no id`;
   const id = v.id;
   // The id goes into `.claude/bin/verify <id>` as one shell word.
@@ -110,23 +110,30 @@ function parseTask(v: unknown, i: number, seen: Set<string>, fresh: boolean): Pl
  * a run in progress is not stopped by a rule newer than its plan (AC-65).
  */
 export function parsePlan(text: string, specMd: string, fresh = true): PlanTask[] | string {
+  const tasks = parseTasks(text, fresh);
+  if (typeof tasks === "string") return tasks;
+  const covered = new Set(tasks.flatMap((t) => t.ac));
+  const missing = specAcIds(specMd).filter((id) => !covered.has(id));
+  if (missing.length > 0) return `no task covers ${missing.join(", ")} of the spec`;
+  return tasks;
+}
+
+/** The rules of parsePlan apart from the coverage of the spec: the new sub-tasks of a replan (replan1 Contract). */
+export function parseTasks(text: string, fresh = true): PlanTask[] | string {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch (e) {
     return `tasks.json is not JSON: ${e instanceof Error ? e.message : String(e)}`;
   }
-  if (!isObj(raw) || !Array.isArray(raw.tasks) || raw.tasks.length === 0) return "tasks.json needs a non-empty tasks array";
+  if (!isRecord(raw) || !Array.isArray(raw.tasks) || raw.tasks.length === 0) return "tasks.json needs a non-empty tasks array";
   const seen = new Set<string>();
   const tasks: PlanTask[] = [];
   for (const [i, v] of raw.tasks.entries()) {
-    const t = parseTask(fresh || !isObj(v) ? v : { ...v, passes: false }, i, seen, fresh);
+    const t = parseTask(fresh || !isRecord(v) ? v : { ...v, passes: false }, i, seen, fresh);
     if (typeof t === "string") return t;
     tasks.push(t);
   }
-  const covered = new Set(tasks.flatMap((t) => t.ac));
-  const missing = specAcIds(specMd).filter((id) => !covered.has(id));
-  if (missing.length > 0) return `no task covers ${missing.join(", ")} of the spec`;
   return tasks;
 }
 

@@ -6,7 +6,7 @@ import { RunError } from "../errors.js";
 import { branchExists, slugify } from "../git.js";
 import { parseCell } from "../routing.js";
 import { newTask, type ModeSteps } from "./context.js";
-import { fixComment } from "./gates.js";
+import { fixComment } from "./gates/common.js";
 import { lintItems } from "./task-core.js";
 
 export const quickMode: ModeSteps = {
@@ -31,7 +31,7 @@ export const quickMode: ModeSteps = {
     const desc = fix
       ? `Fix what the human asked for after rejecting "${ctx.run.description}": ${fixComment(ctx.run, id)}`
       : ctx.run.description;
-    // effort1 AC-28: the run file's cell, else M·medium (AC-5). A fix task takes the retry route anyway (AC-3).
+    // effort1 AC-28: the run file's cell, else M·medium (AC-5). Q1: a fix task's first attempt uses this cell too.
     const cell = parseCell(ctx.run.cell) ?? { tier: "M", complexity: "medium" };
     return { id, desc, criteria: [], ...cell, risky: false, fix, verify: "" };
   },

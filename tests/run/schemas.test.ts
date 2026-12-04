@@ -2,14 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   blockingCount,
   isBlocking,
-  parseClarify,
-  parseImplement,
-  parsePlanOut,
-  parseReview,
-  parseSpecOut,
   roleSchemas,
   validateOutput,
 } from "../../src/run/schemas.js";
+import { parseClarify, parseImplement, parsePlanOut, parseReview, parseSpecOut } from "../../src/run/schemas-parse.js";
 
 const review = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   spec: "pass",

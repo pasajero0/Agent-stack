@@ -4,14 +4,10 @@
  * The process watch fills the set while the call or check runs.
  */
 
-import { procKey, protectedPids, type ProcEntry, type ProcessIo } from "./leftovers.js";
+import { procKey, protectedPids, type ProcessIo } from "./leftovers.js";
+import type { OwnSet, ProcEntry } from "./types.js";
 
-export interface OwnSet {
-  /** Applies the three rules to one reading; returns the entries that joined. */
-  add(list: ProcEntry[]): ProcEntry[];
-  /** The set entries: pid and start time. */
-  members(): { pid: number; start: string }[];
-}
+export type { OwnSet };
 
 /**
  * The own process set of the child `child`. `add` applies the child rule, the mark rule (the own token among the

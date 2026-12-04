@@ -24,7 +24,7 @@
 - **One file does one job.** The line count is how we measure it, not the rule itself.
 - Aim for 100–200 lines. The hard limit is **300** (`slo.maxFileLines: 300`).
 - Do not cut a file that is whole by nature (a table read as one piece, like `run/engine/transitions.ts`).
-- All 15 files over 300 are split in one release (0.6.9), so the limit is not lowered again in steps. The
+- All 15 files over 300 are split in one release (0.6.8; 0.6.9 was merged into it), so the limit is not lowered again in steps. The
   seams are in `docs/architecture.md` §4 "File size".
 
 Why this size, from the agent's side:
@@ -47,7 +47,7 @@ For a human the same size reads in one sitting.
 
 ## Consequences
 
-- 0.6.9 grows: about 3 runs instead of 1 for the splits (estimate).
+- The release grows: about 3 runs instead of 1 for the splits (estimate).
 - Measured by file reads per sub-task (`docs/metrics/calls.csv`) before and after the splits; if reads go up, this
   ADR is revisited.
 - The generated CODEMAP (0.6.8) matters more with more files: it is how an agent finds the right one.

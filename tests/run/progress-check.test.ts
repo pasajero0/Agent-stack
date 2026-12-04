@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cleanupProjects, write } from "../hooks/fixture.js";
-import { checkName, checkResult } from "../../src/run/engine/context.js";
+import { checkName, checkResult } from "../../src/run/engine/driver-check.js";
 import { startRun } from "../../src/run/engine/index.js";
 import { Progress } from "../../src/run/engine/progress.js";
 import { runDir } from "../../src/run/store.js";

@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { invalidLimitText, limitAnswers } from "../../src/run/engine/limit-prompt.js";
+import { invalidLimitText, limitAnswers } from "../../src/run/engine/gates/limit-card.js";
 import type { Routing } from "../../src/run/routing.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 import { patchRun, plan, toPlanApprove, twoTasksDone, TWO_TASKS, type PlanTask } from "./engine-task-fixture.js";
@@ -142,7 +142,7 @@ describe("defer1: the gate:limit card of a task run", () => {
 
   it("defer1 AC-8: d and e for a fix task F<k> are not listed and are refused with today's text", async () => {
     const r = repo();
-    await toPlanApprove(r, [plan(), ...twoTasksDone(), impl({ model: "opus", status: "BLOCKED", report: "stuck" })]);
+    await toPlanApprove(r, [plan(), ...twoTasksDone(), impl({ status: "BLOCKED", report: "stuck" })]);
     r.out.length = 0;
     expect(await resumeRun({ ...r.opts({ gate: ["a", "r", "greet the world"] }) }), text(r)).toBe(3);
     expect(r.run()).toMatchObject({ next: "gate:limit", limitReason: "blocked", returnTo: "implement:F1" });

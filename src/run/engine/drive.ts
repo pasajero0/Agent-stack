@@ -1,0 +1,188 @@
+/**
+ * What start, resume and cancel share: the options, the error guard, the mode lookup, the tree and lock checks,
+ * and `drive` (build the context, run the loop). Spec: docs/specs/v04/SPEC.md, "CLI", AC-49, AC-50, AC-70.
+ */
+import { outOf } from "../../utils/out-of.js";
+import { RunError } from "../errors.js";
+import { answersPrompter, nonePrompter, selectPrompter, type Prompter } from "../gate.js";
+import { cancelledText } from "./end-texts.js";
+import { ask, recordGate } from "./gates/common.js";
+import { dirtyPaths } from "../git.js";
+import { lockedRunState, readLock, releaseLock, writeRun } from "../store.js";
+import { cleanupOffLine, markCheckOnce, realProcesses, type ProcessIo } from "../leftovers.js";
+import type { AnswerSource, Mode, RunConfig, RunFile } from "../types.js";
+import { resumeHint, type Ctx, type ModeSteps } from "./context.js";
+import { cleanupOffGate } from "./gates/cleanup-off.js";
+import { runLoop, type ExitCode } from "./loop.js";
+import { Progress } from "./progress.js";
+import { keepAwake } from "./keep-awake.js";
+import type { LoadIo } from "../load-source.js";
+import { quickMode } from "./steps-quick.js";
+import { taskMode } from "./steps-task.js";
+import { commandName } from "./command.js";
+
+const MODES: Record<Mode, ModeSteps | null> = { quick: quickMode, task: taskMode };
+
+export interface EngineOptions {
+  projectDir: string;
+  /** Where the run's messages go; console.log by default. */
+  out?: (line: string) => void;
+  /** Extra environment for Claude calls and gate input (AGENT_STACK_GATE_INPUT). */
+  env?: Record<string, string>;
+  /** Whether stdin is a terminal; process.stdin.isTTY by default. */
+  isTTY?: boolean;
+  /** Aborted on SIGINT/SIGTERM (see `abortOnSignals`). */
+  signal?: AbortSignal;
+  /** The pid written to the lock; process.pid by default. */
+  pid?: number;
+  now?: Date;
+  prompter?: Prompter;
+  /** `--answer` lines for the gate the run waits at (AC-70); only `--resume` takes them. */
+  answers?: string[];
+  /** `--by` and `--ground` (metrics2 D1): the answer source of the gate records the `answers` make. */
+  answerSource?: AnswerSource;
+  /** The process list and kills (stop1, watch1); `realProcesses` by default. Tests pass a fake. */
+  processes?: ProcessIo;
+  /** The load source of the load guard (Q1); `os.loadavg` by default. Tests pass a fake. */
+  load?: LoadIo;
+  /** Starts the keep-awake tool (Q1); returns its stop. The real tool by default. Tests pass a fake. */
+  awake?: (note: (line: string) => void) => () => void;
+  /** Q1: runs when the run has finished or been cancelled (the metrics tables); given by `commands/run.ts`. */
+  atEnd?: (projectDir: string, runId: string, out: (line: string) => void) => Promise<void>;
+}
+
+/** Prints a `RunError` and returns its code; anything else is a bug and propagates. */
+export async function guard(o: EngineOptions, fn: () => Promise<ExitCode>): Promise<ExitCode> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof RunError) {
+      outOf(o)(e.message);
+      return e.exitCode;
+    }
+    throw e;
+  }
+}
+
+export function modeSteps(mode: Mode): ModeSteps {
+  const steps = MODES[mode];
+  if (!steps) throw new RunError(`${mode} mode: not built yet. Use ${commandName()} run quick "<description>" for now.`, 1);
+  return steps;
+}
+
+/**
+ * watch1 AC-9, AC-14: at every start and resume, before the first step. A reason turns cleanup off for this io:
+ * one line, `run.cleanupOff`; a pass removes `cleanupOff`. Q1: a reason stops the run at gate:cleanup-off.
+ */
+const CANCELLED = Symbol("cancelled");
+
+async function markCheckAtStart(ctx: Ctx): Promise<string | null | typeof CANCELLED> {
+  const reason = markCheckOnce(ctx.processes);
+  if (reason === null) {
+    // F1: cleanup works now, so gate:cleanup-off is gone; its card and its answers are not used.
+    const stale = ctx.run.card?.gate === "cleanup-off";
+    if (stale && ctx.answering) {
+      const left = ctx.prompter.left?.() ?? [];
+      const first = left[0]?.trim();
+      if (first === "c") {
+        // Q1: `c` still cancels the run, though the gate is gone.
+        await ask(ctx, "cleanup-off> ");
+        recordGate(ctx, "gate:cleanup-off", "cancel");
+        ctx.run.card = null;
+        ctx.run.status = "cancelled";
+        writeRun(ctx.projectDir, ctx.run);
+        releaseLock(ctx.projectDir);
+        ctx.out(cancelledText(ctx.projectDir, ctx.run));
+        return CANCELLED;
+      }
+      if (first !== "g") {
+        // Q1: every other answer for a gate that is gone is refused; the run keeps waiting and nothing is applied.
+        ctx.run.status = "waiting";
+        writeRun(ctx.projectDir, ctx.run);
+        throw new RunError(
+          `Process cleanup works now, so gate:cleanup-off is gone and the answer was meant for it. Run ${ctx.run.id} is at ${ctx.run.next}. Nothing was applied. Resume without --answer: ${resumeHint(ctx.run.id)}`,
+          1
+        );
+      }
+      // `g` is not needed any more: the answers are not used and the run goes on.
+      ctx.out(`Process cleanup works now, so gate:cleanup-off is gone. Answers not used: ${left.map((a) => JSON.stringify(a)).join(", ")}.`);
+      ctx.prompter = nonePrompter;
+      ctx.answering = false;
+    }
+    if (stale) ctx.run.card = null;
+    if (ctx.run.cleanupOff === undefined && !stale) return null;
+    delete ctx.run.cleanupOff;
+  } else {
+    ctx.out(cleanupOffLine(reason));
+    ctx.run.cleanupOff = reason;
+  }
+  writeRun(ctx.projectDir, ctx.run);
+  return reason;
+}
+
+/** Builds the context, runs the loop and closes the prompter whatever happens. */
+export async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode: ModeSteps, before?: (ctx: Ctx) => void): Promise<ExitCode> {
+  const env = o.env ?? {};
+  const answering = o.answers !== undefined && o.answers.length > 0;
+  // AC-70: `--answer` wins over AGENT_STACK_GATE_INPUT and the terminal.
+  const prompter = answering ? answersPrompter(o.answers ?? []) : (o.prompter ?? selectPrompter({ ...process.env, ...env }, o.isTTY ?? Boolean(process.stdin.isTTY)));
+  // metrics2 D1, D8: `--answer` takes only the given flags; a terminal is human/human; AGENT_STACK_GATE_INPUT and no input give none.
+  const answerSource: AnswerSource = answering ? { ...(o.answerSource ?? {}) } : prompter.terminal === true ? { by: "human", ground: "human" } : {};
+  const ctx: Ctx = {
+    projectDir: o.projectDir,
+    cfg,
+    run,
+    mode,
+    prompter,
+    answering,
+    answerSource,
+    answered: false,
+    out: outOf(o),
+    env,
+    signal: o.signal ?? new AbortController().signal,
+    progress: new Progress(o.projectDir, run.id, run.next),
+    processes: o.processes ?? realProcesses,
+    ...(o.load === undefined ? {} : { load: o.load }),
+    ...(o.atEnd === undefined ? {} : { atEnd: o.atEnd }),
+  };
+  // Q1 keep awake: while the run is live; the tool also ends by itself when this driver's pid is gone.
+  let stopAwake: () => void = () => undefined;
+  try {
+    stopAwake = (o.awake ?? ((note) => keepAwake(note)))((line) => ctx.progress.line(line));
+    before?.(ctx);
+    const off = await markCheckAtStart(ctx);
+    if (off === CANCELLED) return 0;
+    if (off !== null) {
+      const outcome = await cleanupOffGate(ctx, off);
+      if (outcome === "wait") return 3;
+      if (outcome === "cancel") return 0;
+    }
+    return await runLoop(ctx);
+  } finally {
+    stopAwake();
+    prompter.close();
+  }
+}
+
+/** Refuses a dirty tree; `spec`, when given, is the approved spec file, which may change uncommitted (defer1 AC-4). */
+export function refuseDirty(dir: string, when: string, spec: string | null = null): void {
+  const dirty = dirtyPaths(dir).filter((p) => p !== spec);
+  if (dirty.length === 0) return;
+  throw new RunError(`The tree is not clean ${when}. Commit or stash these changes first:\n${dirty.map((p) => `  ${p}`).join("\n")}`, 1);
+}
+
+/** AC-50: names the locked run and its commands. */
+export function lockRefusal(dir: string): RunError {
+  const lock = readLock(dir);
+  if (!lock) return new RunError(`A run lock exists (.claude/tmp/runs/lock) but cannot be read. Remove it with: ${commandName()} run --cancel`, 1);
+  const state = lockedRunState(dir);
+  return new RunError(
+    [
+      `Run ${lock.id} holds the lock (${state}); one run per repo.`,
+      `  ${commandName()} run --resume ${lock.id}`,
+      `  ${commandName()} run --status ${lock.id}`,
+      `  ${commandName()} run --cancel ${lock.id}`,
+    ].join("\n"),
+    1
+  );
+}

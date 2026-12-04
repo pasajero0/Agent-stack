@@ -4,6 +4,7 @@
  */
 import { appendFileSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isRecord } from "../../utils/is-record.js";
 import { runDir } from "../store.js";
 
 /** The longest tool target shown, `…` included (AC-78). */
@@ -11,8 +12,6 @@ export const TARGET_MAX = 80;
 
 /** Q1 AC-78: the quiet time after which a running check or call writes `still running`, and the gap between those lines. */
 export const HEARTBEAT_MS = 30_000;
-
-const isRecord =(v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** `   · <tool> <target>`: the file path, the command or the pattern, on one line and cut to 80 (AC-78). */
 export function toolLine(name: string, input: unknown): string {

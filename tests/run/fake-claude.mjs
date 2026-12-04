@@ -37,7 +37,7 @@ if (argv[0] === "--version") {
 
 const prompt = readStdin();
 
-const LOGGED_ENV = ["AGENT_STACK_RUN", "ENABLE_CLAUDEAI_MCP_SERVERS", "CLAUDE_CODE_DISABLE_AUTO_MEMORY", "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS"];
+const LOGGED_ENV = ["AGENT_STACK_RUN", "ENABLE_CLAUDEAI_MCP_SERVERS", "CLAUDE_CODE_DISABLE_AUTO_MEMORY", "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS", "CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR"];
 const loggedEnv = () => Object.fromEntries(LOGGED_ENV.map((k) => [k, process.env[k] ?? null]));
 
 const log = process.env.FAKE_CLAUDE_LOG;

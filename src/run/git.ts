@@ -1,6 +1,7 @@
 /** Git helpers of the pipeline driver. Spec: docs/specs/v04/SPEC.md (Terms, Commits). */
 import { spawnSync } from "node:child_process";
-import { readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RunError } from "./errors.js";
 
@@ -21,9 +22,15 @@ export interface CommitResult {
   sha: string | null;
 }
 
-/** Runs `git <args>` in `dir`. Never throws on a non-zero exit. */
-export function git(dir: string, args: string[], input?: string): GitResult {
-  const r = spawnSync("git", args, { cwd: dir, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...(input !== undefined ? { input } : {}) });
+/** Runs `git <args>` in `dir`. Never throws on a non-zero exit. `env` is added to the process environment. */
+export function git(dir: string, args: string[], input?: string, env?: Record<string, string>): GitResult {
+  const r = spawnSync("git", args, {
+    cwd: dir,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    ...(input !== undefined ? { input } : {}),
+    ...(env !== undefined ? { env: { ...process.env, ...env } } : {}),
+  });
   const code = r.status ?? 1;
   return { ok: code === 0, code, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
@@ -126,15 +133,19 @@ function countLines(path: string): number {
   return text.endsWith("\n") ? newlines : newlines + 1;
 }
 
-/** Added plus deleted lines since `base`, plus all lines of each untracked file. */
-export function diffLines(dir: string, base: string): number {
-  const out = mustGit(dir, ["diff", "--numstat", "--no-renames", base, "--", ".", TMP_EXCLUDE]);
+/** Added plus deleted lines of `git … --numstat` output (LF or CRLF). Binary files show "-" and count as 0. */
+export function numstatLines(out: string): number {
   let total = 0;
-  for (const line of out.split("\n")) {
+  for (const line of out.split(/\r?\n/)) {
     const [added, deleted] = line.split("\t");
-    // Binary files show "-" and count as 0.
     total += (Number(added) || 0) + (Number(deleted) || 0);
   }
+  return total;
+}
+
+/** Added plus deleted lines since `base`, plus all lines of each untracked file. */
+export function diffLines(dir: string, base: string): number {
+  let total = numstatLines(mustGit(dir, ["diff", "--numstat", "--no-renames", base, "--", ".", TMP_EXCLUDE]));
   for (const p of untrackedPaths(dir)) total += countLines(join(dir, p));
   return total;
 }
@@ -146,18 +157,64 @@ export function diffStat(dir: string, base: string): string {
   return [stat, ...fresh].filter((s) => s !== "").join("\n");
 }
 
+function failed(r: GitResult): CommitResult {
+  return { ok: false, output: `${r.stdout}${r.stderr}`, sha: null };
+}
+
+/**
+ * Stages `wanted` with `git add -A` in the index that `env` names (the default index when `env` is empty).
+ * `git add` refuses a path that is neither on disk nor in that index (a deletion staged already), so such a path
+ * is left out. Gives the first failed git result, or null.
+ */
+function stage(dir: string, wanted: string[], env?: Record<string, string>): GitResult | null {
+  const listed = git(dir, ["ls-files", "-z"], undefined, env);
+  if (!listed.ok) return listed;
+  const known = new Set(splitZ(listed.stdout));
+  const addable = wanted.filter((p) => known.has(p) || existsSync(join(dir, p)));
+  if (addable.length === 0) return null;
+  const add = git(dir, ["add", "-A", "--", ...addable.map(lit)], undefined, env);
+  return add.ok ? null : add;
+}
+
+/**
+ * Commits HEAD plus `wanted` through a temporary index (`GIT_INDEX_FILE`), so the real index keeps every other
+ * staged path and its staged content.
+ */
+function commitThroughTempIndex(dir: string, wanted: string[], message: string[]): GitResult {
+  const tmp = mkdtempSync(join(tmpdir(), "agent-stack-index-"));
+  const env = { GIT_INDEX_FILE: join(tmp, "index") };
+  try {
+    const read = git(dir, ["read-tree", "HEAD"], undefined, env);
+    if (!read.ok) return read;
+    const add = stage(dir, wanted, env);
+    if (add) return add;
+    return git(dir, ["commit", "-q", ...message], undefined, env);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 /**
  * Stages exactly `paths` (never `.claude/tmp/`) and commits only them. A refusal (hook, nothing to
- * commit) gives `ok: false` with the git output.
+ * commit) or any failed git step gives `ok: false` with the git output. A `body` becomes the message body.
+ * A deletion that is already staged is no pathspec `git commit --only` accepts (`did not match any files`): then
+ * the commit goes through a temporary index built from HEAD, and other staged paths stay staged.
  */
-export function commitPaths(dir: string, paths: string[], header: string): CommitResult {
+export function commitPaths(dir: string, paths: string[], header: string, body?: string): CommitResult {
   const wanted = [...new Set(paths)].filter((p) => !isTmp(p));
   if (wanted.length === 0) return { ok: false, output: "no paths to commit", sha: null };
-  const add = git(dir, ["add", "-A", "--", ...wanted.map(lit)]);
-  if (!add.ok) return { ok: false, output: `${add.stdout}${add.stderr}`, sha: null };
-  const commit = git(dir, ["commit", "-q", "-m", header, "--only", "--", ...wanted.map(lit)]);
-  const output = `${commit.stdout}${commit.stderr}`;
-  return commit.ok ? { ok: true, output, sha: headSha(dir) } : { ok: false, output, sha: null };
+  const add = stage(dir, wanted);
+  if (add) return failed(add);
+  const message = body === undefined ? ["-m", header] : ["-m", header, "-m", body];
+  const gone = git(dir, ["diff", "--cached", "--name-only", "--no-renames", "--diff-filter=D", "-z"]);
+  if (!gone.ok) return failed(gone);
+  const stagedDeletion = splitZ(gone.stdout).some((p) => wanted.includes(p));
+  const commit = stagedDeletion
+    ? commitThroughTempIndex(dir, wanted, message)
+    : git(dir, ["commit", "-q", ...message, "--only", "--", ...wanted.map(lit)]);
+  if (!commit.ok) return failed(commit);
+  const head = git(dir, ["rev-parse", "HEAD"]);
+  return head.ok ? { ok: true, output: `${commit.stdout}${commit.stderr}`, sha: head.stdout.trim() } : failed(head);
 }
 
 /** Moves HEAD to `sha`, keeping the index and the working tree. */

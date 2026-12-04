@@ -140,6 +140,31 @@ describe("Q1: gate:cleanup-off", () => {
     expect(runJson(r).gates).toHaveLength(0);
   });
 
+  it("Q1 AC-1: --answer c at a stale cleanup-off card still cancels the run", async () => {
+    const r = fixed();
+    expect(await startRun({ ...r.opts(), processes: failingPs(), mode: "quick", description: DESC })).toBe(3);
+    const code = await resumeRun({ ...r.opts(), processes: failingPs(null), answers: ["c"] });
+    expect(code, text(r)).toBe(0);
+    expect(runJson(r).status).toBe("cancelled");
+    expect(runJson(r).gates.map((g) => `${g.gate}:${g.decision}`)).toEqual(["gate:cleanup-off:cancel"]);
+    expect(r.logged()).toHaveLength(0);
+  });
+
+  it("Q1 AC-1: a different --answer at a stale cleanup-off card is refused once cleanup works, names the gate the run is at, applies nothing", async () => {
+    const r = fixed();
+    expect(await startRun({ ...r.opts(), processes: failingPs(), mode: "quick", description: DESC })).toBe(3);
+    const next = r.run().next;
+    r.out.length = 0;
+    const code = await resumeRun({ ...r.opts(), processes: failingPs(null), answers: ["a"] });
+    expect(code, text(r)).toBe(1);
+    expect(text(r)).toContain("gate:cleanup-off is gone");
+    expect(text(r)).toContain(`is at ${next}`);
+    expect(text(r)).toContain("Nothing was applied");
+    expect(runJson(r).status).toBe("waiting");
+    expect(runJson(r).gates).toHaveLength(0);
+    expect(r.logged()).toHaveLength(0);
+  });
+
   it("F1 AC-4: run --status names gate:cleanup-off when the run waits there", async () => {
     const r = fixed();
     expect(await startRun({ ...r.opts(), processes: failingPs(), mode: "quick", description: DESC })).toBe(3);

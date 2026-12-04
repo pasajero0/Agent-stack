@@ -48,14 +48,23 @@ it here first.
 ## Pipeline
 
 - **Size ladder** — the sizes of work, in Jira's words (decided 02/12/2026). Each size has one word:
-  - **Task** — one change with no new contract. `agent-stack run quick` runs it.
-  - **Story** — a feature: one spec, one plan, several sub-tasks, one branch. `agent-stack run task` runs it.
-  - **Epic** — work that does not fit one story. `agent-stack run task` proposes a split into stories and stops.
-  - **Sub-task** — one step of a story's plan: one reviewable change, roughly one commit, with a `verify` command.
+  - **Task cycle** — the smallest unit of work: implement → checks → review → commit; a retry stays inside the
+    cycle. Today: split between `steps-quick.ts` and `steps-task.ts`. Not "task loop": "loop" is taken by the
+    driver's step loop and the tuning loop.
+  - **Sub-task** — one step of a story's plan: one task cycle, with the `verify` command the plan wrote. Today:
+    a plan task `T1…` in `tasks.json`.
+  - **Task** — one change with no new contract; a bug fix is a task. Base check → one task cycle → measure →
+    ✋ accept. Today: `agent-stack run quick`, ids `Q1`, fix `F1`.
+  - **Story** — a feature: requirements (clarify, ✋ answers) → spec + critic → ✋ approve → plan split into
+    sub-tasks → ✋ approve → sub-tasks, each a task cycle → measure → ✋ accept. One branch. Today:
+    `agent-stack run story` (`run task` does the same for now, with a notice).
+  - **Epic** — work that does not fit one story; made of stories. Today: `run story` proposes a split into
+    stories and stops.
+  - **Run** — one execution of the driver for a task or a story. Today: id `r-<date>-<time>`.
 
-  The code is older than these words and is renamed before 1.0. Until then the code says "task" for a sub-task
-  (`tasks.json`, `T1`) and names the story mode `run task`; read those as sub-task and story. Target commands
-  (decided 03/12/2026): `run task` runs a task (today `run quick`), `run story` runs a story (today `run task`).
+  The code is older than these words. Until the rename, the code says "task" for a sub-task (`tasks.json`,
+  `T1`) and for the story mode. Target commands (decided 03/12/2026): `run task` runs a task (today
+  `run quick`), `run story` runs a story. Step 1 (Q1): `run story` exists, and `run task` prints a notice.
 - **Stage** — the id of a story (`A0`, `PAY-12`, `v04`), with one spec and one branch. The gates
   read the stage from the branch name (`stagePattern`). The id names what the stage does: a word, then a
   number (`stats1`), not a code that only a plan explains (`M1`).
@@ -69,7 +78,8 @@ it here first.
 - **ADR** — a numbered architecture decision (`docs/adr/NNNN-*.md`): context, decision, rejected
   alternatives, consequences. Accepted when merged.
 - **Plan** — `.claude/tmp/<stage>/tasks.json`, written by `/plan`: every criterion covered by a sub-task, each
-  sub-task with a `verify` command and a tier. Written once; only `verify` changes it.
+  sub-task with a `verify` command and a tier. Written once; only `verify` and a replan change it (a replan
+  rebuilds the sub-tasks not done).
 - **Tier** — a sub-task's S / M / L: how much work it is. With the complexity it picks the implementer's route;
   `.claude/gates.json → routing` holds the mapping. An L sub-task that is not split into blocks says why
   (`splitReason`). Not a size of the size ladder (task, story, epic).
@@ -77,8 +87,13 @@ it here first.
   sets it from four yes/no questions in the `/plan` skill.
 - **Effort** — the level Claude Code thinks at, `claude --effort`: low, medium, high, xhigh or max.
 - **Route** — the model and the effort of one implement or scout call, written `model·effort` (`sonnet·low`).
-  For implement the driver picks it from the routing: the retry route for a later attempt or a fix task, then the
-  risky route, then the cell of tier × complexity. The scout always uses `routing.scout`.
+  For implement the driver picks it from the routing: the retry route for a later attempt, then the risky route,
+  then the cell of tier × complexity. A fix task starts on its own cell (M·medium in task mode, the quick cell in
+  quick mode). The scout always uses `routing.scout`.
+- **Kept route** — a later attempt whose cause was not the model's weakness keeps the route of the attempt before:
+  an error during execution, an `r` answer at gate:limit (tests changed). A test-conflict answer and a refused
+  command count no attempt, so the route stays too. A red check after DONE, a review block and BLOCKED move the
+  next attempt to the retry route. The run file counts kept retries in `keptRoute`.
 - **Routing** — `.claude/gates.json → routing`: the route of each tier × complexity (9 cells), plus `retry`,
   `risky` and `scout`. Data, not code: the harness template is its one source, and the driver refuses a run when a value is
   missing or wrong.
@@ -92,6 +107,11 @@ it here first.
   the limits (the key keeps its old name). It is not an SLO: it judges one snapshot, not a share over time.
 - **Old debt** — a changed code file that was over `slo.maxFileLines` on the merge-base with the base branch and
   did not grow. `.claude/bin/health` lists it in the `oldDebt` row and does not count it as broken.
+- **Import cycle** — a group of files under `src/` whose relative imports lead back to each other.
+  `.claude/bin/import-cycles.mjs` finds the groups with the project's own `typescript` package. `.claude/bin/health`
+  shows them in the `importCycles` row, limit 0. A runtime cycle (one import stays when the code runs) is red. A
+  type-only cycle (closed only by `import type`) is reported, not red. If the check crashes or exits with an unknown
+  code, health cannot run and exits 2. Without the `typescript` package or `src/` files, health shows no row.
 - **Measure gate** — `gate:measure`, before gate:accept in quick and task mode. The driver runs the full test
   command, `.claude/bin/health` and, in task mode, `.claude/bin/trace <stage>` on the final tree. All green: the
   run goes on to gate:accept with no stop. Any red: the driver still runs the other measurements, then shows one
@@ -174,7 +194,7 @@ it here first.
   driver's roles do. By default (`codeBy` `"driver"`) spec-gate holds this: code edits outside `openPaths` and outside a
   driver call are refused. It speaks `language.chat` (English by default) and keeps terms in `language.terms`.
 - **Attempt** — one pass of implement → checks → review for a task. Limited (task 3, quick 2); a later
-  attempt runs on the retry route.
+  attempt runs on the retry route, unless its cause was not the model's weakness (kept route).
 - **Limit gate** — where a run stops when attempts run out, review findings stop shrinking, or the fuse
   blows: one more attempt (on the retry route), raise the fuse (only when the fuse blew), or cancel.
   - **Decision** reason: the spec or plan role asked the human instead of doing its job. The human answers,
@@ -182,12 +202,50 @@ it here first.
   - **Test conflict** reason: the implementer found an existing test or verify that contradicts a criterion,
     and left it alone. The human fixes the test or the spec, or answers; no attempt is counted.
   - **Tests changed** reason: the task deleted or weakened a test that was there before it, or changed a check
-    config (CI, test or lint settings). The human allows the change or sends the task back.
+    config (CI, test or lint settings), and no listed change covers it. The human allows the change or sends the
+    task back.
   - **Refused command** reason (`refused-command`): a check command is not allowed by the allow list, so the driver
     did not run it. The human changes the command or the list by hand and retries; no attempt is counted.
+  - **Load** reason (`load`): the load pause ended after 10 minutes with the load still not below `run.loadResume`.
+    The card shows the load, `run.maxLoad`, `run.loadResume` and the minutes waited. The human retries when the
+    machine is quiet, or cancels; no attempt is counted.
+- **Load guard** — the driver's protection of the machine from its own checks, in four parts (`run.loadWarn`,
+  `run.maxLoad`, `run.loadResume`):
+  - **Sensor**: the driver reads the 1-minute load average before each step and once a minute while a check
+    runs. It writes the number to `progress.log` and to the step's entry in the run file (the highest one). It reads
+    nothing on Windows.
+  - **Warning**: above `run.loadWarn` the driver prints one warning line in `progress.log` and in `run --watch`.
+  - **Load pause**: above `run.maxLoad` before a step, the driver cleans up the processes of this run, then waits
+    and checks every 30 s. It goes on when the load is below `run.loadResume`. After 10 minutes without that, it
+    stops at gate:limit with the reason `load`. Not the **fuse**: the fuse limits calls or cost, the load pause
+    limits the machine's load.
+  - **Valve**: when the check command is vitest, the driver adds `--maxWorkers=2`. `gates.json` stays as it is.
+- **Keep awake** — while a run is live the driver keeps the machine from sleeping: `caffeinate -i -w <driver pid>`
+  on macOS, `systemd-inhibit` on Linux. If neither exists, the driver writes one line in `progress.log` and
+  goes on. The tool ends when the driver ends.
+- **Listed change** — a change to an existing test that the task's text or a criterion orders. The implementer
+  lists it in `testChanges` with the test (`file:test name`) and the reason. The driver does not stop for it: a
+  listed test covers a deleted or replaced test file, and fewer tests or assertions, in its whole file. A listed
+  change never covers a skip or focus mark, a check config or a package manifest. The review always runs when
+  a task has a listed change, and checks each one; the accept card shows them. One exception: if a listed test
+  names an acceptance criterion id such as AC-3 in its title, the test pins a spec decision. The driver then
+  stops at gate:limit with the reason `test-conflict`, and the human decides.
 - **Deferred task** — a plan task the human set aside at the limit gate (`d <reason>`). The driver saves its
   work as a patch in the run folder, resets the tree to the task's base, and goes on with the next task. A
   deferred task is not done: the accept card lists it with its reason, and the final check leaves it out.
+- **Replan** — the answer `p <reason>` at gate:spec-approve after a change to the approved spec. A plain `p` works
+  like a plain `a`: only after the human committed the change with a new `## Changes` entry. The driver approves
+  the change as `a <reason>` does, saves the open sub-task's work as a patch, and the plan role rebuilds only the
+  sub-tasks not done. Done sub-tasks keep their commits; deferred ones stay deferred. The new plan goes to
+  gate:plan-approve, then to the first new sub-task. If the change came at gate:plan-approve (no plan was approved
+  before), approval goes to base-check, as for a first plan.
+- **Marked for deletion** — a file whose first line starts with `@deprecated delete:` and a reason (a comment
+  opener such as `//` or `#` may come first). The implement role cannot delete a file, so it marks one. The accept
+  card lists every marked file of the branch with its reason. Only `clean-deprecated` removes it.
+- **`clean-deprecated`** — `agent-stack clean-deprecated`: lists the files marked for deletion in the working tree.
+  With `--yes` it removes them in one commit `chore: remove deprecated files`; the commit body names each file and
+  its reason, so `git revert` brings them back. It refuses on a dirty tree and when another file still imports a
+  marked file. Only a human runs it.
 - **Replaced verify** — a task's verify the human changed at the limit gate (`e <command>`). The driver checks it
   like a plan verify, writes it into the plan file, keeps the old one in the run file, and runs the checks again
   with no attempt counted. The reviewer is told.
@@ -326,3 +384,8 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
 - **Dependency rule** — one entry of `gates.json → layers`: the files it covers may not add an import that
   matches its `forbid` patterns. arch-guard checks it. The key is named `layers`, but a rule can guard a module,
   a layer or the shared kernel.
+- **Quality floor** — the quality measures that must not drop while the driver is made faster: evals with
+  traps, zero weakened tests, zero "done" on red, no growth in `health`, green CI. Each speed measure is read
+  together with it (`docs/driver-tuning.md`).
+- **Tuning loop** — one change to the driver, then a measure of speed and of the quality floor, compared with
+  the baseline and its noise band; the next change goes to the current bottleneck (`docs/driver-tuning.md`).

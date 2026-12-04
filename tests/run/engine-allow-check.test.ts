@@ -175,7 +175,7 @@ describe("allow1: a refused command at a check stops at gate:limit", () => {
     expect(run.next).toBe("gate:limit");
     expect(run.returnTo).toBe("checks:T1");
     expect(run.refused).toEqual({ what: "T1 verify", cmd: "pnpm foo", why: "not on the list: pnpm foo" });
-    expect(readFileSync(join(r.dir, ".git/verify-calls"), "utf8")).toBe("--dry T1\nT1\n");
+    expect(readFileSync(join(r.dir, ".git/verify-calls"), "utf8")).toBe("--dry T1\n--dry T2\n--dry T1\n--dry T2\n--dry T1\nT1\n");
     expect(run.tasks.find((t) => t.id === "T1")?.attempts).toBe(1);
   });
 

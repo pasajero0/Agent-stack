@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { buildSandboxBlock, detectedWritePaths, mergeSandbox, withDomains } from "../../src/claude/sandbox.js";
+import { buildSandboxBlock, detectedWritePaths, withDomains } from "../../src/claude/sandbox.js";
+import { mergeSandbox } from "../../src/claude/sandbox-merge.js";
 
 const BEFORE = { denyRead: [], allowedDomains: [], allowWrite: [] };
 const settings = (writes: string[]): string =>

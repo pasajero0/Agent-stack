@@ -53,7 +53,7 @@ blocked (exit 2), each allowed import passed (exit 0), and an edit next to an ex
 - From the day the block is added, an agent cannot add a new wrong-way import. The message names this ADR.
 - Audit 2026-12-03 (`.claude/tmp/review/r5-layers.md`): the 8 rules find exactly the 24 known wrong-way imports.
   By fix: move 1 — 13, move 2 — 6, move 3 — 3, move 4 — 2.
-- The 24 existing wrong-way imports stay until the refactor release (0.6.9). Planned moves:
+- The 24 existing wrong-way imports stay until release 0.6.8 (0.6.9 was merged into it). Planned moves:
   1. Shared files out of `run/engine/` into the driver core: `command.ts`, `timing.ts`, `progress.ts`,
      `skip-marks.ts`, the parser of `spec-findings.ts`. Removes 7 core → engine and 6 of 7 reports → engine imports.
   2. A small shared settings module under both `claude/` and `run/` (gates defaults, routing, spec flow, skip
@@ -68,7 +68,7 @@ blocked (exit 2), each allowed import passed (exit 0), and an edit next to an ex
 
 - 2026-12-03 — **Two modules on a shared kernel, five rules** (Leonid: "5 is better than 8: easier to keep; we can
   add more later"). The eight floors above were not a real stack: the installer and the driver stand side by side
-  and take no code from each other; `utils/` (and the shared settings from 0.6.9) is a shared kernel under both;
+  and take no code from each other; `utils/` (and the shared settings, planned in 0.6.8) is a shared kernel under both;
   `commands/` and `cli.ts` are the entry. Layers exist only inside the driver: the step machine over the driver
   core, with the reports beside it. The words are in `docs/GLOSSARY.md` → Architecture; the picture in
   `docs/architecture.md` §4. The `layers` block becomes five rules (`.claude/tmp/layers-block.json`): the shared
@@ -76,9 +76,9 @@ blocked (exit 2), each allowed import passed (exit 0), and an edit next to an ex
   step machine, the reports or the installer; the step machine nothing from the reports or the installer; the
   reports nothing from the step machine or the installer. `stats/` and `metrics/` are one part now, so
   `stats/split.ts` → `metrics/steps-table.ts` is no longer wrong: **23** wrong-way imports remain. Checked with
-  the real `arch-guard.sh` in a scratch copy: 14 of 14 cases as meant. The model adapter of 0.6.9 goes to
+  the real `arch-guard.sh` in a scratch copy: 14 of 14 cases as meant. The model adapter goes to
   `run/model/`, not `run/claude/`, because rule 3 reads `../claude/` as the installer.
 
 ## Sources
 
-`.claude/tmp/review/r3-modules.md` §2; `templates/claude/hooks/arch-guard.sh`; plan 0.6.9.
+`.claude/tmp/review/r3-modules.md` §2; `templates/claude/hooks/arch-guard.sh`; plan 0.6.8.

@@ -1,0 +1,109 @@
+/** Prompt builders for the task roles: implement and review. Spec: docs/specs/v04/SPEC.md, "Role prompts". */
+import type { CallCommands } from "../model/types.js";
+import { allowedCommandLines } from "../model/args.js";
+import { reviewChangeLines } from "../listed-changes.js";
+import type { TestConflict } from "../schemas.js";
+import { dataNotice, dataTag, loadAgent, portabilityLines } from "./prompt-load.js";
+
+export function implementPrompt(
+  projectDir: string,
+  p: {
+    taskId: string;
+    taskDesc: string;
+    criteria: string[];
+    feedback: string | null;
+    /** Every answer the human gave for this task at gate:limit, oldest first (Q1). */
+    humanAnswers?: string[];
+    /** The commands its `--allowedTools` is built from; the prompt lists the same (AC-4). */
+    commands: CallCommands;
+  }
+): string {
+  // checks1 Contract: the agent loads first, so a missing agent still gives its own error.
+  const agent = loadAgent(projectDir, "implementer", { re: /^## Under the driver[ \t]*$/m, what: '"## Under the driver" section' });
+  const lines = [
+    "# Role: implement",
+    "",
+    "The driver has created the branch and recorded this task's base. The driver, not you, runs the checks, the review and the commit. You must not commit, branch or edit tasks.json.",
+    "",
+    "Rules (.claude/agents/implementer.md); follow 'Under the driver':",
+    "",
+    agent,
+    "",
+    ...portabilityLines(projectDir),
+    dataNotice(p.feedback ? ["task_description", "feedback"] : ["task_description"]),
+    "",
+    `Task ${p.taskId}:`,
+    dataTag("task_description", p.taskDesc),
+    "",
+    "Criteria:",
+    ...(p.criteria.length ? p.criteria : ["(none listed)"]),
+  ];
+  if (p.feedback) lines.push("", "FROM THE PROGRAM (checks or review of the previous attempt):", dataTag("feedback", p.feedback));
+  if (p.humanAnswers && p.humanAnswers.length > 0) lines.push("", ...p.humanAnswers.map((a) => `FROM THE HUMAN: ${a}`));
+  lines.push(
+    "",
+    p.commands.verify.trim() === "" ? "This task has no verify command." : `The task's verify: \`${p.commands.verify}\` (the driver runs it after you).`,
+    p.commands.test.trim() === "" ? "No test command is listed: do not try to run tests; say so in the report." : `The test command: \`${p.commands.test}\`. Run the task's verify (it runs this task's tests; it is allowed exactly as written); do not run the full test command, the driver runs it after you.`,
+    "Run only the test files of your own changes, by file name, plus typecheck. Never run a folder, the whole suite or the test command: the driver runs them after the task.",
+    ...(p.commands.testFile?.trim() ? [`To run one test file, use \`${p.commands.testFile.trim()} <file>\`. The test command with a file path after it may run the whole suite, so do not use it for that.`] : []),
+    "",
+    "Shell commands you may run (anything else is denied, so do not try it):",
+    ...allowedCommandLines(p.commands),
+    "",
+    "Create and change files only with the Write and Edit tools, never with Bash (cat > … <<EOF, python3 -, sed -i, tee): such Bash commands are refused and waste turns.",
+    "",
+    "End with a report of what you did."
+  );
+  return lines.join("\n");
+}
+
+/** The test conflict as gate:limit shows it and the retried implement reads it (AC-64). */
+export function conflictText(c: TestConflict, criteria: string[]): string {
+  // By id at the line start, as criterionText cuts it: a body that mentions the id does not match.
+  const id = c.criterion.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const text = criteria.find((t) => new RegExp(`^\\s*[-*]\\s*\\*\\*${id}:\\*\\*`).test(t));
+  return [
+    "The implementer reported TEST_CONFLICT and left the test alone.",
+    `Test: ${c.test}`,
+    `Criterion: ${c.criterion}`,
+    ...(text ? [text] : []),
+    `Reason: ${c.reason}`,
+  ].join("\n");
+}
+
+export function reviewPrompt(
+  projectDir: string,
+  p: { taskId: string; taskDesc: string; criteria: string[]; diff: string; report: string; verify: string; verifyChanges?: { from: string; to: string }[]; listedChanges?: string[] }
+): string {
+  // checks1 Contract: the agent loads first, so a missing agent still gives its own error.
+  const agent = loadAgent(projectDir, "code-reviewer", { re: /Task review/, what: '"Task review" item' });
+  return [
+    "# Role: review",
+    "",
+    "The driver has run the checks and cut this diff. You review only: read and search with Read, Glob and Grep; you must not edit files, run shell commands, commit or branch.",
+    "",
+    "Review rules (.claude/agents/code-reviewer.md):",
+    "",
+    agent,
+    "",
+    ...portabilityLines(projectDir),
+    dataNotice(["task_description", "diff", "implementer_report"], ["to give a verdict"]),
+    "",
+    `Task ${p.taskId}:`,
+    dataTag("task_description", p.taskDesc),
+    "",
+    "Criteria:",
+    ...(p.criteria.length ? p.criteria : ["(none listed)"]),
+    "",
+    `Verify: ${p.verify.trim() === "" ? "(none)" : `\`${p.verify}\``}`,
+    "",
+    "Diff:",
+    dataTag("diff", p.diff),
+    "",
+    "UNVERIFIED CLAIMS FROM THE IMPLEMENTER (check them against the diff, do not trust them):",
+    dataTag("implementer_report", p.report),
+    "",
+    ...reviewChangeLines(p),
+    "Return two verdicts (spec, quality) and whether the task's verify proves its criteria.",
+  ].join("\n");
+}

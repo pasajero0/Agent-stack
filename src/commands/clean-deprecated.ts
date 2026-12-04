@@ -1,0 +1,64 @@
+/**
+ * `agent-stack clean-deprecated [--yes]` (Q1): lists the files marked `@deprecated delete:`; with --yes removes them
+ * in one commit `chore: remove deprecated files` whose body names each file and its reason, so `git revert` brings
+ * them back. Refuses on a dirty tree and when a marked file is still imported. Only a human runs it.
+ */
+import { outOf } from "../utils/out-of.js";
+import { commitPaths, dirtyPaths, git } from "../run/git.js";
+import { markedFiles, markedLine, stillImported } from "../run/deprecated.js";
+
+export interface CleanOptions {
+  yes?: boolean;
+}
+
+export interface CleanIo {
+  projectDir?: string;
+  out?: (line: string) => void;
+}
+
+export const CLEAN_HEADER = "chore: remove deprecated files";
+
+export async function cleanDeprecatedCommand(options: CleanOptions, io: CleanIo = {}): Promise<0 | 1> {
+  const dir = io.projectDir ?? process.cwd();
+  const out = outOf(io);
+  const marked = markedFiles(dir);
+  if (marked.length === 0) {
+    out("no file is marked for deletion");
+    return 0;
+  }
+  for (const m of marked) out(markedLine(m));
+  if (options.yes !== true) {
+    out("nothing removed; run with --yes to remove these files in one commit");
+    return 0;
+  }
+  const dirty = dirtyPaths(dir);
+  if (dirty.length > 0) {
+    out(`refused: the working tree is not clean (${dirty.join(", ")}); commit or stash first`);
+    return 1;
+  }
+  const used = stillImported(dir, marked);
+  if (used.size > 0) {
+    for (const [file, by] of used) out(`refused: ${file} is still imported by ${by.join(", ")}`);
+    return 1;
+  }
+  const paths = marked.map((m) => m.path);
+  const rm = git(dir, ["rm", "-q", "--", ...paths.map((p) => `:(literal)${p}`)]);
+  if (!rm.ok) {
+    out(`refused: git rm failed: ${(rm.stderr || rm.stdout).trim()}`);
+    return 1;
+  }
+  const body = marked.map((m) => `- ${m.path}: ${m.reason === "" ? "no reason given" : m.reason}`).join("\n");
+  const c = commitPaths(dir, paths, CLEAN_HEADER, body);
+  if (!c.ok) {
+    git(dir, ["reset", "-q", "--", ...paths.map((p) => `:(literal)${p}`)]);
+    git(dir, ["checkout", "-q", "--", ...paths.map((p) => `:(literal)${p}`)]);
+    out(`refused: the commit failed:\n${c.output.trim()}`);
+    return 1;
+  }
+  out(`removed ${paths.length} file(s) in one commit; git revert ${(c.sha ?? "").slice(0, 7)} brings them back`);
+  return 0;
+}
+
+export async function cleanDeprecatedAction(options: CleanOptions): Promise<void> {
+  process.exit(await cleanDeprecatedCommand(options));
+}

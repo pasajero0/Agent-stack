@@ -6,15 +6,19 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { verifyFailing, verifyTail, type CheckRun } from "../checks.js";
 import { commitPaths, diffLines, dirtyPaths, git, headSha, normaliseHeader, taskDiffPaths } from "../git.js";
-import { reviewPrompt } from "../prompts.js";
-import { blockingCount, isBlocking, parseReview, type ReviewOutput } from "../schemas.js";
+import { reviewPrompt } from "./prompts-task.js";
+import { blockingCount, isBlocking, type ReviewOutput } from "../schemas.js";
+import { parseImplement, parseReview } from "../schemas-parse.js";
 import { judgeCall } from "./call.js";
-import { driverCheck, Interrupted, type CheckItem, type Ctx, type StepHandler } from "./context.js";
-import { newChanges, newPassedChanges, testChangesText } from "./frozen.js";
+import { Interrupted, type CheckItem, type Ctx, type StepHandler } from "./context.js";
+import { driverCheck } from "./driver-check.js";
+import { splitListed } from "./frozen.js";
 import { specPath } from "./plan-file.js";
 import { finishReplaceVerify } from "./replace-verify.js";
-import { lastImplement, START_NOTE } from "./steps-implement.js";
+import { lastCallOutput, lastImplement, START_NOTE } from "./steps-implement.js";
+import { changedTestFiles, noteGreen, testFileCommand, workTree } from "./test-files.js";
 import { baseOf, failAttempt, taskOf, timedOutError, toLimit } from "./task-core.js";
+import { newChanges, newPassedChanges, pinnedTitles, testChangesText } from "./task-changes.js";
 import { taskNext, type StepEvent } from "./transitions.js";
 
 /** Defect 60: the failing lines come from the whole output (the whole verify.log for a task's verify), the tail as before. */
@@ -43,6 +47,7 @@ export function needsRerun(r: CheckRun): boolean {
 /** What a refused check item is called on the gate:limit card (allow1). */
 function whatOf(item: CheckItem, taskId: string): string {
   if (item.label === "verify") return `${taskId} verify`;
+  if (item.label === "test-files") return "commands.testFile";
   return item.label === "test" ? "commands.test" : "commands.lint";
 }
 
@@ -62,7 +67,17 @@ async function runItem(ctx: Ctx, cmd: string, what: string, number: number, coun
 export const checks: StepHandler = async (ctx, id) => {
   const task = taskOf(ctx, id);
   // AC-66: a weakened frozen test or a changed check config goes to the human before any check runs.
-  task.pendingChanges = newChanges(ctx.projectDir, task, ctx.cfg.testGlobs);
+  // Q1: a change the implementer listed with its reason does not stop the driver; the review and gate:accept show it.
+  const listed = lastCallOutput(ctx, "implement", parseImplement)?.testChanges ?? [];
+  task.pendingChanges = splitListed(newChanges(ctx.projectDir, task, ctx.cfg.testGlobs), listed).rest;
+  if (listed.length > 0) task.listedChanges = listed.map((l) => `${l.test} — ${l.reason}`);
+  else delete task.listedChanges;
+  // Q1: a listed test that names an AC id pins a spec decision: the human decides, like a test conflict.
+  const pinned = pinnedTitles(ctx.projectDir, task, listed);
+  if (pinned.length > 0) {
+    task.lastFeedback = `The implementer changed a test that names an acceptance criterion, so it pins a spec decision. The human decides:\n${pinned.map((p) => `- ${p}`).join("\n")}`;
+    return toLimit(ctx, "test-conflict", taskNext("implement", task.id));
+  }
   if (task.pendingChanges.length > 0) {
     task.lastFeedback = testChangesText(task.pendingChanges);
     return toLimit(ctx, "tests-changed", taskNext("checks", task.id));
@@ -74,7 +89,12 @@ export const checks: StepHandler = async (ctx, id) => {
   finishReplaceVerify(ctx, task);
   const info = ctx.mode.taskInfo(ctx, task.id);
   const items = ctx.mode.checkItems(ctx, task, info);
+  // Q1: the test files this task added or changed run first, so a red new test shows at once.
+  const fileCmd = testFileCommand(ctx.cfg.commands.testFile, changedTestFiles(ctx.projectDir, baseOf(task), ctx.cfg.testGlobs));
+  if (fileCmd !== "") items.unshift({ label: "test-files", cmd: fileCmd });
   const runs: CheckRun[] = [];
+  // Q1: the tree the checks run on; a check that changes a file leaves no tree to mark green.
+  const tree = workTree(ctx.projectDir);
   // Q1 AC-78: the number and the count of the lines are of the commands that run; an empty one is skipped.
   const count = items.filter((it) => it.cmd.trim() !== "").length;
   let number = 0;
@@ -84,6 +104,8 @@ export const checks: StepHandler = async (ctx, id) => {
     if (r.aborted) throw new Interrupted();
     if (r.timedOut) throw timedOutError(ctx, "checks", r);
     runs.push(r);
+    // Q1: a red new test ends the checks here; the rest would only run on a tree that is already red.
+    if (item.label === "test-files" && !r.skipped && r.exit !== 0) break;
   }
   task.checks = runs.map((r, i) => ({
     cmd: r.cmd.trim() === "" ? `(empty ${items[i]?.label ?? "check"} command)` : r.cmd,
@@ -91,6 +113,11 @@ export const checks: StepHandler = async (ctx, id) => {
     skipped: r.skipped,
     ...(r.firstExit === undefined ? {} : { firstExit: r.firstExit }),
   }));
+  // Q1: a command green on its first run is marked green on the tree the checks ran on. gate:measure skips it only
+  // when the commit tree is that same tree.
+  if (tree !== null && workTree(ctx.projectDir) === tree) {
+    for (const c of task.checks) if (!c.skipped && c.exit === 0 && c.firstExit === undefined) noteGreen(ctx.run, tree, c.cmd);
+  }
   const red = runs.flatMap((r, i) => {
     const item = items[i];
     return item && !r.skipped && r.exit !== 0 ? [checkFeedback(ctx, item, r)] : [];
@@ -103,6 +130,8 @@ export const checks: StepHandler = async (ctx, id) => {
     return toLimit(ctx, handFix, taskNext("implement", task.id));
   }
   if (red.length > 0) return failAttempt(ctx, task, red.join("\n\n"));
+  // Q1: a listed change replaces the tests-changed stop, so the review always checks it, in every mode.
+  if ((task.listedChanges ?? []).length > 0) return { type: "review" };
   // The mode decides, an empty diff included: task mode reviews it before commit "empty" (AC-20, AC-46).
   return ctx.mode.needsReview(ctx, task, diffLines(ctx.projectDir, baseOf(task))) ? { type: "review" } : { type: "commit" };
 };
@@ -165,7 +194,7 @@ export const review: StepHandler = async (ctx, id) => {
   const diff = taskDiffText(ctx.projectDir, baseOf(task), stageSpec(ctx));
   const report = lastImplement(ctx).report;
   const prompt = (feedback: string | null): string => {
-    const p = reviewPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, diff, report, verify: info.verify, verifyChanges: task.verifyChanges ?? [] });
+    const p = reviewPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, diff, report, verify: info.verify, verifyChanges: task.verifyChanges ?? [], listedChanges: task.listedChanges ?? [] });
     return feedback ? `${p}\n\n${feedback}` : p;
   };
   const r = await judgeCall(ctx, "review", prompt, parseReview);

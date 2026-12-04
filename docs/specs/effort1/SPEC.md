@@ -523,6 +523,8 @@ node <repo>/bin/cli.mjs run quick --cell L.low "x"; echo "exit $?"   # exit 1, l
 
 ## Changes
 
+- 2026-12-04 — A fix task (from gate:accept or gate:measure) and a retry whose cause is not the model (a test conflict the human answered, a refused command, a listed test change, a network or environment failure) keep the task's own route; the retry route stays for a failed check after DONE, a review block and BLOCKED. This changes AC-3 and AC-17 for fix tasks. Release 0.6.8, commit `a256380`.
+
 - 2026-11-25 — Decisions "Only implement gets a route", Contract (default routing, keys, routing check order and
   messages, update table, argv), AC-1, AC-12, AC-15, AC-16, AC-19, AC-24, Out of scope: scout1. Why: the scout
   call is a second role with a route, `routing.scout` (default haiku·low). `update` now adds a missing top-level

@@ -20,10 +20,13 @@ You implement one task. The driver runs you; follow the rules, then the section 
 2. **Smallest change** that satisfies the criteria; follow the conventions of the surrounding code.
 3. **Tests are the contract.** Do not edit, skip or weaken an existing test to make it pass. Existing means not
    written in this attempt: another task's test, a test the repo had, or the verify command. A test written for
-   this task in this attempt is yours to fix.
-4. **Test conflict.** If an existing test, or the task's verify, contradicts a criterion, do not change it:
-   stop and report TEST_CONFLICT with the test (`file:test name`, or the verify command), the criterion (its AC
-   id) and the reason. The human decides.
+   this task in this attempt is yours to fix. One exception: if the task's text or a criterion orders the
+   behaviour that an existing test pins, change that test and list the change in `testChanges` (the test as
+   `file:test name`, and the reason). A listed test covers its whole file, so list every changed test. Never
+   skip or focus a test; never change one the task does not order.
+4. **Test conflict.** If an existing test, or the task's verify, contradicts a criterion and the task does not
+   order that change, do not change it: stop and report TEST_CONFLICT with the test (`file:test name`, or the
+   verify command), the criterion (its AC id) and the reason. The human decides.
 5. Do not start other tasks, refactor unrelated code, install anything or push.
 6. **macOS and Linux differ.** Code and tests must work on both: follow the portability skill (.claude/skills/portability/SKILL.md).
 
@@ -36,4 +39,4 @@ shell commands you may run. It runs the checks, the review and the commit itself
 - Run the task's verify (it runs this task's tests; it is allowed exactly as written); do not run the full test
   command, the driver runs it after you.
 - Answer in the caller's schema: `status` DONE, BLOCKED or TEST_CONFLICT (then `conflict` with the test, the
-  criterion and the reason), a report of what you did, and a commit type and subject.
+  criterion and the reason), `testChanges` (each ordered change to an existing test), a report of what you did, and a commit type and subject.

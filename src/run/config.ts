@@ -6,6 +6,7 @@ import type { Fuse, RunConfig } from "./types.js";
 import { commandName } from "./engine/command.js";
 import { DEFAULT_SPEC_FLOW, isSpecFlow, specFlowNames, type SpecFlow } from "./spec-flow.js";
 import { checkRouting, type Routing } from "./routing.js";
+import { isRecord } from "../utils/is-record.js";
 
 const DEFAULTS = {
   maxTurns: 60,
@@ -13,6 +14,9 @@ const DEFAULTS = {
   checkTimeoutMin: 15,
   quietTimeoutMin: 5,
   quickReviewLines: 120,
+  loadWarn: 20,
+  maxLoad: 40,
+  loadResume: 20,
   baseBranch: "main",
   specsDir: "docs/specs",
   adrDir: "docs/adr",
@@ -23,17 +27,13 @@ const defaultFuse = (): Fuse => ({ calls: 40 });
 
 type Obj = Record<string, unknown>;
 
-export function isObj(v: unknown): v is Obj {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
 const isPositive = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
 const isPositiveInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
 
 /** `{calls: n}` (integer n > 0), `{usd: n}` (n > 0) or `"off"`; null for anything else. Shared with the run file. */
 export function parseFuse(v: unknown): Fuse | null {
   if (v === "off") return "off";
-  if (!isObj(v)) return null;
+  if (!isRecord(v)) return null;
   const keys = Object.keys(v);
   if (keys.length !== 1) return null;
   if (keys[0] === "calls" && isPositiveInt(v.calls)) return { calls: v.calls };
@@ -56,6 +56,20 @@ function positive(o: Obj, key: string, fallback: number): number {
   if (v === undefined) return fallback;
   if (!isPositive(v)) throw new RunError(`gates.json run.${key} must be a number above 0; got ${JSON.stringify(v)}.`, 1);
   return v;
+}
+
+/** The three load levels of the load guard; loadResume must be below maxLoad and loadWarn must not be above it. */
+function loadLevels(o: Obj): { loadWarn: number; maxLoad: number; loadResume: number } {
+  const loadWarn = positive(o, "loadWarn", DEFAULTS.loadWarn);
+  const maxLoad = positive(o, "maxLoad", DEFAULTS.maxLoad);
+  const loadResume = positive(o, "loadResume", DEFAULTS.loadResume);
+  if (loadResume >= maxLoad) {
+    throw new RunError(`gates.json run.loadResume (${loadResume}) must be below run.maxLoad (${maxLoad}). Fix .claude/gates.json.`, 1);
+  }
+  if (loadWarn > maxLoad) {
+    throw new RunError(`gates.json run.loadWarn (${loadWarn}) must not be above run.maxLoad (${maxLoad}). Fix .claude/gates.json.`, 1);
+  }
+  return { loadWarn, maxLoad, loadResume };
 }
 
 function positiveInt(o: Obj, key: string, fallback: number): number {
@@ -86,7 +100,7 @@ function strings(o: Obj, key: string): string[] {
 function obj(o: Obj, key: string, allowNull: boolean): Obj {
   const v = o[key];
   if (v === undefined || (allowNull && v === null)) return {};
-  if (!isObj(v)) throw new RunError(`gates.json ${key} must be an object; got ${JSON.stringify(v)}.`, 1);
+  if (!isRecord(v)) throw new RunError(`gates.json ${key} must be an object; got ${JSON.stringify(v)}.`, 1);
   return v;
 }
 
@@ -111,7 +125,7 @@ export function loadRunConfig(projectDir: string): RunConfig {
     const why = e instanceof Error ? e.message : String(e);
     throw new RunError(`Cannot read ${path}: ${why}. Run \`${commandName()} generate\` or fix the file.`, 1);
   }
-  if (!isObj(parsed)) throw new RunError(`${path} must contain a JSON object.`, 1);
+  if (!isRecord(parsed)) throw new RunError(`${path} must contain a JSON object.`, 1);
 
   const run = obj(parsed, "run", true);
   const cmds = obj(parsed, "commands", false);
@@ -124,6 +138,8 @@ export function loadRunConfig(projectDir: string): RunConfig {
     checkTimeoutMin: positive(run, "checkTimeoutMin", DEFAULTS.checkTimeoutMin),
     quietTimeoutMin: positive(run, "quietTimeoutMin", DEFAULTS.quietTimeoutMin),
     quickReviewLines: positiveInt(run, "quickReviewLines", DEFAULTS.quickReviewLines),
+    // Q1 load guard: the 1-minute load average above which the driver warns, waits (the load pause) and goes on again.
+    ...loadLevels(run),
     commands: {
       test: str(cmds, "test", "", "commands.test"),
       lint: str(cmds, "lint", "", "commands.lint"),
@@ -160,7 +176,7 @@ export function readSpecFlow(projectDir: string): SpecFlow {
   } catch (e) {
     throw new RunError(`Cannot read .claude/gates.json: ${e instanceof Error ? e.message : String(e)}.`, 1);
   }
-  return specFlow(isObj(parsed) ? parsed : {});
+  return specFlow(isRecord(parsed) ? parsed : {});
 }
 
 export type DriverTargets = ReturnType<typeof driverTargetDefaults>;
@@ -187,9 +203,9 @@ export function readDriverTargets(projectDir: string): { targets: DriverTargets;
   } catch {
     return { targets, warnings };
   }
-  const v = isObj(parsed) ? parsed["driverTargets"] : undefined;
+  const v = isRecord(parsed) ? parsed["driverTargets"] : undefined;
   if (v === undefined) return { targets, warnings };
-  if (!isObj(v)) return { targets, warnings: ["gates.json → driverTargets is not an object; using the defaults"] };
+  if (!isRecord(v)) return { targets, warnings: ["gates.json → driverTargets is not an object; using the defaults"] };
   for (const key of Object.keys(TARGET_RANGE) as (keyof DriverTargets)[]) {
     const x = v[key];
     if (x === undefined) continue;
@@ -219,9 +235,9 @@ export function readLanguage(projectDir: string): { language: Language; warnings
   } catch {
     return { language: { chat: "en", terms: "en" }, warnings };
   }
-  const v = isObj(parsed) ? parsed["language"] : undefined;
+  const v = isRecord(parsed) ? parsed["language"] : undefined;
   if (v === undefined) return { language: { chat: "en", terms: "en" }, warnings };
-  if (!isObj(v)) return { language: { chat: "en", terms: "en" }, warnings: ["gates.json → language is not an object; using en"] };
+  if (!isRecord(v)) return { language: { chat: "en", terms: "en" }, warnings: ["gates.json → language is not an object; using en"] };
   const pick = (key: "chat" | "terms"): string => {
     const x = v[key];
     if (x === undefined) return "en";

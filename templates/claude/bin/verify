@@ -39,8 +39,27 @@ fi
 
 # One run at a time: parallel implementer subagents would otherwise lose each other's updates.
 lock="$(dirname "$tasks")/.verify.lock"
+owner_pid=$$
+# The lock is taken with its owner file inside, in one step: write the pid into a fresh folder next to the lock,
+# then rename that folder onto the lock path. The rename fails while the lock exists (it holds an owner file), so
+# no run ever sees a lock without an owner. mv puts a folder INSIDE an existing target folder (BSD and GNU alike),
+# so check for the lock first, then check that the owner file is ours and remove the stray copy.
+take_lock() {
+  local tmp
+  # Named by pid next to the lock, not mktemp: mktemp fails inside the OS sandbox. A folder left by a dead run
+  # with the same pid is removed first.
+  tmp="$lock.$$"
+  rm -rf "$tmp"
+  mkdir "$tmp" || return 1
+  printf '%s\n' "$owner_pid" >"$tmp/owner"
+  if [ ! -e "$lock" ]; then
+    mv "$tmp" "$lock" 2>/dev/null
+  fi
+  rm -rf "$lock/${tmp##*/}" "$tmp"
+  [ "$(cat "$lock/owner" 2>/dev/null)" = "$owner_pid" ]
+}
 tries=0
-until mkdir "$lock" 2>/dev/null; do
+until take_lock; do
   tries=$((tries + 1))
   if [ "$tries" -ge 600 ]; then
     echo "verify: another run holds $lock for 60s — if none is running, remove it." >&2
@@ -48,7 +67,26 @@ until mkdir "$lock" 2>/dev/null; do
   fi
   sleep 0.1
 done
-trap 'rmdir "$lock" 2>/dev/null' EXIT
+lock_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+# The owner file lets the exit trap release only a lock this run took. A missing owner file is not ours: keep it.
+lock_ids=$(printf '%s\n' "$ids" | sed '/^$/d' | tr '\n' ' ' | sed 's/ $//')
+# One line per acquire and release in verify.log (pid, time, task ids), so a log with two runs in the lock shows
+# which run released it. log_open: 1 once verify.log is written, so a run that exits before it records nothing.
+log_open=0
+release_lock() {
+  local o
+  o=$(cat "$lock/owner" 2>/dev/null) || o=""
+  if [ "$o" = "$owner_pid" ]; then
+    [ "$log_open" -eq 1 ] &&
+      echo "lock release: pid $owner_pid, $(date -u +%Y-%m-%dT%H:%M:%SZ), tasks $lock_ids" >>"$log"
+    rm -f "$lock/owner"
+    rmdir "$lock" 2>/dev/null
+  else
+    [ "$log_open" -eq 1 ] &&
+      echo "lock kept: pid $owner_pid, $(date -u +%Y-%m-%dT%H:%M:%SZ), tasks $lock_ids — the owner is ${o:+pid }${o:-missing}" >>"$log"
+  fi
+}
+trap release_lock EXIT
 
 # The allow list first, for every requested task, so a list that cannot be read runs no task at all.
 # A_RC / A_LINE: allowed's exit and its one line, in the order of $ids (bash 3.2: indexed arrays only).
@@ -86,8 +124,10 @@ done <<<"$ids"
 log="$(dirname "$tasks")/verify.log"
 [ "$dry" -eq 1 ] && log=/dev/null
 {
+  echo "lock acquire: pid $owner_pid, $lock_at, tasks $lock_ids"
   echo "=== verify $(date -u +%Y-%m-%dT%H:%M:%SZ) — stage $(active_stage)"
 } >>"$log"
+log_open=1
 
 failed=0
 refused=0

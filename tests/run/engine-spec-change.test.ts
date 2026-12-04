@@ -16,7 +16,7 @@ afterEach(() => cleanupProjects());
 
 const WORK = "release/1.0";
 const REASON = "bye in one line, as the human asked";
-const UNCOVERED = "The changed spec cannot be approved with this plan: no task covers AC-3 of the spec. Remove the criterion, or cancel.";
+const UNCOVERED = "The changed spec cannot be approved with this plan: no task covers AC-3 of the spec. Remove the criterion, answer p <reason> to rebuild the sub-tasks not done, or cancel.";
 const PLAIN_A = "Answer a and one line on why the spec changed; the driver writes the ## Changes entry and commits the spec.";
 
 /** Today as YYYY-MM-DD, local time, as the driver writes it into the entry. */
@@ -62,6 +62,7 @@ describe("defer1: approve a changed spec with a <reason> (AC-4)", () => {
     expect(facts(r)).toContain("-- **AC-2:** WHEN the greeting is read, THE SYSTEM SHALL say bye too.");
     expect(card?.prompts[0]?.answers).toEqual([
       { key: "a", follows: "text", label: "approve; the driver writes the ## Changes entry and commits the spec" },
+      { key: "p", follows: "text", label: "approve, then rebuild the sub-tasks not done against the new spec" },
       { key: "r", follows: null, label: "restore the approved spec" },
       { key: "c", follows: null, label: "cancel" },
     ]);

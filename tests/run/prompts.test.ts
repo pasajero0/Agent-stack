@@ -7,18 +7,9 @@ import { describe, expect, it } from "vitest";
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 import { RunError } from "../../src/run/errors.js";
 import { NEVER_FAILS_NAMES, neverFails } from "../../src/run/engine/plan-file.js";
-import {
-  clarifyPrompt,
-  criterionText,
-  conflictText,
-  implementPrompt,
-  isRisky,
-  loadAgent,
-  loadSkill,
-  planPrompt,
-  reviewPrompt,
-  specPrompt,
-} from "../../src/run/prompts.js";
+import { clarifyPrompt, criterionText, isRisky, planPrompt, specPrompt } from "../../src/run/prompts.js";
+import { loadAgent, loadSkill } from "../../src/run/engine/prompt-load.js";
+import { conflictText, implementPrompt, reviewPrompt } from "../../src/run/engine/prompts-task.js";
 
 /** Whitespace as one space: agent files wrap their lines. */
 const flat = (t: string): string => t.replace(/\s+/g, " ");
@@ -237,7 +228,7 @@ describe("role prompts", () => {
   it("v04 AC-4: implement lists the shell commands it may run, from the same list as --allowedTools", () => {
     const commands = { test: "npm test", lint: "", verify: ".claude/bin/trace && npm test -- --test-name-pattern A2" };
     const p = implementPrompt(IMPL, { taskId: "T1", taskDesc: "d", criteria: [], feedback: null, commands });
-    expect(p).toContain("- `npm test` (any arguments)");
+    expect(p).not.toContain("- `npm test` (any arguments)");
     expect(p).toContain("- `git status`, `git diff`, `git log`, `git show` (any arguments)");
     expect(p).toContain("- `.claude/bin/trace && npm test -- --test-name-pattern A2` (exactly)");
     expect(p).toMatch(/anything else is denied, so do not try it/i);
@@ -265,6 +256,15 @@ describe("role prompts", () => {
     expect(p).toContain("all good");
     expect(p).toContain("+line");
     expect(p).toMatch(/verify proves/);
+  });
+
+  it("Q1: review lists each change to an existing test the implementer listed, and asks to check it", () => {
+    const base = { taskId: "T1", taskDesc: "d", criteria: ["c"], diff: "+line", report: "r", verify: "" };
+    const p = reviewPrompt(agentProject(), { ...base, listedChanges: ["tests/a.test.ts:x — the task orders it"] });
+    expect(p).toContain("- tests/a.test.ts:x — the task orders it");
+    expect(p).toMatch(/Check each one against the task text and criteria/);
+    expect(p).toMatch(/A listed test covers its whole file/);
+    expect(reviewPrompt(agentProject(), base)).not.toContain("listed each change");
   });
 
   it("v04 AC-67: review takes its rules from the code-reviewer agent, without the frontmatter", () => {

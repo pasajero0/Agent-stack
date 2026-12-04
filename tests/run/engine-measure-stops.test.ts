@@ -171,9 +171,15 @@ describe("measure2 AC-10: a refused command, an empty test command, a test comma
   });
 
   it("measure2 AC-10 (m6): a test command exiting 2 is red at gate:measure, not a cannot-run stop", async () => {
-    // The third run of the test command is the measurement (base-check, the task's check, then the measurement).
-    const r = stubbed({ test: 'echo x >> .git/n; n=$(( $(wc -l < .git/n) )); if [ "$n" -ge 3 ]; then echo "tests: boom"; exit 2; fi' });
+    // Q1 (0.6.8): gate:measure skips a tree the task's check found green, so a commit after the check makes a new
+    // tree, and on it the test command exits 2 at the measurement.
+    const r = stubbed({ test: 'if [ -f red.flag ]; then echo "tests: boom"; exit 2; fi' });
     expect(await quick(r), text(r)).toBe(3);
+    expect(r.run().next).toBe("gate:accept");
+    write(r.dir, "red.flag", "red\n");
+    git(r.dir, "add", "-A");
+    git(r.dir, "commit", "-q", "-m", "chore: red flag");
+    expect(await resumeRun({ ...r.opts() }), text(r)).toBe(3);
     const run = r.run();
     expect(run.next).toBe("gate:measure");
     expect(run.card?.gate).toBe("measure");

@@ -272,7 +272,7 @@ describe("run --stats with the driver SLO", () => {
   it("slo1 AC-9: --json is version 5 with the slo key, and the text holds the same numbers", async () => {
     seed();
     const j = await json();
-    expect(j["version"]).toBe(5);
+    expect(j["version"]).toBe(6);
     for (const k of ["runs", "totals", "skipped", "warnings", "slo"]) expect(j).toHaveProperty(k);
     expect(j["warnings"]).toEqual([RUN_WARNING]);
     const t = j["slo"]["targets"];

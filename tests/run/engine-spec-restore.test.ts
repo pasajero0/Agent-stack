@@ -19,7 +19,7 @@ afterEach(() => cleanupProjects());
 const WORK = "release/1.0";
 const REASON = "bye in one line, as the human asked";
 const RESTORE = "docs(b1): restore the approved spec";
-const UNCOVERED = "The changed spec cannot be approved with this plan: no task covers AC-3 of the spec. Remove the criterion, or cancel.";
+const UNCOVERED = "The changed spec cannot be approved with this plan: no task covers AC-3 of the spec. Remove the criterion, answer p <reason> to rebuild the sub-tasks not done, or cancel.";
 /** A live driver (this process): verify finds the stage through the run in spec flow branch (v04 AC-89). */
 const LIVE = process.pid;
 

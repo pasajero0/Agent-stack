@@ -52,8 +52,8 @@ describe("defect 56: one rerun of a red check", () => {
     const task = r.run().tasks[0];
     expect(task?.attempts).toBe(2);
     // Two runs in the red attempt, one green run in the second attempt.
-    // measure2 AC-1: the extra run is the measure run at gate:measure.
-    expect(runs(r.dir)).toBe(4);
+    // Q1 (0.6.8): gate:measure does not run the test command again on the tree the second attempt found green.
+    expect(runs(r.dir)).toBe(3);
     const feedback = r.logged()[1]?.prompt ?? "";
     expect(feedback).toContain("red-run-2");
     expect(feedback).not.toContain("red-run-1");
@@ -65,8 +65,8 @@ describe("defect 56: one rerun of a red check", () => {
     const r = checkRepo(COUNT);
     r.script([impl({ writes: { "notes.txt": "n\n", ".git/on": "" } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
-    // measure2 AC-1: the extra run is the measure run at gate:measure.
-    expect(runs(r.dir)).toBe(2);
+    // Q1 (0.6.8): gate:measure does not run the test command again on the tree the check found green.
+    expect(runs(r.dir)).toBe(1);
     expect(r.run().tasks[0]?.checks.every((c) => c.firstExit === undefined)).toBe(true);
     expect(text(r)).not.toContain("check passed on a second run");
   });

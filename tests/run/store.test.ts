@@ -149,6 +149,13 @@ describe("run id and run file", () => {
     expect(listRuns(dir)).toEqual(["r-20261118-000001", "r-20261118-000002", "r-20261118-000015"]);
   });
 
+  it("Q1 AC-4: listRuns skips a folder whose name is not a run id", () => {
+    start(mk("r-20261118-000001"));
+    mkdirSync(join(dir, ".claude/tmp/runs/.claude"), { recursive: true });
+    mkdirSync(join(dir, ".claude/tmp/runs/stray"), { recursive: true });
+    expect(listRuns(dir)).toEqual(["r-20261118-000001"]);
+  });
+
   it("v04 AC-62: a run file without costUnknownCalls (written before it existed) reads it as 0", () => {
     const run = start(mk("r-20261118-000017"));
     const file = join(runDir(dir, run.id), "run.json");

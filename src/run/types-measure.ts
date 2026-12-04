@@ -1,0 +1,24 @@
+/** Measurement types of the driver (`agent-stack run`). */
+// F1: this file imports nothing. `types.ts` imports and re-exports it; it imports neither, so no cycle.
+
+/** One measurement before gate:accept (measure2). */
+export type MeasureName = "tests" | "health" | "trace";
+
+/** What one measurement gave; `exit` is null and `skipped` true for an empty command (m7). */
+export interface MeasureResult {
+  name: MeasureName;
+  cmd: string;
+  exit: number | null;
+  skipped: boolean;
+  /** The last lines of its output (`CheckRun.tail`). */
+  tail: string;
+}
+
+/** The final check and the measurements of one measure source (measure2 Contract "Run file"). */
+export interface Measures {
+  /** The HEAD commit, plus a hash of the uncommitted changes outside `.claude/tmp` (the accept source). */
+  source: string;
+  /** The final check, null when the mode has none. */
+  final: { cmd: string; exit: number; tail: string } | null;
+  results: MeasureResult[];
+}

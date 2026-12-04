@@ -66,6 +66,13 @@ One row per run that is not live.
 | `size` | the size class recorded in the run record; empty when not recorded |
 | `plan_estimate_sec` | the plan estimate in seconds; empty when the run has none |
 | `commits` | number of commits the run made; empty when not known |
+| `changed_lines` | insertions plus deletions of the task commits of the run, from git; 0 when none |
+| `test_sec` | seconds of ended `base-check`, `checks` and `measure` steps; empty when the run has no step. `measure` is the time gate:measure spends running its measurements; the time the gate then waits for an answer is waiting, not `test_sec` |
+| `model_sec` | seconds of ended `implement`, `review`, `spec`, `plan`, `scout` and `clarify` steps; empty when the run has no step |
+| `min_per_100_lines` | work minutes divided by `changed_lines`, times 100, two decimals; empty when `changed_lines` is 0 |
+| `description` | the description of the run on one line, in CSV quotes when needed |
+| `stops_network` | limit stops with reason `network` (a network or proxy failure of a call); last, so no older column moves |
+| `stops_load` | limit stops with reason `load` (the load average stayed high before a step); the last column, after `stops_network` |
 
 ## `gates.csv`
 

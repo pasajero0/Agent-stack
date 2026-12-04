@@ -46,6 +46,14 @@ case "$rel_lc" in
     ;;
 esac
 
+# CLAUDE.md is the project's rulebook: the human edits it by hand, never a role or a chat.
+case "$rel_lc" in
+  claude.md|*/claude.md)
+    echo "Blocked: $rel is the project's instructions — only a human edits it, by hand. Put a proposed change in the report." >&2
+    exit 2
+    ;;
+esac
+
 # The driver's run folder (run file, lock, call records): the spec-gate bypass trusts it.
 case "$rel_lc" in
   .claude/tmp/runs/*|*/.claude/tmp/runs/*)

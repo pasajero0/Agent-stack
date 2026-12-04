@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { runCheck } from "../../src/run/checks.js";
-import { callClaude, type CallIo } from "../../src/run/claude.js";
+import { callClaude } from "../../src/run/claude.js";
+import type { CallIo } from "../../src/run/model/types.js";
 import { killGroup, killLiveGroups, liveGroups } from "../../src/run/process-group.js";
 
 // Defect 49: what a check or a role call started must not outlive it.

@@ -55,6 +55,10 @@ jobs:
       - if: env.FULL == 'true'
         run: pnpm test:slow --maxWorkers=2
 
+      # Real-process cleanup tests need an open process list; the runner has one.
+      - if: env.FULL == 'true'
+        run: pnpm test:procs
+
   commitlint:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

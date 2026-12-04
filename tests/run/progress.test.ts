@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { parseResult } from "../../src/run/claude.js";
+import { parseResult } from "../../src/run/model/result.js";
 import { startRun } from "../../src/run/engine/index.js";
 import { lineSplitter, toolLine, toolLines } from "../../src/run/engine/progress.js";
 import { runDir } from "../../src/run/store.js";

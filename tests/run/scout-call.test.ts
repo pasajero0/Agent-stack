@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { buildArgs, type CallScope, type CallSpec } from "../../src/run/claude.js";
+import { buildArgs } from "../../src/run/model/args.js";
+import type { CallScope, CallSpec } from "../../src/run/model/types.js";
 import { roleSchemas, validateOutput } from "../../src/run/schemas.js";
 
 const FAKE = fileURLToPath(new URL("./fake-claude.mjs", import.meta.url));

@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { clean } from "../stats/format.js";
+import { isRecord } from "../../utils/is-record.js";
 import { type Cell, METRICS_FORMAT } from "./csv.js";
 
 export const HEALTH_COLUMNS: readonly string[] = ["format", "at", "commit", "run_id", "measure", "value", "limit", "broke"];
@@ -17,7 +18,6 @@ export interface HealthTable {
 
 const HEALTH_REL = ".claude/tmp/health.jsonl";
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const text = (v: unknown): Cell => (typeof v === "string" && v !== "" ? clean(v) : null);
 const num = (v: unknown): Cell => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
@@ -41,12 +41,12 @@ export function healthTable(projectDir: string): HealthTable {
     } catch {
       parsed = undefined;
     }
-    if (!isObject(parsed) || !isObject(parsed["metrics"])) {
+    if (!isRecord(parsed) || !isRecord(parsed["metrics"])) {
       skipped.push(`skipped: ${HEALTH_REL}:${i + 1} — not a health line`);
       continue;
     }
     const metrics = parsed["metrics"];
-    const limits = isObject(parsed["limits"]) ? parsed["limits"] : {};
+    const limits = isRecord(parsed["limits"]) ? parsed["limits"] : {};
     const broken = parsed["broken"];
     for (const key of Object.keys(metrics).sort()) {
       rows.push([

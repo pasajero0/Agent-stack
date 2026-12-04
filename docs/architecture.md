@@ -132,7 +132,7 @@ flowchart LR
 
 ### When a run stops
 
-Source: `src/run/engine/limit-prompt.ts`, `transitions.ts`, `cleanup-gate.ts`. Every stop is a gate: the driver
+Source: `src/run/engine/gates/limit-card.ts`, `transitions.ts`, `gates/cleanup-off.ts`. Every stop is a gate: the driver
 writes the card, waits, and a `--resume` with the answer goes on.
 
 ```mermaid
@@ -158,17 +158,14 @@ approved spec sends the run back to gate:spec-approve.
 
 ### When the spec is wrong in the middle of a run
 
+Before the replan, the only way out was to cancel and start the story again; a story cost 96 min of work on average
+(`docs/metrics/runs.csv`). First live use: story replan1 on 2026-12-04 removed a criterion in the middle of the run
+and was approved at gate:spec-approve; its plan was still the old one, which is the case `p` now covers.
+
 Now (`src/run/engine/spec-change.ts`, flow `branch`): the human or the chat edits `SPEC.md` (a doc; spec-gate lets
 it through, `openPaths`) and commits. At the next implement, gate:plan-approve or gate:accept the driver sees the
 change and opens gate:spec-approve with the diff. `approve` with a reason returns the run to where it was;
-`restore` undoes the edit.
-
-**Known gap: the plan is not rebuilt.** The sub-tasks of the old plan do not cover a new or changed criterion.
-The only way out today is to cancel and start the story again. Example: run `r-20261202-003000` (stage measure1)
-stopped on a review "spec: unclear", was cancelled, and the work started again as a new spec (measure2) and a new
-run (`.claude/tmp/review/r8-stops.md`, stop 72). A story costs 96 min of work on average (`docs/metrics/runs.csv`).
-
-Target (planned for 0.6.8):
+`restore` undoes the edit; `p <reason>` is the replan:
 
 ```mermaid
 flowchart LR
@@ -202,7 +199,7 @@ flowchart TB
     sm["Step machine<br/>run/engine/"] --> core["Driver core<br/>run/*.ts"]
     rep["Reports<br/>run/stats/, run/metrics/"] --> core
   end
-  kernel["Shared kernel<br/>utils/ · settings (from 0.6.9)"]
+  kernel["Shared kernel<br/>utils/ · settings (planned)"]
   entry --> inst
   entry --> drv
   inst --> kernel
@@ -215,7 +212,7 @@ decides what comes next ("head"), the driver core does the work ("hands"). The r
 
 | Part | Folder | Files / lines | What is there |
 | --- | --- | --- | --- |
-| Shared kernel | `utils/` (+ settings from 0.6.9) | 2 / 57 | shell, logger |
+| Shared kernel | `utils/` (+ settings, planned) | 2 / 57 | shell, logger |
 | Installer | `claude/`, `detect/`, `mcp/`, `usage/` | 17 / 2382 | read the project, deploy and update the harness, MCP, harness use in logs |
 | Driver core | `run/*.ts` | 20 / 4053 | run file, config, git, one `claude` call, checks, process cleanup, allow list |
 | Step machine | `run/engine/` | 33 / 6139 | step table, steps, gates, cards, resume |
@@ -232,11 +229,21 @@ Five dependency rules (`gates.json → layers`, checked by arch-guard):
 | 4 | The step machine takes no code from the reports or the installer. | 5 |
 | 5 | The reports take no code from the step machine or the installer. | 7 |
 
-23 in all. arch-guard blocks new ones; the old ones move in 0.6.9 (ADR 0011): shared files out of `run/engine/`,
+23 in all. arch-guard blocks new ones; the old ones move in 0.6.8 (ADR 0011): shared files out of `run/engine/`,
 a shared settings module, `run --stats` wiring to `commands/run.ts`, two small pieces down. A sixth rule —
 the shared settings take nothing but the helpers — comes with the settings folder.
 
 Not covered by the rules: the harness (`templates/claude/`, bash). Half of the product's rules live there.
+
+### Groups are folders
+
+A group of files with one job lives in one folder, not under a name prefix or suffix (decided 2026-12-04). First
+case: every gate of the step machine in `src/run/engine/gates/` — `common.ts` (what every gate uses),
+`final-check.ts` (the final check, the accept source, the fix task), `accept.ts`, `limit.ts` with `limit-card.ts`,
+`measure.ts`, `cleanup-off.ts`, and the four gates that sit inside the steps today: answers, spec-merge,
+spec-approve, plan-approve. The end-of-run texts are not a gate (`end-texts.ts`). A folder is what the
+dependency rules, CODEMAP and a later settings page group by; no barrel file re-exports a folder, each file is
+imported where it is used.
 
 ### File size
 
@@ -251,25 +258,25 @@ How it is measured: file reads per sub-task (`docs/metrics/calls.csv`) before an
 
 State on 2026-12-03: 102 files, mean 155 lines, median 113. **15 files are over 300.** `health` treats a file
 over the limit that did not grow as old debt, not a failure, so the limit holds from now on and the old debt goes
-in 0.6.9:
+in 0.6.8 (0.6.9 was merged into it):
 
 | File | Lines | Split into |
 | --- | --- | --- |
 | `run/leftovers.ts` | 516 | `proc-list.ts` (read the process list: the macOS/Linux adapter) + `leftovers.ts` (cleanup) |
 | `claude/update-plan.ts` | 495 | `settings-merge.ts`, `manifest.ts`, `update-plan.ts`; `toolVersion` to the shared settings module |
-| `run/engine/gates.ts` | 494 | `gate-common.ts` (ask, recordGate, comment…), `accept-gate.ts`, `limit-gate.ts` — ends the import cycle of 5 files |
+| `run/engine/gates.ts` | 494 | **done 2026-12-04**: `engine/gates/` (common, final-check, accept, limit, limit-card, measure, cleanup-off, answers, spec-merge, spec-approve, plan-approve); the cycle of 5 files is gone |
 | `run/engine/index.ts` | 448 | `index.ts` (start, resume, cancel) + `status.ts`; `run --stats` to `commands/run.ts` |
 | `claude/sandbox.ts` | 438 | `sandbox.ts` (what to allow) + `sandbox-merge.ts` (merge into `settings.json`) |
 | `run/claude.ts` | 421 | `run/model/`: `args.ts`, `result.ts`, `call.ts` — the model adapter (not `run/claude/`: rule 3 reads `../claude/` as the installer) |
-| `run/prompts.ts` | 381 | seam chosen in the 0.6.9 plan |
-| `run/engine/steps-spec.ts` | 376 | seam chosen in the 0.6.9 plan |
-| `run/engine/context.ts` | 357 | seam chosen in the 0.6.9 plan |
-| `run/run-file.ts` | 354 | seam chosen in the 0.6.9 plan |
-| `run/schemas.ts` | 353 | seam chosen in the 0.6.9 plan |
-| `run/engine/steps-task.ts` | 352 | seam chosen in the 0.6.9 plan |
-| `run/engine/steps-plan.ts` | 326 | seam chosen in the 0.6.9 plan |
-| `run/engine/call.ts` | 318 | seam chosen in the 0.6.9 plan |
-| `run/engine/frozen.ts` | 312 | seam chosen in the 0.6.9 plan |
+| `run/prompts.ts` | 381 | seam chosen when it is split |
+| `run/engine/steps-spec.ts` | 376 | seam chosen when it is split |
+| `run/engine/context.ts` | 357 | seam chosen when it is split |
+| `run/run-file.ts` | 354 | seam chosen when it is split |
+| `run/schemas.ts` | 353 | seam chosen when it is split |
+| `run/engine/steps-task.ts` | 352 | seam chosen when it is split |
+| `run/engine/steps-plan.ts` | 326 | seam chosen when it is split |
+| `run/engine/call.ts` | 318 | seam chosen when it is split |
+| `run/engine/frozen.ts` | 312 | seam chosen when it is split |
 
 The first six seams come from the names and line numbers of their functions; the bodies were not read. Line
 counts after a split are estimates.
@@ -279,7 +286,7 @@ counts after a split are estimates.
 ```mermaid
 flowchart LR
   now["Now<br/>modular monolith<br/>2 modules, 5 rules, 23 wrong-way imports"]
-  hex["0.6.9<br/>ports and adapters<br/>inside the driver"]
+  hex["0.6.8<br/>ports and adapters<br/>inside the driver"]
   mk["After the stable point<br/>microkernel for the harness<br/>hooks, roles, steps as plugins"]
   pk["Only if needed<br/>separate packages"]
   now --> hex --> mk -.-> pk
@@ -307,7 +314,12 @@ The kernel of the future microkernel is the step machine, the run file and the g
 | **Role and step texts** (`agents/`, `skills/`) | The driver reads them at fixed paths (`src/run/prompts.ts:22,41`). | A port "role source" (0.6.9 ports and adapters): a role from another package works if it has the sections the driver reads, such as "Under the driver". |
 | **Checks** (`bin/`: `allowed`, `verify`, `trace`, `health`) | The driver calls them by name. | A port "checks" with a contract: input, exit code, output. |
 
-Order: ports and adapters inside the driver first (0.6.9), plugin contracts after the stable point.
+Order: ports and adapters inside the driver first (0.6.8), plugin contracts after the stable point.
+
+### How the driver is tuned
+
+Speed with a quality floor, one bottleneck at a time (ADR 0013): `docs/driver-tuning.md` (targets, the loop, and the
+engineering ideas behind it).
 
 ### Alternatives not taken
 

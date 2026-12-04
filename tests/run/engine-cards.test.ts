@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
 import { resumeRun, startRun, statusRun } from "../../src/run/engine/index.js";
 import { sha256 } from "../../src/run/engine/card.js";
-import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
+import { impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 import { runDir } from "../../src/run/store.js";
 import { clarify, mergeSpec, patchRun, plan, scout, TASK_DESC, TASKS_PATH, toPlanApprove, toSpecMerge, twoTasksDone } from "./engine-task-fixture.js";
 
@@ -45,6 +45,17 @@ describe("gate cards (AC-68, AC-69)", () => {
     expect(facts).toContain("branch: B1-add-a-greeting");
     expect(facts.filter((f) => f.includes("(empty lint command)")).length).toBeLessThanOrEqual(1);
     expect(text(r)).toMatch(/Waiting at gate:accept for your answer \(a \| r <text> \| c\): agent-stack run --resume r-\S+ --answer <answer>/);
+  });
+
+  it("Q1 AC-1: gate:accept lists a file marked '@deprecated delete:' with its reason", async () => {
+    const r = repo();
+    const [t1, rev1, t2, rev2] = twoTasksDone();
+    await toPlanApprove(r, [plan(), t1, rev1, impl({ writes: { "bye.txt": "bye\n", "old.txt": "@deprecated delete: replaced by hello.txt\nbody\n", "plain.txt": "no mark\n" }, subject: "Add the bye file" }), rev2]);
+    void t2;
+    expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
+    const facts = r.run().card?.facts ?? [];
+    expect(facts).toContain("marked for deletion: old.txt — replaced by hello.txt");
+    expect(facts.filter((f) => f.startsWith("marked for deletion:")).length).toBe(1);
   });
 
   it("v04 AC-77: a verify with command substitution is refused at the plan gate (allow1 AC-8); the plan stays valid", async () => {

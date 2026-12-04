@@ -1,7 +1,8 @@
 /** Per-run call outcomes for `run --stats` (spec stats1, AC-5, AC-10, AC-15, AC-19). */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { classify } from "../claude.js";
+import { isRecord } from "../../utils/is-record.js";
+import { classify, statsKind } from "../model/result.js";
 import { validateOutput } from "../schemas.js";
 import type { Role, RunFile } from "../types.js";
 
@@ -46,13 +47,49 @@ export const emptyRole =(): RoleCalls => ({
   denials: 0,
 });
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-
 const NAME = /^(0|[1-9][0-9]*)-(scout|clarify|spec|plan|implement|review)\.json$/;
 
 type Read = { kind: CallKind; denials: number } | { why: string };
 
-function readCall(path: string, role: Role): Read {
+const HEAD_LINE = /· call (\d+)(?:\/\d+)? \.\.\.$/;
+const END_LINE = /^ {3}([a-z-]+) in \d+s$/;
+
+/** Q1: the outcome the driver logged per call number: the end line (`   ok in 5s`) after the call's head line. */
+function loggedOutcomes(runDir: string): Map<number, CallKind> {
+  const found = new Map<number, CallKind>();
+  let text: string;
+  try {
+    text = readFileSync(join(runDir, "progress.log"), "utf8");
+  } catch {
+    return found;
+  }
+  let current: number | null = null;
+  for (const line of text.split(/\r?\n/)) {
+    const parts = line.split("\t");
+    if (parts.length < 3) continue;
+    const body = parts.slice(2).join("\t");
+    const head = HEAD_LINE.exec(body);
+    if (head) {
+      current = Number(head[1]);
+      continue;
+    }
+    const end = END_LINE.exec(body);
+    if (end && current !== null) {
+      const kind = fromName(end[1] as string);
+      if (kind !== null) found.set(current, kind);
+      current = null;
+    }
+  }
+  return found;
+}
+
+/** A stored or logged outcome name as a CallKind; null when it is none (`unreadable` is never stored). */
+function fromName(name: string): CallKind | null {
+  const kind = statsKind(name);
+  return CALL_KINDS.includes(kind as CallKind) && kind !== "unreadable" ? (kind as CallKind) : null;
+}
+
+function readCall(path: string, role: Role, logged: CallKind | undefined): Read {
   let text: string;
   try {
     text = readFileSync(path, "utf8");
@@ -68,16 +105,21 @@ function readCall(path: string, role: Role): Read {
   if (!isRecord(rec)) return { why: "not an object" };
   if (!("result" in rec)) return { why: "no result key" };
   const result = rec["result"];
+  // Q1: the outcome stored when the call ended wins; then the logged one; the schema check is the last resort.
+  const stored = typeof rec["outcome"] === "string" ? fromName(rec["outcome"]) : null;
+  const decided = stored ?? logged ?? null;
   if (typeof result === "string") {
+    if (decided !== null) return { kind: decided, denials: 0 };
     const code = rec["exitCode"];
     if (code === null) return { kind: "killed", denials: 0 };
     if (typeof code === "number" && Number.isInteger(code)) return { kind: "infra", denials: 0 };
     return { why: "bad exitCode" };
   }
   if (!isRecord(result)) return { why: "bad result" };
-  const out = classify(result, (v) => validateOutput(role, v));
   const raw = result["permission_denials"];
   const denials = Array.isArray(raw) ? raw.length : 0;
+  if (decided !== null) return { kind: decided, denials };
+  const out = classify(result, (v) => validateOutput(role, v));
   let kind: CallKind;
   switch (out.kind) {
     case "ok":
@@ -124,8 +166,11 @@ export function readCalls(runDir: string, run: RunFile, live: boolean): RunCalls
   entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
   const seen = new Map<number, number>();
+  let log: Map<number, CallKind> | undefined;
   for (const e of entries) {
-    const m = e.dir ? null : NAME.exec(e.name);
+    // Q1: a folder in calls/ (an empty `.claude/` Claude Code left after a role's `cd`) is no call file: skipped, no warning.
+    if (e.dir) continue;
+    const m = NAME.exec(e.name);
     if (!m) {
       warnings.push(`${run.id}: calls/${e.name} is not a call file`);
       continue;
@@ -137,7 +182,8 @@ export function readCalls(runDir: string, run: RunFile, live: boolean): RunCalls
       continue;
     }
     seen.set(n, (seen.get(n) ?? 0) + 1);
-    const r = readCall(join(dir, e.name), role);
+    log ??= loggedOutcomes(runDir);
+    const r = readCall(join(dir, e.name), role, log.get(n));
     if ("why" in r) {
       if (live && n >= total) continue;
       roles[role].calls++;

@@ -5,14 +5,9 @@ import { execFileSync } from "node:child_process";
 import { platform, release } from "node:os";
 import { toolVersion } from "../claude/update-plan.js";
 
-export interface RunEnv {
-  platform: string;
-  release: string;
-  node: string;
-  agentStack: string;
-  /** First line of `claude --version`, or null when it cannot be read. */
-  claude: string | null;
-}
+import type { RunEnv } from "./types.js";
+
+export type { RunEnv };
 
 /** Never throws: a failing `claude --version` gives `claude: null` (AC-4). */
 export function runEnv(extra?: NodeJS.ProcessEnv, timeoutMs = 5000): RunEnv {

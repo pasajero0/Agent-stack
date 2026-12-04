@@ -11,7 +11,7 @@ import { invalid } from "./card.js";
 import { resumeHint } from "./context.js";
 import type { Ctx } from "./context.js";
 import { CONTROL } from "./defer.js";
-import { recordGate } from "./gates.js";
+import { recordGate } from "./gates/common.js";
 import { parsePlan, specPath, tasksPath } from "./plan-file.js";
 import type { StepEvent } from "./transitions.js";
 
@@ -43,7 +43,7 @@ export function specChanged(ctx: Ctx): boolean {
 }
 
 /** A blob's text, or "" when it cannot be read. */
-const blobText = (dir: string, blob: string): string => {
+export const blobText = (dir: string, blob: string): string => {
   const r = git(dir, ["cat-file", "-p", blob]);
   return r.ok ? r.stdout : "";
 };
@@ -65,7 +65,7 @@ export function section(md: string, name: string): string[] {
 }
 
 /** Plain `a` after a change: the human committed it with a new `## Changes` entry, and nothing is uncommitted. */
-function recordedChange(dir: string, file: string, approved: string): boolean {
+export function recordedChange(dir: string, file: string, approved: string): boolean {
   if (!git(dir, ["diff", "--quiet", "HEAD", "--", file]).ok) return false;
   const now = specBlob(dir, file);
   if (now === null) return false;
@@ -74,7 +74,7 @@ function recordedChange(dir: string, file: string, approved: string): boolean {
 
 /** The longest diff the card shows, in lines (defer1 Contract "Spec change"). */
 const MAX_DIFF = 200;
-const MAX_REASON = 120;
+export const MAX_REASON = 120;
 
 /**
  * The card facts of a change: the size line, then the diff of the approved blob against the working-tree blob,
@@ -101,7 +101,7 @@ function planProblem(ctx: Ctx, stage: string, md: string): string | null {
   const r = parsePlan(readFileSync(file, "utf8"), md, false);
   if (typeof r !== "string") return null;
   const m = /^no task covers (.+) of the spec$/.exec(r);
-  const why = m === null ? `${r}. Fix tasks.json` : `no task covers ${m[1] ?? ""} of the spec. Remove the criterion`;
+  const why = m === null ? `${r}. Fix tasks.json` : `no task covers ${m[1] ?? ""} of the spec. Remove the criterion, answer p <reason> to rebuild the sub-tasks not done`;
   return `The changed spec cannot be approved with this plan: ${why}, or cancel.`;
 }
 
@@ -148,17 +148,20 @@ function writeSpec(ctx: Ctx, file: string, decision: string, comment: string | n
   }
 }
 
-/** Writes the `## Changes` entry and commits only the spec file; the reason reaches git as argv (AC-4, AC-11). */
-function commitReason(ctx: Ctx, stage: string, file: string, reason: string): void {
+/**
+ * Records `decision`, writes the `## Changes` entry and commits only the spec file; the reason reaches git as argv
+ * (AC-4, AC-11). `p` records `replan` here (replan1 Contract).
+ */
+export function commitReason(ctx: Ctx, stage: string, file: string, reason: string, decision = "approve"): void {
   const entry = `- ${today()} — ${reason} (approved at gate:spec-approve, run ${ctx.run.id})`;
-  writeSpec(ctx, file, "approve", reason, (before) => withEntry(before, entry), normaliseHeader("docs", stage, `spec — ${reason}`));
+  writeSpec(ctx, file, decision, reason, (before) => withEntry(before, entry), normaliseHeader("docs", stage, `spec — ${reason}`));
 }
 
 /**
  * The spec file is never task work (Contract): after `a` or `r` the open task (task base set, no commit, not
  * deferred) gets HEAD as its base, so implement neither undoes a spec commit nor counts it as the task's.
  */
-function rebaseOpenTask(ctx: Ctx): void {
+export function rebaseOpenTask(ctx: Ctx): void {
   const head = headSha(ctx.projectDir);
   for (const t of ctx.run.tasks) if (t.taskBase !== null && t.commit === null && t.deferred === undefined) t.taskBase = head;
 }

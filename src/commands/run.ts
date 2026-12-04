@@ -4,18 +4,24 @@ import {
   cancelRun,
   resumeRun,
   startRun,
-  statsRun,
   statusRun,
   watchRun,
   type ExitCode,
 } from "../run/engine/index.js";
+import { fstatSync } from "node:fs";
+import { statsRun } from "../run/stats/run.js";
 import { commandName } from "../run/engine/command.js";
 import type { ProcessIo } from "../run/leftovers.js";
 import { CELLS, show } from "../run/routing.js";
-import { ANSWER_BY, ANSWER_GROUND } from "../run/run-file.js";
+import { ANSWER_BY, ANSWER_GROUND } from "../run/run-file-records.js";
+import { staleBuildWarning } from "../run/stale-build.js";
 import type { AnswerSource } from "../run/types.js";
+import { outOf } from "../utils/out-of.js";
+import { commitMetrics } from "./metrics-end.js";
 
 const CELL_QUICK_ONLY = "--cell applies to run quick only.";
+
+export const TASK_NOTICE = "run task will mean one change (today run quick) in the next release; use run story for a story.";
 
 export interface RunOptions {
   /** `true` for the flag alone, a run id when one is given. */
@@ -80,8 +86,8 @@ export async function runCommand(
   io: RunIo = {}
 ): Promise<ExitCode> {
   const projectDir = io.projectDir ?? process.cwd();
-  const out = io.out ?? ((line: string) => console.log(line));
-  const base = { projectDir, out, ...(io.processes ? { processes: io.processes } : {}) };
+  const out = outOf(io);
+  const base = { projectDir, out, atEnd: commitMetrics, ...(io.processes ? { processes: io.processes } : {}) };
   const source = answerSourceOf(options);
   if (typeof source === "string") {
     out(source);
@@ -120,23 +126,27 @@ export async function runCommand(
   if (given(options.cancel)) return cancelRun({ ...base, id: idOf(options.cancel) });
   if (given(options.watch)) return withSignals((signal) => watchRun({ ...base, signal, id: idOf(options.watch) }));
   if (given(options.resume)) {
+    const stale = staleBuildWarning(projectDir);
+    if (stale !== null) out(stale);
     return withSignals((signal) =>
       resumeRun({ ...base, signal, id: idOf(options.resume), ...(answers.length > 0 ? { answers } : {}), ...(source !== null ? { answerSource: source } : {}) })
     );
   }
   if (mode === undefined) {
-    out(`Say what to run: ${commandName()} run quick "<description>" or run task "<description>"; or --resume, --status, --cancel.`);
+    out(`Say what to run: ${commandName()} run quick "<description>" or run story "<description>"; or --resume, --status, --cancel.`);
     return 1;
   }
-  if (mode !== "quick" && mode !== "task") {
-    out(`Unknown mode "${mode}": use quick or task.`);
+  if (mode !== "quick" && mode !== "task" && mode !== "story") {
+    out(`Unknown mode "${mode}": use quick, task or story.`);
     return 1;
   }
-  if (options.stage !== undefined && mode !== "task") {
-    out("--stage applies to run task only.");
+  // Q1 (Jira names, step 1): `run story` is the story mode that `run task` runs today; the engine still calls it "task".
+  const engineMode = mode === "story" ? "task" : mode;
+  if (options.stage !== undefined && engineMode !== "task") {
+    out("--stage applies to run story and run task only.");
     return 1;
   }
-  if (cell !== undefined && mode === "task") {
+  if (cell !== undefined && engineMode === "task") {
     out(CELL_QUICK_ONLY);
     return 1;
   }
@@ -144,11 +154,14 @@ export async function runCommand(
     out(`--cell must be one of ${CELLS.join(", ")}; got ${show(cell)}.`);
     return 1;
   }
+  if (mode === "task") out(TASK_NOTICE);
+  const stale = staleBuildWarning(projectDir);
+  if (stale !== null) out(stale);
   return withSignals((signal) =>
     startRun({
       ...base,
       signal,
-      mode,
+      mode: engineMode,
       description: description ?? "",
       ...(options.stage ? { stage: options.stage } : {}),
       ...(cell !== undefined ? { cell } : {}),
@@ -156,7 +169,32 @@ export async function runCommand(
   );
 }
 
-/** Commander action: runs and exits with the engine's code. */
+/**
+ * Q1: a reader that closes the pipe early (`run --status | head`) ends the output; EPIPE on stdout is a normal end,
+ * so the process exits quietly with 0. Any other stream error is not ours to hide: it is thrown again.
+ */
+export function endOnEpipe(stream: NodeJS.WritableStream, exit: (code: number) => void = (c) => process.exit(c)): void {
+  stream.on("error", (err: NodeJS.ErrnoException) => {
+    if (err.code === "EPIPE") exit(0);
+    else throw err;
+  });
+}
+
+/** Q1: true when the descriptor is a pipe (or a socket); a file or a terminal has no reader that can close early. */
+export function isPipe(fd: number, stat: (fd: number) => { isFIFO(): boolean; isSocket(): boolean } = fstatSync): boolean {
+  try {
+    const s = stat(fd);
+    return s.isFIFO() || s.isSocket();
+  } catch {
+    return false;
+  }
+}
+
+/** Commander action: runs and exits with the engine's code, after stdout has drained (a pipe is async in Node). */
 export async function runAction(mode: string | undefined, description: string | undefined, options: RunOptions): Promise<void> {
-  process.exit(await runCommand(mode, description, options));
+  if (isPipe(1)) endOnEpipe(process.stdout);
+  const code = await runCommand(mode, description, options);
+  // An empty write calls back after every earlier write of this stream is done.
+  await new Promise<void>((resolve) => process.stdout.write("", () => resolve()));
+  process.exit(code);
 }

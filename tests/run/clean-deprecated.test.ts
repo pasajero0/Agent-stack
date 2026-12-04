@@ -1,0 +1,113 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { cleanDeprecatedCommand } from "../../src/commands/clean-deprecated.js";
+import { markedFiles, markReason, stillImported } from "../../src/run/deprecated.js";
+
+let dir: string;
+let lines: string[];
+
+function sh(...args: string[]): string {
+  return execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+}
+
+function put(path: string, content: string): void {
+  const full = join(dir, path);
+  mkdirSync(dirname(full), { recursive: true });
+  writeFileSync(full, content);
+}
+
+function commitAll(msg: string): void {
+  sh("add", "-A");
+  sh("commit", "-q", "-m", msg);
+}
+
+const run = (yes: boolean) => cleanDeprecatedCommand({ yes }, { projectDir: dir, out: (l) => lines.push(l) });
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "clean-dep-"));
+  lines = [];
+  sh("init", "-q", "-b", "main");
+  sh("config", "user.email", "t@example.com");
+  sh("config", "user.name", "T");
+  sh("config", "commit.gpgsign", "false");
+  put("keep.txt", "keep\n");
+  put("old.txt", "@deprecated delete: replaced by keep.txt\nbody\n");
+  put("src/gone.ts", "// @deprecated delete: unused helper\nexport const x = 1;\n");
+  commitAll("chore: init");
+});
+
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+describe("deprecated marks", () => {
+  it("Q1 AC-1: only a first line that starts with the marker counts", () => {
+    expect(markReason("@deprecated delete: no longer used")).toBe("no longer used");
+    expect(markReason("// @deprecated delete: no longer used")).toBe("no longer used");
+    expect(markReason("# @deprecated delete: x")).toBe("x");
+    expect(markReason("see @deprecated delete: x")).toBeNull();
+    expect(markReason("@deprecated use y instead")).toBeNull();
+  });
+
+  it("Q1 AC-1: a marker on a later line does not mark the file", () => {
+    put("late.txt", "title\n@deprecated delete: late\n");
+    expect(markedFiles(dir).map((m) => m.path)).toEqual(["old.txt", "src/gone.ts"]);
+  });
+
+  it("Q1 AC-2: a relative import of a marked file is found, with or without the extension", () => {
+    put("src/user.ts", 'import { x } from "./gone.js";\n');
+    put("src/other.ts", 'import "./nothing.js";\n');
+    expect([...stillImported(dir, markedFiles(dir))]).toEqual([["src/gone.ts", ["src/user.ts"]]]);
+  });
+});
+
+describe("agent-stack clean-deprecated", () => {
+  it("Q1 AC-2: without --yes it lists each file with its reason and removes nothing", async () => {
+    expect(await run(false)).toBe(0);
+    expect(lines).toContain("marked for deletion: old.txt — replaced by keep.txt");
+    expect(lines).toContain("marked for deletion: src/gone.ts — unused helper");
+    expect(existsSync(join(dir, "old.txt"))).toBe(true);
+  });
+
+  it("Q1 AC-2: with --yes it removes the files in one commit whose body names each file and reason; revert brings them back", async () => {
+    const before = sh("rev-list", "--count", "HEAD");
+    expect(await run(true), lines.join("\n")).toBe(0);
+    expect(Number(sh("rev-list", "--count", "HEAD"))).toBe(Number(before) + 1);
+    expect(existsSync(join(dir, "old.txt"))).toBe(false);
+    expect(existsSync(join(dir, "src/gone.ts"))).toBe(false);
+    expect(existsSync(join(dir, "keep.txt"))).toBe(true);
+    expect(sh("log", "-1", "--format=%s")).toBe("chore: remove deprecated files");
+    const body = sh("log", "-1", "--format=%b");
+    expect(body).toContain("- old.txt: replaced by keep.txt");
+    expect(body).toContain("- src/gone.ts: unused helper");
+    sh("revert", "--no-edit", "HEAD");
+    expect(existsSync(join(dir, "old.txt"))).toBe(true);
+  });
+
+  it("Q1 AC-2: it refuses on a dirty tree and removes nothing", async () => {
+    put("keep.txt", "changed\n");
+    expect(await run(true)).toBe(1);
+    expect(lines.join("\n")).toContain("not clean");
+    expect(existsSync(join(dir, "old.txt"))).toBe(true);
+  });
+
+  it("Q1 AC-2: it refuses when a marked file is still imported", async () => {
+    put("src/user.ts", 'import { x } from "./gone.js";\n');
+    commitAll("feat: use gone");
+    const head = sh("rev-parse", "HEAD");
+    expect(await run(true)).toBe(1);
+    expect(lines.join("\n")).toContain("src/gone.ts is still imported by src/user.ts");
+    expect(sh("rev-parse", "HEAD")).toBe(head);
+    expect(existsSync(join(dir, "src/gone.ts"))).toBe(true);
+  });
+
+  it("Q1 AC-2: with no marked file it says so and commits nothing", async () => {
+    sh("rm", "-q", "old.txt", "src/gone.ts");
+    sh("commit", "-q", "-m", "chore: drop");
+    const head = sh("rev-parse", "HEAD");
+    expect(await run(true)).toBe(0);
+    expect(lines).toEqual(["no file is marked for deletion"]);
+    expect(sh("rev-parse", "HEAD")).toBe(head);
+  });
+});

@@ -235,7 +235,7 @@ Each run and `totals` gain `deferred: { total, byReason: { attempts, blocked, "r
   and the check output, and count no attempt (partner of AC-3).
 - **AC-11:** IF `a` cannot be taken, THEN THE SYSTEM SHALL refuse it as an invalid answer and change no file
   (partner of AC-4):
-  - the plan does not cover the changed spec: `The changed spec cannot be approved with this plan: no task covers <ids> of the spec. Remove the criterion, or cancel.`;
+  - the plan does not cover the changed spec: `The changed spec cannot be approved with this plan: no task covers <ids> of the spec. Remove the criterion, answer p <reason> to rebuild the sub-tasks not done, or cancel.`;
   - plain `a` with an uncommitted change or no new entry: `Answer a and one line on why the spec changed; the driver writes the ## Changes entry and commits the spec.`;
   - a reason over 120 characters or with a control character.
   - IF the git commit of `a` or `r` is refused, THEN the driver SHALL remove its record, put the spec file back as
@@ -295,5 +295,8 @@ pnpm typecheck && pnpm vitest run -t "defer1 AC-" && pnpm test
 ```
 
 ## Changes
+
+- 2026-12-04 — AC-11: the refusal text for a plan that misses a changed criterion now says `answer p <reason> to
+  rebuild the sub-tasks not done`. Why: replan1 adds the answer `p` at gate:spec-approve.
 
 First version.

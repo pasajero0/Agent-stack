@@ -10,10 +10,14 @@ import { releaseLock, writeRun } from "../store.js";
 import type { RunFile } from "../types.js";
 import { GateChanged } from "./card.js";
 import { closeStep, openStep } from "./timing.js";
-import { cancelHint, CommandRefused, Interrupted, resumeHint, type Ctx, type StepHandler } from "./context.js";
-import { acceptGate, cancelledText, finishedText, limitGate } from "./gates.js";
+import { cancelHint, Interrupted, resumeHint, type Ctx, type StepHandler } from "./context.js";
+import { CommandRefused } from "./driver-check.js";
+import { acceptGate } from "./gates/accept.js";
+import { limitGate } from "./gates/limit.js";
+import { cancelledText, finishedText } from "./end-texts.js";
 import { DeferFailed } from "./defer.js";
-import { measureGate } from "./measure.js";
+import { measureGate } from "./gates/measure.js";
+import { guardLoad } from "./load-guard.js";
 import { commonHandlers } from "./steps-common.js";
 import { toLimit } from "./task-core.js";
 import { parseNext, transition, type StepEvent, type StepKind } from "./transitions.js";
@@ -65,18 +69,23 @@ export async function runLoop(ctx: Ctx): Promise<ExitCode> {
       const snap = gate && ctx.answering ? structuredClone(run) : null;
       let event: StepEvent;
       try {
-        event = await handler(ctx, task);
+        // Q1 load guard: the sensor, the light and the load pause run before the step; a held load stops at gate:limit.
+        event = (gate ? null : await guardLoad(ctx, kind)) ?? (await handler(ctx, task));
       } catch (e) {
         // allow1 AC-10: a refused check command stops at gate:limit, back to this step; nothing of it runs again.
         if (!(e instanceof CommandRefused)) {
           // defer1 AC-14: a deferral recorded before a failed patch write or reset is kept, so --resume finishes it.
-          if (snap !== null && e instanceof RunError && !(e instanceof DeferFailed)) {
+          // Q1: an error that is not a RunError (a git failure, say) puts the run back too, so the next --resume answer is accepted.
+          if (snap !== null && !(e instanceof Interrupted) && !(e instanceof DeferFailed)) {
             // A changed gate keeps its new card, so --status shows what to read again (AC-68).
             const card = e instanceof GateChanged ? run.card : snap.card;
             // measure2 AC-9: the measurements of the new source stay with the new card, so a resume runs nothing again.
             const measures = e instanceof GateChanged ? run.measures : snap.measures;
+            // Q1: the steps too, so the `measure` work entry of the new source is not lost.
+            const steps = e instanceof GateChanged ? run.steps : snap.steps;
             restore(run, snap);
             run.card = card;
+            run.steps = steps;
             if (measures !== undefined) run.measures = measures;
             run.status = "waiting";
           }
@@ -111,17 +120,28 @@ export async function runLoop(ctx: Ctx): Promise<ExitCode> {
       if (gate) run.card = null;
       closeStep(run);
       const t = transition(run.next, event, run.returnTo);
-      if (kind === "gate:limit" || event.type === "reapproved") {
+      // replan1 AC-2: after p the run goes to plan with returnTo null; the marker keeps where it came from.
+      // replan1 AC-6: the approved replan goes on at its first new sub-task, so nothing returns anywhere.
+      if (kind === "gate:limit" || event.type === "reapproved" || event.type === "replan" || event.type === "replanned") {
         run.returnTo = null;
         run.limitReason = null;
       }
       // allow1 AC-11: a retry or a cancel at gate:limit removes the refused command.
-      if (kind === "gate:limit") delete run.refused;
+      if (kind === "gate:limit") {
+        delete run.refused;
+        delete run.loadStop;
+      }
       run.next = t.next;
       run.status = t.status;
       writeRun(ctx.projectDir, run);
       if (t.status === "finished" || t.status === "cancelled") {
         releaseLock(ctx.projectDir);
+        try {
+          await ctx.atEnd?.(ctx.projectDir, run.id, ctx.out);
+        } catch (e) {
+          // Q1: the end step never changes how the run ends.
+          ctx.out(`End step failed: ${e instanceof Error ? e.message : String(e)}`);
+        }
         ctx.out(t.status === "finished" ? finishedText(run) : cancelledText(ctx.projectDir, run));
         return 0;
       }

@@ -3,6 +3,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { outOf } from "../../utils/out-of.js";
 import { readLock, readRun, runDir } from "../store.js";
 import { commandName } from "./command.js";
 import { resumeHint } from "./context.js";
@@ -61,7 +62,7 @@ export interface WatchOptions {
  */
 export async function watchRun(o: WatchOptions): Promise<0> {
   const dir = o.projectDir;
-  const out = o.out ?? ((line: string) => console.log(line));
+  const out = outOf(o);
   const id = o.id ?? readLock(dir)?.id;
   if (!id) {
     out(`No run holds the lock. Name one: ${commandName()} run --watch <run id>.`);
