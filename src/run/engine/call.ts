@@ -15,8 +15,8 @@ export type RoleResult<T> =
   | { kind: "ok"; value: T }
   /** The fuse is reached: before the call, or the call hit `error_max_budget_usd` (`midCall`, its edits stay). */
   | { kind: "fuse"; midCall: boolean }
-  /** max turns, error during execution, or the step timeout: the reason goes to feedback. */
-  | { kind: "failed"; message: string };
+  /** max turns, error during execution, or the step timeout: the reason goes to feedback; `ending` names which. */
+  | { kind: "failed"; message: string; ending: "turns" | "exec-error" | "timeout" };
 
 /** Why a scout call gave no output (scout1 AC-10): its ending, as the no-map line names it. */
 export type NoOutputReason = "infra" | "schema" | "max-turns" | "timeout" | "exec-error";
@@ -95,7 +95,7 @@ export async function roleCall<T>(
       case "turns":
       case "exec-error":
       case "timeout":
-        return { kind: "failed", message: o.message };
+        return { kind: "failed", message: o.message, ending: o.kind };
       case "schema":
         mismatch = o.message;
         continue;

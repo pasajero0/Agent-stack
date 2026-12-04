@@ -68,6 +68,8 @@ export interface RunTask {
   verifyChanges?: VerifyChange[];
   taskBase: string | null;
   attempts: number;
+  /** Q1: how many of the retries were not the model's weakness (a test-conflict answer, a refused command, a changed test, an early end); the retry model counts only the others. */
+  keptRoute?: number;
   blockingCount: number | null;
   lastFeedback: string | null;
   /** The human's answers at gate:limit for this task, oldest first; checks and review never overwrite them (Q1). A 0.6.0 run file has none. */

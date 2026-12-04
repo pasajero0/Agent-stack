@@ -45,7 +45,8 @@ async function stopped(...more: ReturnType<typeof impl>[]): Promise<Repo> {
 
 describe("measure2: the answers at gate:measure", () => {
   it("measure2 AC-4: f <text> records a fix, adds F1 with the text, the red line and its tail, and the run measures again", async () => {
-    const r = await stopped(impl({ model: "opus", writes: { "README.md": "# demo\nsecond\n" } }));
+    // Q1: a fix task from gate:measure keeps its own route (the quick cell, sonnet), not the retry route.
+    const r = await stopped(impl({ writes: { "README.md": "# demo\nsecond\n" } }));
     expect(await resumeRun({ ...r.opts({ gate: ["f make it second"] }) }), text(r)).toBe(3);
     const run = r.run();
     expect(run.gates.at(-1)).toMatchObject({ gate: "gate:measure", decision: "fix", comment: "make it second" });
@@ -85,7 +86,8 @@ describe("measure2: the answers at gate:measure", () => {
   });
 
   it("Q1 AC-1: the same red health after a fix task keeps the accepted answer, records it, and does not stop again", async () => {
-    const r = await stopped(impl({ model: "opus", writes: { "other.txt": "x\n" } }));
+    // Q1: a fix task from gate:accept keeps its own route (the quick cell, sonnet), not the retry route.
+    const r = await stopped(impl({ writes: { "other.txt": "x\n" } }));
     expect(await resumeRun({ ...r.opts({ gate: ["a the limit is known"] }) }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:accept");
     expect(await resumeRun({ ...r.opts({ gate: ["r change other.txt"] }) }), text(r)).toBe(3);

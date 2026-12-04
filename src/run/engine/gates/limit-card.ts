@@ -1,4 +1,7 @@
-/** The gate:limit card's prompt text and answers; a new attempt names the retry route (effort1 AC-11, AC-20). */
+/**
+ * The gate:limit card's prompt text and answers; a new attempt names the retry route (effort1 AC-11, AC-20), except
+ * after tests-changed, where it keeps the route of the attempt before (Q1).
+ */
 import { parseRoute, type Routing } from "../../routing.js";
 import type { CardAnswer, Mode, RunFile } from "../../types.js";
 import { A } from "../card.js";
@@ -31,7 +34,8 @@ export function limitPrompt(reason: string, routing: Routing, scope?: LimitScope
     case "tests-changed":
       return {
         text: "allow these test changes, or send the task back",
-        answers: [{ key: "a", follows: null, label: "allow exactly these (the checks run next)" }, { key: "r", follows: "text", label: `retry with a comment (${attempt})` }, A.cancel],
+        // Q1: a changed test is not the model's weakness, so this attempt keeps the route of the attempt before.
+        answers: [{ key: "a", follows: null, label: "allow exactly these (the checks run next)" }, { key: "r", follows: "text", label: "retry with a comment (a new attempt on the same route)" }, A.cancel],
       };
     case "test-conflict":
       return {

@@ -58,7 +58,8 @@ describe("Q1: a network or proxy failure does not count an attempt", () => {
 
   it("v04 AC-104: an is_error with another text after 3 turns is exec-error and counts an attempt", async () => {
     const r = repo();
-    r.script([failed("something else failed", 3), impl({ model: "opus", writes: { "notes.txt": "n\n" } })]);
+    // Q1: an exec-error is not the model's weakness, so the second attempt keeps sonnet (not the retry route).
+    r.script([failed("something else failed", 3), impl({ writes: { "notes.txt": "n\n" } })]);
     expect(await startRun({ ...withWait(r.opts({ gate: ["a"] })), mode: "quick", description: DESC }), text(r)).toBe(0);
     const run = r.run();
     expect(run.calls).toBe(2);

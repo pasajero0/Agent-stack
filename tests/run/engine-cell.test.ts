@@ -69,20 +69,20 @@ describe("effort1 AC-28: --cell picks the cell of Q1", () => {
     expect(JSON.parse(readFileSync(runJson(t), "utf8"))).toHaveProperty("cell", null);
   });
 
-  it("effort1 AC-28: a retry of Q1 and a fix task use the retry route, not the cell", async () => {
+  it("effort1 AC-28: a retry of Q1 after a red check uses the retry route; Q1: a fix task's first attempt uses the cell", async () => {
     // The first attempt writes bad.txt, so the test check is red and Q1 gets a second attempt.
     const r = repo({ test: "test ! -f bad.txt", extra: { routing: ROUTING } });
     r.script([
       call("sonnet", "xhigh", { writes: { "bad.txt": "x\n" } }),
       call("opus", "xhigh", { writes: FIXED, deletes: ["bad.txt"] }),
-      call("opus", "xhigh", { writes: { "README.md": "# demo\nfixed twice\n" } }),
+      call("sonnet", "xhigh", { writes: { "README.md": "# demo\nfixed twice\n" } }),
     ]);
     const code = await startRun({ ...r.opts({ gate: ["r say it twice", "a"] }), mode: "quick", description: DESC, cell: "L·low" });
     expect(code, text(r)).toBe(0);
     expect(r.run().tasks[0]?.attempts).toBe(2);
     expect(text(r)).toContain("-> implement:Q1 · implement · sonnet · xhigh · call ");
     expect(text(r)).toContain("-> implement:Q1 · implement · opus · xhigh · call ");
-    expect(text(r)).toContain("-> implement:F1 · implement · opus · xhigh · call ");
+    expect(text(r)).toContain("-> implement:F1 · implement · sonnet · xhigh · call ");
   });
 });
 

@@ -196,6 +196,7 @@ async function testsChangedAnswer(ctx: Ctx, s: string): Promise<StepEvent | null
   const c = await comment(ctx, s);
   if (c === null) return NO_INPUT;
   t.attempts += 1;
+  t.keptRoute = (t.keptRoute ?? 0) + 1; // Q1: the change of a test is not the model's weakness
   t.pendingChanges = [];
   keepAnswer(t, c);
   run.returnTo = taskNext("implement", t.id);

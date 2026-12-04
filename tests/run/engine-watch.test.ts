@@ -249,8 +249,8 @@ describe("watch1 AC-5: cleanup after a claude call", () => {
 
   it("watch1 AC-5: an exec-error call adds one record when call at implement:Q1 with count 1, and kill got the pid", async () => {
     const r = repo();
-    // The second attempt goes to opus (the routing escalates after a failed attempt).
-    r.script([execError, impl({ model: "opus", writes: { "README.md": "# demo\nfixed\n" } })]);
+    // Q1: an exec-error is not the model's weakness, so the second attempt keeps sonnet (not the retry route).
+    r.script([execError, impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     const io = markedIo(r);
     const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC });
     expect(code, text(r)).toBe(0);

@@ -30,10 +30,12 @@ export function toLimit(ctx: Ctx, reason: LimitReason, returnTo: Next): StepEven
 }
 
 /** A failed attempt: feedback recorded, then a new attempt or gate:limit (attempts) (AC-33). */
-export function failAttempt(ctx: Ctx, task: RunTask, feedback: string): StepEvent {
+export function failAttempt(ctx: Ctx, task: RunTask, feedback: string, keepRoute = false): StepEvent {
   task.lastFeedback = feedback;
   if (task.attempts < ctx.mode.maxAttempts) {
     task.attempts += 1;
+    // Q1: a failure that is not the model's weakness does not move the retry to the retry model.
+    if (keepRoute) task.keptRoute = (task.keptRoute ?? 0) + 1;
     return { type: "retry" };
   }
   return toLimit(ctx, "attempts", taskNext("implement", task.id));

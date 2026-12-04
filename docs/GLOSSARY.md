@@ -77,8 +77,13 @@ it here first.
   sets it from four yes/no questions in the `/plan` skill.
 - **Effort** — the level Claude Code thinks at, `claude --effort`: low, medium, high, xhigh or max.
 - **Route** — the model and the effort of one implement or scout call, written `model·effort` (`sonnet·low`).
-  For implement the driver picks it from the routing: the retry route for a later attempt or a fix task, then the
-  risky route, then the cell of tier × complexity. The scout always uses `routing.scout`.
+  For implement the driver picks it from the routing: the retry route for a later attempt, then the risky route,
+  then the cell of tier × complexity. A fix task starts on its own cell (M·medium in task mode, the quick cell in
+  quick mode). The scout always uses `routing.scout`.
+- **Kept route** — a later attempt whose cause was not the model's weakness keeps the route of the attempt before:
+  an error during execution, an `r` answer at gate:limit (tests changed). A test-conflict answer and a refused
+  command count no attempt, so the route stays too. A red check after DONE, a review block and BLOCKED move the
+  next attempt to the retry route. The run file counts kept retries in `keptRoute`.
 - **Routing** — `.claude/gates.json → routing`: the route of each tier × complexity (9 cells), plus `retry`,
   `risky` and `scout`. Data, not code: the harness template is its one source, and the driver refuses a run when a value is
   missing or wrong.
@@ -179,7 +184,7 @@ it here first.
   driver's roles do. By default (`codeBy` `"driver"`) spec-gate holds this: code edits outside `openPaths` and outside a
   driver call are refused. It speaks `language.chat` (English by default) and keeps terms in `language.terms`.
 - **Attempt** — one pass of implement → checks → review for a task. Limited (task 3, quick 2); a later
-  attempt runs on the retry route.
+  attempt runs on the retry route, unless its cause was not the model's weakness (kept route).
 - **Limit gate** — where a run stops when attempts run out, review findings stop shrinking, or the fuse
   blows: one more attempt (on the retry route), raise the fuse (only when the fuse blew), or cancel.
   - **Decision** reason: the spec or plan role asked the human instead of doing its job. The human answers,

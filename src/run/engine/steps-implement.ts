@@ -113,7 +113,11 @@ export const implement: StepHandler = async (ctx, id) => {
   }
   if (r.kind === "failed") {
     const why = `The previous attempt ended early: ${r.message}. Its edits are kept; ${CONTINUE}`;
-    return failAttempt(ctx, task, stray ? `${why}\n${stray}` : why);
+    // Q1: an error during execution (an API or environment error) is not the model's weakness, so the retry keeps
+    // the route. Max turns and the step timeout are the model's own ending: the retry route. A network failure
+    // never gets here: it is infra, roleCall throws, and no attempt is counted. A commit or a branch switch by the
+    // role (stray) is the model's own: the retry route.
+    return failAttempt(ctx, task, stray ? `${why}\n${stray}` : why, r.ending === "exec-error" && stray === null);
   }
   ctx.run.humanDecisions.push(...r.value.needsHumanDecision);
   if (stray) return failAttempt(ctx, task, stray);

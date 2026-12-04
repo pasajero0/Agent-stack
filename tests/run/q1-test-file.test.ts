@@ -61,6 +61,17 @@ describe("Q1: commands.testFile", () => {
     expect(allowedCommandLines(c)).toContain("- `pnpm vitest run <file>` (only test files: `*.test.*`, `tests/*.*`)");
   });
 
+  it("Q1: --allowedTools allows testFile with a test file path and a -t test name filter", () => {
+    const c = { ...BASE, testFile: "pnpm vitest run", testGlobs: ["*.test.*", "tests/*"] };
+    const args = argsFor(c);
+    expect(args).toContain("Bash(pnpm vitest run *.test.* -t *)");
+    expect(args).toContain("Bash(pnpm vitest run tests/*.* -t *)");
+    // -t is never allowed without a test file path in front of it
+    expect(args).not.toContain("Bash(pnpm vitest run -t *)");
+    expect(allowedCommandLines(c)).toContain('- `pnpm vitest run <file> -t "<test name>"` (the same files, one test by name)');
+    expect(argsFor({ ...BASE, testFile: "pnpm vitest run" }).some((a) => a.includes("-t *"))).toBe(false);
+  });
+
   it("Q1: testFile with no test glob is not allowed at all", () => {
     const args = argsFor({ ...BASE, testFile: "pnpm vitest run" });
     expect(args.some((a) => a.startsWith("Bash(pnpm vitest run"))).toBe(false);

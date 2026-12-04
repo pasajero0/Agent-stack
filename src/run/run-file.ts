@@ -39,6 +39,7 @@ function task(v: unknown, f: string): RunTask {
     lastFeedback: strOrNull(o.lastFeedback, `${f}.lastFeedback`),
     // Q1: a run file written by 0.6.0 has none.
     ...(o.humanAnswers === undefined ? {} : { humanAnswers: strings(o.humanAnswers, `${f}.humanAnswers`) }),
+    ...(o.keptRoute === undefined ? {} : { keptRoute: count(o.keptRoute, `${f}.keptRoute`) }),
     // defer1 AC-12: a 0.6.x run file has neither.
     ...(o.deferred === undefined ? {} : { deferred: deferred(o.deferred, `${f}.deferred`) }),
     ...(o.verifyChanges === undefined ? {} : { verifyChanges: arr(o.verifyChanges, `${f}.verifyChanges`, verifyChange) }),

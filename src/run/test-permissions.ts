@@ -25,12 +25,14 @@ export function testFilePatterns(globs: string[] | undefined): string[] {
 export function testFileEntries(c: TestFileCommands): string[] {
   const testFile = c.testFile?.trim() ?? "";
   if (!testFile) return [];
-  return testFilePatterns(c.testGlobs).map((p) => `Bash(${testFile} ${p})`);
+  // Each pattern twice: the file alone, and the file with a `-t "<test name>"` filter after it.
+  return testFilePatterns(c.testGlobs).flatMap((p) => [`Bash(${testFile} ${p})`, `Bash(${testFile} ${p} -t *)`]);
 }
 
 /** The test-file permission in words, for the implement prompt; empty when there is no entry. */
 export function testFileLines(c: TestFileCommands): string[] {
   if (testFileEntries(c).length === 0) return [];
   const patterns = testFilePatterns(c.testGlobs).map((p) => `\`${p}\``).join(", ");
-  return [`- \`${c.testFile?.trim() ?? ""} <file>\` (only test files: ${patterns})`];
+  const cmd = c.testFile?.trim() ?? "";
+  return [`- \`${cmd} <file>\` (only test files: ${patterns})`, `- \`${cmd} <file> -t "<test name>"\` (the same files, one test by name)`];
 }
