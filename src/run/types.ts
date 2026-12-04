@@ -5,6 +5,9 @@ import type { Next } from "./types-steps.js";
 import type { CleanupRecord, Routing, RunEnv, SpecFlow } from "./types-modules.js";
 import type { LoadSettings, LoadStop } from "./types-load.js";
 import type { Measures } from "./types-measure.js";
+import type { Replan } from "./types-replan.js";
+
+export type { Replan } from "./types-replan.js";
 
 export type { MeasureName, MeasureResult, Measures } from "./types-measure.js";
 
@@ -181,21 +184,6 @@ export interface QuietStop {
   task?: string;
   at: string;
   seconds: number;
-}
-
-/** The replan marker (replan1): set at `p` on gate:spec-approve, removed when gate:plan-approve approves the replanned plan. */
-export interface Replan {
-  /** The step the run was at when `p` was answered. */
-  from: Next;
-  /** The git blob id of the spec before the change. */
-  before: string;
-  /** ISO time. */
-  at: string;
-  /** The open sub-task, or null. */
-  task: string | null;
-  /** The replan patch path, or null. */
-  patch: string | null;
-  finished: boolean;
 }
 
 export interface RunFile {

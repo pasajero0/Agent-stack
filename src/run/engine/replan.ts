@@ -17,7 +17,8 @@ import { newTask, resumeHint, type Ctx } from "./context.js";
 import { aboveBase, CONTROL, diffEmpty, resetToBase, writePatch } from "./defer.js";
 import { recordGate } from "./gates/common.js";
 import { parsePlan, parseTasks, specAcIds, stageTmp, tasksPath, type PlanTask } from "./plan-file.js";
-import { blobText, commitReason, criteriaChange, criteriaLine, MAX_REASON, notDoneIds, rebaseOpenTask, recordedChange, specBlob, type CriteriaChange } from "./spec-change.js";
+import { blobText, commitReason, MAX_REASON, rebaseOpenTask, recordedChange, specBlob } from "./spec-change.js";
+import { criteriaChange, criteriaLine, notDoneIds, type CriteriaChange } from "./spec-criteria.js";
 import { parseNext, type StepEvent } from "./transitions.js";
 
 /** True for `p` alone or `p` and text: the answer approves a changed spec, then replans. */

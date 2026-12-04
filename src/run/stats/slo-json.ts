@@ -1,0 +1,56 @@
+/** The `slo` key of the `run --stats` JSON (slo1 AC-9). Pure. Apart from format.ts to keep each file under the line limit (ADR 0012). */
+import { CALL_ROLES } from "./calls.js";
+import { MEASURES, WINDOW_SIZE, type MeasureName, type SloBlock, type SloMeasure, type SloReport } from "./slo.js";
+import { STEP_KINDS, type buildSplit } from "./split.js";
+
+const round2 = (x: number | null): number | null => (x === null ? null : Math.round(x * 100) / 100);
+const whole = (x: number | null): number | null => (x === null ? null : Math.round(x));
+
+function measureJson(name: MeasureName, m: SloMeasure): Record<string, unknown> {
+  const base = name === "attemptsPerTask" || name === "costPerTask" ? { sum: m.num, of: m.of } : { good: m.num, of: m.of };
+  return {
+    ...base,
+    value: round2(m.value),
+    ...(name === "costPerTask" ? { costUnknownCalls: m.costUnknownCalls ?? 0 } : {}),
+    verdict: m.verdict,
+  };
+}
+
+function sloBlockJson(b: SloBlock, sp: ReturnType<typeof buildSplit>): Record<string, unknown> {
+  const t = b.throughput;
+  const { split, rework } = sp;
+  return {
+    window: WINDOW_SIZE,
+    runs: b.runs,
+    measures: Object.fromEntries(MEASURES.map((n) => [n, measureJson(n, b.measures[n])])),
+    roles: Object.fromEntries(
+      CALL_ROLES.map((r) => {
+        const x = b.roles[r];
+        return [r, { calls: x.calls, ok: x.ok, okShare: round2(x.okShare), schema: x.schema, maxTurns: x.maxTurns }];
+      }),
+    ),
+    throughput: {
+      committed: t.committed,
+      workSec: whole(t.workSec),
+      tasksPerHour: round2(t.tasksPerHour),
+      waitSecPerRun: whole(t.waitSecPerRun),
+      runsWithoutTimes: t.runsWithoutTimes,
+      estimate: t.estimate === null ? null : { runs: t.estimate.runs, estimateSec: whole(t.estimate.estimateSec), actualSec: whole(t.estimate.actualSec) },
+    },
+    split: {
+      byKind: Object.fromEntries(STEP_KINDS.map((k) => [k, { workSec: whole(split.byKind[k].workSec), costUsd: split.byKind[k].costUsd }])),
+      notLinkedCostUsd: split.notLinkedCostUsd,
+      costUnknownCalls: split.costUnknownCalls,
+      runsUnknownSplit: split.runsUnknownSplit,
+    },
+    rework: { workSec: whole(rework.workSec), workShare: round2(rework.workShare), costUsd: rework.costUsd, costShare: round2(rework.costShare) },
+    budget: { spent: b.budget.spent, below: [...b.budget.below], basedOn: b.budget.basedOn },
+  };
+}
+
+export function sloJson(r: SloReport): Record<string, unknown> {
+  return {
+    targets: { ...r.targets },
+    modes: { quick: sloBlockJson(r.slo.quick, r.splits.quick), task: sloBlockJson(r.slo.task, r.splits.task) },
+  };
+}

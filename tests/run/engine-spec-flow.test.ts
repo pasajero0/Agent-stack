@@ -207,7 +207,7 @@ describe("spec flow branch: a spec changed after its approval (AC-88)", () => {
     expect(run.next).toBe("gate:spec-approve");
     expect(run.returnTo).toBe("gate:plan-approve");
     expect(run.card?.facts.join("\n")).toContain("AC-2: bye in one line");
-    expect(run.card?.prompts[0]?.answers.map((a) => a.key)).toEqual(["a", "r", "c"]);
+    expect(run.card?.prompts[0]?.answers.map((a) => a.key)).toEqual(["a", "p", "r", "c"]); // replan1: p (replan) is on the changed-spec card
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
     run = r.run();
     expect(run.next).toBe("gate:plan-approve");

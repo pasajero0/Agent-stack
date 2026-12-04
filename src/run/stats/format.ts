@@ -5,6 +5,7 @@ import { CALL_KINDS, CALL_ROLES, callTotal, type RoleCalls } from "./calls.js";
 import { SHOWN_STATUSES, type RunStats, type Stats } from "./collect.js";
 import { DEFER_REASONS, STOP_REASONS } from "./count.js";
 import { MEASURES, WINDOW_SIZE, type MeasureName, type SloBlock, type SloMeasure, type SloReport } from "./slo.js";
+import { sloJson } from "./slo-json.js";
 import { STEP_KINDS, type buildSplit } from "./split.js";
 
 const DASH = "—";
@@ -100,8 +101,6 @@ function totalsLines(s: Stats): string[] {
 
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
 const usd = (x: number | null): string => (x === null ? DASH : `$${x.toFixed(2)}`);
-const round2 = (x: number | null): number | null => (x === null ? null : Math.round(x * 100) / 100);
-const whole = (x: number | null): number | null => (x === null ? null : Math.round(x));
 const callsNote = (k: number): string => (k > 0 ? ` · ${plural(k, "call", "calls")} with unknown cost` : "");
 
 const MEASURE_LABEL: Record<MeasureName, string> = {
@@ -183,55 +182,6 @@ export function statsText(s: Stats, report: SloReport): string[] {
   if (s.runs.length === 0) return [s.folders === 0 ? "no runs in this repo" : "no runs counted", ...tail];
   const blocks = MODES.flatMap((m) => sloLines(m, report.slo[m], report.splits[m]).map(clean));
   return [...table([HEAD, ...s.runs.map(runRow)]), ...totalsLines(s), ...blocks, ...tail];
-}
-
-function measureJson(name: MeasureName, m: SloMeasure): Record<string, unknown> {
-  const base = name === "attemptsPerTask" || name === "costPerTask" ? { sum: m.num, of: m.of } : { good: m.num, of: m.of };
-  return {
-    ...base,
-    value: round2(m.value),
-    ...(name === "costPerTask" ? { costUnknownCalls: m.costUnknownCalls ?? 0 } : {}),
-    verdict: m.verdict,
-  };
-}
-
-function sloBlockJson(b: SloBlock, sp: ReturnType<typeof buildSplit>): Record<string, unknown> {
-  const t = b.throughput;
-  const { split, rework } = sp;
-  return {
-    window: WINDOW_SIZE,
-    runs: b.runs,
-    measures: Object.fromEntries(MEASURES.map((n) => [n, measureJson(n, b.measures[n])])),
-    roles: Object.fromEntries(
-      CALL_ROLES.map((r) => {
-        const x = b.roles[r];
-        return [r, { calls: x.calls, ok: x.ok, okShare: round2(x.okShare), schema: x.schema, maxTurns: x.maxTurns }];
-      }),
-    ),
-    throughput: {
-      committed: t.committed,
-      workSec: whole(t.workSec),
-      tasksPerHour: round2(t.tasksPerHour),
-      waitSecPerRun: whole(t.waitSecPerRun),
-      runsWithoutTimes: t.runsWithoutTimes,
-      estimate: t.estimate === null ? null : { runs: t.estimate.runs, estimateSec: whole(t.estimate.estimateSec), actualSec: whole(t.estimate.actualSec) },
-    },
-    split: {
-      byKind: Object.fromEntries(STEP_KINDS.map((k) => [k, { workSec: whole(split.byKind[k].workSec), costUsd: split.byKind[k].costUsd }])),
-      notLinkedCostUsd: split.notLinkedCostUsd,
-      costUnknownCalls: split.costUnknownCalls,
-      runsUnknownSplit: split.runsUnknownSplit,
-    },
-    rework: { workSec: whole(rework.workSec), workShare: round2(rework.workShare), costUsd: rework.costUsd, costShare: round2(rework.costShare) },
-    budget: { spent: b.budget.spent, below: [...b.budget.below], basedOn: b.budget.basedOn },
-  };
-}
-
-function sloJson(r: SloReport): Record<string, unknown> {
-  return {
-    targets: { ...r.targets },
-    modes: { quick: sloBlockJson(r.slo.quick, r.splits.quick), task: sloBlockJson(r.slo.task, r.splits.task) },
-  };
 }
 
 function byRole(roles: Record<Role, RoleCalls>): Record<string, Record<string, number>> {
