@@ -183,6 +183,21 @@ export interface QuietStop {
   seconds: number;
 }
 
+/** The replan marker (replan1): set at `p` on gate:spec-approve, removed when gate:plan-approve approves the replanned plan. */
+export interface Replan {
+  /** The step the run was at when `p` was answered. */
+  from: Next;
+  /** The git blob id of the spec before the change. */
+  before: string;
+  /** ISO time. */
+  at: string;
+  /** The open sub-task, or null. */
+  task: string | null;
+  /** The replan patch path, or null. */
+  patch: string | null;
+  finished: boolean;
+}
+
 export interface RunFile {
   id: string;
   description: string;
@@ -249,6 +264,8 @@ export interface RunFile {
   greenTestCmd?: string;
   /** Q1: the commands this run saw exit 0 on a clean tree, so gate:measure does not run them again there. Optional. */
   greenRuns?: GreenRun[];
+  /** The replan marker (replan1). Optional: a 0.6.x run file has none. */
+  replan?: Replan;
 }
 
 /** Q1: one command that exited 0 (on its first run) on the clean tree `tree`. */

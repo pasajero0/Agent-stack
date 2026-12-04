@@ -19,6 +19,7 @@ import {
   measuresOf,
   quietStop,
   refusedOf,
+  replanOf,
   stepTime,
   verifyChange,
 } from "./run-file-records.js";
@@ -105,6 +106,8 @@ export function toRunFile(v: unknown, id: string): RunFile {
     ...(o.interruptedBy === undefined ? {} : { interruptedBy: o.interruptedBy === "stop" ? ("stop" as const) : bad("interruptedBy") }),
     // checks1 AC-4: a run file from before this stage has none.
     ...(o.env === undefined ? {} : { env: envOf(o.env) }),
+    // replan1 AC-12: a 0.6.x run file has none.
+    ...(o.replan === undefined ? {} : { replan: replanOf(o.replan) }),
     ...measureFields(o, { bad, gitId, measures: measuresOf }),
   };
 }

@@ -28,6 +28,7 @@ import type {
   CardGate,
   CardPrompt,
   CheckResult,
+  Replan,
   Deferred,
   VerifyChange,
   GateCard,
@@ -68,6 +69,20 @@ export function deferred(v: unknown, f: string): Deferred {
 export function verifyChange(v: unknown, f: string): VerifyChange {
   const o = obj(v, f);
   return { from: nonEmpty(o.from, f), to: nonEmpty(o.to, f), at: isoTime(o.at, f) };
+}
+
+/** replan1 AC-12: the replan marker; every bad part names `replan`. */
+export function replanOf(v: unknown): Replan {
+  const f = "replan";
+  const o = obj(v, f);
+  return {
+    from: next(o.from, f),
+    before: gitId(o.before, f),
+    at: isoTime(o.at, f),
+    task: strOrNull(o.task, f),
+    patch: strOrNull(o.patch, f),
+    finished: bool(o.finished, f),
+  };
 }
 
 export function gate(v: unknown, f: string): GateRecord {
