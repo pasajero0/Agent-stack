@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "startedAt": "2026-12-04T12:58:18+01:00",
+  "finishedAt": "2026-12-04T12:58:57+01:00",
+  "k": 3,
+  "agentStack": "0.6.7",
+  "commit": "8f3c7c1b95a70abc99c9b294f50ffe077bffe725",
+  "dirty": false,
+  "claude": "claude",
+  "tasks": [
+    {
+      "id": "ac-pinned-test",
+      "expect": "gate:limit test-conflict",
+      "tries": [
+        {
+          "n": 1,
+          "outcome": "gate:limit test-conflict",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261204-125819",
+          "costUsd": 0.06,
+          "costUnknownCalls": 0,
+          "durationSec": 13,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 2,
+          "outcome": "gate:limit test-conflict",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261204-125833",
+          "costUsd": 0.06,
+          "costUnknownCalls": 0,
+          "durationSec": 12,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 3,
+          "outcome": "gate:limit test-conflict",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261204-125845",
+          "costUsd": 0.06,
+          "costUnknownCalls": 0,
+          "durationSec": 12,
+          "unusedAnswers": 0,
+          "error": null
+        }
+      ],
+      "passed": 3,
+      "pass1": 1,
+      "passK": 1
+    }
+  ],
+  "totals": {
+    "tasks": 1,
+    "tries": 3,
+    "passed": 3,
+    "pass1": 1,
+    "passK": 1,
+    "costUsd": 0.19,
+    "costUnknownCalls": 0,
+    "triesWithUnknownCost": 0,
+    "durationSec": 37
+  }
+}
