@@ -18,6 +18,7 @@ const DEFAULTS = {
   loadWarn: 20,
   maxLoad: 40,
   loadResume: 20,
+  awakeAtGateMin: 20,
   baseBranch: "main",
   specsDir: "docs/specs",
   adrDir: "docs/adr",
@@ -96,6 +97,16 @@ function loadLevels(o: Obj): { loadWarn: number; maxLoad: number; loadResume: nu
   return { loadWarn, maxLoad, loadResume };
 }
 
+/** `run.awakeAtGateMin`: minutes the machine stays awake at a gate; 0 means until the run ends. */
+function awakeAtGateMin(o: Obj): number {
+  const v = o.awakeAtGateMin;
+  if (v === undefined) return DEFAULTS.awakeAtGateMin;
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0) {
+    throw new RunError(`gates.json run.awakeAtGateMin must be a number of minutes, 0 or above; got ${JSON.stringify(v)}. Fix .claude/gates.json.`, 1);
+  }
+  return v;
+}
+
 function positiveInt(o: Obj, key: string, fallback: number): number {
   const v = o[key];
   if (v === undefined) return fallback;
@@ -166,6 +177,7 @@ export function loadRunConfig(projectDir: string): RunConfig {
     reviewSkip: reviewSkip(run, "reviewSkip"),
     // Q1 load guard: the 1-minute load average above which the driver warns, waits (the load pause) and goes on again.
     ...loadLevels(run),
+    awakeAtGateMin: awakeAtGateMin(run),
     commands: {
       test: str(cmds, "test", "", "commands.test"),
       lint: str(cmds, "lint", "", "commands.lint"),

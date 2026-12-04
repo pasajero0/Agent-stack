@@ -141,6 +141,7 @@ export function runSettingDefaults(): Record<string, unknown> {
     loadWarn: 20,
     maxLoad: 40,
     loadResume: 20,
+    awakeAtGateMin: 20,
   };
 }
 

@@ -15,7 +15,7 @@ import { resumeHint, type Ctx, type ModeSteps } from "./context.js";
 import { cleanupOffGate } from "./gates/cleanup-off.js";
 import { runLoop, type ExitCode } from "./loop.js";
 import { Progress } from "./progress.js";
-import { keepAwake } from "./keep-awake.js";
+import { makeAwake, realAwakeIo, sweepAwake, type Awake, type AwakeIo } from "./keep-awake.js";
 import type { LoadIo } from "../load-source.js";
 import { quickMode } from "./steps-quick.js";
 import { taskMode } from "./steps-task.js";
@@ -45,8 +45,10 @@ export interface EngineOptions {
   processes?: ProcessIo;
   /** The load source of the load guard (Q1); `os.loadavg` by default. Tests pass a fake. */
   load?: LoadIo;
-  /** Starts the keep-awake tool (Q1); returns its stop. The real tool by default. Tests pass a fake. */
+  /** Replaces the whole keep-awake (Q1): starts it when the driver starts, returns its stop. Tests pass a fake. */
   awake?: (note: (line: string) => void) => () => void;
+  /** The spawner, the killer and the platform of the keep-awake process (Q1); the real ones by default. Tests pass fakes. */
+  awakeIo?: AwakeIo;
   /** Q1: runs when the run has finished or been cancelled (the metrics tables); given by `commands/run.ts`. */
   atEnd?: (projectDir: string, runId: string, out: (line: string) => void) => Promise<void>;
 }
@@ -145,23 +147,49 @@ export async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode
     ...(o.load === undefined ? {} : { load: o.load }),
     ...(o.atEnd === undefined ? {} : { atEnd: o.atEnd }),
   };
-  // Q1 keep awake: while the run is live; the tool also ends by itself when this driver's pid is gone.
-  let stopAwake: () => void = () => undefined;
+  // Q1 keep awake: a detached process during a step; at a gate one that ends after run.awakeAtGateMin; none at the end.
+  const note = (line: string): void => ctx.progress.line(line);
+  const awake = o.awake === undefined ? makeAwake(o.projectDir, run.id, cfg.awakeAtGateMin, note, o.awakeIo ?? realAwakeIo()) : legacyAwake(o.awake, note);
   try {
-    stopAwake = (o.awake ?? ((note) => keepAwake(note)))((line) => ctx.progress.line(line));
+    sweepAwake(o.projectDir, o.awakeIo?.kill);
+    awake.step();
     before?.(ctx);
     const off = await markCheckAtStart(ctx);
-    if (off === CANCELLED) return 0;
+    if (off === CANCELLED) {
+      awake.stop();
+      return 0;
+    }
+    let code: ExitCode;
     if (off !== null) {
       const outcome = await cleanupOffGate(ctx, off);
-      if (outcome === "wait") return 3;
-      if (outcome === "cancel") return 0;
+      code = outcome === "wait" ? 3 : outcome === "cancel" ? 0 : await runLoop(ctx);
+    } else {
+      code = await runLoop(ctx);
     }
-    return await runLoop(ctx);
+    if (code === 3 && run.status === "waiting") awake.gate();
+    else awake.stop();
+    return code;
+  } catch (e) {
+    awake.stop();
+    throw e;
   } finally {
-    stopAwake();
     prompter.close();
   }
+}
+
+/** A test's `awake` option: the old shape, one start and one stop. */
+function legacyAwake(make: NonNullable<EngineOptions["awake"]>, note: (line: string) => void): Awake {
+  let stop: (() => void) | null = null;
+  return {
+    step: () => {
+      stop ??= make(note);
+    },
+    gate: () => undefined,
+    stop: () => {
+      stop?.();
+      stop = null;
+    },
+  };
 }
 
 /** Refuses a dirty tree; `spec`, when given, is the approved spec file, which may change uncommitted (defer1 AC-4). */

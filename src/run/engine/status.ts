@@ -7,6 +7,7 @@ import { costText } from "./gates/common.js";
 import type { EngineOptions } from "./drive.js";
 import type { ExitCode } from "./loop.js";
 import { times } from "./timing.js";
+import { sweepAwake } from "./keep-awake.js";
 
 /** The run for a program: AC-23's fields, the kept card while the run waits, the language (AC-69, AC-76). */
 function statusJson(dir: string, id: string | undefined): string {
@@ -33,6 +34,7 @@ function statusJson(dir: string, id: string | undefined): string {
 export async function statusRun(o: EngineOptions & { id?: string; json?: boolean }): Promise<ExitCode> {
   const dir = o.projectDir;
   const out = outOf(o);
+  sweepAwake(dir, o.awakeIo?.kill);
   const lock = readLock(dir);
   const id = o.id ?? lock?.id ?? listRuns(dir).at(-1);
   if (o.json) {

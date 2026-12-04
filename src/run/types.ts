@@ -273,6 +273,8 @@ export interface RunConfig extends LoadSettings {
   quickReviewLines: number;
   /** cycle1: the attempts one task may use, shared by every kind of failure (default 2). */
   attempts: number;
+  /** Q1: minutes the machine stays awake while the driver waits at a gate; 0 means until the run ends (default 20). */
+  awakeAtGateMin: number;
   /** cycle1: `run.reviewSkip`, the paths and line limit of a diff that needs no review; null when absent. */
   reviewSkip: { paths: string[]; maxLines: number } | null;
   /** `testFile`: a prefix that runs the test files given after it (e.g. `pnpm vitest run`); the implement role may use it. */

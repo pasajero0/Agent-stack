@@ -229,9 +229,12 @@ it here first.
     stops at gate:limit with the reason `load`. Not the **fuse**: the fuse limits calls or cost, the load pause
     limits the machine's load.
   - **Valve**: when the check command is vitest, the driver adds `--maxWorkers=2`. `gates.json` stays as it is.
-- **Keep awake** — while a run is live the driver keeps the machine from sleeping: `caffeinate -i -w <driver pid>`
-  on macOS, `systemd-inhibit` on Linux. If neither exists, the driver writes one line in `progress.log` and
-  goes on. The tool ends when the driver ends.
+- **Keep awake** — the machine does not sleep during the whole run, gate waits included. During a step a detached
+  process (`caffeinate -i` on macOS, `systemd-inhibit` with `sleep` on Linux) has no link to the driver pid; its pid is
+  in `awake.pid` in the run folder. At a gate the driver replaces it by one that ends after `run.awakeAtGateMin`
+  minutes (default 20; 0 means until the run ends). `--resume` replaces it again; a finished or cancelled run stops it,
+  and any driver command stops the process of a run that is not running or waiting. If no tool exists, the driver
+  writes one line in `progress.log` and goes on.
 - **Listed change** — a change to an existing test that the task's text or a criterion orders. The implementer
   lists it in `testChanges` with the test (`file:test name`) and the reason. The driver does not stop for it: a
   listed test covers a deleted or replaced test file, and fewer tests or assertions, in its whole file. A listed

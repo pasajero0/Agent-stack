@@ -384,8 +384,13 @@ Hints print the command as you started it (`agent-stack run …`, or `node <path
 the settings that are missing without changing a value you set:
 
 ```json
-{ "run": { "maxTurns": 60, "fuse": { "calls": 40 }, "stepTimeoutMin": 30, "checkTimeoutMin": 15, "quietTimeoutMin": 5, "quickReviewLines": 120 } }
+{ "run": { "maxTurns": 60, "fuse": { "calls": 40 }, "stepTimeoutMin": 30, "checkTimeoutMin": 15, "quietTimeoutMin": 5, "quickReviewLines": 120, "awakeAtGateMin": 20 } }
 ```
+
+`awakeAtGateMin` is how long the machine stays awake while the driver waits at a gate (default 20 minutes; 0 means
+until the run ends). During a step the machine stays awake with a separate process that does not end with the
+driver. At a gate the driver replaces it by one that ends after `awakeAtGateMin` minutes: `caffeinate -t` on macOS,
+`systemd-inhibit` with `sleep` on Linux. `--resume` replaces it again; a finished or cancelled run stops it.
 
 `maxTurns` limits the turns of one call and `stepTimeoutMin` its minutes. If an implement call reaches one, the
 attempt fails. Another role gets one more call, and then the run stops with exit 1. A role answer that does not

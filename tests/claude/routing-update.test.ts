@@ -26,6 +26,7 @@ const RUN_SETTINGS = {
   loadWarn: 20,
   maxLoad: 40,
   loadResume: 20,
+  awakeAtGateMin: 20,
 };
 
 const dirs: string[] = [];

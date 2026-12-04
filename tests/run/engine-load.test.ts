@@ -7,7 +7,9 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { startRun } from "../../src/run/engine/index.js";
+import { EventEmitter } from "node:events";
+import type { ChildProcess } from "node:child_process";
+import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import type { LoadIo } from "../../src/run/load-source.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 
@@ -77,5 +79,29 @@ describe("Q1 load guard: the run wiring", () => {
     const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC, awake });
     expect(code, text(r)).toBe(0);
     expect(events).toEqual(["start", "stop"]);
+  });
+
+  it("Q1 keep AC-7: the driver starts a step process, swaps it at a gate, and stops it when the run finishes", async () => {
+    const r = repo();
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
+    const spawned: string[][] = [];
+    const killed: number[] = [];
+    let pid = 500;
+    const awakeIo = {
+      spawner: (cmd: string, args: string[]) => {
+        spawned.push([cmd, ...args]);
+        return Object.assign(new EventEmitter(), { pid: ++pid, unref: () => undefined }) as unknown as ChildProcess;
+      },
+      kill: (p: number) => killed.push(p),
+      platform: "darwin" as const,
+    };
+    const code = await startRun({ ...r.opts(), mode: "quick", description: DESC, awakeIo });
+    expect(code, text(r)).toBe(3);
+    expect(spawned).toEqual([["caffeinate", "-i"], ["caffeinate", "-i", "-t", "1200"]]);
+    expect(killed).toEqual([501]);
+    const code2 = await resumeRun({ ...r.opts({ gate: ["a"] }), awakeIo });
+    expect(code2, text(r)).toBe(0);
+    expect(spawned[2]).toEqual(["caffeinate", "-i"]);
+    expect(killed).toEqual([501, 502, 503]);
   });
 });
