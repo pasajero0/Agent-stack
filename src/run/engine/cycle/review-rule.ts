@@ -42,6 +42,11 @@ export const NEVER_SKIP: readonly string[] = [
   "pom.xml",
   "build.gradle*",
   "settings.gradle*",
+  // Harness config
+  "tsconfig*.json",
+  ".claude/gates.json",
+  ".claude/settings*.json",
+  ".claude/agents/*",
 ];
 
 const EXEC_MODE = "100755";
@@ -112,6 +117,7 @@ export function reviewPlan(dir: string, base: string, cfg: ReviewRuleConfig, lis
   const rule = cfg.reviewSkip;
   const skip =
     rule !== null &&
+    files.length > 0 &&
     !neverSkip &&
     listedCount === 0 &&
     lines <= rule.maxLines &&

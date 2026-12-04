@@ -46,13 +46,14 @@ const DOCS = cfg({ paths: ["docs/*"], maxLines: 40 });
 const ALL = cfg({ paths: ["*"], maxLines: 500 });
 
 describe("cycle1 AC-4: a safe diff skips the review", () => {
-  it("cycle1 AC-4: docs/* with maxLines 40 and a 12-line docs/guide.md change skips; an empty diff skips", () => {
+  it("cycle1 AC-4: docs/* with maxLines 40 and a 12-line docs/guide.md change skips; an empty diff is reviewed", () => {
     const a = fresh();
     write(a.dir, "docs/guide.md", lines(12));
     expect(reviewPlan(a.dir, a.base, DOCS, 0, SPEC).review).toBe(false);
 
     const b = fresh();
-    expect(reviewPlan(b.dir, b.base, DOCS, 0, SPEC)).toEqual({ review: false, depth: "small" });
+    expect(reviewPlan(b.dir, b.base, DOCS, 0, SPEC)).toEqual({ review: true, depth: "small" });
+    expect(reviewPlan(b.dir, b.base, ALL, 0, SPEC).review).toBe(true);
   });
 
   it("cycle1 AC-4: the stage spec file is not a changed file", () => {
@@ -89,6 +90,11 @@ describe("cycle1 AC-7: a never-skip file is reviewed", () => {
       "src/tool": "#!/usr/bin/env node\nconsole.log(1)\n",
       "vitest.config.ts": "export default {}\n",
       "sub/Cargo.toml": "[package]\n",
+      "tsconfig.build.json": "{}\n",
+      "packages/a/tsconfig.json": "{}\n",
+      ".claude/gates.json": "{}\n",
+      ".claude/settings.json": "{}\n",
+      ".claude/agents/implementer.md": "# agent\n",
     };
     for (const [path, body] of Object.entries(cases)) {
       const r = fresh();
