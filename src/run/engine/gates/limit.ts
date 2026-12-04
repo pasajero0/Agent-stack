@@ -37,7 +37,8 @@ function limitCard(ctx: Ctx): CardInput {
   }
   const t = run.tasks.find((x) => x.id === task);
   if (t) {
-    f.add(`${t.id}: attempts ${t.attempts} of ${ctx.mode.maxAttempts}`);
+    // cycle1 AC-9: the limit is run.attempts of gates.json in both modes.
+    f.add(`${t.id}: attempts ${t.attempts} of ${ctx.cfg.attempts}`);
     if (t.lastFeedback) f.whole(`Last feedback:\n${t.lastFeedback}`);
   }
   const scope = { mode: run.mode, task };

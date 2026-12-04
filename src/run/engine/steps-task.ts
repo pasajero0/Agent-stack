@@ -1,6 +1,6 @@
 /**
  * Task mode: clarify, gate:answers (gates/answers.ts), then spec / plan (steps-spec.ts, steps-plan.ts) and
- * the common task loop with 3 attempts. Spec: docs/specs/v04/SPEC.md, "Task mode" table, "Gate input",
+ * the common task loop with `run.attempts` attempts (cycle1 AC-9). Spec: docs/specs/v04/SPEC.md, "Task mode" table, "Gate input",
  * AC-5..AC-9, AC-13, AC-16, AC-22, AC-48, AC-49.
  */
 import { RunError } from "../errors.js";
@@ -34,7 +34,6 @@ const clarify: StepHandler = async (ctx) => {
 };
 
 export const taskMode: ModeSteps = {
-  maxAttempts: 3,
   handlers: { scout, clarify, "gate:answers": answersGate, ...specHandlers, ...planHandlers },
 
   /**

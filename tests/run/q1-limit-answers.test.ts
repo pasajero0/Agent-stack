@@ -70,6 +70,7 @@ describe("Q1: the human's answers at gate:limit", () => {
     await toAttemptsStop(r, [impl({ deletes: ["bad.txt"], model: "opus" })]);
     expect(await resumeRun({ ...r.opts({ gate: ["r", "a"] }) }), text(r)).toBe(0);
     expect(r.run().tasks[0]?.humanAnswers ?? []).toEqual([]);
+    // cycle1 AC-9: the limit is run.attempts (2); r at gate:limit still counts a third attempt above it.
     expect(r.run().tasks[0]?.attempts).toBe(3);
     expect(r.logged().at(-1)?.prompt ?? "").not.toContain("FROM THE HUMAN");
 

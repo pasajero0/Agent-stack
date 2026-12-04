@@ -10,7 +10,6 @@ import { fixComment } from "./gates/common.js";
 import { lintItems } from "./task-core.js";
 
 export const quickMode: ModeSteps = {
-  maxAttempts: 2,
   handlers: {},
 
   start(input) {
