@@ -12,7 +12,7 @@ import type { ImplementOutput } from "../schemas.js";
 import { parseImplement } from "../schemas-parse.js";
 import { runDir } from "../store.js";
 import type { Role, RunTask } from "../types.js";
-import { roleCall } from "./call.js";
+import { NetworkStop, roleCall } from "./call.js";
 import { Interrupted, resumeHint, type Ctx, type StepHandler, type TaskInfo } from "./context.js";
 import { driverCheck, requireAllowed } from "./driver-check.js";
 import { implementRoute } from "./plan-helpers.js";
@@ -23,6 +23,8 @@ import { commandName } from "./command.js";
 
 const short = (sha: string): string => sha.slice(0, 7);
 const CONTINUE = "continue from `git status`.";
+/** Q1: the line a network stop adds in front of the feedback; added once, however many network stops follow. */
+export const NETWORK_FEEDBACK = "The previous call failed on the network or proxy; no attempt was counted; " + CONTINUE;
 
 /**
  * Undoes a commit or a branch switch the role made (AC-43): soft-reset to taskBase, keeping the edits, and
@@ -102,7 +104,19 @@ export const implement: StepHandler = async (ctx, id) => {
   const commands = { test: ctx.cfg.commands.test, lint: ctx.cfg.commands.lint, verify: info.verify, testFile: ctx.cfg.commands.testFile, testGlobs: ctx.cfg.testGlobs };
   const prompt = implementPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, feedback: task.lastFeedback, humanAnswers: task.humanAnswers ?? [], commands });
   const route = implementRoute(ctx.cfg.routing, info, task);
-  const r = await roleCall(ctx, { role: "implement", commands }, route.model, prompt, parseImplement, route.effort);
+  let r: Awaited<ReturnType<typeof roleCall<ImplementOutput>>>;
+  try {
+    r = await roleCall(ctx, { role: "implement", commands }, route.model, prompt, parseImplement, route.effort);
+  } catch (e) {
+    // Q1 (defect 80): the network failed on every call; no attempt is counted, and the human retries at gate:limit.
+    if (e instanceof NetworkStop) {
+      // The network line goes in front: the review findings and red checks of this attempt stay in the feedback.
+      const fb = task.lastFeedback;
+      if (!fb?.startsWith(NETWORK_FEEDBACK)) task.lastFeedback = fb ? `${NETWORK_FEEDBACK}\n\n${fb}` : NETWORK_FEEDBACK;
+      return toLimit(ctx, "network", ctx.run.next);
+    }
+    throw e;
+  }
   const stray = undoGitSideEffects(ctx, task);
   if (r.kind === "fuse") {
     // A call stopped by error_max_budget_usd left edits, like an interrupted implement (AC-30, AC-35).

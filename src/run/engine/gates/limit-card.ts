@@ -47,6 +47,11 @@ export function limitPrompt(reason: string, routing: Routing, scope?: LimitScope
         text: "change the command or the allow list by hand, then retry; or cancel",
         answers: [{ key: "r", follows: null, label: "retry (gates.json and tasks.json are read again; no attempt is counted)" }, A.cancel],
       };
+    case "network":
+      return {
+        text: "check the network or proxy, then retry; or cancel",
+        answers: [{ key: "r", follows: null, label: "retry (the same call again; no attempt is counted)" }, A.cancel],
+      };
     case "attempts":
     case "blocked":
     case "review-loop":

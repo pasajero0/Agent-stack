@@ -71,6 +71,7 @@ One row per run that is not live.
 | `model_sec` | seconds of ended `implement`, `review`, `spec`, `plan`, `scout` and `clarify` steps; empty when the run has no step |
 | `min_per_100_lines` | work minutes divided by `changed_lines`, times 100, two decimals; empty when `changed_lines` is 0 |
 | `description` | the description of the run on one line, in CSV quotes when needed |
+| `stops_network` | limit stops with reason `network` (a network or proxy failure of a call); last, so no older column moves |
 
 ## `gates.csv`
 

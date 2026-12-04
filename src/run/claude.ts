@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { execa } from "execa";
 import { lineSplitter, toolLines } from "./engine/progress.js";
 import { BASH_STAYS_IN_PROJECT, buildArgs, callScope, PROJECT_ONLY_ENV } from "./model/args.js";
-import { classify, parseResult, trackBash } from "./model/result.js";
+import { classify, LOOP_REPEATS, parseResult, trackBash, trackRepeat, type RepeatState } from "./model/result.js";
 import type { CallIo, CallOutcome, CallSpec } from "./model/types.js";
 import { insideOuterSandbox, NO_TOKEN_MESSAGE, outerSandboxEnv } from "./outer-sandbox.js";
 import { trackGroup } from "./process-group.js";
@@ -42,6 +42,8 @@ export async function callClaude(spec: CallSpec, io: CallIo): Promise<CallOutcom
   // Q1: when the last stdout data came, and the Bash tools the role started that have no result yet.
   let lastOutAt = Date.now();
   const openBash = new Set<string>();
+  const repeat: RepeatState = { key: null, count: 0 };
+  const loops: { tool: string; repeats: number }[] = [];
   const lines = lineSplitter();
   const decoder = new TextDecoder();
   const show = (line: string): void => {
@@ -52,6 +54,13 @@ export async function callClaude(spec: CallSpec, io: CallIo): Promise<CallOutcom
       return; // not JSON: skip
     }
     trackBash(event, openBash);
+    if (spec.role === "implement") {
+      for (const name of trackRepeat(event, repeat)) {
+        const line = `   warning: the implement role made the same ${name} call ${LOOP_REPEATS} times in a row`;
+        loops.push({ tool: name, repeats: LOOP_REPEATS });
+        io.onLoop?.(line);
+      }
+    }
     // AC-78: one line per tool the role starts, while it runs.
     if (io.onTool) for (const l of toolLines(event)) io.onTool(l);
   };
@@ -100,7 +109,7 @@ export async function callClaude(spec: CallSpec, io: CallIo): Promise<CallOutcom
   mkdirSync(io.callsDir, { recursive: true });
   writeFileSync(
     join(io.callsDir, `${io.callNo}-${spec.role}.json`),
-    JSON.stringify({ argv: [bin, ...args], exitCode, result: result ?? stdout }, null, 2) + "\n"
+    JSON.stringify({ argv: [bin, ...args], exitCode, result: result ?? stdout, ...(loops.length > 0 ? { loops } : {}) }, null, 2) + "\n"
   );
 
   if (stopped !== null) {

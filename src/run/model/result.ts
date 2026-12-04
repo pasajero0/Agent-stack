@@ -24,6 +24,36 @@ export function trackBash(event: unknown, open: Set<string>): void {
   }
 }
 
+/** Q1: the same tool call (name and input) this many times in a row is a loop. */
+export const LOOP_REPEATS = 5;
+
+/** Q1: the key of the last tool call and how many times in a row it was made. */
+export interface RepeatState {
+  key: string | null;
+  count: number;
+}
+
+/**
+ * Q1: counts the `tool_use` blocks of an assistant event against the last one. Returns the tool name each time a
+ * streak reaches LOOP_REPEATS (once per streak: a sixth identical call returns nothing).
+ */
+export function trackRepeat(event: unknown, state: RepeatState): string[] {
+  const found: string[] = [];
+  if (!isRecord(event) || event["type"] !== "assistant") return found;
+  const msg = event["message"];
+  const content = isRecord(msg) ? msg["content"] : undefined;
+  if (!Array.isArray(content)) return found;
+  for (const c of content) {
+    if (!isRecord(c) || c["type"] !== "tool_use") continue;
+    const name = typeof c["name"] === "string" ? c["name"] : "tool";
+    const key = `${name}\n${JSON.stringify(c["input"] ?? null)}`;
+    state.count = key === state.key ? state.count + 1 : 1;
+    state.key = key;
+    if (state.count === LOOP_REPEATS) found.push(name);
+  }
+  return found;
+}
+
 /** The last event of type `result` in the stream; a line that is not JSON is skipped (AC-78). */
 export function parseResult(stdout: string): Record<string, unknown> | null {
   const lines = stdout.split("\n");

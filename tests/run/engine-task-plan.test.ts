@@ -361,9 +361,10 @@ describe("task mode: base-check, tasks and gate:accept", () => {
         review(),
       ]);
       expect(await resumeRun({ ...r.opts({ gate: ["a", "a"] }) }), text(r)).toBe(0);
-      // start check (1) + red check of attempt 1 (2) + its rerun (3, defect 56) + check of attempt 2 (4);
-      // one task, so no final check.
-      expect(readFileSync(join(r.dir, ".git/verify-runs"), "utf8").trim().split("\n")).toHaveLength(4);
+      // Q1: the base check at gate:plan-approve runs once each time the card is built (toPlanApprove shows it, the
+      // resume builds it again): 2. Then the start check (3) + red check of attempt 1 (4) + its rerun (5, defect 56)
+      // + check of attempt 2 (6); one task, so no final check.
+      expect(readFileSync(join(r.dir, ".git/verify-runs"), "utf8").trim().split("\n")).toHaveLength(6);
     });
 
     it("v04 AC-63: a start check that times out exits 1 before the implement call (AC-60)", async () => {
@@ -393,12 +394,12 @@ describe("task mode: base-check, tasks and gate:accept", () => {
     });
   });
 
-  it("v04 AC-22: reject at gate:accept implements a fix task F1 on Opus, checks every task's verify, reviews, commits and returns to gate:accept", async () => {
+  it("v04 AC-22: reject at gate:accept implements a fix task F1 on its own route (sonnet), checks every task's verify, reviews, commits and returns to gate:accept", async () => {
     const r = repo();
     await toPlanApprove(r, [
       plan(),
       ...twoTasksDone(),
-      impl({ model: "opus", writes: { "hello.txt": "hello, world\n" }, subject: "Greet the world" }),
+      impl({ model: "sonnet", writes: { "hello.txt": "hello, world\n" }, subject: "Greet the world" }),
       review(),
     ]);
     const code = await resumeRun({ ...r.opts({ gate: ["a", "r", "greet the world", "a"] }) });
@@ -422,7 +423,7 @@ describe("task mode: base-check, tasks and gate:accept", () => {
     await toPlanApprove(r, [
       plan(),
       ...twoTasksDone(),
-      impl({ model: "opus", writes: { "hello.txt": "hello, world\n" }, subject: "Greet the world" }),
+      impl({ model: "sonnet", writes: { "hello.txt": "hello, world\n" }, subject: "Greet the world" }),
       review(),
     ]);
     expect(await resumeRun({ ...r.opts({ gate: ["a", "r", "greet the world", "a"] }) }), text(r)).toBe(0);

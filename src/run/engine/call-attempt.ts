@@ -123,6 +123,10 @@ async function callAttempt(ctx: Ctx, target: CallTarget, model: Model, prompt: s
         ctx.out(line);
         ctx.progress.line(line);
       },
+      onLoop: (line) => {
+        ctx.out(line);
+        ctx.progress.line(line);
+      },
       onSpawn: (pid) => {
         watched = watchChild(ctx, pid);
       },

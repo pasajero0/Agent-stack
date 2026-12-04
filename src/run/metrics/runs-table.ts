@@ -3,9 +3,14 @@ import { hasTaskCommit } from "../engine/end-texts.js";
 import { times } from "../engine/timing.js";
 import { callTotal } from "../stats/calls.js";
 import type { RunStats } from "../stats/collect.js";
-import { STOP_REASONS } from "../stats/count.js";
+import { STOP_REASONS, type StopReason } from "../stats/count.js";
 import { type Cell, costCell, METRICS_FORMAT } from "./csv.js";
 import { MEASURE_COLUMNS, measureCells } from "./runs-measures.js";
+
+/** Q1: `network` came after the measure columns, so its column is last and no older column moves. */
+const LAST_STOPS: readonly StopReason[] = ["network"];
+const STOPS_IN_PLACE = STOP_REASONS.filter((r) => !LAST_STOPS.includes(r));
+const stopColumn = (r: StopReason): string => `stops_${r.replace(/-/g, "_")}`;
 
 export const RUNS_COLUMNS: readonly string[] = [
   "format",
@@ -18,7 +23,7 @@ export const RUNS_COLUMNS: readonly string[] = [
   "first_pass",
   "attempts",
   "gate_answers",
-  ...STOP_REASONS.map((r) => `stops_${r.replace(/-/g, "_")}`),
+  ...STOPS_IN_PLACE.map(stopColumn),
   "quiet_stops",
   "deferred",
   "calls",
@@ -31,7 +36,8 @@ export const RUNS_COLUMNS: readonly string[] = [
   "size",
   "plan_estimate_sec",
   "commits",
-  ...MEASURE_COLUMNS, // Q1: measures, added last
+  ...MEASURE_COLUMNS, // Q1: measures
+  ...LAST_STOPS.map(stopColumn), // Q1: stops_network, added last
 ];
 
 function runRow(r: RunStats, projectDir?: string): Cell[] {
@@ -51,7 +57,7 @@ function runRow(r: RunStats, projectDir?: string): Cell[] {
     r.count.firstPass,
     r.count.iterations,
     run.gates.length,
-    ...STOP_REASONS.map((s) => r.count.stopsByReason[s]),
+    ...STOPS_IN_PLACE.map((s) => r.count.stopsByReason[s]),
     run.quietStops?.length ?? 0,
     r.count.deferred.total,
     callTotal(r.calls),
@@ -64,6 +70,7 @@ function runRow(r: RunStats, projectDir?: string): Cell[] {
     run.estimateSec ?? null, // an old run file may have no key
     run.tasks.filter(hasTaskCommit).length, // D3
     ...measureCells(projectDir, run, none ? null : ended.workSec),
+    ...LAST_STOPS.map((s) => r.count.stopsByReason[s]),
   ];
 }
 

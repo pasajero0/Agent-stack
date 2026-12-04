@@ -133,6 +133,15 @@ export const limitGate: StepHandler = async (ctx) => {
       recordGate(ctx, "gate:limit", "retry", null, { reason: "refused-command" });
       return { type: "resume" };
     }
+    if (run.limitReason === "network") {
+      // Q1: the same call again; no attempt is counted.
+      if (s !== "r") {
+        invalid(ctx, "Answer r (retry) or c (cancel).");
+        continue;
+      }
+      recordGate(ctx, "gate:limit", "retry", null, { reason: "network" });
+      return { type: "resume" };
+    }
     if (run.limitReason === "tests-changed") {
       const ev = await testsChangedAnswer(ctx, s);
       if (ev !== null) return ev;

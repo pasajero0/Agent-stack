@@ -61,6 +61,8 @@ export interface CallIo {
   signal?: AbortSignal;
   /** Called with one line per tool the role starts, while the call runs (AC-78). */
   onTool?: (line: string) => void;
+  /** Q1: implement only: called with one warning line when the role makes the same tool call 5 times in a row. */
+  onLoop?: (line: string) => void;
   /** Called once, right after the spawn, when the child has a pid (watch1: the engine starts the watch). */
   onSpawn?: (pid: number) => void;
   /** The driver runs inside an OS sandbox; unset = ask the OS (`insideOuterSandbox`). Tests set it. */

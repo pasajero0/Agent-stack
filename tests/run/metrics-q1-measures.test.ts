@@ -62,8 +62,24 @@ const cellOf = (row: Cell[], col: string): Cell => row[RUNS_COLUMNS.indexOf(col)
 
 describe("Q1 runs measures", () => {
   it("Q1: the five columns come last, in order", () => {
-    expect(RUNS_COLUMNS.slice(-5)).toEqual(["changed_lines", "test_sec", "model_sec", "min_per_100_lines", "description"]);
-    expect(RUNS_COLUMNS[RUNS_COLUMNS.length - 6]).toBe("commits");
+    // Q1 (network stop): stops_network was added after these five, as the last column.
+    expect(RUNS_COLUMNS.slice(-6, -1)).toEqual(["changed_lines", "test_sec", "model_sec", "min_per_100_lines", "description"]);
+    expect(RUNS_COLUMNS[RUNS_COLUMNS.length - 7]).toBe("commits");
+  });
+
+  it("Q1 network: stops_network is the last column, after the measures; stops_unknown keeps its place", () => {
+    expect(RUNS_COLUMNS[RUNS_COLUMNS.length - 1]).toBe("stops_network");
+    expect(RUNS_COLUMNS.filter((c) => c === "stops_network")).toHaveLength(1);
+    const u = RUNS_COLUMNS.indexOf("stops_unknown");
+    expect(RUNS_COLUMNS[u - 1]).toBe("stops_refused_command");
+    expect(RUNS_COLUMNS[u + 1]).toBe("quiet_stops");
+  });
+
+  it("Q1 network: a run with an open network stop writes 1 in stops_network and 0 in stops_unknown", () => {
+    const row = only(run({ status: "waiting", next: "gate:limit", limitReason: "network", returnTo: "implement:T1" }));
+    expect(row).toHaveLength(RUNS_COLUMNS.length);
+    expect(cellOf(row, "stops_network")).toBe(1);
+    expect(cellOf(row, "stops_unknown")).toBe(0);
   });
 
   it("Q1: changed_lines, test_sec, model_sec, min_per_100_lines and description from run file and git", () => {

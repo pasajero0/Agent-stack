@@ -7,7 +7,8 @@ import { relative } from "node:path";
 import { checkAllowed } from "../../allow-list.js";
 import { writeRun } from "../../store.js";
 import { A, decisionFacts, Facts, GateChanged, invalid, sha256, showCard, type CardInput } from "../card.js";
-import { newTask, resumeHint, type Ctx, type StepHandler } from "../context.js";
+import { Interrupted, newTask, resumeHint, type Ctx, type StepHandler } from "../context.js";
+import { driverCheck } from "../driver-check.js";
 import { deletePlan, planSha256, readPlan, readSpec, tasksPath, type PlanTask } from "../plan-file.js";
 import { specChanged, toSpecApprove } from "../spec-change.js";
 import { allowFailed, effectiveList, implementRoute, planTaskInfo } from "../plan-helpers.js";
@@ -50,7 +51,7 @@ export function criteriaText(ids: string[]): string {
  * The plan-approve card: each task's tier, model, risky mark, criteria, description and verify (AC-12, AC-13, AC-68).
  * A refused verify has its refusal under it, and the card offers only reject and cancel (allow1 AC-8).
  */
-function planCard(ctx: Ctx, stage: string, view: PlanView, text: string): CardInput {
+function planCard(ctx: Ctx, stage: string, view: PlanView, text: string, green: Set<string>): CardInput {
   const { tasks, refused } = view;
   const specMd = readSpec(ctx.projectDir, ctx.cfg, stage);
   const f = new Facts();
@@ -60,6 +61,7 @@ function planCard(ctx: Ctx, stage: string, view: PlanView, text: string): CardIn
     const split = t.tier === "L" ? ` · not split: ${splitText(t.splitReason ?? "")}` : "";
     f.add(`${t.id}  ${t.tier} · ${t.complexity} -> ${route.model} · ${route.effort}${info.risky ? " · risky" : ""}${split} · ${criteriaText(t.ac)}   ${t.desc}`);
     f.whole(`      verify: ${t.verify}`);
+    if (green.has(t.id)) f.whole("      plan defect: this verify is already green on the base tree, before any work; it cannot show the task's work");
     const why = refused.get(t.id);
     if (why !== undefined) {
       f.whole(`      refused: ${why}`);
@@ -109,6 +111,22 @@ function cardSource(ctx: Ctx, text: string, view: PlanView): string {
   return sha256(`${text}\n${routes.join("\n")}${list}`);
 }
 
+/**
+ * Q1: each sub-task's verify once on the base tree, before the card. A verify that is green with no work done is a
+ * plan defect: it cannot show the task's work. A refused, empty, timed-out or red verify is not marked.
+ */
+async function greenOnBase(ctx: Ctx, view: PlanView): Promise<Set<string>> {
+  const green = new Set<string>();
+  for (const t of view.tasks) {
+    if (view.refused.has(t.id) || t.verify.trim() === "") continue;
+    // Through `verify --dry`, as the start check does: guarded like any verify, and nothing is recorded (AC-63).
+    const r = await driverCheck(ctx, `.claude/bin/verify --dry ${t.id}`, `${t.id} verify`);
+    if (r.aborted) throw new Interrupted();
+    if (!r.skipped && !r.timedOut && r.exit === 0) green.add(t.id);
+  }
+  return green;
+}
+
 /** The plan on disk now: readPlan first, so a plan removed while the gate waited is its clean refusal, not a crash. */
 function planNow(ctx: Ctx, stage: string): { view: PlanView; text: string } {
   const tasks = readPlan(ctx.projectDir, ctx.cfg, stage, ctx.run.id, ctx.run.specApproved);
@@ -120,11 +138,11 @@ function planNow(ctx: Ctx, stage: string): { view: PlanView; text: string } {
  * Shows the plan card; a kept card for another tasks.json is rebuilt, and under `--answer` that is a refusal,
  * so the human approves only the verify commands the card showed (AC-68).
  */
-function planShown(ctx: Ctx, stage: string): PlanView {
+async function planShown(ctx: Ctx, stage: string): Promise<PlanView> {
   const { view, text } = planNow(ctx, stage);
   const kept = ctx.run.card;
   const changed = kept !== null && kept.gate === "plan-approve" && kept.source !== cardSource(ctx, text, view);
-  showCard(ctx, planCard(ctx, stage, view, text));
+  showCard(ctx, planCard(ctx, stage, view, text, await greenOnBase(ctx, view)));
   if (changed && ctx.answering) throw new GateChanged(resumeHint(ctx.run.id));
   return view;
 }
@@ -142,7 +160,7 @@ export const planApproveGate: StepHandler = async (ctx) => {
   const stage = stageOf(run);
   // AC-88: the plan is approved only against the approved spec.
   if (specChanged(ctx)) return toSpecApprove(ctx);
-  let view = planShown(ctx, stage);
+  let view = await planShown(ctx, stage);
   for (;;) {
     const a = await ask(ctx, "plan> ");
     if (a === null) return NO_INPUT;
@@ -150,7 +168,7 @@ export const planApproveGate: StepHandler = async (ctx) => {
     if ((s === "a" || s === "r" || s.startsWith("r ")) && specChanged(ctx)) return toSpecApprove(ctx);
     if ((s === "a" || s === "r" || s.startsWith("r ")) && run.card?.source !== planSource(ctx, stage)) {
       // The plan (or, with a refused verify, the allow list) changed while the gate waited: show the new card first (AC-68, allow1 AC-9).
-      view = planShown(ctx, stage);
+      view = await planShown(ctx, stage);
       continue;
     }
     if (s === "a" && view.refused.size > 0) {

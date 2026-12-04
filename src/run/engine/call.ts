@@ -18,6 +18,16 @@ export type RoleResult<T> =
   /** max turns, error during execution, or the step timeout: the reason goes to feedback; `ending` names which. */
   | { kind: "failed"; message: string; ending: "turns" | "exec-error" | "timeout" };
 
+/**
+ * Q1: the network or proxy failed on every call of `callOnce`. It is a `RunError(1)` for a role that has no
+ * gate:limit; the implement step catches it and stops at gate:limit (reason network).
+ */
+export class NetworkStop extends RunError {
+  constructor(role: Role, message: string, next: string, hint: string) {
+    super(`The ${role} call failed: ${message}. The run stays at ${next}; fix the cause, then ${hint}.`, 1);
+  }
+}
+
 /** Why a scout call gave no output (scout1 AC-10): its ending, as the no-map line names it. */
 export type NoOutputReason = "infra" | "schema" | "max-turns" | "timeout" | "exec-error";
 
@@ -86,6 +96,7 @@ export async function roleCall<T>(
       case "aborted":
         throw new Interrupted();
       case "infra":
+        if (o.network === true) throw new NetworkStop(role, o.message, run.next, resumeHint(run.id));
         throw new RunError(
           `The ${role} call failed: ${o.message}. The run stays at ${run.next}; fix the cause, then ${resumeHint(run.id)}.`,
           1
