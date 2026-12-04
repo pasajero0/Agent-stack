@@ -48,7 +48,29 @@ until mkdir "$lock" 2>/dev/null; do
   fi
   sleep 0.1
 done
-trap 'rmdir "$lock" 2>/dev/null' EXIT
+lock_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+# The owner file lets the exit trap release only a lock this run took (a missing file means the write did not
+# happen yet, so the lock is still ours). The trap is set before the file is written.
+owner_pid=$$
+lock_ids=$(printf '%s\n' "$ids" | sed '/^$/d' | tr '\n' ' ' | sed 's/ $//')
+# One line per acquire and release in verify.log (pid, time, task ids), so a log with two runs in the lock shows
+# which run released it. log_open: 1 once verify.log is written, so a run that exits before it records nothing.
+log_open=0
+release_lock() {
+  local o
+  o=$(cat "$lock/owner" 2>/dev/null) || o=""
+  if [ -z "$o" ] || [ "$o" = "$owner_pid" ]; then
+    [ "$log_open" -eq 1 ] &&
+      echo "lock release: pid $owner_pid, $(date -u +%Y-%m-%dT%H:%M:%SZ), tasks $lock_ids" >>"$log"
+    rm -f "$lock/owner"
+    rmdir "$lock" 2>/dev/null
+  else
+    [ "$log_open" -eq 1 ] &&
+      echo "lock kept: pid $owner_pid, $(date -u +%Y-%m-%dT%H:%M:%SZ), tasks $lock_ids — the owner is pid $o" >>"$log"
+  fi
+}
+trap release_lock EXIT
+printf '%s\n' "$owner_pid" >"$lock/owner"
 
 # The allow list first, for every requested task, so a list that cannot be read runs no task at all.
 # A_RC / A_LINE: allowed's exit and its one line, in the order of $ids (bash 3.2: indexed arrays only).
@@ -86,8 +108,10 @@ done <<<"$ids"
 log="$(dirname "$tasks")/verify.log"
 [ "$dry" -eq 1 ] && log=/dev/null
 {
+  echo "lock acquire: pid $owner_pid, $lock_at, tasks $lock_ids"
   echo "=== verify $(date -u +%Y-%m-%dT%H:%M:%SZ) — stage $(active_stage)"
 } >>"$log"
+log_open=1
 
 failed=0
 refused=0
