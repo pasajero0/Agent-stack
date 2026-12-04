@@ -4,6 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isRecord } from "../../utils/is-record.js";
 import type { CountedCall } from "../stats/calls.js";
 import type { RunStats } from "../stats/collect.js";
 import { clean } from "../stats/format.js";
@@ -30,8 +31,6 @@ export const CALLS_COLUMNS: readonly string[] = [
   "cache_write_tokens",
   "denials",
 ];
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The parsed call file, or null when it cannot be read or is not a JSON object. */
 function readRecord(path: string): Record<string, unknown> | null {

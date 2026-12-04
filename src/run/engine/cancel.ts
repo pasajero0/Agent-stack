@@ -7,7 +7,8 @@ import { lockedRunState, pidAlive, readLock, readRunStrict, releaseLock, writeRu
 import type { ExitCode } from "./loop.js";
 import { cancelledText } from "./end-texts.js";
 import { commandName } from "./command.js";
-import { guard, outOf, type EngineOptions } from "./drive.js";
+import { outOf } from "../../utils/out-of.js";
+import { guard, type EngineOptions } from "./drive.js";
 
 export function cancelRun(o: EngineOptions & { id?: string }): Promise<ExitCode> {
   return guard(o, async () => {

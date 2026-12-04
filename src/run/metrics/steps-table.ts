@@ -5,6 +5,7 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isRecord } from "../../utils/is-record.js";
 import { times } from "../engine/timing.js";
 import type { RunStats } from "../stats/collect.js";
 import { runDir } from "../store.js";
@@ -40,8 +41,6 @@ const TASK = /^(?:implement|checks|review|commit):(.+)$/;
 export const stepTask = (step: string): string | null => TASK.exec(step)?.[1] ?? null;
 /** A call file name, as `readCalls` admits it (stats1). */
 const CALL_NAME = /^(0|[1-9][0-9]*)-(scout|clarify|spec|plan|implement|review)\.json$/;
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 interface LogLine {
   at: number;

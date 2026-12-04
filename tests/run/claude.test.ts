@@ -261,6 +261,12 @@ describe("callClaude with the fake claude", () => {
     expect(entry.env).toMatchObject(PROJECT_ONLY_ENV);
   });
 
+  it("Q1: the child's Bash goes back to the project folder after each command, so a cd leaves no .claude/ in a run folder", async () => {
+    await callClaude(spec("review"), io([{ output: { ok: true } }]));
+    const [entry] = logged();
+    expect(entry.env.CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR).toBe("1");
+  });
+
   it("v04 AC-2: writes calls/<n>-<role>.json with argv, exit code and result, never the prompt", async () => {
     await callClaude(spec("review"), io([{ output: { ok: true } }], { callNo: 4 }));
     const file = join(dir, "calls", "4-review.json");

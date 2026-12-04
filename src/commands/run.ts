@@ -15,6 +15,7 @@ import { CELLS, show } from "../run/routing.js";
 import { ANSWER_BY, ANSWER_GROUND } from "../run/run-file-records.js";
 import { staleBuildWarning } from "../run/stale-build.js";
 import type { AnswerSource } from "../run/types.js";
+import { outOf } from "../utils/out-of.js";
 
 const CELL_QUICK_ONLY = "--cell applies to run quick only.";
 
@@ -81,7 +82,7 @@ export async function runCommand(
   io: RunIo = {}
 ): Promise<ExitCode> {
   const projectDir = io.projectDir ?? process.cwd();
-  const out = io.out ?? ((line: string) => console.log(line));
+  const out = outOf(io);
   const base = { projectDir, out, ...(io.processes ? { processes: io.processes } : {}) };
   const source = answerSourceOf(options);
   if (typeof source === "string") {

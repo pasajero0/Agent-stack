@@ -2,6 +2,7 @@
  * What start, resume and cancel share: the options, the error guard, the mode lookup, the tree and lock checks,
  * and `drive` (build the context, run the loop). Spec: docs/specs/v04/SPEC.md, "CLI", AC-49, AC-50, AC-70.
  */
+import { outOf } from "../../utils/out-of.js";
 import { RunError } from "../errors.js";
 import { answersPrompter, nonePrompter, selectPrompter, type Prompter } from "../gate.js";
 import { dirtyPaths } from "../git.js";
@@ -39,8 +40,6 @@ export interface EngineOptions {
   /** The process list and kills (stop1, watch1); `realProcesses` by default. Tests pass a fake. */
   processes?: ProcessIo;
 }
-
-export const outOf = (o: EngineOptions): ((line: string) => void) => o.out ?? ((line) => console.log(line));
 
 /** Prints a `RunError` and returns its code; anything else is a bug and propagates. */
 export async function guard(o: EngineOptions, fn: () => Promise<ExitCode>): Promise<ExitCode> {

@@ -3,6 +3,7 @@
  * the lines the review gets about changed tests and a replaced verify. It lives here because `schemas.ts` and
  * `prompts.ts` are over the 300-line limit (ADR 0012).
  */
+import { isRecord } from "../utils/is-record.js";
 import type { CommitType } from "./role-schemas.js";
 
 /** Q1: a change to an existing test that the task orders; the test (`file:test name`) and the reason. */
@@ -19,8 +20,6 @@ export interface ImplementBase {
   commit: { type: CommitType; subject: string };
   needsHumanDecision: string[];
 }
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The `testChanges` field of an implement output: left out when there is none; else the mismatch text. */
 export function listedField(v: unknown): Pick<ImplementBase, "testChanges"> | string {

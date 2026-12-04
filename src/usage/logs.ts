@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { isRecord } from "../utils/is-record.js";
 
 /** One session log: the main conversation, or a subagent run under `<session>/subagents/`. */
 export interface LogFile {
@@ -55,8 +56,4 @@ function agentOf(path: string): string {
   } catch {
     return "subagent";
   }
-}
-
-export function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
 }

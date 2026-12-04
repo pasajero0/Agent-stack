@@ -127,10 +127,17 @@ describe("run stats calls", () => {
       "r1: calls/01-plan.json is not a call file",
       "r1: calls/2-other.json is not a call file",
       "r1: calls/notes.txt is not a call file",
-      "r1: calls/sub is not a call file",
     ]);
     expect(s.roles.review.calls).toBe(1);
     expect(s.roles.plan.calls).toBe(0);
+  });
+
+  it("Q1: a folder in calls/ (a .claude/) is skipped without a warning", () => {
+    put("1-review.json", rec(OK_REVIEW));
+    mkdirSync(join(dir, "calls", ".claude"));
+    const s = readCalls(dir, run(1), false);
+    expect(s.warnings).toEqual([]);
+    expect(s.roles.review.calls).toBe(1);
   });
 
   it("stats1 AC-19: files numbered 0 or above calls are outside the range; live, above is skipped", () => {

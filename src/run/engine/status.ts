@@ -1,4 +1,5 @@
 /** `run --status`: prints a run and changes nothing. Spec: docs/specs/v04/SPEC.md, AC-23, AC-53, AC-69, AC-76. */
+import { outOf } from "../../utils/out-of.js";
 import { readLanguage } from "../config.js";
 import { listRuns, pidAlive, readLock, readRunStrict } from "../store.js";
 import type { RunFile } from "../types.js";
@@ -31,7 +32,7 @@ function statusJson(dir: string, id: string | undefined): string {
 /** Prints the run and changes nothing; always exit 0 (AC-23, AC-53, AC-69). */
 export async function statusRun(o: EngineOptions & { id?: string; json?: boolean }): Promise<ExitCode> {
   const dir = o.projectDir;
-  const out = o.out ?? ((line: string) => console.log(line));
+  const out = outOf(o);
   const lock = readLock(dir);
   const id = o.id ?? lock?.id ?? listRuns(dir).at(-1);
   if (o.json) {

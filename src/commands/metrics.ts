@@ -18,6 +18,7 @@ import { DEFECTS_COLUMNS, defectsTable } from "../run/metrics/defects-table.js";
 import { HEALTH_COLUMNS, healthTable } from "../run/metrics/health-table.js";
 import { collectStats } from "../run/stats/collect.js";
 import { clean } from "../run/stats/format.js";
+import { outOf } from "../utils/out-of.js";
 
 /** The default out folder, relative to the repo. */
 export const METRICS_DIR = join("docs", "metrics");
@@ -77,7 +78,7 @@ function writeAtomic(fs: MetricsFs, path: string, text: string): boolean {
 
 export async function metricsCommand(options: MetricsOptions, io: MetricsIo = {}): Promise<0 | 1> {
   const projectDir = io.projectDir ?? process.cwd();
-  const out = io.out ?? ((line: string) => console.log(line));
+  const out = outOf(io);
   const fs = io.fs ?? realFs;
   const folder = resolve(projectDir, options.out ?? METRICS_DIR);
 

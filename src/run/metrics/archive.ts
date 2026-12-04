@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { outOf } from "../../utils/out-of.js";
 import { run } from "../../utils/shell.js";
 import { collectStats } from "../stats/collect.js";
 import { clean } from "../stats/format.js";
@@ -175,7 +176,7 @@ async function archive(version: string, io: ArchiveIo, out: (line: string) => vo
 
 /** Runs `metrics archive <version>`; on refusal prints its lines, then `no archive written`, and returns 1. */
 export async function archiveRuns(version: string, io: ArchiveIo = {}): Promise<0 | 1> {
-  const out = io.out ?? ((line: string) => console.log(line));
+  const out = outOf(io);
   try {
     return await archive(version, io, out);
   } catch (e) {

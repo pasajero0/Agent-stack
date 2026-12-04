@@ -1,6 +1,7 @@
 import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
-import { isRecord, type LogFile } from "./logs.js";
+import { isRecord } from "../utils/is-record.js";
+import type { LogFile } from "./logs.js";
 
 /**
  * Counts what the harness actually did, read from Claude Code session logs. The log format is Claude

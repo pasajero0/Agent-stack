@@ -79,8 +79,11 @@ export async function runLoop(ctx: Ctx): Promise<ExitCode> {
             const card = e instanceof GateChanged ? run.card : snap.card;
             // measure2 AC-9: the measurements of the new source stay with the new card, so a resume runs nothing again.
             const measures = e instanceof GateChanged ? run.measures : snap.measures;
+            // Q1: the steps too, so the `measure` work entry of the new source is not lost.
+            const steps = e instanceof GateChanged ? run.steps : snap.steps;
             restore(run, snap);
             run.card = card;
+            run.steps = steps;
             if (measures !== undefined) run.measures = measures;
             run.status = "waiting";
           }

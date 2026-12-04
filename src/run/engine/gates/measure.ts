@@ -128,6 +128,35 @@ function measureCard(ctx: Ctx, m: Measures): CardInput {
   };
 }
 
+/** Q1: the `over limit: <file> ... now <n> limit <L>` lines of a health tail as `file:n`, sorted; empty when none. */
+export function overLimitFiles(tail: string): string[] {
+  const out: string[] = [];
+  for (const line of tail.split(/\r?\n/)) {
+    const m = /over limit: (\S+) .*\bnow (\d+) limit \d+/.exec(line);
+    if (m) out.push(`${m[1]}:${m[2]}`);
+  }
+  return out.sort();
+}
+
+/**
+ * Q1: the reason of the accept this red result repeats, or null. It repeats when the last gate:measure record is an
+ * accept, health is the only red measurement in both, and the same files are over the limit with the same line counts.
+ */
+function acceptedAgain(ctx: Ctx, before: Measures, now: Measures): string | null {
+  const last = ctx.run.gates.filter((g) => g.gate === "gate:measure").at(-1);
+  if (last === undefined || last.decision !== "accept") return null;
+  const onlyHealth = (m: Measures): MeasureResult | null => {
+    const red = m.results.filter(isRed);
+    return red.length === 1 && red[0]?.name === "health" ? red[0] : null;
+  };
+  const a = onlyHealth(before);
+  const b = onlyHealth(now);
+  if (a === null || b === null) return null;
+  const was = overLimitFiles(a.tail);
+  if (was.length === 0 || was.join("\n") !== overLimitFiles(b.tail).join("\n")) return null;
+  return last.comment ?? "";
+}
+
 export const measureGate: StepHandler = async (ctx) => {
   const source = acceptSource(ctx.projectDir);
   // The kept measurements of this source are not run again.
@@ -154,6 +183,16 @@ export const measureGate: StepHandler = async (ctx) => {
       ctx.run.greenTestCmd = test;
     }
     return { type: "measured", unseen: changed };
+  }
+  // Q1: the human accepted this same red health with a reason; only a fix task changed the tree. Keep the answer.
+  const kept0 = changed ? kept : undefined;
+  const accepted = kept0 === undefined ? null : acceptedAgain(ctx, kept0, m);
+  if (accepted !== null) {
+    ctx.run.gates.push({ gate: "gate:measure", at: new Date().toISOString(), decision: "accept", comment: accepted });
+    const line = `gate:measure: the same files are over the limit with the same line counts as at the accepted answer; the answer stays (${accepted})`;
+    ctx.out(line);
+    ctx.progress.line(line);
+    return { type: "measured", unseen: true };
   }
   showCard(ctx, measureCard(ctx, m));
   // v04 AC-68: the card of the new source was not seen yet, so an --answer is refused.

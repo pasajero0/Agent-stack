@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { isRecord } from "../../utils/is-record.js";
 import { existsOnRef, git } from "../git.js";
 import { kindOf } from "./frozen-config.js";
 
@@ -26,8 +27,6 @@ const SETTINGS: readonly string[] = ["jest", "eslintConfig", "mocha", "ava"];
 const SHOWN = 80;
 
 export const isManifest = (path: string): boolean => basename(path) === "package.json";
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 function parseObject(text: string): Record<string, unknown> | null {
   try {

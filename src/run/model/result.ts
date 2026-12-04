@@ -2,11 +2,8 @@
  * Reading the result of one Claude call: the stream events, the last `result` event, and how the call ended.
  * Spec: docs/specs/v04/SPEC.md — "Result fields the driver reads", AC-32, AC-35..38, AC-62, AC-78.
  */
+import { isRecord } from "../../utils/is-record.js";
 import type { CallOutcome } from "./types.js";
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
 
 /**
  * Q1: keeps `open` as the ids of the Bash tools the role started that have no `tool_result` yet. A `tool_use`

@@ -8,7 +8,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { execa } from "execa";
 import { lineSplitter, toolLines } from "./engine/progress.js";
-import { buildArgs, callScope, PROJECT_ONLY_ENV } from "./model/args.js";
+import { BASH_STAYS_IN_PROJECT, buildArgs, callScope, PROJECT_ONLY_ENV } from "./model/args.js";
 import { classify, parseResult, trackBash } from "./model/result.js";
 import type { CallIo, CallOutcome, CallSpec } from "./model/types.js";
 import { insideOuterSandbox, NO_TOKEN_MESSAGE, outerSandboxEnv } from "./outer-sandbox.js";
@@ -33,7 +33,7 @@ export async function callClaude(spec: CallSpec, io: CallIo): Promise<CallOutcom
   const sub = execa(bin, args, {
     cwd: io.cwd,
     input: io.prompt,
-    env: { ...io.env, ...tokenEnv, ...PROJECT_ONLY_ENV, AGENT_STACK_RUN: io.runId, AGENT_STACK_OWNER: io.owner },
+    env: { ...io.env, ...tokenEnv, ...PROJECT_ONLY_ENV, ...BASH_STAYS_IN_PROJECT, AGENT_STACK_RUN: io.runId, AGENT_STACK_OWNER: io.owner },
     detached: true,
     reject: false,
     stripFinalNewline: false,

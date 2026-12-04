@@ -27,6 +27,12 @@ export const PROJECT_ONLY_ENV: Readonly<Record<string, string>> = {
   CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS: "1",
 };
 
+/**
+ * Q1: the role's Bash goes back to the project folder after each command. A `cd` that stayed in a run folder made
+ * Claude Code leave an empty `.claude/` there (`runs/.claude`, `runs/<id>/calls/.claude`).
+ */
+export const BASH_STAYS_IN_PROJECT: Readonly<Record<string, string>> = { CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: "1" };
+
 const ROLE_TOOLS: Record<Role, { tools: string; mode: "default" | "acceptEdits" }> = {
   clarify: { tools: "Read,Glob,Grep", mode: "default" },
   spec: { tools: "Read,Glob,Grep,Write,Edit,Agent", mode: "acceptEdits" },

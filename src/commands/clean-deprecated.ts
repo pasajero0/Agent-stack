@@ -3,6 +3,7 @@
  * in one commit `chore: remove deprecated files` whose body names each file and its reason, so `git revert` brings
  * them back. Refuses on a dirty tree and when a marked file is still imported. Only a human runs it.
  */
+import { outOf } from "../utils/out-of.js";
 import { commitPaths, dirtyPaths, git } from "../run/git.js";
 import { markedFiles, markedLine, stillImported } from "../run/deprecated.js";
 
@@ -19,7 +20,7 @@ export const CLEAN_HEADER = "chore: remove deprecated files";
 
 export async function cleanDeprecatedCommand(options: CleanOptions, io: CleanIo = {}): Promise<0 | 1> {
   const dir = io.projectDir ?? process.cwd();
-  const out = io.out ?? ((line: string) => console.log(line));
+  const out = outOf(io);
   const marked = markedFiles(dir);
   if (marked.length === 0) {
     out("no file is marked for deletion");

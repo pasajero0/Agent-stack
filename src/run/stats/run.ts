@@ -1,4 +1,5 @@
 /** `run --stats`: the entry point; reads every run folder and prints the report. Outside the step machine (ADR 0011, rule 4). */
+import { outOf } from "../../utils/out-of.js";
 import { readDriverTargets } from "../config.js";
 import { collectStats } from "./collect.js";
 import { statsJson, statsText } from "./format.js";
@@ -18,7 +19,7 @@ export interface StatsOptions {
  * window run with `steps`, then `.claude/gates.json` once.
  */
 export async function statsRun(o: StatsOptions): Promise<0> {
-  const out = o.out ?? ((line: string) => console.log(line));
+  const out = outOf(o);
   const collected = collectStats(o.projectDir, o.now ?? new Date());
   const splits = buildSplits(o.projectDir, collected.runs);
   // slo1 AC-10: the target warnings come before the run warnings.

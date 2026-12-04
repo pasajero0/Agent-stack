@@ -1,6 +1,7 @@
 /** Per-run call outcomes for `run --stats` (spec stats1, AC-5, AC-10, AC-15, AC-19). */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isRecord } from "../../utils/is-record.js";
 import { classify } from "../model/result.js";
 import { validateOutput } from "../schemas.js";
 import type { Role, RunFile } from "../types.js";
@@ -45,8 +46,6 @@ export const emptyRole =(): RoleCalls => ({
   outcomes: { ok: 0, schema: 0, "max-turns": 0, "exec-error": 0, budget: 0, infra: 0, killed: 0, unreadable: 0 },
   denials: 0,
 });
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 const NAME = /^(0|[1-9][0-9]*)-(scout|clarify|spec|plan|implement|review)\.json$/;
 
@@ -125,7 +124,9 @@ export function readCalls(runDir: string, run: RunFile, live: boolean): RunCalls
 
   const seen = new Map<number, number>();
   for (const e of entries) {
-    const m = e.dir ? null : NAME.exec(e.name);
+    // Q1: a folder in calls/ (an empty `.claude/` Claude Code left after a role's `cd`) is no call file: skipped, no warning.
+    if (e.dir) continue;
+    const m = NAME.exec(e.name);
     if (!m) {
       warnings.push(`${run.id}: calls/${e.name} is not a call file`);
       continue;
