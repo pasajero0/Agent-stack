@@ -4,11 +4,11 @@ import {
   cancelRun,
   resumeRun,
   startRun,
-  statsRun,
   statusRun,
   watchRun,
   type ExitCode,
 } from "../run/engine/index.js";
+import { statsRun } from "../run/stats/run.js";
 import { commandName } from "../run/engine/command.js";
 import type { ProcessIo } from "../run/leftovers.js";
 import { CELLS, show } from "../run/routing.js";

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { statsRun } from "../../src/run/engine/index.js";
+import { statsRun } from "../../src/run/stats/run.js";
 import type { RunFile } from "../../src/run/types.js";
 
 const NOW = new Date("2026-01-01T00:10:00Z");

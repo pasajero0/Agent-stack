@@ -1,11 +1,10 @@
 /**
- * Engine entry points: start, resume, cancel, status. Spec: docs/specs/v04/SPEC.md, "CLI", AC-1, AC-23,
+ * Engine entry points: start, resume, cancel (status is in status.ts). Spec: docs/specs/v04/SPEC.md, "CLI", AC-1, AC-23,
  * AC-28..30, AC-49..55. Modes plug in through `MODES`.
  */
 import { rmSync } from "node:fs";
 import { DEFAULT_STAGE_PATTERN } from "../../claude/gates.js";
-import { loadRunConfig, readDriverTargets, readLanguage } from "../config.js";
-import { buildSloReport, buildSplits } from "../stats/slo.js";
+import { loadRunConfig } from "../config.js";
 import { requireAllowedAtStart } from "../allow-list.js";
 import { requireSameFlow } from "../spec-flow.js";
 import { runEnv } from "../env.js";
@@ -16,7 +15,6 @@ import { branchExists, createBranch, currentBranch, dirtyPaths, headSha } from "
 import {
   acquireLock,
   createRunDir,
-  listRuns,
   lockedRunState,
   newRunId,
   pidAlive,
@@ -30,14 +28,11 @@ import {
 import { cleanupOffLine, markCheckOnce, realProcesses, type ProcessIo } from "../leftovers.js";
 import type { AnswerSource, Mode, RunConfig, RunFile } from "../types.js";
 import { findTask, type Ctx, type ModeSteps } from "./context.js";
-import { costText } from "./gate-common.js";
 import { cancelledText } from "./gates.js";
 import { cleanupOffGate } from "./cleanup-gate.js";
-import { collectStats } from "../stats/collect.js";
-import { statsJson, statsText } from "../stats/format.js";
 import { runLoop, type ExitCode } from "./loop.js";
 import { Progress } from "./progress.js";
-import { estimate, times } from "./timing.js";
+import { estimate } from "./timing.js";
 import { quickMode } from "./steps-quick.js";
 import { taskMode } from "./steps-task.js";
 import { parseNext } from "./transitions.js";
@@ -46,6 +41,7 @@ import { commandName, requireHarness } from "./command.js";
 
 export type { ExitCode } from "./loop.js";
 export { watchRun } from "./watch.js";
+export { statusRun } from "./status.js";
 
 const MODES: Record<Mode, ModeSteps | null> = { quick: quickMode, task: taskMode };
 
@@ -370,79 +366,6 @@ export function cancelRun(o: EngineOptions & { id?: string }): Promise<ExitCode>
     out(cancelledText(dir, run));
     return 0;
   });
-}
-
-/** The run for a program: AC-23's fields, the kept card while the run waits, the language (AC-69, AC-76). */
-function statusJson(dir: string, id: string | undefined): string {
-  const { language, warnings } = readLanguage(dir);
-  if (!id) return JSON.stringify({ run: null, card: null, language, warnings: [...warnings, "no run in this repo"] });
-  let run: RunFile;
-  try {
-    run = readRunStrict(dir, id);
-  } catch (e) {
-    return JSON.stringify({ run: null, card: null, language, warnings: [...warnings, e instanceof Error ? e.message : String(e)] });
-  }
-  const attempts = Object.fromEntries(run.tasks.map((t) => [t.id, t.attempts]));
-  const out = {
-    run: { id: run.id, mode: run.mode, specFlow: run.specFlow, status: run.status, next: run.next, branch: run.branch, attempts, calls: run.calls, costUsd: run.costUsd, costUnknownCalls: run.costUnknownCalls, fuse: run.fuse, ...times(run), estimateSec: run.estimateSec },
-    // A live or interrupted run waits at no gate, even while a terminal prompt is open.
-    card: run.status === "waiting" ? run.card : null,
-    language,
-    warnings,
-  };
-  return JSON.stringify(out);
-}
-
-/** Prints the run and changes nothing; always exit 0 (AC-23, AC-53, AC-69). */
-export async function statusRun(o: EngineOptions & { id?: string; json?: boolean }): Promise<ExitCode> {
-  const dir = o.projectDir;
-  const out = outOf(o);
-  const lock = readLock(dir);
-  const id = o.id ?? lock?.id ?? listRuns(dir).at(-1);
-  if (o.json) {
-    out(statusJson(dir, id));
-    return 0;
-  }
-  if (!id) {
-    out("No run in this repo.");
-    return 0;
-  }
-  let run: RunFile;
-  try {
-    run = readRunStrict(dir, id);
-  } catch (e) {
-    out(e instanceof Error ? e.message : String(e));
-    return 0;
-  }
-  const live = lock?.id === id && run.status === "running" ? (pidAlive(lock.pid) ? " (live)" : " (interrupted)") : "";
-  // F1: gate:cleanup-off is not a step, so `next` does not name it; the card does.
-  const atCleanupOff = run.status === "waiting" && run.card?.gate === "cleanup-off";
-  out(`Run ${run.id} — ${run.mode} mode, ${run.status}${atCleanupOff ? " at gate:cleanup-off" : ""}${live}, next ${run.next}`);
-  if (atCleanupOff) out(`Cleanup is off: ${run.cleanupOff ?? "the process list cannot be read"}. Answer g (go on without cleanup) or c (cancel).`);
-  out(`Description: ${run.description}`);
-  out(`Branch: ${run.branch}${run.baseCommit ? ` (base ${run.baseCommit.slice(0, 7)})` : ""}`);
-  if (run.limitReason) out(`Limit: ${run.limitReason}, returns to ${run.returnTo ?? "-"}`);
-  for (const t of run.tasks) out(`  ${t.id}: attempts ${t.attempts}, commit ${t.commit ?? "none"}`);
-  out(`Usage: ${costText(run)}`);
-  return 0;
-}
-
-/**
- * `run --stats [--json]` (stats1, AC-1, AC-7, AC-11; slo1 AC-1, AC-9, AC-10, AC-15): reads every run folder,
- * changes nothing; always exit 0. Read order (slo1 Contract): the run folders, then the `progress.log` of each
- * window run with `steps`, then `.claude/gates.json` once.
- */
-export async function statsRun(o: EngineOptions & { json?: boolean }): Promise<ExitCode> {
-  const out = outOf(o);
-  const collected = collectStats(o.projectDir, o.now ?? new Date());
-  const splits = buildSplits(o.projectDir, collected.runs);
-  // slo1 AC-10: the target warnings come before the run warnings.
-  const { targets, warnings } = readDriverTargets(o.projectDir);
-  const stats = { ...collected, warnings: [...warnings, ...collected.warnings] };
-  const report = buildSloReport(stats.runs, targets, splits);
-  if (o.json) out(JSON.stringify(statsJson(stats, report)));
-  else for (const line of statsText(stats, report)) out(line);
-  return 0;
 }
 
 /** SIGINT/SIGTERM/SIGHUP handling of the driver (AC-51, defect 49); in signals.ts so a test can load it alone. */
