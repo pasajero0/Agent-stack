@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.6.8 — The driver works 2–3× faster, same eval score
+
+- **Tests run once per run.** The implement role runs only its own test files; the fast set runs once, the full
+  suite in CI. A quick run went from 12–17 min to 4–7 min; tests from 81 % to 7 % of the work time.
+- **Fewer false stops.** A test change the task orders no longer stops the run; a changed test that names an AC
+  id still stops it (the driver reads the id from the diff). Quick runs without a stop: 50 % → 80 %.
+- **Cheaper retries.** A fix task starts on the task's model, not opus. A network failure does not use an attempt.
+  Plan verifies run before the plan is approved.
+- **Night safety.** A load guard and keep-awake in the driver. A role never deletes a file: it marks it
+  `@deprecated delete:`, and `clean-deprecated` deletes the marked files in one commit.
+- **New:** `run story`; replan after a spec change; the metrics tables are written and committed at the end of
+  every run.
+- **Code:** 15 files over 300 lines split; all gates in `src/run/engine/gates/`; 0 import cycles.
+- **Fixed:** the procs test fixture (the cleanup tests now run in CI), a race in the verify lock, two stale tests,
+  the eval trap checks.
+- **Docs:** `docs/driver-tuning.md` (method, theories, log); ADR 0013.
+- **Evals:** 24/24, pass^3 = 1 on 8 traps (`evals/results/2026-12-04-124734.json`, `…-125818.json`).
+
 ## 0.6.7 — Revision: the docs tell the truth; architecture, ADRs and layers written down
 
 No driver behaviour changes. Docs, the harness text `_normative.md`, and this repository's settings.
