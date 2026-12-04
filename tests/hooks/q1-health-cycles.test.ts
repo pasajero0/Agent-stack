@@ -63,4 +63,23 @@ describe("Q1 health: import cycles", () => {
     expect(r.code).toBe(0);
     expect(r.out).not.toContain("importCycles");
   });
+
+  it("F2: a crash of the import cycle script means cannot run, exit 2, not 'no cycles'", () => {
+    const dir = repo({ "src/a.ts": "export const a = 1;\n" });
+    write(dir, ".claude/bin/import-cycles.mjs", 'throw new Error("boom");\n');
+    const r = health(dir);
+    expect(r.code).toBe(2);
+    expect(r.out).toMatch(/importCycles\s+n\/a\s+limit 0\s+n\/a\s+import cycle check failed \(exit 1\)/);
+    expect(r.out).toContain("health: import cycle check failed (exit 1)");
+    const last = readFileSync(join(dir, ".claude/tmp/health.jsonl"), "utf-8").trim().split("\n").pop() ?? "";
+    expect(JSON.parse(last).metrics.importCycles).toBeNull();
+  });
+
+  it("F2: an unknown non-zero exit of the import cycle script means cannot run, exit 2", () => {
+    const dir = repo({ "src/a.ts": "export const a = 1;\n" });
+    write(dir, ".claude/bin/import-cycles.mjs", "process.exit(5);\n");
+    const r = health(dir);
+    expect(r.code).toBe(2);
+    expect(r.out).toContain("health: import cycle check failed (exit 5)");
+  });
 });

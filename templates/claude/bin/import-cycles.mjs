@@ -5,6 +5,7 @@
 //   type-only: a group whose cycle needs a type-only import; reported, never red
 // Usage: node .claude/bin/import-cycles.mjs [project dir] [source dir, default src]
 // Exit:  0 no red group · 1 a red group · 3 cannot run (no typescript package, no source files)
+// A crash also exits 1 but prints no red line; health treats that, and any other exit, as cannot run.
 import { createRequire } from "node:module";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";

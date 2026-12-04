@@ -92,6 +92,11 @@ it here first.
   the limits (the key keeps its old name). It is not an SLO: it judges one snapshot, not a share over time.
 - **Old debt** — a changed code file that was over `slo.maxFileLines` on the merge-base with the base branch and
   did not grow. `.claude/bin/health` lists it in the `oldDebt` row and does not count it as broken.
+- **Import cycle** — a group of files under `src/` whose relative imports lead back to each other.
+  `.claude/bin/import-cycles.mjs` finds the groups with the project's own `typescript` package. `.claude/bin/health`
+  shows them in the `importCycles` row, limit 0. A runtime cycle (one import stays when the code runs) is red. A
+  type-only cycle (closed only by `import type`) is reported, not red. If the check crashes or exits with an unknown
+  code, health cannot run and exits 2. Without the `typescript` package or `src/` files, health shows no row.
 - **Measure gate** — `gate:measure`, before gate:accept in quick and task mode. The driver runs the full test
   command, `.claude/bin/health` and, in task mode, `.claude/bin/trace <stage>` on the final tree. All green: the
   run goes on to gate:accept with no stop. Any red: the driver still runs the other measurements, then shows one

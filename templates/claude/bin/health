@@ -9,12 +9,14 @@
 #                                           since the base branch       (slo.newDependencies)
 #                        misplacedDocs    — changed Markdown outside docsLayout; report only, never
 #                                           breaks (empty docsLayout = not measured)
+#                        importCycles     — runtime import cycles under src/ (limit 0); type-only
+#                                           cycles are reported, not red; a failed check = exit 2
 # Project commands:      gates.json → health: [{ "name", "command" ({files} = changed code files),
 #                        "max" }] — the command prints one number, e.g. functions over complexity 10.
 # null limit = report only. Each run appends a line to .claude/tmp/health.jsonl (the time series).
 #
 # Usage: .claude/bin/health               (no argument; any argument exits 2)
-# Exit:  0 within SLOs · 1 an SLO is broken · 2 cannot run
+# Exit:  0 within SLOs · 1 an SLO is broken · 2 cannot run (also: the import cycle check failed)
 set -uo pipefail
 
 if [ "$#" -gt 0 ]; then
@@ -190,11 +192,15 @@ fi
 
 # Built-in: import cycles under src/ (Q1). Red = a cycle that runs; type-only groups are reported, not red.
 # Skipped without a line when there is no script, no node, no typescript package or no src/ files (exit 3).
+# Any other result (a crash, exit 1 with no red line, an unknown exit) = cannot run: health exits 2.
+cannot_run=""
 if [ -f "$PROJECT_DIR/.claude/bin/import-cycles.mjs" ] && command -v node >/dev/null 2>&1; then
   cycles_out=$(node "$PROJECT_DIR/.claude/bin/import-cycles.mjs" "$PROJECT_DIR" 2>/dev/null)
   cycles_rc=$?
-  if [ "$cycles_rc" -le 1 ]; then
-    cycles_red=$(printf '%s\n' "$cycles_out" | grep -c '^red:')
+  cycles_red=$(printf '%s\n' "$cycles_out" | grep -c '^red:')
+  if [ "$cycles_rc" -eq 3 ]; then
+    :
+  elif { [ "$cycles_rc" -eq 0 ] && [ "$cycles_red" -eq 0 ]; } || { [ "$cycles_rc" -eq 1 ] && [ "$cycles_red" -gt 0 ]; }; then
     cycles_type=$(printf '%s\n' "$cycles_out" | grep -c '^type-only:')
     cycles_detail="type-only groups: $cycles_type"
     [ "$cycles_red" -gt 0 ] && cycles_detail="$(printf '%s\n' "$cycles_out" | grep '^red:' | tr '\n' ';') $cycles_detail"
@@ -202,6 +208,9 @@ if [ -f "$PROJECT_DIR/.claude/bin/import-cycles.mjs" ] && command -v node >/dev/
     over_text="$over_text$(printf '%s\n' "$cycles_out" | grep '^type-only:' | sed 's/^/  import cycle /')"
     [ "$cycles_type" -gt 0 ] && over_text="$over_text
 "
+  else
+    record importCycles "n/a" 0 "import cycle check failed (exit $cycles_rc)"
+    cannot_run="import cycle check failed (exit $cycles_rc) — run: node .claude/bin/import-cycles.mjs ."
   fi
 fi
 
@@ -257,6 +266,10 @@ jq -nc --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
 
 if [ -n "$broken" ]; then
   echo "SLO broken:$broken — fix the code; if the growth is justified, record why in an ADR and ask the human to raise the limit in .claude/gates.json."
-  exit 1
 fi
+if [ -n "$cannot_run" ]; then
+  echo "health: $cannot_run" >&2
+  exit 2
+fi
+[ -n "$broken" ] && exit 1
 exit 0
