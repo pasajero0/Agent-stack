@@ -302,3 +302,5 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261204-105156,gate:limit,retry,2026-12-04T10:19:57.506Z,2026-12-04T10:24:11.024Z,254,yes,chat,human
 1,r-20261204-105156,gate:measure,accept,2026-12-04T10:28:43.592Z,2026-12-04T11:03:12.506Z,2069,yes,chat,human
 1,r-20261204-105156,gate:accept,accept,2026-12-04T11:03:12.507Z,2026-12-04T11:03:41.732Z,29,no,chat,human
+1,r-20261204-121442,gate:measure,accept,2026-12-04T11:18:14.652Z,2026-12-04T11:18:52.818Z,38,yes,chat,policy
+1,r-20261204-121442,gate:accept,accept,2026-12-04T11:18:52.819Z,2026-12-04T11:18:59.896Z,7,no,chat,policy
