@@ -9,7 +9,8 @@ import { releaseLock, writeRun } from "../store.js";
 import { A, cardText, Facts, GateChanged, invalid, showCard } from "./card.js";
 import { commandName } from "./command.js";
 import { resumeHint, type Ctx } from "./context.js";
-import { answerSourceOf, ask, cancelledText, recordGate } from "./gates.js";
+import { answerSourceOf, ask, recordGate } from "./gate-common.js";
+import { cancelledText } from "./gates.js";
 
 export type CleanupOffOutcome = "go-on" | "cancel" | "wait";
 

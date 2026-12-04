@@ -15,7 +15,7 @@ import { judgeCall } from "./call.js";
 import { newTask, resumeHint, type Ctx, type StepHandler, type TaskInfo } from "./context.js";
 import { estimate, estimateText } from "./timing.js";
 import { A, decisionFacts, Facts, GateChanged, invalid, sha256, showCard, type CardInput } from "./card.js";
-import { ask, comment, humanFeedback, NO_INPUT, recordGate } from "./gates.js";
+import { ask, comment, humanFeedback, NO_INPUT, recordGate } from "./gate-common.js";
 import { specChanged, toSpecApprove } from "./spec-change.js";
 import { criteriaOf, deletePlan, parsePlan, planSha256, readPlan, readSpec, tasksPath, type PlanTask } from "./plan-file.js";
 import { boundsFeedback, checkRole, guardRole, requireBranch, requireClean, undoGit, undoOutside, withFeedback, type RoleMark } from "./role-bounds.js";

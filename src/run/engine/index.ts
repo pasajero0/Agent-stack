@@ -30,7 +30,8 @@ import {
 import { cleanupOffLine, markCheckOnce, realProcesses, type ProcessIo } from "../leftovers.js";
 import type { AnswerSource, Mode, RunConfig, RunFile } from "../types.js";
 import { findTask, type Ctx, type ModeSteps } from "./context.js";
-import { cancelledText, costText } from "./gates.js";
+import { costText } from "./gate-common.js";
+import { cancelledText } from "./gates.js";
 import { cleanupOffGate } from "./cleanup-gate.js";
 import { collectStats } from "../stats/collect.js";
 import { statsJson, statsText } from "../stats/format.js";

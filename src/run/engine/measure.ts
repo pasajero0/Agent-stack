@@ -12,7 +12,8 @@ import { headSha } from "../git.js";
 import type { MeasureName, MeasureResult, Measures } from "../types.js";
 import { A, Facts, GateChanged, invalid, showCard, type CardInput } from "./card.js";
 import { driverCheck, Interrupted, resumeHint, type Ctx, type StepHandler } from "./context.js";
-import { acceptSource, ask, comment, finalCheck, newFixTask, NO_INPUT, recordGate } from "./gates.js";
+import { ask, comment, NO_INPUT, recordGate } from "./gate-common.js";
+import { acceptSource, finalCheck, newFixTask } from "./accept-gate.js";
 import { timedOutError } from "./task-core.js";
 import { changedTestFiles, headTree, noteGreen, ranGreen, testFileCommand } from "./test-files.js";
 

@@ -13,7 +13,7 @@ import { writeRun } from "../store.js";
 import type { GateRecord, RunConfig, RunFile } from "../types.js";
 import { judgeCall } from "./call.js";
 import { CommandRefused, driverCheck, resumeHint, type Ctx, type StepHandler } from "./context.js";
-import { ask, comment, humanFeedback, NO_INPUT, recordGate } from "./gates.js";
+import { ask, comment, humanFeedback, NO_INPUT, recordGate } from "./gate-common.js";
 import { A, decisionFacts, Facts, GateChanged, invalid, showCard } from "./card.js";
 import { criteriaOf, readSpec, specAcIds, specPath, stageTmp } from "./plan-file.js";
 import type { StepEvent } from "./transitions.js";

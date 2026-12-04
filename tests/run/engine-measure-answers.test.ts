@@ -8,7 +8,7 @@ import { chmodSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { fixComment } from "../../src/run/engine/gates.js";
+import { fixComment } from "../../src/run/engine/accept-gate.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

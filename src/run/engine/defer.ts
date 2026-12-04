@@ -12,7 +12,7 @@ import { runDir, writeRun } from "../store.js";
 import type { Deferred, RunTask } from "../types.js";
 import { invalid } from "./card.js";
 import { resumeHint, type Ctx } from "./context.js";
-import { recordGate } from "./gates.js";
+import { recordGate } from "./gate-common.js";
 import { specPath } from "./plan-file.js";
 import { parseNext, type StepEvent } from "./transitions.js";
 

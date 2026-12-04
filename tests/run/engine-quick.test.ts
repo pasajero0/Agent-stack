@@ -12,7 +12,7 @@ import type { Ctx, ModeSteps } from "../../src/run/engine/context.js";
 import { runLoop } from "../../src/run/engine/loop.js";
 import { quickMode } from "../../src/run/engine/steps-quick.js";
 import { selectPrompter } from "../../src/run/gate.js";
-import { humanFeedback } from "../../src/run/engine/gates.js";
+import { humanFeedback } from "../../src/run/engine/gate-common.js";
 import { BRANCH, DESC, impl, lines, makeFakeExecutable, quietProcesses, repo, review, sh, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
