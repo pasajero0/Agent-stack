@@ -93,7 +93,7 @@ export async function metricsCommand(options: MetricsOptions, io: MetricsIo = {}
   for (const line of [...evals.skipped, ...defects.skipped, ...health.skipped]) out(clean(line));
 
   const tables: [string, readonly string[], Cell[][]][] = [
-    ["runs.csv", RUNS_COLUMNS, runsRows(counted)],
+    ["runs.csv", RUNS_COLUMNS, runsRows(counted, projectDir)],
     ["steps.csv", STEPS_COLUMNS, stepsRows(projectDir, counted)],
     ["stops.csv", STOPS_COLUMNS, stopsRows(counted)],
     ["gates.csv", GATES_COLUMNS, gatesRows(counted)],

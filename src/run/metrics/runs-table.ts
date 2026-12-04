@@ -5,6 +5,7 @@ import { callTotal } from "../stats/calls.js";
 import type { RunStats } from "../stats/collect.js";
 import { STOP_REASONS } from "../stats/count.js";
 import { type Cell, costCell, METRICS_FORMAT } from "./csv.js";
+import { MEASURE_COLUMNS, measureCells } from "./runs-measures.js";
 
 export const RUNS_COLUMNS: readonly string[] = [
   "format",
@@ -30,9 +31,10 @@ export const RUNS_COLUMNS: readonly string[] = [
   "size",
   "plan_estimate_sec",
   "commits",
+  ...MEASURE_COLUMNS, // Q1: measures, added last
 ];
 
-function runRow(r: RunStats): Cell[] {
+function runRow(r: RunStats, projectDir?: string): Cell[] {
   const run = r.run;
   const steps = run.steps ?? [];
   // D6: only ended entries count; an open entry adds nothing.
@@ -61,10 +63,13 @@ function runRow(r: RunStats): Cell[] {
     run.size ?? null,
     run.estimateSec ?? null, // an old run file may have no key
     run.tasks.filter(hasTaskCommit).length, // D3
+    ...measureCells(projectDir, run, none ? null : ended.workSec),
   ];
 }
 
-/** One row per run, sorted by run id. */
-export function runsRows(stats: readonly RunStats[]): Cell[][] {
-  return [...stats].sort((a, b) => (a.run.id < b.run.id ? -1 : a.run.id > b.run.id ? 1 : 0)).map(runRow);
+/** One row per run, sorted by run id. Without `projectDir` the git measure `changed_lines` is empty. */
+export function runsRows(stats: readonly RunStats[], projectDir?: string): Cell[][] {
+  return [...stats]
+    .sort((a, b) => (a.run.id < b.run.id ? -1 : a.run.id > b.run.id ? 1 : 0))
+    .map((r) => runRow(r, projectDir));
 }

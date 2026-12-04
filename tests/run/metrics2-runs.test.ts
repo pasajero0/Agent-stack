@@ -103,8 +103,9 @@ describe("metrics2 runs table", () => {
   it("metrics2 AC-9: the four columns come last, after the metrics1 list, unchanged", () => {
     const i = RUNS_COLUMNS.indexOf("cost_unknown_calls");
     expect(i).toBeGreaterThan(0);
-    expect(RUNS_COLUMNS.slice(i + 1)).toEqual(NEW);
-    expect(RUNS_COLUMNS).toHaveLength(i + 1 + NEW.length);
+    // Q1 added five measure columns after these four.
+    expect(RUNS_COLUMNS.slice(i + 1, i + 1 + NEW.length)).toEqual(NEW);
+    expect(RUNS_COLUMNS).toHaveLength(i + 1 + NEW.length + 5);
     const first = RUNS_COLUMNS.slice(0, i + 1);
     for (const c of NEW) expect(first).not.toContain(c);
     expect(first[0]).toBe("format");
