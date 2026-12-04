@@ -12,9 +12,16 @@ export interface ListedChange {
   reason: string;
 }
 
-/** Q1: true when a listed test's title names an acceptance criterion id such as AC-3; such a test pins a spec decision. */
-export function namesAcId(test: string): boolean {
-  return /\bAC-\d+\b/.test(test);
+/**
+ * Q1: the removed or changed test titles in a unified diff that name an acceptance criterion id (AC-3, AC_3); such a
+ * test pins a spec decision. It reads the diff of the test file, not the text the implementer listed.
+ */
+export function removedAcTitles(diff: string): string[] {
+  return diff
+    .split(/\r?\n/)
+    .filter((l) => l.startsWith("-") && !l.startsWith("---"))
+    .map((l) => l.slice(1).trim())
+    .filter((l) => /\b(?:it|test|describe|def)\b/.test(l) && /(?:^|[^A-Za-z0-9])AC[-_]\d+(?![0-9])/.test(l));
 }
 
 /** The fields every implement output has. */

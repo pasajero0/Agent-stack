@@ -9,7 +9,6 @@ import { commitPaths, diffLines, dirtyPaths, git, headSha, normaliseHeader, task
 import { reviewPrompt } from "./prompts-task.js";
 import { blockingCount, isBlocking, type ReviewOutput } from "../schemas.js";
 import { parseImplement, parseReview } from "../schemas-parse.js";
-import { namesAcId } from "../listed-changes.js";
 import { judgeCall } from "./call.js";
 import { Interrupted, type CheckItem, type Ctx, type StepHandler } from "./context.js";
 import { driverCheck } from "./driver-check.js";
@@ -19,7 +18,7 @@ import { finishReplaceVerify } from "./replace-verify.js";
 import { lastCallOutput, lastImplement, START_NOTE } from "./steps-implement.js";
 import { changedTestFiles, noteGreen, testFileCommand, workTree } from "./test-files.js";
 import { baseOf, failAttempt, taskOf, timedOutError, toLimit } from "./task-core.js";
-import { newChanges, newPassedChanges, testChangesText } from "./task-changes.js";
+import { newChanges, newPassedChanges, pinnedTitles, testChangesText } from "./task-changes.js";
 import { taskNext, type StepEvent } from "./transitions.js";
 
 /** Defect 60: the failing lines come from the whole output (the whole verify.log for a task's verify), the tail as before. */
@@ -74,9 +73,9 @@ export const checks: StepHandler = async (ctx, id) => {
   if (listed.length > 0) task.listedChanges = listed.map((l) => `${l.test} — ${l.reason}`);
   else delete task.listedChanges;
   // Q1: a listed test that names an AC id pins a spec decision: the human decides, like a test conflict.
-  const pinned = listed.filter((l) => namesAcId(l.test));
+  const pinned = pinnedTitles(ctx.projectDir, task, listed);
   if (pinned.length > 0) {
-    task.lastFeedback = `The implementer changed a test that names an acceptance criterion, so it pins a spec decision. The human decides:\n${pinned.map((l) => `- ${l.test} — ${l.reason}`).join("\n")}`;
+    task.lastFeedback = `The implementer changed a test that names an acceptance criterion, so it pins a spec decision. The human decides:\n${pinned.map((p) => `- ${p}`).join("\n")}`;
     return toLimit(ctx, "test-conflict", taskNext("implement", task.id));
   }
   if (task.pendingChanges.length > 0) {

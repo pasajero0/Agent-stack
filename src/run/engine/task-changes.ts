@@ -3,13 +3,31 @@
  * human has not allowed, the test runner config changes that passed (defect 58), and the feedback text. It lives
  * here because `frozen.ts` is over the 300-line limit (ADR 0012).
  */
+import { git } from "../git.js";
+import { removedAcTitles, type ListedChange } from "../listed-changes.js";
 import type { RunTask } from "../types.js";
 import { passedConfigChanges, testChanges } from "./frozen.js";
+import { named } from "./frozen-manifest.js";
 
 /** The task's changes the human has not allowed (AC-66). */
 export function newChanges(dir: string, task: RunTask, testGlobs: string[]): string[] {
   if (task.taskBase === null) return [];
   return testChanges(dir, task.taskBase, testGlobs).filter((c) => !task.allowedChanges.includes(c));
+}
+
+/**
+ * Q1: the removed or changed titles that name an AC id, in the diff since the task base of each listed test file.
+ * The driver reads the diff, not the text the implementer listed.
+ */
+export function pinnedTitles(dir: string, task: RunTask, listed: ListedChange[]): string[] {
+  if (task.taskBase === null) return [];
+  const files = new Set(listed.map((l) => named(l.test.trim().split(":")[0] ?? "")).filter((f) => f !== ""));
+  const out: string[] = [];
+  for (const f of files) {
+    const r = git(dir, ["diff", "--no-renames", task.taskBase, "--", f]);
+    if (r.ok) out.push(...removedAcTitles(r.stdout).map((t) => `${f}: ${t}`));
+  }
+  return out;
 }
 
 /** The task's test runner config changes that passed without a stop (defect 58). */
