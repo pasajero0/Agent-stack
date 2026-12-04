@@ -85,6 +85,9 @@ it here first.
   (`splitReason`). Not a size of the size ladder (task, story, epic).
 - **Complexity** — a sub-task's low / medium / high: how hard its logic is, not how many files it touches. The plan
   sets it from four yes/no questions in the `/plan` skill.
+- **Cyclomatic complexity** — of one function: 1 plus each decision point (if, loop, case, catch, `?:`, `&&`, `||`,
+  `??` and their assignment forms). `scripts/complexity.mjs` measures it with the `typescript` parser and prints how
+  many functions are over 10. Not the same as Complexity, which is a sub-task's size.
 - **Effort** — the level Claude Code thinks at, `claude --effort`: low, medium, high, xhigh or max.
 - **Route** — the model and the effort of one implement or scout call, written `model·effort` (`sonnet·low`).
   For implement the driver picks it from the routing: the retry route for a later attempt, then the risky route,
