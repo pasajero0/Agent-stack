@@ -5,7 +5,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { SpecOutput } from "../schemas.js";
+import type { SpecOutput } from "../types.js";
 import { stageTmp } from "./plan-file.js";
 
 /** The most full passes the spec step makes. */

@@ -7,20 +7,9 @@ import { execFile, execFileSync, spawn } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 
 import { clock } from "./engine/timing.js";
-import type { OwnSet } from "./process-watch.js";
-import type { Next } from "./types.js";
+import type { CleanupRecord, CleanupWhen, Next, OwnSet, ProcEntry } from "./types.js";
 
-export interface ProcEntry {
-  pid: number;
-  ppid: number;
-  pgid: number;
-  zombie: boolean;
-  ageSec: number | null;
-  name: string;
-  owner: string | null;
-  /** The start time; null when the list does not give it. */
-  start: string | null;
-}
+export type { ProcEntry };
 
 export interface ProcessIo {
   /** The processes of the list, or the reason the list cannot be read. */
@@ -385,18 +374,7 @@ export function ownerValue(inherited: string | undefined, runId: string, pid: nu
 /** Which tokens a scan looks for: one exact token, or a test on each token (at `--resume`). */
 export type TokenMatch = string | ((token: string) => boolean);
 
-/** Which end ran a cleanup. */
-export type CleanupWhen = "call" | "check" | "end" | "resume";
-
-/** One entry of `run.cleanups`. */
-export interface CleanupRecord {
-  at: string;
-  step: Next;
-  when: CleanupWhen;
-  count: number;
-  failed: number;
-  killed: { name: string; ageSec: number | null }[];
-}
+export type { CleanupRecord, CleanupWhen };
 
 /** What one cleanup did: the counted entries (in pid order), how many of them could not be killed, a read error. */
 export interface CleanupResult {

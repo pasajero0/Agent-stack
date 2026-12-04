@@ -3,7 +3,7 @@ import { readLanguage } from "../config.js";
 import { listRuns, pidAlive, readLock, readRunStrict } from "../store.js";
 import type { RunFile } from "../types.js";
 import { costText } from "./gates/common.js";
-import type { EngineOptions } from "./index.js";
+import type { EngineOptions } from "./drive.js";
 import type { ExitCode } from "./loop.js";
 import { times } from "./timing.js";
 

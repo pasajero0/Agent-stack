@@ -5,7 +5,7 @@
  */
 import type { Prompter } from "../gate.js";
 import type { Progress } from "./progress.js";
-import type { AnswerSource, Next, RunConfig, RunFile, RunTask } from "../types.js";
+import type { AnswerSource, Complexity, Next, RunConfig, RunFile, RunTask, Tier } from "../types.js";
 import type { StepEvent, StepKind } from "./transitions.js";
 import { commandName } from "./command.js";
 import type { ProcessIo } from "../leftovers.js";
@@ -43,9 +43,7 @@ export interface Ctx {
 /** `task` is the id from `next` (`implement:<task>` …), null for steps without one. */
 export type StepHandler = (ctx: Ctx, task: string | null) => Promise<StepEvent>;
 
-export type Tier = "S" | "M" | "L";
-
-export type Complexity = "low" | "medium" | "high";
+export type { Complexity, Tier };
 
 /** What implement, checks and review need to know about a task; the mode supplies it. */
 export interface TaskInfo {

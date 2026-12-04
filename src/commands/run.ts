@@ -13,6 +13,7 @@ import { commandName } from "../run/engine/command.js";
 import type { ProcessIo } from "../run/leftovers.js";
 import { CELLS, show } from "../run/routing.js";
 import { ANSWER_BY, ANSWER_GROUND } from "../run/run-file-records.js";
+import { staleBuildWarning } from "../run/stale-build.js";
 import type { AnswerSource } from "../run/types.js";
 
 const CELL_QUICK_ONLY = "--cell applies to run quick only.";
@@ -120,6 +121,8 @@ export async function runCommand(
   if (given(options.cancel)) return cancelRun({ ...base, id: idOf(options.cancel) });
   if (given(options.watch)) return withSignals((signal) => watchRun({ ...base, signal, id: idOf(options.watch) }));
   if (given(options.resume)) {
+    const stale = staleBuildWarning(projectDir);
+    if (stale !== null) out(stale);
     return withSignals((signal) =>
       resumeRun({ ...base, signal, id: idOf(options.resume), ...(answers.length > 0 ? { answers } : {}), ...(source !== null ? { answerSource: source } : {}) })
     );
@@ -144,6 +147,8 @@ export async function runCommand(
     out(`--cell must be one of ${CELLS.join(", ")}; got ${show(cell)}.`);
     return 1;
   }
+  const stale = staleBuildWarning(projectDir);
+  if (stale !== null) out(stale);
   return withSignals((signal) =>
     startRun({
       ...base,

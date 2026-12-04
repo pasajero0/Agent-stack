@@ -3,12 +3,13 @@
  * `templates/claude/_routing.json` only — no route value is written in this file.
  */
 
+import type { Complexity, Routing, Tier } from "./types.js";
+
 const MID = "·"; // U+00B7 MIDDLE DOT, the separator inside a route and a cell name
 
-export const TIERS = ["S", "M", "L"] as const;
-export const COMPLEXITIES = ["low", "medium", "high"] as const;
-export type Tier = (typeof TIERS)[number];
-export type Complexity = (typeof COMPLEXITIES)[number];
+export const TIERS = ["S", "M", "L"] as const satisfies readonly Tier[];
+export const COMPLEXITIES = ["low", "medium", "high"] as const satisfies readonly Complexity[];
+export type { Complexity, Routing, Tier };
 
 /** The 9 cell names, `S·low` … `L·high`. */
 export const CELLS: readonly string[] = TIERS.flatMap((t) => COMPLEXITIES.map((c) => `${t}${MID}${c}`));
@@ -27,9 +28,6 @@ export interface Route {
   model: "opus" | "sonnet" | "haiku";
   effort: string;
 }
-
-/** A routing that passed `checkRouting`: every value is a route string. */
-export type Routing = Record<Tier, Record<Complexity, string>> & { retry: string; risky: string; scout: string };
 
 const ROUTE_PATTERN = /^(opus|sonnet|haiku)·(low|medium|high|xhigh|max)$/;
 

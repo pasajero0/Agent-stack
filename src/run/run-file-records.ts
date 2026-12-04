@@ -1,5 +1,5 @@
 /** The checks of the records inside a run file: a task's check, a gate, an answer, a card, a step time, and the rest. */
-import type { CleanupRecord, CleanupWhen } from "./leftovers.js";
+import type { CleanupRecord, CleanupWhen } from "./types.js";
 import type { RunEnv } from "./env.js";
 import { parseCell } from "./routing.js";
 import {

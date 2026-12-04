@@ -188,6 +188,23 @@ if [ -n "$docs_layout" ]; then
   record misplacedDocs "$misplaced_count" "" "$hint"
 fi
 
+# Built-in: import cycles under src/ (Q1). Red = a cycle that runs; type-only groups are reported, not red.
+# Skipped without a line when there is no script, no node, no typescript package or no src/ files (exit 3).
+if [ -f "$PROJECT_DIR/.claude/bin/import-cycles.mjs" ] && command -v node >/dev/null 2>&1; then
+  cycles_out=$(node "$PROJECT_DIR/.claude/bin/import-cycles.mjs" "$PROJECT_DIR" 2>/dev/null)
+  cycles_rc=$?
+  if [ "$cycles_rc" -le 1 ]; then
+    cycles_red=$(printf '%s\n' "$cycles_out" | grep -c '^red:')
+    cycles_type=$(printf '%s\n' "$cycles_out" | grep -c '^type-only:')
+    cycles_detail="type-only groups: $cycles_type"
+    [ "$cycles_red" -gt 0 ] && cycles_detail="$(printf '%s\n' "$cycles_out" | grep '^red:' | tr '\n' ';') $cycles_detail"
+    record importCycles "$cycles_red" 0 "$cycles_detail"
+    over_text="$over_text$(printf '%s\n' "$cycles_out" | grep '^type-only:' | sed 's/^/  import cycle /')"
+    [ "$cycles_type" -gt 0 ] && over_text="$over_text
+"
+  fi
+fi
+
 {
   # Project commands get the changed code files (narrowed to lintMatch when set), shell-quoted.
   lint_globs=$(gate_list '.lintMatch')

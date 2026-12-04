@@ -2,7 +2,7 @@
 import { COMMIT_TYPES } from "./role-schemas.js";
 import { cleanFindingText } from "./engine/spec-findings.js";
 import type { ImplementBase } from "./listed-changes.js";
-import type { Role } from "./types.js";
+import type { Role, SpecOutput, SpecReviewFinding } from "./types.js";
 
 export { roleSchemas, type CommitType, type RoleSchema } from "./role-schemas.js";
 
@@ -31,23 +31,7 @@ export interface ClarifyOutput {
   split?: { id: string; goal: string }[];
 }
 
-export interface SpecOutput {
-  specPath: string;
-  summary: string;
-  needsHumanDecision: string[];
-  /** Full review passes the spec role made, 0..3. */
-  fullPasses: number;
-  findings: SpecReviewFinding[];
-  excerpts: string;
-}
-
-export interface SpecReviewFinding {
-  severity: "critical" | "warning" | "suggestion";
-  status: "open" | "closed";
-  section: string;
-  line: string;
-  text: string;
-}
+export type { SpecOutput, SpecReviewFinding };
 
 export interface PlanOutput {
   summary: string;
