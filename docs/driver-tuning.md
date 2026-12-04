@@ -22,7 +22,7 @@ are cheap.
 | Kind | Measure | Before 0.6.8 | Target |
 | --- | --- | --- | --- |
 | speed | quick run, work time | 12 min (17 with the triple tests) | ≤ 5 min |
-| speed | story (`run task`), work time | 96 min | ≤ 30 min |
+| speed | story (`run story`), work time | 96 min | direction ≤ 30 min; the target is the measured limit with the quality floor (below) |
 | speed | work minutes per 100 changed lines | ≈ 115 (03/12 night) | ≤ 20 (not yet recorded per run) |
 | flow | task runs without a stop | 11 % | ≥ 60 % |
 | flow | runs that finish | task 68 %, quick 85 % | ≥ 90 % |
@@ -30,6 +30,17 @@ are cheap.
 | **quality floor** | weakened tests, "done" on red | 0 | stays 0 |
 | **quality floor** | `health`: files over the limit, growth | old debt only | no growth |
 | **quality floor** | CI on push and PR | green | stays green |
+
+**A speed target is a direction, not a gate** (Leonid, 2026-12-04). The quality floor never moves; a speed target
+may move. The real target is the fastest time that keeps the quality floor:
+
+1. Make the step faster and measure quality each time.
+2. If quality falls, undo the change: that time is too fast.
+3. If the last time with full quality repeats about three times in a row, the driver has reached its limit for now.
+   That time becomes the target (for example: story 45 min, not 30).
+4. A later change that makes it faster without a quality drop moves the target again.
+
+A release does not wait for a speed target; it waits for the quality floor and for the measured limit to hold.
 
 Missing measures, to add first: code complexity (`health` has no entry in this repo), changed lines per run,
 defects found by CI after a run.
