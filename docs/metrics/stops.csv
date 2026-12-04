@@ -87,3 +87,4 @@ format,run_id,task,reason,answer,time
 1,r-20261204-041225,Q1,unknown,retry,2026-12-04T03:29:23.939Z
 1,r-20261204-041225,Q1,unknown,retry,2026-12-04T03:35:24.378Z
 1,r-20261204-060411,T10,review-loop,defer,2026-12-04T06:38:47.599Z
+1,r-20261204-105156,F1,tests-changed,retry,2026-12-04T10:19:57.506Z
