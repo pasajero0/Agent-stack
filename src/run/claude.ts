@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { execa } from "execa";
 import { lineSplitter, toolLines } from "./engine/progress.js";
 import { BASH_STAYS_IN_PROJECT, buildArgs, callScope, PROJECT_ONLY_ENV } from "./model/args.js";
-import { classify, LOOP_REPEATS, parseResult, trackBash, trackRepeat, type RepeatState } from "./model/result.js";
+import { classify, LOOP_REPEATS, parseResult, statsKind, trackBash, trackRepeat, type RepeatState } from "./model/result.js";
 import type { CallIo, CallOutcome, CallSpec } from "./model/types.js";
 import { insideOuterSandbox, NO_TOKEN_MESSAGE, outerSandboxEnv } from "./outer-sandbox.js";
 import { trackGroup } from "./process-group.js";
@@ -106,24 +106,32 @@ export async function callClaude(spec: CallSpec, io: CallIo): Promise<CallOutcom
   const result = parseResult(stdout);
   const exitCode = typeof proc.exitCode === "number" ? proc.exitCode : null;
 
+  const outcome = ((): CallOutcome => {
+    if (stopped !== null) {
+      const turns = result && typeof result["num_turns"] === "number" ? result["num_turns"] : 0;
+      if (stopped === "quiet") {
+        return { kind: "quiet", message: `killed after ${quietSec} s of silence`, costUsd: null, turns, seconds: quietSec };
+      }
+      const message = stopped === "timeout" ? `killed after ${io.timeoutMs} ms` : "killed: the run was interrupted";
+      return { kind: stopped, message, costUsd: null, turns };
+    }
+    if (!result) {
+      const stderr = typeof proc.stderr === "string" ? proc.stderr.trim() : "";
+      const why = proc.failed && exitCode === null ? proc.shortMessage : `exit ${exitCode ?? "none"}`;
+      return { kind: "infra", message: `claude returned no result JSON (${why})${stderr ? `: ${stderr}` : ""}`, costUsd: null };
+    }
+    return classify(result, io.validate);
+  })();
+
+  // Q1: `outcome` is what the driver decided when the call ended; the stats read it first.
   mkdirSync(io.callsDir, { recursive: true });
   writeFileSync(
     join(io.callsDir, `${io.callNo}-${spec.role}.json`),
-    JSON.stringify({ argv: [bin, ...args], exitCode, result: result ?? stdout, ...(loops.length > 0 ? { loops } : {}) }, null, 2) + "\n"
+    JSON.stringify(
+      { argv: [bin, ...args], exitCode, result: result ?? stdout, outcome: statsKind(outcome.kind), ...(loops.length > 0 ? { loops } : {}) },
+      null,
+      2
+    ) + "\n"
   );
-
-  if (stopped !== null) {
-    const turns = result && typeof result["num_turns"] === "number" ? result["num_turns"] : 0;
-    if (stopped === "quiet") {
-      return { kind: "quiet", message: `killed after ${quietSec} s of silence`, costUsd: null, turns, seconds: quietSec };
-    }
-    const message = stopped === "timeout" ? `killed after ${io.timeoutMs} ms` : "killed: the run was interrupted";
-    return { kind: stopped, message, costUsd: null, turns };
-  }
-  if (!result) {
-    const stderr = typeof proc.stderr === "string" ? proc.stderr.trim() : "";
-    const why = proc.failed && exitCode === null ? proc.shortMessage : `exit ${exitCode ?? "none"}`;
-    return { kind: "infra", message: `claude returned no result JSON (${why})${stderr ? `: ${stderr}` : ""}`, costUsd: null };
-  }
-  return classify(result, io.validate);
+  return outcome;
 }

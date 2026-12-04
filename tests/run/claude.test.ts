@@ -278,6 +278,12 @@ describe("callClaude with the fake claude", () => {
     expect(rec.result.subtype).toBe("success");
   });
 
+  it("Q1: the call file stores the outcome the driver decided", async () => {
+    await callClaude(spec("review"), io([{ output: { ok: true } }], { callNo: 5 }));
+    const rec = JSON.parse(readFileSync(join(dir, "calls", "5-review.json"), "utf8")) as { outcome: string };
+    expect(rec.outcome).toBe("ok");
+  });
+
   it("v04 AC-2: ok reports permission denials and the cost", async () => {
     const stdout = {
       type: "result", subtype: "success", is_error: false, num_turns: 7, total_cost_usd: 0.5,

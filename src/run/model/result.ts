@@ -97,6 +97,23 @@ export function isNetworkFailure(text: string): boolean {
   return text.startsWith("API Error:") && CONNECTION_WORDS.test(text);
 }
 
+/**
+ * Q1: the name of a call outcome as the stats count it (`CallKind`): `turns` is `max-turns`; a call the driver
+ * stopped (`timeout`, `aborted`, `quiet`) is `killed`.
+ */
+export function statsKind(kind: CallOutcome["kind"] | string): string {
+  switch (kind) {
+    case "turns":
+      return "max-turns";
+    case "timeout":
+    case "aborted":
+    case "quiet":
+      return "killed";
+    default:
+      return kind;
+  }
+}
+
 /** Classifies a parsed result by `subtype`, `is_error` and `num_turns`. */
 export function classify(result: Record<string, unknown>, validate?: (v: unknown) => string | null): CallOutcome {
   const num = (k: string): number => {
