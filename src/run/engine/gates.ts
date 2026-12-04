@@ -171,6 +171,7 @@ function acceptCard(ctx: Ctx, final: Measures["final"], measured: readonly Measu
     for (const c of t.checks) if (c.firstExit !== undefined) f.whole(`${t.id} check passed on a second run: ${c.cmd} (first exit ${c.firstExit})`);
     for (const n of t.notes) f.add(`${t.id} note: ${n}`);
     for (const c of t.allowedChanges) f.whole(`${t.id} test change allowed: ${c}`);
+    for (const c of t.listedChanges ?? []) f.whole(`${t.id} test change listed: ${c}`);
     for (const c of t.passedChanges ?? []) f.whole(`${t.id} ${c}`);
   }
   if (final !== null) {

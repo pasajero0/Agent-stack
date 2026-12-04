@@ -267,6 +267,15 @@ describe("role prompts", () => {
     expect(p).toMatch(/verify proves/);
   });
 
+  it("Q1: review lists each change to an existing test the implementer listed, and asks to check it", () => {
+    const base = { taskId: "T1", taskDesc: "d", criteria: ["c"], diff: "+line", report: "r", verify: "" };
+    const p = reviewPrompt(agentProject(), { ...base, listedChanges: ["tests/a.test.ts:x — the task orders it"] });
+    expect(p).toContain("- tests/a.test.ts:x — the task orders it");
+    expect(p).toMatch(/Check each one against the task text and criteria/);
+    expect(p).toMatch(/A listed test covers its whole file/);
+    expect(reviewPrompt(agentProject(), base)).not.toContain("listed each change");
+  });
+
   it("v04 AC-67: review takes its rules from the code-reviewer agent, without the frontmatter", () => {
     const p = reviewPrompt(agentProject(), { taskId: "T1", taskDesc: "d", criteria: ["c"], diff: "+line", report: "r", verify: "" });
     expect(p).toContain("RULE-X: every issue needs evidence.");

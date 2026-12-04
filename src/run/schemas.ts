@@ -68,7 +68,15 @@ export interface TestConflict {
   reason: string;
 }
 
+/** Q1: a change to an existing test that the task orders; the test (`file:test name`) and the reason. */
+export interface ListedChange {
+  test: string;
+  reason: string;
+}
+
 interface ImplementBase {
+  /** Q1: each change to an existing test that the task's text or criterion orders. */
+  testChanges?: ListedChange[];
   report: string;
   commit: { type: CommitType; subject: string };
   needsHumanDecision: string[];
@@ -319,7 +327,12 @@ export function parseImplement(v: unknown): ImplementOutput | string {
   if (!isObj(v) || !isObj(v.commit) || !isStr(v.report) || !isStr(v.commit.subject)) return "output must be an object";
   const type = commitTypeOf(v.commit.type);
   if (type === null) return "commit must be {type, subject} with a known type";
-  const base: ImplementBase = { report: v.report, commit: { type, subject: v.commit.subject }, needsHumanDecision: strings(v.needsHumanDecision) };
+  const listed: ListedChange[] = [];
+  for (const c of Array.isArray(v.testChanges) ? v.testChanges : []) {
+    if (!isObj(c) || !isStr(c.test) || !isStr(c.reason) || c.test.trim() === "" || c.reason.trim() === "") return "testChanges must be {test, reason}[], both non-empty";
+    listed.push({ test: c.test, reason: c.reason });
+  }
+  const base: ImplementBase = { ...(listed.length > 0 ? { testChanges: listed } : {}), report: v.report, commit: { type, subject: v.commit.subject }, needsHumanDecision: strings(v.needsHumanDecision) };
   if (v.status === "TEST_CONFLICT") {
     if (!isConflict(v.conflict)) return "TEST_CONFLICT needs conflict: {test, criterion, reason}, all non-empty";
     return { ...base, status: "TEST_CONFLICT", conflict: { test: v.conflict.test, criterion: v.conflict.criterion, reason: v.conflict.reason } };

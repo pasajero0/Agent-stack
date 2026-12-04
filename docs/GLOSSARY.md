@@ -182,9 +182,15 @@ it here first.
   - **Test conflict** reason: the implementer found an existing test or verify that contradicts a criterion,
     and left it alone. The human fixes the test or the spec, or answers; no attempt is counted.
   - **Tests changed** reason: the task deleted or weakened a test that was there before it, or changed a check
-    config (CI, test or lint settings). The human allows the change or sends the task back.
+    config (CI, test or lint settings), and no listed change covers it. The human allows the change or sends the
+    task back.
   - **Refused command** reason (`refused-command`): a check command is not allowed by the allow list, so the driver
     did not run it. The human changes the command or the list by hand and retries; no attempt is counted.
+- **Listed change** — a change to an existing test that the task's text or a criterion orders. The implementer
+  lists it in `testChanges` with the test (`file:test name`) and the reason. The driver does not stop for it: a
+  listed test covers a deleted or replaced test file, and fewer tests or assertions, in its whole file. A listed
+  change never covers a skip or focus mark, a check config or a package manifest. The review always runs when
+  a task has a listed change, and checks each one; the accept card shows them.
 - **Deferred task** — a plan task the human set aside at the limit gate (`d <reason>`). The driver saves its
   work as a patch in the run folder, resets the tree to the task's base, and goes on with the next task. A
   deferred task is not done: the accept card lists it with its reason, and the final check leaves it out.

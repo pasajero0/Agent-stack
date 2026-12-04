@@ -306,7 +306,7 @@ export function conflictText(c: TestConflict, criteria: string[]): string {
 
 export function reviewPrompt(
   projectDir: string,
-  p: { taskId: string; taskDesc: string; criteria: string[]; diff: string; report: string; verify: string; verifyChanges?: { from: string; to: string }[] }
+  p: { taskId: string; taskDesc: string; criteria: string[]; diff: string; report: string; verify: string; verifyChanges?: { from: string; to: string }[]; listedChanges?: string[] }
 ): string {
   // checks1 Contract: the agent loads first, so a missing agent still gives its own error.
   const agent = loadAgent(projectDir, "code-reviewer", { re: /Task review/, what: '"Task review" item' });
@@ -338,6 +338,13 @@ export function reviewPrompt(
     "",
     ...(p.verifyChanges ?? []).map((c) => `A human replaced this task's verify at gate:limit: \`${c.from}\` → \`${c.to}\`.`),
     ...((p.verifyChanges ?? []).length > 0 ? [""] : []),
+    ...((p.listedChanges ?? []).length > 0
+      ? [
+          "The implementer changed existing tests and listed each change with a reason. The driver did not stop for them. Check each one against the task text and criteria; a change the task does not order is a critical finding. A listed test covers its whole file, so check every test change in that file in the diff:",
+          ...(p.listedChanges ?? []).map((c) => `- ${c}`),
+          "",
+        ]
+      : []),
     "Return two verdicts (spec, quality) and whether the task's verify proves its criteria.",
   ].join("\n");
 }

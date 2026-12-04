@@ -8,6 +8,7 @@ import { lstatSync, readFileSync } from "node:fs";
 import { basename, isAbsolute, join, posix } from "node:path";
 import { globMatch } from "../checks.js";
 import { existsOnRef, git, taskDiffPaths } from "../git.js";
+import type { ListedChange } from "../schemas.js";
 import type { RunTask } from "../types.js";
 import { SKIPS_REGEX } from "./skip-marks.js";
 
@@ -296,6 +297,23 @@ export function passedConfigChanges(dir: string, base: string, testGlobs: string
 export function newChanges(dir: string, task: RunTask, testGlobs: string[]): string[] {
   if (task.taskBase === null) return [];
   return testChanges(dir, task.taskBase, testGlobs).filter((c) => !task.allowedChanges.includes(c));
+}
+
+/**
+ * Q1: splits the changes into those a listed change covers and the rest. A listed `test` is `file` or
+ * `file:test name`; it covers a deleted or replaced test file, or fewer tests or assertions, in its whole file:
+ * the counts are per file, so the review checks every test change in that file. Never covered: a skip or focus
+ * mark, a check config, a manifest.
+ */
+export function splitListed(changes: string[], listed: ListedChange[]): { covered: string[]; rest: string[] } {
+  // `named`, as on the change lines, so both sides compare the same text.
+  const files = listed.map((l) => named(l.test.trim().split(":")[0] ?? "")).filter((f) => f !== "");
+  const covers = (c: string): boolean => {
+    const m = /^(?:(?:deleted|replaced) test file (.+)|(.+): (?:tests|assertions) \d+ → \d+)$/.exec(c);
+    const file = m?.[1] ?? m?.[2];
+    return file !== undefined && files.includes(file);
+  };
+  return { covered: changes.filter(covers), rest: changes.filter((c) => !covers(c)) };
 }
 
 /** The task's test runner config changes that passed without a stop (defect 58). */

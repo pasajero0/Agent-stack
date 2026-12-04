@@ -154,6 +154,7 @@ export const impl = (o: {
   subject?: string;
   report?: string;
   needs?: string[];
+  testChanges?: { test: string; reason: string }[];
 }): Json => ({
   expectRole: "implement",
   expectModel: o.model ?? "sonnet",
@@ -166,6 +167,7 @@ export const impl = (o: {
     commit: { type: "fix", subject: o.subject ?? "Fix the README line." },
     needsHumanDecision: o.needs ?? [],
     ...(o.conflict ? { conflict: o.conflict } : {}),
+    ...(o.testChanges ? { testChanges: o.testChanges } : {}),
   },
 });
 

@@ -137,6 +137,15 @@ export const roleSchemas: Record<Role, RoleSchema> = {
         required: ["test", "criterion", "reason"],
         properties: { test: { type: "string" }, criterion: { type: "string" }, reason: { type: "string" } },
       },
+      testChanges: {
+        type: "array",
+        description: "Each change to an existing test that the task's text or criterion orders: the test and the reason.",
+        items: {
+          type: "object",
+          required: ["test", "reason"],
+          properties: { test: { type: "string" }, reason: { type: "string" } },
+        },
+      },
       report: { type: "string" },
       commit: {
         type: "object",

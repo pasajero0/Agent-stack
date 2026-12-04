@@ -7,13 +7,13 @@ import { join } from "node:path";
 import { verifyFailing, verifyTail, type CheckRun } from "../checks.js";
 import { commitPaths, diffLines, dirtyPaths, git, headSha, normaliseHeader, taskDiffPaths } from "../git.js";
 import { reviewPrompt } from "../prompts.js";
-import { blockingCount, isBlocking, parseReview, type ReviewOutput } from "../schemas.js";
+import { blockingCount, isBlocking, parseImplement, parseReview, type ReviewOutput } from "../schemas.js";
 import { judgeCall } from "./call.js";
 import { driverCheck, Interrupted, type CheckItem, type Ctx, type StepHandler } from "./context.js";
-import { newChanges, newPassedChanges, testChangesText } from "./frozen.js";
+import { newChanges, newPassedChanges, splitListed, testChangesText } from "./frozen.js";
 import { specPath } from "./plan-file.js";
 import { finishReplaceVerify } from "./replace-verify.js";
-import { lastImplement, START_NOTE } from "./steps-implement.js";
+import { lastCallOutput, lastImplement, START_NOTE } from "./steps-implement.js";
 import { changedTestFiles, noteGreen, testFileCommand, workTree } from "./test-files.js";
 import { baseOf, failAttempt, taskOf, timedOutError, toLimit } from "./task-core.js";
 import { taskNext, type StepEvent } from "./transitions.js";
@@ -64,7 +64,11 @@ async function runItem(ctx: Ctx, cmd: string, what: string, number: number, coun
 export const checks: StepHandler = async (ctx, id) => {
   const task = taskOf(ctx, id);
   // AC-66: a weakened frozen test or a changed check config goes to the human before any check runs.
-  task.pendingChanges = newChanges(ctx.projectDir, task, ctx.cfg.testGlobs);
+  // Q1: a change the implementer listed with its reason does not stop the driver; the review and gate:accept show it.
+  const listed = lastCallOutput(ctx, "implement", parseImplement)?.testChanges ?? [];
+  task.pendingChanges = splitListed(newChanges(ctx.projectDir, task, ctx.cfg.testGlobs), listed).rest;
+  if (listed.length > 0) task.listedChanges = listed.map((l) => `${l.test} — ${l.reason}`);
+  else delete task.listedChanges;
   if (task.pendingChanges.length > 0) {
     task.lastFeedback = testChangesText(task.pendingChanges);
     return toLimit(ctx, "tests-changed", taskNext("checks", task.id));
@@ -117,6 +121,8 @@ export const checks: StepHandler = async (ctx, id) => {
     return toLimit(ctx, handFix, taskNext("implement", task.id));
   }
   if (red.length > 0) return failAttempt(ctx, task, red.join("\n\n"));
+  // Q1: a listed change replaces the tests-changed stop, so the review always checks it, in every mode.
+  if ((task.listedChanges ?? []).length > 0) return { type: "review" };
   // The mode decides, an empty diff included: task mode reviews it before commit "empty" (AC-20, AC-46).
   return ctx.mode.needsReview(ctx, task, diffLines(ctx.projectDir, baseOf(task))) ? { type: "review" } : { type: "commit" };
 };
@@ -179,7 +185,7 @@ export const review: StepHandler = async (ctx, id) => {
   const diff = taskDiffText(ctx.projectDir, baseOf(task), stageSpec(ctx));
   const report = lastImplement(ctx).report;
   const prompt = (feedback: string | null): string => {
-    const p = reviewPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, diff, report, verify: info.verify, verifyChanges: task.verifyChanges ?? [] });
+    const p = reviewPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, diff, report, verify: info.verify, verifyChanges: task.verifyChanges ?? [], listedChanges: task.listedChanges ?? [] });
     return feedback ? `${p}\n\n${feedback}` : p;
   };
   const r = await judgeCall(ctx, "review", prompt, parseReview);
