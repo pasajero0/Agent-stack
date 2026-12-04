@@ -17,6 +17,7 @@ import { limitGate } from "./gates/limit.js";
 import { cancelledText, finishedText } from "./end-texts.js";
 import { DeferFailed } from "./defer.js";
 import { measureGate } from "./gates/measure.js";
+import { guardLoad } from "./load-guard.js";
 import { commonHandlers } from "./steps-common.js";
 import { toLimit } from "./task-core.js";
 import { parseNext, transition, type StepEvent, type StepKind } from "./transitions.js";
@@ -68,7 +69,8 @@ export async function runLoop(ctx: Ctx): Promise<ExitCode> {
       const snap = gate && ctx.answering ? structuredClone(run) : null;
       let event: StepEvent;
       try {
-        event = await handler(ctx, task);
+        // Q1 load guard: the sensor, the light and the fuse run before the step; a held load stops at gate:limit.
+        event = (gate ? null : await guardLoad(ctx, kind)) ?? (await handler(ctx, task));
       } catch (e) {
         // allow1 AC-10: a refused check command stops at gate:limit, back to this step; nothing of it runs again.
         if (!(e instanceof CommandRefused)) {
@@ -123,7 +125,10 @@ export async function runLoop(ctx: Ctx): Promise<ExitCode> {
         run.limitReason = null;
       }
       // allow1 AC-11: a retry or a cancel at gate:limit removes the refused command.
-      if (kind === "gate:limit") delete run.refused;
+      if (kind === "gate:limit") {
+        delete run.refused;
+        delete run.loadStop;
+      }
       run.next = t.next;
       run.status = t.status;
       writeRun(ctx.projectDir, run);

@@ -42,7 +42,7 @@ export interface SpecReviewFinding {
 }
 
 /** Which end ran a cleanup. */
-export type CleanupWhen = "call" | "check" | "end" | "resume";
+export type CleanupWhen = "call" | "check" | "end" | "resume" | "load";
 
 /** One entry of `run.cleanups`. */
 export interface CleanupRecord {

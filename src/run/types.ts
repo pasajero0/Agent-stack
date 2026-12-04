@@ -23,7 +23,7 @@ export type Mode = "task" | "quick";
 
 export type RunStatus = "running" | "waiting" | "finished" | "cancelled";
 
-export type LimitReason = "attempts" | "blocked" | "review-loop" | "fuse" | "decision" | "test-conflict" | "tests-changed" | "refused-command" | "network";
+export type LimitReason = "attempts" | "blocked" | "review-loop" | "fuse" | "decision" | "test-conflict" | "tests-changed" | "refused-command" | "network" | "load";
 
 /** Roles the driver calls Claude in. */
 export type Role = "clarify" | "spec" | "plan" | "scout" | "implement" | "review";
@@ -183,11 +183,21 @@ export interface GateCard {
   hint: string;
 }
 
+/** Q1 load guard: why the driver stopped at gate:limit `load`: the last reading, the two limits and the wait in seconds. */
+export interface LoadStop {
+  load: number;
+  maxLoad: number;
+  loadResume: number;
+  waitedSec: number;
+}
+
 /** One step as it ran (AC-81); `end` is null while it runs or a gate waits. */
 export interface StepTime {
   step: Next | "measure"; // F1: `measure` is gate:measure running its measurements (work); never a `next`
   start: string;
   end: string | null;
+  /** Q1 load guard: the highest 1-minute load average read during the step; absent when none was read (Windows). */
+  load?: number;
 }
 
 /** One call stopped for a silence (Q1): the role, the task if any, the ISO time and the seconds of silence. */
@@ -242,6 +252,8 @@ export interface RunFile {
   cell?: string | null;
   /** The command a gate:limit `refused-command` stop names (allow1); removed on retry or cancel. */
   refused?: { what: string; cmd: string; why: string };
+  /** The numbers of a gate:limit `load` stop (Q1 load guard); removed on retry or cancel. */
+  loadStop?: LoadStop;
   /** Q1: set by `v` at gate:limit (the stop's reason); the next checks run that is red stops there again, no attempt counted. */
   handFix?: LimitReason;
   /** The cleanups that killed leftover processes (stop1). Optional: an older run file has none. */
@@ -279,6 +291,12 @@ export interface RunConfig {
   /** Q1: minutes a call may print nothing, with no Bash tool open, before the driver stops it and starts it again. */
   quietTimeoutMin: number;
   quickReviewLines: number;
+  /** Q1 load guard: above this 1-minute load average the driver prints one warning line. */
+  loadWarn: number;
+  /** Q1 load guard: above this load before a step the driver cleans up and waits (the fuse). */
+  maxLoad: number;
+  /** Q1 load guard: the fuse waits until the load is below this. */
+  loadResume: number;
   /** `testFile`: a prefix that runs the test files given after it (e.g. `pnpm vitest run`); the implement role may use it. */
   commands: { test: string; lint: string; testFile?: string };
   lintMatch: string[];

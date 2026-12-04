@@ -8,7 +8,7 @@ import { type Cell, costCell, METRICS_FORMAT } from "./csv.js";
 import { MEASURE_COLUMNS, measureCells } from "./runs-measures.js";
 
 /** Q1: `network` came after the measure columns, so its column is last and no older column moves. */
-const LAST_STOPS: readonly StopReason[] = ["network"];
+const LAST_STOPS: readonly StopReason[] = ["network", "load"];
 const STOPS_IN_PLACE = STOP_REASONS.filter((r) => !LAST_STOPS.includes(r));
 const stopColumn = (r: StopReason): string => `stops_${r.replace(/-/g, "_")}`;
 

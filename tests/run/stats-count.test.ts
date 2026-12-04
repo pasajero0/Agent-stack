@@ -124,7 +124,7 @@ describe("run stats count", () => {
     expect(c.limitStops).toBe(2);
     expect(c.stopsByReason.unknown).toBe(2);
     expect(c.stopsByReason.fuse).toBe(0);
-    const reasons: LimitReason[] = ["attempts", "blocked", "review-loop", "fuse", "decision", "test-conflict", "tests-changed", "refused-command", "network"];
+    const reasons: LimitReason[] = ["attempts", "blocked", "review-loop", "fuse", "decision", "test-conflict", "tests-changed", "refused-command", "network", "load"];
     expect(Object.keys(c.stopsByReason).sort()).toEqual([...reasons, "unknown"].sort());
   });
 

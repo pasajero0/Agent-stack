@@ -21,6 +21,7 @@ import {
   stepTime,
   verifyChange,
 } from "./run-file-records.js";
+import { loadStopOf } from "./run-file-load.js";
 import { arr, bad, count, gitId, LIMITS, next, obj, oneOf, str, strings, strOrNull } from "./run-file-fields.js";
 import { DEFAULT_SPEC_FLOW, SPEC_FLOWS } from "./spec-flow.js";
 import type { Mode, RunFile, RunStatus, RunTask } from "./types.js";
@@ -91,6 +92,8 @@ export function toRunFile(v: unknown, id: string): RunFile {
     ...(o.cell === undefined ? {} : { cell: cellOf(o.cell, mode) }),
     // allow1 AC-11: a run file from before this stage has none.
     ...(o.refused === undefined ? {} : { refused: refusedOf(o.refused) }),
+    // Q1 load guard: a run file from before it has none.
+    ...(o.loadStop === undefined ? {} : { loadStop: loadStopOf(o.loadStop) }),
     // Q1: a run file from before this stage has none.
     ...(o.handFix === undefined ? {} : { handFix: oneOf(LIMITS, o.handFix, "handFix") }),
     // Q1: a run file from before the quiet stops has none.

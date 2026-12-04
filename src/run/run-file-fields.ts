@@ -13,7 +13,7 @@ export const bad = (field: string): never => {
 
 export type Obj = Record<string, unknown>;
 
-export const LIMITS: readonly LimitReason[] = ["attempts", "blocked", "review-loop", "fuse", "decision", "test-conflict", "tests-changed", "refused-command", "network"];
+export const LIMITS: readonly LimitReason[] = ["attempts", "blocked", "review-loop", "fuse", "decision", "test-conflict", "tests-changed", "refused-command", "network", "load"];
 const FIXED_NEXT = [
   "scout",
   "clarify",

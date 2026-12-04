@@ -9,6 +9,7 @@ import type { AnswerSource, Complexity, Next, RunConfig, RunFile, RunTask, Tier 
 import type { StepEvent, StepKind } from "./transitions.js";
 import { commandName } from "./command.js";
 import type { ProcessIo } from "../leftovers.js";
+import type { LoadIo } from "../load-source.js";
 
 export interface Ctx {
   projectDir: string;
@@ -38,6 +39,8 @@ export interface Ctx {
   progress: Progress;
   /** The process list and kills of this driver (stop1, watch1). */
   processes: ProcessIo;
+  /** The load source of the load guard (Q1); absent means the real one (`os.loadavg`). Tests pass a fake. */
+  load?: LoadIo;
 }
 
 /** `task` is the id from `next` (`implement:<task>` …), null for steps without one. */

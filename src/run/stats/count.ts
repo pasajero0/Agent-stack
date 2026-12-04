@@ -13,6 +13,7 @@ export const STOP_REASONS: readonly StopReason[] = [
   "tests-changed",
   "refused-command",
   "network",
+  "load",
   "unknown",
 ];
 
@@ -54,6 +55,7 @@ function emptyReasons(): Record<StopReason, number> {
     "tests-changed": 0,
     "refused-command": 0,
     network: 0,
+    load: 0,
     unknown: 0,
   };
 }

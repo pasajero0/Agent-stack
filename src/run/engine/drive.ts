@@ -13,6 +13,8 @@ import type { Ctx, ModeSteps } from "./context.js";
 import { cleanupOffGate } from "./gates/cleanup-off.js";
 import { runLoop, type ExitCode } from "./loop.js";
 import { Progress } from "./progress.js";
+import { keepAwake } from "./keep-awake.js";
+import type { LoadIo } from "../load-source.js";
 import { quickMode } from "./steps-quick.js";
 import { taskMode } from "./steps-task.js";
 import { commandName } from "./command.js";
@@ -39,6 +41,10 @@ export interface EngineOptions {
   answerSource?: AnswerSource;
   /** The process list and kills (stop1, watch1); `realProcesses` by default. Tests pass a fake. */
   processes?: ProcessIo;
+  /** The load source of the load guard (Q1); `os.loadavg` by default. Tests pass a fake. */
+  load?: LoadIo;
+  /** Starts the keep-awake tool (Q1); returns its stop. The real tool by default. Tests pass a fake. */
+  awake?: (note: (line: string) => void) => () => void;
 }
 
 /** Prints a `RunError` and returns its code; anything else is a bug and propagates. */
@@ -110,8 +116,12 @@ export async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode
     signal: o.signal ?? new AbortController().signal,
     progress: new Progress(o.projectDir, run.id, run.next),
     processes: o.processes ?? realProcesses,
+    ...(o.load === undefined ? {} : { load: o.load }),
   };
+  // Q1 keep awake: while the run is live; the tool also ends by itself when this driver's pid is gone.
+  let stopAwake: () => void = () => undefined;
   try {
+    stopAwake = (o.awake ?? ((note) => keepAwake(note)))((line) => ctx.progress.line(line));
     before?.(ctx);
     const off = markCheckAtStart(ctx);
     if (off !== null) {
@@ -121,6 +131,7 @@ export async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode
     }
     return await runLoop(ctx);
   } finally {
+    stopAwake();
     prompter.close();
   }
 }

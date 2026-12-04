@@ -31,6 +31,10 @@ function limitCard(ctx: Ctx): CardInput {
     if (list.kind === "failed") throw new RunError(checkFailed(list.why, resumeHint(run.id)), 1);
     f.whole(...refusedFacts(run.refused, list.entries, listSource(ctx.projectDir)));
   }
+  if (reason === "load" && run.loadStop !== undefined) {
+    const s = run.loadStop;
+    f.whole(`Load: ${s.load} after ${Math.round(s.waitedSec / 60)} min of waiting; run.maxLoad ${s.maxLoad}, run.loadResume ${s.loadResume} (gates.json).`);
+  }
   const t = run.tasks.find((x) => x.id === task);
   if (t) {
     f.add(`${t.id}: attempts ${t.attempts} of ${ctx.mode.maxAttempts}`);
@@ -133,13 +137,13 @@ export const limitGate: StepHandler = async (ctx) => {
       recordGate(ctx, "gate:limit", "retry", null, { reason: "refused-command" });
       return { type: "resume" };
     }
-    if (run.limitReason === "network") {
-      // Q1: the same call again; no attempt is counted.
+    if (run.limitReason === "network" || run.limitReason === "load") {
+      // Q1: the same call again (load: the same step, the load read again); no attempt is counted.
       if (s !== "r") {
         invalid(ctx, "Answer r (retry) or c (cancel).");
         continue;
       }
-      recordGate(ctx, "gate:limit", "retry", null, { reason: "network" });
+      recordGate(ctx, "gate:limit", "retry", null, { reason: run.limitReason });
       return { type: "resume" };
     }
     if (run.limitReason === "tests-changed") {

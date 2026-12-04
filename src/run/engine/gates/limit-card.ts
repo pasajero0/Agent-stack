@@ -52,6 +52,11 @@ export function limitPrompt(reason: string, routing: Routing, scope?: LimitScope
         text: "check the network or proxy, then retry; or cancel",
         answers: [{ key: "r", follows: null, label: "retry (the same call again; no attempt is counted)" }, A.cancel],
       };
+    case "load":
+      return {
+        text: "stop what else loads the machine, then retry; or cancel",
+        answers: [{ key: "r", follows: null, label: "retry (the load is read again; no attempt is counted)" }, A.cancel],
+      };
     case "attempts":
     case "blocked":
     case "review-loop":

@@ -13,6 +13,9 @@ const DEFAULTS = {
   checkTimeoutMin: 15,
   quietTimeoutMin: 5,
   quickReviewLines: 120,
+  loadWarn: 20,
+  maxLoad: 40,
+  loadResume: 20,
   baseBranch: "main",
   specsDir: "docs/specs",
   adrDir: "docs/adr",
@@ -124,6 +127,10 @@ export function loadRunConfig(projectDir: string): RunConfig {
     checkTimeoutMin: positive(run, "checkTimeoutMin", DEFAULTS.checkTimeoutMin),
     quietTimeoutMin: positive(run, "quietTimeoutMin", DEFAULTS.quietTimeoutMin),
     quickReviewLines: positiveInt(run, "quickReviewLines", DEFAULTS.quickReviewLines),
+    // Q1 load guard: the 1-minute load average above which the driver warns, waits (fuse) and goes on again.
+    loadWarn: positive(run, "loadWarn", DEFAULTS.loadWarn),
+    maxLoad: positive(run, "maxLoad", DEFAULTS.maxLoad),
+    loadResume: positive(run, "loadResume", DEFAULTS.loadResume),
     commands: {
       test: str(cmds, "test", "", "commands.test"),
       lint: str(cmds, "lint", "", "commands.lint"),

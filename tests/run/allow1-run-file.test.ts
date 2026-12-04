@@ -106,10 +106,11 @@ describe("allow1 run file and stats", () => {
     expect(c.stopsByReason.unknown).toBe(0);
   });
 
-  it("allow1 AC-12: a run without such a stop counts refused-command 0 among ten reasons", () => {
+  it("allow1 AC-12: a run without such a stop counts refused-command 0 among eleven reasons", () => {
     const run = { ...base, next: "gate:accept", limitReason: null, gates: [] } as unknown as RunFile;
     const c = countRun(run);
     expect(c.stopsByReason["refused-command"]).toBe(0);
-    expect(Object.keys(c.stopsByReason)).toHaveLength(10);
+    // Q1 load guard added the reason load: eleven reasons, not ten.
+    expect(Object.keys(c.stopsByReason)).toHaveLength(11);
   });
 });

@@ -8,6 +8,8 @@ import { ownerValue } from "../leftovers.js";
 import { cleanUpChild, watchChild, type ChildWatch } from "./child-watch.js";
 import { resumeHint, type Ctx } from "./context.js";
 import { tasksPath } from "./plan-file.js";
+import { senseWhile } from "./load-guard.js";
+import { valveCommand } from "./load-valve.js";
 import { cutTarget } from "./progress.js";
 
 /** Q1 AC-78: what the check's two lines say about it: its place among the step's commands, the final check, a rerun. */
@@ -66,14 +68,19 @@ export async function driverCheck(ctx: Ctx, cmd: string, what: string, note: Che
     say(`${name} · ${cutTarget(cmd)}`);
     stopBeat = ctx.progress.heartbeat(ctx.out);
   }
+  // Q1 load guard: the sensor once a minute while the check runs; the valve gives a vitest check two workers.
+  const stopLoad = said ? senseWhile(ctx) : null;
   try {
-    r = await runCheck(cmd, ctx.projectDir, ctx.cfg.checkTimeoutMin * 60_000, ctx.signal, env, (pid) => {
+    r = await runCheck(valveCommand(cmd), ctx.projectDir, ctx.cfg.checkTimeoutMin * 60_000, ctx.signal, env, (pid) => {
       watched = watchChild(ctx, pid);
     });
   } finally {
     stopBeat?.();
+    stopLoad?.();
     await cleanUpChild(ctx, watched, "check");
   }
+  // The valve changed only what ran; the result names the command as it was given.
+  r = { ...r, cmd };
   if (said && !r.skipped) say(`   ${name}: ${checkResult(r)} in ${Math.round((Date.now() - started) / 1000)}s`);
   // allow1: verify exits 3 when it refused a requested verify; that is a refusal, not a red check.
   if (verifies !== null && r.exit === 3 && !r.aborted && !r.timedOut && !r.skipped) throw verifyRefusal(r.tail, verifies, what, cmd);

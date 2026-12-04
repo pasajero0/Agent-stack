@@ -19,6 +19,7 @@ import {
   strings,
   strOrNull,
 } from "./run-file-fields.js";
+import { loadValue } from "./run-file-load.js";
 import type {
   AnswerBy,
   AnswerGround,
@@ -132,7 +133,10 @@ export function card(v: unknown, f: string): GateCard | null {
 export function stepTime(v: unknown, f: string): StepTime {
   const o = obj(v, f);
   // F1: `measure` is the work entry of gate:measure; it is a step-times name only, never a `next`.
-  return { step: o.step === "measure" ? "measure" : next(o.step, `${f}.step`), start: str(o.start, `${f}.start`), end: strOrNull(o.end, `${f}.end`) };
+  const step: StepTime = { step: o.step === "measure" ? "measure" : next(o.step, `${f}.step`), start: str(o.start, `${f}.start`), end: strOrNull(o.end, `${f}.end`) };
+  // Q1 load guard: a run file from before it has no load.
+  if (o.load !== undefined) step.load = loadValue(o.load, `${f}.load`);
+  return step;
 }
 
 const MEASURE_NAMES: readonly MeasureName[] = ["tests", "health", "trace"];
@@ -180,7 +184,7 @@ export function quietStop(v: unknown, f: string): QuietStop {
   };
 }
 
-const CLEANUP_WHEN: readonly CleanupWhen[] = ["call", "check", "end", "resume"];
+const CLEANUP_WHEN: readonly CleanupWhen[] = ["call", "check", "end", "resume", "load"];
 
 export function cleanup(v: unknown, f: string): CleanupRecord {
   const o = obj(v, f);
