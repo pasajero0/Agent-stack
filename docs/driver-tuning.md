@@ -51,6 +51,39 @@ Cost cap for 0.6.8: $100.
 changes to what the model sees or when the run stops (spec, stops, prompts) go one by one, so a drop in quality
 has one cause.
 
+## The theory of constraints, applied
+
+Three measures instead of many:
+
+| Measure | Meaning | For agent-stack |
+| --- | --- | --- |
+| **Throughput** | accepted value per unit of time | accepted changes per hour of work |
+| **Inventory** | work started and not finished | open runs, deferred tasks, unmerged branches, plans in `.claude/tmp/` |
+| **Operating expense** | what running the system costs | $ of tokens, machine time, the Owner's attention (gates that waited for a human) |
+
+The five focusing steps are the order of the loop. After each measure, write down which constraint is current.
+
+| Step | Meaning | 2026-12-03/04 |
+| --- | --- | --- |
+| 1. Identify | where time goes and work queues | tests: 81 % of quick work time |
+| 2. Exploit | remove waste at the constraint, no investment | the same tests no longer run three times; `commands.test` = the fast set |
+| 3. Subordinate | the other steps follow the constraint's pace | a task runs its own test files; the full suite once at the end, and in CI |
+| 4. Elevate | invest when exploiting is not enough | not needed for tests |
+| 5. Repeat | the constraint moved; do not let habit become the new one | now: stops and fix tasks — 25 of the 37 minutes of the run that fixed the tests |
+
+**Most constraints are policies, not machines.** Ours today are rules: any test change stops the run
+(`tests-changed`, needed 1 time in 23); any growth of a file over 300 lines adds a fix task (15 files not split
+yet); a retry escalates to the expensive model. Each rule is sensible alone; together they are the bottleneck.
+
+**Drum, buffer, rope** for night chains: the machine is the drum and should work all night; a queue of runs is the
+buffer, so the driver never waits for a human or the operator; the load limit is the rope, so no more work starts
+than the machine can take.
+
+Limits of the theory here: the constraint moves after each fix (step 5 every time); model runs vary a lot, so a
+constraint must be confirmed against the noise band; throughput must be paired with the quality floor, or the
+driver learns to make many small changes; the Owner's attention cannot be buffered like parts — it is protected by
+rules about when to call the human.
+
 ## Ideas we use
 
 | Idea | From | In short | How it helps us | Limits and critique |
