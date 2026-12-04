@@ -835,3 +835,7 @@ format,run_id,call_no,role,step_no,step,model,effort,outcome,turns,duration_ms,c
 1,r-20261204-215212,2,implement,8,implement:F1,sonnet,medium,ok,14,29131,0.114580,12,3833,102737,16369,0
 1,r-20261204-215910,1,implement,2,implement:Q1,sonnet,medium,ok,16,39766,0.133245,14,3666,149733,20285,0
 1,r-20261204-215910,2,review,6,review:Q1,sonnet,,ok,3,7755,0.077683,4,817,14398,16829,0
+1,r-20261204-233155,1,implement,2,implement:Q1,sonnet,medium,ok,28,79890,0.225720,26,6514,301613,32485,0
+1,r-20261204-233155,2,review,6,review:Q1,sonnet,,ok,4,12173,0.096201,6,1557,33537,19080,0
+1,r-20261204-233155,3,implement,7,implement:Q1,opus,high,ok,39,195740,0.973660,56,14721,1095548,57434,0
+1,r-20261204-233155,4,review,11,review:Q1,sonnet,,ok,4,9540,0.105730,4,1171,24457,22569,0
