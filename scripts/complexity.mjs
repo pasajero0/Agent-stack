@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Cyclomatic complexity of each function in the given TypeScript files.
+// This is the McCabe measure (decision points), not the sub-task size that "Complexity" means in the glossary.
 // Usage: node scripts/complexity.mjs [--report] <file...>
-// Default: prints one number, the count of functions with complexity over 10.
-// --report: prints the 10 most complex functions (file:line name complexity), then count, median and max.
+// Default: prints one number, the count of functions with cyclomatic complexity over 10.
+// --report: prints the 10 most complex functions (file:line name cyclomatic complexity), then count, median and max.
+// Counted: if, loops, case, catch, ?:, &&, ||, ??, &&=, ||=, ??=.
 // Exit 0 when measured, 2 when a file cannot be read.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -11,7 +13,7 @@ import ts from "typescript";
 
 export const LIMIT = 10;
 
-const LOOPS = new Set([
+const DECISIONS = new Set([
   ts.SyntaxKind.IfStatement,
   ts.SyntaxKind.ForStatement,
   ts.SyntaxKind.ForInStatement,
@@ -27,6 +29,9 @@ const LOGICAL = new Set([
   ts.SyntaxKind.AmpersandAmpersandToken,
   ts.SyntaxKind.BarBarToken,
   ts.SyntaxKind.QuestionQuestionToken,
+  ts.SyntaxKind.AmpersandAmpersandEqualsToken,
+  ts.SyntaxKind.BarBarEqualsToken,
+  ts.SyntaxKind.QuestionQuestionEqualsToken,
 ]);
 
 function isFunction(node) {
@@ -55,7 +60,7 @@ function nameOf(node) {
 function measure(fn) {
   let n = 1;
   const visit = (node) => {
-    if (LOOPS.has(node.kind)) n++;
+    if (DECISIONS.has(node.kind)) n++;
     else if (ts.isBinaryExpression(node) && LOGICAL.has(node.operatorToken.kind)) n++;
     ts.forEachChild(node, (c) => {
       if (!isFunction(c)) visit(c);
@@ -86,7 +91,8 @@ function median(sorted) {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-function main(argv) {
+/** Runs the script. `write` gets each output line, `warn` each error line. Returns the exit code. */
+export function main(argv, write = (line) => console.log(line), warn = (line) => console.error(line)) {
   const report = argv.includes("--report");
   const files = argv.filter((a) => a !== "--report");
   const all = [];
@@ -95,19 +101,20 @@ function main(argv) {
     try {
       text = readFileSync(file, "utf8");
     } catch (e) {
-      console.error(`complexity: cannot read ${file}: ${e.code ?? e.message}`);
+      warn(`complexity: cannot read ${file}: ${e.code ?? e.message}`);
       return 2;
     }
     all.push(...analyze(file, text));
   }
   if (!report) {
-    console.log(String(all.filter((f) => f.complexity > LIMIT).length));
+    write(String(all.filter((f) => f.complexity > LIMIT).length));
     return 0;
   }
   const top = [...all].sort((a, b) => b.complexity - a.complexity).slice(0, 10);
-  for (const f of top) console.log(`${f.file}:${f.line} ${f.name} ${f.complexity}`);
+  for (const f of top) write(`${f.file}:${f.line} ${f.name} ${f.complexity}`);
   const values = all.map((f) => f.complexity).sort((a, b) => a - b);
-  console.log(`functions ${all.length}, median ${median(values)}, max ${values.length ? values[values.length - 1] : 0}`);
+  const max = values.length ? values[values.length - 1] : 0;
+  write(`functions ${all.length}, cyclomatic complexity median ${median(values)}, max ${max}`);
   return 0;
 }
 
