@@ -4,12 +4,12 @@
  */
 import { outOf } from "../../utils/out-of.js";
 import { RunError } from "../errors.js";
-import { answersPrompter, nonePrompter, selectPrompter, type Prompter } from "../gate.js";
+import { answersPrompter, selectPrompter, type Prompter } from "../gate.js";
 import { dirtyPaths } from "../git.js";
 import { lockedRunState, readLock, writeRun } from "../store.js";
 import { cleanupOffLine, markCheckOnce, realProcesses, type ProcessIo } from "../leftovers.js";
 import type { AnswerSource, Mode, RunConfig, RunFile } from "../types.js";
-import type { Ctx, ModeSteps } from "./context.js";
+import { resumeHint, type Ctx, type ModeSteps } from "./context.js";
 import { cleanupOffGate } from "./gates/cleanup-off.js";
 import { runLoop, type ExitCode } from "./loop.js";
 import { Progress } from "./progress.js";
@@ -75,15 +75,16 @@ function markCheckAtStart(ctx: Ctx): string | null {
   if (reason === null) {
     // F1: cleanup works now, so gate:cleanup-off is gone; its card and its answers are not used.
     const stale = ctx.run.card?.gate === "cleanup-off";
-    if (stale) {
-      ctx.run.card = null;
-      if (ctx.answering) {
-        const left = ctx.prompter.left?.() ?? [];
-        ctx.out(`Process cleanup works now, so gate:cleanup-off is gone. Answers not used: ${left.map((a) => JSON.stringify(a)).join(", ")}.`);
-        ctx.prompter = nonePrompter;
-        ctx.answering = false;
-      }
+    if (stale && ctx.answering) {
+      // Q1: an answer for a gate that is gone is refused, not dropped; the run keeps waiting and nothing is applied.
+      ctx.run.status = "waiting";
+      writeRun(ctx.projectDir, ctx.run);
+      throw new RunError(
+        `Process cleanup works now, so gate:cleanup-off is gone and the answers were meant for it. Run ${ctx.run.id} is at ${ctx.run.next}. Nothing was applied. Resume without --answer: ${resumeHint(ctx.run.id)}`,
+        1
+      );
     }
+    if (stale) ctx.run.card = null;
     if (ctx.run.cleanupOff === undefined && !stale) return null;
     delete ctx.run.cleanupOff;
   } else {

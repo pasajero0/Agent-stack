@@ -1,9 +1,9 @@
 /** Typed parsing of role outputs: each `parse*` validates with `validateOutput` (schemas.ts), then returns the typed value or the mismatch text. */
 import { COMMIT_TYPES, type CommitType } from "./role-schemas.js";
 import { listedField, type ImplementBase } from "./listed-changes.js";
+import { isRecord } from "../utils/is-record.js";
 import {
   isConflict,
-  isObj,
   isStr,
   validateOutput,
   type ClarifyOutput,
@@ -36,23 +36,23 @@ function commitTypeOf(v: unknown): CommitType | null {
 export function parseClarify(v: unknown): ClarifyOutput | string {
   const err = validateOutput("clarify", v);
   if (err !== null) return err;
-  if (!isObj(v) || !isObj(v.stage)) return "output must be an object";
+  if (!isRecord(v) || !isRecord(v.stage)) return "output must be an object";
   const size = sizeOf(v.size);
   if (size === null || !isStr(v.stage.id) || !isStr(v.stage.title)) return "size must be task, story or epic";
   const questions: ClarifyOutput["questions"] = [];
   for (const q of Array.isArray(v.questions) ? v.questions : []) {
-    if (isObj(q) && isStr(q.text) && isStr(q.recommended)) questions.push({ text: q.text, recommended: q.recommended });
+    if (isRecord(q) && isStr(q.text) && isStr(q.recommended)) questions.push({ text: q.text, recommended: q.recommended });
   }
   const minor: ClarifyOutput["minor"] = [];
   for (const m of Array.isArray(v.minor) ? v.minor : []) {
-    if (isObj(m) && isStr(m.text) && isStr(m.recommended))
+    if (isRecord(m) && isStr(m.text) && isStr(m.recommended))
       minor.push({ text: oneLine(m.text), recommended: oneLine(m.recommended) });
   }
   const out: ClarifyOutput = { questions, minor, size, stage: { id: v.stage.id, title: v.stage.title } };
   if (isStr(v.bigger) && oneLine(v.bigger) !== "") out.bigger = oneLine(v.bigger);
   if (Array.isArray(v.split)) {
     out.split = [];
-    for (const s of v.split) if (isObj(s) && isStr(s.id) && isStr(s.goal)) out.split.push({ id: s.id, goal: s.goal });
+    for (const s of v.split) if (isRecord(s) && isStr(s.id) && isStr(s.goal)) out.split.push({ id: s.id, goal: s.goal });
   }
   return out;
 }
@@ -60,11 +60,11 @@ export function parseClarify(v: unknown): ClarifyOutput | string {
 export function parseSpecOut(v: unknown): SpecOutput | string {
   const err = validateOutput("spec", v);
   if (err !== null) return err;
-  if (!isObj(v) || !isStr(v.specPath) || !isStr(v.summary) || typeof v.fullPasses !== "number" || !isStr(v.excerpts))
+  if (!isRecord(v) || !isStr(v.specPath) || !isStr(v.summary) || typeof v.fullPasses !== "number" || !isStr(v.excerpts))
     return "output must be an object";
   const findings: SpecReviewFinding[] = [];
   for (const f of Array.isArray(v.findings) ? v.findings : []) {
-    if (!isObj(f) || !isStr(f.section) || !isStr(f.line) || !isStr(f.text)) continue;
+    if (!isRecord(f) || !isStr(f.section) || !isStr(f.line) || !isStr(f.text)) continue;
     const severity = severityOf(f.severity);
     if (severity === null || (f.status !== "open" && f.status !== "closed")) continue;
     findings.push({ severity, status: f.status, section: f.section, line: f.line, text: f.text });
@@ -83,10 +83,10 @@ export function parseSpecOut(v: unknown): SpecOutput | string {
 export function parseScout(v: unknown): ScoutOutput | string {
   const err = validateOutput("scout", v);
   if (err !== null) return err;
-  if (!isObj(v) || !Array.isArray(v.entries)) return "output must be an object";
+  if (!isRecord(v) || !Array.isArray(v.entries)) return "output must be an object";
   const entries: ScoutOutput["entries"] = [];
   for (const e of v.entries) {
-    if (!isObj(e) || !isStr(e.path) || !isStr(e.why)) return "entries must be {path, lines?, why}[]";
+    if (!isRecord(e) || !isStr(e.path) || !isStr(e.why)) return "entries must be {path, lines?, why}[]";
     entries.push(isStr(e.lines) ? { path: e.path, lines: e.lines, why: e.why } : { path: e.path, why: e.why });
   }
   return { entries };
@@ -95,14 +95,14 @@ export function parseScout(v: unknown): ScoutOutput | string {
 export function parsePlanOut(v: unknown): PlanOutput | string {
   const err = validateOutput("plan", v);
   if (err !== null) return err;
-  if (!isObj(v) || !isStr(v.summary) || !Array.isArray(v.tasks)) return "output must be an object";
+  if (!isRecord(v) || !isStr(v.summary) || !Array.isArray(v.tasks)) return "output must be an object";
   return { summary: v.summary, tasks: v.tasks, needsHumanDecision: strings(v.needsHumanDecision) };
 }
 
 export function parseImplement(v: unknown): ImplementOutput | string {
   const err = validateOutput("implement", v);
   if (err !== null) return err;
-  if (!isObj(v) || !isObj(v.commit) || !isStr(v.report) || !isStr(v.commit.subject)) return "output must be an object";
+  if (!isRecord(v) || !isRecord(v.commit) || !isStr(v.report) || !isStr(v.commit.subject)) return "output must be an object";
   const type = commitTypeOf(v.commit.type);
   if (type === null) return "commit must be {type, subject} with a known type";
   const listed = listedField(v.testChanges);
@@ -123,13 +123,13 @@ function severityOf(v: unknown): Finding["severity"] | null {
 export function parseReview(v: unknown): ReviewOutput | string {
   const err = validateOutput("review", v);
   if (err !== null) return err;
-  if (!isObj(v) || typeof v.verifyProves !== "boolean") return "output must be an object";
+  if (!isRecord(v) || typeof v.verifyProves !== "boolean") return "output must be an object";
   const spec = v.spec === "pass" || v.spec === "fail" || v.spec === "unclear" ? v.spec : null;
   const quality = v.quality === "pass" || v.quality === "fail" ? v.quality : null;
   if (spec === null || quality === null) return "spec or quality is invalid";
   const findings: Finding[] = [];
   for (const f of Array.isArray(v.findings) ? v.findings : []) {
-    if (!isObj(f) || !isStr(f.text)) continue;
+    if (!isRecord(f) || !isStr(f.text)) continue;
     const severity = severityOf(f.severity);
     if (severity === null) continue;
     const finding: Finding = { severity, text: f.text };

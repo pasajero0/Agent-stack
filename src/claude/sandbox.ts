@@ -5,7 +5,8 @@
  */
 
 import chalk from "chalk";
-import { isObject, strings } from "./sandbox-read.js";
+import { strings } from "./sandbox-read.js";
+import { isRecord } from "../utils/is-record.js";
 import type { GeneratedSandbox } from "./sandbox-read.js";
 
 /**
@@ -145,7 +146,7 @@ export function generatedSandbox(domains: readonly string[], writePaths: readonl
 /** A built settings.json with its sandbox block rebuilt for `domains`; the key keeps its place. */
 export function withDomains(settings: string, domains: readonly string[]): string {
   const s = JSON.parse(settings) as Record<string, unknown>;
-  const old = isObject(s.sandbox) && isObject(s.sandbox.filesystem) ? s.sandbox.filesystem.allowWrite : undefined;
+  const old = isRecord(s.sandbox) && isRecord(s.sandbox.filesystem) ? s.sandbox.filesystem.allowWrite : undefined;
   s.sandbox = buildSandboxBlock(domains, strings(old));
   return JSON.stringify(s, null, 2) + "\n";
 }

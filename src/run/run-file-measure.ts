@@ -3,7 +3,7 @@
  * `run-file.ts` calls it and passes its own checks, so a bad field names the same field as before.
  * It lives here because `run-file.ts` is over the 300-line limit (ADR 0012).
  */
-import { isObj } from "./config.js";
+import { isRecord } from "../utils/is-record.js";
 import type { GreenRun, Measures, RunFile } from "./types.js";
 
 /** The checks `run-file.ts` passes in; each one throws `Malformed` with the field name. */
@@ -34,7 +34,7 @@ function greenRuns(v: unknown, c: MeasureChecks): GreenRun[] {
   if (!Array.isArray(v)) return c.bad("greenRuns");
   return v.map((x, i): GreenRun => {
     const g = `greenRuns[${i}]`;
-    if (!isObj(x)) return c.bad(g);
+    if (!isRecord(x)) return c.bad(g);
     const cmd = x.cmd;
     const tree = c.gitId(x.tree, `${g}.tree`);
     return { tree, cmd: typeof cmd === "string" && cmd !== "" ? cmd : c.bad(`${g}.cmd`) };

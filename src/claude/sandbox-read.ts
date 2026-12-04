@@ -5,6 +5,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import { isRecord } from "../utils/is-record.js";
 
 /** The manifest's `generatedSandbox`: the lists the harness wrote, without the user's entries. */
 export interface GeneratedSandbox {
@@ -14,17 +15,13 @@ export interface GeneratedSandbox {
   allowWrite?: string[]; // only when the harness writes any
 }
 
-export function isObject(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
 /** The string entries of a list; anything else → empty. */
 export const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 
 /** The manifest's `generatedSandbox` as read back: each list on its own; not an array → empty; non-strings dropped. */
 export function readGeneratedSandbox(v: unknown): GeneratedSandbox {
-  const g = isObject(v) ? v : {};
+  const g = isRecord(v) ? v : {};
   const allowWrite = strings(g.allowWrite);
   const denyWrite = strings(g.denyWrite);
   return {
@@ -68,10 +65,10 @@ export function domainSource(
   } catch {
     return fallback(null);
   }
-  if (!isObject(gates)) return fallback(null);
+  if (!isRecord(gates)) return fallback(null);
   if (!Object.hasOwn(gates, "sandbox")) return fallback(ADD_LINE);
   const sandbox = gates.sandbox;
-  if (!isObject(sandbox)) return fallback(BAD_LIST);
+  if (!isRecord(sandbox)) return fallback(BAD_LIST);
   if (!Object.hasOwn(sandbox, "allowedDomains")) return fallback(ADD_LINE);
   const list = sandbox.allowedDomains;
   if (!Array.isArray(list) || !list.every((d): d is string => typeof d === "string")) return fallback(BAD_LIST);
@@ -82,13 +79,13 @@ export function domainSource(
 /** The detected domain list inside a built settings.json (`buildSettings` output). */
 export function builtDomains(settings: string): string[] {
   const s: unknown = JSON.parse(settings);
-  const sandbox = isObject(s) ? s.sandbox : undefined;
-  const network = isObject(sandbox) ? sandbox.network : undefined;
-  return strings(isObject(network) ? network.allowedDomains : undefined);
+  const sandbox = isRecord(s) ? s.sandbox : undefined;
+  const network = isRecord(sandbox) ? sandbox.network : undefined;
+  return strings(isRecord(network) ? network.allowedDomains : undefined);
 }
 
 /** The `filesystem.allowWrite` paths of a built settings.json. */
 export function builtWritePaths(settings: string): string[] {
   const s = JSON.parse(settings) as Record<string, unknown>;
-  return isObject(s.sandbox) && isObject(s.sandbox.filesystem) ? strings(s.sandbox.filesystem.allowWrite) : [];
+  return isRecord(s.sandbox) && isRecord(s.sandbox.filesystem) ? strings(s.sandbox.filesystem.allowWrite) : [];
 }

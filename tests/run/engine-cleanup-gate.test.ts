@@ -130,14 +130,19 @@ describe("Q1: gate:cleanup-off", () => {
     expect(r.logged()).toHaveLength(0);
   });
 
-  it("F1 AC-3: --answer at a stale cleanup-off card is not used once cleanup works, and the run goes on", async () => {
+  it("Q1 AC-1: --answer at a stale cleanup-off card is refused once cleanup works, names the gate the run is at, applies nothing", async () => {
     const r = fixed();
     expect(await startRun({ ...r.opts(), processes: failingPs(), mode: "quick", description: DESC })).toBe(3);
+    const next = r.run().next;
+    r.out.length = 0;
     const code = await resumeRun({ ...r.opts(), processes: failingPs(null), answers: ["g"] });
-    expect(code, text(r)).toBe(3);
-    expect(text(r)).toContain("not used");
-    expect(runJson(r).card?.gate).toBe("accept");
+    expect(code, text(r)).toBe(1);
+    expect(text(r)).toContain("gate:cleanup-off is gone");
+    expect(text(r)).toContain(`is at ${next}`);
+    expect(text(r)).toContain("Nothing was applied");
+    expect(runJson(r).status).toBe("waiting");
     expect(runJson(r).gates).toHaveLength(0);
+    expect(r.logged()).toHaveLength(0);
   });
 
   it("F1 AC-4: run --status names gate:cleanup-off when the run waits there", async () => {

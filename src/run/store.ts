@@ -1,7 +1,7 @@
 import * as nodeFs from "node:fs";
 import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isObj } from "./config.js";
+import { isRecord } from "../utils/is-record.js";
 import { RunError } from "./errors.js";
 import { Malformed } from "./run-file-fields.js";
 import { toRunFile } from "./run-file.js";
@@ -100,7 +100,7 @@ export function writeRun(projectDir: string, run: RunFile, fs: RunFs = nodeFs): 
 export function listRuns(projectDir: string): string[] {
   try {
     return readdirSync(runsRoot(projectDir), { withFileTypes: true })
-      .filter((e) => e.isDirectory())
+      .filter((e) => e.isDirectory() && isRunId(e.name))
       .map((e) => e.name)
       .sort();
   } catch {
@@ -172,7 +172,7 @@ const isPid = (pid: unknown): pid is number => typeof pid === "number" && Number
 function parseLock(text: string): { id: string; pid: number } | null {
   try {
     const v: unknown = JSON.parse(text);
-    if (!isObj(v)) return null;
+    if (!isRecord(v)) return null;
     const { id, pid } = v;
     return typeof id === "string" && isRunId(id) && isPid(pid) ? { id, pid } : null;
   } catch {

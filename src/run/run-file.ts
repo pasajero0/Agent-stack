@@ -3,7 +3,8 @@
  * reads and writes the file; this module only checks it. The field checks are in `run-file-fields.ts`, the
  * record checks in `run-file-records.ts`.
  */
-import { isObj, parseFuse } from "./config.js";
+import { parseFuse } from "./config.js";
+import { isRecord } from "../utils/is-record.js";
 import { changeFields } from "./run-file-changes.js";
 import { measureFields } from "./run-file-measure.js";
 import {
@@ -68,7 +69,7 @@ export function toRunFile(v: unknown, id: string): RunFile {
     next: next(o.next, "next"),
     returnTo: o.returnTo === null ? null : next(o.returnTo, "returnTo"),
     limitReason: o.limitReason === null ? null : oneOf(LIMITS, o.limitReason, "limitReason"),
-    proposal: o.proposal === null || isObj(o.proposal) ? o.proposal : bad("proposal"),
+    proposal: o.proposal === null || isRecord(o.proposal) ? o.proposal : bad("proposal"),
     stage: strOrNull(o.stage, "stage"),
     stagePrefill: strOrNull(o.stagePrefill, "stagePrefill"),
     size: o.size === null ? null : oneOf(SIZES, o.size, "size"),

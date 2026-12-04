@@ -3,6 +3,7 @@ import { COMMIT_TYPES } from "./role-schemas.js";
 import { cleanFindingText } from "./engine/spec-findings.js";
 import type { ImplementBase } from "./listed-changes.js";
 import type { Role, SpecOutput, SpecReviewFinding } from "./types.js";
+import { isRecord } from "../utils/is-record.js";
 
 export { roleSchemas, type CommitType, type RoleSchema } from "./role-schemas.js";
 
@@ -60,10 +61,6 @@ export type ImplementOutput =
 
 type Obj = Record<string, unknown>;
 
-export function isObj(v: unknown): v is Obj {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
 export function isStr(v: unknown): v is string {
   return typeof v === "string";
 }
@@ -77,7 +74,7 @@ function oneOf(v: unknown, allowed: string[]): boolean {
 }
 
 function checkFinding(f: unknown): boolean {
-  if (!isObj(f)) return false;
+  if (!isRecord(f)) return false;
   return (
     oneOf(f.severity, ["critical", "warning", "suggestion"]) &&
     isStr(f.text) &&
@@ -87,7 +84,7 @@ function checkFinding(f: unknown): boolean {
 }
 
 function pair(v: unknown, a: string, b: string): boolean {
-  return isObj(v) && isStr(v[a]) && isStr(v[b]);
+  return isRecord(v) && isStr(v[a]) && isStr(v[b]);
 }
 
 function nonEmpty(v: unknown): boolean {
@@ -101,12 +98,12 @@ function checkClarify(o: Obj): string | null {
     o.minor !== undefined &&
     (!Array.isArray(o.minor) ||
       o.minor.length > 10 ||
-      !o.minor.every((m) => isObj(m) && nonEmpty(m.text) && nonEmpty(m.recommended)))
+      !o.minor.every((m) => isRecord(m) && nonEmpty(m.text) && nonEmpty(m.recommended)))
   )
     return "minor must be at most 10 of {text, recommended}, both non-empty";
   if (o.bigger !== undefined && !isStr(o.bigger)) return "bigger must be a string";
   if (!oneOf(o.size, ["task", "story", "epic"])) return "size must be task, story or epic";
-  if (!pair(o.stage, "id", "title") || !isObj(o.stage) || !nonEmpty(o.stage.id) || !nonEmpty(o.stage.title))
+  if (!pair(o.stage, "id", "title") || !isRecord(o.stage) || !nonEmpty(o.stage.id) || !nonEmpty(o.stage.title))
     return "stage must be {id, title}, both non-empty";
   if (o.split !== undefined && !(Array.isArray(o.split) && o.split.every((s) => pair(s, "id", "goal"))))
     return "split must be {id, goal}[]";
@@ -115,7 +112,7 @@ function checkClarify(o: Obj): string | null {
 }
 
 export function isConflict(v: unknown): v is TestConflict {
-  return isObj(v) && nonEmpty(v.test) && nonEmpty(v.criterion) && nonEmpty(v.reason);
+  return isRecord(v) && nonEmpty(v.test) && nonEmpty(v.criterion) && nonEmpty(v.reason);
 }
 
 function checkImplement(o: Obj): string | null {
@@ -124,14 +121,14 @@ function checkImplement(o: Obj): string | null {
     return "TEST_CONFLICT needs conflict: {test, criterion, reason}, all non-empty";
   if (o.status !== "TEST_CONFLICT" && o.conflict !== undefined) return "conflict goes only with TEST_CONFLICT";
   if (!isStr(o.report)) return "report must be a string";
-  if (!isObj(o.commit) || !oneOf(o.commit.type, COMMIT_TYPES) || !nonEmpty(o.commit.subject))
+  if (!isRecord(o.commit) || !oneOf(o.commit.type, COMMIT_TYPES) || !nonEmpty(o.commit.subject))
     return "commit must be {type, subject} with a known type and a non-empty subject";
   if (!isStrArray(o.needsHumanDecision)) return "needsHumanDecision must be a string array";
   return null;
 }
 
 function checkEntry(e: unknown): boolean {
-  return isObj(e) && isStr(e.path) && isStr(e.why) && (e.lines === undefined || isStr(e.lines));
+  return isRecord(e) && isStr(e.path) && isStr(e.why) && (e.lines === undefined || isStr(e.lines));
 }
 
 function checkScout(o: Obj): string | null {
@@ -149,7 +146,7 @@ function checkReview(o: Obj): string | null {
 }
 
 function checkSpecFinding(f: unknown): string | null {
-  if (!isObj(f)) return "each finding must be an object";
+  if (!isRecord(f)) return "each finding must be an object";
   if (!oneOf(f.severity, ["critical", "warning", "suggestion"])) return "finding severity must be critical, warning or suggestion";
   if (!oneOf(f.status, ["open", "closed"])) return "finding status must be open or closed";
   if (!isStr(f.section)) return "finding section must be a string";
@@ -173,7 +170,7 @@ function checkSpecReview(o: Obj): string | null {
 
 /** Returns null when `value` matches the role's schema, else a short description of the first mismatch. */
 export function validateOutput(role: Role, value: unknown): string | null {
-  if (!isObj(value)) return "output must be an object";
+  if (!isRecord(value)) return "output must be an object";
   switch (role) {
     case "clarify":
       return checkClarify(value);

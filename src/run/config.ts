@@ -6,6 +6,7 @@ import type { Fuse, RunConfig } from "./types.js";
 import { commandName } from "./engine/command.js";
 import { DEFAULT_SPEC_FLOW, isSpecFlow, specFlowNames, type SpecFlow } from "./spec-flow.js";
 import { checkRouting, type Routing } from "./routing.js";
+import { isRecord } from "../utils/is-record.js";
 
 const DEFAULTS = {
   maxTurns: 60,
@@ -26,17 +27,13 @@ const defaultFuse = (): Fuse => ({ calls: 40 });
 
 type Obj = Record<string, unknown>;
 
-export function isObj(v: unknown): v is Obj {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
 const isPositive = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
 const isPositiveInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
 
 /** `{calls: n}` (integer n > 0), `{usd: n}` (n > 0) or `"off"`; null for anything else. Shared with the run file. */
 export function parseFuse(v: unknown): Fuse | null {
   if (v === "off") return "off";
-  if (!isObj(v)) return null;
+  if (!isRecord(v)) return null;
   const keys = Object.keys(v);
   if (keys.length !== 1) return null;
   if (keys[0] === "calls" && isPositiveInt(v.calls)) return { calls: v.calls };
@@ -103,7 +100,7 @@ function strings(o: Obj, key: string): string[] {
 function obj(o: Obj, key: string, allowNull: boolean): Obj {
   const v = o[key];
   if (v === undefined || (allowNull && v === null)) return {};
-  if (!isObj(v)) throw new RunError(`gates.json ${key} must be an object; got ${JSON.stringify(v)}.`, 1);
+  if (!isRecord(v)) throw new RunError(`gates.json ${key} must be an object; got ${JSON.stringify(v)}.`, 1);
   return v;
 }
 
@@ -128,7 +125,7 @@ export function loadRunConfig(projectDir: string): RunConfig {
     const why = e instanceof Error ? e.message : String(e);
     throw new RunError(`Cannot read ${path}: ${why}. Run \`${commandName()} generate\` or fix the file.`, 1);
   }
-  if (!isObj(parsed)) throw new RunError(`${path} must contain a JSON object.`, 1);
+  if (!isRecord(parsed)) throw new RunError(`${path} must contain a JSON object.`, 1);
 
   const run = obj(parsed, "run", true);
   const cmds = obj(parsed, "commands", false);
@@ -179,7 +176,7 @@ export function readSpecFlow(projectDir: string): SpecFlow {
   } catch (e) {
     throw new RunError(`Cannot read .claude/gates.json: ${e instanceof Error ? e.message : String(e)}.`, 1);
   }
-  return specFlow(isObj(parsed) ? parsed : {});
+  return specFlow(isRecord(parsed) ? parsed : {});
 }
 
 export type DriverTargets = ReturnType<typeof driverTargetDefaults>;
@@ -206,9 +203,9 @@ export function readDriverTargets(projectDir: string): { targets: DriverTargets;
   } catch {
     return { targets, warnings };
   }
-  const v = isObj(parsed) ? parsed["driverTargets"] : undefined;
+  const v = isRecord(parsed) ? parsed["driverTargets"] : undefined;
   if (v === undefined) return { targets, warnings };
-  if (!isObj(v)) return { targets, warnings: ["gates.json → driverTargets is not an object; using the defaults"] };
+  if (!isRecord(v)) return { targets, warnings: ["gates.json → driverTargets is not an object; using the defaults"] };
   for (const key of Object.keys(TARGET_RANGE) as (keyof DriverTargets)[]) {
     const x = v[key];
     if (x === undefined) continue;
@@ -238,9 +235,9 @@ export function readLanguage(projectDir: string): { language: Language; warnings
   } catch {
     return { language: { chat: "en", terms: "en" }, warnings };
   }
-  const v = isObj(parsed) ? parsed["language"] : undefined;
+  const v = isRecord(parsed) ? parsed["language"] : undefined;
   if (v === undefined) return { language: { chat: "en", terms: "en" }, warnings };
-  if (!isObj(v)) return { language: { chat: "en", terms: "en" }, warnings: ["gates.json → language is not an object; using en"] };
+  if (!isRecord(v)) return { language: { chat: "en", terms: "en" }, warnings: ["gates.json → language is not an object; using en"] };
   const pick = (key: "chat" | "terms"): string => {
     const x = v[key];
     if (x === undefined) return "en";

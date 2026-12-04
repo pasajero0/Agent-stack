@@ -2,7 +2,8 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import type { GeneratedFile, UpdatePlan } from "./types.js";
 import { HOOKS_BLOCK, hookScript } from "./hooks-block.js";
-import { builtWritePaths, builtDomains, domainSource, isObject } from "./sandbox-read.js";
+import { builtWritePaths, builtDomains, domainSource } from "./sandbox-read.js";
+import { isRecord } from "../utils/is-record.js";
 import type { GeneratedSandbox } from "./sandbox-read.js";
 import { generatedSandbox, withDomains } from "./sandbox.js";
 import { mergeSandbox } from "./sandbox-merge.js";
@@ -55,7 +56,7 @@ export function keepCustomHooks(
   } catch {
     return { content: fresh, kept: [], retired: [], unreadable: true };
   }
-  const oldHooks = isObject(old) && isObject(old.hooks) ? old.hooks : {};
+  const oldHooks = isRecord(old) && isRecord(old.hooks) ? old.hooks : {};
   // `fresh` is buildSettings() output: its shape is known.
   const next = JSON.parse(fresh) as { hooks: Record<string, LooseEntry[]> };
   const kept: string[] = [];
@@ -63,10 +64,10 @@ export function keepCustomHooks(
   for (const [event, entries] of Object.entries(oldHooks)) {
     if (!EVENT_NAME.test(event)) continue;
     for (const entry of Array.isArray(entries) ? entries : []) {
-      if (!isObject(entry) || !Array.isArray(entry.hooks)) continue;
+      if (!isRecord(entry) || !Array.isArray(entry.hooks)) continue;
       const matcher = typeof entry.matcher === "string" ? entry.matcher : undefined;
       for (const h of entry.hooks) {
-        if (!isObject(h)) continue;
+        if (!isRecord(h)) continue;
         const command = typeof h.command === "string" ? h.command : null;
         const script = command ? hookScript(command) : null;
         if (script && HARNESS_HOOKS.has(script)) continue;
@@ -214,7 +215,7 @@ export function planUpdate(
 
   if (manifest) {
     const m: unknown = JSON.parse(manifest.content);
-    const built = isObject(m) ? m : {};
+    const built = isRecord(m) ? m : {};
     const generated = nextPermissions ?? { deny: built.generatedDeny, ask: built.generatedAsk };
     const content = manifestContent(built.params, hashes, built.generatedAllow, nextSandbox ?? built.generatedSandbox, generated);
     classify({ ...manifest, content });

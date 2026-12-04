@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { UpdatePlan } from "./types.js";
 import { GATES_SCHEMA_REF, runSettingDefaults } from "./gates.js";
-import { isObject } from "./sandbox-read.js";
+import { isRecord } from "../utils/is-record.js";
 
 export const GATES = ".claude/gates.json";
 export const LOCAL = ".claude/settings.local.json";
@@ -18,7 +18,7 @@ export function readDenyWarning(full: string): string | null {
   } catch {
     return null;
   }
-  if (!isObject(parsed) || !isObject(parsed.permissions)) return null;
+  if (!isRecord(parsed) || !isRecord(parsed.permissions)) return null;
   const deny = parsed.permissions.deny;
   if (!Array.isArray(deny)) return null;
   const rules = deny.filter((r): r is string => typeof r === "string" && /^Read\(/.test(r));
@@ -43,16 +43,16 @@ export function addRouting(full: string, builtContent: string, plan: UpdatePlan)
     plan.gatesWarning = `${GATES} is not valid JSON, so routing was not added. Fix it, then run update again.`;
     return;
   }
-  if (!isObject(current)) {
+  if (!isRecord(current)) {
     plan.gatesWarning = `${GATES} is not a JSON object, so routing was not added. Fix it, then run update again.`;
     return;
   }
   const built: unknown = JSON.parse(builtContent);
-  if (!isObject(built)) return;
+  if (!isRecord(built)) return;
   let next: Record<string, unknown> = current;
   if (Object.prototype.hasOwnProperty.call(current, "routing")) {
     const routing = current.routing;
-    if (isObject(routing) && isObject(built.routing)) {
+    if (isRecord(routing) && isRecord(built.routing)) {
       const missing = ROUTING_KEYS.filter((k) => !Object.prototype.hasOwnProperty.call(routing, k));
       if (missing.length > 0) {
         const added: Record<string, unknown> = { ...routing };
@@ -81,7 +81,7 @@ function addRunSettings(gates: Record<string, unknown>, plan: UpdatePlan): Recor
     plan.runKeysAdded = Object.keys(defaults);
     return { ...gates, run: defaults };
   }
-  if (!isObject(run)) return gates; // the driver refuses it at the start; update does not guess
+  if (!isRecord(run)) return gates; // the driver refuses it at the start; update does not guess
   const missing = Object.keys(defaults).filter((k) => !has(run, k));
   if (missing.length === 0) return gates;
   const added: Record<string, unknown> = { ...run };

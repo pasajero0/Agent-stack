@@ -2,7 +2,7 @@
  * The field checks the run file validation is built from: each returns the typed value or throws `Malformed` with the
  * field name. `run-file.ts` checks the file, `run-file-records.ts` its records.
  */
-import { isObj } from "./config.js";
+import { isRecord } from "../utils/is-record.js";
 import type { LimitReason, Next } from "./types.js";
 
 /** Thrown by `toRunFile`; the message is the first bad field. */
@@ -61,7 +61,7 @@ export const count = (v: unknown, f: string): number => {
   const n = int(v, f);
   return n >= 0 ? n : bad(f);
 };
-export const obj = (v: unknown, f: string): Obj => (isObj(v) ? v : bad(f));
+export const obj = (v: unknown, f: string): Obj => (isRecord(v) ? v : bad(f));
 export const arr = <T>(v: unknown, f: string, item: (x: unknown, f: string) => T): T[] =>
   Array.isArray(v) ? v.map((x, i) => item(x, `${f}[${i}]`)) : bad(f);
 /** For arrays of scalars the message names the array, not the index. */

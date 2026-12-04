@@ -1,6 +1,6 @@
 import { GUARDED, NO_RECORD, removedLine } from "./permissions.js";
 import type { GeneratedPermissions, GuardedKey } from "./permissions.js";
-import { isObject } from "./sandbox-read.js";
+import { isRecord } from "../utils/is-record.js";
 
 /**
  * Keep the user's own settings when settings.json is regenerated (variant A2): top-level keys the harness
@@ -22,7 +22,7 @@ export function keepUserSettings(
   } catch {
     return { content: fresh, kept: [], lines: [] };
   }
-  if (!isObject(old)) return { content: fresh, kept: [], lines: [] };
+  if (!isRecord(old)) return { content: fresh, kept: [], lines: [] };
   const next = JSON.parse(fresh) as Record<string, unknown>;
   const kept: string[] = [];
   const lines: string[] = [];
@@ -36,7 +36,7 @@ export function keepUserSettings(
   }
   const oldPerms = old.permissions;
   const perms = next.permissions;
-  if (isObject(oldPerms) && isObject(perms)) {
+  if (isRecord(oldPerms) && isRecord(perms)) {
     for (const [key, value] of Object.entries(oldPerms)) {
       if (key === "__proto__") continue;
       const mine = perms[key];

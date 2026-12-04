@@ -55,6 +55,12 @@ protected_globs=$(gate_list '.protectedGlobs')
 test_globs=$(gate_list '.testGlobs')
 code=$(printf '%s\n' "$changed" | while IFS= read -r f; do
   { [ -n "$f" ] && [ -f "$f" ]; } || continue
+  # Only source files count: the lint and test extensions of the detected stacks, never data (JSON) or Markdown.
+  # (Patterns open with "(": bash 3.2 misreads a bare ")" of a case inside $( ).)
+  case "$f" in
+    (*.ts | *.tsx | *.js | *.jsx | *.mjs | *.cjs | *.mts | *.cts | *.py | *.go | *.rs) ;;
+    (*) continue ;;
+  esac
   printf '%s\n' "$open_globs" | glob_match_any "$f" && continue
   printf '%s\n' "$protected_globs" | glob_match_any "$f" && continue
   printf '%s\n' "$test_globs" | glob_match_any "$f" && continue

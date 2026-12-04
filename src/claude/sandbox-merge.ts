@@ -4,7 +4,7 @@
  */
 
 import type { SandboxBlock } from "./sandbox.js";
-import { isObject } from "./sandbox-read.js";
+import { isRecord } from "../utils/is-record.js";
 import type { GeneratedSandbox, SandboxLine } from "./sandbox-read.js";
 
 /** Safe text (Terms): each control, line/paragraph separator and bidi character → `?`. */
@@ -66,7 +66,7 @@ function mergePlace(
   const listKey = LIST_KEY[place];
   const user = userSandbox[place];
   if (!Object.hasOwn(userSandbox, place)) return { [listKey]: [...harness] };
-  if (!isObject(user)) {
+  if (!isRecord(user)) {
     r.replaced.objects.push(replaced(path, "an object"));
     return { [listKey]: [...harness] };
   }
@@ -101,7 +101,7 @@ function mergeDenyWrite(user: Record<string, unknown>, harness: readonly string[
   r: MergeReport): unknown[] {
   const path = "sandbox.filesystem.denyWrite";
   const fs = user.filesystem;
-  if (!isObject(fs) || !Object.hasOwn(fs, "denyWrite")) return [...harness];
+  if (!isRecord(fs) || !Object.hasOwn(fs, "denyWrite")) return [...harness];
   const list = fs.denyWrite;
   if (!Array.isArray(list)) {
     r.replaced.lists.push(replaced(path, "a list"));
@@ -118,7 +118,7 @@ function mergeDenyWrite(user: Record<string, unknown>, harness: readonly string[
  */
 function mergeAllowWrite(user: Record<string, unknown>, harness: readonly string[], before: readonly string[],
   fs: Record<string, unknown>, r: MergeReport): void {
-  const old = isObject(user.filesystem) ? user.filesystem.allowWrite : undefined;
+  const old = isRecord(user.filesystem) ? user.filesystem.allowWrite : undefined;
   const path = "sandbox.filesystem.allowWrite";
   if (!harness.length && old === undefined) return;
   if (!harness.length) {
@@ -153,12 +153,12 @@ export function mergeSandbox(
   } catch {
     return none;
   }
-  if (!isObject(old) || !Object.hasOwn(old, "sandbox")) return none;
+  if (!isRecord(old) || !Object.hasOwn(old, "sandbox")) return none;
   const next = JSON.parse(merged) as Record<string, unknown>;
   const harness = next.sandbox as SandboxBlock; // `merged` comes from buildSettings: its shape is known
   const user = old.sandbox;
   const warn = (text: string): SandboxLine => ({ kind: "warn", text });
-  if (!isObject(user)) {
+  if (!isRecord(user)) {
     return { content: merged, kept: [], lines: [warn(replaced("sandbox", "an object"))] };
   }
   const r: MergeReport = {

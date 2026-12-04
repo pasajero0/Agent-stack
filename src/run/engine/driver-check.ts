@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { checkAllowed, checkFailed, cleanCommand } from "../allow-list.js";
 import { runCheck, type CheckRun } from "../checks.js";
-import { isObj } from "../config.js";
+import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { ownerValue } from "../leftovers.js";
 import { cleanUpChild, watchChild, type ChildWatch } from "./child-watch.js";
@@ -127,8 +127,8 @@ function planVerifies(projectDir: string, stage: string | null): Map<string, str
     // verify itself reports a missing or broken tasks.json (exit 2), as a red check.
     return out;
   }
-  if (!isObj(raw) || !Array.isArray(raw.tasks)) return out;
-  for (const t of raw.tasks) if (isObj(t) && typeof t.id === "string" && typeof t.verify === "string") out.set(t.id, t.verify);
+  if (!isRecord(raw) || !Array.isArray(raw.tasks)) return out;
+  for (const t of raw.tasks) if (isRecord(t) && typeof t.id === "string" && typeof t.verify === "string") out.set(t.id, t.verify);
   return out;
 }
 

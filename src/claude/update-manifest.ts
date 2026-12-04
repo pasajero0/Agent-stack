@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync, lstatSync, realpathSync } from "node:fs";
 import { join, dirname, posix, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isObject, readGeneratedSandbox } from "./sandbox-read.js";
+import { readGeneratedSandbox } from "./sandbox-read.js";
+import { isRecord } from "../utils/is-record.js";
 import type { GeneratedSandbox } from "./sandbox-read.js";
 import { NO_RECORD, readGeneratedList } from "./permissions.js";
 import type { GeneratedPermissions } from "./permissions.js";
@@ -113,13 +114,13 @@ export function readManifest(projectDir: string): Manifest {
   } catch {
     return none;
   }
-  if (!isObject(m)) return none;
+  if (!isRecord(m)) return none;
   const generatedAllow = Array.isArray(m.generatedAllow)
     ? m.generatedAllow.filter((x): x is string => typeof x === "string")
     : [];
   const generatedSandbox = readGeneratedSandbox(m.generatedSandbox);
   const generatedPermissions = { deny: readGeneratedList(m.generatedDeny), ask: readGeneratedList(m.generatedAsk) };
-  if (!isObject(m.files)) return { hashes: null, generatedAllow, generatedPermissions, generatedSandbox };
+  if (!isRecord(m.files)) return { hashes: null, generatedAllow, generatedPermissions, generatedSandbox };
   const hashes: Record<string, string> = Object.create(null) as Record<string, string>;
   for (const [k, v] of Object.entries(m.files)) if (typeof v === "string") hashes[k] = v;
   return { hashes, generatedAllow, generatedPermissions, generatedSandbox };

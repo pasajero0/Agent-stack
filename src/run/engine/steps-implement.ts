@@ -4,7 +4,7 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { isObj } from "../config.js";
+import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { currentBranch, git, headSha, softReset } from "../git.js";
 import { conflictText, implementPrompt } from "./prompts-task.js";
@@ -168,7 +168,7 @@ export function lastCallOutput<T>(ctx: Ctx, role: Role, parse: (v: unknown) => T
   } catch {
     return null;
   }
-  const out = parse(isObj(raw) && isObj(raw.result) ? raw.result.structured_output : undefined);
+  const out = parse(isRecord(raw) && isRecord(raw.result) ? raw.result.structured_output : undefined);
   return typeof out === "string" ? null : out;
 }
 

@@ -162,8 +162,20 @@ export async function runCommand(
   );
 }
 
+/**
+ * Q1: a reader that closes the pipe early (`run --status | head`) ends the output; EPIPE on stdout is a normal end,
+ * so the process exits quietly with 0. Any other stream error is not ours to hide: it is thrown again.
+ */
+export function endOnEpipe(stream: NodeJS.WritableStream, exit: (code: number) => void = (c) => process.exit(c)): void {
+  stream.on("error", (err: NodeJS.ErrnoException) => {
+    if (err.code === "EPIPE") exit(0);
+    else throw err;
+  });
+}
+
 /** Commander action: runs and exits with the engine's code, after stdout has drained (a pipe is async in Node). */
 export async function runAction(mode: string | undefined, description: string | undefined, options: RunOptions): Promise<void> {
+  endOnEpipe(process.stdout);
   const code = await runCommand(mode, description, options);
   // An empty write calls back after every earlier write of this stream is done.
   await new Promise<void>((resolve) => process.stdout.write("", () => resolve()));

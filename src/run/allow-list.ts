@@ -6,7 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { isObj } from "./config.js";
+import { isRecord } from "../utils/is-record.js";
 import { RunError } from "./errors.js";
 import { commandName } from "./engine/command.js";
 import type { Mode, RunConfig } from "./types.js";
@@ -82,7 +82,7 @@ export const checkFailed = (why: string, then = "run again"): string => `The all
 export function listSource(projectDir: string): "setting" | "default" {
   try {
     const gates: unknown = JSON.parse(readFileSync(join(projectDir, ".claude", "gates.json"), "utf8"));
-    return isObj(gates) && isObj(gates.run) && gates.run.allowedCommands !== undefined ? "setting" : "default";
+    return isRecord(gates) && isRecord(gates.run) && gates.run.allowedCommands !== undefined ? "setting" : "default";
   } catch {
     return "default";
   }

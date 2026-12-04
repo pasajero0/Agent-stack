@@ -4,6 +4,7 @@
  */
 
 import type { Complexity, Routing, Tier } from "./types.js";
+import { isRecord } from "../utils/is-record.js";
 
 const MID = "·"; // U+00B7 MIDDLE DOT, the separator inside a route and a cell name
 
@@ -39,9 +40,6 @@ export function parseRoute(value: unknown): Route | null {
   return m ? { model: m[1] as Route["model"], effort: m[2]! } : null;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-
 const has = (o: Record<string, unknown>, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
 
 /** JSON.stringify, then U+007F–U+009F shown as `?`, so a value cannot fake a line. */
@@ -68,7 +66,7 @@ export function checkRouting(value: unknown, cmd = "agent-stack"): string[] {
   if (value === undefined) {
     return [`gates.json has no routing block. Run ${cmd} update to add it (CHANGELOG: Upgrading from 0.4.7).`];
   }
-  if (!isObject(value)) {
+  if (!isRecord(value)) {
     return [`gates.json routing must be an object; got ${show(value)}. Fix it, or remove the key and run ${cmd} update.`];
   }
   const lines: string[] = [];
@@ -78,7 +76,7 @@ export function checkRouting(value: unknown, cmd = "agent-stack"): string[] {
       continue;
     }
     const tier = value[t];
-    if (!isObject(tier)) {
+    if (!isRecord(tier)) {
       lines.push(`gates.json routing.${t} must be an object with low, medium and high; got ${show(tier)}.`);
       continue;
     }
@@ -102,7 +100,7 @@ export function checkRouting(value: unknown, cmd = "agent-stack"): string[] {
   const inner = new Set<string>(COMPLEXITIES);
   for (const t of TIERS) {
     const tier = value[t];
-    if (!isObject(tier)) continue;
+    if (!isRecord(tier)) continue;
     for (const k of Object.keys(tier)) {
       if (!inner.has(k)) lines.push(`gates.json routing.${t}.${show(k)} is not a routing key; remove it.`);
     }
