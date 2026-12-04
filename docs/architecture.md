@@ -311,7 +311,7 @@ Order: ports and adapters inside the driver first (0.6.9), plugin contracts afte
 
 ### How the driver is tuned
 
-Speed with a quality floor, one bottleneck at a time: `docs/driver-tuning.md` (targets, the loop, and the
+Speed with a quality floor, one bottleneck at a time (ADR 0013): `docs/driver-tuning.md` (targets, the loop, and the
 engineering ideas behind it).
 
 ### Alternatives not taken
