@@ -80,8 +80,8 @@ export const START_NOTE = "its verify passed before the task started";
  * stop: a docs-only task may well have `true`.
  */
 async function startCheck(ctx: Ctx, task: RunTask, info: TaskInfo): Promise<void> {
-  const cmd = ctx.mode.startCheck?.(ctx, task, info) ?? null;
-  if (cmd === null) return;
+  if (info.verify.trim() === "") return;
+  const cmd = `.claude/bin/verify --dry ${task.id}`;
   const r = await driverCheck(ctx, cmd, `${task.id} verify`);
   if (r.aborted) throw new Interrupted();
   if (r.timedOut) throw timedOutError(ctx, "start check", r);

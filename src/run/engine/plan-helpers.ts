@@ -15,7 +15,7 @@ import { criteriaOf, type PlanTask } from "./plan-file.js";
 export function planTaskInfo(t: PlanTask, specMd: string): TaskInfo {
   const criteria = criteriaOf(specMd, t.ac);
   const risky = [t.desc, ...criteria].some(isRisky);
-  return { id: t.id, desc: t.desc, criteria, tier: t.tier, complexity: t.complexity, risky, fix: false, verify: t.verify };
+  return { id: t.id, desc: t.desc, criteria, tier: t.tier, complexity: t.complexity, risky, fix: false, verify: t.verify, checkCmd: `.claude/bin/verify ${t.id}` };
 }
 
 /** A broken allow list check: exit 1 with `next` kept and the resume hint (allow1 AC-5). */

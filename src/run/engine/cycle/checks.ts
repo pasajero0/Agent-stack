@@ -10,7 +10,7 @@ import { driverCheck } from "../driver-check.js";
 import { splitListed } from "../frozen.js";
 import { finishReplaceVerify } from "../replace-verify.js";
 import { changedTestFiles, noteGreen, testFileCommand, workTree } from "../test-files.js";
-import { baseOf, taskOf, timedOutError, toLimit } from "../task-core.js";
+import { baseOf, lintItems, taskOf, timedOutError, toLimit } from "../task-core.js";
 import { newChanges, newPassedChanges, pinnedTitles, testChangesText } from "../task-changes.js";
 import { taskNext } from "../transitions.js";
 import { lastCallOutput } from "./implement.js";
@@ -83,10 +83,14 @@ export const checks: StepHandler = async (ctx, id) => {
   else delete task.passedChanges;
   finishReplaceVerify(ctx, task);
   const info = ctx.mode.taskInfo(ctx, task.id);
-  const items = ctx.mode.checkItems(ctx, task, info);
-  // Q1: the test files this task added or changed run first, so a red new test shows at once.
+  // cycle1 AC-1: the test files this task added or changed run first (Q1: a red new test shows at once), then the
+  // task's checkCmd, then lint.
+  const items: CheckItem[] = [];
   const fileCmd = testFileCommand(ctx.cfg.commands.testFile, changedTestFiles(ctx.projectDir, baseOf(task), ctx.cfg.testGlobs));
-  if (fileCmd !== "") items.unshift({ label: "test-files", cmd: fileCmd });
+  if (fileCmd !== "") items.push({ label: "test-files", cmd: fileCmd });
+  // The label tells whatOf and checkFeedback what the command is; an empty command is a verify in task mode.
+  const isVerify = info.checkCmd.startsWith(".claude/bin/verify") || (info.checkCmd === "" && ctx.run.mode === "task");
+  items.push({ label: isVerify ? "verify" : "test", cmd: info.checkCmd }, ...lintItems(ctx, task));
   const runs: CheckRun[] = [];
   // Q1: the tree the checks run on; a check that changes a file leaves no tree to mark green.
   const tree = workTree(ctx.projectDir);

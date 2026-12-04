@@ -63,6 +63,8 @@ export interface TaskInfo {
   fix: boolean;
   /** The task's verify command; empty in quick mode. */
   verify: string;
+  /** The command the checks step runs after the test files (cycle1 AC-1); empty is a skipped entry. */
+  checkCmd: string;
 }
 
 export interface CheckItem {
@@ -96,8 +98,6 @@ export interface ModeSteps {
   /** Mode refusals (a `RunError`) and the run's initial fields. */
   start(input: StartInput): StartPlan;
   taskInfo(ctx: Ctx, id: string): TaskInfo;
-  /** Commands of the checks step (AC-19, AC-22, AC-25). */
-  checkItems(ctx: Ctx, task: RunTask, info: TaskInfo): CheckItem[];
   /**
    * Whether the green checks are followed by a review (AC-20, AC-25). `diffLines` is the task diff size; an
    * empty diff (0) is reviewed too unless the mode says otherwise (AC-46).
@@ -109,8 +109,6 @@ export interface ModeSteps {
   nextTaskAfter(ctx: Ctx, id: string): string | null;
   /** The final check gate:accept runs first, or null for none (AC-21, AC-61). */
   finalCheck?(ctx: Ctx): CheckItem | null;
-  /** The command the start check runs before a task's first attempt, or null for none (AC-63). */
-  startCheck?(ctx: Ctx, task: RunTask, info: TaskInfo): string | null;
 }
 
 /** Thrown when the signal aborts a call or a gate; the loop writes the run and exits 1 (AC-51). */
