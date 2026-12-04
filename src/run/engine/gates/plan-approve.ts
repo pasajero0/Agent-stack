@@ -55,7 +55,13 @@ function planCard(ctx: Ctx, stage: string, view: PlanView, text: string, green: 
   const { tasks, refused } = view;
   const specMd = readSpec(ctx.projectDir, ctx.cfg, stage);
   const f = new Facts();
+  const kept = keptLines(ctx, tasks);
   for (const t of tasks) {
+    const line = kept.get(t.id);
+    if (line !== undefined) {
+      f.add(line);
+      continue;
+    }
     const info = planTaskInfo(t, specMd);
     const route = implementRoute(ctx.cfg.routing, info, { ...newTask(t.id), attempts: 1 });
     const split = t.tier === "L" ? ` · not split: ${splitText(t.splitReason ?? "")}` : "";
@@ -71,6 +77,8 @@ function planCard(ctx: Ctx, stage: string, view: PlanView, text: string, green: 
     }
   }
   if (refused.size > 0) f.whole(`${refused.size} verify command(s) are refused by the allow list; the plan cannot be approved.`);
+  const marker = ctx.run.replan;
+  if (marker?.patch != null && marker.task !== null) f.add(`work of ${marker.task} saved in ${marker.patch}`);
   f.add(`full task text: ${relative(ctx.projectDir, tasksPath(ctx.projectDir, stage))}`, `branch: ${ctx.run.branch}`);
   // AC-81: the work time this plan should take, from the earlier runs in this repo.
   const e = estimate(ctx.projectDir, ctx.run, tasks.length);
@@ -84,7 +92,7 @@ function planCard(ctx: Ctx, stage: string, view: PlanView, text: string, green: 
       : { text: "approve the plan; each verify runs as written", default: null, answers: [A.approve, reject, A.cancel] };
   return {
     gate: "plan-approve",
-    title: `Plan ${stage}: ${tasks.length} task(s)`,
+    title: ctx.run.replan === undefined ? `Plan ${stage}: ${tasks.length} task(s)` : `Plan ${stage}: replan · ${tasks.length - kept.size} new, ${doneCount(kept)} done`,
     facts: f.list,
     keep: f.keep,
     prompts: [prompt],
@@ -92,6 +100,24 @@ function planCard(ctx: Ctx, stage: string, view: PlanView, text: string, green: 
     hint: resumeHint(ctx.run.id),
   };
 }
+
+/**
+ * After a replan (marker set): the card line of each done and deferred sub-task by id (replan1 AC-5). A done one is
+ * `<id> done (<sha7>)`, or `(empty)` for an empty commit; a deferred one is `<id> deferred (kept)`. Empty with no marker.
+ */
+function keptLines(ctx: Ctx, tasks: PlanTask[]): Map<string, string> {
+  const lines = new Map<string, string>();
+  if (ctx.run.replan === undefined) return lines;
+  for (const t of tasks) {
+    const rec = ctx.run.tasks.find((x) => x.id === t.id);
+    if (rec === undefined) continue;
+    if (rec.deferred !== undefined) lines.set(t.id, `${t.id} deferred (kept)`);
+    else if (rec.commit !== null) lines.set(t.id, `${t.id} done (${rec.commit === "empty" ? "empty" : rec.commit.slice(0, 7)})`);
+  }
+  return lines;
+}
+
+const doneCount = (kept: Map<string, string>): number => [...kept.values()].filter((l) => l.includes(" done (")).length;
 
 /** A splitReason on one line: each whitespace run is one space, other control chars are `?` (effort1 AC-8). */
 function splitText(s: string): string {
@@ -117,8 +143,9 @@ function cardSource(ctx: Ctx, text: string, view: PlanView): string {
  */
 async function greenOnBase(ctx: Ctx, view: PlanView): Promise<Set<string>> {
   const green = new Set<string>();
+  const kept = keptLines(ctx, view.tasks);
   for (const t of view.tasks) {
-    if (view.refused.has(t.id) || t.verify.trim() === "") continue;
+    if (kept.has(t.id) || view.refused.has(t.id) || t.verify.trim() === "") continue;
     // Through `verify --dry`, as the start check does: guarded like any verify, and nothing is recorded (AC-63).
     const r = await driverCheck(ctx, `.claude/bin/verify --dry ${t.id}`, `${t.id} verify`);
     if (r.aborted) throw new Interrupted();
