@@ -43,6 +43,8 @@ const DEFAULTS = {
   checkTimeoutMin: 15,
   quietTimeoutMin: 5,
   quickReviewLines: 120,
+  attempts: 2,
+  reviewSkip: null,
   loadWarn: 20,
   maxLoad: 40,
   loadResume: 20,
@@ -169,6 +171,50 @@ describe("loadRunConfig", () => {
       writeGates(gates);
       expect(refusal(JSON.stringify(gates)).message).toContain(key);
     }
+  });
+
+  it("cycle1 AC-10: run.attempts that is not a whole number >= 1 is refused, naming the key and the value", () => {
+    for (const v of [0, 1.5, "2"]) {
+      writeGates({ run: { attempts: v } });
+      const msg = refusal(`attempts=${JSON.stringify(v)}`).message;
+      expect(msg).toContain("run.attempts");
+      expect(msg).toContain(JSON.stringify(v));
+    }
+  });
+
+  it("cycle1 AC-10: run.attempts and run.reviewSkip take valid values", () => {
+    writeGates({ run: { attempts: 3, reviewSkip: { paths: ["docs/", "*.md"], maxLines: 40 } } });
+    const c = loadRunConfig(dir);
+    expect(c.attempts).toBe(3);
+    expect(c.reviewSkip).toEqual({ paths: ["docs/", "*.md"], maxLines: 40 });
+  });
+
+  it("cycle1 AC-10: run.reviewSkip that is not exactly {paths: string[], maxLines: whole >= 1} is refused, naming the key and the value", () => {
+    const bad: unknown[] = [
+      { maxLines: 10 },
+      { paths: ["docs/"], maxLines: 10, extra: true },
+      { paths: ["docs/", 3], maxLines: 10 },
+      { paths: "docs/", maxLines: 10 },
+      { paths: ["docs/"], maxLines: 0 },
+      { paths: ["docs/"], maxLines: 1.5 },
+      { paths: ["docs/"] },
+      "docs/",
+      [],
+      null,
+    ];
+    for (const v of bad) {
+      writeGates({ run: { reviewSkip: v } });
+      const msg = refusal(`reviewSkip=${JSON.stringify(v)}`).message;
+      expect(msg).toContain("run.reviewSkip");
+      expect(msg).toContain(JSON.stringify(v));
+    }
+  });
+
+  it("cycle1 AC-12: a gates.json with neither key gives attempts 2 and reviewSkip null", () => {
+    writeGates({ run: { maxTurns: 10 } });
+    const c = loadRunConfig(dir);
+    expect(c.attempts).toBe(2);
+    expect(c.reviewSkip).toBeNull();
   });
 
   it("refuses a missing or malformed gates.json with exit code 1", () => {

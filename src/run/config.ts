@@ -14,6 +14,7 @@ const DEFAULTS = {
   checkTimeoutMin: 15,
   quietTimeoutMin: 5,
   quickReviewLines: 120,
+  attempts: 2,
   loadWarn: 20,
   maxLoad: 40,
   loadResume: 20,
@@ -47,6 +48,29 @@ function fuse(o: Obj): Fuse {
   if (f) return f;
   throw new RunError(
     `gates.json run.fuse must be {"calls": n} (whole n > 0), {"usd": n} (n > 0) or "off"; got ${JSON.stringify(o.fuse)}. Fix .claude/gates.json.`,
+    1
+  );
+}
+
+/** `{paths: string[], maxLines: n}` (integer n > 0) with no other key; null for anything else. */
+function parseReviewSkip(v: unknown): RunConfig["reviewSkip"] {
+  if (!isRecord(v)) return null;
+  const keys = Object.keys(v).sort();
+  if (keys.length !== 2 || keys[0] !== "maxLines" || keys[1] !== "paths") return null;
+  const { paths, maxLines } = v;
+  if (!Array.isArray(paths) || !paths.every((x): x is string => typeof x === "string")) return null;
+  if (!isPositiveInt(maxLines)) return null;
+  return { paths, maxLines };
+}
+
+/** `run.reviewSkip` (cycle1 AC-10): absent is null; anything but the exact object refuses the run. */
+function reviewSkip(o: Obj, key: string): RunConfig["reviewSkip"] {
+  const v = o[key];
+  if (v === undefined) return null;
+  const r = parseReviewSkip(v);
+  if (r) return r;
+  throw new RunError(
+    `gates.json run.${key} must be {"paths": [strings], "maxLines": n} (whole n > 0) and no other key; got ${JSON.stringify(v)}. Fix .claude/gates.json.`,
     1
   );
 }
@@ -138,6 +162,8 @@ export function loadRunConfig(projectDir: string): RunConfig {
     checkTimeoutMin: positive(run, "checkTimeoutMin", DEFAULTS.checkTimeoutMin),
     quietTimeoutMin: positive(run, "quietTimeoutMin", DEFAULTS.quietTimeoutMin),
     quickReviewLines: positiveInt(run, "quickReviewLines", DEFAULTS.quickReviewLines),
+    attempts: positiveInt(run, "attempts", DEFAULTS.attempts),
+    reviewSkip: reviewSkip(run, "reviewSkip"),
     // Q1 load guard: the 1-minute load average above which the driver warns, waits (the load pause) and goes on again.
     ...loadLevels(run),
     commands: {

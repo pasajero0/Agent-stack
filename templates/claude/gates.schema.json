@@ -229,7 +229,18 @@
         "stepTimeoutMin": { "type": "number", "exclusiveMinimum": 0, "description": "The minutes a model call may take.", "default": 30 },
         "checkTimeoutMin": { "type": "number", "exclusiveMinimum": 0, "description": "The minutes a check command may take.", "default": 15 },
         "quietTimeoutMin": { "type": "number", "exclusiveMinimum": 0, "description": "The minutes a model call may stay quiet before it is stopped and started once more.", "default": 5 },
-        "quickReviewLines": { "type": "integer", "minimum": 1, "description": "The changed lines above which run quick starts a review.", "default": 120 },
+        "quickReviewLines": { "type": "integer", "minimum": 1, "description": "The diff lines up to which a review is small (sonnet).", "default": 120 },
+        "attempts": { "type": "integer", "minimum": 1, "description": "The attempts one task may use, shared by every kind of failure.", "default": 2 },
+        "reviewSkip": {
+          "type": "object",
+          "description": "The safe changes the driver commits with no review: every changed file matches a glob of paths (* crosses /) and the diff has at most maxLines lines. A never-skip file is always reviewed. Absent means every task is reviewed.",
+          "properties": {
+            "paths": { "type": "array", "items": { "type": "string" } },
+            "maxLines": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["paths", "maxLines"],
+          "additionalProperties": false
+        },
         "loadWarn": { "type": "number", "exclusiveMinimum": 0, "description": "The 1-minute load average above which the driver prints one warning line.", "default": 20 },
         "maxLoad": { "type": "number", "exclusiveMinimum": 0, "description": "The 1-minute load average above which the driver cleans up its own processes and waits before a step.", "default": 40 },
         "loadResume": { "type": "number", "exclusiveMinimum": 0, "description": "The driver waits until the 1-minute load average is below this, then goes on.", "default": 20 },

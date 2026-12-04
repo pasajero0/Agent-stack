@@ -16,6 +16,7 @@ const DEFAULTS = {
   checkTimeoutMin: 15,
   quietTimeoutMin: 5,
   quickReviewLines: 120,
+  attempts: 2,
   loadWarn: 20,
   maxLoad: 40,
   loadResume: 20,
@@ -78,6 +79,18 @@ describe("Q1: the run settings in gates.json", () => {
     expect(JSON.parse(once).run.quietTimeoutMin).toBe(5);
     await updateCommand();
     expect(readGates()).toBe(once);
+  });
+
+  it("cycle1 AC-12: update adds run.attempts and never reviewSkip", async () => {
+    const gates = JSON.parse(readGates());
+    expect(gates.run).not.toHaveProperty("reviewSkip");
+    const { attempts: _a, ...rest } = gates.run;
+    writeGates({ ...gates, run: { ...rest, quickReviewLines: 80 } });
+    await updateCommand();
+    const run = JSON.parse(readGates()).run;
+    expect(run.attempts).toBe(2);
+    expect(run.quickReviewLines).toBe(80);
+    expect(run).not.toHaveProperty("reviewSkip");
   });
 
   it("v04 AC-101: a run value that is not an object is left as it is", async () => {

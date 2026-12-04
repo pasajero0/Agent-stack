@@ -271,6 +271,10 @@ export interface RunConfig extends LoadSettings {
   /** Q1: minutes a call may print nothing, with no Bash tool open, before the driver stops it and starts it again. */
   quietTimeoutMin: number;
   quickReviewLines: number;
+  /** cycle1: the attempts one task may use, shared by every kind of failure (default 2). */
+  attempts: number;
+  /** cycle1: `run.reviewSkip`, the paths and line limit of a diff that needs no review; null when absent. */
+  reviewSkip: { paths: string[]; maxLines: number } | null;
   /** `testFile`: a prefix that runs the test files given after it (e.g. `pnpm vitest run`); the implement role may use it. */
   commands: { test: string; lint: string; testFile?: string };
   lintMatch: string[];
