@@ -41,15 +41,54 @@ function planView(ctx: Ctx, tasks: PlanTask[]): PlanView {
 /** `<id>: <reason>: <text>` for each refused verify: the reject's record and the plan role's prompt (allow1 AC-9). */
 const refusedItems = (view: PlanView): string[] => [...view.refused].map(([id, why]) => `${id}: ${why}`);
 
+/** vitest options that take the next word as their value (the `--opt=value` form is one word). */
+const VALUE_OPTIONS = new Set(["-t", "--testNamePattern", "-r", "--root", "-c", "--config", "--reporter", "--outputFile", "--project", "--dir", "--environment", "--pool", "--shard", "--mode"]);
+
+/** Splits a shell line on `&&`, `||`, `;`, `|` outside quotes; words lose their quotes. */
+function shellSegments(line: string): string[][] {
+  const segs: string[][] = [[]];
+  let word = "";
+  let has = false;
+  let quote = "";
+  const endWord = (): void => {
+    if (has) (segs[segs.length - 1] as string[]).push(word);
+    word = "";
+    has = false;
+  };
+  for (const c of line) {
+    if (quote) {
+      if (c === quote) quote = "";
+      else word += c;
+    } else if (c === "'" || c === '"') {
+      quote = c;
+      has = true;
+    } else if (c === "&" || c === "|" || c === ";") {
+      endWord();
+      if ((segs[segs.length - 1] as string[]).length > 0) segs.push([]);
+    } else if (/\s/.test(c)) endWord();
+    else {
+      word += c;
+      has = true;
+    }
+  }
+  endWord();
+  return segs;
+}
+
 /** Q2: true when a verify runs a whole test folder or the full suite (`pnpm test`, `test:fast`, `vitest run` on no file). */
 export function isWideVerify(verify: string): boolean {
-  for (const seg of verify.split(/&&|\|\||;|\|/)) {
-    const words = seg.trim().split(/\s+/);
+  for (const words of shellSegments(verify)) {
     if (/^(?:pnpm|npm|yarn)$/.test(words[0] ?? "") && words.some((w) => /^test(?::[\w-]+)?$/.test(w))) return true;
     if (words.some((w) => /^test:[\w-]+$/.test(w))) return true;
     const i = words.indexOf("vitest");
     if (i >= 0 && words[i + 1] === "run") {
-      const args = words.slice(i + 2).filter((w) => !w.startsWith("-"));
+      const args: string[] = [];
+      const rest = words.slice(i + 2);
+      for (let j = 0; j < rest.length; j++) {
+        const w = rest[j] as string;
+        if (!w.startsWith("-")) args.push(w);
+        else if (VALUE_OPTIONS.has(w)) j++;
+      }
       if (args.length === 0 || args.some((a) => !/\.(?:test|spec)\.[a-z]+$/.test(a))) return true;
     }
   }
@@ -61,7 +100,7 @@ export function checksAbsent(verify: string): boolean {
   return /(?:\btest|\[)\s+!\s+-[fe]\b/.test(verify) || /(?:^|[\s;&|])!\s+(?:test|\[)\s+-[fe]\b/.test(verify);
 }
 
-const NO_APPROVE ="This plan has refused verify commands: answer r (reject, then a comment) or c (cancel).";
+const NO_APPROVE = "This plan has refused verify commands: answer r (reject, then a comment) or c (cancel).";
 
 /** `AC-1,3,5`: the ids with the `AC-` prefix written once (AC-68). */
 export function criteriaText(ids: string[]): string {

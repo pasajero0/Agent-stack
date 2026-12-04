@@ -4,13 +4,19 @@ import { checksAbsent, isWideVerify } from "../../src/run/engine/gates/plan-appr
 
 describe("plan-approve verify flags", () => {
   it("Q2 AC-1: a verify on a folder or the full suite is wide", () => {
-    for (const v of ["pnpm test", "pnpm test:fast", "pnpm vitest run", "pnpm vitest run tests/run", "pnpm typecheck && pnpm test:fast"]) {
+    for (const v of ["pnpm test", "pnpm test:fast", "pnpm vitest run", "pnpm vitest run tests/run", 'pnpm vitest run tests/run -t "a|b"',"pnpm typecheck && pnpm test:fast"]) {
       expect(isWideVerify(v), v).toBe(true);
     }
   });
 
   it("Q2 AC-1: a verify on the task's own test files is not wide", () => {
-    for (const v of ["pnpm vitest run tests/run/a.test.ts", "pnpm vitest run tests/a.test.ts tests/b.spec.ts --reporter=dot", "pnpm typecheck", "test -f a.txt"]) {
+    for (const v of [
+      'pnpm vitest run tests/run/a.test.ts -t "cycle1 AC-(1|3)"',
+      "pnpm vitest run tests/run/a.test.ts -t 'cycle1 AC-1'",
+      "pnpm vitest run tests/run/a.test.ts --testNamePattern cycle1",
+      'pnpm vitest run "tests/run/a.test.ts"',
+      "pnpm vitest run tests/run/a.test.ts --reporter dot",
+      "pnpm vitest run tests/run/a.test.ts","pnpm vitest run tests/a.test.ts tests/b.spec.ts --reporter=dot", "pnpm typecheck", "test -f a.txt"]) {
       expect(isWideVerify(v), v).toBe(false);
     }
   });
