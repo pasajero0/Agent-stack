@@ -85,7 +85,8 @@ export const review: StepHandler = async (ctx, id) => {
   if (r.kind === "fuse") return toLimit(ctx, "fuse", ctx.run.next);
   // The start check's note (AC-63) outlives the review's own notes, which replace each other.
   task.notes = [...task.notes.filter((n) => n.startsWith(START_NOTE)), ...reviewNotes(r.value)];
-  const hasCriteria = info.criteria.length > 0;
+  // Only a plan task of a story (task mode with a stage) can list no criteria; a quick task keeps verifyProves.
+  const hasCriteria = info.criteria.length > 0 || stageSpec(ctx) === null;
   if (!isBlocking(r.value, hasCriteria)) return { type: "pass" };
   const count = blockingCount(r.value, hasCriteria);
   const previous = task.blockingCount;

@@ -127,11 +127,26 @@ describe("quick mode: attempts, review and the fuse", () => {
     expect(sh(r.dir, "rev-list", "--count", `main..${BRANCH}`)).toBe("1");
   });
 
+  it("Q1: a quick task has no criteria list, yet verifyProves false still blocks it", async () => {
+    const r = repo({ run: { quickReviewLines: 1 } });
+    r.script([
+      impl({ writes: { "notes.txt": lines(4) } }),
+      review({ verifyProves: false }),
+      impl({ model: "opus" }),
+      review(),
+    ]);
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    expect(code, text(r)).toBe(0);
+    const task = r.run().tasks[0];
+    expect(task?.attempts).toBe(2);
+    expect(task?.lastFeedback).toContain("verify does not prove the task's criteria");
+  });
+
   it("v04 AC-39: a blocking count not lower than at the previous review stops at gate:limit (review loop)", async () => {
     const r = repo({ run: { quickReviewLines: 1 } });
     r.script([
       impl({ writes: { "notes.txt": lines(4) } }),
-      review({ quality: "fail" }),
+      review({ verifyProves: false }),
       impl({ model: "opus" }),
       review({ quality: "fail" }),
     ]);
