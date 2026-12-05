@@ -267,6 +267,15 @@ describe("role prompts", () => {
     expect(reviewPrompt(agentProject(), base)).not.toContain("listed each change");
   });
 
+  it("Q1: review gets every human answer of the task and is told they change the task text", () => {
+    const base = { taskId: "T1", taskDesc: "d", criteria: ["c"], diff: "+line", report: "r", verify: "" };
+    const p = reviewPrompt(agentProject(), { ...base, humanAnswers: ["use option B", "skip the docs"] });
+    expect(p).toContain("FROM THE HUMAN: use option B");
+    expect(p).toContain("FROM THE HUMAN: skip the docs");
+    expect(p).toMatch(/answers from the human change the task text/);
+    expect(reviewPrompt(agentProject(), base)).not.toContain("FROM THE HUMAN");
+  });
+
   it("v04 AC-67: review takes its rules from the code-reviewer agent, without the frontmatter", () => {
     const p = reviewPrompt(agentProject(), { taskId: "T1", taskDesc: "d", criteria: ["c"], diff: "+line", report: "r", verify: "" });
     expect(p).toContain("RULE-X: every issue needs evidence.");

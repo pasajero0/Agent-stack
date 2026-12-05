@@ -74,8 +74,9 @@ export function conflictText(c: TestConflict, criteria: string[]): string {
 
 export function reviewPrompt(
   projectDir: string,
-  p: { taskId: string; taskDesc: string; criteria: string[]; diff: string; report: string; verify: string; verifyChanges?: { from: string; to: string }[]; listedChanges?: string[] }
+  p: { taskId: string; taskDesc: string; criteria: string[]; diff: string; report: string; verify: string; verifyChanges?: { from: string; to: string }[]; listedChanges?: string[]; humanAnswers?: string[] }
 ): string {
+  const answers = p.humanAnswers ?? [];
   // checks1 Contract: the agent loads first, so a missing agent still gives its own error.
   const agent = loadAgent(projectDir, "code-reviewer", { re: /Task review/, what: '"Task review" item' });
   return [
@@ -95,6 +96,9 @@ export function reviewPrompt(
     "",
     "Criteria:",
     ...(p.criteria.length ? p.criteria : ["(none listed)"]),
+    ...(answers.length > 0
+      ? ["", ...answers.map((a) => `FROM THE HUMAN: ${a}`), "These answers from the human change the task text: judge the diff against the task text as these answers change it."]
+      : []),
     "",
     `Verify: ${p.verify.trim() === "" ? "(none)" : `\`${p.verify}\``}`,
     "",
