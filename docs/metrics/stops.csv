@@ -109,3 +109,6 @@ format,run_id,task,reason,answer,time
 1,r-20261204-233155,Q1,test-conflict,allow,2026-12-04T22:34:11.009Z
 1,r-20261204-233155,Q1,test-conflict,allow,2026-12-04T22:39:15.744Z
 1,r-20261204-234326,Q1,test-conflict,retry,2026-12-04T22:48:04.155Z
+1,r-20261205-000727,Q1,test-conflict,allow,2026-12-04T23:31:29.085Z
+1,r-20261205-000727,F1,test-conflict,allow,2026-12-04T23:56:23.367Z
+1,r-20261205-000727,F1,attempts,cancel,2026-12-04T23:58:52.661Z
