@@ -131,7 +131,7 @@ describe("quick mode: attempts, review and the fuse", () => {
     const r = repo({ run: { quickReviewLines: 1 } });
     r.script([
       impl({ writes: { "notes.txt": lines(4) } }),
-      review({ verifyProves: false }),
+      review({ quality: "fail" }),
       impl({ model: "opus" }),
       review({ quality: "fail" }),
     ]);

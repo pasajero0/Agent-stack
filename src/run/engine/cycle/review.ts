@@ -56,13 +56,13 @@ function reviewNotes(r: ReviewOutput): string[] {
   return notes;
 }
 
-function blockingItems(r: ReviewOutput): string {
+function blockingItems(r: ReviewOutput, hasCriteria: boolean): string {
   const items: string[] = [];
   if (r.spec === "fail") items.push("spec: fail");
   if (r.quality === "fail") items.push("quality: fail");
-  if (!r.verifyProves) items.push("verify does not prove the task's criteria");
+  if (!r.verifyProves && hasCriteria) items.push("verify does not prove the task's criteria");
   for (const f of r.findings) if (f.severity === "critical") items.push(`critical: ${f.text}${where(f)}`);
-  return `The review blocks (count ${blockingCount(r)}):\n${items.map((i) => `- ${i}`).join("\n")}`;
+  return `The review blocks (count ${blockingCount(r, hasCriteria)}):\n${items.map((i) => `- ${i}`).join("\n")}`;
 }
 
 /**
@@ -85,11 +85,12 @@ export const review: StepHandler = async (ctx, id) => {
   if (r.kind === "fuse") return toLimit(ctx, "fuse", ctx.run.next);
   // The start check's note (AC-63) outlives the review's own notes, which replace each other.
   task.notes = [...task.notes.filter((n) => n.startsWith(START_NOTE)), ...reviewNotes(r.value)];
-  if (!isBlocking(r.value)) return { type: "pass" };
-  const count = blockingCount(r.value);
+  const hasCriteria = info.criteria.length > 0;
+  if (!isBlocking(r.value, hasCriteria)) return { type: "pass" };
+  const count = blockingCount(r.value, hasCriteria);
   const previous = task.blockingCount;
   task.blockingCount = count;
-  const feedback = blockingItems(r.value);
+  const feedback = blockingItems(r.value, hasCriteria);
   if (previous !== null && count >= previous) {
     task.lastFeedback = feedback;
     return toLimit(ctx, "review-loop", taskNext("implement", task.id));

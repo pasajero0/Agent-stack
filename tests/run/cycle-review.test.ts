@@ -32,6 +32,54 @@ const reviewModels = (r: Repo): (string | undefined)[] => r.logged().filter(isRe
 /** The review depth the run file records for T1. */
 const depthOf = (r: Repo): string | undefined => r.run().tasks.find((t) => t.id === "T1")?.reviewDepth;
 
+describe("Q1: verifyProves is ignored for a task with no criteria", () => {
+  /** T1 lists no criteria; T2 covers the spec's two. */
+  const NONE_THEN_ALL: PlanTask[] = [
+    { id: "T1", ac: [], desc: "create the hello file", verify: "test -f src/hello.ts" },
+    { id: "T2", ac: ["AC-1", "AC-2"], desc: "create the two file", verify: "test -f src/two.ts" },
+  ];
+  const two = (o: Parameters<typeof impl>[0] = {}): Json => impl({ writes: { "src/two.ts": lines(3) }, ...o });
+
+  it("Q1: a review whose only blocking item is verifyProves false passes a task with no criteria", async () => {
+    const r = repo();
+    await toPlanApprove(r, [plan({ tasks: NONE_THEN_ALL }), srcLines(30), review({ model: "opus", verifyProves: false }), two(), review({ model: "opus" })]);
+    expect(await resumeRun({ ...r.opts({ gate: ["a", "a"] }) }), text(r)).toBe(0);
+    const run = r.run();
+    expect(run.status).toBe("finished");
+    expect(run.tasks.find((t) => t.id === "T1")?.attempts).toBe(1);
+    expect(reviewModels(r)).toEqual(["opus", "opus"]);
+  });
+
+  it("Q1: the same review blocks a task with criteria and lists verifyProves in the feedback", async () => {
+    const r = repo();
+    const code = await taskRun(r, [srcLines(30), review({ model: "opus", verifyProves: false }), srcLines(31, { model: "opus" }), review({ model: "opus" })]);
+    expect(code, text(r)).toBe(0);
+    const run = r.run();
+    expect(run.tasks.find((t) => t.id === "T1")?.attempts).toBe(2);
+    expect(r.logged().some((c) => c.prompt.includes("verify does not prove the task's criteria"))).toBe(true);
+  });
+
+  it("Q1: with no criteria a critical finding still blocks and verifyProves is not listed", async () => {
+    const r = repo();
+    await toPlanApprove(r, [
+      plan({ tasks: NONE_THEN_ALL }),
+      srcLines(30),
+      review({ model: "opus", verifyProves: false, quality: "fail" }),
+      srcLines(31, { model: "opus" }),
+      review({ model: "opus", verifyProves: false }),
+      two(),
+      review({ model: "opus" }),
+    ]);
+    expect(await resumeRun({ ...r.opts({ gate: ["a", "a"] }) }), text(r)).toBe(0);
+    const feedback = r.logged().filter((c) => c.prompt.includes("The review blocks"));
+    expect(feedback.length).toBeGreaterThan(0);
+    for (const c of feedback) {
+      expect(c.prompt).toContain("(count 1)");
+      expect(c.prompt).not.toContain("verify does not prove");
+    }
+  });
+});
+
 describe("cycle1: both review depths use the opus model", () => {
   it("cycle1 AC-5: a 30-line src change in task mode gets a small review, recorded, with --model opus", async () => {
     const r = repo();

@@ -167,7 +167,7 @@ describe("Q1: the human's answers at gate:limit", () => {
 
   it("Q1: v at a review-loop stop and raise at a fuse stop record the reason", async () => {
     const r = repo({ run: { quickReviewLines: 1 } });
-    r.script([impl({ writes: { "notes.txt": lines(4) } }), review({ verifyProves: false }), impl({ model: "opus" }), review({ quality: "fail" })]);
+    r.script([impl({ writes: { "notes.txt": lines(4) } }), review({ quality: "fail" }), impl({ model: "opus" }), review({ quality: "fail" })]);
     expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
     expect(r.run().limitReason).toBe("review-loop");
     await resumeRun({ ...r.opts({ gate: ["v"] }) });
