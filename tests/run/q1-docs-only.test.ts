@@ -2,6 +2,10 @@
  * Q1: a task that only changes documents lists no acceptance criteria; its verify checks the text, and the review
  * does not block it for a verify that proves no criteria.
  */
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { resumeRun } from "../../src/run/engine/index.js";
@@ -10,8 +14,13 @@ import { reviewPrompt } from "../../src/run/engine/prompts-task.js";
 import { impl, makeFakeExecutable, repo, review, sh, text, type LoggedCall } from "./engine-fixture.js";
 import { plan, planTasks, toPlanApprove, type PlanTask } from "./engine-task-fixture.js";
 
+const tmpDirs: string[] = [];
+
 beforeAll(makeFakeExecutable);
-afterEach(() => cleanupProjects());
+afterEach(() => {
+  cleanupProjects();
+  for (const d of tmpDirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
 
 const TASKS: PlanTask[] = [
   { id: "T1", ac: ["AC-1", "AC-2"], desc: "create the hello file", verify: "test -f hello.txt" },
@@ -32,10 +41,19 @@ describe("Q1: a documents-only task has no criteria", () => {
 
   it("Q1: the review prompt of a task with no criteria says not to block for a verify that proves none", () => {
     const base = { taskId: "T2", taskDesc: "d", diff: "+line", report: "r", verify: "grep -q x NOTES.md" };
-    const none = reviewPrompt(process.cwd(), { ...base, criteria: [] }).replace(/\s+/g, " ");
+    const dir = mkdtempSync(join(tmpdir(), "q1-review-"));
+    tmpDirs.push(dir);
+    for (const [from, to] of [
+      ["agents/code-reviewer.md", "agents/code-reviewer.md"],
+      ["skills/portability/SKILL.md", "skills/portability/SKILL.md"],
+    ]) {
+      mkdirSync(dirname(join(dir, ".claude", to)), { recursive: true });
+      copyFileSync(fileURLToPath(new URL(`../../templates/claude/${from}`, import.meta.url)), join(dir, ".claude", to));
+    }
+    const none = reviewPrompt(dir, { ...base, criteria: [] }).replace(/\s+/g, " ");
     expect(none).toMatch(/lists no criteria/);
     expect(none).toMatch(/Do not block because the verify does not prove criteria/);
-    const some = reviewPrompt(process.cwd(), { ...base, criteria: ["- **AC-1:** x"] });
+    const some = reviewPrompt(dir, { ...base, criteria: ["- **AC-1:** x"] });
     expect(some).not.toContain("lists no criteria");
   });
 
