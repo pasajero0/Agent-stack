@@ -117,3 +117,4 @@ format,run_id,task,reason,answer,time
 1,r-20261205-021954,Q1,test-conflict,allow,2026-12-05T01:27:06.324Z
 1,r-20261205-030352,T2,review-loop,replace-verify,2026-12-05T02:20:26.608Z
 1,r-20261205-041144,Q1,test-conflict,allow,2026-12-05T03:15:50.167Z
+1,r-20261205-043411,Q1,test-conflict,cancel,2026-12-05T04:03:49.137Z
