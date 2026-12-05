@@ -22,7 +22,7 @@ const DEAD = 2 ** 22 + 12345; // above pid_max on macOS (99998) and Linux (at mo
 
 interface RunFixture {
   id?: string;
-  mode?: string;
+  mode?: unknown;
   status?: string;
   branch?: string;
   stage?: string;
@@ -226,6 +226,60 @@ describe("spec-gate: run files with Jira mode names (names1)", () => {
     for (const names of ["other", null]) {
       const dir = anyoneRepo("fix/login");
       writeRun(dir, { mode: "quick", names: names as unknown });
+      writeLock(dir, RUN, LIVE);
+      expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(2);
+    }
+  });
+
+  it.each([
+    ["task", { status: "waiting" }],
+    ["story", { status: "done" }],
+    ["task", { branch: "fix/other" }],
+    ["story", { branch: "fix/other" }],
+  ])("names1 AC-4: a jira %s run that is not live here, codeBy driver blocks (%j)", (mode, extra) => {
+    const dir = repo("fix/login");
+    patchGates(dir, { codeBy: "driver", specGate: "off" });
+    writeRun(dir, { mode, names: "jira", ...extra });
+    writeLock(dir, RUN, LIVE);
+    const r = runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN));
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain("only the driver edits code");
+  });
+
+  it.each(["other", null, 1])("names1 AC-7: names %j gives no quick bypass for quick or task", (names) => {
+    for (const mode of ["quick", "task"]) {
+      const dir = anyoneRepo("fix/login");
+      writeRun(dir, { mode, names });
+      writeLock(dir, RUN, LIVE);
+      expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(2);
+    }
+  });
+
+  it.each(["other", null, 1])("names1 AC-7: names %j gives no run stage for task or story", (names) => {
+    for (const mode of ["task", "story"]) {
+      const dir = stageRepo();
+      writeRun(dir, { mode, names, branch: "v2-login", stage: "B1" });
+      writeLock(dir, RUN, LIVE);
+      expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(2);
+    }
+  });
+
+  it.each(["other", null, 1])("names1 AC-7: names %j still passes the codeBy check", (names) => {
+    for (const mode of ["task", "story"]) {
+      const dir = repo("fix/login");
+      patchGates(dir, { codeBy: "driver", specGate: "off" });
+      writeRun(dir, { mode, names });
+      writeLock(dir, RUN, LIVE);
+      const r = runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN));
+      expect(r.code).toBe(0);
+      expect(r.stderr).not.toContain("only the driver edits code");
+    }
+  });
+
+  it.each([undefined, null, 1])("names1 AC-8: mode %j matches no mode check, with and without names jira", (mode) => {
+    for (const names of [undefined, "jira"]) {
+      const dir = anyoneRepo("fix/login");
+      writeRun(dir, { mode, names });
       writeLock(dir, RUN, LIVE);
       expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(2);
     }
