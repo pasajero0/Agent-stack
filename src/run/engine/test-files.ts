@@ -33,6 +33,26 @@ export function testFileCommand(testFile: string | undefined, files: string[]): 
   return `${prefix} ${files.map((f) => shellQuote(dashSafe(f))).join(" ")}`;
 }
 
+/**
+ * Q1: the files named in the failing lines of a red output (vitest `FAIL path > test` lines) that exist as files
+ * inside the repository, in order, once each. A path outside the repository or one that does not exist is left out.
+ */
+export function failingTestFiles(dir: string, failing: string | undefined): string[] {
+  const found: string[] = [];
+  for (const line of (failing ?? "").split("\n")) {
+    for (const m of line.matchAll(/[\w@./-]+\.[A-Za-z]\w*/g)) {
+      const p = m[0].replace(/^\.\//, "");
+      if (p.startsWith("/") || p.split("/").includes("..") || found.includes(p)) continue;
+      try {
+        if (statSync(join(dir, p)).isFile()) found.push(p);
+      } catch {
+        // not a file in the repository
+      }
+    }
+  }
+  return found;
+}
+
 /** Q1: the code files `commands.related` is given; a document or a config file has no related test. */
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|swift|php|cs|sh)$/;
 
