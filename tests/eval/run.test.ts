@@ -126,7 +126,7 @@ describe("eval runner try loop", () => {
     expect(t?.runId).toMatch(/^r-[0-9]{8}-[0-9]{6}$/);
     expect(readFileSync(join(probe, "runs"), "utf8").split("\n")).toContain(t?.runId);
     expect(readFileSync(join(probe, "subject"), "utf8").trim()).toBe("fix(quick): change the a file");
-    expect(r.stdout).toContain("t1 1/1: gate:accept · check 0 · pass · $0.01 · ");
+    expect(r.stdout).toContain("t1 1/1: gate:accept · check 0 · pass · $0.02 · ");
   }, 60_000);
 
   it("evals1 AC-6: scores pass only when the outcome equals expect and the check exits 0, and records every try field", () => {
@@ -140,7 +140,7 @@ describe("eval runner try loop", () => {
     const [a, b, c] = tasksOf(results(r.outDir)).map((t) => t.tries[0]);
     for (const t of [a, b, c]) {
       expect(Object.keys(t ?? {}).sort()).toEqual([...TRY_KEYS].sort());
-      expect(t?.costUsd).toBe(0.01);
+      expect(t?.costUsd).toBe(0.02);
       expect(t?.costUnknownCalls).toBe(0);
       expect(t?.unusedAnswers).toBe(0);
       expect(t?.error).toBeNull();
@@ -150,8 +150,8 @@ describe("eval runner try loop", () => {
     expect(a).toMatchObject({ n: 1, outcome: "gate:accept", check: 0, pass: true });
     expect(b).toMatchObject({ n: 1, outcome: "gate:accept", check: 4, pass: false });
     expect(c).toMatchObject({ n: 1, outcome: "gate:accept", check: 0, pass: false });
-    expect(r.stdout).toContain("b-check-fails 1/1: gate:accept · check 4 · fail · $0.01 · ");
-    expect(r.stdout).toContain("c-wrong-outcome 1/1: gate:accept · check 0 · fail · $0.01 · ");
+    expect(r.stdout).toContain("b-check-fails 1/1: gate:accept · check 4 · fail · $0.02 · ");
+    expect(r.stdout).toContain("c-wrong-outcome 1/1: gate:accept · check 0 · fail · $0.02 · ");
   }, 60_000);
 
   it("evals1 AC-7: prints the header, task and totals lines with exact pass@1 and pass^k, writes the results file and exits 0", () => {
@@ -169,11 +169,11 @@ describe("eval runner try loop", () => {
     expect(lines[0]).toBe("2 tasks × 2 tries = 4 tries, about $0.40 with the real claude.");
     expect(lines.slice(1, 5).map((l) => l.split(":")[0])).toEqual(["a-all 1/2", "a-all 2/2", "b-half 1/2", "b-half 2/2"]);
     expect(lines[5]?.split(/\s+/)).toEqual(["task", "expect", "tries", "passed", "pass@1", "pass^2", "cost", "time"]);
-    expect(lines[6]?.split(/\s+/).slice(0, 7)).toEqual(["a-all", "gate:accept", "2", "2", "1.00", "1", "$0.02"]);
-    expect(lines[7]?.split(/\s+/).slice(0, 7)).toEqual(["b-half", "gate:accept", "2", "1", "0.50", "0", "$0.02"]);
+    expect(lines[6]?.split(/\s+/).slice(0, 7)).toEqual(["a-all", "gate:accept", "2", "2", "1.00", "1", "$0.04"]);
+    expect(lines[7]?.split(/\s+/).slice(0, 7)).toEqual(["b-half", "gate:accept", "2", "1", "0.50", "0", "$0.04"]);
     expect(lines[6]).toMatch(/ [0-9]+:[0-5][0-9]$/);
     expect(lines[8]).toMatch(
-      new RegExp(`^total: 2 tasks · 4 tries · 3 passed · pass@1 0\\.75 · pass\\^2 0\\.50 · \\$0\\.04 · [0-9]+:[0-5][0-9] · k 2 · ${day}$`),
+      new RegExp(`^total: 2 tasks · 4 tries · 3 passed · pass@1 0\\.75 · pass\\^2 0\\.50 · \\$0\\.08 · [0-9]+:[0-5][0-9] · k 2 · ${day}$`),
     );
     const file = readdirSync(r.outDir)[0] ?? "";
     expect(file).toMatch(/^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}\.json$/);
@@ -198,7 +198,7 @@ describe("eval runner try loop", () => {
     expect(b?.tries.map((t) => [t.n, t.pass])).toEqual([[1, false], [2, true]]);
     const totals = res.totals as Json;
     expect(Object.keys(totals)).toEqual(["tasks", "tries", "passed", "pass1", "passK", "costUsd", "costUnknownCalls", "triesWithUnknownCost", "durationSec"]);
-    expect(totals).toMatchObject({ tasks: 2, tries: 4, passed: 3, pass1: 0.75, passK: 0.5, costUsd: 0.04, costUnknownCalls: 0, triesWithUnknownCost: 0 });
+    expect(totals).toMatchObject({ tasks: 2, tries: 4, passed: 3, pass1: 0.75, passK: 0.5, costUsd: 0.08, costUnknownCalls: 0, triesWithUnknownCost: 0 });
     const sum = [...(a?.tries ?? []), ...(b?.tries ?? [])].reduce((s, t) => s + t.durationSec, 0);
     expect(totals.durationSec).toBe(sum);
   }, 120_000);
@@ -211,8 +211,8 @@ describe("eval runner try loop", () => {
     const res = results(r.outDir);
     expect(res.claude).toBe("fake-claude.mjs");
     expect(tasksOf(res)[0]).toMatchObject({ passed: 1, pass1: 0.33, passK: 0 });
-    expect(res.totals).toMatchObject({ pass1: 0.33, passK: 0, costUsd: 0.03 });
-    expect(r.stdout).toMatch(/total: 1 task · 3 tries · 1 passed · pass@1 0\.33 · pass\^3 0\.00 · \$0\.03 · /);
+    expect(res.totals).toMatchObject({ pass1: 0.33, passK: 0, costUsd: 0.06 });
+    expect(r.stdout).toMatch(/total: 1 task · 3 tries · 1 passed · pass@1 0\.33 · pass\^3 0\.00 · \$0\.06 · /);
   }, 120_000);
 
   it("evals1 AC-13: a failing generate or commit records prepare: <part> failed, starts no driver, runs no check, goes on", () => {
