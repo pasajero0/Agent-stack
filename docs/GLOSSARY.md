@@ -179,6 +179,9 @@ it here first.
 - **Mode** — the path a run takes: **quick** (a task: implement → checks → review → measure → accept), **task**
   (a story: scout → clarify → spec → plan → per sub-task implement → checks → review → commit → measure →
   accept). Not built yet: **bug** (a failing test first), **refactor** (green before and after, tests untouched).
+  - **Mode names** — the `names` field of the run file says which words `mode` uses. No field: the old words
+    (`quick`, `task`). `"jira"`: the size ladder words (`task` for one change, `story` for a feature). The hooks
+    read both (names1); any other value matches no mode.
 - **Size** — clarify's verdict on the work, on the size ladder: **story** or **epic** (the run proposes a split
   and stops). Until the rename clarify may also answer **task** (a full spec with one or two sub-tasks); that
   answer goes away, because a task is a quick run.
