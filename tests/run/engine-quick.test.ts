@@ -488,28 +488,24 @@ describe("quick mode: failures that exit 1", () => {
     return r;
   };
 
-  it("v04 AC-60: a check that times out exits 1 naming the command and the limit, and counts no attempt", async () => {
+  it("v04 AC-60 (Q1): a task check that times out fails the attempt, and the next attempt hears of it", async () => {
     const r = slowRepo();
-    r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } }), impl({ writes: { "never.txt": "x\n" } })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(1);
+    r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } }), impl({ model: "opus", writes: { "more.txt": "x\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
     const run = r.run();
-    expect(run.next).toBe("checks:Q1");
-    expect(run.tasks[0]?.attempts).toBe(1);
-    expect(r.logged().length).toBe(1);
-    const t = text(r);
-    expect(t).toContain(SLOW);
-    expect(t).toMatch(/timed out after .*checkTimeoutMin/);
-    expect(t).not.toMatch(/Check failed/);
+    expect(run.tasks[0]?.attempts).toBe(2);
+    expect(r.logged().length).toBe(2);
+    expect(r.logged()[1]?.prompt).toMatch(/timed out after .*checkTimeoutMin/);
+    expect(r.logged()[1]?.prompt).toContain(SLOW);
+    expect(run.tasks[0]?.lastFeedback).toMatch(/timed out after .*checkTimeoutMin/);
   });
 
-  it("v04 AC-60: --resume after a check timeout runs the same checks again, with no new implement call", async () => {
+  it("v04 AC-60 (Q1): after the last attempt a timed-out check stops at gate:limit (attempts)", async () => {
     const r = slowRepo();
-    r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(1);
-    rmSync(join(r.dir, ".git/slow"), { force: true }); // the human fixes the environment
-    expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(0);
-    expect(r.logged().length).toBe(1);
-    expect(r.run().tasks[0]?.attempts).toBe(1);
+    r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } }), impl({ model: "opus", writes: { "more.txt": "x\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(r.run().gates.map((g) => `${g.gate} ${g.decision}`)).toEqual(["gate:limit cancel"]);
+    expect(text(r)).toContain("attempts");
   });
 
   it("v04 AC-60: a base-check test that times out exits 1 with the limit, not as a red base", async () => {

@@ -9,7 +9,7 @@ import { driverCheck } from "../driver-check.js";
 import { splitListed } from "../frozen.js";
 import { finishReplaceVerify } from "../replace-verify.js";
 import { changedFiles, changedTestFiles, noteGreen, relatedCommand, testFileCommand, workTree } from "../test-files.js";
-import { baseOf, lintItems, taskOf, timedOutError, toLimit } from "../task-core.js";
+import { baseOf, dropVerifyLock, lintItems, taskOf, toLimit } from "../task-core.js";
 import { newChanges, newPassedChanges, pinnedTitles, testChangesText } from "../task-changes.js";
 import { taskNext } from "../transitions.js";
 import { lastCallOutput } from "./implement.js";
@@ -110,8 +110,13 @@ export const checks: StepHandler = async (ctx, id) => {
     if (item.cmd.trim() !== "") number += 1;
     const r = await runItem(ctx, item.cmd, whatOf(item, task.id), number, count);
     if (r.aborted) throw new Interrupted();
-    if (r.timedOut) throw timedOutError(ctx, "checks", r);
     runs.push(r);
+    // Q1: a task check that timed out is red like any other: the lock is dropped, the attempt fails, and the next
+    // attempt hears of it. The rest would hang on the same tree, so the checks end here.
+    if (r.timedOut) {
+      dropVerifyLock(ctx, r);
+      break;
+    }
     // Q1: a red new test ends the checks here; the rest would only run on a tree that is already red.
     if (item.label === "test-files" && !r.skipped && r.exit !== 0) break;
   }
@@ -128,6 +133,9 @@ export const checks: StepHandler = async (ctx, id) => {
   }
   const red = runs.flatMap((r, i) => {
     const item = items[i];
+    if (item && r.timedOut) {
+      return [`Check failed: \`${r.cmd}\` timed out after ${ctx.cfg.checkTimeoutMin} min (checkTimeoutMin). Fix what makes it hang.\nLast lines of its output:\n${r.tail}`];
+    }
     return item && !r.skipped && r.exit !== 0 ? [checkFeedback(ctx, item, r)] : [];
   });
   // Q1: after `v` at gate:limit, a red check stops there again with its output; no attempt is counted.

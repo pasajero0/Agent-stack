@@ -74,10 +74,11 @@ describe("defect 56: one rerun of a red check", () => {
   it("Q1 rerun: a timeout is not rerun", async () => {
     // A rerun would be green (the first run removes .git/slow) and the run would go on; it must stop instead.
     const r = checkRepo("if [ -f .git/slow ]; then rm .git/slow; sleep 5; fi", { checkTimeoutMin: 0.003 });
-    r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC })).toBe(1);
-    expect(r.run().next).toBe("checks:Q1");
-    expect(text(r)).toMatch(/timed out after .*checkTimeoutMin/);
+    r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } }), impl({ model: "opus", writes: { "more.txt": "x\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    // Q1: a timeout fails the attempt: the second implement call hears of it.
+    expect(r.run().tasks[0]?.attempts).toBe(2);
+    expect(r.logged()[1]?.prompt).toMatch(/timed out after .*checkTimeoutMin/);
   });
 
   it("Q1 rerun: a skipped (empty) command, a timeout, an abort and a green run are not rerun; a red run is", () => {
