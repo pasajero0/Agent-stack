@@ -43,6 +43,10 @@
         "testFile": {
           "type": "string",
           "description": "A prefix that runs the test files given after it. Optional."
+        },
+        "related": {
+          "type": "string",
+          "description": "A command that runs the tests related to the changed source files; {files} is the files, shell-quoted. Optional; empty by default."
         }
       },
       "x-group": "commands and checks"

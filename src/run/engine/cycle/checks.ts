@@ -8,7 +8,7 @@ import { Interrupted, type CheckItem, type Ctx, type StepHandler } from "../cont
 import { driverCheck } from "../driver-check.js";
 import { splitListed } from "../frozen.js";
 import { finishReplaceVerify } from "../replace-verify.js";
-import { changedTestFiles, noteGreen, testFileCommand, workTree } from "../test-files.js";
+import { changedFiles, changedTestFiles, noteGreen, relatedCommand, testFileCommand, workTree } from "../test-files.js";
 import { baseOf, lintItems, taskOf, timedOutError, toLimit } from "../task-core.js";
 import { newChanges, newPassedChanges, pinnedTitles, testChangesText } from "../task-changes.js";
 import { taskNext } from "../transitions.js";
@@ -44,7 +44,8 @@ export function needsRerun(r: CheckRun): boolean {
 function whatOf(item: CheckItem, taskId: string): string {
   if (item.label === "verify") return `${taskId} verify`;
   if (item.label === "test-files") return "commands.testFile";
-  return item.label === "test" ? "commands.test" : "commands.lint";
+  if (item.label === "related") return "commands.related";
+  return item.label === "test" ?"commands.test" : "commands.lint";
 }
 
 /**
@@ -94,7 +95,11 @@ export const checks: StepHandler = async (ctx, id) => {
   if (fileCmd !== "") items.push({ label: "test-files", cmd: fileCmd });
   // The label tells whatOf and checkFeedback what the command is; an empty command is a verify in task mode.
   const isVerify = info.checkCmd.startsWith(".claude/bin/verify") || (info.checkCmd === "" && ctx.run.mode === "task");
-  items.push({ label: isVerify ? "verify" : "test", cmd: info.checkCmd }, ...lintItems(ctx, task));
+  items.push({ label: isVerify ? "verify" : "test", cmd: info.checkCmd });
+  // Q1: commands.related runs the tests related to the changed source files, after the task verify.
+  const relatedCmd = relatedCommand(ctx.cfg.commands.related, changedFiles(ctx.projectDir, baseOf(task)), ctx.cfg.testGlobs);
+  if (relatedCmd !== "") items.push({ label: "related", cmd: relatedCmd });
+  items.push(...lintItems(ctx, task));
   const runs: CheckRun[] = [];
   // Q1: the tree the checks run on; a check that changes a file leaves no tree to mark green.
   const tree = workTree(ctx.projectDir);

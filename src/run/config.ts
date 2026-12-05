@@ -183,6 +183,7 @@ export function loadRunConfig(projectDir: string): RunConfig {
       lint: str(cmds, "lint", "", "commands.lint"),
       // Optional: left out when absent or empty, so a config without it reads as before.
       ...(str(cmds, "testFile", "", "commands.testFile").trim() ? { testFile: str(cmds, "testFile", "", "commands.testFile").trim() } : {}),
+      ...(str(cmds, "related", "", "commands.related").trim() ? { related: str(cmds, "related", "", "commands.related").trim() } : {}),
     },
     lintMatch: strings(parsed, "lintMatch"),
     testGlobs: strings(parsed, "testGlobs"),

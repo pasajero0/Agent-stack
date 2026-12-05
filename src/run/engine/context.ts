@@ -68,7 +68,7 @@ export interface TaskInfo {
 }
 
 export interface CheckItem {
-  label: "test" | "test-files" | "lint" | "verify";
+  label: "test" | "test-files" | "related" | "lint" | "verify";
   cmd: string;
 }
 

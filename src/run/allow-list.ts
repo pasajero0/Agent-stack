@@ -108,8 +108,9 @@ export function requireAllowedAtStart(projectDir: string, cfg: RunConfig, mode: 
     ["commands.test", cfg.commands.test],
     ["commands.lint", cfg.commands.lint],
     ["commands.testFile", cfg.commands.testFile],
+    ["commands.related", cfg.commands.related],
   ];
-  for (const [what, cmd] of config) if (cmd !== undefined && cmd.trim() !== "") items.push({ what, cmd, checked: withFile(cmd) });
+  for (const [what, cmd] of config) if (cmd !== undefined && cmd.trim() !== "") items.push({ what, cmd, checked: withFile(cmd).split("{files}").join("'./f'") });
   if (mode === "task") for (const cmd of DRIVER_COMMANDS) items.push({ what: "the driver's command", cmd, checked: cmd });
   for (const it of items) {
     const r = checkAllowed(projectDir, it.checked);
