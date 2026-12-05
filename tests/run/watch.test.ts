@@ -48,8 +48,37 @@ describe("run --watch (AC-82)", () => {
     expect(lines.join("\n")).toContain(`run ${id} · quick · finished`);
     const drawn: string[] = [];
     expect(await watchRun({ projectDir: r.dir, id, isTTY: true, out: () => {}, write: (t) => drawn.push(t) })).toBe(0);
-    expect(drawn.length).toBe(1);
-    expect(drawn[0]).toMatch(/^\u001b\[2J\u001b\[H/);
+    // Enter the alternate screen once, draw one frame, leave it.
+    expect(drawn.length).toBe(3);
+    expect(drawn[0]).toBe("\u001b[?1049h");
+    expect(drawn[1]).toMatch(/^\u001b\[H\u001b\[2J/);
+    expect(drawn[2]).toBe("\u001b[?1049l");
+    expect(lines.join("")).not.toContain("\u001b");
+  });
+
+  it("Q1: the alternate screen is left on Ctrl-C and on an error", async () => {
+    const r = repo();
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC })).toBe(0);
+    const id = r.run().id;
+    const run = r.run();
+    writeRun(r.dir, { ...run, status: "running" });
+    const ctl = new AbortController();
+    const drawn: string[] = [];
+    const done = watchRun({ projectDir: r.dir, id, isTTY: true, out: () => {}, signal: ctl.signal, write: (t) => drawn.push(t) });
+    ctl.abort();
+    expect(await done).toBe(0);
+    expect(drawn[0]).toBe("\u001b[?1049h");
+    expect(drawn[drawn.length - 1]).toBe("\u001b[?1049l");
+    const seen: string[] = [];
+    await expect(watchRun({
+      projectDir: r.dir, id, isTTY: true, out: () => {},
+      write: (t) => {
+        seen.push(t);
+        if (t.includes("\u001b[2J")) throw new Error("boom");
+      },
+    })).rejects.toThrow("boom");
+    expect(seen[seen.length - 1]).toBe("\u001b[?1049l");
   });
 
   it("v04 AC-82: no run holding the lock, or a run that does not exist, is said and exits 0", async () => {
