@@ -1,9 +1,31 @@
 # Changelog
 
-## 0.6.9
+## 0.6.9 — Stability: one task cycle, a review on every task, fewer driver stops
 
-- **session-start reads the spec flow.** On a stage branch with the spec committed on HEAD, session-start prints
-  the "spec committed on this branch" line, not "no merged spec" (defect 34).
+- **One task cycle for both modes** (ADR 0014, spec `cycle1`). The checks, the dry verify, the attempts and the
+  review live in `src/run/engine/cycle/`; one limit `run.attempts` (default 2) in `gates.json`.
+- **A review on every task**, quick runs included, on opus at both depths. `run.reviewSkip` lists the safe changes
+  that skip it (`paths`, `maxLines`); CI files, manifests, check configs, `tsconfig`, `.claude` config and
+  executables are never skipped; an empty diff is reviewed. The review depth is recorded on the task.
+- **The review sees the human's answers** for the task (defect 97).
+- **`commands.related`:** a new check that runs the tests related to the changed source files.
+- **Keep-awake through gate waits:** the driver keeps the machine awake for the whole run; at a gate for
+  `run.awakeAtGateMin` minutes (default 20, `0` = until the end). It checks the keep-awake process before a kill.
+- **Plan card flags:** a task verify that runs whole test folders, and a verify that names a missing file.
+- **gate:limit test-conflict:** `a <reason>` allows the listed test titles.
+- **A task without criteria is not blocked** for "verify does not prove the criteria" (defect 114).
+- **`run task` starts one change, `run story` a story; `run quick` stays as the old name** (Jira names, layer 1).
+  The hooks read run files with `names: jira` and legacy run files (spec `names1`).
+- **Norm in `run --stats`:** median and 25th–75th band of a mode over its last 10 finished runs.
+  `scripts/complexity.mjs` counts cyclomatic complexity per function.
+- **CI:** the release branch version must match `package.json`; slow tests are skipped when only docs change.
+- **Fixed:** `run --watch` draws in the alternate screen (42); a timed-out task check is a failed attempt with
+  feedback (37); session-start reads the spec flow (34); the stop reason on every gate:limit answer; a test read
+  the harness of the checkout (115).
+- **Measured:** story `cycle1` ≈ 265 min, $31.74, 10 driver stops → after the fixes `flow1` 17.7 min, $4.65,
+  1 stop, and `names1` 14.3 min, $2.99, 0 stops (both of task size, 2 tasks).
+- **Docs:** ADR 0014; retro `docs/retro/0.6.9.md`; glossary: norm, cyclomatic complexity, a flag not attention,
+  review depth.
 
 ## 0.6.8 — The driver works 2–3× faster, same eval score
 
