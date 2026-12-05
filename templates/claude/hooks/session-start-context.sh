@@ -60,6 +60,7 @@ if ls "${CLAUDE_PROJECT_DIR:-$cwd}"/.claude/tmp/*-plan.md >/dev/null 2>&1; then
 fi
 
 # Gate state — mode and active stage, on every source (survives compaction).
+# Spec hint: branch flow needs the spec committed on HEAD (v04 AC-89); merge flow reads the base ref.
 . "$(dirname "$0")/gates-lib.sh"
 if [ "$(gate_get '.mode')" = "autonomous" ]; then
   echo "🤖 Autonomous mode (.claude/gates.json): no diff confirmations; never install anything, never push;"
@@ -76,10 +77,18 @@ if [ -n "$stage" ]; then
     # The next step, so the model does not have to remember the order: spec first, then plan.
     specs=$(gate_get '.specsDir')
     spec="${specs:-docs/specs}/$stage/SPEC.md"
-    ref=$(base_ref)
     closed=""
     [ "$(gate_get '.specGate')" = "off" ] || closed=" (code is closed until then)"
-    if [ -z "$ref" ]; then
+    if ! flow=$(spec_flow); then
+      echo "📋 Active stage: $stage — gates.json → specFlow \"$flow\" is not a spec flow; use one of: ${SPEC_FLOWS}."
+    elif [ "$flow" = "branch" ]; then
+      # Branch flow (v04 AC-89): the spec must be committed on HEAD; the base ref is not read.
+      if git -C "$PROJECT_DIR" cat-file -e "HEAD:$spec" 2>/dev/null; then
+        echo "📋 Active stage: $stage — spec committed on this branch, no tasks.json yet. Next: /plan $stage$closed."
+      else
+        echo "📋 Active stage: $stage — no spec committed on this branch yet. Next: /spec $stage, commit it, then the human approves it (gate:spec-approve)."
+      fi
+    elif ref=$(base_ref); [ -z "$ref" ]; then
       echo "📋 Active stage: $stage — base branch '$(gate_get '.baseBranch')' not found; set baseBranch in .claude/gates.json."
     elif ! git -C "$PROJECT_DIR" cat-file -e "$ref:$spec" 2>/dev/null; then
       echo "📋 Active stage: $stage — no merged spec yet. Next: /spec $stage, then a human merges its MR."

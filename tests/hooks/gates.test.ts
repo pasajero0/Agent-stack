@@ -408,7 +408,7 @@ describe("session-start-context", () => {
     expect(r.stdout).toContain("No commits yet: spec-gate stays open");
   });
 
-  it("A0 hints: a stage branch without tasks.json names the next step, /spec or /plan", () => {
+  it("flow1 AC-3: merge flow hints: a stage branch without tasks.json names the next step, /spec or /plan", () => {
     const dir = repo();
     git(dir, "checkout", "-q", "-b", "A0-work");
     const startup = () =>
