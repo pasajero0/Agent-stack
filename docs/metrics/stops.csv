@@ -112,3 +112,5 @@ format,run_id,task,reason,answer,time
 1,r-20261205-000727,Q1,test-conflict,allow,2026-12-04T23:31:29.085Z
 1,r-20261205-000727,F1,test-conflict,allow,2026-12-04T23:56:23.367Z
 1,r-20261205-000727,F1,attempts,cancel,2026-12-04T23:58:52.661Z
+1,r-20261205-010453,Q1,attempts,retry,2026-12-05T00:14:35.222Z
+1,r-20261205-010453,Q1,attempts,cancel,2026-12-05T00:18:07.425Z
