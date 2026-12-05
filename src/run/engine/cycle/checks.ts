@@ -56,7 +56,7 @@ function whatOf(item: CheckItem, taskId: string): string {
  */
 function rerunCommand(ctx: Ctx, item: CheckItem, r: CheckRun): string {
   if (item.label !== "test") return item.cmd;
-  const narrowed = testFileCommand(ctx.cfg.commands.testFile, failingTestFiles(ctx.projectDir, r.failing));
+  const narrowed = testFileCommand(ctx.cfg.commands.testFile, failingTestFiles(ctx.projectDir, r.failing, ctx.cfg.testGlobs));
   return narrowed === "" ? item.cmd : narrowed;
 }
 

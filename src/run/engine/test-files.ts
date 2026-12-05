@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { dashSafe, shellQuote } from "../checks.js";
+import { dashSafe, failingCut, shellQuote } from "../checks.js";
 import { git, taskDiffPaths } from "../git.js";
 import { listRuns, readRun } from "../store.js";
 import type { RunFile } from "../types.js";
@@ -35,14 +35,17 @@ export function testFileCommand(testFile: string | undefined, files: string[]): 
 
 /**
  * Q1: the files named in the failing lines of a red output (vitest `FAIL path > test` lines) that exist as files
- * inside the repository, in order, once each. A path outside the repository or one that does not exist is left out.
+ * inside the repository, in order, once each. A path outside the repository, one that does not exist and one that
+ * matches no `testGlobs` is left out. When the failing lines were cut, nothing is returned: a file in the lost lines
+ * would be missed, so the caller reruns the whole command.
  */
-export function failingTestFiles(dir: string, failing: string | undefined): string[] {
+export function failingTestFiles(dir: string, failing: string | undefined, testGlobs: string[]): string[] {
   const found: string[] = [];
+  if (failingCut(failing ?? "")) return found;
   for (const line of (failing ?? "").split("\n")) {
     for (const m of line.matchAll(/[\w@./-]+\.[A-Za-z]\w*/g)) {
       const p = m[0].replace(/^\.\//, "");
-      if (p.startsWith("/") || p.split("/").includes("..") || found.includes(p)) continue;
+      if (p.startsWith("/") || p.split("/").includes("..") || found.includes(p) || !isTestFile(testGlobs, p)) continue;
       try {
         if (statSync(join(dir, p)).isFile()) found.push(p);
       } catch {

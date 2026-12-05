@@ -130,6 +130,30 @@ describe("defect 56: one rerun of a red check", () => {
       expect(text(r)).toContain("rerun · bash .git/test.sh");
     });
 
+    /** The rerun must be the whole command: 4 test runs and one testFile run (the new-test-files item). */
+    async function expectWhole(output: string): Promise<void> {
+      const r = narrowRepo(output);
+      expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+      expect(lineCount(r, ".git/test-runs")).toBe(4);
+      expect(lineCount(r, ".git/tf-args")).toBe(1);
+      expect(text(r)).toContain("rerun · bash .git/test.sh");
+    }
+
+    it("Q1 rerun: cut failing lines (more lines not shown) rerun the whole command", async () => {
+      // 41 distinct failing lines: the 41st is dropped, and it could name another file.
+      const lines = Array.from({ length: 41 }, (_, i) => `FAIL  ${TF} > suite > case ${i}`).join("\n");
+      await expectWhole(lines);
+    });
+
+    it("Q1 rerun: a failing line that hit the length limit reruns the whole command", async () => {
+      await expectWhole(`FAIL  ${TF} > ${"x".repeat(320)}`);
+    });
+
+    it("Q1 rerun: a named file that matches no test glob reruns the whole command", async () => {
+      // notes.txt exists in the repository but is not a test file.
+      await expectWhole("FAIL  notes.txt > suite > case");
+    });
+
     it("Q1 rerun: a red task verify reruns whole, even when its output names an existing test file", async () => {
       // The verify output names tests/a.test.ts and .git/v.sh; a narrowed rerun would drop the verify script.
       const r = repo({
