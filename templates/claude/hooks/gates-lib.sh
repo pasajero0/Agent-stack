@@ -242,7 +242,11 @@ tasks_file() {
 #   - the id is a well-formed run id (r-<yyyymmdd>-<hhmmss>), so it cannot point outside the runs folder;
 #   - .claude/tmp/runs/lock holds that id and a positive pid that is alive (kill -0; 0 and -1 would
 #     address a process group, so they never count);
-#   - the run file says status running, branch = the current branch and, when given, mode = <mode>.
+#   - the run file says status running, branch = the current branch and, when given, a matching mode.
+#     Two mode schemes exist. A run file with no "names" key uses the old words: its mode must equal <mode>
+#     (quick, task). A run file with "names": "jira" uses the Jira words, one level up: the hook word quick
+#     matches a run of mode task, and task matches a run of mode story; any other word matches nothing.
+#     Any other "names" value (null too) fails every mode check. With no <mode>, any mode matches.
 # The variable alone opens nothing. guard-file blocks Edit/Write to the runs folder; forging it with Bash
 # is the known blocklist gap.
 driver_run_on_branch() {
@@ -257,5 +261,8 @@ driver_run_on_branch() {
   branch=$(git -C "$PROJECT_DIR" symbolic-ref --quiet --short HEAD 2>/dev/null) || return 1
   [ -n "$branch" ] || return 1
   jq -e --arg b "$branch" --arg m "$want" \
-    '.status == "running" and .branch == $b and ($m == "" or .mode == $m)' "$runs/$id/run.json" >/dev/null 2>&1
+    '.status == "running" and .branch == $b and ($m == "" or
+      (if has("names") then
+        (.names == "jira" and (($m == "quick" and .mode == "task") or ($m == "task" and .mode == "story")))
+      else .mode == $m end))' "$runs/$id/run.json" >/dev/null 2>&1
 }

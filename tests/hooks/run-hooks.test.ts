@@ -25,6 +25,8 @@ interface RunFixture {
   mode?: string;
   status?: string;
   branch?: string;
+  stage?: string;
+  names?: unknown;
 }
 
 /** A git repo with the harness, an initial commit on main, and work on `branch`. */
@@ -163,6 +165,70 @@ describe("spec-gate: quick-run bypass", () => {
     const noRun = repo("fix/login");
     writeLock(noRun, RUN, LIVE);
     expect(runHook(noRun, "spec-gate.sh", codeEdit(noRun), env(RUN)).code).toBe(2);
+  });
+});
+
+describe("spec-gate: run files with Jira mode names (names1)", () => {
+  /** v2-login with B1's spec committed on the branch and its plan written, in spec flow branch. */
+  function stageRepo(): string {
+    const dir = anyoneRepo("v2-login");
+    patchGates(dir, { specFlow: "branch" });
+    write(dir, "docs/specs/B1/SPEC.md", "# spec\n\n- **AC-1:** THE SYSTEM SHALL exist.\n");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "docs(B1): spec");
+    write(dir, ".claude/tmp/B1/tasks.json", JSON.stringify({ stage: "B1", tasks: [{ id: "T1", passes: false }] }));
+    return dir;
+  }
+
+  it("names1 AC-1: a live jira task run gets the quick bypass", () => {
+    const dir = anyoneRepo("fix/login");
+    writeRun(dir, { mode: "task", names: "jira" });
+    writeLock(dir, RUN, LIVE);
+    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(0);
+  });
+
+  it("names1 AC-2: spec flow branch, a jira story run takes its stage B1 on v2-login", () => {
+    const dir = stageRepo();
+    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), NO_ENV).code).toBe(2);
+    writeRun(dir, { mode: "story", names: "jira", branch: "v2-login", stage: "B1" });
+    writeLock(dir, RUN, LIVE);
+    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(0);
+  });
+
+  it.each(["task", "story"])("names1 AC-3: codeBy driver passes for a live jira run of mode %s", (mode) => {
+    const dir = repo("fix/login");
+    patchGates(dir, { codeBy: "driver", specGate: "off" });
+    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), NO_ENV).stderr).toContain("only the driver edits code");
+    writeRun(dir, { mode, names: "jira" });
+    writeLock(dir, RUN, LIVE);
+    const r = runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN));
+    expect(r.code).toBe(0);
+    expect(r.stderr).not.toContain("only the driver edits code");
+  });
+
+  it("names1 AC-5: a jira story run gets no quick bypass", () => {
+    const dir = anyoneRepo("fix/login");
+    writeRun(dir, { mode: "story", names: "jira" });
+    writeLock(dir, RUN, LIVE);
+    const r = runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN));
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain("not on a stage branch");
+  });
+
+  it("names1 AC-6: a jira quick run does not take the run stage", () => {
+    const dir = stageRepo();
+    writeRun(dir, { mode: "quick", names: "jira", branch: "v2-login", stage: "B1" });
+    writeLock(dir, RUN, LIVE);
+    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(2);
+  });
+
+  it("names1 AC-5: an unknown names value fails every mode check", () => {
+    for (const names of ["other", null]) {
+      const dir = anyoneRepo("fix/login");
+      writeRun(dir, { mode: "quick", names: names as unknown });
+      writeLock(dir, RUN, LIVE);
+      expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(2);
+    }
   });
 });
 

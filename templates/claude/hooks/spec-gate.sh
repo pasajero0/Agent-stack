@@ -11,7 +11,7 @@
 # human approves it at the driver's gate:spec-approve. 2 holds without the check against the base.
 # openPaths (docs, *.md, .claude/) stay open. gates.json → specGate: strict (default) | stage | off.
 # A repository with no commits yet is open too: there is nothing to merge a spec into before the scaffold.
-# So is a live quick run of the driver on this branch (gates-lib: driver_run_on_branch).
+# So is a live quick run of the driver on this branch (a task run in the Jira words; gates-lib: driver_run_on_branch).
 # gates.json → codeBy: "driver" (the default) closes code to everything but a live driver run on this branch,
 # any mode; "anyone" is the emergency exit.
 set -euo pipefail
