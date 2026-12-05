@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.9
+
+- **session-start reads the spec flow.** On a stage branch with the spec committed on HEAD, session-start prints
+  the "spec committed on this branch" line, not "no merged spec" (defect 34).
+
 ## 0.6.8 — The driver works 2–3× faster, same eval score
 
 - **Tests run once per run.** The implement role runs only its own test files; the fast set runs once, the full
