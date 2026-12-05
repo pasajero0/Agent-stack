@@ -903,3 +903,5 @@ format,run_id,call_no,role,step_no,step,model,effort,outcome,turns,duration_ms,c
 1,r-20261205-124741,3,review,6,review:Q1,opus,,ok,8,16757,0.251721,12,1679,106396,24476,0
 1,r-20261205-124741,4,implement,11,implement:F1,sonnet,medium,ok,18,93435,0.153151,20,4115,222136,22317,0
 1,r-20261205-124741,5,review,13,review:F1,opus,,ok,8,13661,0.208894,8,1444,59213,20920,0
+1,r-20261205-135708,1,implement,2,implement:Q1,sonnet,medium,ok,11,30526,0.104642,12,2489,109290,17092,0
+1,r-20261205-135708,2,review,4,review:Q1,opus,,ok,8,10305,0.196116,8,1012,58162,20429,0
