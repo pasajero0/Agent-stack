@@ -104,3 +104,11 @@ format,number,date,cause,class,guarded,release
 1,103,04/12,final-check-not-full-suite,design,yes,0.6.8
 1,104,04/12,check-reads-working-tree,design,no,0.6.8
 1,105,04/12,release-step-not-enforced,process,no,0.6.9
+1,106,04/12,big-task-cannot-pass,design,no,0.6.9
+1,107,04/12,keep-awake-ends-at-gate,design,no,0.6.9
+1,108,04/12,gate-has-no-allow-answer,design,no,0.6.9
+1,109,04/12,wide-verify-in-plan,design,no,0.6.9
+1,110,04/12,tests-script-every-call,design,no,0.6.9
+1,111,04/12,final-check-not-full-suite,design,no,0.6.9
+1,112,04/12,answer-not-seen-by-reviewer,design,no,0.6.9
+1,113,04/12,plan-orders-forbidden-action,design,no,0.6.9
