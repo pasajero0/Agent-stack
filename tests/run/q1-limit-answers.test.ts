@@ -7,7 +7,7 @@ import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { limitAnswers } from "../../src/run/engine/gates/limit.js";
 import { readRunStrict, runDir } from "../../src/run/store.js";
 import type { Routing } from "../../src/run/routing.js";
-import { DESC, impl, lines, makeFakeExecutable, repo, review, sh, text, type Json, type Repo } from "./engine-fixture.js";
+import { DESC, impl, lines, makeFakeExecutable, quickRepo, repo, review, sh, text, type Json, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -20,6 +20,13 @@ const ROUTING: Routing = {
   risky: "opus·high",
   scout: "haiku·low",
 };
+
+/** The prompt of the last implement call; an empty diff is reviewed, so the last call of a run may be the review. */
+const lastImplementPrompt = (r: Repo): string =>
+  r
+    .logged()
+    .filter((c) => /^\s*#\s*role:\s*implement/i.test(c.prompt))
+    .at(-1)?.prompt ?? "";
 
 /** Two red attempts: the run stops at gate:limit (attempts) with bad.txt in the tree. */
 async function toAttemptsStop(r: Repo, later: Json[] = []): Promise<void> {
@@ -54,33 +61,33 @@ describe("Q1: the human's answers at gate:limit", () => {
   });
 
   it("v04 AC-91: every answer of a task goes to every later attempt, oldest first", async () => {
-    const r = repo({ test: "test ! -f bad.txt" });
+    const r = quickRepo({ test: "test ! -f bad.txt" });
     await toAttemptsStop(r, [impl({ writes: { "bad.txt": "z\n" }, model: "opus" }), impl({ deletes: ["bad.txt"], model: "opus" })]);
     expect(await resumeRun({ ...r.opts({ gate: ["r first hint"] }) })).toBe(3);
     expect(r.run().tasks[0]?.humanAnswers).toEqual(["first hint"]);
     expect(await resumeRun({ ...r.opts({ gate: ["r second hint", "a"] }) }), text(r)).toBe(0);
     expect(r.run().tasks[0]?.humanAnswers).toEqual(["first hint", "second hint"]);
-    const last = r.logged().at(-1)?.prompt ?? "";
+    const last = lastImplementPrompt(r);
     expect(last.indexOf("FROM THE HUMAN: first hint")).toBeGreaterThan(-1);
     expect(last.indexOf("FROM THE HUMAN: second hint")).toBeGreaterThan(last.indexOf("FROM THE HUMAN: first hint"));
   });
 
   it("v04 AC-92: a plain r at gate:limit stores no answer; r with text stores it", async () => {
-    const r = repo({ test: "test ! -f bad.txt" });
+    const r = quickRepo({ test: "test ! -f bad.txt" });
     await toAttemptsStop(r, [impl({ deletes: ["bad.txt"], model: "opus" })]);
     expect(await resumeRun({ ...r.opts({ gate: ["r", "a"] }) }), text(r)).toBe(0);
     expect(r.run().tasks[0]?.humanAnswers ?? []).toEqual([]);
     // cycle1 AC-9: the limit is run.attempts (2); r at gate:limit still counts a third attempt above it.
     expect(r.run().tasks[0]?.attempts).toBe(3);
-    expect(r.logged().at(-1)?.prompt ?? "").not.toContain("FROM THE HUMAN");
+    expect(lastImplementPrompt(r)).not.toContain("FROM THE HUMAN");
 
-    const r2 = repo({ test: "test ! -f bad.txt" });
+    const r2 = quickRepo({ test: "test ! -f bad.txt" });
     await toAttemptsStop(r2, [impl({ deletes: ["bad.txt"], model: "opus" })]);
     expect(await resumeRun({ ...r2.opts({ gate: ["r remove bad.txt", "a"] }) }), text(r2)).toBe(0);
     const g = r2.run().gates.find((x) => x.gate === "gate:limit");
     expect(g).toMatchObject({ decision: "retry", comment: "remove bad.txt" });
     expect(r2.run().tasks[0]?.attempts).toBe(3);
-    expect(r2.logged().at(-1)?.prompt ?? "").toContain("FROM THE HUMAN: remove bad.txt");
+    expect(lastImplementPrompt(r2)).toContain("FROM THE HUMAN: remove bad.txt");
   });
 
   it("v04 AC-95: the gate card lists v for attempts, blocked and review-loop, and for no other reason", async () => {
@@ -96,7 +103,7 @@ describe("Q1: the human's answers at gate:limit", () => {
   });
 
   it("v04 AC-93: v after a hand commit goes on to the commit and gate:accept with no implement call and no attempt counted", async () => {
-    const r = repo({ test: "test ! -f bad.txt" });
+    const r = quickRepo({ test: "test ! -f bad.txt" });
     await toAttemptsStop(r);
     const calls = r.logged().length;
     rmSync(join(r.dir, "bad.txt"));
@@ -115,7 +122,7 @@ describe("Q1: the human's answers at gate:limit", () => {
   });
 
   it("v04 AC-93: v after a change in the working tree is committed by the driver", async () => {
-    const r = repo({ test: "test ! -f bad.txt" });
+    const r = quickRepo({ test: "test ! -f bad.txt" });
     await toAttemptsStop(r);
     rmSync(join(r.dir, "bad.txt"));
     writeFileSync(join(r.dir, "README.md"), "# demo\nfixed by hand\n");

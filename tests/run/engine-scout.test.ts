@@ -10,7 +10,7 @@ import { cleanupProjects, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { roleSchemas } from "../../src/run/schemas.js";
 import { runDir } from "../../src/run/store.js";
-import { impl, makeFakeExecutable, repo, sh, text, type Json, type LoggedCall, type Repo } from "./engine-fixture.js";
+import { impl, makeFakeExecutable, quickRepo, repo, sh, text, type Json, type LoggedCall, type Repo } from "./engine-fixture.js";
 import { clarify, patchRun, scout, TASK_DESC } from "./engine-task-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -41,7 +41,7 @@ describe("the scout step starts a task run (scout1 AC-1)", () => {
   });
 
   it("scout1 AC-1: run quick makes no scout step and no scout call", async () => {
-    const r = repo();
+    const r = quickRepo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: "Fix the README line" }), text(r)).toBe(0);
     expect(r.logged()).toHaveLength(1);

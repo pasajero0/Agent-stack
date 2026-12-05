@@ -3,7 +3,7 @@ import { cleanupProjects, write } from "../hooks/fixture.js";
 import { startRun, watchRun } from "../../src/run/engine/index.js";
 import { watchView } from "../../src/run/engine/watch.js";
 import { writeRun } from "../../src/run/store.js";
-import { impl, makeFakeExecutable, repo, text } from "./engine-fixture.js";
+import { impl, makeFakeExecutable, quickRepo, repo, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -12,7 +12,7 @@ const DESC = "Fix the README line.";
 
 describe("run --watch (AC-82)", () => {
   it("v04 AC-82: a finished run shows each ended step with its time; a gate's time is the human's", async () => {
-    const r = repo();
+    const r = quickRepo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC })).toBe(0);
     const view = watchView(r.dir, r.run().id) ?? "";

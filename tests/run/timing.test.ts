@@ -3,7 +3,7 @@ import { cleanupProjects } from "../hooks/fixture.js";
 import { startRun } from "../../src/run/engine/index.js";
 import { closeStep, estimateText, openStep, timeFacts, times } from "../../src/run/engine/timing.js";
 import type { RunFile } from "../../src/run/types.js";
-import { impl, makeFakeExecutable, repo, text } from "./engine-fixture.js";
+import { impl, makeFakeExecutable, quickRepo, repo, text } from "./engine-fixture.js";
 import { plan, toPlanApprove } from "./engine-task-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -46,7 +46,7 @@ describe("step times (AC-81)", () => {
 
 describe("step times in a run (AC-81)", () => {
   it("v04 AC-81: a quick run keeps every step's time and shows it at gate:accept; the next run is estimated", async () => {
-    const r = repo();
+    const r = quickRepo();
     // The fake counts calls across both runs, so one script holds both.
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } }), impl({ writes: { "README.md": "# demo\nfixed again\n" } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: "Fix the README line." })).toBe(0);

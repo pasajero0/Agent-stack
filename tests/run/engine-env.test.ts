@@ -7,14 +7,14 @@ import { cleanupProjects, write } from "../hooks/fixture.js";
 import { resumeRun, startRun, type EngineOptions } from "../../src/run/engine/index.js";
 import { listRuns, newRunId, runDir } from "../../src/run/store.js";
 import { toolVersion } from "../../src/claude/update-plan.js";
-import { DESC, FAKE, impl, makeFakeExecutable, repo, text } from "./engine-fixture.js";
+import { DESC, FAKE, impl, makeFakeExecutable, quickRepo, repo, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
 
 describe("run env (checks1 AC-3)", () => {
   it("checks1 AC-3: a start writes env; a resume keeps it unchanged", async () => {
-    const r = repo();
+    const r = quickRepo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     const code = await startRun({ ...r.opts(), mode: "quick", description: DESC });
     expect(code, text(r)).toBe(3);

@@ -11,7 +11,7 @@ import { EventEmitter } from "node:events";
 import type { ChildProcess } from "node:child_process";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import type { LoadIo } from "../../src/run/load-source.js";
-import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
+import { DESC, impl, makeFakeExecutable, quickRepo, repo, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -40,7 +40,7 @@ const progressOf = (r: Repo): string => {
 
 describe("Q1 load guard: the run wiring", () => {
   it("Q1 load AC-3: above maxLoad before a step the run waits, and goes on when the load is below loadResume", async () => {
-    const r = repo(settings);
+    const r = quickRepo(settings);
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     const io = fakeLoad(55, 2);
     const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC, load: io, awake: () => () => undefined });

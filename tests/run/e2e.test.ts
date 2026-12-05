@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, git } from "../hooks/fixture.js";
 import { runCommand } from "../../src/commands/run.js";
 import { listRuns, readLock } from "../../src/run/store.js";
-import { impl, makeFakeExecutable, repo, sh, type Repo } from "./engine-fixture.js";
+import { impl, makeFakeExecutable, quickRepo, repo, sh, type Repo } from "./engine-fixture.js";
 import {
   clarify,
   scout,
@@ -152,7 +152,7 @@ describe("v04 end to end", () => {
   }, 120_000);
 
   it("v04 AC-25: run quick makes one fix, commits it with a quick header and finishes at accept; nothing is pushed", async () => {
-    const r = repo();
+    const r = quickRepo();
     const origin = addBareRemote(r);
     const main = sh(r.dir, "rev-parse", "main");
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { cleanupProjects, write } from "../hooks/fixture.js";
 import { startRun } from "../../src/run/engine/index.js";
 import { needsRerun } from "../../src/run/engine/cycle/checks.js";
-import { DESC, impl, makeFakeExecutable, repo, text, type Json, type Repo } from "./engine-fixture.js";
+import { DESC, impl, makeFakeExecutable, quickRepo, repo, text, type Json, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -19,7 +19,7 @@ const runs = (dir: string): number =>
 const cmd = "bash .git/check.sh";
 /** A repo whose test command runs `body` from the script file. */
 function checkRepo(body: string, run?: Json): Repo {
-  const r = repo({ test: cmd, ...(run ? { run } : {}) });
+  const r = quickRepo({ test: cmd, ...(run ? { run } : {}) });
   write(r.dir, ".git/check.sh", `${body}\n`);
   return r;
 }
