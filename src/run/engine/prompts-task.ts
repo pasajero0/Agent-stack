@@ -96,6 +96,9 @@ export function reviewPrompt(
     "",
     "Criteria:",
     ...(p.criteria.length ? p.criteria : ["(none listed)"]),
+    ...(p.criteria.length === 0
+      ? ["", "This task lists no criteria (a task that only changes documents has none). Do not block because the verify does not prove criteria: set verifyProves to true. Judge the diff against the task text."]
+      : []),
     ...(answers.length > 0
       ? ["", ...answers.map((a) => `FROM THE HUMAN: ${a}`), "These answers from the human change the task text: judge the diff against the task text as these answers change it."]
       : []),

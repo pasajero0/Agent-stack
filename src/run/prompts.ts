@@ -154,6 +154,11 @@ export function planPrompt(
   if (p.comment) lines.push("", "The human rejected the previous plan. Their comment:", p.comment);
   if (p.refused && p.refused.length > 0) lines.push(`Refused by the allow list: ${p.refused.join("; ")}`);
   lines.push(...mapSection(p.map), "", "The /plan skill follows.", "", skill);
+  // Q1: after the skill, so the map stays right before the skill (as the spec prompt keeps its review block last).
+  lines.push(
+    "",
+    "A task that only changes documents (Markdown, comments, no behaviour) lists no acceptance criteria: leave its `ac` empty. Its verify checks the text, for example with grep."
+  );
   return lines.join("\n");
 }
 
