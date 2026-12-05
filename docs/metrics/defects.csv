@@ -32,15 +32,15 @@ format,number,date,cause,class,guarded,release
 1,31,23/11,zero-tests-read-as-pass,slip,no,
 1,32,24/11,message-misleads,design,no,
 1,33,24/11,implementer-writes-files-through-bash,design,yes,
-1,34,24/11,rule-in-two-places,dup,no,
+1,34,24/11,rule-in-two-places,dup,no,0.6.9
 1,35,24/11,size-limit-invites-squeezing,design,yes,
 1,36,24/11,child-process-without-timeout,design,yes,
-1,37,24/11,check-timeout-stops-run,design,no,
+1,37,24/11,check-timeout-stops-run,design,no,0.6.9
 1,38,24/11,answer-states-unchecked-fact,slip,no,
 1,39,24/11,retry-takes-no-comment,design,no,0.6.1
 1,40,25/11,block-hits-legitimate-input,design,yes,
 1,41,25/11,rule-in-two-places,dup,no,
-1,42,25/11,watch-redraws-into-scrollback,design,no,
+1,42,25/11,watch-redraws-into-scrollback,design,no,0.6.9
 1,43,25/11,driver-counts-unrelated-red,env,no,
 1,44,25/11,conclusion-from-partial-read,slip,no,
 1,45,25/11,test-depends-on-machine,env,no,
@@ -62,7 +62,7 @@ format,number,date,cause,class,guarded,release
 1,61,27/11,child-processes-outlive-call,design,no,0.5.4
 1,62,27/11,test-pins-temporary-text,design,no,0.5.4
 1,63,28/11,child-processes-outlive-call,design,no,0.6.0
-1,64,27/11,block-without-exit,design,no,
+1,64,27/11,block-without-exit,design,no,0.6.1
 1,65,28/11,block-without-exit,design,yes,0.6.0
 1,66,29/11,platform-not-checked-live,unverified,no,0.6.0
 1,67,29/11,commit-not-gated-on-test,process,no,
