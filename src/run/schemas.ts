@@ -192,16 +192,19 @@ export function validateOutput(role: Role, value: unknown): string | null {
   }
 }
 
-/** Critical findings, plus 1 for each of: spec fail, quality fail, verify does not prove. */
-export function blockingCount(r: ReviewOutput): number {
+/**
+ * Critical findings, plus 1 for each of: spec fail, quality fail, verify does not prove. A task that lists no
+ * criteria (`hasCriteria` false) has nothing for verify to prove, so verifyProves is ignored.
+ */
+export function blockingCount(r: ReviewOutput, hasCriteria = true): number {
   return (
     r.findings.filter((f) => f.severity === "critical").length +
     (r.spec === "fail" ? 1 : 0) +
     (r.quality === "fail" ? 1 : 0) +
-    (r.verifyProves ? 0 : 1)
+    (r.verifyProves || !hasCriteria ? 0 : 1)
   );
 }
 
-export function isBlocking(r: ReviewOutput): boolean {
-  return blockingCount(r) > 0;
+export function isBlocking(r: ReviewOutput, hasCriteria = true): boolean {
+  return blockingCount(r, hasCriteria) > 0;
 }

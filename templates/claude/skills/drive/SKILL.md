@@ -55,7 +55,7 @@ has no process cleanup. If the driver stops at `gate:cleanup-off`, show the card
 
 ## Steps
 
-1. **Start.** Pick the mode: `run quick` for a small fix, `run story` for anything with behaviour to specify (a story). If
+1. **Start.** Pick the mode: `run task` for a small fix (one change), `run story` for anything with behaviour to specify (a story). If
    unsure, ask the human. Run `<cmd> run story "<the request in one sentence>"` **in the background** and wait for
    the completion notice; a step takes minutes, and a killed command interrupts the run. Do not poll.
    Write the driver's output to a file (`> <file> 2>&1`) in that background job. **Never run the driver inside a
@@ -83,6 +83,9 @@ has no process cleanup. If the driver stops at `gate:cleanup-off`, show the card
    At gate:limit for a plan task (attempts, blocked, review loop), the card may also list `d <reason>` (defer
    the task: its work is saved as a patch, the next task starts) and `e <command>` (replace the task's verify;
    the checks run again). Show the task's verify from the facts when you recommend `e`.
+   At gate:limit test-conflict, when the card lists changed test titles, it also takes `a <reason>`: it allows
+   exactly those titles for the rest of the task, records the reason, and runs the checks next with no attempt
+   counted. A title changed after the card stops again. Recommend `a` when a new spec replaces the old test.
 3. **Pass the answer** with `<cmd> run --resume <id> --answer "<line>"`, again in the background:
    - a key the human typed (`a`, `r fix X`, `f 60`, `c`) as it is;
    - a key with text (`d <reason>`, `e <command>`, `a <reason>`) as one `--answer` line: the key, one space,

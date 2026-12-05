@@ -1,13 +1,15 @@
 /**
  * Steps both modes share: base-check here, and the registry of the task steps. Spec: docs/specs/v04/SPEC.md,
- * AC-15, AC-24, AC-41. The steps live in steps-implement.ts and steps-check.ts; their helpers in task-core.ts.
+ * AC-15, AC-24, AC-41. The steps live in cycle/; their helpers in task-core.ts.
  */
 import { RunError } from "../errors.js";
 import { Interrupted, resumeHint, type StepHandler } from "./context.js";
 import { driverCheck } from "./driver-check.js";
 import { requireClean } from "./role-bounds.js";
-import { checks, commit, review } from "./steps-check.js";
-import { implement } from "./steps-implement.js";
+import { checks } from "./cycle/checks.js";
+import { commit } from "./cycle/commit.js";
+import { implement } from "./cycle/implement.js";
+import { review } from "./cycle/review.js";
 import { headTree, lastGreen, noteGreen } from "./test-files.js";
 import { timedOutError } from "./task-core.js";
 import type { StepKind } from "./transitions.js";

@@ -129,6 +129,8 @@ export function planPrompt(
     "",
     "Do not make a task whose only work is to run every check: the driver runs every verify again before the accept gate. A verify that calls `.claude/bin/trace` must name its stage; a verify must not call `.claude/bin/health`.",
     "",
+    "A task's verify runs only that task's own test files, never a whole folder or the full suite: the driver runs the wide suites itself at the final check and measure.",
+    "",
   ];
   if (p.allowed) {
     lines.push(
@@ -152,6 +154,11 @@ export function planPrompt(
   if (p.comment) lines.push("", "The human rejected the previous plan. Their comment:", p.comment);
   if (p.refused && p.refused.length > 0) lines.push(`Refused by the allow list: ${p.refused.join("; ")}`);
   lines.push(...mapSection(p.map), "", "The /plan skill follows.", "", skill);
+  // Q1: after the skill, so the map stays right before the skill (as the spec prompt keeps its review block last).
+  lines.push(
+    "",
+    "A task that only changes documents (Markdown, comments, no behaviour) lists no acceptance criteria: leave its `ac` empty. Its verify checks the text, for example with grep."
+  );
   return lines.join("\n");
 }
 

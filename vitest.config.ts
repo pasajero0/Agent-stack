@@ -23,6 +23,9 @@ const SLOW = [
   "tests/run/watch.test.ts",
   // metrics1: the archive tests spawn the system tar, and the NFR test packs about 10 MB.
   "tests/run/metrics-archive.test.ts",
+  // Q1: run-stdout-flush spawns node; the abort signal test spawns the fake claude and a grandchild.
+  "tests/run/run-stdout-flush.test.ts",
+  "tests/run/claude-abort.test.ts",
   "tests/eval/**/*.test.ts",
   "tests/scripts/defect-causes-cli.test.ts",
   "tests/claude/sandbox-update.test.ts",
@@ -45,11 +48,13 @@ export default defineConfig({
     // On CI keep vitest's default; `--maxWorkers` on the command line still wins over this value.
     maxWorkers: process.env.CI ? undefined : 4,
     // The tests must not depend on the machine: no probe for an outer OS sandbox, no token file (defect #57).
-    env: { AGENT_STACK_OUTER_SANDBOX: "0" },
+    // Q1: and no real keep-awake process (a detached caffeinate would outlive the test).
+    env: { AGENT_STACK_OUTER_SANDBOX: "0", AGENT_STACK_KEEP_AWAKE: "0" },
     projects: [
       {
         extends: true,
-        test: { name: "fast", include: ["tests/**/*.test.ts"], exclude: [...SLOW, ...PROCS] },
+        // 15 s a test (defects 43 and 50): on a loaded machine a fast test passed the 5 s default. That is load, not a hang.
+        test: { name: "fast", include: ["tests/**/*.test.ts"], exclude: [...SLOW, ...PROCS], testTimeout: 15_000 },
       },
       {
         extends: true,

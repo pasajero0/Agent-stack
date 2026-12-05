@@ -29,6 +29,10 @@ it here first.
 - **A hook catches mistakes; walls come from other layers.** Hooks are a blocklist. Real walls are
   permissions, the OS sandbox, CI and branch protection.
 - **Every block has a test, and a legitimate input beside it.**
+- **A flag, not attention.** Whatever can be missed will be missed, by the Owner or by the model. So a miss is
+  fixed by a check that puts a flag on the gate card, phrased as a concrete question with concrete answers, not by
+  "be more careful". Recorded miss (2026-12-04): a plan task's verify ran three whole test folders; it was on the
+  plan card, the operator recommended approval, and the task then ran them 68 times. Now the plan card warns.
 - **Build only from a recorded miss.** A new mechanism needs a failure it would have prevented, or a need of
   the stage. Parts nobody uses are measured (`agent-stack usage`) and removed.
 - **One source of rules.** A rule lives in one place: a skill or an agent. The driver's steps load them and add
@@ -49,8 +53,8 @@ it here first.
 
 - **Size ladder** — the sizes of work, in Jira's words (decided 02/12/2026). Each size has one word:
   - **Task cycle** — the smallest unit of work: implement → checks → review → commit; a retry stays inside the
-    cycle. Today: split between `steps-quick.ts` and `steps-task.ts`. Not "task loop": "loop" is taken by the
-    driver's step loop and the tuning loop.
+    cycle. One set of rules for a task and a sub-task, from `gates.json → run` (ADR-0014); the mode gives only the
+    work. Not "task loop": "loop" is taken by the driver's step loop and the tuning loop.
   - **Sub-task** — one step of a story's plan: one task cycle, with the `verify` command the plan wrote. Today:
     a plan task `T1…` in `tasks.json`.
   - **Task** — one change with no new contract; a bug fix is a task. Base check → one task cycle → measure →
@@ -85,6 +89,9 @@ it here first.
   (`splitReason`). Not a size of the size ladder (task, story, epic).
 - **Complexity** — a sub-task's low / medium / high: how hard its logic is, not how many files it touches. The plan
   sets it from four yes/no questions in the `/plan` skill.
+- **Cyclomatic complexity** — of one function: 1 plus each decision point (if, loop, case, catch, `?:`, `&&`, `||`,
+  `??` and their assignment forms). `scripts/complexity.mjs` measures it with the `typescript` parser and prints how
+  many functions are over 10. Not the same as Complexity, which is a sub-task's size.
 - **Effort** — the level Claude Code thinks at, `claude --effort`: low, medium, high, xhigh or max.
 - **Route** — the model and the effort of one implement or scout call, written `model·effort` (`sonnet·low`).
   For implement the driver picks it from the routing: the retry route for a later attempt, then the risky route,
@@ -172,6 +179,9 @@ it here first.
 - **Mode** — the path a run takes: **quick** (a task: implement → checks → review → measure → accept), **task**
   (a story: scout → clarify → spec → plan → per sub-task implement → checks → review → commit → measure →
   accept). Not built yet: **bug** (a failing test first), **refactor** (green before and after, tests untouched).
+  - **Mode names** — the `names` field of the run file says which words `mode` uses. No field: the old words
+    (`quick`, `task`). `"jira"`: the size ladder words (`task` for one change, `story` for a feature). The hooks
+    read both (names1); any other value matches no mode.
 - **Size** — clarify's verdict on the work, on the size ladder: **story** or **epic** (the run proposes a split
   and stops). Until the rename clarify may also answer **task** (a full spec with one or two sub-tasks); that
   answer goes away, because a task is a quick run.
@@ -193,8 +203,14 @@ it here first.
   card, passes the human's answer with `--answer`, and reports at the end. It does no step's work itself; the
   driver's roles do. By default (`codeBy` `"driver"`) spec-gate holds this: code edits outside `openPaths` and outside a
   driver call are refused. It speaks `language.chat` (English by default) and keeps terms in `language.terms`.
-- **Attempt** — one pass of implement → checks → review for a task. Limited (task 3, quick 2); a later
-  attempt runs on the retry route, unless its cause was not the model's weakness (kept route).
+- **Attempt** — one pass of implement → checks → review for a task. Limited by `run.attempts` (default 2), the same
+  in every mode; a later attempt runs on the retry route, unless its cause was not the model's weakness (kept route).
+- **Review skip** — `gates.json → run.reviewSkip` (`paths`, `maxLines`): the Owner's list of safe changes. Every task
+  cycle ends with a review; a task skips it only when every changed file matches `paths` and the diff is at most
+  `maxLines`. CI files, check configs, dependency manifests and executable files are never skipped (ADR-0014).
+- **Review depth** — how deep the review of a task goes: a **small review** for a diff of at most
+  `run.quickReviewLines` (120) with none of the never-skipped files, else a **full review**. Both run on opus with
+  the same prompt (Cheapen mechanics, never judgment); the depth is recorded on the task (ADR-0014).
 - **Limit gate** — where a run stops when attempts run out, review findings stop shrinking, or the fuse
   blows: one more attempt (on the retry route), raise the fuse (only when the fuse blew), or cancel.
   - **Decision** reason: the spec or plan role asked the human instead of doing its job. The human answers,
@@ -220,9 +236,12 @@ it here first.
     stops at gate:limit with the reason `load`. Not the **fuse**: the fuse limits calls or cost, the load pause
     limits the machine's load.
   - **Valve**: when the check command is vitest, the driver adds `--maxWorkers=2`. `gates.json` stays as it is.
-- **Keep awake** — while a run is live the driver keeps the machine from sleeping: `caffeinate -i -w <driver pid>`
-  on macOS, `systemd-inhibit` on Linux. If neither exists, the driver writes one line in `progress.log` and
-  goes on. The tool ends when the driver ends.
+- **Keep awake** — the machine does not sleep during the whole run, gate waits included. During a step a detached
+  process (`caffeinate -i` on macOS, `systemd-inhibit` with `sleep` on Linux) has no link to the driver pid; its pid is
+  in `awake.pid` in the run folder. At a gate the driver replaces it by one that ends after `run.awakeAtGateMin`
+  minutes (default 20; 0 means until the run ends). `--resume` replaces it again; a finished or cancelled run stops it,
+  and any driver command stops the process of a run that is not running or waiting. If no tool exists, the driver
+  writes one line in `progress.log` and goes on.
 - **Listed change** — a change to an existing test that the task's text or a criterion orders. The implementer
   lists it in `testChanges` with the test (`file:test name`) and the reason. The driver does not stop for it: a
   listed test covers a deleted or replaced test file, and fewer tests or assertions, in its whole file. A listed
@@ -389,3 +408,10 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
   together with it (`docs/driver-tuning.md`).
 - **Tuning loop** — one change to the driver, then a measure of speed and of the quality floor, compared with
   the baseline and its noise band; the next change goes to the current bottleneck (`docs/driver-tuning.md`).
+- **Norm** — the usual speed and cost of a mode: over its last 10 finished runs, the median of work minutes and of
+  cost per committed task, with the band from the 25th to the 75th percentile as the noise band. `run --stats`
+  shows it under each driver SLO block and says whether the newest run is inside, above or below the band; with
+  fewer than 3 finished runs there is no norm yet. A speed target is read against the norm, not a fixed number.
+- **Retro** — one page per release, `docs/retro/<version>.md`, written before the merge: the release numbers
+  with their source, what went well, what went badly, and what to improve with how each improvement is
+  measured. A required step of the release order (`CONTRIBUTING.md`).

@@ -112,6 +112,7 @@ export function repo(gates: { test?: string; lint?: string; run?: Json; extra?: 
         AGENT_STACK_CLAUDE: FAKE,
         FAKE_CLAUDE_SCRIPT: scriptPath,
         FAKE_CLAUDE_LOG: logPath,
+        FAKE_CLAUDE_DEFAULT_REVIEW: "1",
       };
       if (o.gate) {
         const file = join(dir, ".git", `gate-${gateNo++}.txt`);
@@ -144,6 +145,15 @@ export function repo(gates: { test?: string; lint?: string; run?: Json; extra?: 
   };
 }
 
+/** Q1: like `repo`, but `run.reviewSkip` covers every path up to `quickReviewLines`, so a small diff skips the review. */
+export function quickRepo(gates: { test?: string; lint?: string; run?: Json; extra?: Json } = {}): Repo {
+  const quickReviewLines = typeof gates.run?.["quickReviewLines"] === "number" ? gates.run["quickReviewLines"] : 120;
+  return repo({
+    ...gates,
+    run: { ...gates.run, quickReviewLines, reviewSkip: { paths: ["**"], maxLines: quickReviewLines } },
+  });
+}
+
 export const impl = (o: {
   writes?: Record<string, string>;
   deletes?: string[];
@@ -171,8 +181,10 @@ export const impl = (o: {
   },
 });
 
-export const review = (o: { quality?: "pass" | "fail"; verifyProves?: boolean; warning?: string } = {}): Json => ({
+/** A review response; `model` pins its `--model` (cycle1 AC-5: opus at both depths). */
+export const review = (o: { quality?: "pass" | "fail"; verifyProves?: boolean; warning?: string; model?: "sonnet" | "opus" } = {}): Json => ({
   expectRole: "review",
+  ...(o.model ? { expectModel: o.model } : {}),
   output: {
     spec: "pass",
     quality: o.quality ?? "pass",

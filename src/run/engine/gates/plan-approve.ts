@@ -41,6 +41,65 @@ function planView(ctx: Ctx, tasks: PlanTask[]): PlanView {
 /** `<id>: <reason>: <text>` for each refused verify: the reject's record and the plan role's prompt (allow1 AC-9). */
 const refusedItems = (view: PlanView): string[] => [...view.refused].map(([id, why]) => `${id}: ${why}`);
 
+/** vitest options that take the next word as their value (the `--opt=value` form is one word). */
+const VALUE_OPTIONS = new Set(["-t", "--testNamePattern", "-r", "--root", "-c", "--config", "--reporter", "--outputFile", "--project", "--dir", "--environment", "--pool", "--shard", "--mode"]);
+
+/** Splits a shell line on `&&`, `||`, `;`, `|` outside quotes; words lose their quotes. */
+function shellSegments(line: string): string[][] {
+  const segs: string[][] = [[]];
+  let word = "";
+  let has = false;
+  let quote = "";
+  const endWord = (): void => {
+    if (has) (segs[segs.length - 1] as string[]).push(word);
+    word = "";
+    has = false;
+  };
+  for (const c of line) {
+    if (quote) {
+      if (c === quote) quote = "";
+      else word += c;
+    } else if (c === "'" || c === '"') {
+      quote = c;
+      has = true;
+    } else if (c === "&" || c === "|" || c === ";") {
+      endWord();
+      if ((segs[segs.length - 1] as string[]).length > 0) segs.push([]);
+    } else if (/\s/.test(c)) endWord();
+    else {
+      word += c;
+      has = true;
+    }
+  }
+  endWord();
+  return segs;
+}
+
+/** Q2: true when a verify runs a whole test folder or the full suite (`pnpm test`, `test:fast`, `vitest run` on no file). */
+export function isWideVerify(verify: string): boolean {
+  for (const words of shellSegments(verify)) {
+    if (/^(?:pnpm|npm|yarn)$/.test(words[0] ?? "") && words.some((w) => /^test(?::[\w-]+)?$/.test(w))) return true;
+    if (words.some((w) => /^test:[\w-]+$/.test(w))) return true;
+    const i = words.indexOf("vitest");
+    if (i >= 0 && words[i + 1] === "run") {
+      const args: string[] = [];
+      const rest = words.slice(i + 2);
+      for (let j = 0; j < rest.length; j++) {
+        const w = rest[j] as string;
+        if (!w.startsWith("-")) args.push(w);
+        else if (VALUE_OPTIONS.has(w)) j++;
+      }
+      if (args.length === 0 || args.some((a) => !/\.(?:test|spec)\.[a-z]+$/.test(a))) return true;
+    }
+  }
+  return false;
+}
+
+/** Q2: true when a verify checks that a file is absent (`test ! -f x`, `! test -e x`, `[ ! -f x ]`). */
+export function checksAbsent(verify: string): boolean {
+  return /(?:\btest|\[)\s+!\s+-[fe]\b/.test(verify) || /(?:^|[\s;&|])!\s+(?:test|\[)\s+-[fe]\b/.test(verify);
+}
+
 const NO_APPROVE = "This plan has refused verify commands: answer r (reject, then a comment) or c (cancel).";
 
 /** `AC-1,3,5`: the ids with the `AC-` prefix written once (AC-68). */
@@ -69,6 +128,8 @@ function planCard(ctx: Ctx, stage: string, view: PlanView, text: string, green: 
     f.add(`${t.id}  ${t.tier} · ${t.complexity} -> ${route.model} · ${route.effort}${info.risky ? " · risky" : ""}${split} · ${criteriaText(t.ac)}   ${t.desc}`);
     f.whole(`      verify: ${t.verify}`);
     if (green.has(t.id)) f.whole("      plan defect: this verify is already green on the base tree, before any work; it cannot show the task's work");
+    if (isWideVerify(t.verify)) f.whole(`      warning: ${t.id} verify runs a whole test folder or the full suite; narrow it to the task's own test files (the driver runs the wide suites at the final check and measure)`);
+    if (checksAbsent(t.verify)) f.whole(`      warning: ${t.id} verify checks that a file is absent; roles cannot delete files, so mark the file for deletion instead`);
     const why = refused.get(t.id);
     if (why !== undefined) {
       f.whole(`      refused: ${why}`);

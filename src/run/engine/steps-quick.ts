@@ -7,10 +7,8 @@ import { branchExists, slugify } from "../git.js";
 import { parseCell } from "../routing.js";
 import { newTask, type ModeSteps } from "./context.js";
 import { fixComment } from "./gates/common.js";
-import { lintItems } from "./task-core.js";
 
 export const quickMode: ModeSteps = {
-  maxAttempts: 2,
   handlers: {},
 
   start(input) {
@@ -33,17 +31,8 @@ export const quickMode: ModeSteps = {
       : ctx.run.description;
     // effort1 AC-28: the run file's cell, else M·medium (AC-5). Q1: a fix task's first attempt uses this cell too.
     const cell = parseCell(ctx.run.cell) ?? { tier: "M", complexity: "medium" };
-    return { id, desc, criteria: [], ...cell, risky: false, fix, verify: "" };
-  },
-
-  /** Q1 and quick fix tasks: the `test` command plus lint (AC-25). */
-  checkItems(ctx, task) {
-    return [{ label: "test", cmd: ctx.cfg.commands.test }, ...lintItems(ctx, task)];
-  },
-
-  /** Review only above `quickReviewLines` (AC-25), so never for an empty diff. */
-  needsReview(ctx, _task, diffLines) {
-    return diffLines > ctx.cfg.quickReviewLines;
+    // Q1 and quick fix tasks: the `test` command is the check (AC-25).
+    return { id, desc, criteria: [], ...cell, risky: false, fix, verify: "", checkCmd: ctx.cfg.commands.test };
   },
 
   firstTask: () => "Q1",

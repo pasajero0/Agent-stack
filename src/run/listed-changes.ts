@@ -17,10 +17,13 @@ export interface ListedChange {
  * test pins a spec decision. It reads the diff of the test file, not the text the implementer listed.
  */
 export function removedAcTitles(diff: string): string[] {
-  return diff
-    .split(/\r?\n/)
+  const lines = diff.split(/\r?\n/);
+  // A line that comes back with the same text, only moved in its indentation, is no change of the title.
+  const added = new Set(lines.filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1).trim()));
+  return lines
     .filter((l) => l.startsWith("-") && !l.startsWith("---"))
     .map((l) => l.slice(1).trim())
+    .filter((l) => !added.has(l))
     .filter((l) => /\b(?:it|test|describe|def)\b/.test(l) && /(?:^|[^A-Za-z0-9])AC[-_]\d+(?![0-9])/.test(l));
 }
 

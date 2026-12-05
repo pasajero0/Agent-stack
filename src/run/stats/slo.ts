@@ -4,6 +4,7 @@ import type { Mode, Role } from "../types.js";
 import { CALL_ROLES } from "./calls.js";
 import { countRun, sumCounts } from "./count.js";
 import type { RunStats } from "./collect.js";
+import { buildNorm, type Norm } from "./norm.js";
 import { buildSplit } from "./split.js";
 
 export const WINDOW_SIZE = 20;
@@ -75,6 +76,7 @@ export interface SloBlock {
   budget: SloBudget;
   roles: Record<Role, SloRole>;
   throughput: SloThroughput;
+  norm: Norm;
 }
 
 export interface Slo {
@@ -182,6 +184,7 @@ function block(runs: RunStats[], mode: Mode, targets: DriverTargets): SloBlock {
     budget: { below, spent: w.length === 0 ? null : below.length > 0, basedOn: w.length },
     roles: roleStats(w),
     throughput: throughput(w),
+    norm: buildNorm(runs, mode),
   };
 }
 

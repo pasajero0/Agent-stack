@@ -33,6 +33,32 @@ export function testFileCommand(testFile: string | undefined, files: string[]): 
   return `${prefix} ${files.map((f) => shellQuote(dashSafe(f))).join(" ")}`;
 }
 
+/** Q1: the code files `commands.related` is given; a document or a config file has no related test. */
+const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|swift|php|cs|sh)$/;
+
+/**
+ * Q1: `commands.related` with `{files}` replaced by the quoted source files among `changed` (a test file is left
+ * out); "" when there is no related command or no source file.
+ */
+export function relatedCommand(related: string | undefined, changed: string[], testGlobs: string[]): string {
+  const cmd = related?.trim() ?? "";
+  const files = changed.filter((p) => SOURCE_FILE.test(p) && !isTestFile(testGlobs, p));
+  if (cmd === "" || files.length === 0) return "";
+  return cmd.split("{files}").join(files.map((f) => shellQuote(dashSafe(f))).join(" "));
+}
+
+/** Q1: the files changed since `base` (tracked or untracked) that still exist as files. */
+export function changedFiles(dir: string, base: string | null): string[] {
+  if (base === null) return [];
+  return taskDiffPaths(dir, base).filter((p) => {
+    try {
+      return statSync(join(dir, p)).isFile();
+    } catch {
+      return false;
+    }
+  });
+}
+
 /** The tree hash of HEAD, or null when git cannot say. */
 export function headTree(dir: string): string | null {
   const r = git(dir, ["rev-parse", "--verify", "--quiet", "HEAD^{tree}"]);

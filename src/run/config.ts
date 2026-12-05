@@ -14,9 +14,11 @@ const DEFAULTS = {
   checkTimeoutMin: 15,
   quietTimeoutMin: 5,
   quickReviewLines: 120,
+  attempts: 2,
   loadWarn: 20,
   maxLoad: 40,
   loadResume: 20,
+  awakeAtGateMin: 20,
   baseBranch: "main",
   specsDir: "docs/specs",
   adrDir: "docs/adr",
@@ -51,6 +53,29 @@ function fuse(o: Obj): Fuse {
   );
 }
 
+/** `{paths: string[], maxLines: n}` (integer n > 0) with no other key; null for anything else. */
+function parseReviewSkip(v: unknown): RunConfig["reviewSkip"] {
+  if (!isRecord(v)) return null;
+  const keys = Object.keys(v).sort();
+  if (keys.length !== 2 || keys[0] !== "maxLines" || keys[1] !== "paths") return null;
+  const { paths, maxLines } = v;
+  if (!Array.isArray(paths) || !paths.every((x): x is string => typeof x === "string")) return null;
+  if (!isPositiveInt(maxLines)) return null;
+  return { paths, maxLines };
+}
+
+/** `run.reviewSkip` (cycle1 AC-10): absent is null; anything but the exact object refuses the run. */
+function reviewSkip(o: Obj, key: string): RunConfig["reviewSkip"] {
+  const v = o[key];
+  if (v === undefined) return null;
+  const r = parseReviewSkip(v);
+  if (r) return r;
+  throw new RunError(
+    `gates.json run.${key} must be {"paths": [strings], "maxLines": n} (whole n > 0) and no other key; got ${JSON.stringify(v)}. Fix .claude/gates.json.`,
+    1
+  );
+}
+
 function positive(o: Obj, key: string, fallback: number): number {
   const v = o[key];
   if (v === undefined) return fallback;
@@ -70,6 +95,16 @@ function loadLevels(o: Obj): { loadWarn: number; maxLoad: number; loadResume: nu
     throw new RunError(`gates.json run.loadWarn (${loadWarn}) must not be above run.maxLoad (${maxLoad}). Fix .claude/gates.json.`, 1);
   }
   return { loadWarn, maxLoad, loadResume };
+}
+
+/** `run.awakeAtGateMin`: minutes the machine stays awake at a gate; 0 means until the run ends. */
+function awakeAtGateMin(o: Obj): number {
+  const v = o.awakeAtGateMin;
+  if (v === undefined) return DEFAULTS.awakeAtGateMin;
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0) {
+    throw new RunError(`gates.json run.awakeAtGateMin must be a number of minutes, 0 or above; got ${JSON.stringify(v)}. Fix .claude/gates.json.`, 1);
+  }
+  return v;
 }
 
 function positiveInt(o: Obj, key: string, fallback: number): number {
@@ -138,13 +173,17 @@ export function loadRunConfig(projectDir: string): RunConfig {
     checkTimeoutMin: positive(run, "checkTimeoutMin", DEFAULTS.checkTimeoutMin),
     quietTimeoutMin: positive(run, "quietTimeoutMin", DEFAULTS.quietTimeoutMin),
     quickReviewLines: positiveInt(run, "quickReviewLines", DEFAULTS.quickReviewLines),
+    attempts: positiveInt(run, "attempts", DEFAULTS.attempts),
+    reviewSkip: reviewSkip(run, "reviewSkip"),
     // Q1 load guard: the 1-minute load average above which the driver warns, waits (the load pause) and goes on again.
     ...loadLevels(run),
+    awakeAtGateMin: awakeAtGateMin(run),
     commands: {
       test: str(cmds, "test", "", "commands.test"),
       lint: str(cmds, "lint", "", "commands.lint"),
       // Optional: left out when absent or empty, so a config without it reads as before.
       ...(str(cmds, "testFile", "", "commands.testFile").trim() ? { testFile: str(cmds, "testFile", "", "commands.testFile").trim() } : {}),
+      ...(str(cmds, "related", "", "commands.related").trim() ? { related: str(cmds, "related", "", "commands.related").trim() } : {}),
     },
     lintMatch: strings(parsed, "lintMatch"),
     testGlobs: strings(parsed, "testGlobs"),

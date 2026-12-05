@@ -7,6 +7,7 @@ import { outOf } from "../../utils/out-of.js";
 import { readLock, readRun, runDir } from "../store.js";
 import { commandName } from "./command.js";
 import { resumeHint } from "./context.js";
+import { sweepAwake } from "./keep-awake.js";
 import { clock, times } from "./timing.js";
 
 /** Lines of progress.log shown under the step in progress. */
@@ -54,6 +55,8 @@ export interface WatchOptions {
   isTTY?: boolean;
   signal?: AbortSignal;
   write?: (text: string) => void;
+  /** The killer of the keep-awake process; a test passes a fake. */
+  awakeIo?: { kill: (pid: number) => void };
 }
 
 /**
@@ -62,6 +65,7 @@ export interface WatchOptions {
  */
 export async function watchRun(o: WatchOptions): Promise<0> {
   const dir = o.projectDir;
+  sweepAwake(dir, o.awakeIo?.kill);
   const out = outOf(o);
   const id = o.id ?? readLock(dir)?.id;
   if (!id) {
@@ -79,19 +83,25 @@ export async function watchRun(o: WatchOptions): Promise<0> {
   }
   const write = o.write ?? ((text: string) => process.stdout.write(text));
   const signal = o.signal ?? new AbortController().signal;
-  for (;;) {
-    const view = watchView(dir, id) ?? first;
-    // Clear the screen and draw from the top, so the view stays in one place.
-    write(`\u001b[2J\u001b[H${view}\n`);
-    const run = readRun(dir, id);
-    if (!run || run.status === "finished" || run.status === "cancelled" || signal.aborted) return 0;
-    await new Promise<void>((resolve) => {
-      const t = setTimeout(resolve, 1000);
-      signal.addEventListener("abort", () => {
-        clearTimeout(t);
-        resolve();
-      }, { once: true });
-    });
-    if (signal.aborted) return 0;
+  // Draw in the alternate screen, so the normal scrollback holds no frames. Leave it also on Ctrl-C and on an error.
+  write("\u001b[?1049h");
+  try {
+    for (;;) {
+      const view = watchView(dir, id) ?? first;
+      // Cursor home, then clear only the alternate screen, so the view stays in one place.
+      write(`\u001b[H\u001b[2J${view}\n`);
+      const run = readRun(dir, id);
+      if (!run || run.status === "finished" || run.status === "cancelled" || signal.aborted) return 0;
+      await new Promise<void>((resolve) => {
+        const t = setTimeout(resolve, 1000);
+        signal.addEventListener("abort", () => {
+          clearTimeout(t);
+          resolve();
+        }, { once: true });
+      });
+      if (signal.aborted) return 0;
+    }
+  } finally {
+    write("\u001b[?1049l");
   }
 }

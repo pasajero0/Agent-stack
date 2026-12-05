@@ -1,6 +1,6 @@
 /**
  * Task mode: clarify, gate:answers (gates/answers.ts), then spec / plan (steps-spec.ts, steps-plan.ts) and
- * the common task loop with 3 attempts. Spec: docs/specs/v04/SPEC.md, "Task mode" table, "Gate input",
+ * the common task loop with `run.attempts` attempts (cycle1 AC-9). Spec: docs/specs/v04/SPEC.md, "Task mode" table, "Gate input",
  * AC-5..AC-9, AC-13, AC-16, AC-22, AC-48, AC-49.
  */
 import { RunError } from "../errors.js";
@@ -13,7 +13,7 @@ import { answersGate, usedStageIds } from "./gates/answers.js";
 import { fixComment } from "./gates/common.js";
 import { planSpec, readPlan } from "./plan-file.js";
 import { withFeedback } from "./role-bounds.js";
-import { lintItems, toLimit } from "./task-core.js";
+import { toLimit } from "./task-core.js";
 import { planTaskInfo } from "./plan-helpers.js";
 import { stageOf } from "./spec-helpers.js";
 import { planHandlers } from "./steps-plan.js";
@@ -34,7 +34,6 @@ const clarify: StepHandler = async (ctx) => {
 };
 
 export const taskMode: ModeSteps = {
-  maxAttempts: 3,
   handlers: { scout, clarify, "gate:answers": answersGate, ...specHandlers, ...planHandlers },
 
   /**
@@ -49,7 +48,10 @@ export const taskMode: ModeSteps = {
     const { run } = ctx;
     if (isFix(id)) {
       const desc = `Fix what the human asked for after rejecting the result of "${run.description}" (stage ${run.stage ?? "?"}): ${fixComment(run, id)}`;
-      return { id, desc, criteria: [], tier: "M", complexity: "medium", risky: false, fix: true, verify: "" };
+      // defer1 AC-2: with deferred tasks F<k> runs the final check's command; empty (skipped) when every task is deferred.
+      const ids = verifyIds(run);
+      const checkCmd = deferredIds(run).length === 0 ? ".claude/bin/verify" : ids.length === 0 ? "" : `.claude/bin/verify ${ids.join(" ")}`;
+      return { id, desc, criteria: [], tier: "M", complexity: "medium", risky: false, fix: true, verify: "", checkCmd };
     }
     const stage = stageOf(run);
     // defer1: checks, review, v and e read the plan against the approved spec, not a spec edit still waiting for approval.
@@ -57,21 +59,6 @@ export const taskMode: ModeSteps = {
     if (!t) throw new RunError(`Task ${id} is not in .claude/tmp/${stage}/tasks.json any more. Restore the plan, then ${resumeHint(run.id)}.`, 1);
     return planTaskInfo(t, planSpec(ctx.projectDir, ctx.cfg, stage, run.specApproved));
   },
-
-  /**
-   * A plan task: its verify through `.claude/bin/verify <id>`, plus lint (AC-19); F<k>: every task's verify plus
-   * lint (AC-22). A plan task id is one shell word: parsePlan accepts only [A-Za-z0-9._-].
-   */
-  checkItems(ctx, task) {
-    // defer1 AC-2: with deferred tasks F<k> runs the final check's command; empty (skipped) when every task is deferred.
-    const ids = verifyIds(ctx.run);
-    const fixVerify = deferredIds(ctx.run).length === 0 ? ".claude/bin/verify" : ids.length === 0 ? "" : `.claude/bin/verify ${ids.join(" ")}`;
-    const verify = isFix(task.id) ? fixVerify : `.claude/bin/verify ${task.id}`;
-    return [{ label: "verify", cmd: verify }, ...lintItems(ctx, task)];
-  },
-
-  /** Task mode reviews every task, an empty diff included (AC-20, AC-46). */
-  needsReview: () => true,
 
   firstTask(ctx) {
     const first = ctx.run.tasks.find((t) => !isFix(t.id));
@@ -89,14 +76,6 @@ export const taskMode: ModeSteps = {
     const i = plan.findIndex((t) => t.id === id);
     const fix = ctx.run.tasks.find((t) => isFix(t.id) && t.commit === null && t.deferred === undefined);
     return plan[i + 1]?.id ?? fix?.id ?? null;
-  },
-
-  /**
-   * A plan task's own verify through `verify --dry`: guarded like every verify, nothing recorded (AC-63). A fix
-   * task has an empty verify today; the isFix test keeps it out even if that changes.
-   */
-  startCheck(_ctx, task, info) {
-    return isFix(task.id) || info.verify.trim() === "" ? null : `.claude/bin/verify --dry ${task.id}`;
   },
 
   /**

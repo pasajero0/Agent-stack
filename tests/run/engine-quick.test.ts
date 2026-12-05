@@ -6,21 +6,15 @@ import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { transition } from "../../src/run/engine/transitions.js";
 import { listRuns, readLock } from "../../src/run/store.js";
 import { runCommand } from "../../src/commands/run.js";
-import { Progress } from "../../src/run/engine/progress.js";
-import { loadRunConfig } from "../../src/run/config.js";
-import type { Ctx, ModeSteps } from "../../src/run/engine/context.js";
-import { runLoop } from "../../src/run/engine/loop.js";
-import { quickMode } from "../../src/run/engine/steps-quick.js";
-import { selectPrompter } from "../../src/run/gate.js";
 import { humanFeedback } from "../../src/run/engine/gates/common.js";
-import { BRANCH, DESC, impl, lines, makeFakeExecutable, quietProcesses, repo, review, sh, text, type Repo } from "./engine-fixture.js";
+import { BRANCH, DESC, impl, lines, makeFakeExecutable, quickRepo, repo, review, sh, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
 
 describe("quick mode: the path", () => {
   it("v04 AC-24: creates quick/<slug> from HEAD, runs base-check and Q1, commits once and finishes without a push", async () => {
-    const r = repo();
+    const r = quickRepo();
     const head = sh(r.dir, "rev-parse", "HEAD");
     const origin = join(r.dir, ".git", "origin.git");
     git(r.dir, "init", "-q", "--bare", origin);
@@ -74,8 +68,8 @@ describe("quick mode: the path", () => {
     expect(text(r2)).toMatch(/agent not found: .*code-reviewer\.md \(run agent-stack update\)/);
   });
 
-  it("v04 AC-25: a diff within quickReviewLines skips the review", async () => {
-    const r = repo({ run: { quickReviewLines: 10 } });
+  it("v04 AC-25: a diff within run.reviewSkip skips the review", async () => {
+    const r = quickRepo({ run: { quickReviewLines: 10 } });
     r.script([impl({ writes: { "notes.txt": lines(5) } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC })).toBe(0);
     expect(r.logged().length).toBe(1);
@@ -90,20 +84,11 @@ describe("quick mode: the path", () => {
     expect(sh(r.dir, "rev-parse", "HEAD")).toBe(head);
     expect(text(r)).toMatch(/Q1.*empty/);
   });
-  it("v04 AC-20: an empty diff still goes through review when the mode asks, then records commit \"empty\" (AC-46)", async () => {
+  it("v04 AC-20: an empty diff is reviewed by default (cycle1 AC-3), then records commit \"empty\" (AC-46)", async () => {
     const r = repo();
-    r.script([{ stdout: "not json", exit: 1 }, impl({}), review()]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(1);
-    const seen: number[] = [];
-    const mode: ModeSteps = { ...quickMode, needsReview: (_ctx, _task, diffLines) => (seen.push(diffLines), true) };
-    const env = r.opts({ gate: ["a"] }).env ?? {};
-    const prompter = selectPrompter(env, false);
-    const signal = new AbortController().signal;
-    const ctx: Ctx = { projectDir: r.dir, cfg: loadRunConfig(r.dir), run: r.run(), mode, prompter, answering: false, progress: new Progress(r.dir, r.run().id, r.run().next), out: (l) => r.out.push(l), env, signal, processes: quietProcesses() };
-    const code = await runLoop(ctx).finally(() => prompter.close());
-    expect(code, text(r)).toBe(0);
-    expect(seen).toEqual([0]);
-    expect(r.logged().length).toBe(3);
+    r.script([impl({}), review()]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC })).toBe(0);
+    expect(r.logged().length).toBe(2);
     expect(r.run().tasks[0]?.commit).toBe("empty");
   });
 });
@@ -140,6 +125,21 @@ describe("quick mode: attempts, review and the fuse", () => {
     expect(task?.blockingCount).toBe(1);
     expect(task?.lastFeedback).toContain("quality: fail");
     expect(sh(r.dir, "rev-list", "--count", `main..${BRANCH}`)).toBe("1");
+  });
+
+  it("Q1: a quick task has no criteria list, yet verifyProves false still blocks it", async () => {
+    const r = repo({ run: { quickReviewLines: 1 } });
+    r.script([
+      impl({ writes: { "notes.txt": lines(4) } }),
+      review({ verifyProves: false }),
+      impl({ model: "opus" }),
+      review(),
+    ]);
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    expect(code, text(r)).toBe(0);
+    const task = r.run().tasks[0];
+    expect(task?.attempts).toBe(2);
+    expect(task?.lastFeedback).toContain("verify does not prove the task's criteria");
   });
 
   it("v04 AC-39: a blocking count not lower than at the previous review stops at gate:limit (review loop)", async () => {
@@ -333,7 +333,7 @@ describe("quick mode: attempts, review and the fuse", () => {
   });
 
   it("v04 AC-38: an implement call stopped at max turns is a failed attempt; its edits stay for the next one", async () => {
-    const r = repo();
+    const r = quickRepo();
     const turns = { type: "result", subtype: "error_max_turns", is_error: true, num_turns: 60, total_cost_usd: 0.02 };
     r.script([
       { expectRole: "implement", expectModel: "sonnet", writes: { "README.md": "# demo\nhalf\n" }, stdout: turns },
@@ -476,7 +476,7 @@ describe("quick mode: failures that exit 1", () => {
   });
 
   it("v04 AC-62: a killed call counts as unknown cost, not $0, and the gate says so", async () => {
-    const r = repo({ run: { stepTimeoutMin: 0.005 } }); // 300 ms per call
+    const r = quickRepo({ run: { stepTimeoutMin: 0.005 } }); // 300 ms per call
     r.script([{ ...impl({ writes: { "late.txt": "x\n" } }), sleepMs: 5000 }, impl({ model: "opus", writes: { "notes.txt": "n\n" } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
     const run = r.run();
@@ -498,33 +498,29 @@ describe("quick mode: failures that exit 1", () => {
   const SLOW = "bash .git/slow.sh";
   const FAST_LIMIT = { checkTimeoutMin: 0.003 };
   const slowRepo = (): Repo => {
-    const r = repo({ test: SLOW, run: FAST_LIMIT });
+    const r = quickRepo({ test: SLOW, run: FAST_LIMIT });
     write(r.dir, ".git/slow.sh", "if [ -f .git/slow ]; then sleep 5; fi\n");
     return r;
   };
 
-  it("v04 AC-60: a check that times out exits 1 naming the command and the limit, and counts no attempt", async () => {
+  it("v04 AC-60 (Q1): a task check that times out fails the attempt, and the next attempt hears of it", async () => {
     const r = slowRepo();
-    r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } }), impl({ writes: { "never.txt": "x\n" } })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(1);
+    r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } }), impl({ model: "opus", writes: { "more.txt": "x\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
     const run = r.run();
-    expect(run.next).toBe("checks:Q1");
-    expect(run.tasks[0]?.attempts).toBe(1);
-    expect(r.logged().length).toBe(1);
-    const t = text(r);
-    expect(t).toContain(SLOW);
-    expect(t).toMatch(/timed out after .*checkTimeoutMin/);
-    expect(t).not.toMatch(/Check failed/);
+    expect(run.tasks[0]?.attempts).toBe(2);
+    expect(r.logged().length).toBe(2);
+    expect(r.logged()[1]?.prompt).toMatch(/timed out after .*checkTimeoutMin/);
+    expect(r.logged()[1]?.prompt).toContain(SLOW);
+    expect(run.tasks[0]?.lastFeedback).toMatch(/timed out after .*checkTimeoutMin/);
   });
 
-  it("v04 AC-60: --resume after a check timeout runs the same checks again, with no new implement call", async () => {
+  it("v04 AC-60 (Q1): after the last attempt a timed-out check stops at gate:limit (attempts)", async () => {
     const r = slowRepo();
-    r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(1);
-    rmSync(join(r.dir, ".git/slow"), { force: true }); // the human fixes the environment
-    expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(0);
-    expect(r.logged().length).toBe(1);
-    expect(r.run().tasks[0]?.attempts).toBe(1);
+    r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } }), impl({ model: "opus", writes: { "more.txt": "x\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(r.run().gates.map((g) => `${g.gate} ${g.decision}`)).toEqual(["gate:limit cancel"]);
+    expect(text(r)).toContain("attempts");
   });
 
   it("v04 AC-60: a base-check test that times out exits 1 with the limit, not as a red base", async () => {

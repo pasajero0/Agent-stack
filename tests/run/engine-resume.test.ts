@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { abortOnSignals, cancelRun, resumeRun, startRun, statusRun } from "../../src/run/engine/index.js";
 import { listRuns, readLock, writeRun } from "../../src/run/store.js";
-import { BRANCH, DEAD_PID, DESC, impl, makeFakeExecutable, repo, sh, text } from "./engine-fixture.js";
+import { BRANCH, DEAD_PID, DESC, impl, makeFakeExecutable, quickRepo, repo, sh, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -46,7 +46,7 @@ describe("gates, resume and the lock", () => {
   });
 
   it("v04 AC-23: --status prints id, mode, status, next, branch, attempts, calls, cost and fuse, changing nothing", async () => {
-    const r = repo();
+    const r = quickRepo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
     const run = r.run();

@@ -63,10 +63,12 @@ export interface TaskInfo {
   fix: boolean;
   /** The task's verify command; empty in quick mode. */
   verify: string;
+  /** The command the checks step runs after the test files (cycle1 AC-1); empty is a skipped entry. */
+  checkCmd: string;
 }
 
 export interface CheckItem {
-  label: "test" | "test-files" | "lint" | "verify";
+  label: "test" | "test-files" | "related" | "lint" | "verify";
   cmd: string;
 }
 
@@ -91,28 +93,17 @@ export interface StartPlan {
 }
 
 export interface ModeSteps {
-  /** Attempts per task, fix tasks included: quick 2, task 3 (AC-25, AC-33). */
-  maxAttempts: number;
   /** Mode-only step handlers; the common ones are registered in steps-common.ts. */
   handlers: Partial<Record<StepKind, StepHandler>>;
   /** Mode refusals (a `RunError`) and the run's initial fields. */
   start(input: StartInput): StartPlan;
   taskInfo(ctx: Ctx, id: string): TaskInfo;
-  /** Commands of the checks step (AC-19, AC-22, AC-25). */
-  checkItems(ctx: Ctx, task: RunTask, info: TaskInfo): CheckItem[];
-  /**
-   * Whether the green checks are followed by a review (AC-20, AC-25). `diffLines` is the task diff size; an
-   * empty diff (0) is reviewed too unless the mode says otherwise (AC-46).
-   */
-  needsReview(ctx: Ctx, task: RunTask, diffLines: number): boolean;
   /** The task base-check hands over to. */
   firstTask(ctx: Ctx): string;
   /** The task after `id`, or null when gate:accept follows. */
   nextTaskAfter(ctx: Ctx, id: string): string | null;
   /** The final check gate:accept runs first, or null for none (AC-21, AC-61). */
   finalCheck?(ctx: Ctx): CheckItem | null;
-  /** The command the start check runs before a task's first attempt, or null for none (AC-63). */
-  startCheck?(ctx: Ctx, task: RunTask, info: TaskInfo): string | null;
 }
 
 /** Thrown when the signal aborts a call or a gate; the loop writes the run and exits 1 (AC-51). */

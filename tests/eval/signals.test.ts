@@ -111,7 +111,7 @@ function startEval(args: string[], env: Record<string, string>, script = EVAL_SC
   mkdirSync(outDir, { recursive: true });
   const started = Date.now();
   const child = spawn(process.execPath, [script, ...args, "--out", outDir], {
-    env: { ...process.env, AGENT_STACK_CLAUDE: FAKE, ...env },
+    env: { ...process.env, AGENT_STACK_CLAUDE: FAKE, FAKE_CLAUDE_DEFAULT_REVIEW: "1", ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let stdout = "";

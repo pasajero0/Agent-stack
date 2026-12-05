@@ -3,7 +3,7 @@
  * spec-gate in flow `branch` reads the spec from this branch. Spec: docs/specs/v04/SPEC.md, AC-83, AC-89.
  */
 import { afterAll, describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { SPEC_FLOWS } from "../../src/run/spec-flow.js";
 import { cleanupProjects, deployHarness, edit, git, patchGates, runHook, write } from "./fixture.js";
@@ -58,6 +58,91 @@ describe("spec flow: one list of names (AC-83)", () => {
     expect(r.code).toBe(2);
     expect(r.stderr).toContain("specFlow");
     expect(r.stderr).toContain("merge branch");
+  });
+});
+
+/** The session-start output of `dir` on a fresh start. */
+function start(dir: string) {
+  return runHook(dir, "session-start-context.sh", { session_id: "t", cwd: dir, source: "startup" });
+}
+const SPEC_ON_BRANCH =
+  "📋 Active stage: B1 — spec committed on this branch, no tasks.json yet. Next: /plan B1 (code is closed until then).";
+const NO_SPEC_ON_BRANCH =
+  "📋 Active stage: B1 — no spec committed on this branch yet. Next: /spec B1, commit it, then the human approves it (gate:spec-approve).";
+
+describe("spec flow: session-start hint (flow1)", () => {
+  it("flow1 AC-1: flow branch, spec only on HEAD, none on main: prints the spec-committed line", () => {
+    const dir = repo("B1-greeting");
+    specAndPlan(dir);
+    rmSync(join(dir, TASKS));
+    const r = start(dir);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain(SPEC_ON_BRANCH);
+    expect(r.stdout).not.toContain("no merged spec");
+  });
+
+  it("flow1 AC-1: with specGate off the line ends 'Next: /plan B1.'", () => {
+    const dir = repo("B1-greeting");
+    patchGates(dir, { specGate: "off" });
+    specAndPlan(dir);
+    rmSync(join(dir, TASKS));
+    const r = start(dir);
+    expect(r.stdout).toContain("spec committed on this branch, no tasks.json yet. Next: /plan B1.\n");
+    expect(r.stdout).not.toContain("code is closed until then");
+  });
+
+  it("flow1 AC-2: flow branch, no spec on HEAD: prints the no-spec line without merge or MR", () => {
+    const dir = repo("B1-greeting");
+    const r = start(dir);
+    expect(r.stdout).toContain(NO_SPEC_ON_BRANCH);
+    const line = r.stdout.split("\n").find((l) => l.includes("Active stage")) ?? "";
+    expect(line).not.toContain("merge");
+    expect(line).not.toContain("MR");
+  });
+
+  it("flow1 AC-3: flow merge, spec on HEAD only: prints the no-merged-spec line", () => {
+    const dir = repo("B1-greeting", "merge");
+    specAndPlan(dir);
+    rmSync(join(dir, TASKS));
+    const r = start(dir);
+    expect(r.stdout).toContain(
+      "📋 Active stage: B1 — no merged spec yet. Next: /spec B1, then a human merges its MR."
+    );
+  });
+
+  it("flow1 AC-4: an unknown flow prints the unknown-flow line once, no Next line, and exits 0", () => {
+    const dir = repo("B1-greeting", "brnach");
+    const r = start(dir);
+    const msg = '📋 Active stage: B1 — gates.json → specFlow "brnach" is not a spec flow; use one of: merge branch.';
+    expect(r.code).toBe(0);
+    expect(r.stdout.split(msg).length - 1).toBe(1);
+    expect(r.stdout).not.toContain("Next:");
+    expect(r.stdout).toContain("## Session context");
+  });
+
+  it("flow1 AC-5: flow branch with a base branch that does not exist prints no base branch warning", () => {
+    const dir = repo("B1-greeting");
+    patchGates(dir, { baseBranch: "nope" });
+    let r = start(dir);
+    expect(r.stdout).not.toContain("base branch");
+    expect(r.stdout).toContain(NO_SPEC_ON_BRANCH);
+    specAndPlan(dir);
+    rmSync(join(dir, TASKS));
+    r = start(dir);
+    expect(r.stdout).not.toContain("base branch");
+    expect(r.stdout).toContain(SPEC_ON_BRANCH);
+  });
+
+  it("flow1 AC-6: flow branch, spec on main but not on HEAD: prints the no-spec line, not 'merge or rebase'", () => {
+    const dir = repo("B1-greeting");
+    git(dir, "checkout", "-q", "main");
+    write(dir, SPEC, "# B1\n");
+    git(dir, "add", SPEC);
+    git(dir, "commit", "-q", "-m", "docs(b1): spec");
+    git(dir, "checkout", "-q", "B1-greeting");
+    const r = start(dir);
+    expect(r.stdout).toContain(NO_SPEC_ON_BRANCH);
+    expect(r.stdout).not.toContain("merge or rebase");
   });
 });
 

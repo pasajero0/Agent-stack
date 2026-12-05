@@ -1,6 +1,7 @@
 /** The `slo` key of the `run --stats` JSON (slo1 AC-9). Pure. Apart from format.ts to keep each file under the line limit (ADR 0012). */
 import { CALL_ROLES } from "./calls.js";
 import { MEASURES, WINDOW_SIZE, type MeasureName, type SloBlock, type SloMeasure, type SloReport } from "./slo.js";
+import { NORM_MIN_RUNS, type Norm, type NormMeasure } from "./norm.js";
 import { STEP_KINDS, type buildSplit } from "./split.js";
 
 const round2 = (x: number | null): number | null => (x === null ? null : Math.round(x * 100) / 100);
@@ -45,6 +46,22 @@ function sloBlockJson(b: SloBlock, sp: ReturnType<typeof buildSplit>): Record<st
     },
     rework: { workSec: whole(rework.workSec), workShare: round2(rework.workShare), costUsd: rework.costUsd, costShare: round2(rework.costShare) },
     budget: { spent: b.budget.spent, below: [...b.budget.below], basedOn: b.budget.basedOn },
+    norm: normJson(b.norm),
+  };
+}
+
+function normMeasureJson(m: NormMeasure | null, digits: number): Record<string, unknown> | null {
+  if (m === null) return null;
+  const r = (x: number): number => Math.round(x * 10 ** digits) / 10 ** digits;
+  return { median: r(m.median), p25: r(m.p25), p75: r(m.p75), newest: m.newest };
+}
+
+function normJson(n: Norm): Record<string, unknown> {
+  return {
+    runs: n.runs,
+    enough: n.runs >= NORM_MIN_RUNS,
+    workMinPerTask: normMeasureJson(n.workMinPerTask, 2),
+    costPerTask: normMeasureJson(n.costPerTask, 4),
   };
 }
 

@@ -1314,6 +1314,11 @@ Manual check, once, with the real `claude` on a scratch repo:
 
 ## Changes
 
+- 2026-12-05 — AC-60 for task checks: a task check that runs past `checkTimeoutMin` now fails the attempt, and the
+  next attempt gets the timeout as feedback; after the last attempt the run stops at gate:limit `attempts`. A
+  base-check timeout still exits 1. Why: defect #37, `--resume` only waited the same minutes again. Commit `d163d31`.
+- 2026-12-05 — AC-20, AC-25, AC-46 (review by size, empty diff): replaced by stage cycle1 AC-3, AC-4 — every task is
+  reviewed by default, `run.reviewSkip` lists safe changes, an empty diff is always reviewed. Commit `a918a39`.
 - 2026-12-04 — state table (gate:spec-approve, AC-88): new row `p <reason>` or plain `p` → `replan` (plan role,
   `returnTo` null), then gate:plan-approve and the first new sub-task. Why: replan1.
 - 2026-12-01 — Gate card (spec-approve), Spec review loop, Role outputs (spec): review1. Why: Claude Code

@@ -4,8 +4,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, write } from "../hooks/fixture.js";
 import { startRun } from "../../src/run/engine/index.js";
-import { needsRerun } from "../../src/run/engine/steps-check.js";
-import { DESC, impl, makeFakeExecutable, repo, text, type Json, type Repo } from "./engine-fixture.js";
+import { needsRerun } from "../../src/run/engine/cycle/checks.js";
+import { DESC, impl, makeFakeExecutable, quickRepo, repo, text, type Json, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -19,7 +19,7 @@ const runs = (dir: string): number =>
 const cmd = "bash .git/check.sh";
 /** A repo whose test command runs `body` from the script file. */
 function checkRepo(body: string, run?: Json): Repo {
-  const r = repo({ test: cmd, ...(run ? { run } : {}) });
+  const r = quickRepo({ test: cmd, ...(run ? { run } : {}) });
   write(r.dir, ".git/check.sh", `${body}\n`);
   return r;
 }
@@ -74,10 +74,11 @@ describe("defect 56: one rerun of a red check", () => {
   it("Q1 rerun: a timeout is not rerun", async () => {
     // A rerun would be green (the first run removes .git/slow) and the run would go on; it must stop instead.
     const r = checkRepo("if [ -f .git/slow ]; then rm .git/slow; sleep 5; fi", { checkTimeoutMin: 0.003 });
-    r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC })).toBe(1);
-    expect(r.run().next).toBe("checks:Q1");
-    expect(text(r)).toMatch(/timed out after .*checkTimeoutMin/);
+    r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } }), impl({ model: "opus", writes: { "more.txt": "x\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    // Q1: a timeout fails the attempt: the second implement call hears of it.
+    expect(r.run().tasks[0]?.attempts).toBe(2);
+    expect(r.logged()[1]?.prompt).toMatch(/timed out after .*checkTimeoutMin/);
   });
 
   it("Q1 rerun: a skipped (empty) command, a timeout, an abort and a green run are not rerun; a red run is", () => {

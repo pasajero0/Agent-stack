@@ -129,17 +129,19 @@ export async function roleCall<T>(
 
 /**
  * A judgment role (clarify, spec, plan, review) has no attempts: a turns / error / timeout ending is re-run
- * once with the reason as feedback, then it is a `RunError(1)` (AC-38).
+ * once with the reason as feedback, then it is a `RunError(1)` (AC-38). `model` is opus but for a small review
+ * (cycle1 AC-5).
  */
 export async function judgeCall<T>(
   ctx: Ctx,
   role: Exclude<Role, "implement">,
   prompt: (feedback: string | null) => string,
-  parse: (v: unknown) => T | string
+  parse: (v: unknown) => T | string,
+  model: Model = "opus"
 ): Promise<Exclude<RoleResult<T>, { kind: "failed" }>> {
   let feedback: string | null = null;
   for (let round = 0; round < 2; round++) {
-    const r: RoleResult<T> = await roleCall(ctx, { role }, "opus", prompt(feedback), parse);
+    const r: RoleResult<T> = await roleCall(ctx, { role }, model, prompt(feedback), parse);
     if (r.kind !== "failed") return r;
     feedback = `FROM THE PROGRAM: the previous ${role} call ended early: ${r.message}.`;
   }

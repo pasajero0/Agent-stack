@@ -9,11 +9,13 @@ import { cancelledText } from "./end-texts.js";
 import { commandName } from "./command.js";
 import { outOf } from "../../utils/out-of.js";
 import { guard, type EngineOptions } from "./drive.js";
+import { sweepAwake } from "./keep-awake.js";
 
 export function cancelRun(o: EngineOptions & { id?: string }): Promise<ExitCode> {
   return guard(o, async () => {
     const dir = o.projectDir;
     const out = outOf(o);
+    sweepAwake(dir, o.awakeIo?.kill);
     const lock = readLock(dir);
     const state = lockedRunState(dir);
     const id = o.id ?? lock?.id;
@@ -37,6 +39,7 @@ export function cancelRun(o: EngineOptions & { id?: string }): Promise<ExitCode>
     // allow1 AC-11: a cancel removes the refused command.
     delete run.refused;
     writeRun(dir, run);
+    sweepAwake(dir, o.awakeIo?.kill);
     if (ours) releaseLock(dir);
     out(cancelledText(dir, run));
     return 0;

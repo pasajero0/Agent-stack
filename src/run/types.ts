@@ -88,8 +88,12 @@ export interface RunTask {
   allowedChanges: string[];
   /** The changes gate:limit (tests changed) listed; `a` allows exactly these (AC-66). */
   pendingChanges: string[];
+  /** Q1: the test titles shown on a gate:limit test-conflict card; only checks sets it; `a` allows exactly these. */
+  conflictChanges?: string[];
   /** Q1: the changes to existing tests the implementer listed (`test — reason`); the review checks them, gate:accept shows them. */
   listedChanges?: string[];
+  /** cycle1 AC-5: the depth the last review decided from the diff; both depths run on opus. A 0.6.x run file has none. */
+  reviewDepth?: "small" | "full";
   /** Test runner config changes that only list new test files and passed without a stop (defect 58). */
   passedChanges?: string[];
   /** sha, `"empty"` for an empty diff, or null before the commit. */
@@ -271,8 +275,14 @@ export interface RunConfig extends LoadSettings {
   /** Q1: minutes a call may print nothing, with no Bash tool open, before the driver stops it and starts it again. */
   quietTimeoutMin: number;
   quickReviewLines: number;
+  /** cycle1: the attempts one task may use, shared by every kind of failure (default 2). */
+  attempts: number;
+  /** Q1: minutes the machine stays awake while the driver waits at a gate; 0 means until the run ends (default 20). */
+  awakeAtGateMin: number;
+  /** cycle1: `run.reviewSkip`, the paths and line limit of a diff that needs no review; null when absent. */
+  reviewSkip: { paths: string[]; maxLines: number } | null;
   /** `testFile`: a prefix that runs the test files given after it (e.g. `pnpm vitest run`); the implement role may use it. */
-  commands: { test: string; lint: string; testFile?: string };
+  commands: { test: string; lint: string; testFile?: string; related?: string };
   lintMatch: string[];
   /** Test files (`gates.json → testGlobs`): their tests are frozen at a task's base (AC-66). */
   testGlobs: string[];

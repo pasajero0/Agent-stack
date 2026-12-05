@@ -21,9 +21,11 @@ const RUN_SETTINGS = {
   checkTimeoutMin: 15,
   quietTimeoutMin: 5,
   quickReviewLines: 120,
+  attempts: 2,
   loadWarn: 20,
   maxLoad: 40,
   loadResume: 20,
+  awakeAtGateMin: 20,
 };
 
 const dirs: string[] = [];

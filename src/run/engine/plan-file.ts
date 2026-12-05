@@ -82,7 +82,8 @@ function parseTask(v: unknown, i: number, seen: Set<string>, fresh: boolean): Pl
   if (id === "Q1" || /^F\d+$/.test(id)) return `task id ${id} is reserved (Q1 and F<number> are the driver's)`;
   if (seen.has(id)) return `task id ${id} is used twice`;
   seen.add(id);
-  if (!Array.isArray(v.ac) || v.ac.length === 0 || !v.ac.every(nonEmptyStr)) return `task ${id} needs a non-empty ac array`;
+  // Q1: a task that only changes documents has an empty ac; its verify checks the text.
+  if (!Array.isArray(v.ac) || !v.ac.every(nonEmptyStr)) return `task ${id} needs an ac array (empty only for a documents-only task)`;
   const tier = TIERS.find((t) => t === v.tier);
   if (tier === undefined) return `task ${id} needs a tier of S, M or L`;
   // effort1 AC-15: never a default complexity, also in an approved plan (one written by 0.4.7 is refused).

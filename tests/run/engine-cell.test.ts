@@ -88,7 +88,7 @@ describe("effort1 AC-28: --cell picks the cell of Q1", () => {
 
 describe("effort1 AC-30: a bad --cell is refused before anything is written", () => {
   const CELL_LINE = "--cell must be one of S·low, S·medium, S·high, M·low, M·medium, M·high, L·low, L·medium, L·high; got ";
-  const QUICK_ONLY = "--cell applies to run quick only.";
+  const QUICK_ONLY = "--cell applies to run task and run quick only.";
 
   /** Runs the command; checks exit 1, the one line, and no run folder, branch or lock. */
   async function refused(mode: string | undefined, options: RunOptions, line: string): Promise<void> {
@@ -111,9 +111,9 @@ describe("effort1 AC-30: a bad --cell is refused before anything is written", ()
     await refused("quick", { cell: "L·low\u009b2J" }, `${CELL_LINE}"L·low?2J".`);
   });
 
-  it("effort1 AC-30: --cell with run task is refused, also with a bad value", async () => {
-    await refused("task", { cell: "L·low" }, QUICK_ONLY);
-    await refused("task", { cell: "L.low" }, QUICK_ONLY);
+  it("effort1 AC-30: --cell with run story is refused, also with a bad value", async () => {
+    await refused("story", { cell: "L·low" }, QUICK_ONLY);
+    await refused("story", { cell: "L.low" }, QUICK_ONLY);
   });
 
   for (const [flag, options] of [

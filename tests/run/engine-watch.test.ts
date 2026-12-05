@@ -160,6 +160,7 @@ describe("watch1 AC-14: a reason turns cleanup off for this io", () => {
     const r = scripted("sleep 60 & echo $! > .git/bg.pid; sleep 60", { run: { checkTimeoutMin: 0.01 } });
     r.script([impl({ writes: { "notes.txt": "n\n" } })]);
     const io = fakeIo(SANDBOX);
+    // The check hangs at base-check, which still ends the run with exit 1 (v04 AC-60).
     expect(await startRun({ ...r.opts({ gate: ["g"] }), processes: io, mode: "quick", description: DESC })).toBe(1);
     expect(text(r)).toMatch(/timed out after .*checkTimeoutMin/);
     const pid = Number(readFileSync(join(r.dir, ".git", "bg.pid"), "utf8").trim());
@@ -360,11 +361,17 @@ describe("watch1 AC-6: cleanup after a check", () => {
   });
 
   it("watch1 AC-6: a check that times out adds one record when check, and kill got the pid", async () => {
-    const r = scripted("if [ -f notes.txt ]; then sleep 60; fi", { run: { checkTimeoutMin: 0.01 } });
-    r.script([impl({ writes: NOTES })]);
+    // The check hangs once: the first attempt fails on the timeout (Q1), the second one is green.
+    const r = scripted("if [ -f notes.txt ] && [ ! -f .git/hung-once ]; then touch .git/hung-once; sleep 60; fi", {
+      run: { checkTimeoutMin: 0.01 },
+    });
+    r.script([impl({ writes: NOTES }), impl({ model: "opus", writes: { "more.txt": "x\n" } })]);
     const io = markedIo(r, "checks:Q1");
-    expect(await startRun({ ...r.opts(), processes: io, mode: "quick", description: DESC })).toBe(1);
-    expect(text(r)).toMatch(/timed out after .*checkTimeoutMin/);
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC });
+    expect(code, text(r)).toBe(0);
+    // The second call is the second attempt's implementer; it hears of the timeout.
+    expect(r.logged()[1]?.prompt).toContain("You implement one task.");
+    expect(r.logged()[1]?.prompt).toMatch(/timed out after .*checkTimeoutMin/);
     expectRecord(r, io, "check", "checks:Q1");
   });
 

@@ -2,8 +2,8 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { classify } from "../../src/run/model/result.js";
 import { startRun } from "../../src/run/engine/index.js";
-import { NETWORK_FEEDBACK } from "../../src/run/engine/steps-implement.js";
-import { DESC, impl, lines, makeFakeExecutable, repo, review, text, type Json } from "./engine-fixture.js";
+import { NETWORK_FEEDBACK } from "../../src/run/engine/cycle/implement.js";
+import { DESC, impl, lines, makeFakeExecutable, quickRepo, repo, review, text, type Json } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -34,7 +34,7 @@ describe("Q1: a network or proxy failure does not count an attempt", () => {
   });
 
   it("v04 AC-103: one failure, then a good call, goes on with the attempts unchanged", async () => {
-    const r = repo();
+    const r = quickRepo();
     r.script([failed(PROXY, 1), impl({ writes: { "notes.txt": "n\n" } })]);
     expect(await startRun({ ...withWait(r.opts({ gate: ["a"] })), mode: "quick", description: DESC }), text(r)).toBe(0);
     const run = r.run();
@@ -59,7 +59,7 @@ describe("Q1: a network or proxy failure does not count an attempt", () => {
   });
 
   it("Q1 AC-103: r at the network stop calls again with no new attempt", async () => {
-    const r = repo();
+    const r = quickRepo();
     r.script([failed(PROXY, 1), failed(PROXY, 1), failed(PROXY, 1), impl({ writes: { "notes.txt": "n\n" } })]);
     expect(await startRun({ ...withWait(r.opts({ gate: ["r", "a"] })), mode: "quick", description: DESC }), text(r)).toBe(0);
     const run = r.run();
@@ -92,7 +92,7 @@ describe("Q1: a network or proxy failure does not count an attempt", () => {
   });
 
   it("v04 AC-104: an is_error with another text after 3 turns is exec-error and counts an attempt", async () => {
-    const r = repo();
+    const r = quickRepo();
     // Q1: an exec-error is not the model's weakness, so the second attempt keeps sonnet (not the retry route).
     r.script([failed("something else failed", 3), impl({ writes: { "notes.txt": "n\n" } })]);
     expect(await startRun({ ...withWait(r.opts({ gate: ["a"] })), mode: "quick", description: DESC }), text(r)).toBe(0);

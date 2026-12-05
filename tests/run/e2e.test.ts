@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, git } from "../hooks/fixture.js";
 import { runCommand } from "../../src/commands/run.js";
 import { listRuns, readLock } from "../../src/run/store.js";
-import { impl, makeFakeExecutable, repo, sh, type Repo } from "./engine-fixture.js";
+import { impl, makeFakeExecutable, quickRepo, repo, sh, type Repo } from "./engine-fixture.js";
 import {
   clarify,
   scout,
@@ -86,13 +86,13 @@ describe("v04 end to end", () => {
     r.script([scout(), clarify(), spec(), plan(), ...twoTasksDone()]);
     const started = Date.now();
 
-    expect(await cli(r, ["", "", ""], "task", TASK_DESC), r.out.join("\n")).toBe(3);
+    expect(await cli(r, ["", "", ""], "story", TASK_DESC), r.out.join("\n")).toBe(3);
     expect(r.run().next).toBe("gate:spec-merge");
     expect(sh(r.dir, "log", "-1", "--format=%s", SPEC_BRANCH)).toBe("docs(b1): spec — Add a greeting");
     expect(readLock(r.dir)).not.toBeNull();
 
     // A second run is refused while this one waits.
-    expect(await cli(r, null, "task", "another")).toBe(1);
+    expect(await cli(r, null, "story", "another")).toBe(1);
 
     mergeSpec(r);
     expect(await cli(r, ["a", "a"], undefined, undefined, { resume: true }), r.out.join("\n")).toBe(0);
@@ -129,7 +129,7 @@ describe("v04 end to end", () => {
   it("v04 AC-2: --status changes nothing and every calls/ file holds the argv, not the prompt", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec()]);
-    expect(await cli(r, ["", "", ""], "task", TASK_DESC)).toBe(3);
+    expect(await cli(r, ["", "", ""], "story", TASK_DESC)).toBe(3);
     const before = readFileSync(join(r.dir, ".claude/tmp/runs", r.run().id, "run.json"), "utf8");
     expect(await cli(r, null, undefined, undefined, { status: true })).toBe(0);
     expect(readFileSync(join(r.dir, ".claude/tmp/runs", r.run().id, "run.json"), "utf8")).toBe(before);
@@ -142,7 +142,7 @@ describe("v04 end to end", () => {
   it("v04 AC-22: the accept gate with no terminal input waits with exit 3, and a later resume finishes the run", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec(), plan(), ...twoTasksDone()]);
-    expect(await cli(r, ["", "", ""], "task", TASK_DESC)).toBe(3);
+    expect(await cli(r, ["", "", ""], "story", TASK_DESC)).toBe(3);
     mergeSpec(r);
     expect(await cli(r, ["a"], undefined, undefined, { resume: true })).toBe(3);
     expect(r.run().next).toBe("gate:accept");
@@ -152,7 +152,7 @@ describe("v04 end to end", () => {
   }, 120_000);
 
   it("v04 AC-25: run quick makes one fix, commits it with a quick header and finishes at accept; nothing is pushed", async () => {
-    const r = repo();
+    const r = quickRepo();
     const origin = addBareRemote(r);
     const main = sh(r.dir, "rev-parse", "main");
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);

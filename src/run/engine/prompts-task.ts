@@ -45,6 +45,7 @@ export function implementPrompt(
     p.commands.verify.trim() === "" ? "This task has no verify command." : `The task's verify: \`${p.commands.verify}\` (the driver runs it after you).`,
     p.commands.test.trim() === "" ? "No test command is listed: do not try to run tests; say so in the report." : `The test command: \`${p.commands.test}\`. Run the task's verify (it runs this task's tests; it is allowed exactly as written); do not run the full test command, the driver runs it after you.`,
     "Run only the test files of your own changes, by file name, plus typecheck. Never run a folder, the whole suite or the test command: the driver runs them after the task.",
+    "While you work, run only the test files of your own task, never whole folders.",
     ...(p.commands.testFile?.trim() ? [`To run one test file, use \`${p.commands.testFile.trim()} <file>\`. The test command with a file path after it may run the whole suite, so do not use it for that.`] : []),
     "",
     "Shell commands you may run (anything else is denied, so do not try it):",
@@ -73,8 +74,9 @@ export function conflictText(c: TestConflict, criteria: string[]): string {
 
 export function reviewPrompt(
   projectDir: string,
-  p: { taskId: string; taskDesc: string; criteria: string[]; diff: string; report: string; verify: string; verifyChanges?: { from: string; to: string }[]; listedChanges?: string[] }
+  p: { taskId: string; taskDesc: string; criteria: string[]; diff: string; report: string; verify: string; verifyChanges?: { from: string; to: string }[]; listedChanges?: string[]; humanAnswers?: string[] }
 ): string {
+  const answers = p.humanAnswers ?? [];
   // checks1 Contract: the agent loads first, so a missing agent still gives its own error.
   const agent = loadAgent(projectDir, "code-reviewer", { re: /Task review/, what: '"Task review" item' });
   return [
@@ -94,6 +96,12 @@ export function reviewPrompt(
     "",
     "Criteria:",
     ...(p.criteria.length ? p.criteria : ["(none listed)"]),
+    ...(p.criteria.length === 0
+      ? ["", "This task lists no criteria (a task that only changes documents has none). Do not block because the verify does not prove criteria: set verifyProves to true. Judge the diff against the task text."]
+      : []),
+    ...(answers.length > 0
+      ? ["", ...answers.map((a) => `FROM THE HUMAN: ${a}`), "These answers from the human change the task text: judge the diff against the task text as these answers change it."]
+      : []),
     "",
     `Verify: ${p.verify.trim() === "" ? "(none)" : `\`${p.verify}\``}`,
     "",
