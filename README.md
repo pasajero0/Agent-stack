@@ -41,22 +41,21 @@ Work comes in three sizes. The words follow Jira:
 
 | Size | What it is | Command | Work time (mean, finished runs) |
 |---|---|---|---|
-| **task** | one change, no new contract | `agent-stack run quick` | 12 min (49 runs) |
+| **task** | one change, no new contract | `agent-stack run task` | 12 min (49 runs) |
 | **story** | a feature: a spec, a plan and several sub-tasks | `agent-stack run story` | 96 min (13 runs) |
 | **epic** | work that does not fit one story | `agent-stack run story` stops with a proposed split into stories | — |
 
 A **sub-task** is one step of a story's plan: one commit. Times are work time without waiting for a human, from
 the runs of this repo, 20/11–02/12/2026 (`docs/metrics/runs.csv`).
 
-The command names are older than these words: `run story` runs a story (`run task` still does, with a notice),
-and the plan file still calls its sub-tasks "tasks" (`tasks.json`). In the next release, `run task` will mean one
-change and `run quick` goes away
+`run task` runs a task and `run story` runs a story. `run quick` is the old name of `run task`: it still works and
+prints one line. The plan file still calls its sub-tasks "tasks" (`tasks.json`)
 ([docs/GLOSSARY.md](docs/GLOSSARY.md) → Size ladder).
 
 ```mermaid
 flowchart LR
   H["You"] --> O["Operator chat<br/>(/drive)"]
-  O -->|"a task"| Q["Quick run<br/>agent-stack run quick"]
+  O -->|"a task"| Q["Task run<br/>agent-stack run task"]
   O -->|"a story"| T["Story run<br/>agent-stack run story"]
   T -->|"an epic"| S["Proposed split<br/>into stories"]
 ```
@@ -263,9 +262,8 @@ step it is given; the implement role may also run the test, lint and verify comm
 [docs/GLOSSARY.md](docs/GLOSSARY.md).
 
 ```text
-agent-stack run quick [--cell <cell>] "<description>"  a task: one change
+agent-stack run task [--cell <cell>] "<description>"   a task: one change (run quick is the old name)
 agent-stack run story [--stage <id>] "<description>"   a story: a spec, a plan and its sub-tasks
-                                                       (run task does the same for now, with a notice)
 agent-stack run --resume [<run id>] [--answer <text>]… continue a waiting or interrupted run
 agent-stack run --status [<run id>] [--json]           print the run; change nothing
 agent-stack run --cancel [<run id>]                    cancel a waiting or interrupted run

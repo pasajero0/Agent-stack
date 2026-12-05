@@ -132,7 +132,7 @@ function writeSplit(ctx: Ctx, p: ClarifyOutput): void {
   const all = p.split ?? [];
   const parts = all.filter((s) => stageIdChars(s.id));
   const dropped = all.filter((s) => !stageIdChars(s.id));
-  const cmds = parts.map((s) => `${commandName()} run task --stage ${s.id} ${quote(s.goal)}`);
+  const cmds = parts.map((s) => `${commandName()} run story --stage ${s.id} ${quote(s.goal)}`);
   const body = [
     `# Epic split — ${p.stage.title}`,
     "",
@@ -140,7 +140,7 @@ function writeSplit(ctx: Ctx, p: ClarifyOutput): void {
     "",
     ...(parts.length > 0
       ? parts.flatMap((s, i) => [`- **${s.id}**: ${s.goal}`, `  \`${cmds[i] ?? ""}\``])
-      : [`No usable split was proposed. Split the work by hand and start each part with ${commandName()} run task --stage <id> "<goal>".`]),
+      : [`No usable split was proposed. Split the work by hand and start each part with ${commandName()} run story --stage <id> "<goal>".`]),
     ...dropped.map((s) => `- dropped: the proposed id ${JSON.stringify(s.id)} is not a valid stage id (letters, digits, ".", "_", "-"); goal: ${s.goal}`),
     "",
   ].join("\n");

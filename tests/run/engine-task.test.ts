@@ -167,9 +167,9 @@ describe("task mode: clarify, answers and the spec", () => {
     const md = readFileSync(join(r.dir, ".claude/tmp/runs", run.id, "split.md"), "utf8");
     expect(md).toContain("B2");
     expect(md).toContain("Add the parser");
-    expect(text(r)).toContain("agent-stack run task --stage B2 'Add the parser'");
-    expect(text(r)).toContain(`agent-stack run task --stage B3 'Add the "printer"'`);
-    expect(text(r)).toContain("agent-stack run task --stage B4 'Say it'\\''s $HOME and `done`'");
+    expect(text(r)).toContain("agent-stack run story --stage B2 'Add the parser'");
+    expect(text(r)).toContain(`agent-stack run story --stage B3 'Add the "printer"'`);
+    expect(text(r)).toContain("agent-stack run story --stage B4 'Say it'\\''s $HOME and `done`'");
     expect(r.logged().length).toBe(2);
     expect(sh(r.dir, "branch", "--list")).toBe("* main");
     expect(readLock(r.dir)).toBeNull();
@@ -292,7 +292,7 @@ describe("task mode: clarify, answers and the spec", () => {
     r.script([scout(), clarify({ size: "epic", split })]);
     expect(await startRun({ ...r.opts({ gate: ["", ""] }), mode: "task", description: TASK_DESC })).toBe(0);
     const t = text(r);
-    expect(t).toContain("agent-stack run task --stage B2 'Add the parser'");
+    expect(t).toContain("agent-stack run story --stage B2 'Add the parser'");
     expect(t).not.toContain("--stage B3");
     expect(t).not.toContain("--stage .B4");
     const md = readFileSync(join(r.dir, ".claude/tmp/runs", r.run().id, "split.md"), "utf8");

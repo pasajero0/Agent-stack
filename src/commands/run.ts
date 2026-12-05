@@ -19,9 +19,10 @@ import type { AnswerSource } from "../run/types.js";
 import { outOf } from "../utils/out-of.js";
 import { commitMetrics } from "./metrics-end.js";
 
-const CELL_QUICK_ONLY = "--cell applies to run quick only.";
+const CELL_TASK_ONLY = "--cell applies to run task and run quick only.";
 
-export const TASK_NOTICE = "run task will mean one change (today run quick) in the next release; use run story for a story.";
+/** Q1: `run quick` is the old name of `run task`; it still works and says so once. */
+export const QUICK_NOTICE = "run quick is now run task.";
 
 export interface RunOptions {
   /** `true` for the flag alone, a run id when one is given. */
@@ -118,7 +119,7 @@ export async function runCommand(
   }
   const cell = options.cell;
   if (cell !== undefined && actions > 0) {
-    out(CELL_QUICK_ONLY);
+    out(CELL_TASK_ONLY);
     return 1;
   }
   if (stats) return statsRun({ ...base, json: options.json === true });
@@ -133,28 +134,29 @@ export async function runCommand(
     );
   }
   if (mode === undefined) {
-    out(`Say what to run: ${commandName()} run quick "<description>" or run story "<description>"; or --resume, --status, --cancel.`);
+    out(`Say what to run: ${commandName()} run task "<description>" or run story "<description>"; or --resume, --status, --cancel.`);
     return 1;
   }
   if (mode !== "quick" && mode !== "task" && mode !== "story") {
     out(`Unknown mode "${mode}": use quick, task or story.`);
     return 1;
   }
-  // Q1 (Jira names, step 1): `run story` is the story mode that `run task` runs today; the engine still calls it "task".
-  const engineMode = mode === "story" ? "task" : mode;
-  if (options.stage !== undefined && engineMode !== "task") {
-    out("--stage applies to run story and run task only.");
+  // Q1 (Jira names, layer 1): `run task` and `run quick` start one change; `run story` starts a story.
+  // The engine mode names stay for now: its "quick" is one change, its "task" is a story.
+  const engineMode = mode === "story" ? "task" : "quick";
+  if (options.stage !== undefined && mode !== "story") {
+    out("--stage applies to run story only.");
     return 1;
   }
-  if (cell !== undefined && engineMode === "task") {
-    out(CELL_QUICK_ONLY);
+  if (cell !== undefined && mode === "story") {
+    out(CELL_TASK_ONLY);
     return 1;
   }
   if (cell !== undefined && !CELLS.includes(cell)) {
     out(`--cell must be one of ${CELLS.join(", ")}; got ${show(cell)}.`);
     return 1;
   }
-  if (mode === "task") out(TASK_NOTICE);
+  if (mode === "quick") out(QUICK_NOTICE);
   const stale = staleBuildWarning(projectDir);
   if (stale !== null) out(stale);
   return withSignals((signal) =>

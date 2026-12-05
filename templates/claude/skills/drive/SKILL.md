@@ -55,7 +55,7 @@ has no process cleanup. If the driver stops at `gate:cleanup-off`, show the card
 
 ## Steps
 
-1. **Start.** Pick the mode: `run quick` for a small fix, `run story` for anything with behaviour to specify (a story). If
+1. **Start.** Pick the mode: `run task` for a small fix (one change), `run story` for anything with behaviour to specify (a story). If
    unsure, ask the human. Run `<cmd> run story "<the request in one sentence>"` **in the background** and wait for
    the completion notice; a step takes minutes, and a killed command interrupts the run. Do not poll.
    Write the driver's output to a file (`> <file> 2>&1`) in that background job. **Never run the driver inside a
