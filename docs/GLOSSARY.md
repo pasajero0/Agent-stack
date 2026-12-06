@@ -69,6 +69,30 @@ it here first.
   The code is older than these words. Until the rename, the code says "task" for a sub-task (`tasks.json`,
   `T1`) and for the story mode. Target commands (decided 03/12/2026): `run task` runs a task (today
   `run quick`), `run story` runs a story. Step 1 (Q1): `run story` exists, and `run task` prints a notice.
+  ADR-0015 (06/12/2026): the rename goes everywhere in 0.6.10 — ids `task-1`, `subtask-1`, `fix-1`, plan file
+  `subtasks.json`; the old words are decoded in **Old names** below.
+- **Old names** — the words the code, run files and metrics used until 0.6.9 (ADR-0015). History (specs, past
+  CHANGELOG sections, retros, the defect log, ADR texts, past metrics rows) keeps them:
+
+  | Old | Meaning | New |
+  | --- | --- | --- |
+  | mode `quick`, `run quick` | one change | task, `run task` |
+  | mode `task`, `run task` (before 0.6.9) | a feature | story, `run story` |
+  | `Q1`, `Q2` | a task's id | `task-1` |
+  | `T1`, `T2` | a plan step's id | `subtask-1` |
+  | `F1` | a fix | `fix-1` |
+  | `tasks.json` | the plan file | `subtasks.json` |
+  | `steps-quick.ts` / `steps-task.ts` | task / story steps | `steps-task.ts` / `steps-story.ts` |
+  | `run.quickReviewLines` | small review size | `run.smallReviewLines` |
+  | `runs.csv` `mode` `quick` / `task` | task / story | `task` / `story` |
+
+  Spec stage ids are names, not modes: `Q1`, `quick1`, `v04` stay as they are.
+- **Planner** — the driver block that plans a story: scout → clarify (✋ answers) → spec writer (spec + critic,
+  ✋ spec) → plan writer (sub-tasks, ✋ plan); replan too. `run plan "<goal>"` runs it alone and ends with a commit
+  of the spec and the plan for the human to merge to `main` (ADR-0016, 0.6.11; today it runs only inside a story).
+- **Runner** — the driver block that leads a run over a list of tasks: base check → the task cycle for each task,
+  one after another → final check → measure (✋) → accept (✋). A task is a list of one; a story's list is its plan.
+  Sequential by decision (ADR-0016): parallel work goes above it, one runner per git worktree (an idea for later).
 - **Stage** — the id of a story (`A0`, `PAY-12`, `v04`), with one spec and one branch. The gates
   read the stage from the branch name (`stagePattern`). The id names what the stage does: a word, then a
   number (`stats1`), not a code that only a plan explains (`M1`).
