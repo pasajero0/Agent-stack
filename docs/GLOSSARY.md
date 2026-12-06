@@ -74,6 +74,7 @@ it here first.
 - **Old names** — the words the code, run files and metrics used until 0.6.9 (ADR-0015). History (specs, past
   CHANGELOG sections, retros, the defect log, ADR texts, past metrics rows) keeps them:
 
+  <!-- old-names:start -->
   | Old | Meaning | New |
   | --- | --- | --- |
   | mode `quick`, `run quick` | one change | task, `run task` |
@@ -87,6 +88,7 @@ it here first.
   | `runs.csv` `mode` `quick` / `task` | task / story | `task` / `story` |
 
   Spec stage ids are names, not modes: `Q1`, `quick1`, `v04` stay as they are.
+  <!-- old-names:end -->
 - **Planner** — the driver block that plans a story: scout → clarify (✋ answers) → spec writer (spec + critic,
   ✋ spec) → plan writer (sub-tasks, ✋ plan); replan too. `run plan "<goal>"` runs it alone and ends with a commit
   of the spec and the plan for the human to merge to `main` (ADR-0016, 0.6.11; today it runs only inside a story).
