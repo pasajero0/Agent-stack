@@ -85,6 +85,25 @@ describe("agent-stack clean-deprecated", () => {
     expect(existsSync(join(dir, "old.txt"))).toBe(true);
   });
 
+  it("Q1 AC-3: --message replaces the header and the body stays", async () => {
+    const msg = "chore(deps): remove deprecated files";
+    expect(await cleanDeprecatedCommand({ yes: true, message: msg }, { projectDir: dir, out: (l) => lines.push(l) })).toBe(0);
+    expect(sh("log", "-1", "--format=%s")).toBe(msg);
+    expect(sh("log", "-1", "--format=%b")).toContain("- old.txt: replaced by keep.txt");
+  });
+
+  it("Q1 AC-3: a refused commit says that --message sets the header, and restores the files", async () => {
+    const hook = join(dir, ".git/hooks/commit-msg");
+    writeFileSync(hook, '#!/bin/sh\ngrep -q "^chore(" "$1" || { echo "scope required"; exit 1; }\n', { mode: 0o755 });
+    expect(await run(true)).toBe(1);
+    expect(lines.join("\n")).toContain("--message");
+    expect(existsSync(join(dir, "old.txt"))).toBe(true);
+    lines = [];
+    const msg = "chore(deps): remove deprecated files";
+    expect(await cleanDeprecatedCommand({ yes: true, message: msg }, { projectDir: dir, out: (l) => lines.push(l) }), lines.join("\n")).toBe(0);
+    expect(existsSync(join(dir, "old.txt"))).toBe(false);
+  });
+
   it("Q1 AC-2: it refuses on a dirty tree and removes nothing", async () => {
     put("keep.txt", "changed\n");
     expect(await run(true)).toBe(1);
