@@ -121,3 +121,4 @@ format,run_id,task,reason,answer,time
 1,r-20261206-020738,Q1,attempts,fixed,2026-12-06T01:11:34.908Z
 1,r-20261206-021451,F1,tests-changed,allow,2026-12-06T01:19:01.374Z
 1,r-20261206-021451,F1,blocked,cancel,2026-12-06T01:36:18.653Z
+1,r-20261206-025255,Q1,tests-changed,allow,2026-12-06T09:34:31.609Z
