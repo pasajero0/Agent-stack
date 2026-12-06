@@ -66,6 +66,8 @@ Two groups (`vitest.config.ts`):
 unrelated tests fail; locally `vitest.config.ts` caps every run at 4 processes. A new test file that spawns bash or git goes into the `SLOW` list. A shell test prints the
 tool's exit and output when it fails, so a CI failure says why.
 
+A rename layer lowers `tests/docs/glossary-words.baseline.json`; the rename of ADR 0015 is done when every count is 0.
+
 ## Evals
 
 `evals/` holds a regression task set for the driver; it is not shipped. Each `evals/tasks/<id>/` has a
