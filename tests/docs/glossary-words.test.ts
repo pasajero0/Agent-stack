@@ -50,7 +50,7 @@ const withoutOldNames = (file: string, text: string): string => {
     .join("\n");
 };
 
-export const countOldWords = (): Record<string, Record<Area, number>> => {
+const countOldWords = (): Record<string, Record<Area, number>> => {
   const counts: Record<string, Record<Area, number>> = {};
   for (const name of Object.keys(PATTERNS)) counts[name] = { src: 0, tests: 0, templates: 0, docs: 0, root: 0 };
   const files = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
@@ -76,6 +76,14 @@ describe("Q1 glossary words guard (ADR 0015)", () => {
     const baseline = JSON.parse(readFileSync(join(ROOT, BASELINE_FILE), "utf8")) as Record<string, Record<string, number>>;
     const now = countOldWords();
     const problems: string[] = [];
+    for (const [name, areas] of Object.entries(baseline)) {
+      if (!(name in PATTERNS)) problems.push(`the baseline has the pattern key "${name}", which the test does not know`);
+      for (const area of Object.keys(areas)) {
+        if (!(AREAS as readonly string[]).includes(area)) {
+          problems.push(`pattern ${name}: the baseline has the area key "${area}", which the test does not know`);
+        }
+      }
+    }
     for (const name of Object.keys(PATTERNS)) {
       for (const area of AREAS) {
         const was = baseline[name]?.[area];

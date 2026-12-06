@@ -11,6 +11,8 @@ const SLOW = [
   "tests/run/e2e.test.ts",
   // defer1: these drive whole runs (startRun/resumeRun with git and the fake); one test took 4.2 s of the 5 s fast limit.
   "tests/run/defer1-limit-card.test.ts",
+  // Q1: the glossary words guard spawns git (git ls-files).
+  "tests/docs/glossary-words.test.ts",
   "tests/run/q1-limit-answers.test.ts",
   "tests/run/frozen.test.ts",
   // Q1: the spec-approve card tests drive whole runs.
