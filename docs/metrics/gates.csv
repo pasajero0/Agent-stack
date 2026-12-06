@@ -398,3 +398,10 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261206-023702,gate:accept,accept,2026-12-06T01:52:03.464Z,2026-12-06T01:52:10.878Z,7,no,chat,policy
 1,r-20261206-025255,gate:limit,allow,2026-12-06T09:34:31.609Z,2026-12-06T09:34:39.671Z,8,no,chat,policy
 1,r-20261206-025255,gate:accept,accept,2026-12-06T09:36:15.957Z,2026-12-06T09:36:23.358Z,7,no,chat,policy
+1,r-20261206-103651,gate:limit,retry,2026-12-06T10:00:58.262Z,2026-12-06T10:03:55.542Z,177,yes,chat,policy
+1,r-20261206-103651,gate:limit,allow,2026-12-06T10:04:41.753Z,2026-12-06T10:04:49.112Z,7,yes,chat,policy
+1,r-20261206-103651,gate:limit,retry,2026-12-06T10:29:16.536Z,2026-12-06T10:29:26.426Z,10,yes,chat,policy
+1,r-20261206-103651,gate:limit,allow,2026-12-06T10:31:03.548Z,2026-12-06T10:31:09.381Z,6,yes,chat,policy
+1,r-20261206-103651,gate:limit,retry,2026-12-06T10:58:06.247Z,2026-12-06T10:58:32.340Z,26,yes,chat,policy
+1,r-20261206-103651,gate:limit,retry,2026-12-06T11:27:16.599Z,2026-12-06T11:27:43.008Z,26,yes,chat,policy
+1,r-20261206-103651,gate:accept,accept,2026-12-06T11:57:06.490Z,2026-12-06T11:57:18.805Z,12,no,chat,policy
