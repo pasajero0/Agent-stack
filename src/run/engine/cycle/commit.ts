@@ -23,8 +23,7 @@ export const commit: StepHandler = async (ctx, id) => {
     return next === null ? { type: "committed-last" } : { type: "committed", task: next };
   };
   const out = lastImplement(ctx);
-  // The commit scope of a task run keeps its old word: commitlint configs list it (CONTRIBUTING.md). A later layer renames it.
-  const header = normaliseHeader(out.commit.type, ctx.run.mode === "story" ? ctx.run.stage : "quick", out.commit.subject);
+  const header = normaliseHeader(out.commit.type, ctx.run.mode === "story" ? ctx.run.stage : "task", out.commit.subject);
   const head = headSha(dir);
   if (head !== base && git(dir, ["log", "-1", "--format=%s"]).stdout.trim() === header) {
     task.commit = head;

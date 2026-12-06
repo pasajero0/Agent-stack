@@ -24,7 +24,7 @@ interface Response {
 }
 
 /**
- * The fake calls of one try beyond the script: a quick run is reviewed by default, so a try that reaches review
+ * The fake calls of one try beyond the script: a task run is reviewed by default, so a try that reaches review
  * makes one more call, the default review answer. No extra call when the script already holds the review answer,
  * or when the implementer stops with TEST_CONFLICT before review.
  */

@@ -40,7 +40,7 @@ describe("the scout step starts a task run (scout1 AC-1)", () => {
     expect(run.next).toBe("gate:answers");
   });
 
-  it("scout1 AC-1: run quick makes no scout step and no scout call", async () => {
+  it("scout1 AC-1: run task makes no scout step and no scout call", async () => {
     const r = quickRepo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the README line" }), text(r)).toBe(0);

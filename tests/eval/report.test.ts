@@ -19,7 +19,7 @@ function tasksDir(ids: string[], check = "true"): string {
     writeFileSync(join(fixture, "a.txt"), "a\n");
     writeFileSync(
       join(dir, id, "task.json"),
-      JSON.stringify({ mode: "quick", description: "Change the a file", fixture: "fixture", check, expect: "gate:accept" }),
+      JSON.stringify({ mode: "task", description: "Change the a file", fixture: "fixture", check, expect: "gate:accept" }),
     );
   }
   return dir;

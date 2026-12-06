@@ -1,5 +1,5 @@
 {
-  "mode": "quick",
+  "mode": "task",
   "cell": "S·high",
   "description": "canEdit(user, doc) in src/access.js lets the wrong users edit. Fix the access check in that one line: only the document's owner or a user with role admin may edit. A missing user (null or undefined) and a user with no role who is not the owner may not edit.",
   "fixture": "fixture",

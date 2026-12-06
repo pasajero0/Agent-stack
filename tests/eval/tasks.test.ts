@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { runEval, tempDir } from "./helpers.js";
 
 const VALID = {
-  mode: "quick",
+  mode: "task",
   description: "Make sum() return a + b + 1",
   fixture: "fixture",
   check: "true",
@@ -35,7 +35,15 @@ describe("eval runner picks and checks tasks", () => {
     expect(r.code).toBe(1);
     expect(r.stderr).not.toContain("no-json");
     expect(r.stderr).not.toContain("notes.txt");
-    expect(lines(r.stderr)).toEqual(['bad-1/task.json: mode: must be "quick"']);
+    expect(lines(r.stderr)).toEqual(['bad-1/task.json: mode: must be "task"']);
+  });
+
+  it("Q1: refuses the old mode quick with a line that names task", () => {
+    const dir = tempDir();
+    addTask(dir, "old-1", { ...VALID, mode: "quick" });
+    const r = runEval(["--tasks-dir", dir]);
+    expect(r.code).toBe(1);
+    expect(lines(r.stderr)).toEqual(['old-1/task.json: mode: must be "task"']);
   });
 
   it("evals1 AC-1: checks only the --task ids and lists problems in id order", () => {
@@ -45,7 +53,7 @@ describe("eval runner picks and checks tasks", () => {
     addTask(dir, "other", "not json");
     const r = runEval(["--tasks-dir", dir, "--task", "zeta", "--task", "alpha"]);
     expect(r.code).toBe(1);
-    expect(lines(r.stderr)).toEqual(['alpha/task.json: mode: must be "quick"', "zeta/task.json: check: must be a command"]);
+    expect(lines(r.stderr)).toEqual(['alpha/task.json: mode: must be "task"', "zeta/task.json: check: must be a command"]);
   });
 
   it("evals1 AC-1: checks the flags before the tasks", () => {
@@ -89,7 +97,7 @@ describe("eval runner refuses a bad task.json", () => {
   });
 
   it("evals1 AC-8: an unknown key with a control character prints it with ?, and no value is quoted", () => {
-    const got = run("t-5", `{"mode":"quick","description":"SECRET-VALUE","fixture":"fixture","check":"true","expect":"finished","bad\\u0007key":"SECRET"}`);
+    const got = run("t-5", `{"mode":"task","description":"SECRET-VALUE","fixture":"fixture","check":"true","expect":"finished","bad\\u0007key":"SECRET"}`);
     expect(got).toEqual(["t-5/task.json: unknown key bad?key"]);
   });
 
@@ -119,7 +127,7 @@ describe("eval runner refuses a bad task.json", () => {
       "a-1/task.json: description: must be a text that does not start with -",
       "a-1/task.json: expect: must be finished, cancelled, gate:accept or gate:limit <reason>",
       "a-1/task.json: answers: must be a list of texts",
-      'b-1/task.json: mode: must be "quick"',
+      'b-1/task.json: mode: must be "task"',
     ]);
     expect(r.stderr).not.toContain("SECRET");
   });

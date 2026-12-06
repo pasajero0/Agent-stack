@@ -86,7 +86,7 @@ export interface StartInput {
 export interface StartPlan {
   next: Next;
   tasks: RunTask[];
-  /** A work branch the driver creates from HEAD right after the lock (quick/<slug>); null for none. */
+  /** A work branch the driver creates from HEAD right after the lock (task/<slug>); null for none. */
   newBranch: string | null;
   /** `--stage`: the stage id gate:answers proposes (story mode); the confirmed id is `run.stage`. */
   stagePrefill: string | null;

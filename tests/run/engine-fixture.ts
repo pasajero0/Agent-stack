@@ -17,7 +17,7 @@ export const makeFakeExecutable = (): void => chmodSync(FAKE, 0o755);
 
 export type Json = Record<string, unknown>;
 
-export const BRANCH = "quick/fix-the-readme-line";
+export const BRANCH = "task/fix-the-readme-line";
 export const DESC = "Fix the README line";
 export const lines = (n: number): string => Array.from({ length: n }, (_, i) => `line ${i}`).join("\n") + "\n";
 

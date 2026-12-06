@@ -71,7 +71,7 @@ describe("gates, resume and the lock", () => {
     expect(listRuns(r.dir)).toEqual([first]);
     const t = text(r);
     for (const want of [first, `--resume ${first}`, `--status ${first}`, `--cancel ${first}`]) expect(t).toContain(want);
-    expect(sh(r.dir, "branch", "--list", "quick/another-fix")).toBe("");
+    expect(sh(r.dir, "branch", "--list", "task/another-fix")).toBe("");
   });
 
   it("v04 AC-50: a live run refuses --resume and --cancel (stop it first)", async () => {
@@ -208,7 +208,7 @@ describe("kills and resume after a side effect", () => {
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     // Rebuild the moment of the kill: the commit is made by hand with the expected header, next still commit:Q1.
     git(r.dir, "reset", "-q", "--soft", "main");
-    git(r.dir, "commit", "-q", "-m", "fix(quick): fix the README line");
+    git(r.dir, "commit", "-q", "-m", "fix(task): fix the README line");
     const run = r.run();
     const task = run.tasks[0];
     if (!task) throw new Error("no task Q1");

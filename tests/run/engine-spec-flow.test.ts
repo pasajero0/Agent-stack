@@ -132,7 +132,7 @@ describe("spec flow branch: the run stays on the branch (AC-85, AC-86, AC-90)", 
     }
   });
 
-  it("v04 AC-90: run quick in flow branch works and commits on the current branch", async () => {
+  it("v04 AC-90: run task in flow branch works and commits on the current branch", async () => {
     const r = branchRepo();
     r.script([impl({ writes: { "hello.txt": "hello\n" }, subject: "Add the hello file" })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "add a hello file" }), text(r)).toBe(0);
@@ -140,8 +140,8 @@ describe("spec flow branch: the run stays on the branch (AC-85, AC-86, AC-90)", 
     expect(run.branch).toBe(WORK);
     expect(run.createdBranches).toEqual([]);
     expect(sh(r.dir, "branch", "--show-current")).toBe(WORK);
-    expect(sh(r.dir, "log", "-1", "--format=%s")).toBe("fix(quick): add the hello file");
-    expect(sh(r.dir, "branch", "--list", "quick/*")).toBe("");
+    expect(sh(r.dir, "log", "-1", "--format=%s")).toBe("fix(task): add the hello file");
+    expect(sh(r.dir, "branch", "--list", "task/*")).toBe("");
   });
 });
 

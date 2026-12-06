@@ -11,7 +11,7 @@ function tasksDirWithTask(): string {
   writeFileSync(join(dir, "ok-1", "fixture", "README.md"), "fixture\n");
   writeFileSync(
     join(dir, "ok-1", "task.json"),
-    JSON.stringify({ mode: "quick", description: "A valid task", fixture: "fixture", check: "true", expect: "finished" }),
+    JSON.stringify({ mode: "task", description: "A valid task", fixture: "fixture", check: "true", expect: "finished" }),
   );
   return dir;
 }

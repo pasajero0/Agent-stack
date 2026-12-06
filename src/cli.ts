@@ -72,10 +72,10 @@ program
 program
   .command("run")
   .description('Drive the pipeline: run task|story "<description>", or --resume / --status / --cancel a run')
-  .argument("[mode]", "task (one change), story (a feature); quick is the old name of task")
+  .argument("[mode]", "task (one change), story (a feature)")
   .argument("[description]", "what to build or fix")
   .option("--stage <id>", "with run story: stage id the task gate proposes (still validated)")
-  .option("--cell <cell>", "with run task:the routing cell Q1 uses instead of M·medium, e.g. L·low")
+  .option("--cell <cell>", "with run task: the routing cell Q1 uses instead of M·medium, e.g. L·low")
   .option("--resume [id]", "continue a waiting or interrupted run (default: the locked one)")
   .option("--status [id]", "print the run; change nothing")
   .option("--cancel [id]", "cancel a waiting or interrupted run")

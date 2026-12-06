@@ -128,7 +128,7 @@ describe("Q1: the human's answers at gate:limit", () => {
     writeFileSync(join(r.dir, "README.md"), "# demo\nfixed by hand\n");
     expect(await resumeRun({ ...r.opts({ gate: ["v", "a"] }) }), text(r)).toBe(0);
     expect(r.logged().length).toBe(2);
-    expect(sh(r.dir, "log", "-1", "--format=%s")).toBe("fix(quick): fix the README line");
+    expect(sh(r.dir, "log", "-1", "--format=%s")).toBe("fix(task): fix the README line");
     expect(sh(r.dir, "show", "HEAD:README.md")).toBe("# demo\nfixed by hand");
   });
 

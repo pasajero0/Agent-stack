@@ -151,17 +151,17 @@ describe("v04 end to end", () => {
     expect(r.run().status).toBe("finished");
   }, 120_000);
 
-  it("v04 AC-25: run quick makes one fix, commits it with a quick header and finishes at accept; nothing is pushed", async () => {
+  it("v04 AC-25: run task makes one fix, commits it with a task header and finishes at accept; nothing is pushed", async () => {
     const r = quickRepo();
     const origin = addBareRemote(r);
     const main = sh(r.dir, "rev-parse", "main");
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     const started = Date.now();
-    expect(await cli(r, ["a"], "quick", QUICK_DESC), r.out.join("\n")).toBe(0);
+    expect(await cli(r, ["a"], "task", QUICK_DESC), r.out.join("\n")).toBe(0);
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(r.run().status).toBe("finished");
     const headers = sh(r.dir, "log", "--format=%s", `${main}..HEAD`).split("\n");
-    expect(headers).toEqual(["fix(quick): fix the README line"]);
+    expect(headers).toEqual(["fix(task): fix the README line"]);
     commitlintAccepts(headers);
     expect(sh(origin, "for-each-ref")).toBe("");
     checkCalls(r, QUICK_DESC, 1);

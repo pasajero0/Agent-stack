@@ -1,6 +1,6 @@
 /**
- * Task mode: `quick/<slug>` from HEAD, base-check, Q1, and fix tasks F<k> from gate:accept.
- * Spec: docs/specs/v04/SPEC.md, "Quick mode" table, AC-24, AC-25, AC-54.
+ * Task mode: `task/<slug>` from HEAD, base-check, Q1, and fix tasks F<k> from gate:accept.
+ * Spec: docs/specs/v04/SPEC.md, AC-24, AC-25, AC-54.
  */
 import { RunError } from "../errors.js";
 import { branchExists, slugify } from "../git.js";
@@ -14,7 +14,7 @@ export const taskMode: ModeSteps = {
   start(input) {
     // AC-90: in spec flow branch a task run stays on the current branch.
     if (input.cfg.specFlow === "branch") return { next: "base-check", tasks: [newTask("Q1")], newBranch: null, stagePrefill: null };
-    const name = `quick/${slugify(input.description)}`;
+    const name = `task/${slugify(input.description)}`;
     if (branchExists(input.projectDir, name)) {
       throw new RunError(
         `Branch ${name} already exists and this run did not create it. Delete it (git branch -D ${name}) or word the description differently.`,

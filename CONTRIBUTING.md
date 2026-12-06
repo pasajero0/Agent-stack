@@ -37,7 +37,7 @@ CI runs on every commit sent to `main`, `release/**` and `hotfix/**`, and on eve
 | `readme`, `changelog`, `glossary`, `adr`, `contributing` | that document |
 | `<spec>-<version>` | a spec change, before the code: `docs(driver-0.4.2): …` |
 | `<stage>` | a commit `agent-stack run` makes for a stage with a folder in `docs/specs/`: `feat(c1): …` |
-| `quick` | a commit of `agent-stack run quick`: a small fix with no spec, `fix(quick): …` |
+| `task` | a commit of `agent-stack run task`: one change with no spec, `fix(task): …` |
 
 Tests take the scope of the code they test: `test(hooks): …`.
 
@@ -79,7 +79,7 @@ pnpm build
 node scripts/eval.mjs [--k 3] [--task <id>]…
 ```
 
-The runner copies each fixture to a temp folder, deploys the harness, runs `run quick` with the **real** `claude`
+The runner copies each fixture to a temp folder, deploys the harness, runs `run task` with the **real** `claude`
 k times, then runs the `check`. It prints pass@1 and pass^k per task and in total, with the cost, and writes
 `evals/results/<date>-<time>.json`; commit that file. A full run costs money (about $1.50 for 5 tasks × 3), so
 it asks first. Run it after a change to the prompts, the roles or the checks, and compare with the last results

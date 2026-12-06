@@ -162,7 +162,7 @@ describe("measure2: the measurements before gate:accept", () => {
     expect(r.out.filter((l) => l.includes("━━ Measure:")).length).toBe(1);
   });
 
-  it("measure2 AC-3: a red trace shows its output tail; quick mode names quick in the title", async () => {
+  it("measure2 AC-3: a red trace shows its output tail; a task run names task in the title", async () => {
     const t = measured({ trace: 'echo "trace B1: 1/2 criteria have tests"; echo "  missing tests: AC-2"; exit 1' });
     await toPlanApprove(t, [plan(), ...twoTasksDone()]);
     expect(await resumeRun({ ...t.opts({ gate: ["a"] }) }), text(t)).toBe(3);

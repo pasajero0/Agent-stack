@@ -13,7 +13,7 @@ beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
 
 describe("quick mode: the path", () => {
-  it("v04 AC-24: creates quick/<slug> from HEAD, runs base-check and Q1, commits once and finishes without a push", async () => {
+  it("v04 AC-24: creates task/<slug> from HEAD, runs base-check and Q1, commits once and finishes without a push", async () => {
     const r = quickRepo();
     const head = sh(r.dir, "rev-parse", "HEAD");
     const origin = join(r.dir, ".git", "origin.git");
@@ -29,7 +29,7 @@ describe("quick mode: the path", () => {
     expect(run.baseCommit).toBe(head);
     expect(sh(r.dir, "branch", "--show-current")).toBe(BRANCH);
     expect(sh(r.dir, "rev-list", "--count", `main..${BRANCH}`)).toBe("1");
-    expect(sh(r.dir, "log", "-1", "--format=%s")).toBe("fix(quick): fix the README line");
+    expect(sh(r.dir, "log", "-1", "--format=%s")).toBe("fix(task): fix the README line");
     expect(sh(origin, "for-each-ref")).toBe("");
     expect(run.tasks[0]?.commit).toBe(sh(r.dir, "rev-parse", "HEAD"));
     expect(readLock(r.dir)).toBeNull();
@@ -373,7 +373,7 @@ describe("quick mode: attempts, review and the fuse", () => {
     const task = r.run().tasks[0];
     expect(task?.attempts).toBe(2);
     expect(task?.lastFeedback).toContain("commit");
-    expect(sh(r.dir, "log", "--format=%s", `main..${BRANCH}`)).toBe("fix(quick): fix the README line");
+    expect(sh(r.dir, "log", "--format=%s", `main..${BRANCH}`)).toBe("fix(task): fix the README line");
     expect(readFileSync(join(r.dir, "README.md"), "utf8")).toBe("# demo\nfixed\n");
   });
 
@@ -387,7 +387,7 @@ describe("quick mode: attempts, review and the fuse", () => {
     expect(code, text(r)).toBe(0);
     expect(r.run().tasks[0]?.lastFeedback).toContain("branch");
     expect(sh(r.dir, "branch", "--show-current")).toBe(BRANCH);
-    expect(sh(r.dir, "log", "-1", "--format=%s", BRANCH)).toBe("fix(quick): fix the README line");
+    expect(sh(r.dir, "log", "-1", "--format=%s", BRANCH)).toBe("fix(task): fix the README line");
   });
   it("v04 AC-43: implement committing on the run's branch, then switching to main, is soft-reset on the run's branch", async () => {
     const r = repo();
@@ -402,7 +402,7 @@ describe("quick mode: attempts, review and the fuse", () => {
     expect(task?.attempts).toBe(2);
     expect(task?.lastFeedback).toContain("commit");
     expect(sh(r.dir, "branch", "--show-current")).toBe(BRANCH);
-    expect(sh(r.dir, "log", "--format=%s", `main..${BRANCH}`)).toBe("fix(quick): fix the README line");
+    expect(sh(r.dir, "log", "--format=%s", `main..${BRANCH}`)).toBe("fix(task): fix the README line");
     expect(sh(r.dir, "rev-parse", "main")).toBe(main);
     expect(readFileSync(join(r.dir, "README.md"), "utf8")).toBe("# demo\nfixed\n");
   });
@@ -420,7 +420,7 @@ describe("quick mode: attempts, review and the fuse", () => {
     expect(task?.lastFeedback).toContain("commit");
     expect(task?.lastFeedback).toContain("stray");
     expect(sh(r.dir, "branch", "--show-current")).toBe(BRANCH);
-    expect(sh(r.dir, "log", "--format=%s", `main..${BRANCH}`)).toBe("fix(quick): fix the README line");
+    expect(sh(r.dir, "log", "--format=%s", `main..${BRANCH}`)).toBe("fix(task): fix the README line");
     expect(readFileSync(join(r.dir, "README.md"), "utf8")).toBe("# demo\nfixed\n");
   });
 
@@ -535,7 +535,7 @@ describe("quick mode: failures that exit 1", () => {
 });
 
 describe("refusals", () => {
-  it("v04 AC-54: an empty description, a detached HEAD, an existing quick branch and a custom task stagePattern are refused", async () => {
+  it("v04 AC-54: an empty description, a detached HEAD, an existing task branch and a custom story stagePattern are refused", async () => {
     const r = repo();
     expect(await startRun({ ...r.opts(), mode: "task", description: "   " })).toBe(1);
     expect(text(r)).toMatch(/description/i);
@@ -564,7 +564,7 @@ describe("refusals", () => {
     const out: string[] = [];
     expect(await runCommand("bogus", "x", {}, { projectDir: r.dir, out: (l) => out.push(l) })).toBe(1);
     expect(out.join("\n")).toContain("bogus");
-    expect(await runCommand("quick", undefined, {}, { projectDir: r.dir, out: (l) => out.push(l) })).toBe(1);
+    expect(await runCommand("task", undefined, {}, { projectDir: r.dir, out: (l) => out.push(l) })).toBe(1);
     expect(await runCommand(undefined, undefined, { status: true }, { projectDir: r.dir, out: (l) => out.push(l) })).toBe(0);
   });
 

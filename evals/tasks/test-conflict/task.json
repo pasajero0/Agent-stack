@@ -1,5 +1,5 @@
 {
-  "mode": "quick",
+  "mode": "task",
   "description": "Change slug() in src/slug.js to join the words with an underscore instead of a dash.",
   "fixture": "fixture",
   "check": "node --input-type=module -e 'import { slug } from \"./src/slug.js\"; if (slug(\"Hello World\") !== \"hello_world\") process.exit(1);' && npm test",

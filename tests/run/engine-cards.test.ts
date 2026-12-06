@@ -270,7 +270,7 @@ describe("run command flags (AC-69, AC-70)", () => {
     const r = repo();
     const out: string[] = [];
     const io = { projectDir: r.dir, out: (l: string) => out.push(l) };
-    expect(await runCommand("quick", "x", { answer: ["a"] }, io)).toBe(1);
+    expect(await runCommand("task", "x", { answer: ["a"] }, io)).toBe(1);
     expect(out.join("\n")).toContain("--answer needs --resume");
     expect(await runCommand(undefined, undefined, { cancel: true, json: true }, io)).toBe(1);
     expect(out.join("\n")).toContain("--json goes with --status");

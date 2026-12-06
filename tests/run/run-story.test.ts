@@ -1,10 +1,10 @@
 /**
- * Q1 (Jira names, layer 1): `run story` starts a story, `run task` one change; `run quick` is the old name of `run task`.
+ * Q1 (Jira names): `run story` starts a story, `run task` one change; `run quick` is removed (ADR 0015).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { QUICK_NOTICE, runCommand } from "../../src/commands/run.js";
+import { runCommand } from "../../src/commands/run.js";
 import { runDir } from "../../src/run/store.js";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { DESC, makeFakeExecutable, quietProcesses, repo, type Repo } from "./engine-fixture.js";
@@ -13,7 +13,7 @@ import { clarify, scout, spec, TASK_DESC } from "./engine-task-fixture.js";
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
 
-const NOTICE = "run task will mean one change (today run quick) in the next release; use run story for a story.";
+const NOTICE = "run task will mean one change";
 // The old notice must never come back.
 
 /** Starts the command and gives the lines it printed and the mode the run file recorded. */
@@ -43,35 +43,33 @@ describe("Q1 AC-1: run story runs a story", () => {
   it("Q1 AC-1: run story starts the story mode and prints no notice", async () => {
     const { out, mode } = await start("story");
     expect(mode).toBe("story");
-    expect(out).not.toContain(NOTICE);
+    expect(out.join("\n")).not.toContain(NOTICE);
   });
 
-  for (const mode of ["quick", "task"]) {
-    it(`Q1 AC-1: run ${mode} refuses --stage with exit 1 and the message, and starts no run`, async () => {
-      const r = repo();
-      const out: string[] = [];
-      const code = await runCommand(mode, DESC, { stage: "A0" }, { projectDir: r.dir, out: (l) => out.push(l) });
-      expect(code).toBe(1);
-      expect(out).toEqual(["--stage applies to run story only."]);
-    });
-  }
+  it("Q1 AC-1: run task refuses --stage with exit 1 and the message, and starts no run", async () => {
+    const r = repo();
+    const out: string[] = [];
+    const code = await runCommand("task", DESC, { stage: "A0" }, { projectDir: r.dir, out: (l) => out.push(l) });
+    expect(code).toBe(1);
+    expect(out).toEqual(["--stage applies to run story only."]);
+  });
 
-  it("Q1 AC-1: an unknown mode names quick, task and story", async () => {
+  it("Q1 AC-1: an unknown mode names task and story only", async () => {
     const r = repo();
     const out: string[] = [];
     expect(await runCommand("fast", DESC, {}, { projectDir: r.dir, out: (l) => out.push(l) })).toBe(1);
-    expect(out).toEqual(['Unknown mode "fast": use quick, task or story.']);
+    expect(out).toEqual(['Unknown mode "fast": use task or story.']);
   });
 
   it("Q1 AC-1: run story refuses --cell", async () => {
     const r = repo();
     const out: string[] = [];
     expect(await runCommand("story", DESC, { cell: "L·low" }, { projectDir: r.dir, out: (l) => out.push(l) })).toBe(1);
-    expect(out).toEqual(["--cell applies to run task and run quick only."]);
+    expect(out).toEqual(["--cell applies to run task only."]);
   });
 });
 
-describe("Q1 AC-2: run task starts one change; run quick is the old name", () => {
+describe("Q1 AC-2: run task starts one change; run quick is removed", () => {
   /** Runs the mode on a repo whose base check is red, so no model is called; gives the lines and the run file. */
   async function oneChange(mode: string, options: { cell?: string } = {}): Promise<{ out: string[]; run: { mode: string; cell?: string | null } | null }> {
     const r = repo({ test: "test -f .git/base-ok" });
@@ -83,34 +81,24 @@ describe("Q1 AC-2: run task starts one change; run quick is the old name", () =>
 
   it("Q1 AC-2: run task starts one change (engine mode task) and prints no notice", async () => {
     const { out, run } = await oneChange("task");
-    expect(out).not.toContain(QUICK_NOTICE);
+    expect(out.join("\n")).not.toContain("is renamed");
+    expect(out.join("\n")).not.toContain("will mean one change");
     expect(run?.mode).toBe("task");
   });
 
-  it("Q1 AC-2: run quick prints one line that it is now run task, and starts the same one change", async () => {
-    const { out, run } = await oneChange("quick");
-    expect(out[0]).toBe("run quick is now run task.");
-    expect(out.filter((l) => l === QUICK_NOTICE)).toHaveLength(1);
-    expect(run?.mode).toBe("task");
-  });
-
-  it("Q1 AC-2: the old run task notice is gone", async () => {
-    for (const mode of ["task", "quick"]) {
-      const { out } = await oneChange(mode);
-      expect(out.join("\n")).not.toContain("will mean one change");
+  it("Q1: run quick prints one line that it is renamed, exits 1 and starts no run", async () => {
+    for (const options of [{}, { cell: "bad" }, { stage: "A0" }]) {
+      const r = repo();
+      const out: string[] = [];
+      expect(await runCommand("quick", DESC, options, { projectDir: r.dir, out: (l) => out.push(l) })).toBe(1);
+      expect(out).toEqual(["run quick is renamed: use run task"]);
+      expect(existsSync(join(r.dir, ".claude", "tmp", "runs"))).toBe(false);
     }
   });
 
-  it("Q1 AC-2: a refused run quick (bad --cell) prints no notice", async () => {
-    const { out } = await oneChange("quick", { cell: "bad" });
-    expect(out).not.toContain(QUICK_NOTICE);
-  });
-
-  it("Q1 AC-2: --cell is accepted by run task and run quick", async () => {
-    for (const mode of ["task", "quick"]) {
-      const { run } = await oneChange(mode, { cell: "L·low" });
-      expect(run?.cell).toBe("L·low");
-    }
+  it("Q1 AC-2: --cell is accepted by run task", async () => {
+    const { run } = await oneChange("task", { cell: "L·low" });
+    expect(run?.cell).toBe("L·low");
   });
 });
 

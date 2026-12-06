@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 
-/** Scopes from CONTRIBUTING.md: code areas, doc kinds, a quick run of the driver, a spec with its release. */
-export const SCOPES = ["run", "hooks", "harness", "cli", "ci", "deps", "release", "readme", "changelog", "glossary", "adr", "contributing", "quick"];
+/** Scopes from CONTRIBUTING.md: code areas, doc kinds, a task run of the driver, a spec with its release. */
+export const SCOPES = ["run", "hooks", "harness", "cli", "ci", "deps", "release", "readme", "changelog", "glossary", "adr", "contributing", "task"];
 const SPEC_SCOPE = /^[a-z]+-\d+\.\d+\.\d+$/;
 
 /**

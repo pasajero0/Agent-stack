@@ -95,7 +95,7 @@ describe("run --stats command", () => {
 
   it("stats1 AC-17: --stats with a mode, run id, --stage or --answer", async () => {
     const msg = { code: 1, out: ["--stats takes no run id, mode, --stage or --answer."] };
-    expect(await call("quick", { stats: true })).toEqual(msg);
+    expect(await call("task", { stats: true })).toEqual(msg);
     expect(await call("r-20261120-101500", { stats: true })).toEqual(msg);
     expect(await call(undefined, { stats: true, stage: "s1" })).toEqual(msg);
     expect(await call(undefined, { stats: true, answer: ["x"] })).toEqual(msg);
@@ -103,7 +103,7 @@ describe("run --stats command", () => {
 
   it("stats1 AC-17: --json without --status or --stats", async () => {
     expect(await call(undefined, { cancel: true, json: true })).toEqual({ code: 1, out: ["--json goes with --status or --stats."] });
-    expect(await call("quick", { json: true })).toEqual({ code: 1, out: ["--json goes with --status or --stats."] });
+    expect(await call("task", { json: true })).toEqual({ code: 1, out: ["--json goes with --status or --stats."] });
   });
 
   it("stats1 AC-17: --stats and --stats --json print the report", async () => {

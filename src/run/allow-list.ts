@@ -95,8 +95,8 @@ export const DRIVER_COMMANDS = [".claude/bin/verify T1", ".claude/bin/trace --te
 const withFile = (cmd: string): string => cmd.split("{file}").join("'./f'");
 
 /**
- * AC-7: at the start of `run quick`, `run task` and `--resume`, right after loadRunConfig. The script must exist;
- * then each non-empty config command (lint and testFile with `'./f'` for `{file}`) and, in task mode, the driver's
+ * AC-7: at the start of `run task`, `run story` and `--resume`, right after loadRunConfig. The script must exist;
+ * then each non-empty config command (lint and testFile with `'./f'` for `{file}`) and, in story mode, the driver's
  * commands. A refusal, a missing script or a failed check is a RunError (exit 1); nothing of the run is written.
  */
 export function requireAllowedAtStart(projectDir: string, cfg: RunConfig, mode: Mode): void {

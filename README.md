@@ -48,8 +48,8 @@ Work comes in three sizes. The words follow Jira:
 A **sub-task** is one step of a story's plan: one commit. Times are work time without waiting for a human, from
 the runs of this repo, 20/11–02/12/2026 (`docs/metrics/runs.csv`).
 
-`run task` runs a task and `run story` runs a story. `run quick` is the old name of `run task`: it still works and
-prints one line. The plan file still calls its sub-tasks "tasks" (`tasks.json`)
+`run task` runs a task and `run story` runs a story. `run quick` is removed: it says to use `run task` and exits 1.
+The plan file still calls its sub-tasks "tasks" (`tasks.json`)
 ([docs/GLOSSARY.md](docs/GLOSSARY.md) → Size ladder).
 
 ```mermaid
@@ -62,8 +62,8 @@ flowchart LR
 
 | Run | What runs | Gates |
 |---|---|---|
-| Quick run | base check → implement → checks → review (big diffs) → commit → measure | measure, accept |
-| Task run | scout → questions → spec → plan → per sub-task: implement, checks, review, commit → measure | answers, spec, plan, measure, accept |
+| Task run | base check → implement → checks → review (big diffs) → commit → measure | measure, accept |
+| Story run | scout → questions → spec → plan → per sub-task: implement, checks, review, commit → measure | answers, spec, plan, measure, accept |
 
 You can start the driver in your terminal and answer the gates there. Or you talk to an **operator chat**: Claude
 Code with the `/drive` skill. It starts the run, shows you each gate card, passes your answer and reports at the
@@ -249,7 +249,7 @@ The agent cannot edit `gates.json`, `settings*.json`, `hooks/` or `bin/` — gua
 | `agent-stack usage` | What the harness did in this project, read from Claude Code's session logs: hook blocks and context, Stop-hook runs, subagents, skills, commands, `bin/` runs, tokens by agent and model, and installed parts that never acted. `--days <n>`, `--logs <dir>`, `--json`; `--save` keeps the summary in `.claude/tmp/usage/<date>.json`, since Claude Code deletes old logs. How to read it: [docs/usage-analytics.md](docs/usage-analytics.md) |
 | `agent-stack detect` | Report project context + whether Claude Code is installed |
 | `agent-stack mcp install` / `list` | MCP servers from the catalog |
-| `agent-stack run` | Experimental pipeline driver: `quick` / `task` modes, `--resume`, `--status`, `--cancel`, `--watch`, `--stats`. See [Driving the pipeline](#driving-the-pipeline-agent-stack-run-experimental) |
+| `agent-stack run` | Experimental pipeline driver: `task` / `story` modes, `--resume`, `--status`, `--cancel`, `--watch`, `--stats`. See [Driving the pipeline](#driving-the-pipeline-agent-stack-run-experimental) |
 | `agent-stack metrics` | Write the eight metrics tables of the driver runs (runs, steps, stops, gates, calls, evals, defects, health) as CSV into `docs/metrics/`; `--out <dir>` for another folder. What each column means: [docs/metrics/README.md](docs/metrics/README.md) |
 | `agent-stack metrics archive <version>` | Pack the run records of a release into `docs/metrics/runs/` |
 
@@ -262,7 +262,7 @@ step it is given; the implement role may also run the test, lint and verify comm
 [docs/GLOSSARY.md](docs/GLOSSARY.md).
 
 ```text
-agent-stack run task [--cell <cell>] "<description>"   a task: one change (run quick is the old name)
+agent-stack run task [--cell <cell>] "<description>"   a task: one change
 agent-stack run story [--stage <id>] "<description>"   a story: a spec, a plan and its sub-tasks
 agent-stack run --resume [<run id>] [--answer <text>]… continue a waiting or interrupted run
 agent-stack run --status [<run id>] [--json]           print the run; change nothing
@@ -273,15 +273,15 @@ agent-stack run --stats [--json]                       sum up every run of this 
 
 **A run refuses to start** when the working tree is not clean, HEAD is detached, the harness is older than
 0.6.0 or misses a file the driver needs (the `portability` skill, `bin/allowed`), a check command is not on the
-allow list, or (task mode) `gates.json` sets its own `stagePattern`. The message says what to do.
+allow list, or (story mode) `gates.json` sets its own `stagePattern`. The message says what to do.
 
-**Quick mode.** Creates `quick/<slug>` from HEAD, runs your test command on it (it must pass), then the implement
+**Task mode.** Creates `task/<slug>` from HEAD, runs your test command on it (it must pass), then the implement
 role, with up to 2 attempts. The driver runs the checks (the test command, plus lint on changed files). A diff above
-`quickReviewLines` is also reviewed. Then the driver commits (`<type>(quick): <subject>`), runs gate `measure` and
+`quickReviewLines` is also reviewed. Then the driver commits (`<type>(task): <subject>`), runs gate `measure` and
 stops at the accept gate. `--cell <cell>` picks the routing cell for the implement role instead of M·medium, for
 example `L·low`.
 
-**Task mode.**
+**Story mode.**
 1. *Scout*: maps the places in the repository that the work touches. Clarify, spec and plan get the map.
 2. *Clarify* (Opus): up to 5 main questions and up to 10 minor ones with recommended answers (rules from the grill skill), a size (task, story, epic) and a stage id.
    **You decide** at gate `answers`: accept or change each answer, the size and the stage id. An epic ends
@@ -312,7 +312,7 @@ example `L·low`.
    comment, which adds a fix task.
 
 **Gate `measure`.** After the last commit, in both modes, the driver runs the full test command,
-`.claude/bin/health` and, in task mode, `.claude/bin/trace <stage>`. If all are green, the run goes on to gate
+`.claude/bin/health` and, in story mode, `.claude/bin/trace <stage>`. If all are green, the run goes on to gate
 `accept`. If one is red, the run stops: `f <text>` adds a fix task, `a <reason>` accepts with the reason, `c`
 cancels.
 
