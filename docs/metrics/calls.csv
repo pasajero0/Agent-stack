@@ -923,3 +923,7 @@ format,run_id,call_no,role,step_no,step,model,effort,outcome,turns,duration_ms,c
 1,r-20261206-020738,2,review,4,review:Q1,opus,,ok,6,19218,0.179865,8,1997,59951,15878,0
 1,r-20261206-020738,3,implement,6,implement:Q1,opus,high,ok,7,28221,0.198622,10,2132,84765,17314,0
 1,r-20261206-020738,4,review,9,review:Q1,opus,,ok,6,17955,0.175721,6,1918,39231,16073,0
+1,r-20261206-021451,1,implement,2,implement:Q1,sonnet,medium,ok,13,42772,0.144883,18,4941,177800,19299,0
+1,r-20261206-021451,2,review,4,review:Q1,opus,,ok,4,13347,0.130969,4,1381,20262,12303,0
+1,r-20261206-021451,3,implement,9,implement:F1,sonnet,medium,ok,8,17381,0.080046,8,1517,64048,14491,0
+1,r-20261206-021451,4,implement,13,implement:F1,opus,high,ok,10,46060,0.281383,16,4149,162676,20664,0
