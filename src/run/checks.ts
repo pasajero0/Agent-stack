@@ -34,6 +34,14 @@ export function failingLines(text: string): string {
   return kept.join("\n");
 }
 
+/**
+ * True when `failing` (the output of failingLines) lost something: the "more failing lines not shown" line is
+ * there, or a line reached the length limit. A file named in a lost part would be missed.
+ */
+export function failingCut(failing: string): boolean {
+  return failing.split("\n").some((l) => /^\(\d+ more failing lines not shown\)$/.test(l) || l.length >= FAILING_MAX_CHARS);
+}
+
 /** A check result plus the last lines of its output. */
 export interface CheckRun extends CheckResult {
   tail: string;

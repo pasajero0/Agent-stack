@@ -32,6 +32,18 @@ function stubbed(tfExit = 0): Repo {
   return r;
 }
 
+/**
+ * F1: the repo as agent-stack's own: `.gitignore` ignores `.claude/` and git tracks nothing under it. git then refuses
+ * an explicit pathspec under `.claude/` (such as the exclude of `.claude/tmp`).
+ */
+function ignoredClaude(r: Repo): Repo {
+  write(r.dir, ".gitignore", "/.claude/\n");
+  git(r.dir, "rm", "-r", "-q", "--cached", ".claude");
+  git(r.dir, "add", "-A");
+  git(r.dir, "commit", "-q", "-m", "chore: ignore .claude");
+  return r;
+}
+
 const log = (r: Repo): string[] => {
   const file = join(r.dir, LOG);
   return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [];
@@ -168,6 +180,46 @@ describe("Q1: fewer tests in a driver run", () => {
     expect(r.run().next).toBe("gate:accept");
     expect(log(r).slice(before), text(r)).toEqual(["tests", "tf ./tests/new.test.ts"]);
     expect(r.out).not.toContain(MEASURE_SKIP);
+  });
+
+  it("F1: with .claude/ in .gitignore, gate:measure reuses the green test command and test file command of the same tree", async () => {
+    const r = ignoredClaude(stubbed());
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n", "tests/new.test.ts": "// new\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    // base-check; the new test file, then the test command. gate:measure runs neither again on the commit tree.
+    expect(log(r), text(r)).toEqual(["tests", "tf ./tests/new.test.ts", "tests"]);
+    expect(r.out, text(r)).toContain(MEASURE_SKIP);
+    expect(r.out, text(r)).toContain(MEASURE_TF_SKIP);
+    expect(r.run().measures?.results.find((m) => m.name === "tests"), text(r)).toMatchObject({ exit: 0, reused: true });
+  });
+
+  it("F1: with .claude/ in .gitignore, gate:measure runs both commands when the tree differs from the checked one", async () => {
+    const r = ignoredClaude(stubbed());
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n", "tests/new.test.ts": "// new\n" } })]);
+    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+    write(r.dir, "NOTES.md", "notes\n");
+    git(r.dir, "add", "-A");
+    git(r.dir, "commit", "-q", "-m", "chore: notes");
+    const before = log(r).length;
+    r.out.length = 0;
+    expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(0);
+    expect(log(r).slice(before), text(r)).toEqual(["tests", "tf ./tests/new.test.ts"]);
+    expect(r.out).not.toContain(MEASURE_SKIP);
+    expect(r.out).not.toContain(MEASURE_TF_SKIP);
+  });
+
+  it("F1: after a fix task, gate:measure reuses the test command but runs the run's test files, which no check ran together", async () => {
+    const r = ignoredClaude(stubbed());
+    r.script([
+      impl({ writes: { "README.md": "# demo\nfixed\n", "tests/a.test.ts": "// a\n" } }),
+      impl({ writes: { "README.md": "# demo\nfixed twice\n", "tests/b.test.ts": "// b\n" } }),
+    ]);
+    expect(await startRun({ ...r.opts({ gate: ["r say it twice", "a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    // Q1: its file, the test command; gate:measure reuses both. F1: its file, the test command; gate:measure reuses
+    // the test command, but the run's file command (a and b) never ran green on this tree, so it runs.
+    expect(log(r), text(r)).toEqual(["tests", "tf ./tests/a.test.ts", "tests", "tf ./tests/b.test.ts", "tests", "tf ./tests/a.test.ts ./tests/b.test.ts"]);
+    expect(r.out.filter((l) => l === MEASURE_SKIP).length, text(r)).toBe(2);
+    expect(r.out.filter((l) => l === MEASURE_TF_SKIP).length, text(r)).toBe(1);
   });
 
   it("Q1 AC-2: a task that changed no test file runs no testFile command", async () => {

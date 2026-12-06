@@ -8,7 +8,7 @@ import { Interrupted, type CheckItem, type Ctx, type StepHandler } from "../cont
 import { driverCheck } from "../driver-check.js";
 import { splitListed } from "../frozen.js";
 import { finishReplaceVerify } from "../replace-verify.js";
-import { changedFiles, changedTestFiles, noteGreen, relatedCommand, testFileCommand, workTree } from "../test-files.js";
+import { changedFiles, changedTestFiles, failingTestFiles, noteGreen, relatedCommand, testFileCommand, workTree } from "../test-files.js";
 import { baseOf, dropVerifyLock, lintItems, taskOf, toLimit } from "../task-core.js";
 import { newChanges, newPassedChanges, pinnedTitles, testChangesText } from "../task-changes.js";
 import { taskNext } from "../transitions.js";
@@ -49,13 +49,30 @@ function whatOf(item: CheckItem, taskId: string): string {
 }
 
 /**
+ * Q1: the command a red check reruns. Only commands.test (the `test` item) is narrowed: with commands.testFile and
+ * failing test files in the red output, the rerun runs only those files. A task's verify reruns whole, because its
+ * output names the files of its own command, and a narrowed run would drop the rest of it (a typecheck, a `-t`
+ * filter, the verify script). The other items are already narrow.
+ */
+function rerunCommand(ctx: Ctx, item: CheckItem, r: CheckRun): string {
+  if (item.label !== "test") return item.cmd;
+  const narrowed = testFileCommand(ctx.cfg.commands.testFile, failingTestFiles(ctx.projectDir, r.failing, ctx.cfg.testGlobs));
+  return narrowed === "" ? item.cmd : narrowed;
+}
+
+/**
  * Runs one check; a red run is run again up to CHECK_RERUNS times, and the last run decides. A refused command
  * throws before it runs, so it is never rerun (allow1 AC-10).
  */
-async function runItem(ctx: Ctx, cmd: string, what: string, number: number, count: number): Promise<CheckRun> {
+async function runItem(ctx: Ctx, item: CheckItem, what: string, number: number, count: number): Promise<CheckRun> {
+  const cmd = item.cmd;
   let r = await driverCheck(ctx, cmd, what, { number, count });
   const firstExit = r.exit;
-  for (let n = 0; n < CHECK_RERUNS && needsRerun(r); n++) r = await driverCheck(ctx, cmd, what, { number, count, rerun: true });
+  for (let n = 0; n < CHECK_RERUNS && needsRerun(r); n++) {
+    const again = await driverCheck(ctx, rerunCommand(ctx, item, r), what, { number, count, rerun: true });
+    // The record keeps the command as it was given.
+    r = { ...again, cmd };
+  }
   // Exit 0 after a non-zero first exit: only a rerun turned it green.
   return firstExit !== 0 && r.exit === 0 ? { ...r, firstExit } : r;
 }
@@ -108,7 +125,7 @@ export const checks: StepHandler = async (ctx, id) => {
   let number = 0;
   for (const item of items) {
     if (item.cmd.trim() !== "") number += 1;
-    const r = await runItem(ctx, item.cmd, whatOf(item, task.id), number, count);
+    const r = await runItem(ctx, item, whatOf(item, task.id), number, count);
     if (r.aborted) throw new Interrupted();
     runs.push(r);
     // Q1: a task check that timed out is red like any other: the lock is dropped, the attempt fails, and the next

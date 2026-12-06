@@ -91,6 +91,7 @@ program
   .command("clean-deprecated")
   .description("List the files marked '@deprecated delete:'; with --yes remove them in one commit (a human runs it)")
   .option("--yes", "remove the files and commit")
+  .option("--message <header>", "commit header instead of 'chore: remove deprecated files' (for a commitlint that needs a scope)")
   .action(cleanDeprecatedAction);
 
 const metrics = program

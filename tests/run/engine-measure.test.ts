@@ -79,6 +79,16 @@ describe("measure2: the measurements before gate:accept", () => {
     expect(r.out).toContain("gate:measure: commands.test skipped; it already ran green on this tree in this run");
   });
 
+  it("Q1: a skipped tests measurement counts as green and its line says it is from the last check", async () => {
+    const r = measured();
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
+    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+    const tests = r.run().measures?.results.find((m) => m.name === "tests");
+    expect(tests?.exit).toBe(0);
+    expect(tests?.reused).toBe(true);
+    expect(facts(r)).toContain(`Full tests: ${TEST_CMD} → 0 green, from the last check`);
+  });
+
   it("measure2 AC-1: task mode runs the final check, then the test command, health and trace <stage>, in this order", async () => {
     const r = measured();
     await toPlanApprove(r, [plan(), ...twoTasksDone()]);
@@ -116,7 +126,7 @@ describe("measure2: the measurements before gate:accept", () => {
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:accept");
-    expect(facts(r)).toEqual(expect.arrayContaining([`Full tests: ${TEST_CMD} → 0 green`, "Health: .claude/bin/health → 0 green"]));
+    expect(facts(r)).toEqual(expect.arrayContaining([`Full tests: ${TEST_CMD} → 0 green, from the last check`, "Health: .claude/bin/health → 0 green"]));
     expect(facts(r).some((f) => f.startsWith("Trace:"))).toBe(false);
   });
 

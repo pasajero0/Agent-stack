@@ -112,3 +112,5 @@ format,number,date,cause,class,guarded,release
 1,111,04/12,final-check-not-full-suite,design,no,0.6.9
 1,112,04/12,answer-not-seen-by-reviewer,design,no,0.6.9
 1,113,04/12,plan-orders-forbidden-action,design,no,0.6.9
+1,114,05/12,plan-attaches-criteria-to-docs-task,design,no,0.6.9
+1,115,05/12,test-depends-on-machine,env,no,0.6.9

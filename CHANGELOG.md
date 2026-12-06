@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.6.10
+
 ## 0.6.9 — Stability: one task cycle, a review on every task, fewer driver stops
 
 - **One task cycle for both modes** (ADR 0014, spec `cycle1`). The checks, the dry verify, the attempts and the

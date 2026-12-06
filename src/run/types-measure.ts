@@ -12,6 +12,8 @@ export interface MeasureResult {
   skipped: boolean;
   /** The last lines of its output (`CheckRun.tail`). */
   tail: string;
+  /** Q1: true when the run did not run the command again but reused the green result of the last check on the same tree. */
+  reused?: boolean;
 }
 
 /** The final check and the measurements of one measure source (measure2 Contract "Run file"). */

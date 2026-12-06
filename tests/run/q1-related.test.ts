@@ -30,6 +30,12 @@ describe("Q1: relatedCommand", () => {
     expect(relatedCommand("x {files}", [], globs)).toBe("");
     expect(relatedCommand("x {files}", ["README.md", "tests/a.test.ts"], globs)).toBe("");
   });
+
+  it("Q1: a <name>.config.<ext> file is left out; with no other source file there is no command", () => {
+    expect(relatedCommand("x {files}", ["vitest.config.ts"], globs)).toBe("");
+    expect(relatedCommand("x {files}", ["vitest.config.ts", "src/a.ts"], globs)).toBe("x './src/a.ts'");
+    expect(relatedCommand("x {files}", ["sub/tsup.config.mjs", "commitlint.config.js"], globs)).toBe("");
+  });
 });
 
 describe("Q1: the config reads commands.related", () => {
