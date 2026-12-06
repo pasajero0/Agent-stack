@@ -2,6 +2,10 @@
 
 ## 0.6.10
 
+- **A release branch push reaches the permission rules:** guard-bash lets `git push [--dry-run] origin release/NAME`
+  through, as the whole command, so an `ask` rule in `settings.json` can ask. It blocks every other push, and
+  `.claude/bin/verify` still refuses every push.
+
 ## 0.6.9 — Stability: one task cycle, a review on every task, fewer driver stops
 
 - **One task cycle for both modes** (ADR 0014, spec `cycle1`). The checks, the dry verify, the attempts and the

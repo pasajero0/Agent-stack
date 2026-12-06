@@ -155,7 +155,7 @@ while IFS= read -r id; do
   guard_out=""
   if [ -n "$cmd" ]; then
     guard_out=$(jq -n --arg c "$cmd" '{tool_input: {command: $c}}' |
-      bash "$PROJECT_DIR/.claude/hooks/guard-bash.sh" 2>&1)
+      AGENT_STACK_NO_PUSH=1 bash "$PROJECT_DIR/.claude/hooks/guard-bash.sh" 2>&1)
     guard_rc=$?
   fi
   if [ -z "$cmd" ]; then

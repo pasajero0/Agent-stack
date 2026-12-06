@@ -9,9 +9,19 @@ cmd=$(jq -r '.tool_input.command // empty')
 
 # git push — any form that still starts with git: global options (-C dir, --no-pager, -c k=v), env
 # prefixes, `bash -c '…'`, `$(…)`. `git stash push` and commit messages that mention push stay allowed.
+# One form passes to the permission rules (ask): `git push [--dry-run] origin release/NAME`, as the whole
+# command, where NAME is not a tag. Everything else is blocked. `.claude/bin/verify` sets
+# AGENT_STACK_NO_PUSH: it runs commands without the permission rules, so no push passes there.
 GIT_OPTS='([[:space:]]+(-C|-c|--git-dir|--work-tree|--namespace)[[:space:]]+[^[:space:]]+|[[:space:]]+-[^[:space:]]+)*'
-if printf '%s' "$cmd" | grep -Eq "${CMD_START}git${GIT_OPTS}[[:space:]]+push([[:space:];&|)\`\"']|\$)"; then
-  echo "Blocked: 'git push' is manual-only — a human pushes by hand." >&2
+RELEASE_PUSH='^git[[:blank:]]+push[[:blank:]]+(--dry-run[[:blank:]]+)?origin[[:blank:]]+(release/[A-Za-z0-9][A-Za-z0-9._-]*)$'
+# [[ =~ ]] anchors ^ and $ on the whole command, not on each line as grep does.
+release_push() {
+  [ -z "${AGENT_STACK_NO_PUSH:-}" ] && [[ $cmd =~ $RELEASE_PUSH ]] &&
+    ! git -C "$PROJECT_DIR" show-ref --verify --quiet "refs/tags/${BASH_REMATCH[2]}"
+}
+if printf '%s' "$cmd" | grep -Eq "${CMD_START}git${GIT_OPTS}[[:space:]]+push([[:space:];&|)\`\"']|\$)" &&
+  ! release_push; then
+  echo "Blocked: 'git push' is manual-only — a human pushes by hand. Only 'git push [--dry-run] origin release/NAME', as the whole command, reaches the permission rules." >&2
   exit 2
 fi
 

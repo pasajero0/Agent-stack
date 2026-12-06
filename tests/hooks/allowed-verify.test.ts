@@ -171,4 +171,12 @@ describe("verify and the allow list", () => {
     expect(r.out).not.toContain("refused by the allow list");
     expect(readTasks(dir).every((t) => !t.passes)).toBe(true);
   });
+
+  it("Q1: verify refuses the release branch push too: no permission rule would ask there", () => {
+    const cmd = "git push --dry-run origin release/1.0";
+    const dir = stage([{ id: "T1", verify: cmd, passes: false }], ["git push"]);
+    const r = verify(dir);
+    expect(r.code, r.out).toBe(1);
+    expect(r.out).toContain(`FAIL T1 — verify command refused by guard-bash: ${cmd}`);
+  });
 });

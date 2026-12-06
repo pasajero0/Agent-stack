@@ -90,7 +90,8 @@ CODEMAP.md                 # where things live — a stub to fill in (yours afte
 ├── settings.json          # hook registration + permission allow-list
 ├── settings.local.json    # your local permissions (yours after generate); no Read deny rules
 ├── hooks/                 # deterministic shell hooks, run outside the model
-│   ├── guard-bash.sh        # block git push (in any form), foreign package managers; installs (also a bare
+│   ├── guard-bash.sh        # block git push (only `git push origin release/NAME` reaches the permission
+│   │                        #   rules: ask), foreign package managers; installs (also a bare
 │   │                        #   `pnpm install`: use --frozen-lockfile), download-and-run (npx, dlx, curl | sh)
 │   │                        #   and reading secrets: ask / deny
 │   ├── guard-file.sh        # protect the harness itself, generated files, lockfiles, tasks.json; confirm
@@ -641,7 +642,8 @@ Release notes: [CHANGELOG.md](CHANGELOG.md).
 ## Conventions
 
 [Conventional Commits](https://www.conventionalcommits.org/) enforced by commitlint + husky
-(`commit-msg`). Default branch `main`; `git push` is manual. GitHub PRs (`gh`).
+(`commit-msg`). Default branch `main`; only `git push origin release/NAME` reaches the permission rules (ask),
+guard-bash blocks every other push. GitHub PRs (`gh`).
 
 ## License
 
