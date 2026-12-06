@@ -108,12 +108,17 @@ export function workTree(dir: string): string | null {
   const tmp = mkdtempSync(join(tmpdir(), "agent-stack-tree-"));
   try {
     const index = join(tmp, "index");
-    const env = { ...process.env, GIT_INDEX_FILE: index };
+    // LC_ALL=C: the refusal below is matched by its English text.
+    const env = { ...process.env, GIT_INDEX_FILE: index, LC_ALL: "C" };
     const run = (args: string[]) => spawnSync("git", args, { cwd: dir, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
     const real = git(dir, ["rev-parse", "--git-path", "index"]).stdout.trim();
     if (real !== "" && existsSync(resolve(dir, real))) copyFileSync(resolve(dir, real), index);
     else if (run(["read-tree", "HEAD"]).status !== 0) return null;
-    if (run(["add", "-A", "--", ".", ":(exclude).claude/tmp"]).status !== 0) return null;
+    const added = run(["add", "-A", "--", ".", ":(exclude).claude/tmp"]);
+    // F1: when `.gitignore` ignores `.claude/`, git refuses the exclude of `.claude/tmp` (exit 1), so the tree was
+    // null and no check was ever marked green. `add -A` skips ignored paths by itself, so the plain `.` is enough.
+    const ignored = added.status !== 0 && /ignored by one of your \.gitignore/.test(added.stderr ?? "");
+    if (ignored ? run(["add", "-A", "--", "."]).status !== 0 : added.status !== 0) return null;
     const r = run(["write-tree"]);
     const t = (r.stdout ?? "").trim();
     return r.status === 0 && t !== "" ? t : null;
