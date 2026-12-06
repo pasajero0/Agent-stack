@@ -22,7 +22,7 @@ describe("Q1 metrics at the end of a run", () => {
   it("Q1 AC-1: a finished run writes the eight tables and commits them; the tree is clean", async () => {
     const r = repoWithTables();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC, atEnd: commitMetrics });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC, atEnd: commitMetrics });
     expect(code, text(r)).toBe(0);
     for (const f of ["runs", "steps", "stops", "gates", "calls", "evals", "defects", "health"]) {
       expect(existsSync(join(r.dir, "docs/metrics", `${f}.csv`)), f).toBe(true);
@@ -36,7 +36,7 @@ describe("Q1 metrics at the end of a run", () => {
   it("Q1 AC-2: a repo without the metrics folder is left alone", async () => {
     const r = repo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC, atEnd: commitMetrics })).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC, atEnd: commitMetrics })).toBe(0);
     expect(existsSync(join(r.dir, "docs/metrics"))).toBe(false);
     expect(sh(r.dir, "rev-list", "--count", "main..HEAD")).toBe("1");
   });
@@ -46,7 +46,7 @@ describe("Q1 metrics at the end of a run", () => {
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     const code = await startRun({
       ...r.opts({ gate: ["a"] }),
-      mode: "quick",
+      mode: "task",
       description: DESC,
       atEnd: async () => {
         mkdirSync(join(r.dir, "docs/metrics"), { recursive: true });

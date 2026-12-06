@@ -22,7 +22,7 @@ afterEach(() => {
 
 function run(id: string, over: Partial<RunFile> = {}): RunFile {
   return {
-    id, description: "d", mode: "task", specFlow: "merge", specApproved: null, status: "finished",
+    id, description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: null, stagePrefill: null,
     size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
     humanDecisions: [], costUsd: 0, costUnknownCalls: 0, calls: 0, fuse: "off", card: null, steps: [],
@@ -34,7 +34,7 @@ const runPath = (id: string): string => join(dir, ".claude", "tmp", "runs", id);
 
 function putRun(body: RunFile): void {
   mkdirSync(runPath(body.id), { recursive: true });
-  writeFileSync(join(runPath(body.id), "run.json"), JSON.stringify(body));
+  writeFileSync(join(runPath(body.id), "run.json"), JSON.stringify({ ...body, names: "jira" }));
 }
 
 /** progress.log as Progress writes it: `<ISO time>\t<step>\t<text>`. */

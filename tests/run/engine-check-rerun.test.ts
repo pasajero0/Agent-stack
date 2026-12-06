@@ -30,7 +30,7 @@ describe("defect 56: one rerun of a red check", () => {
     // Red (exit 3) on the first run while .git/flaky exists; the run removes it, so the second run is green.
     const r = checkRepo(`${COUNT}; if [ -f .git/flaky ]; then rm .git/flaky; echo first; exit 3; fi`);
     r.script([impl({ writes: { "notes.txt": "n\n", ".git/on": "", ".git/flaky": "" } })]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const task = r.run().tasks[0];
     expect(task?.attempts).toBe(1);
@@ -48,7 +48,7 @@ describe("defect 56: one rerun of a red check", () => {
       impl({ writes: { "notes.txt": "n\n", ".git/on": "", ".git/red": "" } }),
       impl({ model: "opus", deletes: [".git/red"] }),
     ]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const task = r.run().tasks[0];
     expect(task?.attempts).toBe(2);
@@ -65,7 +65,7 @@ describe("defect 56: one rerun of a red check", () => {
   it("Q1 rerun: a green check runs once", async () => {
     const r = checkRepo(COUNT);
     r.script([impl({ writes: { "notes.txt": "n\n", ".git/on": "" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     // Q1 (0.6.8): gate:measure does not run the test command again on the tree the check found green.
     expect(runs(r.dir)).toBe(1);
     expect(r.run().tasks[0]?.checks.every((c) => c.firstExit === undefined)).toBe(true);
@@ -76,7 +76,7 @@ describe("defect 56: one rerun of a red check", () => {
     // A rerun would be green (the first run removes .git/slow) and the run would go on; it must stop instead.
     const r = checkRepo("if [ -f .git/slow ]; then rm .git/slow; sleep 5; fi", { checkTimeoutMin: 0.003 });
     r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } }), impl({ model: "opus", writes: { "more.txt": "x\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     // Q1: a timeout fails the attempt: the second implement call hears of it.
     expect(r.run().tasks[0]?.attempts).toBe(2);
     expect(r.logged()[1]?.prompt).toMatch(/timed out after .*checkTimeoutMin/);
@@ -111,7 +111,7 @@ describe("defect 56: one rerun of a red check", () => {
 
     it("Q1 rerun: a red output that names an existing test file reruns commands.testFile with that file", async () => {
       const r = narrowRepo(`FAIL  ${TF} > suite > case`);
-      expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+      expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
       // The test command ran at base-check, red once, and at gate:measure: 3 runs; a whole rerun would make 4.
       expect(lineCount(r, ".git/test-runs")).toBe(3);
       expect(readFileSync(join(r.dir, ".git/tf-args"), "utf8")).toContain(TF);
@@ -123,7 +123,7 @@ describe("defect 56: one rerun of a red check", () => {
 
     it("Q1 rerun: a red output with no existing test file reruns the whole command", async () => {
       const r = narrowRepo("FAIL  tests/missing.test.ts > suite > case");
-      expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+      expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
       expect(lineCount(r, ".git/test-runs")).toBe(4);
       // Only the new-test-files item ran testFile.
       expect(lineCount(r, ".git/tf-args")).toBe(1);
@@ -133,7 +133,7 @@ describe("defect 56: one rerun of a red check", () => {
     /** The rerun must be the whole command: 4 test runs and one testFile run (the new-test-files item). */
     async function expectWhole(output: string): Promise<void> {
       const r = narrowRepo(output);
-      expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+      expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
       expect(lineCount(r, ".git/test-runs")).toBe(4);
       expect(lineCount(r, ".git/tf-args")).toBe(1);
       expect(text(r)).toContain("rerun · bash .git/test.sh");
@@ -176,7 +176,7 @@ describe("defect 56: one rerun of a red check", () => {
   it("Q1 rerun: an empty lint command is recorded as skipped, without a first exit", async () => {
     const r = repo({ test: "true", lint: "" });
     r.script([impl({ writes: { "notes.txt": "n\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     const lint = r.run().tasks[0]?.checks.find((c) => c.skipped);
     expect(lint).toEqual({ cmd: "(empty lint command)", exit: 0, skipped: true });
   });

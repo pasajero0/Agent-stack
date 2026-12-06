@@ -66,7 +66,7 @@ describe("task mode: AC-49, the human's changes before the spec and plan roles",
   it("v04 AC-49: a resume at spec with a change outside the spec's bounds is refused, and the change is kept", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec({ writes: {} }), spec({ writes: {} }), spec()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC })).toBe(1);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC })).toBe(1);
     expect(r.run().next).toBe("spec");
     humanEdit(r);
     r.out.length = 0;
@@ -141,7 +141,7 @@ describe("task mode: AC-55, a resume after a git side effect", () => {
   it("v04 AC-55: a spec/<stage> in createdBranches that exists is checked out on resume, not refused or created again", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec()]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC })).toBe(3);
     git(r.dir, "branch", SPEC_BRANCH);
     patchRun(r, { next: "spec", stage: STAGE, size: "task", createdBranches: [SPEC_BRANCH] });
     expect(await resumeRun({ ...r.opts() }), text(r)).toBe(3);

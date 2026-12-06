@@ -29,7 +29,11 @@ import { DEFAULT_SPEC_FLOW, SPEC_FLOWS } from "./spec-flow.js";
 import type { Mode, RunFile, RunStatus, RunTask } from "./types.js";
 
 const STATUSES: readonly RunStatus[] = ["running", "waiting", "finished", "cancelled"];
-const MODES: readonly Mode[] = ["task", "quick"];
+const MODES: readonly Mode[] = ["task", "story"];
+/** The word set a run file the driver writes names. A run file without `names` holds the old words (ADR 0015). */
+export const RUN_NAMES = "jira";
+/** Old mode word → new mode word: quick → task, task → story. */
+const OLD_MODES: Readonly<Record<string, Mode>> = { quick: "task", task: "story" };
 const SIZES = ["task", "story", "epic"] as const;
 const REVIEW_DEPTHS = ["small", "full"] as const;
 
@@ -61,7 +65,8 @@ export function toRunFile(v: unknown, id: string): RunFile {
   const o = obj(v, "run.json");
   if (o.id !== id) bad("id");
   const costUsd = typeof o.costUsd === "number" && Number.isFinite(o.costUsd) && o.costUsd >= 0 ? o.costUsd : bad("costUsd");
-  const mode = oneOf(MODES, o.mode, "mode");
+  // A run file without `names: "jira"` holds the old mode words.
+  const mode = oneOf(MODES, o.names === RUN_NAMES ? o.mode : typeof o.mode === "string" ? OLD_MODES[o.mode] : o.mode, "mode");
   return {
     id,
     description: str(o.description, "description"),
@@ -93,7 +98,7 @@ export function toRunFile(v: unknown, id: string): RunFile {
     // AC-81: a run file from before these fields has no times.
     steps: o.steps === undefined ? [] : arr(o.steps, "steps", stepTime),
     estimateSec: o.estimateSec === undefined || o.estimateSec === null ? null : count(o.estimateSec, "estimateSec"),
-    // effort1 AC-31: a run file from before this field has none; only a quick run may name a cell.
+    // effort1 AC-31: a run file from before this field has none; only a task run may name a cell.
     ...(o.cell === undefined ? {} : { cell: cellOf(o.cell, mode) }),
     // allow1 AC-11: a run file from before this stage has none.
     ...(o.refused === undefined ? {} : { refused: refusedOf(o.refused) }),

@@ -17,7 +17,7 @@ describe("cycle1 AC-3: review by default", () => {
   it("cycle1 AC-3: with no run.reviewSkip, a 1-line change in a quick run is reviewed before the commit", async () => {
     const r = repo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } }), review()]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     expect(r.logged().map((c) => c.prompt.trimStart().startsWith("# Role: review"))).toEqual([false, true]);
     expect(r.run().tasks[0]?.commit).not.toBeNull();
   });
@@ -25,7 +25,7 @@ describe("cycle1 AC-3: review by default", () => {
   it("cycle1 AC-3: an empty diff in a quick run is reviewed too, then committed as \"empty\"", async () => {
     const r = repo();
     r.script([impl({}), review()]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     expect(r.logged().length).toBe(2);
     expect(r.run().tasks[0]?.commit).toBe("empty");
   });
@@ -40,7 +40,7 @@ describe("cycle1 AC-3: review by default", () => {
   it("cycle1 AC-3: a diff that run.reviewSkip covers is not reviewed (AC-4)", async () => {
     const r = quickRepo();
     r.script([impl({ writes: { "notes.txt": "one\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     expect(r.logged().length).toBe(1);
   });
 
@@ -48,7 +48,7 @@ describe("cycle1 AC-3: review by default", () => {
     const r = repo({ run: { quickReviewLines: 1 } });
     r.script([impl({ writes: { "notes.txt": "a\nb\nc\n" } })]);
     // FAKE_CLAUDE_DEFAULT_REVIEW=1 gives the default passing answer, so the run finishes with 2 calls.
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     expect(r.logged().length).toBe(2);
   });
 });

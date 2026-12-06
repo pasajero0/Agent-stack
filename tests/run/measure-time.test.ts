@@ -25,7 +25,7 @@ describe("F1: gate:measure measurement time", () => {
     git(r.dir, "add", "-A");
     git(r.dir, "commit", "-q", "-m", "chore: health stub");
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
 
     let run = r.run();
     expect(run.next).toBe("gate:measure");

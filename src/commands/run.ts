@@ -38,7 +38,7 @@ export interface RunOptions {
   stats?: boolean;
   /** `--json` with `--status` (AC-69) or `--stats` (stats1, AC-7). */
   json?: boolean;
-  /** `--cell`, with run quick only: the routing cell Q1 uses instead of M·medium (effort1 AC-28, AC-30). */
+  /** `--cell`, with run task only: the routing cell Q1 uses instead of M·medium (effort1 AC-28, AC-30). */
   cell?: string;
   /** `--by`, with `--resume` and `--answer`: who gave the answers, chat or human (metrics2 D1). */
   by?: string;
@@ -142,8 +142,8 @@ export async function runCommand(
     return 1;
   }
   // Q1 (Jira names, layer 1): `run task` and `run quick` start one change; `run story` starts a story.
-  // The engine mode names stay for now: its "quick" is one change, its "task" is a story.
-  const engineMode = mode === "story" ? "task" : "quick";
+  // The engine mode words are the CLI words: `run quick` is the old name of `run task`.
+  const engineMode = mode === "story" ? "story" : "task";
   if (options.stage !== undefined && mode !== "story") {
     out("--stage applies to run story only.");
     return 1;

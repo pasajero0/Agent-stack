@@ -173,7 +173,7 @@ describe("task mode: plan and gate:plan-approve", () => {
   it("v04 AC-32: needsHumanDecision from spec and plan is shown at the next gate, then cleared", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec({ needs: ["pick a greeting language"] }), plan({ needs: ["T2 may need a new dependency"] })]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC })).toBe(3);
     expect(text(r)).toContain("pick a greeting language");
     mergeSpec(r);
     r.out.length = 0;
@@ -235,7 +235,7 @@ describe("task mode: plan and gate:plan-approve", () => {
   it("v04 AC-57: a spec role with no SPEC.md that asks for a decision stops at gate:limit (decision)", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec({ writes: {}, needs: ["Which greeting language?"] })]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC })).toBe(3);
     expect(r.run()).toMatchObject({ next: "gate:limit", returnTo: "spec", limitReason: "decision" });
     expect(text(r)).toContain("Which greeting language?");
     expect(r.logged().length).toBe(3);
@@ -244,7 +244,7 @@ describe("task mode: plan and gate:plan-approve", () => {
   it("v04 AC-57: r at gate:limit (decision) re-runs the spec role with its question and the answer", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec({ writes: {}, needs: ["Which greeting language?"] }), spec()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", "", "r", "English"] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", "", "r", "English"] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:spec-merge");
     expect(r.logged().length).toBe(4);
     expect(r.logged()[3]?.prompt).toContain("FROM THE HUMAN: you asked: Which greeting language?; the answer: English");
@@ -279,7 +279,7 @@ describe("task mode: plan and gate:plan-approve", () => {
     // scout1: the scout and clarify calls come before spec.
     const r = repo({ run: { fuse: { calls: 2 } } });
     r.script([scout(), clarify(), spec()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC })).toBe(3);
     let run = r.run();
     expect(run.next).toBe("gate:limit");
     expect(run.returnTo).toBe("spec");

@@ -41,7 +41,7 @@ const step = (s: string, start: string, end: string | null): RunFile["steps"][nu
 
 function run(over: Partial<RunFile> = {}): RunFile {
   return {
-    id: A, description: "d", mode: "task", specFlow: "merge", specApproved: null, status: "finished",
+    id: A, description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: null, stagePrefill: null,
     size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
     humanDecisions: [], costUsd: 0, costUnknownCalls: 0, calls: 0, fuse: "off", card: null, steps: [],
@@ -52,7 +52,7 @@ function run(over: Partial<RunFile> = {}): RunFile {
 function only(r: RunFile): Cell[] {
   const d = join(dir, ".claude", "tmp", "runs", r.id);
   mkdirSync(d, { recursive: true });
-  writeFileSync(join(d, "run.json"), JSON.stringify(r));
+  writeFileSync(join(d, "run.json"), JSON.stringify({ ...r, names: "jira" }));
   const rows = runsRows(collectStats(dir, NOW).runs, dir);
   expect(rows).toHaveLength(1);
   return rows[0] as Cell[];

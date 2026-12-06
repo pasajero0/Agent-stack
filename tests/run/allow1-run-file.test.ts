@@ -99,7 +99,7 @@ describe("allow1 run file and stats", () => {
   });
 
   it("allow1 AC-12: a gate:limit record and an open stop with refused-command are counted", () => {
-    const run = { ...base, tasks: [], gates: [gate("retry", { reason: "refused-command" })] } as unknown as RunFile;
+    const run = { ...base, mode: "story", tasks: [], gates: [gate("retry", { reason: "refused-command" })] } as unknown as RunFile;
     const c = countRun(run);
     expect(c.limitStops).toBe(2);
     expect(c.stopsByReason["refused-command"]).toBe(2);
@@ -107,7 +107,7 @@ describe("allow1 run file and stats", () => {
   });
 
   it("allow1 AC-12: a run without such a stop counts refused-command 0 among eleven reasons", () => {
-    const run = { ...base, next: "gate:accept", limitReason: null, gates: [] } as unknown as RunFile;
+    const run = { ...base, mode: "story", next: "gate:accept", limitReason: null, gates: [] } as unknown as RunFile;
     const c = countRun(run);
     expect(c.stopsByReason["refused-command"]).toBe(0);
     // Q1 load guard added the reason load: eleven reasons, not ten.

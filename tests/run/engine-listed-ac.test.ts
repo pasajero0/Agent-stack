@@ -28,7 +28,7 @@ async function runWith(
     }),
     ...(finishes ? [review()] : []),
   ]);
-  const code = await startRun({ ...r.opts(finishes ? { gate: ["a"] } : {}), mode: "quick", description: DESC });
+  const code = await startRun({ ...r.opts(finishes ? { gate: ["a"] } : {}), mode: "task", description: DESC });
   const run = r.run();
   expect(typeof code, text(r)).toBe("number");
   return { code, run };

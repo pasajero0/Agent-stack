@@ -36,7 +36,7 @@ const TASKS: PlanTask[] = [
 /** Start to gate:plan-approve (exit 3) with a six-criteria spec; `after` are the role calls after the spec. */
 async function toGate(r: Repo, after: Json[]): Promise<void> {
   r.script([scout(), clarify(), spec({ writes: { "docs/specs/B1/SPEC.md": SIX_AC } }), ...after]);
-  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
   mergeSpec(r);
   expect(await resumeRun({ ...r.opts() }), text(r)).toBe(3);
 }

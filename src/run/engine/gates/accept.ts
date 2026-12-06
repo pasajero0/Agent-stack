@@ -74,7 +74,7 @@ function acceptCard(ctx: Ctx, final: Measures["final"], measured: readonly Measu
   f.whole(...decisionFacts(ctx));
   return {
     gate: "accept",
-    title: `Accept: ${run.mode === "task" ? (run.stage ?? "task") : "quick"} · ${taskCount(run)}`,
+    title: `Accept: ${run.mode === "story" ? (run.stage ?? "story") : "task"} · ${taskCount(run)}`,
     facts: f.list,
     keep: f.keep,
     prompts: [{ text: "accept the result", default: null, answers: [{ ...A.approve, label: "accept" }, { ...A.reject, label: "reject (a comment follows; it becomes a fix task)" }, A.cancel] }],

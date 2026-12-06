@@ -46,7 +46,7 @@ const ID = "r-20261130-000001";
 const base = {
   id: ID,
   description: "d",
-  mode: "task",
+  mode: "story",
   specFlow: "merge",
   specApproved: null,
   status: "finished",
@@ -75,7 +75,7 @@ const base = {
 
 const put = (id: string, extra: Record<string, unknown>): void => {
   mkdirSync(runDir(dir, id), { recursive: true });
-  writeFileSync(join(runDir(dir, id), "run.json"), JSON.stringify({ ...base, id, ...extra }));
+  writeFileSync(join(runDir(dir, id), "run.json"), JSON.stringify({ ...base, id, names: "jira", ...extra }));
 };
 
 describe("Q1: quiet stops in the run file", () => {

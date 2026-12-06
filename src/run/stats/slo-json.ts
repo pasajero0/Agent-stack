@@ -68,6 +68,6 @@ function normJson(n: Norm): Record<string, unknown> {
 export function sloJson(r: SloReport): Record<string, unknown> {
   return {
     targets: { ...r.targets },
-    modes: { quick: sloBlockJson(r.slo.quick, r.splits.quick), task: sloBlockJson(r.slo.task, r.splits.task) },
+    modes: { task: sloBlockJson(r.slo.task, r.splits.task), story: sloBlockJson(r.slo.story, r.splits.story) },
   };
 }

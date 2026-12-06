@@ -20,7 +20,7 @@ describe("quick mode: the path", () => {
     git(r.dir, "init", "-q", "--bare", origin);
     git(r.dir, "remote", "add", "origin", origin);
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const run = r.run();
     expect(run.status).toBe("finished");
@@ -44,7 +44,7 @@ describe("quick mode: the path", () => {
   it("v04 AC-25: a diff above quickReviewLines is reviewed before the commit; review notes are kept", async () => {
     const r = repo({ run: { quickReviewLines: 3 } });
     r.script([impl({ writes: { "notes.txt": lines(5) } }), review({ warning: "name the file better" })]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const task = r.run().tasks[0];
     expect(task?.notes.join("\n")).toContain("name the file better");
@@ -55,7 +55,7 @@ describe("quick mode: the path", () => {
   it("v04 AC-67: the review call gets the project's code-reviewer rules; without the agent the run exits 1 at review", async () => {
     const r = repo({ run: { quickReviewLines: 3 } });
     r.script([impl({ writes: { "notes.txt": lines(5) } }), review()]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC })).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
     expect(r.logged()[1]?.prompt).toContain("You are a code reviewer. For each file:");
     expect(r.logged()[0]?.prompt).toContain("You implement one task.");
 
@@ -63,7 +63,7 @@ describe("quick mode: the path", () => {
     rmSync(join(r2.dir, ".claude/agents/code-reviewer.md"));
     git(r2.dir, "commit", "-q", "-am", "chore: no reviewer");
     r2.script([impl({ writes: { "notes.txt": lines(5) } })]);
-    expect(await startRun({ ...r2.opts(), mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r2.opts(), mode: "task", description: DESC })).toBe(1);
     expect(r2.run().next).toBe("review:Q1");
     expect(text(r2)).toMatch(/agent not found: .*code-reviewer\.md \(run agent-stack update\)/);
   });
@@ -71,7 +71,7 @@ describe("quick mode: the path", () => {
   it("v04 AC-25: a diff within run.reviewSkip skips the review", async () => {
     const r = quickRepo({ run: { quickReviewLines: 10 } });
     r.script([impl({ writes: { "notes.txt": lines(5) } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC })).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
     expect(r.logged().length).toBe(1);
   });
 
@@ -79,7 +79,7 @@ describe("quick mode: the path", () => {
     const r = repo();
     const head = sh(r.dir, "rev-parse", "HEAD");
     r.script([impl({})]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC })).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
     expect(r.run().tasks[0]?.commit).toBe("empty");
     expect(sh(r.dir, "rev-parse", "HEAD")).toBe(head);
     expect(text(r)).toMatch(/Q1.*empty/);
@@ -87,7 +87,7 @@ describe("quick mode: the path", () => {
   it("v04 AC-20: an empty diff is reviewed by default (cycle1 AC-3), then records commit \"empty\" (AC-46)", async () => {
     const r = repo();
     r.script([impl({}), review()]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC })).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
     expect(r.logged().length).toBe(2);
     expect(r.run().tasks[0]?.commit).toBe("empty");
   });
@@ -97,7 +97,7 @@ describe("quick mode: attempts, review and the fuse", () => {
   it("v04 AC-34: a red check retries on Opus, then stops at gate:limit (attempts); cancel there (AC-31)", async () => {
     const r = repo({ test: "test ! -f bad.txt" });
     r.script([impl({ writes: { "bad.txt": "x\n" } }), impl({ writes: { "bad.txt": "y\n" }, model: "opus" })]);
-    const code = await startRun({ ...r.opts({ gate: ["c"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["c"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const run = r.run();
     expect(run.status).toBe("cancelled");
@@ -118,7 +118,7 @@ describe("quick mode: attempts, review and the fuse", () => {
       impl({ model: "opus" }),
       review(),
     ]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const task = r.run().tasks[0];
     expect(task?.attempts).toBe(2);
@@ -135,7 +135,7 @@ describe("quick mode: attempts, review and the fuse", () => {
       impl({ model: "opus" }),
       review(),
     ]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const task = r.run().tasks[0];
     expect(task?.attempts).toBe(2);
@@ -150,7 +150,7 @@ describe("quick mode: attempts, review and the fuse", () => {
       impl({ model: "opus" }),
       review({ quality: "fail" }),
     ]);
-    const code = await startRun({ ...r.opts(), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts(), mode: "task", description: DESC });
     expect(code, text(r)).toBe(3);
     const run = r.run();
     expect(run.status).toBe("waiting");
@@ -162,7 +162,7 @@ describe("quick mode: attempts, review and the fuse", () => {
   it("v04 AC-35: the calls fuse stops at gate:limit before the next call; raising it returns there (AC-31)", async () => {
     const r = repo({ run: { quickReviewLines: 1, fuse: { calls: 1 } } });
     r.script([impl({ writes: { "notes.txt": lines(4) } }), review()]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     let run = r.run();
     expect(run.next).toBe("gate:limit");
     expect(run.limitReason).toBe("fuse");
@@ -186,7 +186,7 @@ describe("quick mode: attempts, review and the fuse", () => {
       impl({ status: "BLOCKED", report: "the API key is missing", needs: ["which key?"] }),
       impl({ model: "opus", writes: { "README.md": "# demo\nok\n" } }),
     ]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     let run = r.run();
     expect(run.limitReason).toBe("blocked");
     expect(run.tasks[0]?.lastFeedback).toContain("the API key is missing");
@@ -208,7 +208,7 @@ describe("quick mode: attempts, review and the fuse", () => {
       impl({ status: "TEST_CONFLICT", conflict, writes: { "README.md": "# demo\nhalf\n" } }),
       impl({ writes: { "README.md": "# demo\nfixed\n" } }),
     ]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     let run = r.run();
     expect(run.limitReason).toBe("test-conflict");
     expect(run.next).toBe("gate:limit");
@@ -238,7 +238,7 @@ describe("quick mode: attempts, review and the fuse", () => {
   it("v04 AC-64: TEST_CONFLICT without its conflict is a schema mismatch, not a gate", async () => {
     const r = repo();
     r.script([impl({ status: "TEST_CONFLICT" }), impl({ status: "TEST_CONFLICT" })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
     expect(r.run().limitReason).toBeNull();
     expect(r.run().next).toBe("implement:Q1");
   });
@@ -249,7 +249,7 @@ describe("quick mode: attempts, review and the fuse", () => {
     git(r.dir, "add", "-A");
     git(r.dir, "commit", "-q", "-m", "test: readme");
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" }, deletes: ["tests/readme.test.ts"] })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     let run = r.run();
     expect(run.limitReason).toBe("tests-changed");
     expect(run.returnTo).toBe("checks:Q1");
@@ -280,7 +280,7 @@ describe("quick mode: attempts, review and the fuse", () => {
         },
       }),
     ]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const run = r.run();
     expect(run.status).toBe("finished");
@@ -297,7 +297,7 @@ describe("quick mode: attempts, review and the fuse", () => {
     git(r.dir, "add", "-A");
     git(r.dir, "commit", "-q", "-m", "test: two");
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" }, deletes: ["tests/a.test.ts"] })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     expect(r.run().tasks[0]?.pendingChanges).toEqual(["deleted test file tests/a.test.ts"]);
     rmSync(join(r.dir, "tests/b.test.ts"));
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) })).toBe(3);
@@ -317,7 +317,7 @@ describe("quick mode: attempts, review and the fuse", () => {
       // Q1: a changed test is not the model's weakness, so the new attempt keeps sonnet (not the retry route).
       impl({ writes: { "tests/readme.test.ts": 'it("a", () => {\n  expect(1).toBe(1);\n  expect(2).toBe(2);\n});\n' } }),
     ]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     expect(text(r)).toContain("tests/readme.test.ts: assertions 2 → 1");
     const code = await resumeRun({ ...r.opts({ gate: ["r keep both assertions", "a"] }) });
     expect(code, text(r)).toBe(0);
@@ -339,7 +339,7 @@ describe("quick mode: attempts, review and the fuse", () => {
       { expectRole: "implement", expectModel: "sonnet", writes: { "README.md": "# demo\nhalf\n" }, stdout: turns },
       impl({ model: "opus" }),
     ]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const run = r.run();
     expect(run.tasks[0]?.attempts).toBe(2);
@@ -354,7 +354,7 @@ describe("quick mode: attempts, review and the fuse", () => {
     chmodSync(join(r.dir, ".git/hooks/commit-msg"), 0o755);
     write(r.dir, ".git/refuse-once", "1");
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } }), impl({ model: "opus" })]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const task = r.run().tasks[0];
     expect(task?.attempts).toBe(2);
@@ -368,7 +368,7 @@ describe("quick mode: attempts, review and the fuse", () => {
       impl({ writes: { "README.md": "# demo\nfixed\n" }, exec: "git add README.md && git commit -q -m sneaky" }),
       impl({ model: "opus" }),
     ]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const task = r.run().tasks[0];
     expect(task?.attempts).toBe(2);
@@ -383,7 +383,7 @@ describe("quick mode: attempts, review and the fuse", () => {
       impl({ writes: { "README.md": "# demo\nfixed\n" }, exec: "git checkout -q -b stray" }),
       impl({ model: "opus" }),
     ]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     expect(r.run().tasks[0]?.lastFeedback).toContain("branch");
     expect(sh(r.dir, "branch", "--show-current")).toBe(BRANCH);
@@ -396,7 +396,7 @@ describe("quick mode: attempts, review and the fuse", () => {
       impl({ writes: { "README.md": "# demo\nfixed\n" }, exec: "git add README.md && git commit -q -m sneaky && git checkout -q main" }),
       impl({ model: "opus" }),
     ]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const task = r.run().tasks[0];
     expect(task?.attempts).toBe(2);
@@ -413,7 +413,7 @@ describe("quick mode: attempts, review and the fuse", () => {
       impl({ writes: { "README.md": "# demo\nfixed\n" }, exec: "git add README.md && git commit -q -m sneaky && git checkout -q -b stray" }),
       impl({ model: "opus" }),
     ]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const task = r.run().tasks[0];
     expect(task?.attempts).toBe(2);
@@ -428,7 +428,7 @@ describe("quick mode: attempts, review and the fuse", () => {
     const r = repo({ run: { fuse: { usd: 1 } } });
     const budget = { type: "result", subtype: "error_max_budget_usd", is_error: true, num_turns: 9, total_cost_usd: 0.5 };
     r.script([{ expectRole: "implement", expectModel: "sonnet", writes: { "README.md": "# demo\nhalf\n" }, stdout: budget, exit: 1 }]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     const run = r.run();
     expect(run.limitReason).toBe("fuse");
     expect(run.returnTo).toBe("implement:Q1");
@@ -441,7 +441,7 @@ describe("quick mode: failures that exit 1", () => {
   it("v04 AC-36: an infrastructure failure keeps next, counts no attempt, exits 1; --resume retries the step", async () => {
     const r = repo();
     r.script([{ stdout: "not json", exit: 1 }, impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
     let run = r.run();
     expect(run.status).toBe("running");
     expect(run.next).toBe("implement:Q1");
@@ -459,7 +459,7 @@ describe("quick mode: failures that exit 1", () => {
     const r = repo();
     const bad = { expectRole: "implement", output: { status: "DONE" } };
     r.script([bad, bad]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
     const run = r.run();
     expect(run.next).toBe("implement:Q1");
     expect(run.calls).toBe(2);
@@ -469,7 +469,7 @@ describe("quick mode: failures that exit 1", () => {
   it("v04 AC-41: a red test at base-check exits 1 naming the command and keeps next", async () => {
     const r = repo({ test: "test -f ok.txt" });
     r.script([]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
     expect(r.run().next).toBe("base-check");
     expect(text(r)).toContain("test -f ok.txt");
     expect(r.logged().length).toBe(0);
@@ -478,7 +478,7 @@ describe("quick mode: failures that exit 1", () => {
   it("v04 AC-62: a killed call counts as unknown cost, not $0, and the gate says so", async () => {
     const r = quickRepo({ run: { stepTimeoutMin: 0.005 } }); // 300 ms per call
     r.script([{ ...impl({ writes: { "late.txt": "x\n" } }), sleepMs: 5000 }, impl({ model: "opus", writes: { "notes.txt": "n\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     const run = r.run();
     expect(run.costUnknownCalls).toBe(1);
     expect(run.costUsd).toBeCloseTo(0.01);
@@ -489,7 +489,7 @@ describe("quick mode: failures that exit 1", () => {
   it("v04 AC-62: with a dollar fuse, unknown-cost calls are flagged as a fuse that may count too little", async () => {
     const r = repo({ run: { stepTimeoutMin: 0.005, fuse: { usd: 5 } } });
     r.script([{ ...impl({ writes: { "late.txt": "x\n" } }), sleepMs: 5000 }, impl({ model: "opus", writes: { "notes.txt": "n\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     expect(text(r)).toContain("the dollar fuse may count too little");
   });
 
@@ -506,7 +506,7 @@ describe("quick mode: failures that exit 1", () => {
   it("v04 AC-60 (Q1): a task check that times out fails the attempt, and the next attempt hears of it", async () => {
     const r = slowRepo();
     r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } }), impl({ model: "opus", writes: { "more.txt": "x\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     const run = r.run();
     expect(run.tasks[0]?.attempts).toBe(2);
     expect(r.logged().length).toBe(2);
@@ -518,7 +518,7 @@ describe("quick mode: failures that exit 1", () => {
   it("v04 AC-60 (Q1): after the last attempt a timed-out check stops at gate:limit (attempts)", async () => {
     const r = slowRepo();
     r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } }), impl({ model: "opus", writes: { "more.txt": "x\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     expect(r.run().gates.map((g) => `${g.gate} ${g.decision}`)).toEqual(["gate:limit cancel"]);
     expect(text(r)).toContain("attempts");
   });
@@ -526,7 +526,7 @@ describe("quick mode: failures that exit 1", () => {
   it("v04 AC-60: a base-check test that times out exits 1 with the limit, not as a red base", async () => {
     const r = repo({ test: "sleep 5", run: FAST_LIMIT });
     r.script([]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
     expect(r.run().next).toBe("base-check");
     const t = text(r);
     expect(t).toMatch(/timed out after .*checkTimeoutMin/);
@@ -537,24 +537,24 @@ describe("quick mode: failures that exit 1", () => {
 describe("refusals", () => {
   it("v04 AC-54: an empty description, a detached HEAD, an existing quick branch and a custom task stagePattern are refused", async () => {
     const r = repo();
-    expect(await startRun({ ...r.opts(), mode: "quick", description: "   " })).toBe(1);
+    expect(await startRun({ ...r.opts(), mode: "task", description: "   " })).toBe(1);
     expect(text(r)).toMatch(/description/i);
 
     git(r.dir, "branch", BRANCH);
     r.out.length = 0;
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
     expect(text(r)).toContain(BRANCH);
 
     git(r.dir, "checkout", "-q", "--detach");
     r.out.length = 0;
-    expect(await startRun({ ...r.opts(), mode: "quick", description: "other" })).toBe(1);
+    expect(await startRun({ ...r.opts(), mode: "task", description: "other" })).toBe(1);
     expect(text(r)).toMatch(/detached/i);
     git(r.dir, "checkout", "-q", "main");
 
     patchGates(r.dir, { stagePattern: "^(x[0-9]+)" });
     git(r.dir, "commit", "-q", "-am", "chore: custom pattern");
     r.out.length = 0;
-    expect(await startRun({ ...r.opts(), mode: "task", description: "a feature" })).toBe(1);
+    expect(await startRun({ ...r.opts(), mode: "story", description: "a feature" })).toBe(1);
     expect(text(r)).toContain("stagePattern");
     expect(listRuns(r.dir)).toEqual([]);
   });
@@ -571,7 +571,7 @@ describe("refusals", () => {
   it("v04 AC-49: a dirty tree is refused at the start and the changes are listed", async () => {
     const r = repo();
     write(r.dir, "stray.txt", "x");
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
     expect(text(r)).toContain("stray.txt");
     expect(listRuns(r.dir)).toEqual([]);
   });

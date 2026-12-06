@@ -47,7 +47,7 @@ export type EventType =
   | "deferred" // gate:limit `d <reason>`: the task is deferred; `task` is the next task (defer1 AC-1)
   | "deferred-last" // gate:limit `d <reason>`: the task is deferred and no task follows (defer1 AC-1)
   | "no-input" // a gate without input: not in the table; the loop sets waiting and exits 3 (AC-29)
-  // ---- task mode only ----
+  // ---- story mode only ----
   | "scouted" // scout: the scout map is written, or was already there (scout1 AC-4, AC-19)
   | "clarified" // clarify: valid output stored as proposal
   | "answered" // gate:answers: size task/story and a valid stage id confirmed
@@ -94,7 +94,7 @@ const GATES: readonly StepKind[] = ["gate:answers", "gate:spec-merge", "gate:spe
 const CALL_STEPS: readonly StepKind[] = ["scout", "clarify", "spec", "plan", "implement", "review"];
 
 export const TABLE: readonly Row[] = [
-  // ---- quick mode, and the task-mode rows shared with it ----
+  // ---- task mode, and the story-mode rows shared with it ----
   { from: ["base-check"], event: "green", to: "implement:<event>", ac: "AC-15, AC-24" },
   { from: ["implement"], event: "done", to: "checks:<same>", ac: "AC-16, AC-19" },
   { from: ["checks"], event: "review", to: "review:<same>", ac: "AC-20, AC-25" },
@@ -107,14 +107,14 @@ export const TABLE: readonly Row[] = [
   { from: ["gate:accept"], event: "remeasure", to: "gate:measure", ac: "measure2 AC-9" },
   { from: ["gate:accept"], event: "accept", to: "finished", ac: "AC-22" },
   { from: ["gate:accept", "gate:measure"], event: "reject", to: "implement:<event>", ac: "AC-22, measure2 AC-4" },
-  // ---- task mode only: scout, clarify, gate:answers, spec, gate:spec-merge, plan, gate:plan-approve ----
+  // ---- story mode only: scout, clarify, gate:answers, spec, gate:spec-merge, plan, gate:plan-approve ----
   { from: ["scout"], event: "scouted", to: "clarify", ac: "scout1 AC-4, AC-19" },
   { from: ["clarify"], event: "clarified", to: "gate:answers", ac: "AC-6" },
   { from: ["gate:answers"], event: "answered", to: "spec", ac: "AC-7, AC-8" },
   { from: ["gate:answers"], event: "epic", to: "finished", ac: "AC-9" },
   { from: ["spec"], event: "spec-done", to: "gate:spec-merge", ac: "AC-10" },
   { from: ["gate:spec-merge"], event: "merged", to: "plan", ac: "AC-11" },
-  // ---- task mode, spec flow branch (AC-85 to AC-88) ----
+  // ---- story mode, spec flow branch (AC-85 to AC-88) ----
   { from: ["spec"], event: "spec-committed", to: "gate:spec-approve", ac: "AC-87" },
   { from: ["gate:spec-approve"], event: "approve", to: "plan", ac: "AC-87" },
   { from: ["gate:spec-approve"], event: "reject", to: "spec", ac: "AC-87" },

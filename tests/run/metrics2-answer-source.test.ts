@@ -41,7 +41,7 @@ const source = (g: RawGate | undefined): { by: unknown; ground: unknown; hasBy: 
 async function waitingAtAccept(): Promise<Repo> {
   const r = repo();
   r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-  expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+  expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
   expect(r.run().card?.gate).toBe("accept");
   return r;
 }
@@ -117,7 +117,7 @@ describe("metrics2: answer source of a gate record", () => {
     const r = repo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     const io = failingPs();
-    expect(await startRun({ ...r.opts(), processes: io, mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), processes: io, mode: "task", description: DESC })).toBe(3);
     expect(r.run().card?.gate).toBe("cleanup-off");
     expect(await resumeRun({ ...r.opts(), processes: io, answers: ["g"], answerSource: { ground: "human" } }), text(r)).toBe(3);
     const gates = rawGates(r);
@@ -160,7 +160,7 @@ describe("metrics2: old and bad run files", () => {
 
   function putRun(id: string, gates: RawGate[]): void {
     const body: RunFile = {
-      id, description: "d", mode: "task", specFlow: "merge", specApproved: null, status: "finished",
+      id, description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
       next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: null, stagePrefill: null,
       size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
       humanDecisions: [], costUsd: 0, costUnknownCalls: 0, calls: 0, fuse: "off", card: null, steps: [],
@@ -168,7 +168,7 @@ describe("metrics2: old and bad run files", () => {
     };
     const d = join(dir, ".claude", "tmp", "runs", id);
     mkdirSync(d, { recursive: true });
-    writeFileSync(join(d, "run.json"), JSON.stringify({ ...body, gates }));
+    writeFileSync(join(d, "run.json"), JSON.stringify({ ...body, gates, names: "jira" }));
   }
 
   const record = (over: RawGate = {}): RawGate => ({ gate: "gate:accept", at: "2026-01-01T00:00:00.000Z", decision: "accept", comment: null, ...over });

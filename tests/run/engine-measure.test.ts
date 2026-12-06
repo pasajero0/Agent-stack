@@ -65,7 +65,7 @@ describe("measure2: the measurements before gate:accept", () => {
   it("measure2 AC-1: quick mode runs the test command again, then health with AGENT_STACK_RUN; the test command gets none", async () => {
     const r = measured();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     const run = r.run();
     const steps = run.steps.map((s) => s.step);
     expect(steps.indexOf("gate:measure")).toBeGreaterThan(steps.indexOf("commit:Q1"));
@@ -82,7 +82,7 @@ describe("measure2: the measurements before gate:accept", () => {
   it("Q1: a skipped tests measurement counts as green and its line says it is from the last check", async () => {
     const r = measured();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
     const tests = r.run().measures?.results.find((m) => m.name === "tests");
     expect(tests?.exit).toBe(0);
     expect(tests?.reused).toBe(true);
@@ -124,7 +124,7 @@ describe("measure2: the measurements before gate:accept", () => {
   it("measure2 AC-2: quick mode shows Full tests and Health on the accept card, no Trace line", async () => {
     const r = measured();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:accept");
     expect(facts(r)).toEqual(expect.arrayContaining([`Full tests: ${TEST_CMD} → 0 green, from the last check`, "Health: .claude/bin/health → 0 green"]));
     expect(facts(r).some((f) => f.startsWith("Trace:"))).toBe(false);
@@ -174,15 +174,15 @@ describe("measure2: the measurements before gate:accept", () => {
 
     const q = measured({ health: 'echo "  over limit: big.txt base new now 500 limit 400 broken"; exit 1' });
     q.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...q.opts(), mode: "quick", description: DESC }), text(q)).toBe(3);
+    expect(await startRun({ ...q.opts(), mode: "task", description: DESC }), text(q)).toBe(3);
     expect(q.run().next).toBe("gate:measure");
-    expect(q.run().card?.title).toBe("Measure: quick · 1 red");
+    expect(q.run().card?.title).toBe("Measure: task · 1 red");
   });
 
   it("measure2 AC-6: c at gate:measure records a gate:measure cancel and the run is cancelled", async () => {
     const r = measured({ health: 'echo "  over limit: big.txt base new now 500 limit 400 broken"; exit 1' });
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:measure");
     expect(await resumeRun({ ...r.opts({ gate: ["c"] }) }), text(r)).toBe(0);
     const run = r.run();

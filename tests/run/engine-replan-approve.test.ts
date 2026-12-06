@@ -72,7 +72,7 @@ async function toReplanned(o: { replan?: PlanTask[]; after?: Json[]; records?: (
   const r = repo({ extra: { specFlow: "branch" } });
   git(r.dir, "switch", "-q", "-c", WORK);
   r.script([scout(), clarify(), spec(), plan({ tasks: THREE_TASKS }), ...twoTasksDone(), impl({ status: "BLOCKED", report: "the wave is unclear" }), plan({ tasks: o.replan ?? [T4] }), ...(o.after ?? [])]);
-  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
   expect(await resumeRun({ ...r.opts({ gate: ["a", "a"], pid: LIVE }) }), text(r)).toBe(3);
   write(r.dir, SPEC_PATH, o.body ?? changedSpec());
   expect(await resumeRun({ ...r.opts({ gate: ["r"], pid: LIVE }) }), text(r)).toBe(3);
@@ -168,7 +168,7 @@ describe("replan1: the replan cases (AC-14)", () => {
       { id: "T2", ac: ["AC-2", "AC-3"], desc: "say bye in one line and wave", verify: "test -f wave.txt" },
     ];
     r.script([scout(), clarify(), spec(), plan({ tasks: TWO_TASKS }), BLOCKED(), plan({ tasks: whole }), BLOCKED()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     expect(await resumeRun({ ...r.opts({ gate: ["a", "a"], pid: LIVE }) }), text(r)).toBe(3);
     expect(r.run()).toMatchObject({ next: "gate:limit", returnTo: "implement:T1" });
     write(r.dir, SPEC_PATH, changedSpec());
@@ -188,7 +188,7 @@ describe("replan1: the replan cases (AC-14)", () => {
     git(r.dir, "switch", "-q", "-c", WORK);
     const rebuilt = TWO_TASKS.map((t) => ({ ...t, desc: `${t.desc ?? t.id}, rebuilt` }));
     r.script([scout(), clarify(), spec(), plan(), plan({ tasks: rebuilt }), BLOCKED()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:plan-approve");
     write(r.dir, SPEC_PATH, specMd().replace("SHALL say bye too.", "SHALL say bye too, in one line."));

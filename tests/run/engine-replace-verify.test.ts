@@ -243,7 +243,7 @@ describe("defer1: refused e answers", () => {
   it("defer1 AC-9: e for Q1 in quick mode is refused with today's text", async () => {
     const r = repo({ test: "test ! -f bad.txt" });
     r.script([impl({ writes: { "bad.txt": "x\n" } }), impl({ writes: { "bad.txt": "y\n" }, model: "opus" })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
     const before = r.run();
     r.out.length = 0;
     expect(await resumeRun({ ...r.opts(), answers: [`e ${GOOD}`] })).toBe(1);

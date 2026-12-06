@@ -31,8 +31,8 @@ export function effectiveList(ctx: Ctx): string[] {
 /**
  * The route of an implement attempt, never stored (effort1 AC-2..AC-5, AC-18; Q1). In order: retry (an attempt
  * after the first whose cause was the model's weakness), risky, the cell `routing.<tier>.<complexity>`. Q1 carries
- * the quick cell (the run file's `cell`, else M·medium) in its task info; a fix task carries M·medium in task mode
- * and the quick cell in quick mode. A fix task and Q1 are never risky.
+ * the task cell (the run file's `cell`, else M·medium) in its task info; a fix task carries M·medium in story mode
+ * and the task cell in task mode. A fix task and Q1 are never risky.
  */
 export function implementRoute(routing: Routing, info: TaskInfo, task: RunTask): Route {
   // Q1: a retry whose cause was not the model (counted in task.keptRoute) keeps the task's own route; so does the

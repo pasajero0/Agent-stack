@@ -14,7 +14,7 @@ function run(over: Partial<RunFile> = {}): RunFile {
   return {
     id: "r1",
     description: "d",
-    mode: "task",
+    mode: "story",
     specFlow: "merge",
     specApproved: null,
     status: "running",

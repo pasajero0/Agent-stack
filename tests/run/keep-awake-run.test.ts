@@ -49,7 +49,7 @@ function writeStatus(dir: string, id: string, status: RunFile["status"]): void {
   const run: RunFile = {
     id,
     description: "d",
-    mode: "quick",
+    mode: "task",
     specFlow: "merge",
     specApproved: null,
     status,

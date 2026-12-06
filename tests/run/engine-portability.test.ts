@@ -16,7 +16,7 @@ afterEach(() => cleanupProjects());
 const SKILL = ".claude/skills/portability/SKILL.md";
 const LOCK = ".claude/tmp/runs/lock";
 
-const quick = (r: Repo, gate?: string[]) => startRun({ ...r.opts(gate ? { gate } : {}), mode: "quick", description: DESC });
+const quick = (r: Repo, gate?: string[]) => startRun({ ...r.opts(gate ? { gate } : {}), mode: "task", description: DESC });
 
 /** Nothing of a run exists: no run folder, no lock, no Claude call, still on main. */
 function noRun(r: Repo): void {

@@ -80,8 +80,8 @@ export interface SloBlock {
 }
 
 export interface Slo {
-  quick: SloBlock;
   task: SloBlock;
+  story: SloBlock;
 }
 
 const COUNTED: readonly RunStats["status"][] = ["finished", "cancelled", "interrupted"];
@@ -189,7 +189,7 @@ function block(runs: RunStats[], mode: Mode, targets: DriverTargets): SloBlock {
 }
 
 export function buildSlo(runs: RunStats[], targets: DriverTargets): Slo {
-  return { quick: block(runs, "quick", targets), task: block(runs, "task", targets) };
+  return { task: block(runs, "task", targets), story: block(runs, "story", targets) };
 }
 
 /** Everything the SLO output needs: the blocks, the split and rework per mode, the targets used. */
@@ -202,8 +202,8 @@ export interface SloReport {
 /** The split and rework per mode; reads the `progress.log` of each window run with `steps`. */
 export function buildSplits(projectDir: string, runs: RunStats[]): SloReport["splits"] {
   return {
-    quick: buildSplit(projectDir, windowRuns(runs, "quick")),
     task: buildSplit(projectDir, windowRuns(runs, "task")),
+    story: buildSplit(projectDir, windowRuns(runs, "story")),
   };
 }
 

@@ -31,7 +31,7 @@ async function toCard(records: (t: RunTask) => RunTask, work?: string): Promise<
   const r = repo({ extra: { specFlow: "branch" } });
   git(r.dir, "switch", "-q", "-c", WORK);
   r.script([scout(), clarify(), spec(), plan({ tasks: THREE_TASKS }), ...twoTasksDone(), impl({ status: "BLOCKED", report: "the wave is unclear" }), plan({ tasks: [T4] })]);
-  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
   expect(await resumeRun({ ...r.opts({ gate: ["a", "a"], pid: LIVE }) }), text(r)).toBe(3);
   write(r.dir, SPEC_PATH, changedSpec());
   expect(await resumeRun({ ...r.opts({ gate: ["r"], pid: LIVE }) }), text(r)).toBe(3);

@@ -14,9 +14,9 @@ describe("run --watch (AC-82)", () => {
   it("v04 AC-82: a finished run shows each ended step with its time; a gate's time is the human's", async () => {
     const r = quickRepo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC })).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
     const view = watchView(r.dir, r.run().id) ?? "";
-    expect(view).toMatch(/^run r-\S+ · quick · finished · \d+:\d\d work · \$0\.01\n/);
+    expect(view).toMatch(/^run r-\S+ · task · finished · \d+:\d\d work · \$0\.01\n/);
     expect(view).toMatch(/ {2}✓ implement:Q1 +\d+:\d\d\n/);
     expect(view).toMatch(/ {2}✓ gate:accept +\d+:\d\d waiting for you$/);
   });
@@ -24,7 +24,7 @@ describe("run --watch (AC-82)", () => {
   it("v04 AC-82: the step in progress shows its time and its last 5 progress lines; a waiting gate its answer", async () => {
     const r = repo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     const run = r.run();
     expect(watchView(r.dir, run.id)).toMatch(/⏸ waiting at gate:accept — answer: agent-stack run --resume r-/);
     // Put it back to a running implement, with more tool lines than the view shows.
@@ -41,11 +41,11 @@ describe("run --watch (AC-82)", () => {
   it("v04 AC-82: without a terminal it prints once; at a terminal it redraws until the run has ended", async () => {
     const r = repo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC })).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
     const id = r.run().id;
     const lines: string[] = [];
     expect(await watchRun({ projectDir: r.dir, id, isTTY: false, out: (l) => lines.push(l) })).toBe(0);
-    expect(lines.join("\n")).toContain(`run ${id} · quick · finished`);
+    expect(lines.join("\n")).toContain(`run ${id} · task · finished`);
     const drawn: string[] = [];
     expect(await watchRun({ projectDir: r.dir, id, isTTY: true, out: () => {}, write: (t) => drawn.push(t) })).toBe(0);
     // Enter the alternate screen once, draw one frame, leave it.
@@ -59,7 +59,7 @@ describe("run --watch (AC-82)", () => {
   it("Q1: the alternate screen is left on Ctrl-C and on an error", async () => {
     const r = repo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC })).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
     const id = r.run().id;
     const run = r.run();
     writeRun(r.dir, { ...run, status: "running" });

@@ -41,7 +41,7 @@ export function resumeRun(o: EngineOptions & { id?: string }): Promise<ExitCode>
     sweepAwake(dir, o.awakeIo?.kill);
     const lock = readLock(dir);
     const id = o.id ?? lock?.id;
-    if (!id) throw new RunError(`No run to resume: no run holds the lock. Start one with ${commandName()} run quick "<description>".`, 1);
+    if (!id) throw new RunError(`No run to resume: no run holds the lock. Start one with ${commandName()} run task "<description>".`, 1);
     const run = readRunStrict(dir, id);
     if (run.status === "finished" || run.status === "cancelled") throw new RunError(`Run ${id} is ${run.status}; there is nothing to resume.`, 1);
     if (lock && lock.id !== id) throw lockRefusal(dir);

@@ -39,7 +39,7 @@ describe("effort1 AC-28: --cell picks the cell of Q1", () => {
   it("effort1 AC-28: with the default routing --cell S·high runs Q1 on opus · high and writes the cell", async () => {
     const r = repo();
     r.script([call("opus", "high", { writes: FIXED })]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC, cell: "S·high" });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC, cell: "S·high" });
     expect(code, text(r)).toBe(0);
     expect(text(r)).toContain("-> implement:Q1 · implement · opus · high · call ");
     expect(JSON.parse(readFileSync(runJson(r), "utf8")).cell).toBe("S·high");
@@ -62,7 +62,7 @@ describe("effort1 AC-28: --cell picks the cell of Q1", () => {
 
   it("effort1 AC-28: a run without --cell writes cell null, quick and task", async () => {
     const q = stopsAtBaseCheck();
-    expect(await startRun({ ...q.opts(), mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...q.opts(), mode: "task", description: DESC })).toBe(1);
     expect(JSON.parse(readFileSync(runJson(q), "utf8"))).toHaveProperty("cell", null);
     const t = repo();
     await toSpecMerge(t);
@@ -77,7 +77,7 @@ describe("effort1 AC-28: --cell picks the cell of Q1", () => {
       call("opus", "xhigh", { writes: FIXED, deletes: ["bad.txt"] }),
       call("sonnet", "xhigh", { writes: { "README.md": "# demo\nfixed twice\n" } }),
     ]);
-    const code = await startRun({ ...r.opts({ gate: ["r say it twice", "a"] }), mode: "quick", description: DESC, cell: "L·low" });
+    const code = await startRun({ ...r.opts({ gate: ["r say it twice", "a"] }), mode: "task", description: DESC, cell: "L·low" });
     expect(code, text(r)).toBe(0);
     expect(r.run().tasks[0]?.attempts).toBe(2);
     expect(text(r)).toContain("-> implement:Q1 · implement · sonnet · xhigh · call ");
@@ -157,7 +157,7 @@ describe("effort1 AC-31: a bad cell in the run file is malformed", () => {
   for (const cell of ["L.low", "l·low", "M·max", 7, true, {}]) {
     it(`effort1 AC-31: a quick run file with cell ${JSON.stringify(cell)} is malformed, not M·medium`, async () => {
       const r = stopsAtBaseCheck({ routing: ROUTING });
-      expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(1);
+      expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
       await malformed(r, cell);
     });
   }

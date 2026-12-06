@@ -16,7 +16,7 @@ describe("Q1: a call that goes quiet is stopped and started again", () => {
   it("v04 AC-97: a call quiet past the limit is killed and started again with the same prompt, and the stop is written down", async () => {
     const r = quickRepo({ run: QUIET });
     r.script([quiet(), impl({ writes: { "notes.txt": "n\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     const run = r.run();
     expect(r.logged().length).toBe(2);
     expect(r.logged()[1]?.prompt).toBe(r.logged()[0]?.prompt);
@@ -33,7 +33,7 @@ describe("Q1: a call that goes quiet is stopped and started again", () => {
   it("v04 AC-98: when the call started again also goes quiet, it ends as a timeout and the attempt fails", async () => {
     const r = quickRepo({ run: QUIET });
     r.script([quiet(), quiet(), impl({ model: "opus", writes: { "notes.txt": "n\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     const run = r.run();
     expect(run.quietStops).toHaveLength(2);
     expect(run.calls).toBe(3);
@@ -44,7 +44,7 @@ describe("Q1: a call that goes quiet is stopped and started again", () => {
   it("v04 AC-99: a call with an open Bash tool that prints nothing for longer than the limit is not stopped", async () => {
     const r = quickRepo({ run: QUIET });
     r.script([{ ...impl({ writes: { "notes.txt": "n\n" } }), tools: [{ name: "Bash", input: { command: "pnpm test" } }], quietAfterToolsMs: 2500 }]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     const run = r.run();
     expect(run.quietStops).toBeUndefined();
     expect(run.calls).toBe(1);

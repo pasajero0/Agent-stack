@@ -22,7 +22,7 @@ afterEach(() => {
 
 function runFile(id: string, over: Partial<RunFile>): RunFile {
   return {
-    id, description: "d", mode: "task", specFlow: "merge", specApproved: null, status: "finished",
+    id, description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: null, stagePrefill: null,
     size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
     humanDecisions: [], costUsd: 0, costUnknownCalls: 0, calls: 0, fuse: "off", card: null, steps: [],
@@ -45,7 +45,7 @@ function seed(short: string, s: Seed): void {
   const id = `r-20261120-10150${short.slice(2)}`;
   const d =join(dir, ".claude", "tmp", "runs", id);
   mkdirSync(join(d, "calls"), { recursive: true });
-  writeFileSync(join(d, "run.json"), JSON.stringify(runFile(id, s.over)));
+  writeFileSync(join(d, "run.json"), JSON.stringify({ ...runFile(id, s.over), names: "jira" }));
   for (const [name, body] of Object.entries(s.files ?? {})) writeFileSync(join(d, "calls", name), typeof body === "string" ? body : JSON.stringify(body));
   if (s.heads !== null) {
     const lines = (s.heads ?? []).map(([t, n]) => `${t}\tstep\t-> role · call ${n}/9 ...`);
@@ -53,7 +53,7 @@ function seed(short: string, s: Seed): void {
   }
 }
 
-const windowOf = () => windowRuns(collectStats(dir, NOW).runs, "task");
+const windowOf = () => windowRuns(collectStats(dir, NOW).runs, "story");
 
 const STEPS_A = [
   e("spec", at(0), at(1)),

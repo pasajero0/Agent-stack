@@ -222,5 +222,5 @@ export function refusedOf(v: unknown): { what: string; cmd: string; why: string 
 
 export function cellOf(v: unknown, mode: Mode): string | null {
   if (v === null) return null;
-  return mode === "quick" && typeof v === "string" && parseCell(v) !== null ? v : bad("cell");
+  return mode === "task" && typeof v === "string" && parseCell(v) !== null ? v : bad("cell");
 }

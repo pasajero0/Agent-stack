@@ -28,7 +28,7 @@ const OK_REVIEW = {
 
 function runFile(id: string, calls: number): Record<string, unknown> {
   return {
-    id, description: "d", mode: "task", specFlow: "merge", specApproved: null, status: "finished",
+    id, description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: "s1", stagePrefill: null,
     size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
     humanDecisions: [], costUsd: 0.5, costUnknownCalls: 0, calls, fuse: "off", card: null,
@@ -41,7 +41,7 @@ function runFile(id: string, calls: number): Record<string, unknown> {
 function putRun(id: string, calls: number, pad = 0): void {
   const d = join(runs(), id);
   mkdirSync(join(d, "calls"), { recursive: true });
-  writeFileSync(join(d, "run.json"), JSON.stringify(runFile(id, calls)));
+  writeFileSync(join(d, "run.json"), JSON.stringify({ ...runFile(id, calls), names: "jira" }));
   const body = JSON.stringify({ argv: ["claude"], exitCode: 0, result: OK_REVIEW, pad: "x".repeat(pad) });
   for (let n = 1; n <= calls; n++) writeFileSync(join(d, "calls", `${n}-review.json`), body);
 }

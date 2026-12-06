@@ -87,7 +87,7 @@ describe("scout1 AC-5: the engine puts the map section in every clarify, spec an
   it("scout1 AC-5: a clarify re-run reads scout.md again and gets its current entry lines", async () => {
     const r = repo();
     r.script([scout(), clarify(), clarify()]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     writeFileSync(scoutFile(r), mapFile([E1, E2]));
     patchRun(r, { next: "clarify", status: "running", proposal: null });
     expect(await resumeRun({ ...r.opts() }), text(r)).toBe(3);
@@ -100,7 +100,7 @@ describe("scout1 AC-5: the engine puts the map section in every clarify, spec an
   it("scout1 AC-5: a spec re-run after gate:limit (decision) gets the map section", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec({ writes: {}, needs: ["Which greeting language?"] }), spec()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", "", "r", "English"] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", "", "r", "English"] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:spec-merge");
     const specs = promptsOf(r, "spec");
     expect(specs).toHaveLength(2);
@@ -111,7 +111,7 @@ describe("scout1 AC-5: the engine puts the map section in every clarify, spec an
   it("scout1 AC-5: a spec call after a fuse stop at gate:limit gets the map section", async () => {
     const r = repo({ run: { fuse: { calls: 2 } } });
     r.script([scout(), clarify(), spec()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     expect(r.run()).toMatchObject({ next: "gate:limit", returnTo: "spec", limitReason: "fuse" });
     expect(promptsOf(r, "spec")).toHaveLength(0);
     expect(await resumeRun({ ...r.opts({ gate: ["f 5"] }) }), text(r)).toBe(3);
@@ -160,7 +160,7 @@ describe("scout1 AC-17: no map section", () => {
   it("scout1 AC-17: a run with no scout map builds clarify, spec and plan with no map section and goes on", async () => {
     const n = repo();
     n.script([scout([]), clarify(), spec(), plan()]);
-    expect(await startRun({ ...n.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(n)).toBe(3);
+    expect(await startRun({ ...n.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(n)).toBe(3);
     expect(text(n)).toContain("scout: no map (empty list); the run goes on without it");
     mergeSpec(n);
     expect(await resumeRun({ ...n.opts() }), text(n)).toBe(3);

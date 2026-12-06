@@ -46,7 +46,7 @@ const FIX = { writes: { "README.md": "# demo\nfixed\n" } };
 /** Quick mode up to the measurement; `gate` answers the card if there is one. */
 const quick = async (r: Repo, gate?: string[]): Promise<number> => {
   r.script([impl(FIX)]);
-  return startRun({ ...r.opts(gate ? { gate } : {}), mode: "quick", description: DESC });
+  return startRun({ ...r.opts(gate ? { gate } : {}), mode: "task", description: DESC });
 };
 
 describe("measure2 AC-8: a measurement that cannot run stops without a card", () => {

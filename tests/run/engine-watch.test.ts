@@ -72,7 +72,7 @@ describe("watch1 AC-9: the mark check at start and resume", () => {
   it("watch1 AC-9: a run started with a failing mark check has cleanupOff; a resume with a passing one removes it", async () => {
     const r = stopping();
     const failing = fakeIo(SANDBOX);
-    expect(await startRun({ ...r.opts({ gate: ["g"] }), processes: failing, mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r.opts({ gate: ["g"] }), processes: failing, mode: "task", description: DESC })).toBe(1);
     expect(failing.markCheck).toHaveBeenCalledTimes(1);
     expect(r.run().cleanupOff).toBe(SANDBOX);
     expect(runFileOff(r)).toBe(SANDBOX);
@@ -87,7 +87,7 @@ describe("watch1 AC-9: the mark check at start and resume", () => {
   it("watch1 AC-9: a passing mark check at start prints no line and sets no cleanupOff", async () => {
     const r = stopping();
     const io = fakeIo(null);
-    expect(await startRun({ ...r.opts(), processes: io, mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r.opts(), processes: io, mode: "task", description: DESC })).toBe(1);
     expect(io.markCheck).toHaveBeenCalledTimes(1);
     expect(offLines(r)).toEqual([]);
     expect(r.run().cleanupOff).toBeUndefined();
@@ -100,7 +100,7 @@ describe("watch1 AC-9: the mark check at start and resume", () => {
       expect(text(r)).not.toContain("->");
       return null;
     });
-    await startRun({ ...r.opts(), processes: io, mode: "quick", description: DESC });
+    await startRun({ ...r.opts(), processes: io, mode: "task", description: DESC });
     expect(io.markCheck).toHaveBeenCalledTimes(1);
   });
 });
@@ -111,7 +111,7 @@ describe("watch1 AC-14: a reason turns cleanup off for this io", () => {
       const r = repo();
       r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
       const io = fakeIo(reason);
-      const code = await startRun({ ...r.opts({ gate: ["g", "a"] }), processes: io, mode: "quick", description: DESC });
+      const code = await startRun({ ...r.opts({ gate: ["g", "a"] }), processes: io, mode: "task", description: DESC });
       expect(code, text(r)).toBe(0);
       expect(offLines(r)).toEqual([
         `Cleanup is off: the driver cannot read the process list here (${reason}). It cannot find processes this run leaves behind. Run the driver from a terminal outside the sandbox.`,
@@ -129,7 +129,7 @@ describe("watch1 AC-14: a reason turns cleanup off for this io", () => {
     for (let i = 0; i < 2; i++) {
       const r = repo();
       r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-      expect(await startRun({ ...r.opts({ gate: ["g", "a"] }), processes: io, mode: "quick", description: DESC }), text(r)).toBe(0);
+      expect(await startRun({ ...r.opts({ gate: ["g", "a"] }), processes: io, mode: "task", description: DESC }), text(r)).toBe(0);
       expect(offLines(r)).toHaveLength(1);
       expect(r.run().cleanupOff).toBe(SANDBOX);
     }
@@ -140,7 +140,7 @@ describe("watch1 AC-14: a reason turns cleanup off for this io", () => {
   it("watch1 AC-14: once an io is off, a later mark check on it never passes", async () => {
     const r = stopping();
     const io = fakeIo(SANDBOX);
-    expect(await startRun({ ...r.opts({ gate: ["g"] }), processes: io, mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r.opts({ gate: ["g"] }), processes: io, mode: "task", description: DESC })).toBe(1);
     io.markCheck.mockImplementation(() => null);
     expect(await resumeRun({ ...r.opts({ gate: ["g"] }), processes: io })).toBe(1);
     expect(r.run().cleanupOff).toBe(SANDBOX);
@@ -149,9 +149,9 @@ describe("watch1 AC-14: a reason turns cleanup off for this io", () => {
   it("watch1 AC-14: a fake that is off does not turn cleanup off for another io", async () => {
     const off = fakeIo(SANDBOX);
     const rOff = stopping();
-    await startRun({ ...rOff.opts(), processes: off, mode: "quick", description: DESC });
+    await startRun({ ...rOff.opts(), processes: off, mode: "task", description: DESC });
     const r = stopping();
-    await startRun({ ...r.opts(), processes: fakeIo(null), mode: "quick", description: DESC });
+    await startRun({ ...r.opts(), processes: fakeIo(null), mode: "task", description: DESC });
     expect(r.run().cleanupOff).toBeUndefined();
   });
 
@@ -161,7 +161,7 @@ describe("watch1 AC-14: a reason turns cleanup off for this io", () => {
     r.script([impl({ writes: { "notes.txt": "n\n" } })]);
     const io = fakeIo(SANDBOX);
     // The check hangs at base-check, which still ends the run with exit 1 (v04 AC-60).
-    expect(await startRun({ ...r.opts({ gate: ["g"] }), processes: io, mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r.opts({ gate: ["g"] }), processes: io, mode: "task", description: DESC })).toBe(1);
     expect(text(r)).toMatch(/timed out after .*checkTimeoutMin/);
     const pid = Number(readFileSync(join(r.dir, ".git", "bg.pid"), "utf8").trim());
     await vi.waitFor(() => {
@@ -242,7 +242,7 @@ describe("watch1 AC-5: cleanup after a claude call", () => {
     const r = repo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     const io = markedIo(r);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     expect(io.readAsync).toHaveBeenCalled();
     expectCallRecord(r, io);
@@ -253,7 +253,7 @@ describe("watch1 AC-5: cleanup after a claude call", () => {
     // Q1: an exec-error is not the model's weakness, so the second attempt keeps sonnet (not the retry route).
     r.script([execError, impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     const io = markedIo(r);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     expect(r.run().tasks[0]?.lastFeedback ?? "").toContain("error during execution");
     expectCallRecord(r, io);
@@ -265,7 +265,7 @@ describe("watch1 AC-5: cleanup after a claude call", () => {
     const io = markedIo(r);
     const ac = new AbortController();
     setTimeout(() => ac.abort(), 800);
-    expect(await startRun({ ...r.opts({ signal: ac.signal }), processes: io, mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r.opts({ signal: ac.signal }), processes: io, mode: "task", description: DESC })).toBe(1);
     expect(text(r)).toContain("Interrupted at implement:Q1");
     const run = r.run();
     expect(run.status).toBe("running");
@@ -283,7 +283,7 @@ describe("watch1 AC-22: a throw from callClaude after the spawn", () => {
       const blockCalls = 'd=".claude/tmp/runs/$AGENT_STACK_RUN"; rm -rf "$d/calls"; : > "$d/calls"';
       r.script([impl({ exec: blockCalls })]);
       const io = markedIo(r);
-      await expect(startRun({ ...r.opts(), processes: io, mode: "quick", description: DESC })).rejects.toThrow();
+      await expect(startRun({ ...r.opts(), processes: io, mode: "task", description: DESC })).rejects.toThrow();
       expect(io.kill).toHaveBeenCalledWith(LEFT);
       expect(r.run().cleanups).toMatchObject([{ when: "call", step: "implement:Q1", count: 1 }]);
       const after = readings(io);
@@ -304,7 +304,7 @@ describe("watch1 AC-16: no spawn, no watch (call half)", () => {
     const r = repo({ test: "" });
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     const io = markedIo(r);
-    expect(await startRun({ ...r.opts(), processes: io, mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r.opts(), processes: io, mode: "task", description: DESC })).toBe(1);
     expect(text(r)).toContain("claude setup-token");
     expect(r.logged()).toEqual([]);
     expect(io.read).not.toHaveBeenCalled();
@@ -344,7 +344,7 @@ describe("watch1 AC-6: cleanup after a check", () => {
     const r = repo();
     r.script([impl({ writes: FIXED })]);
     const io = markedIo(r, "checks:Q1");
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     expect(io.readAsync).toHaveBeenCalled();
     expectRecord(r, io, "check", "checks:Q1");
@@ -354,7 +354,7 @@ describe("watch1 AC-6: cleanup after a check", () => {
     const r = scripted("if [ -f notes.txt ] && [ ! -f .git/red-once ]; then touch .git/red-once; exit 1; fi");
     r.script([impl({ writes: NOTES })]);
     const io = markedIo(r, "checks:Q1");
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     expect(r.run().tasks[0]?.checks[0]).toMatchObject({ exit: 0, firstExit: 1 });
     expectRecord(r, io, "check", "checks:Q1");
@@ -367,7 +367,7 @@ describe("watch1 AC-6: cleanup after a check", () => {
     });
     r.script([impl({ writes: NOTES }), impl({ model: "opus", writes: { "more.txt": "x\n" } })]);
     const io = markedIo(r, "checks:Q1");
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     // The second call is the second attempt's implementer; it hears of the timeout.
     expect(r.logged()[1]?.prompt).toContain("You implement one task.");
@@ -384,7 +384,7 @@ describe("watch1 AC-6: cleanup after a check", () => {
       if (existsSync(join(r.dir, ".git", "in-check"))) ac.abort();
     }, 50);
     try {
-      expect(await startRun({ ...r.opts({ signal: ac.signal }), processes: io, mode: "quick", description: DESC })).toBe(1);
+      expect(await startRun({ ...r.opts({ signal: ac.signal }), processes: io, mode: "task", description: DESC })).toBe(1);
     } finally {
       clearInterval(poll);
     }
@@ -405,7 +405,7 @@ describe("watch1 AC-15: a reading error around a check turns cleanup off", () =>
     async () => {
       const on = scripted(SLOW_TEST, { lint: LINT });
       on.script([impl({ writes: NOTES })]);
-      expect(await startRun({ ...on.opts({ gate: ["a"] }), processes: quietProcesses(), mode: "quick", description: DESC }), text(on)).toBe(0);
+      expect(await startRun({ ...on.opts({ gate: ["a"] }), processes: quietProcesses(), mode: "task", description: DESC }), text(on)).toBe(0);
 
       const r = scripted(SLOW_TEST, { lint: LINT });
       r.script([impl({ writes: NOTES })]);
@@ -425,7 +425,7 @@ describe("watch1 AC-15: a reading error around a check turns cleanup off", () =>
         }
         return [];
       });
-      const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC });
+      const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "task", description: DESC });
       expect(code, text(r)).toBe(0);
       expect(atCheck).toBe(2);
       expect(offLines(r)).toEqual([cleanupOffLine(PS_TIMEOUT)]);
@@ -462,7 +462,7 @@ describe("watch1 AC-15: a reading error around a check turns cleanup off", () =>
       if (failed) afterError++;
       return shownAsync ? shownAsync() : [];
     });
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     expect(atCheck).toBe(2);
     expectRecord(r, io, "check", "checks:Q1");
@@ -502,7 +502,7 @@ function catchStderr(): { cleanups: () => string[]; restore: () => void } {
 /** A stopped quick run (its base-check failed), so a run file exists at base-check. */
 async function stoppedRun(): Promise<Repo> {
   const r = stopping();
-  expect(await startRun({ ...r.opts(), processes: fakeIo(null), mode: "quick", description: DESC })).toBe(1);
+  expect(await startRun({ ...r.opts(), processes: fakeIo(null), mode: "task", description: DESC })).toBe(1);
   expect(r.run().next).toBe("base-check");
   return r;
 }
@@ -615,7 +615,7 @@ describe("watch1 AC-8: the driver ends while a watch runs", () => {
           }
         }, 50);
         try {
-          expect(await startRun({ ...r.opts({ signal: s.signal }), processes: io, mode: "quick", description: DESC })).toBe(1);
+          expect(await startRun({ ...r.opts({ signal: s.signal }), processes: io, mode: "task", description: DESC })).toBe(1);
         } finally {
           clearInterval(poll);
           s.dispose();
@@ -667,7 +667,7 @@ describe("watch1 AC-19: the driver ends with no live watch", () => {
     const r = repo();
     r.script([impl({ writes: FIXED })]);
     const io = fakeIo(null);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "task", description: DESC }), text(r)).toBe(0);
     expect(readings(io)).toBeGreaterThan(0);
     const after = readings(io);
     await alone(["exit"], async () => {
@@ -697,7 +697,7 @@ describe("watch1 AC-7: the first signal ends a check as aborted", () => {
         }
       }, 50);
       try {
-        expect(await startRun({ ...r.opts({ signal: s.signal }), processes: io, mode: "quick", description: DESC })).toBe(1);
+        expect(await startRun({ ...r.opts({ signal: s.signal }), processes: io, mode: "task", description: DESC })).toBe(1);
       } finally {
         clearInterval(poll);
         s.dispose();
@@ -729,7 +729,7 @@ describe("watch1 AC-16: no spawn, no watch (check half)", () => {
       steps.push(stepOf(r));
       return [];
     });
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     // The io is live: the claude call makes readings; the skipped checks make none.
     expect(steps).toContain("implement:Q1");
@@ -757,7 +757,7 @@ describe("watch1 AC-16: no spawn, no watch (check half)", () => {
       if (ac.signal.aborted) afterAbort++;
       return [];
     });
-    expect(await startRun({ ...r.opts({ signal: ac.signal }), processes: io, mode: "quick", description: DESC })).toBe(1);
+    expect(await startRun({ ...r.opts({ signal: ac.signal }), processes: io, mode: "task", description: DESC })).toBe(1);
     expect(text(r)).toContain("Interrupted at checks:Q1");
     expect(atCheck).toBe(1);
     expect(afterAbort).toBe(0);

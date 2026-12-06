@@ -17,7 +17,7 @@ afterEach(() => {
 
 function run(id: string, over: Partial<RunFile> = {}): RunFile {
   return {
-    id, description: "d", mode: "task", specFlow: "merge", specApproved: null, status: "finished",
+    id, description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: null, stagePrefill: null,
     size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
     humanDecisions: [], costUsd: 0, costUnknownCalls: 0, calls: 0, fuse: "off", card: null, steps: [],
@@ -28,7 +28,7 @@ function run(id: string, over: Partial<RunFile> = {}): RunFile {
 function putRun(id: string, body: RunFile, calls: Record<string, unknown> = {}): void {
   const d = join(dir, ".claude", "tmp", "runs", id);
   mkdirSync(join(d, "calls"), { recursive: true });
-  writeFileSync(join(d, "run.json"), JSON.stringify(body));
+  writeFileSync(join(d, "run.json"), JSON.stringify({ ...body, names: "jira" }));
   for (const [name, c] of Object.entries(calls)) writeFileSync(join(d, "calls", name), JSON.stringify(c));
 }
 
@@ -68,14 +68,14 @@ function seedTask(): void {
 const from = (l: string[], head: string): string[] => l.slice(l.indexOf(head));
 
 describe("slo1 format", () => {
-  it("slo1 AC-1: quick block first (no runs here), then the task block with the Contract's lines; AC-14 header and budget", async () => {
+  it("slo1 AC-1: task block first (no runs here), then the story block with the Contract's lines; AC-14 header and budget", async () => {
     seedTask();
     const l = await text();
-    const i = l.indexOf("driver SLO · quick · no runs in the window");
+    const i = l.indexOf("driver SLO · task · no runs in the window");
     expect(i).toBeGreaterThan(l.findIndex((x) => x.startsWith("  cost:")));
     expect(l.slice(i)).toEqual([
-      "driver SLO · quick · no runs in the window",
-      "driver SLO · task · 1 run (fewer than 20)",
+      "driver SLO · task · no runs in the window",
+      "driver SLO · story · 1 run (fewer than 20)",
       "  first pass 50% (1/2) · target ≥ 75% · below",
       "  finished 100% (1/1) · target ≥ 90% · ok",
       "  without a stop 100% (1/1) · target ≥ 60% · ok",
@@ -92,10 +92,10 @@ describe("slo1 format", () => {
   });
 
   it("slo1 AC-11: nothing to count shows — with no verdict; no steps gives — for every time measure (AC-12)", async () => {
-    putRun(B, run(B, { mode: "quick" }));
-    const l = from(await text(), "driver SLO · quick · 1 run (fewer than 20)");
+    putRun(B, run(B, { mode: "task" }));
+    const l = from(await text(), "driver SLO · task · 1 run (fewer than 20)");
     expect(l.slice(0, 14)).toEqual([
-      "driver SLO · quick · 1 run (fewer than 20)",
+      "driver SLO · task · 1 run (fewer than 20)",
       "  first pass — · target ≥ 75%",
       "  finished 100% (1/1) · target ≥ 90% · ok",
       "  without a stop 100% (1/1) · target ≥ 60% · ok",
@@ -108,22 +108,22 @@ describe("slo1 format", () => {
       "  rework: — of work time · — of cost",
       "  error budget: ok — every measure meets its target · based on 1 run",
       "  norm: no norm yet (1 finished run, need 3)",
-      "driver SLO · task · no runs in the window",
+      "driver SLO · story · no runs in the window",
     ]);
   });
 
   it("slo1 AC-1: running and waiting runs are left out; the window is the last 20 of the mode; modes stay apart", async () => {
     for (let n = 0; n < 21; n++) putRun(`r-20261101-1015${String(n).padStart(2, "0")}`, run(`r-20261101-1015${String(n).padStart(2, "0")}`));
     putRun("r-20261102-101500", run("r-20261102-101500", { status: "waiting" }));
-    putRun("r-20261102-101501", run("r-20261102-101501", { mode: "quick", status: "cancelled" }));
+    putRun("r-20261102-101501", run("r-20261102-101501", { mode: "task", status: "cancelled" }));
     const l = await text();
-    expect(l).toContain("driver SLO · task · 20 runs");
-    expect(l).toContain("driver SLO · quick · 1 run (fewer than 20)");
-    const task = from(l, "driver SLO · task · 20 runs");
+    expect(l).toContain("driver SLO · story · 20 runs");
+    expect(l).toContain("driver SLO · task · 1 run (fewer than 20)");
+    const task = from(l, "driver SLO · story · 20 runs");
     expect(task).toContain("  finished 100% (20/20) · target ≥ 90% · ok");
     expect(task.some((x) => x.includes("based on"))).toBe(false);
     expect(l).toContain("  finished 0% (0/1) · target ≥ 90% · below");
-    expect(l.indexOf("driver SLO · quick · 1 run (fewer than 20)")).toBeLessThan(l.indexOf("driver SLO · task · 20 runs"));
+    expect(l.indexOf("driver SLO · task · 1 run (fewer than 20)")).toBeLessThan(l.indexOf("driver SLO · story · 20 runs"));
   });
 
   it("slo1 AC-11: a role with calls has a line; one without has none", async () => {
@@ -140,14 +140,14 @@ describe("slo1 format", () => {
   });
 
   it("slo1 AC-8: one error budget line per block: spent names the measures below; ok over a full window; based on n runs", async () => {
-    // task: 20 runs, each one task passed on the first attempt → every measure ok, full window.
+    // story: 20 runs, each one task passed on the first attempt → every measure ok, full window.
     for (let n = 0; n < 20; n++) {
       const id = `r-20261101-1015${String(n).padStart(2, "0")}`;
       putRun(id, run(id, { costUsd: 1, tasks: [task("T1", 1, "abc")] }));
     }
-    // quick: 2 runs, each one task on the second attempt → first pass and attempts per task below.
+    // task: 2 runs, each one task on the second attempt → first pass and attempts per task below.
     for (const id of ["r-20261102-101500", "r-20261102-101501"]) {
-      putRun(id, run(id, { mode: "quick", costUsd: 0.5, tasks: [task("T1", 2, "abc")] }));
+      putRun(id, run(id, { mode: "task", costUsd: 0.5, tasks: [task("T1", 2, "abc")] }));
     }
     const l = await text();
     const budget = l.filter((x) => x.startsWith("  error budget:"));
@@ -156,8 +156,8 @@ describe("slo1 format", () => {
       "  error budget: ok — every measure meets its target",
     ]);
     const j = await json();
-    expect(j["slo"]["modes"]["quick"]["budget"]).toEqual({ spent: true, below: ["firstPass", "attemptsPerTask"], basedOn: 2 });
-    expect(j["slo"]["modes"]["task"]["budget"]).toEqual({ spent: false, below: [], basedOn: 20 });
+    expect(j["slo"]["modes"]["task"]["budget"]).toEqual({ spent: true, below: ["firstPass", "attemptsPerTask"], basedOn: 2 });
+    expect(j["slo"]["modes"]["story"]["budget"]).toEqual({ spent: false, below: [], basedOn: 20 });
   });
 
   it("slo1 AC-9: --json is version 5 with every v4 key and the slo object", async () => {
@@ -166,8 +166,8 @@ describe("slo1 format", () => {
     expect(j["version"]).toBe(6);
     for (const k of ["runs", "totals", "skipped", "warnings"]) expect(j).toHaveProperty(k);
     expect(j["slo"]["targets"]).toEqual({ firstPass: 0.75, finished: 0.9, noStop: 0.6, attemptsPerTask: 1.3, costPerTask: 2 });
-    expect(Object.keys(j["slo"]["modes"])).toEqual(["quick", "task"]);
-    const t = j["slo"]["modes"]["task"];
+    expect(Object.keys(j["slo"]["modes"])).toEqual(["task", "story"]);
+    const t = j["slo"]["modes"]["story"];
     expect(t).toMatchObject({ window: 20, runs: 1 });
     expect(t["measures"]["firstPass"]).toEqual({ good: 1, of: 2, value: 0.5, verdict: "below" });
     expect(t["measures"]["attemptsPerTask"]).toEqual({ sum: 3, of: 2, value: 1.5, verdict: "below" });
@@ -180,22 +180,22 @@ describe("slo1 format", () => {
     expect(t["split"]).toMatchObject({ notLinkedCostUsd: null, costUnknownCalls: 0, runsUnknownSplit: 1 });
     expect(t["rework"]).toEqual({ workSec: 300, workShare: 0.2, costUsd: null, costShare: null });
     expect(t["budget"]).toEqual({ spent: true, below: ["firstPass", "attemptsPerTask"], basedOn: 1 });
-    expect(j["slo"]["modes"]["quick"]["budget"]["spent"]).toBeNull();
+    expect(j["slo"]["modes"]["task"]["budget"]["spent"]).toBeNull();
   });
 
   it("slo1 AC-11: with no run counted the text has no SLO block and the JSON has both modes at 0 runs", async () => {
     putRun(A, "{oops" as unknown as RunFile);
     expect((await text()).some((x) => x.startsWith("driver SLO"))).toBe(false);
     const j = await json();
-    for (const m of ["quick", "task"]) {
+    for (const m of ["task", "story"]) {
       expect(j["slo"]["modes"][m]).toMatchObject({ window: 20, runs: 0, budget: { spent: null, below: [], basedOn: 0 } });
       expect(j["slo"]["modes"][m]["measures"]["firstPass"]).toMatchObject({ of: 0, value: null, verdict: null });
     }
   });
 
   it("slo1 AC-12: a run without steps is counted in runs without times and in the unknown split (JSON)", async () => {
-    putRun(B, run(B, { mode: "quick" }));
-    const q = (await json())["slo"]["modes"]["quick"];
+    putRun(B, run(B, { mode: "task" }));
+    const q = (await json())["slo"]["modes"]["task"];
     expect(q["throughput"]).toMatchObject({ tasksPerHour: null, waitSecPerRun: null, runsWithoutTimes: 1, estimate: null });
     expect(q["split"]["runsUnknownSplit"]).toBe(1);
     expect(q["rework"]).toMatchObject({ workShare: null, costShare: null, costUsd: null });

@@ -42,7 +42,7 @@ const count = (r: Repo, name: string): number => {
 async function stopped(redHealth: boolean): Promise<Repo> {
   const r = stubbed(redHealth);
   r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-  expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
   expect(r.run().next).toBe(redHealth ? "gate:measure" : "gate:accept");
   return r;
 }

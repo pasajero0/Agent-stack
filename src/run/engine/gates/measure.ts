@@ -1,6 +1,6 @@
 /**
  * gate:measure (measure2): on the final tree the driver runs the mode's final check, then the measurements: the full
- * test command, `.claude/bin/health` and, in task mode, `.claude/bin/trace <stage>`. It judges them by exit code
+ * test command, `.claude/bin/health` and, in story mode, `.claude/bin/trace <stage>`. It judges them by exit code
  * (ADR-0001). All green or skipped: on to gate:accept with no stop. One or more red: one card with every red line and
  * its output tail. Spec: docs/specs/measure2/SPEC.md, AC-1, AC-2, AC-3, AC-6.
  */
@@ -37,7 +37,7 @@ function commands(ctx: Ctx): { name: MeasureName; cmd: string; what: string }[] 
     { name: "tests", cmd: ctx.cfg.commands.test, what: "commands.test" },
     { name: "health", cmd: ".claude/bin/health", what: "health" },
   ];
-  if (ctx.run.mode === "task") out.push({ name: "trace", cmd: `.claude/bin/trace ${ctx.run.stage ?? ""}`.trim(), what: "trace" });
+  if (ctx.run.mode === "story") out.push({ name: "trace", cmd: `.claude/bin/trace ${ctx.run.stage ?? ""}`.trim(), what: "trace" });
   return out;
 }
 
@@ -110,7 +110,7 @@ function measureCard(ctx: Ctx, m: Measures): CardInput {
   }
   return {
     gate: "measure",
-    title: `Measure: ${run.mode === "task" ? (run.stage ?? "task") : "quick"} · ${red.length} red`,
+    title: `Measure: ${run.mode === "story" ? (run.stage ?? "story") : "task"} · ${red.length} red`,
     facts: f.list,
     keep: f.keep,
     prompts: [

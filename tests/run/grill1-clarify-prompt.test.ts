@@ -79,7 +79,7 @@ describe("grill1 clarify prompt", () => {
     rmSync(join(r.dir, ".claude/skills/grill/SKILL.md"));
     git(r.dir, "commit", "-q", "-am", "chore: no grill");
     r.script([scout()]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC })).toBe(1);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC })).toBe(1);
     expect(r.run().next).toBe("clarify");
     expect(r.logged().length).toBe(1);
     expect(text(r)).toMatch(/skill not found: .*grill\/SKILL\.md \(run agent-stack update\)/);

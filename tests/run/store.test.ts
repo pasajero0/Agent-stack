@@ -45,7 +45,7 @@ const task = (over: Partial<RunTask> = {}): RunTask => ({
 const mk = (id: string, over: Partial<RunFile> = {}): RunFile => ({
   id,
   description: "d",
-  mode: "task",
+  mode: "story",
   specFlow: "merge",
   specApproved: null,
   status: "running",
@@ -165,9 +165,28 @@ describe("run id and run file", () => {
     expect(readRun(dir, run.id)?.costUnknownCalls).toBe(0);
   });
 
+  it("Q1: writeRun writes names jira; a run file without names reads the old mode words (quick → task, task → story)", () => {
+    const run = start(mk("r-20261118-000021", { mode: "task" }));
+    const file = join(runDir(dir, run.id), "run.json");
+    const raw = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+    expect(raw.names).toBe("jira");
+    expect(raw.mode).toBe("task");
+    expect(readRun(dir, run.id)?.mode).toBe("task");
+    const { names: _, ...old } = raw;
+    writeFileSync(file, JSON.stringify({ ...old, mode: "quick" }));
+    expect(readRun(dir, run.id)?.mode).toBe("task");
+    writeFileSync(file, JSON.stringify({ ...old, mode: "task" }));
+    expect(readRun(dir, run.id)?.mode).toBe("story");
+    // Unhappy path: an old word in a jira run file, and a new-only word in an old run file, are malformed.
+    writeFileSync(file, JSON.stringify({ ...old, names: "jira", mode: "quick" }));
+    expect(() => readRunStrict(dir, run.id)).toThrow("run.json is malformed: mode");
+    writeFileSync(file, JSON.stringify({ ...old, mode: "story" }));
+    expect(() => readRunStrict(dir, run.id)).toThrow("run.json is malformed: mode");
+  });
+
   it("readRun accepts a full run file with tasks, gates and every next form", () => {
     const full = mk("r-20261118-000016", {
-      mode: "quick",
+      mode: "task",
       status: "waiting",
       next: "review:T2",
       returnTo: "commit:T1",
@@ -206,10 +225,10 @@ describe("run id and run file", () => {
     expect(readRun(dir, run.id)?.tasks[0]?.allowedChanges).toEqual(["deleted test file a.test.ts"]);
     const file = join(runDir(dir, run.id), "run.json");
     const { allowedChanges: _, pendingChanges: __, ...old } = task();
-    writeFileSync(file, JSON.stringify({ ...run, tasks: [old] }));
+    writeFileSync(file, JSON.stringify({ ...run, tasks: [old], names: "jira" }));
     expect(readRun(dir, run.id)?.tasks[0]?.allowedChanges).toEqual([]);
     expect(readRun(dir, run.id)?.tasks[0]?.pendingChanges).toEqual([]);
-    writeFileSync(file, JSON.stringify({ ...run, tasks: [{ ...old, allowedChanges: [1] }] }));
+    writeFileSync(file, JSON.stringify({ ...run, tasks: [{ ...old, allowedChanges: [1] }], names: "jira" }));
     expect(readRun(dir, run.id)).toBeNull();
   });
 
@@ -251,7 +270,7 @@ describe("run id and run file", () => {
       ["id", { id: "r-20261118-000018" }],
     ];
     for (const [field, over] of cases) {
-      writeFileSync(runJson(good.id), JSON.stringify({ ...good, ...over }));
+      writeFileSync(runJson(good.id), JSON.stringify({ ...good, names: "jira", ...over }));
       expect(readRun(dir, good.id), field).toBeNull();
       let err: unknown;
       try {
@@ -263,7 +282,7 @@ describe("run id and run file", () => {
       expect(err instanceof RunError && err.exitCode, field).toBe(1);
       expect(err instanceof Error && err.message, field).toBe(`run.json is malformed: ${field}`);
     }
-    writeFileSync(runJson(good.id), JSON.stringify(good));
+    writeFileSync(runJson(good.id), JSON.stringify({ ...good, names: "jira" }));
     expect(readRunStrict(dir, good.id)).toEqual(good);
   });
 
@@ -367,7 +386,7 @@ describe("lock", () => {
     expect(lockedRunState(dir)).toBe("stale");
     writeRun(dir, mk("r-20261118-000011", { status: "cancelled" }));
     expect(lockedRunState(dir)).toBe("stale");
-    writeFileSync(runJson("r-20261118-000011"), JSON.stringify({ ...mk("r-20261118-000011"), status: "bogus" }));
+    writeFileSync(runJson("r-20261118-000011"), JSON.stringify({ ...mk("r-20261118-000011"), names: "jira", status: "bogus" }));
     expect(lockedRunState(dir)).toBe("stale");
   });
 

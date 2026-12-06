@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { transition } from "../../src/run/engine/transitions.js";
-import { offeredStageId } from "../../src/run/engine/steps-task.js";
+import { offeredStageId } from "../../src/run/engine/steps-story.js";
 import { readLock } from "../../src/run/store.js";
 import { impl, makeFakeExecutable, repo, review, sh, text } from "./engine-fixture.js";
 import {
@@ -31,7 +31,7 @@ describe("task mode: clarify, answers and the spec", () => {
   it("v04 AC-5: run task starts with clarify on Opus and creates no branch before the answers", async () => {
     const r = repo();
     r.script([scout(), clarify()]);
-    const code = await startRun({ ...r.opts(), mode: "task", description: TASK_DESC });
+    const code = await startRun({ ...r.opts(), mode: "story", description: TASK_DESC });
     expect(code, text(r)).toBe(3);
     const run = r.run();
     expect(run.next).toBe("gate:answers");
@@ -45,7 +45,7 @@ describe("task mode: clarify, answers and the spec", () => {
   it("v04 AC-6: clarify output is stored as proposal and gate:answers shows the questions, size and stage", async () => {
     const r = repo();
     r.script([scout(), clarify()]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC })).toBe(3);
     const run = r.run();
     expect(run.proposal).toMatchObject({ size: "task", stage: { id: STAGE } });
     const t = text(r);
@@ -57,7 +57,7 @@ describe("task mode: clarify, answers and the spec", () => {
     r.script([scout(), clarify()]);
     const asked: string[] = [];
     const p = { ask: async (q: string) => (asked.push(q), null), close: () => {} };
-    expect(await startRun({ ...r.opts(), prompter: p, mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), prompter: p, mode: "story", description: TASK_DESC })).toBe(3);
     expect(asked[0]).toBe("answer 1 (Enter = recommended, or type your own)> ");
   });
 
@@ -71,7 +71,7 @@ describe("task mode: clarify, answers and the spec", () => {
       sh(r.dir, "commit", "-q", "-m", "docs: glossary");
       return r;
     }
-    const start = (r: ReturnType<typeof repo>) => startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
+    const start = (r: ReturnType<typeof repo>) => startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC });
 
     it("v04 AC-59: an unlisted term undoes the spec and re-runs the role with trace's output", async () => {
       const r = glossaryRepo();
@@ -111,7 +111,7 @@ describe("task mode: clarify, answers and the spec", () => {
     const r = repo();
     const main = sh(r.dir, "rev-parse", "main");
     r.script([scout(), clarify(), spec()]);
-    const code = await startRun({ ...r.opts({ gate: ["README.md please", "story", ""] }), mode: "task", description: TASK_DESC });
+    const code = await startRun({ ...r.opts({ gate: ["README.md please", "story", ""] }), mode: "story", description: TASK_DESC });
     expect(code, text(r)).toBe(3);
     const run = r.run();
     expect(run.answers).toEqual([{ question: "Which file?", answer: "README.md please" }]);
@@ -159,7 +159,7 @@ describe("task mode: clarify, answers and the spec", () => {
       { id: "B4", goal: "Say it's $HOME\nand `done`" },
     ];
     r.script([scout(), clarify({ size: "epic", split })]);
-    const code = await startRun({ ...r.opts({ gate: ["", ""] }), mode: "task", description: TASK_DESC });
+    const code = await startRun({ ...r.opts({ gate: ["", ""] }), mode: "story", description: TASK_DESC });
     expect(code, text(r)).toBe(0);
     const run = r.run();
     expect(run.status).toBe("finished");
@@ -183,7 +183,7 @@ describe("task mode: clarify, answers and the spec", () => {
     git(r.dir, "branch", "spec/B2");
     r.script([scout(), clarify(), spec({ stage: "B3" })]);
     // The proposal B1 is taken, so B3 is offered (B2 is a branch); "greeting" and B2 fail; Enter takes B3.
-    const code = await startRun({ ...r.opts({ gate: ["", "", "greeting", "B2", ""] }), mode: "task", description: TASK_DESC });
+    const code = await startRun({ ...r.opts({ gate: ["", "", "greeting", "B2", ""] }), mode: "story", description: TASK_DESC });
     expect(code, text(r)).toBe(3);
     const t = text(r);
     expect(t).toContain("docs/specs/B1");
@@ -201,7 +201,7 @@ describe("task mode: clarify, answers and the spec", () => {
   it("v04 AC-48: a proposal that fails AC-7 is not the default; Enter takes the offered free id", async () => {
     const r = repo();
     r.script([scout(), clarify({ id: "greet" }), spec({ stage: "A1" })]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
+    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC });
     expect(code, text(r)).toBe(3);
     expect(text(r)).toContain("Stage id greet cannot be used: it must be letters then digits, like A1");
     expect(text(r)).toContain("Stage id [A1]");
@@ -212,7 +212,7 @@ describe("task mode: clarify, answers and the spec", () => {
   it("v04 AC-48: a typo after a valid proposal goes back to the proposal, not to the typo", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec()]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", "b-1", ""] }), mode: "task", description: TASK_DESC });
+    const code = await startRun({ ...r.opts({ gate: ["", "", "b-1", ""] }), mode: "story", description: TASK_DESC });
     expect(code, text(r)).toBe(3);
     expect(text(r).match(/Stage id \[B1\]/g)?.length).toBe(2);
     expect(r.run().stage).toBe("B1");
@@ -228,7 +228,7 @@ describe("task mode: clarify, answers and the spec", () => {
     const r = repo();
     git(r.dir, "branch", "spec/C7");
     r.script([scout(), clarify(), spec({ stage: "C8" })]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", "C8"] }), mode: "task", description: TASK_DESC, stage: "C7" });
+    const code = await startRun({ ...r.opts({ gate: ["", "", "C8"] }), mode: "story", description: TASK_DESC, stage: "C7" });
     expect(code, text(r)).toBe(3);
     expect(text(r)).toContain("Stage id C7 cannot be used");
     expect(text(r)).toContain("spec/C7");
@@ -241,7 +241,7 @@ describe("task mode: clarify, answers and the spec", () => {
   it("v04 AC-7: a free --stage value is the default, and Enter takes it", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec({ stage: "C7" })]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC, stage: "C7" });
+    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC, stage: "C7" });
     expect(code, text(r)).toBe(3);
     expect(text(r)).toContain("Stage id [C7]");
     expect(r.run().stage).toBe("C7");
@@ -255,7 +255,7 @@ describe("task mode: clarify, answers and the spec", () => {
     git(r.dir, "add", "-A");
     git(r.dir, "commit", "-q", "-m", "docs: specs readme");
     r.script([scout(), clarify({ id: "A5" }), spec({ stage: "A6" })]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
+    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC });
     expect(code, text(r)).toBe(3);
     expect(text(r)).toContain("Stage id A5 cannot be used");
     expect(text(r)).toContain("Stage id [A6]");
@@ -268,14 +268,14 @@ describe("task mode: clarify, answers and the spec", () => {
   it("v04 AC-48: an id with other characters gets the same plain reason", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", "A1 b", ""] }), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", "A1 b", ""] }), mode: "story", description: TASK_DESC })).toBe(3);
     expect(text(r)).toContain("Stage id A1 b cannot be used: it must be letters then digits, like A1");
   });
 
   it("v04 AC-7: --stage is kept apart from the confirmed stage, so an epic run leaves stage null", async () => {
     const r = repo();
     r.script([scout(), clarify({ size: "epic", split: [{ id: "B2", goal: "Add the parser" }] })]);
-    expect(await startRun({ ...r.opts({ gate: ["", ""] }), mode: "task", description: TASK_DESC, stage: "C7" })).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["", ""] }), mode: "story", description: TASK_DESC, stage: "C7" })).toBe(0);
     const run = r.run();
     expect(run.size).toBe("epic");
     expect(run.stage).toBeNull();
@@ -290,7 +290,7 @@ describe("task mode: clarify, answers and the spec", () => {
       { id: ".B4", goal: "Add the docs" },
     ];
     r.script([scout(), clarify({ size: "epic", split })]);
-    expect(await startRun({ ...r.opts({ gate: ["", ""] }), mode: "task", description: TASK_DESC })).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["", ""] }), mode: "story", description: TASK_DESC })).toBe(0);
     const t = text(r);
     expect(t).toContain("agent-stack run story --stage B2 'Add the parser'");
     expect(t).not.toContain("--stage B3");
@@ -305,7 +305,7 @@ describe("task mode: clarify, answers and the spec", () => {
   it("v04 AC-28: c at gate:answers cancels the run before any branch exists", async () => {
     const r = repo();
     r.script([scout(), clarify()]);
-    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "task", description: TASK_DESC })).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "story", description: TASK_DESC })).toBe(0);
     expect(r.run().status).toBe("cancelled");
     expect(sh(r.dir, "branch", "--list")).toBe("* main");
   });
@@ -313,7 +313,7 @@ describe("task mode: clarify, answers and the spec", () => {
   it("v04 AC-40: a spec role that writes outside its bounds is undone and re-run once with that feedback", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec({ writes: { [SPEC_PATH]: specMd(), "src/code.ts": "x\n" } }), spec()]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
+    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC });
     expect(code, text(r)).toBe(3);
     expect(existsSync(join(r.dir, "src/code.ts"))).toBe(false);
     expect(sh(r.dir, "show", "--name-only", "--format=", SPEC_BRANCH)).toBe(SPEC_PATH);
@@ -324,7 +324,7 @@ describe("task mode: clarify, answers and the spec", () => {
   it("v04 AC-8: specsDir and adrDir written with a trailing / (or a leading ./) still bound the spec role", async () => {
     const r = repo({ extra: { specsDir: "docs/specs/", adrDir: "./docs/adr/" } });
     r.script([scout(), clarify(), spec({ writes: { [SPEC_PATH]: specMd(), "docs/adr/0001-greeting.md": "# ADR\n" } })]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
+    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC });
     expect(code, text(r)).toBe(3);
     expect(r.run().next).toBe("gate:spec-merge");
     expect(sh(r.dir, "show", "--name-only", "--format=", SPEC_BRANCH)).toBe(`docs/adr/0001-greeting.md\n${SPEC_PATH}`);
@@ -335,7 +335,7 @@ describe("task mode: clarify, answers and the spec", () => {
     const r = repo();
     const commits = "git add docs && git commit -q -m sneaky";
     r.script([scout(), clarify(), { ...spec(), exec: commits }, { ...spec(), exec: commits }]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
+    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC });
     expect(code, text(r)).toBe(1);
     const run = r.run();
     expect(run.next).toBe("spec");
@@ -346,7 +346,7 @@ describe("task mode: clarify, answers and the spec", () => {
   it("v04 AC-44: a spec role that leaves no SPEC.md is re-run once, then the run exits 1 at spec", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec({ writes: { "docs/specs/B1/notes.md": "x\n" } }), spec({ writes: {} })]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
+    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC });
     expect(code, text(r)).toBe(1);
     expect(r.run().next).toBe("spec");
     expect(text(r)).toContain(SPEC_PATH);
@@ -356,7 +356,7 @@ describe("task mode: clarify, answers and the spec", () => {
   it("v04 AC-49: a dirty tree right before spec/<stage> is created is refused with the changes listed", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec()]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC })).toBe(3);
     write(r.dir, "stray.txt", "x");
     expect(await resumeRun({ ...r.opts({ gate: ["", "", ""] }) })).toBe(1);
     expect(text(r)).toContain("stray.txt");

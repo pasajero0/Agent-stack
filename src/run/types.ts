@@ -27,7 +27,8 @@ export type {
   Tier,
 } from "./types-modules.js";
 
-export type Mode = "task" | "quick";
+/** The size of a run: `task` is one change, `story` is a feature (ADR 0015). */
+export type Mode = "task" | "story";
 
 export type RunStatus = "running" | "waiting" | "finished" | "cancelled";
 
@@ -204,7 +205,7 @@ export interface RunFile {
   limitReason: LimitReason | null;
   /** Clarify output (questions, size, stage, split); null until clarify returns. */
   proposal: unknown;
-  /** The confirmed stage id; null until gate:answers confirms one (and for an epic or a quick run). */
+  /** The confirmed stage id; null until gate:answers confirms one (and for an epic or a task run). */
   stage: string | null;
   /** `--stage`: the stage id gate:answers proposes, or null. */
   stagePrefill: string | null;
@@ -228,7 +229,7 @@ export interface RunFile {
   /** The estimated work time in seconds, or null (AC-81). */
   estimateSec: number | null;
   /**
-   * `run quick --cell`: the routing cell Q1 uses instead of M·medium, or null (effort1 AC-28). Optional: a run file
+   * `run task --cell`: the routing cell Q1 uses instead of M·medium, or null (effort1 AC-28). Optional: a run file
    * without the key (0.4.7) reads as null and stays without it.
    */
   cell?: string | null;

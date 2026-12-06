@@ -33,11 +33,11 @@ export function treeBlob(dir: string, file: string): string | null {
 
 /**
  * True when spec flow is branch, the spec was approved, and the spec now differs from that approval — committed
- * or not. Quick runs and merge-flow runs never change here.
+ * or not. Task runs and merge-flow runs never change here.
  */
 export function specChanged(ctx: Ctx): boolean {
   const { run } = ctx;
-  if (run.mode !== "task" || run.specFlow !== "branch" || run.specApproved === null || run.stage === null) return false;
+  if (run.mode !== "story" || run.specFlow !== "branch" || run.specApproved === null || run.stage === null) return false;
   const file = specPath(ctx.cfg, run.stage);
   return specBlob(ctx.projectDir, file) !== run.specApproved || !git(ctx.projectDir, ["diff", "--quiet", "HEAD", "--", file]).ok;
 }

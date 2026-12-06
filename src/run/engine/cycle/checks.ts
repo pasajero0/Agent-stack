@@ -110,8 +110,8 @@ export const checks: StepHandler = async (ctx, id) => {
   const items: CheckItem[] = [];
   const fileCmd = testFileCommand(ctx.cfg.commands.testFile, changedTestFiles(ctx.projectDir, baseOf(task), ctx.cfg.testGlobs));
   if (fileCmd !== "") items.push({ label: "test-files", cmd: fileCmd });
-  // The label tells whatOf and checkFeedback what the command is; an empty command is a verify in task mode.
-  const isVerify = info.checkCmd.startsWith(".claude/bin/verify") || (info.checkCmd === "" && ctx.run.mode === "task");
+  // The label tells whatOf and checkFeedback what the command is; an empty command is a verify in story mode.
+  const isVerify = info.checkCmd.startsWith(".claude/bin/verify") || (info.checkCmd === "" && ctx.run.mode === "story");
   items.push({ label: isVerify ? "verify" : "test", cmd: info.checkCmd });
   // Q1: commands.related runs the tests related to the changed source files, after the task verify.
   const relatedCmd = relatedCommand(ctx.cfg.commands.related, changedFiles(ctx.projectDir, baseOf(task)), ctx.cfg.testGlobs);

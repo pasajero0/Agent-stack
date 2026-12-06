@@ -19,11 +19,11 @@ import { reviewPlan } from "./review-rule.js";
 const MAX_FILE_CHARS = 20_000;
 
 /**
- * The stage's spec file in task mode, or null. It is never task work (defer1 Contract): a spec edit made while
+ * The stage's spec file in story mode, or null. It is never task work (defer1 Contract): a spec edit made while
  * gate:limit waits stays out of the review diff and the task commit; the next implement or gate:accept shows it.
  */
 export function stageSpec(ctx: Ctx): string | null {
-  return ctx.run.mode === "task" && ctx.run.stage !== null ? specPath(ctx.cfg, ctx.run.stage) : null;
+  return ctx.run.mode === "story" && ctx.run.stage !== null ? specPath(ctx.cfg, ctx.run.stage) : null;
 }
 
 /** The task diff as text: tracked changes against the base, then each untracked file in full; `spec` is left out. */
@@ -85,7 +85,7 @@ export const review: StepHandler = async (ctx, id) => {
   if (r.kind === "fuse") return toLimit(ctx, "fuse", ctx.run.next);
   // The start check's note (AC-63) outlives the review's own notes, which replace each other.
   task.notes = [...task.notes.filter((n) => n.startsWith(START_NOTE)), ...reviewNotes(r.value)];
-  // Only a plan task of a story (task mode with a stage) can list no criteria; a quick task keeps verifyProves.
+  // Only a plan task of a story (story mode with a stage) can list no criteria; a task-mode task keeps verifyProves.
   const hasCriteria = info.criteria.length > 0 || stageSpec(ctx) === null;
   if (!isBlocking(r.value, hasCriteria)) return { type: "pass" };
   const count = blockingCount(r.value, hasCriteria);

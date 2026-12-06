@@ -38,7 +38,7 @@ async function stopped(...more: ReturnType<typeof impl>[]): Promise<Repo> {
   const r = redRepo();
   // The fake script is consumed in order across invocations: Q1 first, then what the test adds.
   r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } }), ...more]);
-  expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
   expect(r.run().next).toBe("gate:measure");
   return r;
 }

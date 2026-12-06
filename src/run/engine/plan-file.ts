@@ -25,7 +25,9 @@ export interface PlanTask {
 }
 
 export const stageTmp = (stage: string): string => `.claude/tmp/${stage}`;
-export const tasksPath = (dir: string, stage: string): string => join(dir, stageTmp(stage), "tasks.json");
+/** The name of a story's plan file in the stage's tmp folder. */
+export const PLAN_FILE = "tasks.json";
+export const tasksPath = (dir: string, stage: string): string => join(dir, stageTmp(stage), PLAN_FILE);
 export const specPath = (cfg: RunConfig, stage: string): string => `${cfg.specsDir}/${stage}/SPEC.md`;
 
 const TIERS: readonly Tier[] = ["S", "M", "L"];
@@ -185,12 +187,12 @@ export function readPlan(dir: string, cfg: RunConfig, stage: string, runId: stri
 const BEFORE_PLAN = new Set(["scout", "clarify", "gate:answers", "spec", "gate:spec-approve", "gate:spec-merge", "plan"]);
 
 /**
- * effort1 AC-15: on resume of a task-mode run past plan, the stage's tasks.json (if there) must be a valid plan
+ * effort1 AC-15: on resume of a story-mode run past plan, the stage's tasks.json (if there) must be a valid plan
  * by readPlan's rules, so a 0.4.7 plan exits 1 before the lock. At plan the file is a leftover: keepLeftover
  * deletes an invalid one and plans again.
  */
 export function requirePlanOnResume(dir: string, cfg: RunConfig, run: RunFile): void {
-  if (run.mode !== "task" || run.stage === null || BEFORE_PLAN.has(run.next)) return;
+  if (run.mode !== "story" || run.stage === null || BEFORE_PLAN.has(run.next)) return;
   if (run.next === "gate:limit" && run.returnTo !== null && BEFORE_PLAN.has(run.returnTo)) return;
   if (!existsSync(tasksPath(dir, run.stage))) return;
   readPlan(dir, cfg, run.stage, run.id, run.specApproved);

@@ -20,7 +20,7 @@ const ADD = "Add an entry to run.allowedCommands in .claude/gates.json, or chang
 const SCRIPT = ".claude/bin/allowed";
 const LOCK = ".claude/tmp/runs/lock";
 
-const quick = (r: Repo, gate?: string[]) => startRun({ ...r.opts(gate ? { gate } : {}), mode: "quick", description: DESC });
+const quick = (r: Repo, gate?: string[]) => startRun({ ...r.opts(gate ? { gate } : {}), mode: "task", description: DESC });
 
 /** Nothing of a run exists: no run folder, no lock, no Claude call, still on main. */
 function noRun(r: Repo): void {
@@ -74,7 +74,7 @@ describe("allow1: the start check", () => {
 
   it("allow1 AC-7: in task mode the driver's commands are checked; a list without verify stops the run", async () => {
     const r = repo({ run: { allowedCommands: ["true", "test", ".claude/bin/trace"] } });
-    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
+    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC });
     expect(code).toBe(1);
     expect(text(r)).toBe(
       `gates.json the driver's command is refused by the allow list (not on the list: .claude/bin/verify T1): .claude/bin/verify T1. ${ADD} Allowed: true · test · .claude/bin/trace`
@@ -84,7 +84,7 @@ describe("allow1: the start check", () => {
 
   it("allow1 AC-7: a list without trace stops a task run too", async () => {
     const r = repo({ run: { allowedCommands: ["true", ".claude/bin/verify"] } });
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC })).toBe(1);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC })).toBe(1);
     expect(text(r)).toContain("(not on the list: .claude/bin/trace --terms x): .claude/bin/trace --terms x.");
     noRun(r);
   });

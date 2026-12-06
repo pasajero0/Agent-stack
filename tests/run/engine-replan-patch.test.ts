@@ -59,7 +59,7 @@ async function toChangedAtT3(writes: Record<string, string>): Promise<Repo> {
   const r = repo({ extra: { specFlow: "branch" } });
   git(r.dir, "switch", "-q", "-c", WORK);
   r.script([scout(), clarify(), spec(), plan({ tasks: THREE_TASKS }), ...twoTasksDone(), impl({ status: "BLOCKED", report: "the wave is unclear", writes })]);
-  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
   expect(await resumeRun({ ...r.opts({ gate: ["a", "a"], pid: LIVE }) }), text(r)).toBe(3);
   expect(r.run()).toMatchObject({ next: "gate:limit", limitReason: "blocked", returnTo: "implement:T3" });
   write(r.dir, SPEC_PATH, changedSpec());
@@ -212,7 +212,7 @@ describe("replan1: --resume after the driver died during p (AC-13)", () => {
     const r = repo({ extra: { specFlow: "branch" } });
     git(r.dir, "switch", "-q", "-c", WORK);
     r.script([scout(), clarify(), spec(), plan()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
     const marker = { from: "implement:T1" as const, before: r.run().specApproved ?? "", at: "2026-12-04T00:00:00.000Z", task: null, patch: null, finished: true };
     patchRun(r, { replan: marker });

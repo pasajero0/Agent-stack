@@ -42,7 +42,7 @@ async function start(mode: string): Promise<{ out: string[]; mode: string; r: Re
 describe("Q1 AC-1: run story runs a story", () => {
   it("Q1 AC-1: run story starts the story mode and prints no notice", async () => {
     const { out, mode } = await start("story");
-    expect(mode).toBe("task");
+    expect(mode).toBe("story");
     expect(out).not.toContain(NOTICE);
   });
 
@@ -81,17 +81,17 @@ describe("Q1 AC-2: run task starts one change; run quick is the old name", () =>
     return { out, run: ids };
   }
 
-  it("Q1 AC-2: run task starts one change (engine mode quick) and prints no notice", async () => {
+  it("Q1 AC-2: run task starts one change (engine mode task) and prints no notice", async () => {
     const { out, run } = await oneChange("task");
     expect(out).not.toContain(QUICK_NOTICE);
-    expect(run?.mode).toBe("quick");
+    expect(run?.mode).toBe("task");
   });
 
   it("Q1 AC-2: run quick prints one line that it is now run task, and starts the same one change", async () => {
     const { out, run } = await oneChange("quick");
     expect(out[0]).toBe("run quick is now run task.");
     expect(out.filter((l) => l === QUICK_NOTICE)).toHaveLength(1);
-    expect(run?.mode).toBe("quick");
+    expect(run?.mode).toBe("task");
   });
 
   it("Q1 AC-2: the old run task notice is gone", async () => {

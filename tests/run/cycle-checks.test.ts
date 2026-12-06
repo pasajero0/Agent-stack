@@ -35,7 +35,7 @@ describe("cycle1 AC-1: the check items", () => {
   it("cycle1 AC-1: quick mode runs test files, then commands.test, then lint, in this order", async () => {
     const r = threeItems();
     r.script([impl({ writes: { [TEST_FILE]: "x\n", "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     const cmds = checkCmds(r, "Q1");
     expect(cmds).toHaveLength(3);
     expect(cmds[0]).toMatch(/^bash \.git\/tf\.sh .*tests\/a\.test\.ts/);
@@ -106,7 +106,7 @@ describe("cycle1 AC-2: the dry verify", () => {
     // Q1: its verify is empty, so no dry verify runs: only base-check and the check run the test command.
     const q = counting("bash .git/green.sh");
     q.script([impl({ writes: { "hello.txt": "hi\n" } })]);
-    expect(await startRun({ ...q.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(q)).toBe(0);
+    expect(await startRun({ ...q.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(q)).toBe(0);
     expect(runs(q)).toBe(2);
   });
 });

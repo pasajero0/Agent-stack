@@ -138,7 +138,7 @@ const checkRecords = (r: Repo): CleanupRecord[] => (r.run().cleanups ?? []).filt
 async function launcherRun(): Promise<Repo> {
   const r = launcherRepo("exit");
   r.script([impl({ writes: FIXED })]);
-  const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: realProcesses, mode: "quick", description: DESC });
+  const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: realProcesses, mode: "task", description: DESC });
   expect(code, text(r)).toBe(0);
   return r;
 }

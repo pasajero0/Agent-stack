@@ -43,7 +43,7 @@ describe("Q1 load guard: the run wiring", () => {
     const r = quickRepo(settings);
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     const io = fakeLoad(55, 2);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC, load: io, awake: () => () => undefined });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC, load: io, awake: () => () => undefined });
     expect(code, text(r)).toBe(0);
     expect(io.slept).toBe(2);
     expect(r.run().status).toBe("finished");
@@ -57,7 +57,7 @@ describe("Q1 load guard: the run wiring", () => {
     const r = repo(settings);
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     const io = fakeLoad(55, null, { pollMs: 30_000, holdMs: 90_000 });
-    const code = await startRun({ ...r.opts(), mode: "quick", description: DESC, load: io, awake: () => () => undefined });
+    const code = await startRun({ ...r.opts(), mode: "task", description: DESC, load: io, awake: () => () => undefined });
     expect(code, text(r)).toBe(3);
     const run = r.run();
     expect(run.next).toBe("gate:limit");
@@ -76,7 +76,7 @@ describe("Q1 load guard: the run wiring", () => {
       events.push("start");
       return () => events.push("stop");
     };
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC, awake });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC, awake });
     expect(code, text(r)).toBe(0);
     expect(events).toEqual(["start", "stop"]);
   });
@@ -96,7 +96,7 @@ describe("Q1 load guard: the run wiring", () => {
       platform: "darwin" as const,
       enabled: true,
     };
-    const code = await startRun({ ...r.opts(), mode: "quick", description: DESC, awakeIo });
+    const code = await startRun({ ...r.opts(), mode: "task", description: DESC, awakeIo });
     expect(code, text(r)).toBe(3);
     expect(spawned).toEqual([["caffeinate", "-i"], ["caffeinate", "-i", "-t", "1200"]]);
     expect(killed).toEqual([501]);
@@ -127,7 +127,7 @@ describe("Q1 load guard: the run wiring", () => {
       if (r.run().status === "waiting") throw new Error("print broke");
       base.out?.(line);
     };
-    await expect(startRun({ ...base, out, mode: "quick", description: DESC, awakeIo })).rejects.toThrow("print broke");
+    await expect(startRun({ ...base, out, mode: "task", description: DESC, awakeIo })).rejects.toThrow("print broke");
     expect(r.run().status).toBe("waiting");
     expect(spawned).toEqual([["caffeinate", "-i"], ["caffeinate", "-i", "-t", "1200"]]);
     expect(killed).toEqual([601]);

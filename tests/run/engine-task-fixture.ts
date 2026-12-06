@@ -149,7 +149,7 @@ export const twoTasksDone = (): Json[] => [
 /** Starts a task run that stops at gate:spec-merge (exit 3): scout, clarify, answers (Enter × 3), spec. */
 export async function toSpecMerge(r: Repo, extra: Json[] = []): Promise<void> {
   r.script([scout(), clarify(), spec(), ...extra]);
-  const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
+  const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC });
   expect(code, text(r)).toBe(3);
 }
 

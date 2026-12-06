@@ -15,7 +15,7 @@ const MINOR = [
 /** Starts a run that waits at gate:answers (no gate input, exit 3). */
 async function toAnswers(r: Repo, c: ReturnType<typeof clarify>): Promise<void> {
   r.script([scout(), c]);
-  expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
 }
 
 describe("grill1 answers card", () => {

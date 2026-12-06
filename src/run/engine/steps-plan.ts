@@ -1,5 +1,5 @@
 /**
- * Task mode: the plan step; gate:plan-approve is in gates/plan-approve.ts. Spec: docs/specs/v04/SPEC.md, "Task mode" table, "Valid
+ * Story mode: the plan step; gate:plan-approve is in gates/plan-approve.ts. Spec: docs/specs/v04/SPEC.md, "Task mode" table, "Valid
  * plan", AC-12, AC-13, AC-14, AC-19, AC-20, AC-40, AC-45, AC-49, AC-52, AC-57, AC-68.
  */
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";

@@ -210,7 +210,7 @@ describe("implement route in a run", () => {
       call("haiku", "medium", { writes: { "README.md": "# demo\nfixed\n" } }),
       call("haiku", "medium", { writes: { "README.md": "# demo\nfixed security\n" } }),
     ]);
-    const code = await startRun({ ...r.opts({ gate: ["r fix the security line too", "a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["r fix the security line too", "a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     expect(text(r)).toContain("-> implement:F1 · implement · haiku · medium · call ");
   });
@@ -224,14 +224,14 @@ describe("implement route in a run", () => {
     });
     const kept = newRepo();
     kept.script([ending("error_during_execution", 3), call("haiku", "medium", { writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...kept.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(kept)).toBe(0);
+    expect(await startRun({ ...kept.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(kept)).toBe(0);
     expect(kept.run().tasks[0]?.attempts).toBe(2);
     expect(kept.run().tasks[0]?.keptRoute).toBe(1);
     expect(text(kept)).not.toContain("· opus · xhigh · call ");
 
     const moved = newRepo();
     moved.script([ending("error_max_turns", 60), call("opus", "xhigh", { writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...moved.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(moved)).toBe(0);
+    expect(await startRun({ ...moved.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(moved)).toBe(0);
     expect(moved.run().tasks[0]?.attempts).toBe(2);
     expect(text(moved)).toContain("-> implement:Q1 · implement · opus · xhigh · call ");
   });
@@ -246,7 +246,7 @@ describe("implement route in a run", () => {
       call("haiku", "medium", { writes: { "README.md": "# demo\nfixed\n", "tests/readme.test.ts": 'it("a", () => {\n  expect(1).toBe(1);\n});\n' } }),
       call("haiku", "medium", { writes: { "tests/readme.test.ts": two } }),
     ]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     expect(r.run().limitReason).toBe("tests-changed");
     expect(await resumeRun({ ...r.opts({ gate: ["r keep both assertions", "a"] }) }), text(r)).toBe(0);
     expect(r.run().tasks[0]?.attempts).toBe(2);
@@ -260,7 +260,7 @@ describe("implement route in a run", () => {
       call("haiku", "medium", { status: "TEST_CONFLICT", conflict }),
       call("haiku", "medium", { writes: { "README.md": "# demo\nfixed\n" } }),
     ]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     expect(r.run().limitReason).toBe("test-conflict");
     expect(await resumeRun({ ...r.opts({ gate: ["r the test is right", "a"] }) }), text(r)).toBe(0);
     expect(text(r)).not.toContain("· opus · xhigh · call ");
@@ -269,7 +269,7 @@ describe("implement route in a run", () => {
   it("Q1: BLOCKED and a blocking review still move the retry to the retry route", async () => {
     const blocked = newRepo();
     blocked.script([call("haiku", "medium", { status: "BLOCKED", report: "stuck" }), call("opus", "xhigh", { writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...blocked.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...blocked.opts(), mode: "task", description: DESC })).toBe(3);
     expect(await resumeRun({ ...blocked.opts({ gate: ["r", "a"] }) }), text(blocked)).toBe(0);
     expect(text(blocked)).toContain("-> implement:Q1 · implement · opus · xhigh · call ");
 
@@ -280,14 +280,14 @@ describe("implement route in a run", () => {
       call("opus", "xhigh"),
       review(),
     ]);
-    expect(await startRun({ ...reviewed.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(reviewed)).toBe(0);
+    expect(await startRun({ ...reviewed.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(reviewed)).toBe(0);
     expect(text(reviewed)).toContain("-> implement:Q1 · implement · opus · xhigh · call ");
   });
 
   it("effort1 AC-17: Q1 is never risky, even when its description has a risk word", async () => {
     const r = newRepo();
     r.script([call("haiku", "medium", { writes: { "README.md": "# demo\nfixed\n" } })]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: "Fix the security line in the README" });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the security line in the README" });
     expect(code, text(r)).toBe(0);
     expect(text(r)).toContain("-> implement:Q1 · implement · haiku · medium · call ");
   });
@@ -299,7 +299,7 @@ describe("implement route in a run", () => {
     it(`effort1 AC-5: Q1 of a quick run resumed with ${name} uses the cell M·medium`, async () => {
       const r = newRepo({ test: "test -f .git/base-ok" });
       // base-check fails, so the run stops before Q1's first attempt.
-      expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(1);
+      expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
       const path = join(runDir(r.dir, r.run().id), "run.json");
       const file = JSON.parse(readFileSync(path, "utf8")) as Json;
       edit(file);
@@ -315,7 +315,7 @@ describe("implement route in a run", () => {
   it("effort1 AC-7: the argv has --effort right after --model, and the head line shows both on stdout and in progress.log", async () => {
     const r = newRepo();
     r.script([call("haiku", "medium", { writes: { "README.md": "# demo\nfixed\n" } })]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const argv = r.logged().find((c) => isImplement(c.prompt))?.argv ?? [];
     const i = argv.indexOf("--model");
@@ -379,7 +379,7 @@ describe("the fake claude checks --effort (effort1 AC-24)", () => {
   it("effort1 AC-24: an engine run with a wrong --effort fails", async () => {
     const r = newRepo();
     r.script([call("haiku", "high", { writes: { "README.md": "# demo\nfixed\n" } })]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).not.toBe(0);
   });
 });

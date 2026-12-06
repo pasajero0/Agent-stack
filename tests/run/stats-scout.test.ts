@@ -21,13 +21,13 @@ function seed(calls: number, files: Record<string, unknown>): void {
   const d = join(dir, ".claude", "tmp", "runs", ID);
   mkdirSync(join(d, "calls"), { recursive: true });
   const run = {
-    id: ID, description: "d", mode: "task", specFlow: "merge", specApproved: null, status: "finished",
+    id: ID, description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: null, stagePrefill: null,
     size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
     humanDecisions: [], costUsd: 0, costUnknownCalls: 0, calls, fuse: "off", card: null, steps: [],
     estimateSec: null,
   } as RunFile;
-  writeFileSync(join(d, "run.json"), JSON.stringify(run));
+  writeFileSync(join(d, "run.json"), JSON.stringify({ ...run, names: "jira" }));
   for (const [name, body] of Object.entries(files)) writeFileSync(join(d, "calls", name), JSON.stringify(body));
 }
 

@@ -41,7 +41,7 @@ describe("gate:limit answer labels", () => {
   it("effort1 AC-11: the card of a stopped run names the route of gates.json", async () => {
     const r = repo({ extra: { routing: { ...ROUTING, retry: "haiku·low" } } });
     r.script([impl({ status: "BLOCKED", report: "the API key is missing", needs: ["which key?"] })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
     expect(text(r)).toContain("retry (a new attempt, haiku · low)");
   });
 

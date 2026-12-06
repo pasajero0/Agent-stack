@@ -27,7 +27,7 @@ const scoutFile = (r: Repo): string => join(runDir(r.dir, r.run().id), "scout.md
 /** Starts a task run that stops at gate:answers (no gate input): scout, then clarify. */
 async function toAnswers(r: Repo, first: Json = scout()): Promise<void> {
   r.script([first, clarify(), clarify()]);
-  expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
 }
 
 describe("the scout step starts a task run (scout1 AC-1)", () => {
@@ -43,7 +43,7 @@ describe("the scout step starts a task run (scout1 AC-1)", () => {
   it("scout1 AC-1: run quick makes no scout step and no scout call", async () => {
     const r = quickRepo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: "Fix the README line" }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the README line" }), text(r)).toBe(0);
     expect(r.logged()).toHaveLength(1);
     expect(roles(r)).not.toContain("scout");
     const run = r.run();
@@ -120,7 +120,7 @@ describe("the worked case (scout1 AC-4)", () => {
       ]),
       clarify(),
     ]);
-    const code = await startRun({ ...r.opts(), now: new Date(2026, 10, 25, 10, 15, 0), mode: "task", description: TASK_DESC });
+    const code = await startRun({ ...r.opts(), now: new Date(2026, 10, 25, 10, 15, 0), mode: "story", description: TASK_DESC });
     expect(code, text(r)).toBe(3);
     const run = r.run();
     expect(run.id).toBe("r-20261125-101500");

@@ -21,7 +21,7 @@ describe("defect 60: failing lines in the feedback of a red check", () => {
       "if [ -f .git/red ]; then echo ' FAIL  tests/a.test.ts > adds'; printf '\\033[31m×\\033[39m adds\\n'; echo ' FAIL  tests/a.test.ts > adds'; seq 1 60; exit 1; fi\n"
     );
     r.script([impl({ writes: { "notes.txt": "n\n", ".git/red": "" } }), impl({ model: "opus" })]);
-    const code = await startRun({ ...r.opts({ gate: ["c"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["c"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const expected =
       `Check failed: \`${cmd}\` exited 1.\n` +
@@ -36,14 +36,14 @@ describe("defect 60: failing lines in the feedback of a red check", () => {
     const r = repo({ test: cmd, lint: "" });
     write(r.dir, ".git/red.sh", "if [ -f .git/red ]; then echo boom; exit 1; fi\n");
     r.script([impl({ writes: { "notes.txt": "n\n", ".git/red": "" } }), impl({ model: "opus" })]);
-    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     expect(r.run().tasks[0]?.lastFeedback).toBe(`Check failed: \`${cmd}\` exited 1. Last lines of its output:\nboom`);
   });
 
   it("Q1 failing: a green check keeps no failing lines in the run file", async () => {
     const r = repo({ test: "printf 'FA%s\\n' 'IL green-marker'", lint: "" });
     r.script([impl({ writes: { "notes.txt": "n\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     expect(JSON.stringify(r.run())).not.toContain("FAIL green-marker");
   });
 

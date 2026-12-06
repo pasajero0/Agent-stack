@@ -34,7 +34,7 @@ function task(id: string, commit: string | null): RunTask {
 
 function run(id: string, over: Partial<RunFile> = {}): RunFile {
   return {
-    id, description: "d", mode: "task", specFlow: "merge", specApproved: null, status: "finished",
+    id, description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: null, stagePrefill: null,
     size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
     humanDecisions: [], costUsd: 0, costUnknownCalls: 0, calls: 0, fuse: "off", card: null, steps: [],
@@ -66,7 +66,7 @@ afterEach(() => {
 function seed(id: string, over: Partial<RunFile>, files: Record<string, unknown>): void {
   const d = join(dir, ".claude", "tmp", "runs", id);
   mkdirSync(join(d, "calls"), { recursive: true });
-  writeFileSync(join(d, "run.json"), JSON.stringify(run(id, { calls: Object.keys(files).length, ...over })));
+  writeFileSync(join(d, "run.json"), JSON.stringify({ ...run(id, { calls: Object.keys(files).length, ...over }), names: "jira" }));
   for (const [name, body] of Object.entries(files)) writeFileSync(join(d, "calls", name), JSON.stringify(body));
 }
 
@@ -83,7 +83,7 @@ describe("slo1 throughput", () => {
       "2-review.json": rec(OK_REVIEW),
     });
     const slo = buildSlo(collectStats(dir, NOW).runs, T);
-    const roles = slo.task.roles;
+    const roles = slo.story.roles;
     expect(Object.keys(roles)).toEqual(["scout", "clarify", "spec", "plan", "implement", "review"]);
     expect(roles.review).toEqual({ calls: 3, ok: 2, okShare: 2 / 3, schema: 0, maxTurns: 0 });
     expect(roles.plan).toEqual({ calls: 1, ok: 0, okShare: 0, schema: 1, maxTurns: 0 });
@@ -92,20 +92,20 @@ describe("slo1 throughput", () => {
 
   it("slo1 AC-4: calls of runs outside the window or of the other mode do not count", () => {
     seed("r-20261120-101500", { status: "waiting" }, { "1-review.json": rec(OK_REVIEW) });
-    seed("r-20261120-101600", { mode: "quick" }, { "1-implement.json": rec(MAX_TURNS) });
+    seed("r-20261120-101600", { mode: "task" }, { "1-implement.json": rec(MAX_TURNS) });
     seed("r-20261120-101700", {}, { "1-implement.json": rec(BAD_SCHEMA) });
     const slo = buildSlo(collectStats(dir, NOW).runs, T);
-    expect(slo.task.roles.review).toEqual({ calls: 0, ok: 0, okShare: null, schema: 0, maxTurns: 0 });
-    expect(slo.task.roles.implement).toEqual({ calls: 1, ok: 0, okShare: 0, schema: 1, maxTurns: 0 });
-    expect(slo.quick.roles.implement).toEqual({ calls: 1, ok: 0, okShare: 0, schema: 0, maxTurns: 1 });
-    expect(slo.quick.roles.review.okShare).toBeNull();
+    expect(slo.story.roles.review).toEqual({ calls: 0, ok: 0, okShare: null, schema: 0, maxTurns: 0 });
+    expect(slo.story.roles.implement).toEqual({ calls: 1, ok: 0, okShare: 0, schema: 1, maxTurns: 0 });
+    expect(slo.task.roles.implement).toEqual({ calls: 1, ok: 0, okShare: 0, schema: 0, maxTurns: 1 });
+    expect(slo.task.roles.review.okShare).toBeNull();
   });
 
   it("slo1 AC-5: tasks per hour, waited per run and estimate over the window runs with steps", () => {
     const a = rs("r1", { steps: STEPS, tasks: [task("T1", "c"), task("T2", null)], estimateSec: 90, costUsd: 3 });
     const b = rs("r2", { steps: STEPS_300, tasks: [task("T1", "c"), task("T2", "d")], estimateSec: 200 });
     const c = rs("r3", { steps: STEPS, tasks: [task("T1", "c")], costUsd: 1 });
-    const block = buildSlo([a, b, c], T).task;
+    const block = buildSlo([a, b, c], T).story;
     const t = block.throughput;
     expect(t.committed).toBe(4);
     expect(t.workSec).toBe(420);
@@ -124,13 +124,13 @@ describe("slo1 throughput", () => {
     const a = rs("r1", { steps: STEPS, tasks: [task("T1", "c")], estimateSec: 30 });
     const waiting = rs("r2", { status: "waiting", steps: STEPS_300, tasks: [task("T1", "c")], estimateSec: 99 }, "waiting");
     const running = rs("r3", { status: "running", steps: STEPS_300, tasks: [task("T1", "c")] }, "running");
-    const quick = rs("r4", { mode: "quick", steps: STEPS_300, tasks: [task("T1", "c"), task("T2", "d")], estimateSec: 10 });
-    const slo = buildSlo([a, waiting, running, quick], T);
-    expect(slo.task.throughput).toEqual({
+    const small = rs("r4", { mode: "task", steps: STEPS_300, tasks: [task("T1", "c"), task("T2", "d")], estimateSec: 10 });
+    const slo = buildSlo([a, waiting, running, small], T);
+    expect(slo.story.throughput).toEqual({
       committed: 1, workSec: 60, tasksPerHour: 60, waitSecPerRun: 120, runsWithoutTimes: 0,
       estimate: { runs: 1, estimateSec: 30, actualSec: 60 },
     });
-    expect(slo.quick.throughput).toEqual({
+    expect(slo.task.throughput).toEqual({
       committed: 2, workSec: 300, tasksPerHour: 24, waitSecPerRun: 0, runsWithoutTimes: 0,
       estimate: { runs: 1, estimateSec: 10, actualSec: 300 },
     });
@@ -140,7 +140,7 @@ describe("slo1 throughput", () => {
     const a = rs("r1", { steps: STEPS, tasks: [task("T1", "c")] });
     const old = rs("r2", { steps: undefined as unknown as StepTime[], tasks: [task("T1", "c"), task("T2", "d")], estimateSec: 50 });
     const empty = rs("r3", { steps: [], tasks: [task("T1", "c")], estimateSec: 70 });
-    const t = buildSlo([a, old, empty], T).task.throughput;
+    const t = buildSlo([a, old, empty], T).story.throughput;
     expect(t.runsWithoutTimes).toBe(2);
     expect(t.committed).toBe(1);
     expect(t.workSec).toBe(60);
@@ -150,7 +150,7 @@ describe("slo1 throughput", () => {
 
   it("slo1 AC-12: no window run with steps gives null tasksPerHour and waitSecPerRun", () => {
     const old = rs("r1", { steps: undefined as unknown as StepTime[], tasks: [task("T1", "c")], estimateSec: 40 });
-    const t = buildSlo([old, rs("r2", { steps: [] })], T).task.throughput;
+    const t = buildSlo([old, rs("r2", { steps: [] })], T).story.throughput;
     expect(t.tasksPerHour).toBeNull();
     expect(t.waitSecPerRun).toBeNull();
     expect(t.runsWithoutTimes).toBe(2);
@@ -161,7 +161,7 @@ describe("slo1 throughput", () => {
   it("slo1 AC-12: no window run with both steps and estimateSec gives a null estimate", () => {
     const withSteps = rs("r1", { steps: STEPS, tasks: [task("T1", "c")] });
     const estimateOnly = rs("r2", { steps: [], estimateSec: 50 });
-    const t = buildSlo([withSteps, estimateOnly], T).task.throughput;
+    const t = buildSlo([withSteps, estimateOnly], T).story.throughput;
     expect(t.estimate).toBeNull();
     expect(t.tasksPerHour).toBe(60);
   });

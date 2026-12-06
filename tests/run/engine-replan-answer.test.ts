@@ -44,7 +44,7 @@ async function toPlanWaiting(after: Json[] = [REPLANNED()]): Promise<Repo> {
   const r = repo({ extra: { specFlow: "branch" } });
   git(r.dir, "switch", "-q", "-c", WORK);
   r.script([scout(), clarify(), spec(), plan(), ...after]);
-  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
   expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
   expect(r.run().next).toBe("gate:plan-approve");
   return r;
@@ -204,7 +204,7 @@ describe("replan1: p that cannot be taken (AC-10)", () => {
     const r = repo({ extra: { specFlow: "branch" } });
     git(r.dir, "switch", "-q", "-c", WORK);
     r.script([scout(), clarify(), spec()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     const head = sh(r.dir, "rev-parse", "HEAD");
     for (const answer of ["p", `p ${REASON}`]) {
       r.out.length = 0;

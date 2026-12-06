@@ -17,9 +17,9 @@ export interface LimitScope {
   titles?: boolean;
 }
 
-/** A plan task: task mode, and not Q1 or a fix task F<k>. */
+/** A plan task: story mode, and not Q1 or a fix task F<k>. */
 export function isPlanTask(scope: LimitScope | undefined): boolean {
-  return scope !== undefined && scope.mode === "task" && scope.task !== null && scope.task !== "Q1" && !/^F\d+$/.test(scope.task);
+  return scope !== undefined && scope.mode === "story" && scope.task !== null && scope.task !== "Q1" && !/^F\d+$/.test(scope.task);
 }
 
 /** True when the card lists `d` and `e` (defer1 AC-7). */

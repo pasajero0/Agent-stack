@@ -46,7 +46,7 @@ async function card(size: "task" | "story", md: string): Promise<string> {
   const r: Repo = repo(BRANCH);
   git(r.dir, "switch", "-q", "-c", "release/1.0");
   r.script([scout(), clarify({ size }), spec({ writes: { [SPEC_PATH]: md } })]);
-  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
   return text(r);
 }
 

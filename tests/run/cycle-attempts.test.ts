@@ -46,7 +46,7 @@ describe("cycle1: one attempts limit", () => {
       impl({ writes: { "bad.txt": "y\n" }, model: "opus" }),
       impl({ deletes: ["bad.txt"], writes: { "README.md": "# demo\nfixed\n" }, model: "opus" }),
     ]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     const run = r.run();
     expect(run.status).toBe("finished");
     expect(run.tasks[0]?.attempts).toBe(3);
@@ -62,6 +62,7 @@ describe("cycle1: one attempts limit", () => {
     const old = {
       id,
       description: DESC,
+      // Old words: a run file without names says quick for one change.
       mode: "quick",
       specFlow: "merge",
       specApproved: null,

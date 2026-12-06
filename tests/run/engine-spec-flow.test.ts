@@ -28,7 +28,7 @@ function branchRepo(): Repo {
 /** Starts a task run in flow `branch` up to gate:spec-approve (exit 3). */
 async function toSpecApprove(r: Repo, extra: unknown[] = []): Promise<void> {
   r.script([scout(), clarify(), spec(), ...(extra as never[])]);
-  const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
+  const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC });
   expect(code, text(r)).toBe(3);
 }
 
@@ -45,14 +45,14 @@ describe("spec flow: the setting (AC-83, AC-84)", () => {
     expect([...SPEC_FLOWS]).toEqual(["merge", "branch"]);
     const r = repo();
     r.script([scout(), clarify()]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC })).toBe(3);
     expect(r.run().specFlow).toBe("merge");
   });
 
   it("v04 AC-83: the run file and --status --json carry the flow", async () => {
     const r = branchRepo();
     r.script([scout(), clarify()]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC })).toBe(3);
     expect(r.run().specFlow).toBe("branch");
     r.out.length = 0;
     expect(await statusRun({ ...r.opts(), json: true })).toBe(0);
@@ -60,8 +60,8 @@ describe("spec flow: the setting (AC-83, AC-84)", () => {
     expect(status.run.specFlow).toBe("branch");
   });
 
-  it("v04 AC-83: an unknown flow refuses run task and run quick with the allowed names", async () => {
-    for (const mode of ["task", "quick"] as const) {
+  it("v04 AC-83: an unknown flow refuses run story and run task with the allowed names", async () => {
+    for (const mode of ["story", "task"] as const) {
       const r = repo({ extra: { specFlow: "brnach" } });
       expect(await startRun({ ...r.opts(), mode, description: TASK_DESC })).toBe(1);
       const t = text(r);
@@ -89,7 +89,7 @@ describe("spec flow: the setting (AC-83, AC-84)", () => {
   it("v04 AC-84: a run file without specFlow reads as merge", async () => {
     const r = repo();
     r.script([scout(), clarify()]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC })).toBe(3);
     const file = join(r.dir, ".claude/tmp/runs", r.run().id, "run.json");
     const raw = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
     delete raw["specFlow"];
@@ -119,12 +119,12 @@ describe("spec flow branch: the run stays on the branch (AC-85, AC-86, AC-90)", 
     git(r.dir, "add", "docs");
     git(r.dir, "commit", "-q", "-m", "docs(b1): spec — old");
     r.script([scout(), clarify()]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC })).toBe(3);
     expect(text(r)).toContain(`docs/specs/${STAGE}/ already exists on HEAD`);
   });
 
-  it("v04 AC-86: flow branch refuses run task and run quick on the base branch", async () => {
-    for (const mode of ["task", "quick"] as const) {
+  it("v04 AC-86: flow branch refuses run story and run task on the base branch", async () => {
+    for (const mode of ["story", "task"] as const) {
       const r = repo(BRANCH);
       expect(await startRun({ ...r.opts(), mode, description: TASK_DESC })).toBe(1);
       expect(text(r)).toContain("git switch -c");
@@ -135,7 +135,7 @@ describe("spec flow branch: the run stays on the branch (AC-85, AC-86, AC-90)", 
   it("v04 AC-90: run quick in flow branch works and commits on the current branch", async () => {
     const r = branchRepo();
     r.script([impl({ writes: { "hello.txt": "hello\n" }, subject: "Add the hello file" })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: "add a hello file" }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "add a hello file" }), text(r)).toBe(0);
     const run = r.run();
     expect(run.branch).toBe(WORK);
     expect(run.createdBranches).toEqual([]);

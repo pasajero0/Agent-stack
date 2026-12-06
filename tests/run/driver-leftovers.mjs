@@ -26,7 +26,7 @@ let code;
 try {
   code = await startRun({
     projectDir: dir,
-    mode: "quick",
+    mode: "task",
     description: "Fix the README line",
     isTTY: false,
     signal: s.signal,

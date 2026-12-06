@@ -1,6 +1,6 @@
 /**
  * What gate:accept says about deferred tasks (defer1 AC-2): which ids the final check runs, and the card lines;
- * and each task's test change lines. Pure functions of the run file, so the task mode and the card share one answer.
+ * and each task's test change lines. Pure functions of the run file, so the story mode and the card share one answer.
  */
 import type { RunFile, RunTask } from "../types.js";
 

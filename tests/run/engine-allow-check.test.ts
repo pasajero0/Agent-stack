@@ -127,7 +127,7 @@ describe("allow1: a refused command at a check stops at gate:limit", () => {
   it("allow1 AC-10: the spec step's trace refused stops at spec; a retry runs the spec step again and stops again", async () => {
     const r = repo({ run: { allowedCommands: ["true", "test", ".claude/bin/verify", ".claude/bin/trace --terms x"] } });
     r.script([scout(), clarify(), spec(), spec()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     let run = r.run();
     expect(run.next).toBe("gate:limit");
     expect(run.returnTo).toBe("spec");
@@ -148,7 +148,7 @@ describe("allow1: a refused command at a check stops at gate:limit", () => {
     // Two quotes in the name: the quoting `'\''` then pairs up, so the backslash is the reason. With one quote the
     // matcher's earlier rule, `a quote without its pair`, refuses it first (Contract, Matching step 1 order).
     r.script([impl({ writes: { "a'b'.md": "x\n" } })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
     const run = r.run();
     expect(run.next).toBe("gate:limit");
     expect(run.returnTo).toBe("checks:Q1");
@@ -300,7 +300,7 @@ describe("allow1: a broken allow list check during a run", () => {
     script(r, ".claude/bin/allowed", ['n=$(cat .git/allowed-count 2>/dev/null || echo 0)', "n=$((n + 1))", 'echo "$n" > .git/allowed-count', '[ "$n" -le 1 ] && exit 0', then].join("\n"));
   }
 
-  const quick = (r: Repo) => startRun({ ...r.opts(), mode: "quick", description: DESC });
+  const quick = (r: Repo) => startRun({ ...r.opts(), mode: "task", description: DESC });
   const failed = (r: Repo, why: string): string => `The allow list check failed: ${why}. Fix it, then agent-stack run --resume ${r.run().id}.`;
 
   it("allow1 AC-5: allowed exiting 2 at base-check exits 1 with its line, keeps next and prints the resume hint", async () => {

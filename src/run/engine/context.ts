@@ -1,6 +1,6 @@
 /**
- * What every step handler gets, and the interface a mode implements. Quick mode is `steps-quick.ts`;
- * task mode (T9) plugs in as a second `ModeSteps` with its own handlers for clarify … gate:plan-approve.
+ * What every step handler gets, and the interface a mode implements. Task mode is `steps-task.ts`;
+ * story mode (T9, `steps-story.ts`) plugs in as a second `ModeSteps` with its own handlers for clarify … gate:plan-approve.
  * The watch of a child is in `child-watch.ts`, the checks the driver runs are in `driver-check.ts`.
  */
 import type { Prompter } from "../gate.js";
@@ -54,14 +54,14 @@ export type { Complexity, Tier };
 export interface TaskInfo {
   id: string;
   desc: string;
-  /** Criterion texts (AC-16 prompt); empty in quick mode. */
+  /** Criterion texts (AC-16 prompt); empty in task mode. */
   criteria: string[];
   tier: Tier;
   complexity: Complexity;
   risky: boolean;
   /** A fix task F<k> from gate:accept. */
   fix: boolean;
-  /** The task's verify command; empty in quick mode. */
+  /** The task's verify command; empty in task mode. */
   verify: string;
   /** The command the checks step runs after the test files (cycle1 AC-1); empty is a skipped entry. */
   checkCmd: string;
@@ -88,7 +88,7 @@ export interface StartPlan {
   tasks: RunTask[];
   /** A work branch the driver creates from HEAD right after the lock (quick/<slug>); null for none. */
   newBranch: string | null;
-  /** `--stage`: the stage id gate:answers proposes (task mode); the confirmed id is `run.stage`. */
+  /** `--stage`: the stage id gate:answers proposes (story mode); the confirmed id is `run.stage`. */
   stagePrefill: string | null;
 }
 

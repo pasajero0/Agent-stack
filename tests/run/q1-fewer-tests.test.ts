@@ -53,7 +53,7 @@ describe("Q1: fewer tests in a driver run", () => {
   it("Q1 AC-1: base-check runs the test command when no finished run found the tree green", async () => {
     const r = stubbed();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     // base-check, then Q1's check; gate:measure does not run it again on the tree Q1's check found green.
     expect(log(r)).toEqual(["tests", "tests"]);
     expect(r.out).not.toContain(SKIP_LINE);
@@ -62,12 +62,12 @@ describe("Q1: fewer tests in a driver run", () => {
   it("Q1 AC-1: a green gate:measure records the tree, and the next run's base-check is skipped on that tree", async () => {
     const r = stubbed();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } }), impl({ writes: { "README.md": "# demo\nfixed again\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     const first = r.run();
     expect(first.greenTree).toMatch(/^[0-9a-f]{40}$/);
     const before = log(r).length;
     r.out.length = 0;
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: "Fix the README line again" }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the README line again" }), text(r)).toBe(0);
     expect(r.out).toContain(SKIP_LINE);
     // Q1's check only: no base-check run, and gate:measure skips the tree Q1's check found green.
     expect(log(r).length - before).toBe(1);
@@ -76,14 +76,14 @@ describe("Q1: fewer tests in a driver run", () => {
   it("Q1 AC-1: a base-check on a tree the last run did not find green still runs the test command", async () => {
     const r = stubbed();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } }), impl({ writes: { "README.md": "# demo\nfixed again\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     // A new commit on top: its tree is not the recorded one.
     write(r.dir, "NOTES.md", "notes\n");
     git(r.dir, "add", "-A");
     git(r.dir, "commit", "-q", "-m", "chore: notes");
     const before = log(r).length;
     r.out.length = 0;
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: "Fix the README line again" }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the README line again" }), text(r)).toBe(0);
     expect(r.out).not.toContain(SKIP_LINE);
     // base-check and Q1's check.
     expect(log(r).length - before).toBe(2);
@@ -92,7 +92,7 @@ describe("Q1: fewer tests in a driver run", () => {
   it("Q1 AC-1: a green gate:measure saves the test command next to the tree", async () => {
     const r = stubbed();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     expect(r.run().greenTestCmd).toBe("bash .git/test.sh");
   });
 
@@ -103,12 +103,12 @@ describe("Q1: fewer tests in a driver run", () => {
       impl({ writes: { "README.md": "# demo\nfixed again\n" } }),
       impl({ writes: { "README.md": "# demo\nfixed a third time\n" } }),
     ]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     // The same tree, but the last run saved another test command: base-check runs the test command.
     writeRun(r.dir, { ...r.run(), greenTestCmd: "bash .git/other.sh" });
     let before = log(r).length;
     r.out.length = 0;
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: "Fix the README line again" }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the README line again" }), text(r)).toBe(0);
     expect(r.run().next).toBe("gate:accept");
     expect(r.out).not.toContain(SKIP_LINE);
     expect(log(r).length - before).toBe(2);
@@ -117,7 +117,7 @@ describe("Q1: fewer tests in a driver run", () => {
     writeRun(r.dir, older);
     before = log(r).length;
     r.out.length = 0;
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: "Fix the README line a third time" }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the README line a third time" }), text(r)).toBe(0);
     expect(r.run().next).toBe("gate:accept");
     expect(r.out).not.toContain(SKIP_LINE);
     expect(log(r).length - before).toBe(2);
@@ -129,7 +129,7 @@ describe("Q1: fewer tests in a driver run", () => {
     git(r.dir, "add", "-A");
     git(r.dir, "commit", "-q", "-m", "chore: no test command");
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n", "tests/new.test.ts": "// new\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     const run = r.run();
     expect(run.next).toBe("gate:accept");
     expect(run.greenTree).toBeUndefined();
@@ -147,7 +147,7 @@ describe("Q1: fewer tests in a driver run", () => {
     git(r.dir, "add", "-A");
     git(r.dir, "commit", "-q", "-m", "chore: lint fixes");
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     expect(r.run().next).toBe("gate:accept");
     expect(readFileSync(join(r.dir, "README.md"), "utf8")).toContain("fixed by lint");
     // base-check, the checks (test, lint), then gate:measure tests the commit tree again.
@@ -158,7 +158,7 @@ describe("Q1: fewer tests in a driver run", () => {
   it("Q1 AC-2, AC-3: the test files a task added run first with testFile, then the usual checks; gate:measure runs nothing twice", async () => {
     const r = stubbed();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n", "tests/new.test.ts": "// new\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     // base-check; the new test file, then the test command. gate:measure: both already ran green on this tree.
     expect(log(r), text(r)).toEqual(["tests", "tf ./tests/new.test.ts", "tests"]);
     expect(r.out).toContain(MEASURE_SKIP);
@@ -170,7 +170,7 @@ describe("Q1: fewer tests in a driver run", () => {
     const r = stubbed();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n", "tests/new.test.ts": "// new\n" } })]);
     // gate:accept waits; a hand edit then makes a tree nobody tested, so gate:measure measures it, each command once.
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
     const before = log(r).length;
     write(r.dir, "NOTES.md", "notes\n");
     git(r.dir, "add", "-A");
@@ -185,7 +185,7 @@ describe("Q1: fewer tests in a driver run", () => {
   it("F1: with .claude/ in .gitignore, gate:measure reuses the green test command and test file command of the same tree", async () => {
     const r = ignoredClaude(stubbed());
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n", "tests/new.test.ts": "// new\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     // base-check; the new test file, then the test command. gate:measure runs neither again on the commit tree.
     expect(log(r), text(r)).toEqual(["tests", "tf ./tests/new.test.ts", "tests"]);
     expect(r.out, text(r)).toContain(MEASURE_SKIP);
@@ -196,7 +196,7 @@ describe("Q1: fewer tests in a driver run", () => {
   it("F1: with .claude/ in .gitignore, gate:measure runs both commands when the tree differs from the checked one", async () => {
     const r = ignoredClaude(stubbed());
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n", "tests/new.test.ts": "// new\n" } })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
     write(r.dir, "NOTES.md", "notes\n");
     git(r.dir, "add", "-A");
     git(r.dir, "commit", "-q", "-m", "chore: notes");
@@ -214,7 +214,7 @@ describe("Q1: fewer tests in a driver run", () => {
       impl({ writes: { "README.md": "# demo\nfixed\n", "tests/a.test.ts": "// a\n" } }),
       impl({ writes: { "README.md": "# demo\nfixed twice\n", "tests/b.test.ts": "// b\n" } }),
     ]);
-    expect(await startRun({ ...r.opts({ gate: ["r say it twice", "a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["r say it twice", "a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     // Q1: its file, the test command; gate:measure reuses both. F1: its file, the test command; gate:measure reuses
     // the test command, but the run's file command (a and b) never ran green on this tree, so it runs.
     expect(log(r), text(r)).toEqual(["tests", "tf ./tests/a.test.ts", "tests", "tf ./tests/b.test.ts", "tests", "tf ./tests/a.test.ts ./tests/b.test.ts"]);
@@ -225,7 +225,7 @@ describe("Q1: fewer tests in a driver run", () => {
   it("Q1 AC-2: a task that changed no test file runs no testFile command", async () => {
     const r = stubbed();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     expect(log(r).some((l) => l.startsWith("tf"))).toBe(false);
   });
 
@@ -233,7 +233,7 @@ describe("Q1: fewer tests in a driver run", () => {
     const r = stubbed(1);
     // Both attempts leave the new test red; gate:limit (attempts) then waits, and `c` cancels the run there.
     r.script([impl({ writes: { "tests/new.test.ts": "// new\n" } }), impl({ writes: { "tests/new.test.ts": "// new 2\n" }, model: "opus" })]);
-    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     expect(r.run().status).toBe("cancelled");
     expect(r.run().next).toBe("gate:limit");
     const lines = log(r);

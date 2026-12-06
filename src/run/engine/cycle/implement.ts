@@ -39,7 +39,7 @@ function undoGitSideEffects(ctx: Ctx, task: RunTask): string | null {
   const branch = currentBranch(dir);
   /**
    * Soft-resets the checked-out branch to the base when the role committed on top of it. Off the run's branch
-   * a HEAD that does not descend from the base (main in task mode) is left alone: only the switch is undone.
+   * a HEAD that does not descend from the base (main in story mode) is left alone: only the switch is undone.
    */
   const resetCommits = (onRunBranch: boolean): void => {
     if (headSha(dir) === base) return;
