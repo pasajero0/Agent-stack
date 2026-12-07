@@ -75,6 +75,10 @@ export interface CycleRecord {
   /** The verify changes the human made (defer1). A 0.6.x run file has none. */
   verifyChanges?: VerifyChange[];
   taskBase: string | null;
+  /** HEAD as the driver left it after the last implement call (or `v`, `e`, a spec approval); another HEAD at the next attempt means the branch moved outside the run. */
+  leftHead?: string;
+  /** The HEAD the stop for a moved branch named; the next resume accepts it. */
+  movedHead?: string;
   attempts: number;
   /** Q1: how many of the retries were not the model's weakness (a test-conflict answer, a refused command, a changed test, an early end); the retry model counts only the others. */
   keptRoute?: number;

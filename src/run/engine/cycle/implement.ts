@@ -17,7 +17,8 @@ import { Interrupted, resumeHint, type Ctx, type StepHandler, type TaskInfo } fr
 import { driverCheck, requireAllowed } from "../driver-check.js";
 import { planName } from "../plan-file.js";
 import { implementRoute } from "../plan-helpers.js";
-import { baseOf, taskOf, timedOutError, toLimit } from "../task-core.js";
+import { requireBranch } from "../role-bounds.js";
+import { taskOf, timedOutError, toLimit } from "../task-core.js";
 import { failAttempt } from "./retry.js";
 import { taskNext } from "../transitions.js";
 import { specChanged, toSpecApprove } from "../spec-change.js";
@@ -29,30 +30,50 @@ const CONTINUE = "continue from `git status`.";
 export const NETWORK_FEEDBACK = "The previous call failed on the network or proxy; no attempt was counted; " + CONTINUE;
 
 /**
- * Undoes a commit or a branch switch the role made (AC-43): soft-reset to taskBase, keeping the edits, and
- * return to the run's branch. The feedback for the failed attempt, or null when nothing was undone.
+ * A HEAD that is not the one the driver left after the last implement call means the branch moved outside the
+ * run: nothing in the repo is changed and the run stops. The HEAD it named is accepted on the next resume, so the
+ * human may keep the commits; a branch put back at the left HEAD passes too.
  */
-function undoGitSideEffects(ctx: Ctx, task: CycleRecord): string | null {
+function requireUnmoved(ctx: Ctx, task: CycleRecord): void {
+  const left = task.leftHead;
+  if (task.taskBase === null || left === undefined) return;
   const dir = ctx.projectDir;
-  const base = baseOf(task);
+  const head = headSha(dir);
+  if (head === left || head === task.movedHead) return;
+  task.movedHead = head;
+  const log = git(dir, ["log", "--reverse", "--format=%h %s", `${left}..${head}`]).stdout.trim();
+  const found = log === "" ? "It has no new commits." : `New commits:\n${log.split("\n").map((l) => `  ${l}`).join("\n")}`;
+  throw new RunError(
+    `Branch ${ctx.run.branch} moved outside the run: the program left HEAD at ${short(left)}, and it is now ${short(head)}. ${found}\nThe program changed nothing. Move them off the branch, or keep them (they become part of ${task.id}'s diff), then ${resumeHint(ctx.run.id)}.`,
+    1
+  );
+}
+
+/**
+ * Undoes a commit or a branch switch the role made in this call (AC-43): soft-reset to `mark`, the HEAD right
+ * before the call, keeping the edits, and return to the run's branch. The feedback for the failed attempt, or
+ * null when nothing was undone.
+ */
+function undoGitSideEffects(ctx: Ctx, mark: string): string | null {
+  const dir = ctx.projectDir;
   const want = ctx.run.branch;
   const notes: string[] = [];
   const branch = currentBranch(dir);
   /**
-   * Soft-resets the checked-out branch to the base when the role committed on top of it. Off the run's branch
-   * a HEAD that does not descend from the base (main in story mode) is left alone: only the switch is undone.
+   * Soft-resets the checked-out branch to the mark when the role committed on top of it. Off the run's branch
+   * a HEAD that does not descend from the mark (main in story mode) is left alone: only the switch is undone.
    */
   const resetCommits = (onRunBranch: boolean): void => {
-    if (headSha(dir) === base) return;
-    if (!git(dir, ["merge-base", "--is-ancestor", base, "HEAD"]).ok) {
+    if (headSha(dir) === mark) return;
+    if (!git(dir, ["merge-base", "--is-ancestor", mark, "HEAD"]).ok) {
       if (!onRunBranch) return;
       throw new RunError(
-        `implement moved HEAD off the task base ${short(base)}; it cannot be reset without losing work. Restore ${want} at ${short(base)} by hand, then ${resumeHint(ctx.run.id)}.`,
+        `implement moved HEAD off ${short(mark)}; it cannot be reset without losing work. Restore ${want} at ${short(mark)} by hand, then ${resumeHint(ctx.run.id)}.`,
         1
       );
     }
-    softReset(dir, base);
-    const note = `You made a commit; the program soft-reset it to ${short(base)} and kept your edits. Do not commit: the program commits.`;
+    softReset(dir, mark);
+    const note = `You made a commit; the program soft-reset it to ${short(mark)} and kept your edits. Do not commit: the program commits.`;
     if (!notes.includes(note)) notes.push(note);
   };
   resetCommits(branch === want);
@@ -93,6 +114,8 @@ export const implement: StepHandler = async (ctx, id) => {
   // AC-88: every attempt, T and F, starts from the approved spec.
   if (specChanged(ctx)) return toSpecApprove(ctx);
   const task = taskOf(ctx, id);
+  // The undo after the call moves the run's branch, so the call starts only there.
+  requireBranch(ctx, ctx.run.branch);
   const info = ctx.mode.taskInfo(ctx, task.id);
   // allow1 AC-10: before every implement call, so a refused verify never reaches implement's --allowedTools.
   if (info.verify.trim() !== "") requireAllowed(ctx, info.verify, `${task.id} verify`);
@@ -105,21 +128,41 @@ export const implement: StepHandler = async (ctx, id) => {
   if (task.attempts === 0) task.attempts = 1;
   const commands = { test: ctx.cfg.commands.test, lint: ctx.cfg.commands.lint, verify: info.verify, testFile: ctx.cfg.commands.testFile, testGlobs: ctx.cfg.testGlobs };
   const prompt = implementPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, feedback: task.lastFeedback, humanAnswers: task.humanAnswers ?? [], commands, planName: planName(ctx.projectDir, ctx.run.stage) });
+  // After the prompt: a missing skill (checks1 AC-7) names its own fix first. Before the mark, which accepts HEAD.
+  requireUnmoved(ctx, task);
   const route = implementRoute(ctx.cfg.routing, info, task);
   let r: Awaited<ReturnType<typeof roleCall<ImplementOutput>>>;
+  // Only the commits made during this call are the role's.
+  const mark = headSha(ctx.projectDir);
+  task.leftHead = mark;
+  delete task.movedHead;
+  const undo = (): string | null => {
+    const notes = undoGitSideEffects(ctx, mark);
+    task.leftHead = headSha(ctx.projectDir);
+    return notes;
+  };
   try {
     r = await roleCall(ctx, { role: "implement", commands }, route.model, prompt, parseImplement, route.effort);
   } catch (e) {
+    // A call that threw (network, infra, schema, SIGINT) has its commit undone now: the next attempt cannot tell
+    // it from a commit made outside the run. A failed undo is printed and the call's own error is kept.
+    let undone: string | null = null;
+    try {
+      undone = undo();
+    } catch (u) {
+      ctx.out(u instanceof Error ? u.message : String(u));
+    }
     // Q1 (defect 80): the network failed on every call; no attempt is counted, and the human retries at gate:limit.
     if (e instanceof NetworkStop) {
       // The network line goes in front: the review findings and red checks of this attempt stay in the feedback.
       const fb = task.lastFeedback;
       if (!fb?.startsWith(NETWORK_FEEDBACK)) task.lastFeedback = fb ? `${NETWORK_FEEDBACK}\n\n${fb}` : NETWORK_FEEDBACK;
+      if (undone !== null) task.lastFeedback = `${task.lastFeedback ?? ""}\n${undone}`;
       return toLimit(ctx, "network", ctx.run.next);
     }
     throw e;
   }
-  const stray = undoGitSideEffects(ctx, task);
+  const stray = undo();
   if (r.kind === "fuse") {
     // A call stopped by error_max_budget_usd left edits, like an interrupted implement (AC-30, AC-35).
     const why = r.midCall ? `The previous session hit the budget limit. Its edits are kept; ${CONTINUE}` : null;

@@ -163,7 +163,12 @@ export function commitReason(ctx: Ctx, stage: string, file: string, reason: stri
  */
 export function rebaseOpenTask(ctx: Ctx): void {
   const head = headSha(ctx.projectDir);
-  for (const t of ctx.run.tasks) if (t.taskBase !== null && t.commit === null && t.deferred === undefined) t.taskBase = head;
+  for (const t of ctx.run.tasks) {
+    if (t.taskBase === null || t.commit !== null || t.deferred !== undefined) continue;
+    t.taskBase = head;
+    // The human approved at this HEAD, so the next attempt does not take it for a move outside the run.
+    t.leftHead = head;
+  }
 }
 
 /** True for `r` alone or `r` and text at gate:spec-approve. */

@@ -37,7 +37,8 @@ export const commit: StepHandler = async (ctx, id) => {
     task.commit = head;
     return after();
   }
-  const paths = work(taskDiffPaths(dir, base));
+  // Against HEAD, not the base: a commit kept on the branch is already committed, and git refuses its deleted paths.
+  const paths = work(taskDiffPaths(dir, head));
   if (paths.length === 0) {
     task.commit = "empty";
     return after();

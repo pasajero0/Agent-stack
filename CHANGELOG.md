@@ -2,6 +2,10 @@
 
 ## 0.6.10
 
+- **The driver no longer resets a commit you made between two attempts:** before, the next implement attempt soft-reset
+  it off the run branch. Now the driver soft-resets only the commits made during an implement call. If HEAD moved
+  outside the run, the driver changes nothing, names the new commits and exits 1. Move them off the branch, or keep
+  them, then resume.
 - **A red base check names the failing tests:** the refusal shows the failing test lines from the whole output, before
   its last lines. The driver also writes them to `progress.log`, so a flaky test stays known after a green rerun.
 - **`run.quickReviewLines` is now `run.smallReviewLines`** (ADR 0015). `agent-stack update` moves your value to the

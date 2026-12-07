@@ -3,6 +3,7 @@
  * (cycle1).
  */
 import { verifyFailing, verifyTail, type CheckRun } from "../../checks.js";
+import { headSha } from "../../git.js";
 import { parseImplement } from "../../schemas-parse.js";
 import { Interrupted, type CheckItem, type Ctx, type StepHandler } from "../context.js";
 import { checkName, driverCheck } from "../driver-check.js";
@@ -170,6 +171,8 @@ export const checks: StepHandler = async (ctx, id) => {
   // Q1: after `v` at gate:limit, a red check stops there again with its output; no attempt is counted.
   const handFix = ctx.run.handFix;
   delete ctx.run.handFix;
+  // The human's own commit behind `v` or `e` is known to the run, so the next attempt does not stop on it.
+  if (handFix !== undefined) task.leftHead = headSha(ctx.projectDir);
   if (red.length > 0 && handFix !== undefined) {
     task.lastFeedback = red.join("\n\n");
     return toLimit(ctx, handFix, taskNext("implement", task.id));
