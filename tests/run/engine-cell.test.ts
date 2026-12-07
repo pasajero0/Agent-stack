@@ -103,7 +103,7 @@ describe("effort1 AC-30: a bad --cell is refused before anything is written", ()
 
   for (const value of ["L.low", "l·low", "L·LOW", "M·max", "", "L·low "]) {
     it(`effort1 AC-30: run task --cell ${JSON.stringify(value)} prints the 9 names`, async () => {
-      await refused("task",{ cell: value }, `${CELL_LINE}${JSON.stringify(value)}.`);
+      await refused("task", { cell: value }, `${CELL_LINE}${JSON.stringify(value)}.`);
     });
   }
 

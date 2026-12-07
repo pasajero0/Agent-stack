@@ -44,7 +44,7 @@ const count = (r: Repo, name: string): number => lines(r).filter((l) => l.starts
 const FIX = { writes: { "README.md": "# demo\nfixed\n" } };
 
 /** A task run up to the measurement; `gate` answers the card if there is one. */
-const startTask = async(r: Repo, gate?: string[]): Promise<number> => {
+const startTask = async (r: Repo, gate?: string[]): Promise<number> => {
   r.script([impl(FIX)]);
   return startRun({ ...r.opts(gate ? { gate } : {}), mode: "task", description: DESC });
 };

@@ -149,6 +149,11 @@ export function verifyFailing(projectDir: string, stage: string): string {
   return failingLines(readFileSync(log, "utf8"));
 }
 
+/** Defect 60: the failing lines, then the tail, as the base-check message and the task-check feedback show them. */
+export function failingText(failing: string, tail: string): string {
+  return `Failing tests (from the whole output):\n${failing}\nLast lines of its output:\n${tail}`;
+}
+
 /** Bash `case` glob semantics: `*` matches `/` too. */
 export function globMatch(pattern: string, path: string): boolean {
   let re = "";

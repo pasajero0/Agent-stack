@@ -122,5 +122,5 @@ export function reviewPlan(dir: string, base: string, cfg: ReviewRuleConfig, lis
     listedCount === 0 &&
     lines <= rule.maxLines &&
     files.every((p) => rule.paths.some((g) => globMatch(g, p)));
-  return { review: !skip, depth: !neverSkip && lines <= cfg.smallReviewLines ?"small" : "full" };
+  return { review: !skip, depth: !neverSkip && lines <= cfg.smallReviewLines ? "small" : "full" };
 }

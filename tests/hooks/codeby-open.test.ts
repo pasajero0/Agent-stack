@@ -44,7 +44,7 @@ function stageRepo(codeBy: unknown): string {
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "spec");
   git(dir, "checkout", "-q", "-b", BRANCH);
-  write(dir, `.claude/tmp/${STAGE}/subtasks.json`,JSON.stringify({ stage: STAGE, tasks: [{ id: "T1", passes: false }] }));
+  write(dir, `.claude/tmp/${STAGE}/subtasks.json`, JSON.stringify({ stage: STAGE, tasks: [{ id: "T1", passes: false }] }));
   return dir;
 }
 

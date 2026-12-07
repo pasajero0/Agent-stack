@@ -58,7 +58,7 @@ describe("cycle1: one attempts limit", () => {
     expect(runSettings(r).attempts).toBe(2);
     writeFileSync(join(r.dir, "bad.txt"), "x\n");
     const id = "r-20261201-000012";
-    // A run file as 0.6.8 wrote it: killed during the checks of Q1, after a third attempt (0.6.8 could allow 3).
+    // A run file as 0.6.8 wrote it: killed during the checks of Q1, after a third attempt (0.6.8 allowed 3 in story mode).
     const old = {
       id,
       description: DESC,

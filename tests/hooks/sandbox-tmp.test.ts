@@ -18,7 +18,7 @@ describe("Q1: harness temp files stay where the sandbox allows", () => {
     write(dir, "README.md", "# demo\n");
     git(dir, "add", "README.md");
     git(dir, "commit", "-q", "-m", "init");
-    write(dir, ".claude/tmp/A0/subtasks.json",JSON.stringify({ stage: "A0", tasks: [{ id: "T1", verify: "true", passes: false }] }));
+    write(dir, ".claude/tmp/A0/subtasks.json", JSON.stringify({ stage: "A0", tasks: [{ id: "T1", verify: "true", passes: false }] }));
     git(dir, "checkout", "-q", "-b", "A0-x");
     // A mktemp that always fails, like the sandbox on macOS (bare mktemp ignores $TMPDIR).
     const fake = scratch();

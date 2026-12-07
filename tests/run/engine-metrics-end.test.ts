@@ -24,7 +24,7 @@ describe("Q1 metrics at the end of a run", () => {
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC, atEnd: commitMetrics });
     expect(code, text(r)).toBe(0);
-    for (const f of ["runs", "steps", "stops", "gates", "calls", "evals", "defects", "health"]) {
+    for (const f of ["runs", "steps", "stops", "gates", "calls", "evals", "defects", "health", "tasks"]) {
       expect(existsSync(join(r.dir, "docs/metrics", `${f}.csv`)), f).toBe(true);
     }
     expect(sh(r.dir, "log", "-1", "--format=%s")).toBe(`docs(run): refresh the metrics tables with run ${r.run().id}`);

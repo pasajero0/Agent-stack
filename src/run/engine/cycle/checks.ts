@@ -2,7 +2,7 @@
  * The checks step. Spec: docs/specs/v04/SPEC.md, AC-19, AC-25, AC-33, AC-60, AC-66; docs/specs/cycle1/SPEC.md
  * (cycle1).
  */
-import { verifyFailing, verifyTail, type CheckRun } from "../../checks.js";
+import { failingText, verifyFailing, verifyTail, type CheckRun } from "../../checks.js";
 import { headSha } from "../../git.js";
 import { parseImplement } from "../../schemas-parse.js";
 import { Interrupted, type CheckItem, type Ctx, type StepHandler } from "../context.js";
@@ -27,7 +27,7 @@ function checkFeedback(ctx: Ctx, item: CheckItem, r: CheckRun): string {
   const failing = logTail && stage ? verifyFailing(ctx.projectDir, stage) : (r.failing ?? "");
   const head = `Check failed: \`${r.cmd}\` exited ${r.exit}.`;
   if (failing === "") return `${head} Last lines of its output:\n${tail}`;
-  return `${head}\nFailing tests (from the whole output):\n${failing}\nLast lines of its output:\n${tail}`;
+  return `${head}\n${failingText(failing, tail)}`;
 }
 
 /**

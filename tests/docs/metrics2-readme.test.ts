@@ -7,10 +7,11 @@ import { EVALS_COLUMNS } from "../../src/run/metrics/evals-table.js";
 import { GATES_COLUMNS } from "../../src/run/metrics/gates-table.js";
 import { HEALTH_COLUMNS } from "../../src/run/metrics/health-table.js";
 import { RUNS_COLUMNS } from "../../src/run/metrics/runs-table.js";
+import { TASKS_COLUMNS } from "../../src/run/metrics/tasks-table.js";
 
 const read = (p: string): string => readFileSync(resolve(__dirname, "../..", p), "utf8");
 
-const FILES = ["runs.csv", "steps.csv", "stops.csv", "gates.csv", "calls.csv", "evals.csv", "defects.csv", "health.csv"];
+const FILES = ["runs.csv", "steps.csv", "stops.csv", "gates.csv", "calls.csv", "evals.csv", "defects.csv", "health.csv", "tasks.csv"];
 
 /** The text from `start` up to the next `## ` heading (or to the end). */
 const section = (text: string, start: string): string => {
@@ -29,6 +30,7 @@ describe("metrics2 docs", () => {
     ["evals.csv", EVALS_COLUMNS],
     ["defects.csv", DEFECTS_COLUMNS],
     ["health.csv", HEALTH_COLUMNS],
+    ["tasks.csv", TASKS_COLUMNS],
   ];
 
   for (const [file, columns] of tables) {
@@ -42,11 +44,11 @@ describe("metrics2 docs", () => {
     });
   }
 
-  it("metrics2 AC-10: README names the eight files", () => {
+  it("metrics2 AC-10: README names the nine files", () => {
     for (const f of FILES) expect(readme, f).toContain(`\`${f}\``);
   });
 
-  it("metrics2 AC-10: glossary entry Metrics tables names the eight files", () => {
+  it("metrics2 AC-10: glossary entry Metrics tables names the nine files", () => {
     const glossary = read("docs/GLOSSARY.md");
     const i = glossary.indexOf("- **Metrics tables**");
     expect(i).toBeGreaterThanOrEqual(0);
