@@ -3,7 +3,7 @@
  * (cycle1).
  */
 import { failingText, verifyFailing, verifyTail, type CheckRun } from "../../checks.js";
-import { headSha } from "../../git.js";
+import { headSha, reusingReads } from "../../git.js";
 import { parseImplement } from "../../schemas-parse.js";
 import { Interrupted, type CheckItem, type Ctx, type StepHandler } from "../context.js";
 import { checkName, driverCheck } from "../driver-check.js";
@@ -159,11 +159,17 @@ export const checks: StepHandler = async (ctx, id) => {
   // AC-66: a weakened frozen test or a changed check config goes to the human before any check runs.
   // Q1: a change the implementer listed with its reason does not stop the driver; the review and gate:accept show it.
   const listed = lastCallOutput(ctx, "implement", parseImplement)?.testChanges ?? [];
-  task.pendingChanges = splitListed(newChanges(ctx.projectDir, task, ctx.cfg.testGlobs), listed).rest;
+  // Q1: a listed test that names an AC id pins a spec decision: the human decides, like a test conflict.
+  // The three reads of the task diff run no command and write no file, so they share their git answers.
+  const found = reusingReads(() => ({
+    changes: newChanges(ctx.projectDir, task, ctx.cfg.testGlobs),
+    pinned: pinnedTitles(ctx.projectDir, task, listed),
+    passed: newPassedChanges(ctx.projectDir, task, ctx.cfg.testGlobs),
+  }));
+  task.pendingChanges = splitListed(found.changes, listed).rest;
   if (listed.length > 0) task.listedChanges = listed.map((l) => `${l.test} — ${l.reason}`);
   else delete task.listedChanges;
-  // Q1: a listed test that names an AC id pins a spec decision: the human decides, like a test conflict.
-  const pinned = pinnedTitles(ctx.projectDir, task, listed);
+  const { pinned, passed } = found;
   if (pinned.length > 0) {
     // Q1: the titles on the card are what answer a allows; a title that appears later stops again.
     task.conflictChanges = pinned;
@@ -176,7 +182,6 @@ export const checks: StepHandler = async (ctx, id) => {
     return toLimit(ctx, "tests-changed", taskNext("checks", task.id));
   }
   // Defect 58: a test runner config that only lists new test files passes; the human sees it at gate:accept.
-  const passed = newPassedChanges(ctx.projectDir, task, ctx.cfg.testGlobs);
   if (passed.length > 0) task.passedChanges = passed;
   else delete task.passedChanges;
   finishReplaceVerify(ctx, task);
@@ -201,14 +206,17 @@ export const checks: StepHandler = async (ctx, id) => {
     if (head !== task.leftHead) task.handCommit = head;
     task.leftHead = head;
   }
-  const related = taskRelatedCommand(ctx, task) !== "";
+  // The checks have run, so git is asked again; the related command and the review rule then share the answers.
+  // cycle1 AC-3: the review rule decides from the task diff, in every mode; an empty diff is reviewed too (AC-20, AC-46).
+  // Q1: a listed change replaces the tests-changed stop, so the review always checks it, in every mode.
+  const listedReview = (task.listedChanges ?? []).length > 0;
+  const { related, review } = reusingReads(() => ({
+    related: taskRelatedCommand(ctx, task) !== "",
+    review: red.length === 0 && (listedReview || reviewPlan(ctx.projectDir, baseOf(task), ctx.cfg, 0, stageSpec(ctx)).review),
+  }));
   // Q1: `v` covers the related check too, so the answer stays in the run until that step has run.
   if (red.length > 0 || !related) delete ctx.run.handFix;
   if (red.length > 0) return failCheck(ctx, task, red, handFix);
-  // Q1: a listed change replaces the tests-changed stop, so the review always checks it, in every mode.
-  if ((task.listedChanges ?? []).length > 0) return { type: "review" };
-  // cycle1 AC-3: the review rule decides from the task diff, in every mode; an empty diff is reviewed too (AC-20, AC-46).
-  const plan = reviewPlan(ctx.projectDir, baseOf(task), ctx.cfg, 0, stageSpec(ctx));
-  if (plan.review) return { type: "review" };
+  if (review) return { type: "review" };
   return { type: related ? "related" : "commit" };
 };

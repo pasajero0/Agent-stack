@@ -5,7 +5,7 @@
 import { closeSync, lstatSync, openSync, readSync } from "node:fs";
 import { basename, join } from "node:path";
 import { globMatch } from "../../checks.js";
-import { diffLines, git, taskDiffPaths } from "../../git.js";
+import { diffLines, git, reusingReads, taskDiffPaths } from "../../git.js";
 import type { RunConfig } from "../../types-modules.js";
 import { isCheckConfig } from "../frozen-config.js";
 
@@ -110,6 +110,11 @@ export function isNeverSkip(dir: string, path: string, gitExec: ReadonlySet<stri
  * file is never-skip, there is no listed change, and the diff lines are at most its `maxLines`. At most 6 git calls.
  */
 export function reviewPlan(dir: string, base: string, cfg: ReviewRuleConfig, listedCount: number, spec: string | null): ReviewPlan {
+  // The paths and the line count both list the untracked files: one git call answers both.
+  return reusingReads(() => decide(dir, base, cfg, listedCount, spec));
+}
+
+function decide(dir: string, base: string, cfg: ReviewRuleConfig, listedCount: number, spec: string | null): ReviewPlan {
   const files = taskDiffPaths(dir, base).filter((p) => p !== spec);
   const lines = diffLines(dir, base);
   const gitExec = files.length === 0 ? new Set<string>() : gitExecutables(dir, base);
