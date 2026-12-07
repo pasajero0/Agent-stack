@@ -4,7 +4,7 @@ import { startRun } from "../../src/run/engine/index.js";
 import { closeStep, estimateText, openStep, timeFacts, times } from "../../src/run/engine/timing.js";
 import type { RunFile } from "../../src/run/types.js";
 import { impl, makeFakeExecutable, quickRepo, repo, text } from "./engine-fixture.js";
-import { plan, toPlanApprove } from "./engine-task-fixture.js";
+import { plan, toPlanApprove } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

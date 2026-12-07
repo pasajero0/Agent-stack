@@ -14,7 +14,7 @@ import { readMapLines } from "../../src/run/engine/steps-scout.js";
 import { clarifyPrompt, planPrompt, specPrompt } from "../../src/run/prompts.js";
 import { runDir } from "../../src/run/store.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
-import { clarify, mergeSpec, patchRun, plan, scout, spec, TASK_DESC, toSpecMerge } from "./engine-task-fixture.js";
+import { clarify, mergeSpec, patchRun, plan, scout, spec, TASK_DESC, toSpecMerge } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

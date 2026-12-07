@@ -6,7 +6,7 @@ import { cleanupProjects, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { needsRerun } from "../../src/run/engine/cycle/checks.js";
 import { DESC, impl, makeFakeExecutable, quickRepo, repo, review, text, type Json, type Repo } from "./engine-fixture.js";
-import { plan, toPlanApprove } from "./engine-task-fixture.js";
+import { plan, toPlanApprove } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

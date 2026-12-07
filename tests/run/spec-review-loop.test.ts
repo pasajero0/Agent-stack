@@ -14,7 +14,7 @@ import { findingsFacts, parseFindings, readFindings } from "../../src/run/engine
 import { stageTmp } from "../../src/run/engine/plan-file.js";
 import { specPrompt } from "../../src/run/prompts.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
-import { clarify, scout, spec, specMd, STAGE, TASK_DESC } from "./engine-task-fixture.js";
+import { clarify, scout, spec, specMd, STAGE, TASK_DESC } from "./engine-story-fixture.js";
 
 const TEMPLATES = join(dirname(fileURLToPath(import.meta.url)), "../../templates/claude");
 const read = (p: string): string => readFileSync(join(TEMPLATES, p), "utf8").replace(/\s+/g, " ");

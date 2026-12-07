@@ -11,7 +11,7 @@ import type { Routing } from "../../src/run/routing.js";
 import { runDir } from "../../src/run/store.js";
 import { cleanupProjects, write } from "../hooks/fixture.js";
 import { DEAD_PID, DESC, impl, makeFakeExecutable, quietProcesses, repo, sh, text, type Json, type Repo } from "./engine-fixture.js";
-import { toSpecMerge } from "./engine-task-fixture.js";
+import { toSpecMerge } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

@@ -5,7 +5,7 @@ import { cleanupProjects } from "../hooks/fixture.js";
 import { parsePlan } from "../../src/run/engine/plan-file.js";
 import { roleSchemas } from "../../src/run/schemas.js";
 import { makeFakeExecutable, repo, text } from "./engine-fixture.js";
-import { plan, TASKS_PATH, toPlanApprove, toSpecMerge, mergeSpec } from "./engine-task-fixture.js";
+import { plan, TASKS_PATH, toPlanApprove, toSpecMerge, mergeSpec } from "./engine-story-fixture.js";
 import { resumeRun } from "../../src/run/engine/index.js";
 
 beforeAll(makeFakeExecutable);

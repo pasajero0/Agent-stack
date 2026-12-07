@@ -10,7 +10,7 @@ import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun, startRun, statusRun } from "../../src/run/engine/index.js";
 import { SPEC_FLOWS } from "../../src/run/spec-flow.js";
 import { impl, makeFakeExecutable, repo, review, sh, text, type Repo } from "./engine-fixture.js";
-import { clarify, plan, prompter, scout, spec, SPEC_PATH, specMd, STAGE, TASK_DESC, twoTasksDone } from "./engine-task-fixture.js";
+import { clarify, plan, prompter, scout, spec, SPEC_PATH, specMd, STAGE, TASK_DESC, twoTasksDone } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

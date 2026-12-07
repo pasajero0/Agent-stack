@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
-import { clarify, scout, TASK_DESC } from "./engine-task-fixture.js";
+import { clarify, scout, TASK_DESC } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

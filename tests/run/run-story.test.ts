@@ -8,7 +8,7 @@ import { runCommand } from "../../src/commands/run.js";
 import { runDir } from "../../src/run/store.js";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { DESC, makeFakeExecutable, quietProcesses, repo, type Repo } from "./engine-fixture.js";
-import { clarify, scout, spec, TASK_DESC } from "./engine-task-fixture.js";
+import { clarify, scout, spec, TASK_DESC } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

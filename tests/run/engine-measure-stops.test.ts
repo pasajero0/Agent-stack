@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
-import { plan, toPlanApprove, twoTasksDone } from "./engine-task-fixture.js";
+import { plan, toPlanApprove, twoTasksDone } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

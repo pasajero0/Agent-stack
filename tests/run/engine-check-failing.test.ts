@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { DESC, impl, makeFakeExecutable, repo, review, text } from "./engine-fixture.js";
-import { plan, toPlanApprove } from "./engine-task-fixture.js";
+import { plan, toPlanApprove } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

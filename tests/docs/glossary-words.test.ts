@@ -99,7 +99,7 @@ const ALLOW: readonly Allowed[] = [
 
   // Tests: a stage that has only tasks.json.
   { file: "tests/hooks/gates.test.ts", text: 'const OLD = ".claude/tmp/A0/tasks.json";', reason: OLD_PLAN },
-  { file: "tests/run/engine-task-fixture.ts", text: 'export const OLD_TASKS_PATH = ".claude/tmp/B1/tasks.json";', reason: OLD_PLAN },
+  { file: "tests/run/engine-story-fixture.ts", text: 'export const OLD_TASKS_PATH = ".claude/tmp/B1/tasks.json";', reason: OLD_PLAN },
 
   // Tests: the removed command, mode word and health flag.
   { file: "tests/run/run-story.test.ts", text: "`run quick` is removed (ADR 0015)", reason: REMOVED_COMMAND },

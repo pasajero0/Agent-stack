@@ -10,7 +10,7 @@ import { cleanupProjects } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { runDir } from "../../src/run/store.js";
 import { makeFakeExecutable, repo, text, type Json, type LoggedCall, type Repo } from "./engine-fixture.js";
-import { clarify, patchRun, scout, TASK_DESC } from "./engine-task-fixture.js";
+import { clarify, patchRun, scout, TASK_DESC } from "./engine-story-fixture.js";
 
 /** Switches for the fs and parse failures this file makes (off by default, reset after each test). */
 const fail = vi.hoisted(() => ({ write: false, rename: false, parse: false }));

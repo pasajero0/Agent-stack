@@ -12,7 +12,7 @@ import { newTask } from "../../src/run/engine/context.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import type { CycleRecord } from "../../src/run/types.js";
 import { DEAD_PID, impl, makeFakeExecutable, repo, sh, text, type Json, type Repo } from "./engine-fixture.js";
-import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, twoTasksDone, TWO_TASKS, type PlanSubtask } from "./engine-task-fixture.js";
+import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, twoTasksDone, TWO_TASKS, type PlanSubtask } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

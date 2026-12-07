@@ -18,7 +18,7 @@ import {
   TASK_DESC,
   twoTasksDone,
   WORK_BRANCH,
-} from "./engine-task-fixture.js";
+} from "./engine-story-fixture.js";
 
 const QUICK_DESC = "Tidy the readme wording";
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");

@@ -4,7 +4,7 @@ import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { invalidLimitText, limitAnswers } from "../../src/run/engine/gates/limit-card.js";
 import type { Routing } from "../../src/run/routing.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
-import { patchRun, plan, toPlanApprove, twoTasksDone, TWO_TASKS, type PlanSubtask } from "./engine-task-fixture.js";
+import { patchRun, plan, toPlanApprove, twoTasksDone, TWO_TASKS, type PlanSubtask } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

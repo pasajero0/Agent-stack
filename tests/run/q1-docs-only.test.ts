@@ -12,7 +12,7 @@ import { resumeRun } from "../../src/run/engine/index.js";
 import { parseTasks } from "../../src/run/engine/plan-file.js";
 import { reviewPrompt } from "../../src/run/engine/prompts-task.js";
 import { impl, makeFakeExecutable, repo, review, sh, text, type LoggedCall } from "./engine-fixture.js";
-import { plan, planSubtasks, toPlanApprove, type PlanSubtask } from "./engine-task-fixture.js";
+import { plan, planSubtasks, toPlanApprove, type PlanSubtask } from "./engine-story-fixture.js";
 
 const tmpDirs: string[] = [];
 

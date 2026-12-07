@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
 import { resumeRun } from "../../src/run/engine/index.js";
 import { impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
-import { mergeSpec, plan, prompter, toPlanApprove, toSpecMerge, type PlanSubtask } from "./engine-task-fixture.js";
+import { mergeSpec, plan, prompter, toPlanApprove, toSpecMerge, type PlanSubtask } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

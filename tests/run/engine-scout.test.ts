@@ -11,7 +11,7 @@ import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { roleSchemas } from "../../src/run/schemas.js";
 import { runDir } from "../../src/run/store.js";
 import { impl, makeFakeExecutable, quickRepo, repo, sh, text, type Json, type LoggedCall, type Repo } from "./engine-fixture.js";
-import { clarify, patchRun, scout, TASK_DESC } from "./engine-task-fixture.js";
+import { clarify, patchRun, scout, TASK_DESC } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

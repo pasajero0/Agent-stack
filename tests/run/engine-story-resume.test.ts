@@ -22,7 +22,7 @@ import {
   toSpecMerge,
   TWO_TASKS,
   WORK_BRANCH,
-} from "./engine-task-fixture.js";
+} from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

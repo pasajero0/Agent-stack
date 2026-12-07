@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { DESC, impl, makeFakeExecutable, repo, review, text, type Json, type Repo } from "./engine-fixture.js";
-import { plan, toPlanApprove, type PlanSubtask } from "./engine-task-fixture.js";
+import { plan, toPlanApprove, type PlanSubtask } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

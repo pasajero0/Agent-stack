@@ -20,7 +20,7 @@ import {
   TWO_TASKS,
   twoTasksDone,
   WORK_BRANCH,
-} from "./engine-task-fixture.js";
+} from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

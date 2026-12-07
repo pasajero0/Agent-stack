@@ -8,7 +8,7 @@ import { readPlan } from "../../src/run/engine/plan-file.js";
 import { loadRunConfig } from "../../src/run/config.js";
 import { RunError } from "../../src/run/errors.js";
 import { makeFakeExecutable, text, type Json, type Repo, repo } from "./engine-fixture.js";
-import { patchRun, plan, planSubtasks, STAGE, TASKS_PATH, toPlanApprove, TWO_TASKS, WORK_BRANCH, type PlanSubtask } from "./engine-task-fixture.js";
+import { patchRun, plan, planSubtasks, STAGE, TASKS_PATH, toPlanApprove, TWO_TASKS, WORK_BRANCH, type PlanSubtask } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

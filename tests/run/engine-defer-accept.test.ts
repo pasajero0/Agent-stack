@@ -3,7 +3,7 @@ import { cleanupProjects } from "../hooks/fixture.js";
 import { resumeRun } from "../../src/run/engine/index.js";
 import { finishedText } from "../../src/run/engine/end-texts.js";
 import { impl, makeFakeExecutable, repo, review, text, type Json } from "./engine-fixture.js";
-import { plan, toPlanApprove, type PlanSubtask } from "./engine-task-fixture.js";
+import { plan, toPlanApprove, type PlanSubtask } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

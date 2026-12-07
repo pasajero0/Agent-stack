@@ -12,7 +12,7 @@ import { cleanupProjects, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { writeTaskVerify } from "../../src/run/engine/replace-verify.js";
 import { DESC, impl, makeFakeExecutable, repo, review, text, type Json, type Repo } from "./engine-fixture.js";
-import { plan, TASKS_PATH, toPlanApprove, TWO_TASKS } from "./engine-task-fixture.js";
+import { plan, TASKS_PATH, toPlanApprove, TWO_TASKS } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

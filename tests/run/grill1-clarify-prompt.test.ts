@@ -10,7 +10,7 @@ import { cleanupProjects, git } from "../hooks/fixture.js";
 import { startRun } from "../../src/run/engine/index.js";
 import { clarifyPrompt } from "../../src/run/prompts.js";
 import { makeFakeExecutable, repo, text } from "./engine-fixture.js";
-import { scout, TASK_DESC } from "./engine-task-fixture.js";
+import { scout, TASK_DESC } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

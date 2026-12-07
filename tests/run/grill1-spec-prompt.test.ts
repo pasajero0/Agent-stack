@@ -12,7 +12,7 @@ import { specPrompt } from "../../src/run/prompts.js";
 import { readRunStrict, runDir } from "../../src/run/store.js";
 import type { AnswerRecord } from "../../src/run/types.js";
 import { makeFakeExecutable, repo, text, type Json, type Repo } from "./engine-fixture.js";
-import { clarify, scout, spec, SPEC_PATH, specMd, TASK_DESC } from "./engine-task-fixture.js";
+import { clarify, scout, spec, SPEC_PATH, specMd, TASK_DESC } from "./engine-story-fixture.js";
 
 function project(): string {
   const dir = mkdtempSync(join(tmpdir(), "grill1-sp-"));

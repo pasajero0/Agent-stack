@@ -11,7 +11,7 @@ import { cleanupProjects } from "../hooks/fixture.js";
 import { resumeRun } from "../../src/run/engine/index.js";
 import { taskNext } from "../../src/run/engine/transitions.js";
 import { impl, makeFakeExecutable, repo, review, text, type Json, type Repo } from "./engine-fixture.js";
-import { patchRun, plan, TASKS_PATH, toPlanApprove, TWO_TASKS } from "./engine-task-fixture.js";
+import { patchRun, plan, TASKS_PATH, toPlanApprove, TWO_TASKS } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
