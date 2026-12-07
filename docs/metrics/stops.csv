@@ -133,3 +133,5 @@ format,run_id,task,reason,answer,time
 1,r-20261206-211851,Q1,test-conflict,allow,2026-12-06T22:14:44.588Z
 1,r-20261206-211851,Q1,tests-changed,allow,2026-12-06T22:14:51.600Z
 1,r-20261206-211851,Q1,attempts,fixed,2026-12-06T22:23:38.620Z
+1,r-20261207-022233,Q1,test-conflict,allow,2026-12-07T01:29:03.726Z
+1,r-20261207-022233,Q1,attempts,cancel,2026-12-07T01:55:21.882Z
