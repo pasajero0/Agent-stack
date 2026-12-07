@@ -121,6 +121,22 @@ describe("run story --from-plan: the runner over the committed plan", () => {
     expect(r.run().tasks.map((t) => t.attempts)).toEqual([2, 1]);
   });
 
+  it("replan2 AC-4: old-name patches and earlier runs' replan patches keep their bytes", async () => {
+    const r = branchRepo();
+    commitPlan(r);
+    const patches = {
+      [`.claude/tmp/${STAGE}/replan-1-T3.patch`]: "old-name patch\n",
+      ".claude/tmp/runs/r-20000101-000000/replan-1-T3.patch": "earlier run's patch\n",
+    };
+    for (const [path, body] of Object.entries(patches)) write(r.dir, path, body);
+    const oldCopy = `.claude/tmp/${STAGE}/tasks.before-replan.json`;
+    write(r.dir, oldCopy, "{}\n");
+    r.script(twoTasksDone());
+    expect(await start(r), text(r)).toBe(3);
+    for (const [path, body] of Object.entries(patches)) expect(readFileSync(join(r.dir, path), "utf8"), path).toBe(body);
+    expect(existsSync(join(r.dir, oldCopy))).toBe(false);
+  });
+
   it("ADR-0016 P2: a spec changed mid-run can be replanned", async () => {
     const r = branchRepo();
     commitPlan(r);
