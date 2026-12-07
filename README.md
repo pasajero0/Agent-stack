@@ -464,6 +464,8 @@ vars. Besides privacy, this is the cost: the connectors alone added about 150k t
       has your own logins. A deny rule blocks in every permission mode.
     - **WebFetch and every MCP tool ask each time:** `permissions.ask` has `WebFetch` and `mcp__*`. Claude Code
       asks also in `bypassPermissions`, because an explicit ask rule wins there.
+    - **A release branch push asks each time:** `permissions.ask` has `Bash(git push origin release/*)` and
+      `Bash(git push --dry-run origin release/*)`. guard-bash blocks every other push.
     - **WebSearch is allowed and is not limited.**
     - **The Read tool:** guard-file asks before it reads env files and key files (see the secret folders below).
     - **To open a channel:** remove its entry from `.claude/settings.json` by hand. `update` keeps it removed

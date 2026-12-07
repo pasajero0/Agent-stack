@@ -4,7 +4,8 @@
 
 - **A release branch push reaches the permission rules:** guard-bash lets `git push [--dry-run] origin release/NAME`
   through, as the whole command, so an `ask` rule in `settings.json` can ask. It blocks every other push, and
-  `.claude/bin/verify` still refuses every push.
+  `.claude/bin/verify` still refuses every push. `generate` and `update` write the two `permissions.ask` rules for
+  it: `Bash(git push origin release/*)` and `Bash(git push --dry-run origin release/*)`.
 
 ## 0.6.9 — Stability: one task cycle, a review on every task, fewer driver stops
 
