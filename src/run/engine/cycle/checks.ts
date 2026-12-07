@@ -10,7 +10,7 @@ import { splitListed } from "../frozen.js";
 import { cutTarget } from "../progress.js";
 import { finishReplaceVerify } from "../replace-verify.js";
 import { changedFiles, changedTestFiles, failingTestFiles, noteGreen, relatedCommand, testFileCommand, workTree } from "../test-files.js";
-import { baseOf, dropVerifyLock, lintItems, taskOf, toLimit } from "../task-core.js";
+import { baseOf, dropVerifyLock, lintItems, taskOf, timeoutWhy, toLimit } from "../task-core.js";
 import { newChanges, newPassedChanges, pinnedTitles, testChangesText } from "../task-changes.js";
 import { taskNext } from "../transitions.js";
 import { lastCallOutput } from "./implement.js";
@@ -163,7 +163,7 @@ export const checks: StepHandler = async (ctx, id) => {
   const red = runs.flatMap((r, i) => {
     const item = items[i];
     if (item && r.timedOut) {
-      return [`Check failed: \`${r.cmd}\` timed out after ${ctx.cfg.checkTimeoutMin} min (checkTimeoutMin). Fix what makes it hang.\nLast lines of its output:\n${r.tail}`];
+      return [`Check failed: \`${r.cmd}\` ${timeoutWhy(ctx, r).text}. Fix what makes it hang.\nLast lines of its output:\n${r.tail}`];
     }
     return item && !r.skipped && r.exit !== 0 ? [checkFeedback(ctx, item, r)] : [];
   });

@@ -12,6 +12,7 @@ const DEFAULTS = {
   maxTurns: 60,
   stepTimeoutMin: 30,
   checkTimeoutMin: 15,
+  checkSilentMin: 5,
   quietTimeoutMin: 5,
   quickReviewLines: 120,
   attempts: 2,
@@ -97,12 +98,15 @@ function loadLevels(o: Obj): { loadWarn: number; maxLoad: number; loadResume: nu
   return { loadWarn, maxLoad, loadResume };
 }
 
-/** `run.awakeAtGateMin`: minutes the machine stays awake at a gate; 0 means until the run ends. */
-function awakeAtGateMin(o: Obj): number {
-  const v = o.awakeAtGateMin;
-  if (v === undefined) return DEFAULTS.awakeAtGateMin;
+/**
+ * A number of minutes where 0 has its own meaning: `run.awakeAtGateMin` (0: until the run ends) and
+ * `run.checkSilentMin` (0: no silence limit).
+ */
+function minutesOrZero(o: Obj, key: "awakeAtGateMin" | "checkSilentMin"): number {
+  const v = o[key];
+  if (v === undefined) return DEFAULTS[key];
   if (typeof v !== "number" || !Number.isFinite(v) || v < 0) {
-    throw new RunError(`gates.json run.awakeAtGateMin must be a number of minutes, 0 or above; got ${JSON.stringify(v)}. Fix .claude/gates.json.`, 1);
+    throw new RunError(`gates.json run.${key} must be a number of minutes, 0 or above; got ${JSON.stringify(v)}. Fix .claude/gates.json.`, 1);
   }
   return v;
 }
@@ -171,13 +175,14 @@ export function loadRunConfig(projectDir: string): RunConfig {
     fuse: fuse(run),
     stepTimeoutMin: positive(run, "stepTimeoutMin", DEFAULTS.stepTimeoutMin),
     checkTimeoutMin: positive(run, "checkTimeoutMin", DEFAULTS.checkTimeoutMin),
+    checkSilentMin: minutesOrZero(run, "checkSilentMin"),
     quietTimeoutMin: positive(run, "quietTimeoutMin", DEFAULTS.quietTimeoutMin),
     quickReviewLines: positiveInt(run, "quickReviewLines", DEFAULTS.quickReviewLines),
     attempts: positiveInt(run, "attempts", DEFAULTS.attempts),
     reviewSkip: reviewSkip(run, "reviewSkip"),
     // Q1 load guard: the 1-minute load average above which the driver warns, waits (the load pause) and goes on again.
     ...loadLevels(run),
-    awakeAtGateMin: awakeAtGateMin(run),
+    awakeAtGateMin: minutesOrZero(run, "awakeAtGateMin"),
     commands: {
       test: str(cmds, "test", "", "commands.test"),
       lint: str(cmds, "lint", "", "commands.lint"),

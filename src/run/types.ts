@@ -273,6 +273,8 @@ export interface RunConfig extends LoadSettings {
   fuse: Fuse;
   stepTimeoutMin: number;
   checkTimeoutMin: number;
+  /** Q1: minutes a check may print no new line before the driver stops it as hung and runs it once more; 0 is off (default 5). */
+  checkSilentMin: number;
   /** Q1: minutes a call may print nothing, with no Bash tool open, before the driver stops it and starts it again. */
   quietTimeoutMin: number;
   quickReviewLines: number;

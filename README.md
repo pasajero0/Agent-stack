@@ -387,7 +387,7 @@ Hints print the command as you started it (`agent-stack run …`, or `node <path
 the settings that are missing without changing a value you set:
 
 ```json
-{ "run": { "maxTurns": 60, "fuse": { "calls": 40 }, "stepTimeoutMin": 30, "checkTimeoutMin": 15, "quietTimeoutMin": 5, "quickReviewLines": 120, "awakeAtGateMin": 20 } }
+{ "run": { "maxTurns": 60, "fuse": { "calls": 40 }, "stepTimeoutMin": 30, "checkTimeoutMin": 15, "checkSilentMin": 5, "quietTimeoutMin": 5, "quickReviewLines": 120, "awakeAtGateMin": 20 } }
 ```
 
 `awakeAtGateMin` is how long the machine stays awake while the driver waits at a gate (default 20 minutes; 0 means
@@ -409,6 +409,10 @@ Turns per call, attempts per task and the review-loop stop apply whatever the ki
 A call that was killed, or whose result has no cost, counts as unknown cost, and the gates name those calls.
 A check that runs past `checkTimeoutMin` stops the run with exit 1 and counts no attempt: fix what hangs, then
 `--resume`.
+If a check command prints no new line for `checkSilentMin` minutes (default 5, 0 turns it off), the driver stops it
+as hung and runs it once more. If the second run is silent that long too, the check counts as timed out. A command
+that is quiet by design for longer needs a higher value: `.claude/bin/verify` prints a line only when a task's verify
+ends.
 If a check command ends red (a non-zero exit), the driver runs it once more before it decides. If the second
 run is green, the check counts as green, and gate `accept` shows the line
 `check passed on a second run: <command> (first exit <n>)`. If it is red too, the attempt fails with the

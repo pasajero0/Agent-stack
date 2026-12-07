@@ -232,6 +232,7 @@
         },
         "stepTimeoutMin": { "type": "number", "exclusiveMinimum": 0, "description": "The minutes a model call may take.", "default": 30 },
         "checkTimeoutMin": { "type": "number", "exclusiveMinimum": 0, "description": "The minutes a check command may take.", "default": 15 },
+        "checkSilentMin": { "type": "number", "minimum": 0, "description": "The minutes a check command may print no new line before it is stopped as hung and run once more; 0 turns this off.", "default": 5 },
         "quietTimeoutMin": { "type": "number", "exclusiveMinimum": 0, "description": "The minutes a model call may stay quiet before it is stopped and started once more.", "default": 5 },
         "quickReviewLines": { "type": "integer", "minimum": 1, "description": "The diff lines up to which a review is small (sonnet).", "default": 120 },
         "attempts": { "type": "integer", "minimum": 1, "description": "The attempts one task may use, shared by every kind of failure.", "default": 2 },

@@ -20,6 +20,7 @@ const RUN_SETTINGS = {
   fuse: { calls: 40 },
   stepTimeoutMin: 30,
   checkTimeoutMin: 15,
+  checkSilentMin: 5,
   quietTimeoutMin: 5,
   quickReviewLines: 120,
   attempts: 2,

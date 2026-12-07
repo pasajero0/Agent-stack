@@ -134,6 +134,7 @@ export function runSettingDefaults(): Record<string, unknown> {
     fuse: { calls: 40 },
     stepTimeoutMin: 30,
     checkTimeoutMin: 15,
+    checkSilentMin: 5,
     quietTimeoutMin: 5,
     quickReviewLines: 120,
     // cycle1: run.reviewSkip is never written here; absent means every task is reviewed.

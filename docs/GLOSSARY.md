@@ -341,6 +341,8 @@ it here first.
 - **Iterations per task** — the mean `attempts` of the started tasks. 1.0 means every task passed the first time.
 - **Quiet stop** — the driver stopped a call because it printed nothing for `run.quietTimeoutMin`, with no Bash tool
   open, and started it again. The run file keeps each one in `quietStops`.
+- **Hung check** — a check command that printed no new output line for `run.checkSilentMin` minutes. The driver
+  stops it and runs it once more; if the second run is silent that long too, the check counts as timed out.
 - **Metrics tables** — the CSV files under `docs/metrics/` that `agent-stack metrics` writes: from the run records
   `runs.csv`, `steps.csv`, `stops.csv`, `gates.csv` and `calls.csv` (one row per run, step, limit stop, gate answer
   and call); from the repo `evals.csv` (eval results files), `defects.csv` (`docs/defects.md`) and `health.csv`
