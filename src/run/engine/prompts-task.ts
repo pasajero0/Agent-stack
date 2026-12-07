@@ -23,7 +23,7 @@ export function implementPrompt(
   const lines = [
     "# Role: implement",
     "",
-    "The driver has created the branch and recorded this task's base. The driver, not you, runs the checks, the review and the commit. You must not commit, branch or edit tasks.json.",
+    "The driver has created the branch and recorded this task's base. The driver, not you, runs the checks, the review and the commit. You must not commit, branch or edit subtasks.json.",
     "",
     "Rules (.claude/agents/implementer.md); follow 'Under the driver':",
     "",

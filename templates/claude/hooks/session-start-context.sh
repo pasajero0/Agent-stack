@@ -71,7 +71,7 @@ stage=$(active_stage)
 if [ -n "$stage" ]; then
   tasks=$(tasks_file)
   if [ -f "$tasks" ]; then
-    progress=$(jq -r '"\([.tasks[] | select(.passes == true)] | length)/\(.tasks | length) tasks passing"' "$tasks" 2>/dev/null || echo "tasks.json unreadable")
+    progress=$(jq -r '"\([.tasks[] | select(.passes == true)] | length)/\(.tasks | length) tasks passing"' "$tasks" 2>/dev/null || echo "${tasks##*/} unreadable")
     echo "📋 Active stage: $stage — $progress (.claude/bin/verify to re-check)."
   else
     # The next step, so the model does not have to remember the order: spec first, then plan.
@@ -84,7 +84,7 @@ if [ -n "$stage" ]; then
     elif [ "$flow" = "branch" ]; then
       # Branch flow (v04 AC-89): the spec must be committed on HEAD; the base ref is not read.
       if git -C "$PROJECT_DIR" cat-file -e "HEAD:$spec" 2>/dev/null; then
-        echo "📋 Active stage: $stage — spec committed on this branch, no tasks.json yet. Next: /plan $stage$closed."
+        echo "📋 Active stage: $stage — spec committed on this branch, no subtasks.json yet. Next: /plan $stage$closed."
       else
         echo "📋 Active stage: $stage — no spec committed on this branch yet. Next: /spec $stage, commit it, then the human approves it (gate:spec-approve)."
       fi
@@ -95,7 +95,7 @@ if [ -n "$stage" ]; then
     elif ! git -C "$PROJECT_DIR" cat-file -e "HEAD:$spec" 2>/dev/null; then
       echo "📋 Active stage: $stage — the spec is merged into $ref but not in this branch. Next: merge or rebase on $ref."
     else
-      echo "📋 Active stage: $stage — spec merged, no tasks.json yet. Next: /plan $stage$closed."
+      echo "📋 Active stage: $stage — spec merged, no subtasks.json yet. Next: /plan $stage$closed."
     fi
   fi
   echo

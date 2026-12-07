@@ -126,7 +126,7 @@ describe("cycle1 AC-6: a dry verify that does not run", () => {
   it("cycle1 AC-6: a dry verify refused by the allow list stops at gate:limit refused-command", async () => {
     const r = repo({ test: "bash swap.sh", run: { allowedCommands: ["bash swap.sh", "true", "test", ".claude/bin/verify", ".claude/bin/trace"] } });
     // base-check runs after the approve: it rewrites T1's verify, as a hand edit would.
-    write(r.dir, "swap.sh", "#!/bin/sh\nsed -i.bak 's/test -f hello.txt/npx foo/' .claude/tmp/B1/tasks.json\n");
+    write(r.dir, "swap.sh", "#!/bin/sh\nsed -i.bak 's/test -f hello.txt/npx foo/' .claude/tmp/B1/subtasks.json\n");
     chmodSync(join(r.dir, "swap.sh"), 0o755);
     git(r.dir, "add", "-A");
     git(r.dir, "commit", "-q", "-m", "chore: swap");

@@ -18,7 +18,7 @@ beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
 
 const DEFAULT_LIST = "true · test · grep · .claude/bin/verify · .claude/bin/trace · .claude/bin/health";
-const TO_GO_ON = "To go on: change the command (tasks.json or commands.* in gates.json) or add an entry to run.allowedCommands, by hand; then retry.";
+const TO_GO_ON = "To go on: change the command (subtasks.json or commands.* in gates.json) or add an entry to run.allowedCommands, by hand; then retry.";
 
 /** Commits every change of the work tree, so a step that needs a clean tree runs. */
 function commitAll(r: Repo, msg: string): void {
@@ -74,7 +74,7 @@ describe("allow1: a refused command at a check stops at gate:limit", () => {
   it("allow1 AC-10: a task verify changed after approve stops at implement:T1 before the implement call", async () => {
     const r = repo({ test: "bash swap.sh", run: { allowedCommands: ["bash swap.sh", "true", "test", ".claude/bin/verify", ".claude/bin/trace"] } });
     // base-check runs after the approve: it rewrites T1's verify, as a hand edit would.
-    script(r, "swap.sh", "sed -i.bak 's/test -f hello.txt/npx foo/' .claude/tmp/B1/tasks.json");
+    script(r, "swap.sh", "sed -i.bak 's/test -f hello.txt/npx foo/' .claude/tmp/B1/subtasks.json");
     await toPlanApprove(r, [plan()]);
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
     const run = r.run();

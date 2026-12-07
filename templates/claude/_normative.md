@@ -71,7 +71,7 @@ context — so do trivial things directly and delegate when it buys a cheaper mo
 | Work | Subagent | Model |
 | --- | --- | --- |
 | fact lookups in the repo | researcher | haiku |
-| one task from tasks.json | implementer | from `.claude/gates.json → routing` |
+| one task from subtasks.json | implementer | from `.claude/gates.json → routing` |
 | spec review, code review | spec-reviewer, code-reviewer | opus |
 
 Under the driver (`agent-stack run`), the implementer's model and effort come from `.claude/gates.json →

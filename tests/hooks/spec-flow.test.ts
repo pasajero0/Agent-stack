@@ -66,7 +66,7 @@ function start(dir: string) {
   return runHook(dir, "session-start-context.sh", { session_id: "t", cwd: dir, source: "startup" });
 }
 const SPEC_ON_BRANCH =
-  "📋 Active stage: B1 — spec committed on this branch, no tasks.json yet. Next: /plan B1 (code is closed until then).";
+  "📋 Active stage: B1 — spec committed on this branch, no subtasks.json yet. Next: /plan B1 (code is closed until then).";
 const NO_SPEC_ON_BRANCH =
   "📋 Active stage: B1 — no spec committed on this branch yet. Next: /spec B1, commit it, then the human approves it (gate:spec-approve).";
 
@@ -87,7 +87,7 @@ describe("spec flow: session-start hint (flow1)", () => {
     specAndPlan(dir);
     rmSync(join(dir, TASKS));
     const r = start(dir);
-    expect(r.stdout).toContain("spec committed on this branch, no tasks.json yet. Next: /plan B1.\n");
+    expect(r.stdout).toContain("spec committed on this branch, no subtasks.json yet. Next: /plan B1.\n");
     expect(r.stdout).not.toContain("code is closed until then");
   });
 

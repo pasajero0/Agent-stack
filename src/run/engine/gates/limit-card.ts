@@ -51,7 +51,7 @@ export function limitPrompt(reason: string, routing: Routing, scope?: LimitScope
     case "refused-command":
       return {
         text: "change the command or the allow list by hand, then retry; or cancel",
-        answers: [{ key: "r", follows: null, label: "retry (gates.json and tasks.json are read again; no attempt is counted)" }, A.cancel],
+        answers: [{ key: "r", follows: null, label: "retry (gates.json and subtasks.json are read again; no attempt is counted)" }, A.cancel],
       };
     case "network":
       return {
@@ -105,6 +105,6 @@ export function refusedFacts(refused: NonNullable<RunFile["refused"]>, entries: 
     `Refused: ${refused.what}: ${refused.cmd}`,
     `Why: ${refused.why}`,
     `Allowed (${from}): ${entries.length > 0 ? entries.join(" · ") : "(none)"}`,
-    "To go on: change the command (tasks.json or commands.* in gates.json) or add an entry to run.allowedCommands, by hand; then retry.",
+    "To go on: change the command (subtasks.json or commands.* in gates.json) or add an entry to run.allowedCommands, by hand; then retry.",
   ];
 }

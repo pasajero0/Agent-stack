@@ -1,10 +1,10 @@
 /**
- * The stage's `tasks.json` and spec as the driver reads them. Spec: docs/specs/v04/SPEC.md, Terms "Valid plan",
+ * The stage's plan file (`subtasks.json`) and spec as the driver reads them. Spec: docs/specs/v04/SPEC.md, Terms "Valid plan",
  * "Criterion text", "Risk words"; AC-12, AC-13, AC-45.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { git } from "../git.js";
@@ -28,8 +28,21 @@ export interface PlanSubtask {
 
 export const stageTmp = (stage: string): string => `.claude/tmp/${stage}`;
 /** The name of a story's plan file in the stage's tmp folder. */
-export const PLAN_FILE = "tasks.json";
-export const tasksPath = (dir: string, stage: string): string => join(dir, stageTmp(stage), PLAN_FILE);
+export const PLAN_FILE = "subtasks.json";
+/** The name until 0.6.9 (ADR 0015): read when the stage has no PLAN_FILE, and never renamed. */
+const OLD_PLAN_FILE = "tasks.json";
+/** Where a new plan is written. */
+export const newPlanPath = (dir: string, stage: string): string => join(dir, stageTmp(stage), PLAN_FILE);
+/** The stage's plan on disk: PLAN_FILE, else the old file; with neither, the path of PLAN_FILE. */
+export function planPath(dir: string, stage: string): string {
+  const file = newPlanPath(dir, stage);
+  const old = join(dir, stageTmp(stage), OLD_PLAN_FILE);
+  return !existsSync(file) && existsSync(old) ? old : file;
+}
+/** Removes both plan files, so an old one never comes back in place of a deleted plan. */
+export function removePlanFiles(dir: string, stage: string): void {
+  for (const name of [PLAN_FILE, OLD_PLAN_FILE]) rmSync(join(dir, stageTmp(stage), name), { force: true });
+}
 export const specPath = (cfg: RunConfig, stage: string): string => `${cfg.specsDir}/${stage}/SPEC.md`;
 
 const TIERS: readonly Tier[] = ["S", "M", "L"];
@@ -129,9 +142,9 @@ export function parseTasks(text: string, fresh = true): PlanSubtask[] | string {
   try {
     raw = JSON.parse(text);
   } catch (e) {
-    return `tasks.json is not JSON: ${e instanceof Error ? e.message : String(e)}`;
+    return `the plan is not JSON: ${e instanceof Error ? e.message : String(e)}`;
   }
-  if (!isRecord(raw) || !Array.isArray(raw.tasks) || raw.tasks.length === 0) return "tasks.json needs a non-empty tasks array";
+  if (!isRecord(raw) || !Array.isArray(raw.tasks) || raw.tasks.length === 0) return "the plan needs a non-empty tasks array";
   const seen = new Set<string>();
   const tasks: PlanSubtask[] = [];
   for (const [i, v] of raw.tasks.entries()) {
@@ -174,13 +187,13 @@ function fixByHand(problem: string): string | null {
  * (the run's `specApproved`) the plan is checked against that blob, not the working tree (defer1 AC-11).
  */
 export function readPlan(dir: string, cfg: RunConfig, stage: string, runId: string, approved: string | null = null): PlanSubtask[] {
-  const file = tasksPath(dir, stage);
+  const file = planPath(dir, stage);
   const text = existsSync(file) ? readFileSync(file, "utf8") : "";
-  const r = text === "" ? "tasks.json is missing" : parsePlan(text, planSpec(dir, cfg, stage, approved), false);
+  const r = text === "" ? `${PLAN_FILE} is missing` : parsePlan(text, planSpec(dir, cfg, stage, approved), false);
   if (typeof r === "string") {
     const fix = fixByHand(r);
     const end = fix === null ? "Restore it, or cancel the run." : `${fix}, or cancel the run: ${commandName()} run --cancel ${runId}.`;
-    throw new RunError(`${stageTmp(stage)}/tasks.json is no longer a valid plan: ${r}. ${end}`, 1);
+    throw new RunError(`${stageTmp(stage)}/${basename(file)} is no longer a valid plan: ${r}. ${end}`, 1);
   }
   return r;
 }
@@ -189,23 +202,23 @@ export function readPlan(dir: string, cfg: RunConfig, stage: string, runId: stri
 const BEFORE_PLAN = new Set(["scout", "clarify", "gate:answers", "spec", "gate:spec-approve", "gate:spec-merge", "plan"]);
 
 /**
- * effort1 AC-15: on resume of a story-mode run past plan, the stage's tasks.json (if there) must be a valid plan
+ * effort1 AC-15: on resume of a story-mode run past plan, the stage's plan file (if there) must be a valid plan
  * by readPlan's rules, so a 0.4.7 plan exits 1 before the lock. At plan the file is a leftover: keepLeftover
  * deletes an invalid one and plans again.
  */
 export function requirePlanOnResume(dir: string, cfg: RunConfig, run: RunFile): void {
   if (run.mode !== "story" || run.stage === null || BEFORE_PLAN.has(run.next)) return;
   if (run.next === "gate:limit" && run.returnTo !== null && BEFORE_PLAN.has(run.returnTo)) return;
-  if (!existsSync(tasksPath(dir, run.stage))) return;
+  if (!existsSync(planPath(dir, run.stage))) return;
   readPlan(dir, cfg, run.stage, run.id, run.specApproved);
 }
 
-/** The sha256 of a tasks.json text, kept in a plan-approve reject (AC-14). */
+/** The sha256 of a plan file's text, kept in a plan-approve reject (AC-14). */
 export const planSha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 
-/** Removes the stage's tasks.json and verify.log (AC-14, AC-45). */
+/** Removes the stage's plan and verify.log (AC-14, AC-45). */
 export function deletePlan(dir: string, stage: string): void {
-  rmSync(tasksPath(dir, stage), { force: true });
+  removePlanFiles(dir, stage);
   rmSync(join(dir, stageTmp(stage), "verify.log"), { force: true });
 }
 

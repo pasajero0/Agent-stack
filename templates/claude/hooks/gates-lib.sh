@@ -232,10 +232,18 @@ base_ref() {
 # changes_section → the body of the "## Changes" section of a spec read from stdin.
 changes_section() { awk '/^## Changes/ { f = 1; next } /^## / { f = 0 } f'; }
 
+# tasks_file → the active stage's plan: subtasks.json, or the old tasks.json when only that one is there (a stage
+# planned until 0.6.9; ADR 0015). With neither, the subtasks.json path. Empty with no active stage.
 tasks_file() {
-  local s
+  local s d
   s=$(active_stage)
-  [ -n "$s" ] && printf '%s' "$PROJECT_DIR/.claude/tmp/$s/tasks.json"
+  [ -n "$s" ] || return 1
+  d="$PROJECT_DIR/.claude/tmp/$s"
+  if [ ! -f "$d/subtasks.json" ] && [ -f "$d/tasks.json" ]; then
+    printf '%s' "$d/tasks.json"
+  else
+    printf '%s' "$d/subtasks.json"
+  fi
 }
 
 # driver_run_on_branch [mode] — true only while AGENT_STACK_RUN names a live driver run on this branch:

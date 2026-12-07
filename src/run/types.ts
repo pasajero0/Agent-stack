@@ -115,7 +115,7 @@ export interface GateRecord {
   at: string;
   decision: string;
   comment: string | null;
-  /** A plan-approve reject: the sha256 of the rejected tasks.json, so a leftover copy is known exactly (AC-14). */
+  /** A plan-approve reject: the sha256 of the rejected plan file, so a leftover copy is known exactly (AC-14). */
   planSha256?: string;
   /** A gate:limit (decision) retry: the items the role asked, given back with the answer (AC-57). */
   asked?: string[];
@@ -167,7 +167,7 @@ export interface GateCard {
   /** Indexes of facts the terminal never cuts: a verify, an AC-66 change line, an AC-32 line. */
   keep: number[];
   prompts: CardPrompt[];
-  /** The inputs the gate decides on: the sha256 of tasks.json (plan-approve), the HEAD commit (accept); else null. */
+  /** The inputs the gate decides on: the sha256 of the plan file (plan-approve), the HEAD commit (accept); else null. */
   source: string | null;
   /** The command to continue. */
   hint: string;

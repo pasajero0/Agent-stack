@@ -7,7 +7,7 @@ import { isRecord } from "../../utils/is-record.js";
 import { criterionText } from "../prompts.js";
 import type { CycleRecord } from "../types.js";
 import type { Ctx } from "./context.js";
-import { specAcIds, tasksPath } from "./plan-file.js";
+import { planPath, specAcIds } from "./plan-file.js";
 
 /** The AC ids added, changed and removed between two spec texts (replan1 Terms "Criteria change"). */
 export interface CriteriaChange {
@@ -40,9 +40,9 @@ export function criteriaLine(c: CriteriaChange): string {
   return parts.length === 0 ? "criteria: none added, changed or removed" : `criteria: ${parts.join(" · ")}`;
 }
 
-/** The sub-task ids of the stage's tasks.json, in plan order; empty when it is missing or unreadable. */
+/** The sub-task ids of the stage's plan file, in plan order; empty when it is missing or unreadable. */
 function planIds(dir: string, stage: string): string[] {
-  const file = tasksPath(dir, stage);
+  const file = planPath(dir, stage);
   if (!existsSync(file)) return [];
   try {
     const raw: unknown = JSON.parse(readFileSync(file, "utf8"));

@@ -1,6 +1,6 @@
 /**
  * replan1: the answer `p <reason>` and plain `p` at gate:spec-approve after a change. The driver approves the spec
- * as `a` does, records `replan`, sets the replan marker, keeps the old plan copy and deletes tasks.json, so the plan
+ * as `a` does, records `replan`, sets the replan marker, keeps the old plan copy and deletes the plan file, so the plan
  * step rebuilds the sub-tasks not done; the open sub-task's work goes into the replan patch. While the marker is set,
  * the plan step gets the replan block and the checks of the new sub-tasks from here. Spec:
  * docs/specs/replan1/SPEC.md, Contract "`p <reason>` and plain `p`", "Plan step in replan", "gate:plan-approve after a
@@ -16,7 +16,7 @@ import { invalid } from "./card.js";
 import { newTask, resumeHint, type Ctx } from "./context.js";
 import { aboveBase, CONTROL, diffEmpty, resetToBase, writePatch } from "./defer.js";
 import { recordGate } from "./gates/common.js";
-import { parsePlan, parseTasks, specAcIds, stageTmp, tasksPath, type PlanSubtask } from "./plan-file.js";
+import { parsePlan, parseTasks, planPath, removePlanFiles, specAcIds, stageTmp, type PlanSubtask } from "./plan-file.js";
 import { blobText, commitReason, MAX_REASON, rebaseOpenTask, recordedChange, specBlob } from "./spec-change.js";
 import { criteriaChange, criteriaLine, notDoneIds, type CriteriaChange } from "./spec-criteria.js";
 import { parseNext, type StepEvent } from "./transitions.js";
@@ -24,7 +24,7 @@ import { parseNext, type StepEvent } from "./transitions.js";
 /** True for `p` alone or `p` and text: the answer approves a changed spec, then replans. */
 export const isReplanAnswer = (s: string): boolean => /^p(\s|$)/.test(s);
 
-/** The old plan copy: tasks.json as it was at the first `p` (replan1 Terms). */
+/** The old plan copy: the plan file as it was at the first `p` (replan1 Terms). */
 export const oldPlanPath = (dir: string, stage: string): string => join(dir, stageTmp(stage), "tasks.before-replan.json");
 
 /** The refusal of `p`, or null when it can be taken. The checks of `a` hold, apart from the plan check. */
@@ -41,16 +41,16 @@ function refusal(ctx: Ctx, stage: string, file: string, approved: string, reason
   return null;
 }
 
-/** Step 3: the old plan copy, through a temp file and a rename, if it is missing; then tasks.json is deleted. */
+/** Step 3: the old plan copy, through a temp file and a rename, if it is missing; then the plan file is deleted. */
 function keepOldPlan(dir: string, stage: string): void {
-  const plan = tasksPath(dir, stage);
+  const plan = planPath(dir, stage);
   const copy = oldPlanPath(dir, stage);
   if (!existsSync(copy) && existsSync(plan)) {
     const tmp = `${copy}.tmp`;
     copyFileSync(plan, tmp);
     renameSync(tmp, copy);
   }
-  rmSync(plan, { force: true });
+  removePlanFiles(dir, stage);
 }
 
 /**
@@ -142,8 +142,8 @@ export function approveReplan(ctx: Ctx, stage: string, tasks: PlanSubtask[]): St
   const from = parseNext(marker.from).kind;
   const goOn = from === "implement" || from === "gate:accept";
   const first = fresh[0]?.id;
-  // The plan role always returns a new sub-task; only a hand edit of tasks.json while the gate waits removes them all.
-  if (goOn && first === undefined) throw new RunError(`The replanned plan has no new sub-task. Restore ${relative(ctx.projectDir, tasksPath(ctx.projectDir, stage))}, then ${resumeHint(run.id)}.`, 1);
+  // The plan role always returns a new sub-task; only a hand edit of the plan file while the gate waits removes them all.
+  if (goOn && first === undefined) throw new RunError(`The replanned plan has no new sub-task. Restore ${relative(ctx.projectDir, planPath(ctx.projectDir, stage))}, then ${resumeHint(run.id)}.`, 1);
   // The fix keeps its id, so fixComment still finds its reject; its last feedback stays (at the reject, the human's text).
   const fixes = run.tasks.filter((t) => isFix(t.id) && !kept(t)).map((t) => ({ ...newTask(t.id), lastFeedback: t.lastFeedback }));
   run.tasks = [...keptPlan, ...keptFix, ...fresh, ...fixes];
@@ -152,7 +152,7 @@ export function approveReplan(ctx: Ctx, stage: string, tasks: PlanSubtask[]): St
   return goOn && first !== undefined ? { type: "replanned", task: first } : { type: "approve" };
 }
 
-/** One tasks.json entry as it is on disk: the driver copies done and deferred entries unchanged (m3). */
+/** One plan file entry as it is on disk: the driver copies done and deferred entries unchanged (m3). */
 export type PlanEntry = Record<string, unknown>;
 
 /** What the plan step needs while the marker is set (replan1 Contract "Plan step in replan"). */
@@ -211,7 +211,7 @@ export function replanPrompt(r: Replanning): { done: { id: string; ac: string[];
   };
 }
 
-/** The tasks.json entry of a new sub-task, as the plan step writes it (`passes: false`). */
+/** The plan file entry of a new sub-task, as the plan step writes it (`passes: false`). */
 export function newEntry(t: PlanSubtask): PlanEntry {
   return {
     id: t.id,
@@ -248,11 +248,11 @@ export function checkReplan(r: Replanning, stage: string, specMd: string, tasks:
   return typeof whole === "string" ? { problems: [whole] } : { tasks: fresh };
 }
 
-/** tasks.json of a replan: the done entries unchanged, then the deferred ones, then the new sub-tasks (AC-4). */
+/** The plan file of a replan: the done entries unchanged, then the deferred ones, then the new sub-tasks (AC-4). */
 export const replanEntries = (r: Replanning, fresh: PlanSubtask[]): PlanEntry[] => [...r.done, ...r.deferred, ...fresh.map(newEntry)];
 
 /**
- * True when a leftover tasks.json passes the replan checks: it starts with the done and deferred entries of the old
+ * True when a leftover plan file passes the replan checks: it starts with the done and deferred entries of the old
  * plan copy, unchanged, and the rest are new sub-tasks that `checkReplan` takes (replan1 Contract, `keepLeftover`).
  */
 export function leftoverPasses(r: Replanning, stage: string, specMd: string, text: string): boolean {

@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Use to implement exactly one task from the active stage's tasks.json (.claude/tmp/<stage>/tasks.json) — writes its failing tests first, then the code that makes its verify pass, and never weakens an existing test. The driver (`agent-stack run`) runs it, and .claude/gates.json → routing picks its model and effort; a chat runs the work with /drive.
+description: Use to implement exactly one task from the active stage's subtasks.json (.claude/tmp/<stage>/subtasks.json) — writes its failing tests first, then the code that makes its verify pass, and never weakens an existing test. The driver (`agent-stack run`) runs it, and .claude/gates.json → routing picks its model and effort; a chat runs the work with /drive.
 model: sonnet
 effort: medium
 tools: Read, Glob, Grep, Edit, Write, Bash
@@ -11,7 +11,7 @@ You implement one task. The driver runs you; follow the rules, then the section 
 ## Rules
 
 1. **Tests first.** Write the failing test first, see it fail, then the code; touch only this task; do not
-   commit, branch or edit `tasks.json`. A test names its criterion with the stage in front
+   commit, branch or edit `subtasks.json`. A test names its criterion with the stage in front
    (`it("A0 AC-3: counts duplicates")`, `def test_A0_AC_3_counts_duplicates()`), so `.claude/bin/trace` links
    spec and tests. Read the existing tests in the same folder first, to match their patterns. Write
    unhappy-path criteria as tests too. A change to documentation only (Markdown, comments, no behaviour)

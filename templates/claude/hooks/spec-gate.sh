@@ -6,7 +6,7 @@
 #     uncommitted edits, code is closed; a committed spec that differs from the base must say what
 #     changed under "## Changes". So history always reads "docs(<stage>): spec — …" before the code it explains.
 #  3. The plan follows the spec: code waits until /plan has broken the spec into tasks
-#     (.claude/tmp/<stage>/tasks.json), so verify has something to check.
+#     (.claude/tmp/<stage>/subtasks.json), so verify has something to check.
 # In spec flow branch (gates.json → specFlow, AC-89) 1 is: the spec committed on this branch, no merge; the
 # human approves it at the driver's gate:spec-approve. 2 holds without the check against the base.
 # openPaths (docs, *.md, .claude/) stay open. gates.json → specGate: strict (default) | stage | off.
@@ -97,8 +97,9 @@ fi
 
 # The plan itself is always writable — even with openPaths narrowed below .claude/ — or /plan could never
 # open the gate. guard-file checks what a new plan contains.
-plan=".claude/tmp/$stage/tasks.json"
-[ "$rel" = "$plan" ] || [ -f "$PROJECT_DIR/$plan" ] ||
+plan=".claude/tmp/$stage/subtasks.json"
+old_plan=".claude/tmp/$stage/tasks.json" # a stage planned until 0.6.9 (ADR 0015)
+[ "$rel" = "$plan" ] || [ "$rel" = "$old_plan" ] || [ -f "$PROJECT_DIR/$plan" ] || [ -f "$PROJECT_DIR/$old_plan" ] ||
   deny "stage $stage has no task list yet ($plan). Run /plan $stage first — it breaks the merged spec into tasks with verify commands; the code comes after."
 
 exit 0

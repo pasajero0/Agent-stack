@@ -170,7 +170,7 @@ describe("spec-gate", () => {
       const r = runHook(dir, "spec-gate.sh", codeEdit(dir));
       expect(r.code).toBe(2);
       expect(r.stderr).toContain("Run /plan A0 first");
-      expect(r.stderr).toContain(".claude/tmp/A0/tasks.json");
+      expect(r.stderr).toContain(".claude/tmp/A0/subtasks.json");
       for (const open of [".claude/tmp/A0/tasks.json", "README.md", "docs/adr/0001-x.md"]) {
         expect(runHook(dir, "spec-gate.sh", edit(join(dir, open))).code).toBe(0);
       }
@@ -373,6 +373,68 @@ describe("guard-file on tasks.json", () => {
   });
 });
 
+describe("the plan file subtasks.json (ADR 0015)", () => {
+  const NEW = ".claude/tmp/A0/subtasks.json";
+  const OLD = ".claude/tmp/A0/tasks.json";
+  const body = (id: string) => JSON.stringify({ stage: "A0", tasks: [{ id, verify: "true", passes: false }] });
+  const startup = (dir: string) =>
+    runHook(dir, "session-start-context.sh", { session_id: "t", cwd: dir, source: "startup" });
+
+  /** A merged spec and a stage branch, with the plan files given. */
+  function planned(files: Record<string, string>): string {
+    const dir = repo();
+    mergeSpec(dir);
+    git(dir, "checkout", "-q", "-b", "A0-work");
+    for (const [path, text] of Object.entries(files)) write(dir, path, text);
+    return dir;
+  }
+
+  it("ADR 0015: verify, spec-gate and session start read subtasks.json", () => {
+    const dir = planned({ [NEW]: body("T1") });
+    expect(runHook(dir, "spec-gate.sh", codeEdit(dir)).code).toBe(0);
+    const r = verify(dir);
+    expect(r.code, r.out).toBe(0);
+    expect(JSON.parse(readFileSync(join(dir, NEW), "utf-8")).tasks[0].passes).toBe(true);
+    expect(existsSync(join(dir, OLD))).toBe(false);
+    expect(startup(dir).stdout).toContain("Active stage: A0 — 1/1 tasks passing");
+  });
+
+  it("ADR 0015: a stage with only the old plan file is still read, and not renamed", () => {
+    const dir = planned({ [OLD]: body("T1") });
+    expect(runHook(dir, "spec-gate.sh", codeEdit(dir)).code).toBe(0);
+    const r = verify(dir);
+    expect(r.code, r.out).toBe(0);
+    expect(JSON.parse(readFileSync(join(dir, OLD), "utf-8")).tasks[0].passes).toBe(true);
+    expect(existsSync(join(dir, NEW))).toBe(false);
+    expect(startup(dir).stdout).toContain("Active stage: A0 — 1/1 tasks passing");
+  });
+
+  it("ADR 0015: with both files, subtasks.json is the plan", () => {
+    const dir = planned({ [NEW]: body("NEW1"), [OLD]: body("OLD1") });
+    const r = verify(dir);
+    expect(r.out).toContain("PASS NEW1");
+    expect(r.out).not.toContain("OLD1");
+  });
+
+  it("ADR 0015: guard-file lets a fresh subtasks.json be written once, with every task unproven", () => {
+    const dir = repo();
+    const path = join(dir, NEW);
+    expect(runHook(dir, "guard-file.sh", writeTool(path, body("T1"))).code).toBe(0);
+    expect(runHook(dir, "guard-file.sh", writeTool(path, "not json")).code).toBe(2);
+    write(dir, NEW, body("T1"));
+    const r = runHook(dir, "guard-file.sh", writeTool(path, body("T1")));
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain(".claude/bin/verify");
+  });
+
+  it("ADR 0015: guard-file does not let a new subtasks.json take the place of an existing old plan", () => {
+    const dir = planned({ [OLD]: body("T1") });
+    const r = runHook(dir, "guard-file.sh", writeTool(join(dir, NEW), body("T2")));
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain(OLD);
+  });
+});
+
 describe("session-start-context", () => {
   const start = (dir: string) =>
     runHook(dir, "session-start-context.sh", { session_id: "t", cwd: dir, source: "compact" });
@@ -422,7 +484,7 @@ describe("session-start-context", () => {
     git(dir, "checkout", "-q", "A0-work");
     git(dir, "merge", "-q", "main");
     r = startup();
-    expect(r.stdout).toContain("spec merged, no tasks.json yet. Next: /plan");
+    expect(r.stdout).toContain("spec merged, no subtasks.json yet. Next: /plan");
     expect(r.stdout).not.toContain("Next: /spec");
   });
 

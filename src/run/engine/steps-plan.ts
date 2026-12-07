@@ -13,7 +13,7 @@ import { judgeCall } from "./call.js";
 import { resumeHint, type Ctx, type StepHandler } from "./context.js";
 import { humanFeedback } from "./gates/common.js";
 import { planApproveGate } from "./gates/plan-approve.js";
-import { deletePlan, parsePlan, planSha256, readSpec, tasksPath } from "./plan-file.js";
+import { deletePlan, newPlanPath, parsePlan, planPath, planSha256, readSpec } from "./plan-file.js";
 import { effectiveList } from "./plan-helpers.js";
 import { checkReplan, leftoverPasses, newEntry, replanEntries, replanning, replanPrompt, type PlanEntry, type Replanning } from "./replan.js";
 import { boundsFeedback, checkRole, guardRole, requireBranch, requireClean, undoGit, undoOutside, withFeedback, type RoleMark } from "./role-bounds.js";
@@ -31,20 +31,20 @@ function lastReject(run: RunFile): GateRecord | null {
 }
 
 /**
- * A tasks.json left by an interrupted plan call, kept for the gate when valid (with the needsHumanDecision of
+ * A plan file left by an interrupted plan call, kept for the gate when valid (with the needsHumanDecision of
  * a plan call newer than the last plan-approve decision, if any). The rejected plan itself (a kill between the
  * reject and its deletion: its sha256, or for a record without one an mtime not newer than the reject) and an
  * invalid one are deleted; guard-file blocks the role from rewriting an existing file.
  */
 function keepLeftover(ctx: Ctx, stage: string, specMd: string, replan: Replanning | null): boolean {
   const dir = ctx.projectDir;
-  const file = tasksPath(dir, stage);
+  const file = planPath(dir, stage);
   if (!existsSync(file)) return false;
   const text = readFileSync(file, "utf8");
   const reject = lastReject(ctx.run);
   const rejected =
     reject !== null && (reject.planSha256 !== undefined ? reject.planSha256 === planSha256(text) : statSync(file).mtimeMs <= Date.parse(reject.at));
-  // replan1: in replan only a tasks.json that passes the replan checks is kept; the old plan copy is never touched.
+  // replan1: in replan only a plan file that passes the replan checks is kept; the old plan copy is never touched.
   const valid = replan === null ? typeof parsePlan(text, specMd) !== "string" : leftoverPasses(replan, stage, specMd, text);
   if (!rejected && valid) {
     const gate = lastPlanGate(ctx.run);
@@ -57,7 +57,7 @@ function keepLeftover(ctx: Ctx, stage: string, specMd: string, replan: Replannin
 }
 
 /**
- * Writes the checked plan as `tasks.json` (AC-12): the role has no write tool, since Claude Code guards `.claude/`.
+ * Writes the checked plan as `subtasks.json` (AC-12): the role has no write tool, since Claude Code guards `.claude/`.
  * In replan the entries are the done and deferred ones unchanged, then the new sub-tasks (replan1 AC-4).
  */
 function writePlan(file: string, stage: string, entries: PlanEntry[]): void {
@@ -90,7 +90,6 @@ const planStep: StepHandler = async (ctx) => {
   requireClean(dir, "before the plan role");
   const stage = stageOf(run);
   const specMd = readSpec(dir, cfg, stage);
-  const file = tasksPath(dir, stage);
   const replan = replanning(ctx, stage);
   if (keepLeftover(ctx, stage, specMd, replan)) return { type: "planned" };
   const mark: RoleMark = { head: headSha(dir), branch: run.branch };
@@ -119,9 +118,9 @@ const planStep: StepHandler = async (ctx) => {
     const { problems, outside } = checkRole(ctx, mark, () => false);
     const plan = checkOutput(stage, specMd, replan, r.value.tasks);
     // The role returns `tasks` and never sees the file, so the error names its output (it was told not to write).
-    if ("problems" in plan) problems.push(...plan.problems.map((p) => p.replace("tasks.json needs a non-empty tasks array", "your tasks output must be a non-empty array")));
+    if ("problems" in plan) problems.push(...plan.problems.map((p) => p.replace("the plan needs a non-empty tasks array","your tasks output must be a non-empty array")));
     if (problems.length === 0 && "entries" in plan) {
-      writePlan(file, stage, plan.entries);
+      writePlan(newPlanPath(dir, stage), stage, plan.entries);
       run.humanDecisions.push(...r.value.needsHumanDecision);
       return { type: "planned" };
     }

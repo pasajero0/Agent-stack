@@ -146,7 +146,7 @@ export const limitGate: StepHandler = async (ctx) => {
         invalid(ctx, "Answer r (retry) or c (cancel).");
         continue;
       }
-      // allow1 AC-11: gates.json and tasks.json are read again, so the human's hand fix counts; a file that cannot be
+      // allow1 AC-11: gates.json and the plan file are read again, so the human's hand fix counts; a file that cannot be
       // read exits 1 here with next kept. No attempt is counted; the loop removes `refused`.
       ctx.cfg = loadRunConfig(ctx.projectDir);
       requirePlanOnResume(ctx.projectDir, ctx.cfg, run);

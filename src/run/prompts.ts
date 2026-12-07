@@ -150,7 +150,7 @@ export function planPrompt(
       ""
     );
   }
-  lines.push("Do not write tasks.json: return the tasks in your output (`tasks`); the program writes the file.");
+  lines.push("Do not write subtasks.json: return the tasks in your output (`tasks`); the program writes the file.");
   if (p.comment) lines.push("", "The human rejected the previous plan. Their comment:", p.comment);
   if (p.refused && p.refused.length > 0) lines.push(`Refused by the allow list: ${p.refused.join("; ")}`);
   lines.push(...mapSection(p.map), "", "The /plan skill follows.", "", skill);

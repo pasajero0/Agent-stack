@@ -4,7 +4,7 @@
  * without importing the spec step.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { RunError } from "../errors.js";
 import { commitPaths, git, headSha, normaliseHeader } from "../git.js";
 import { invalid } from "./card.js";
@@ -12,7 +12,7 @@ import { resumeHint } from "./context.js";
 import type { Ctx } from "./context.js";
 import { CONTROL } from "./defer.js";
 import { recordGate } from "./gates/common.js";
-import { parsePlan, specPath, tasksPath } from "./plan-file.js";
+import { parsePlan, planPath, specPath } from "./plan-file.js";
 import type { StepEvent } from "./transitions.js";
 
 /** The git blob id of a file at HEAD, or null when HEAD has none. */
@@ -94,14 +94,14 @@ export function changeFacts(dir: string, file: string, approved: string, tree: s
   };
 }
 
-/** The refusal when the stage's tasks.json does not cover the changed spec; null when it does or is not there. */
+/** The refusal when the stage's plan file does not cover the changed spec; null when it does or is not there. */
 function planProblem(ctx: Ctx, stage: string, md: string): string | null {
-  const file = tasksPath(ctx.projectDir, stage);
+  const file = planPath(ctx.projectDir, stage);
   if (!existsSync(file)) return null;
   const r = parsePlan(readFileSync(file, "utf8"), md, false);
   if (typeof r !== "string") return null;
   const m = /^no task covers (.+) of the spec$/.exec(r);
-  const why = m === null ? `${r}. Fix tasks.json` : `no task covers ${m[1] ?? ""} of the spec. Remove the criterion, answer p <reason> to rebuild the sub-tasks not done`;
+  const why = m === null ? `${r}. Fix ${basename(file)}`: `no task covers ${m[1] ?? ""} of the spec. Remove the criterion, answer p <reason> to rebuild the sub-tasks not done`;
   return `The changed spec cannot be approved with this plan: ${why}, or cancel.`;
 }
 

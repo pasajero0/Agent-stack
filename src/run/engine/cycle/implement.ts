@@ -75,7 +75,7 @@ export const START_NOTE = "its verify passed before the task started";
 
 /**
  * AC-63: before a task's first attempt, its verify through `.claude/bin/verify --dry`: guarded like any verify
- * (tasks.json is re-read, so a rewritten command is not run raw), and nothing is recorded. Green there means
+ * (the plan file is re-read,so a rewritten command is not run raw), and nothing is recorded. Green there means
  * the verify cannot show the task's work, e.g. a test file that is missing and skipped. It is a note, not a
  * stop: a docs-only task may well have `true`.
  */

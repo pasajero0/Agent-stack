@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
@@ -8,6 +8,7 @@ import {
   clarify,
   scout,
   mergeSpec,
+  OLD_TASKS_PATH,
   plan,
   planSubtasks,
   spec,
@@ -190,7 +191,37 @@ describe("task mode: plan and gate:plan-approve", () => {
     expect(r.run().next).toBe("gate:plan-approve");
     const onDisk: unknown = JSON.parse(readFileSync(join(r.dir, TASKS_PATH), "utf8"));
     expect(onDisk).toEqual({ stage: "B1", tasks: planSubtasks(TWO_TASKS) });
-    expect(r.logged()[3]?.prompt).toMatch(/do not write `?tasks\.json`?/i);
+    expect(r.logged()[3]?.prompt).toMatch(/do not write `?subtasks\.json`?/i);
+  });
+
+  it("ADR 0015: a new plan is written as subtasks.json only", async () => {
+    const r = repo();
+    await toPlanApprove(r, [plan()]);
+    expect(existsSync(join(r.dir, ".claude/tmp/B1/subtasks.json"))).toBe(true);
+    expect(existsSync(join(r.dir, OLD_TASKS_PATH))).toBe(false);
+  });
+
+  it("ADR 0015: a stage with only the old plan file is run to the end from it; nothing renames it", async () => {
+    const r = repo();
+    await toPlanApprove(r, [plan(), ...twoTasksDone()]);
+    renameSync(join(r.dir, TASKS_PATH), join(r.dir, OLD_TASKS_PATH));
+    // The card kept for gate:plan-approve is of the same plan text, so `a` is taken.
+    const code = await resumeRun({ ...r.opts({ gate: ["a", "a"] }) });
+    expect(code, text(r)).toBe(0);
+    expect(existsSync(join(r.dir, TASKS_PATH))).toBe(false);
+    const onDisk: unknown = JSON.parse(readFileSync(join(r.dir, OLD_TASKS_PATH), "utf8"));
+    expect(onDisk).toMatchObject({ tasks: [{ id: "T1", passes: true }, { id: "T2", passes: true }] });
+  });
+
+  it("ADR 0015: a reject of a plan in the old file deletes it, and the new plan is subtasks.json", async () => {
+    const r = repo();
+    const deleted = `test ! -f ${TASKS_PATH} && test ! -f ${OLD_TASKS_PATH}`;
+    await toPlanApprove(r, [plan(), plan({ tasks: [{ id: "T1", ac: ["AC-1", "AC-2"] }], exec: deleted })]);
+    renameSync(join(r.dir, TASKS_PATH), join(r.dir, OLD_TASKS_PATH));
+    const code = await resumeRun({ ...r.opts({ gate: ["r", "one task", "c"] }) });
+    expect(code, text(r)).toBe(0);
+    expect(existsSync(join(r.dir, TASKS_PATH))).toBe(true);
+    expect(existsSync(join(r.dir, OLD_TASKS_PATH))).toBe(false);
   });
 
   it("v04 AC-57: a plan role with no valid plan that asks for a decision stops at gate:limit, not a blind re-run", async () => {

@@ -1,5 +1,5 @@
 ---
-description: Break a merged stage spec into tasks in .claude/tmp/<stage>/tasks.json — every acceptance criterion covered, each task with a verify command, a tier and a complexity — on a stage branch. Use when the user says "/plan", "break it down", or right after a spec MR is merged.
+description: Break a merged stage spec into tasks in .claude/tmp/<stage>/subtasks.json — every acceptance criterion covered, each task with a verify command, a tier and a complexity — on a stage branch. Use when the user says "/plan", "break it down", or right after a spec MR is merged.
 argument-hint: "<stage id, e.g. A0>"
 ---
 
@@ -23,7 +23,7 @@ argument-hint: "<stage id, e.g. A0>"
    spec-gate for this stage and nothing else.
    **Light spec** (`light: true`): no test tasks — each task's `verify` is the `Check:` command of its ACs,
    and the last task runs them all.
-2. **Write `.claude/tmp/$ARGUMENTS/tasks.json`** (the file can be written once — after that only
+2. **Write `.claude/tmp/$ARGUMENTS/subtasks.json`** (the file can be written once — after that only
    `.claude/bin/verify` updates it; to re-plan, `rm` it and write a new one). Claude Code asks the human to
    approve a write under `.claude/`; with no one to approve, the write is denied, so say that and stop.
    Under the driver (`agent-stack run`), do not write the file at all: return the tasks, and the driver writes

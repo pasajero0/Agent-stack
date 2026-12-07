@@ -64,11 +64,15 @@ esac
 
 # A stage plan: only .claude/bin/verify updates `passes`. A new plan may be written, all tasks unproven.
 case "$rel_lc" in
-  .claude/tmp/*/tasks.json)
-    if [ -e "$PROJECT_DIR/$rel" ]; then
-      echo "Blocked: $rel is updated only by .claude/bin/verify. To re-plan, delete it (rm) and write a fresh plan." >&2
-      exit 2
-    fi
+  .claude/tmp/*/subtasks.json|.claude/tmp/*/tasks.json)
+    # A stage has one plan, under the new name or the old one (ADR 0015): neither is written over the other.
+    dir=$(dirname "$rel")
+    for have in "$rel" "$dir/subtasks.json" "$dir/tasks.json"; do
+      if [ -e "$PROJECT_DIR/$have" ]; then
+        echo "Blocked: $have is updated only by .claude/bin/verify. To re-plan, delete it (rm) and write a fresh plan." >&2
+        exit 2
+      fi
+    done
     if ! printf '%s' "$input" | jq -r '.tool_input.content // ""' |
       jq -e '(.tasks | type == "array") and (.tasks | length > 0) and ([.tasks[] | .passes == true] | any | not)' >/dev/null 2>&1; then
       echo "Blocked: a new $rel must be valid JSON with a non-empty tasks array and every task at \"passes\": false — only verify proves them; an empty plan would open spec-gate with nothing to check." >&2

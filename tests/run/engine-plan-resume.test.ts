@@ -13,7 +13,7 @@ import { patchRun, plan, planSubtasks, STAGE, TASKS_PATH, toPlanApprove, TWO_TAS
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
 
-const HEAD = `.claude/tmp/${STAGE}/tasks.json is no longer a valid plan:`;
+const HEAD = `.claude/tmp/${STAGE}/subtasks.json is no longer a valid plan:`;
 const cancel = (id: string): string => `or cancel the run: ${commandName()} run --cancel ${id}.`;
 const noComplexity = (task: string, id: string): string =>
   `${HEAD} task ${task} needs a complexity of low, medium or high. Add "complexity" to each task by hand, ${cancel(id)}`;

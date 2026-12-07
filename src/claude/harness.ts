@@ -97,7 +97,7 @@ function buildSettings(p: HarnessParams): string {
     "Bash(git show:*)",
     `Bash(${p.forgeCli} pr view:*)`,
     `Bash(${p.forgeCli} pr diff:*)`,
-    // Deliberately NOT allow-listed: .claude/bin/verify runs commands from agent-written tasks.json.
+    // Deliberately NOT allow-listed: .claude/bin/verify runs commands from agent-written subtasks.json.
     "WebSearch",
   ];
   const settings = {

@@ -15,7 +15,8 @@ const OWN_FILES = new Set(["tests/docs/glossary-words.test.ts", BASELINE_FILE]);
 
 const PATTERNS: Record<string, RegExp> = {
   quick: /\bquick\b/gi,
-  "tasks-json": /tasks\.json/g,
+  // The new name subtasks.json (ADR 0015) ends in the old one, so it is left out.
+  "tasks-json": /(?<!sub)tasks\.json/g,
   "steps-quick": /steps-quick/g,
   "plan-run-task": /\b(?:PlanTask|RunTask)\b/g,
 };

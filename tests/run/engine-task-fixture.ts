@@ -13,7 +13,9 @@ export const TITLE = "Add a greeting";
 export const SPEC_BRANCH = "spec/B1";
 export const WORK_BRANCH = "B1-add-a-greeting";
 export const SPEC_PATH = "docs/specs/B1/SPEC.md";
-export const TASKS_PATH = ".claude/tmp/B1/tasks.json";
+export const TASKS_PATH = ".claude/tmp/B1/subtasks.json";
+/** The plan file's name until 0.6.9 (ADR 0015): an old stage has only this one. */
+export const OLD_TASKS_PATH = ".claude/tmp/B1/tasks.json";
 
 export const specMd = (stage = STAGE): string =>
   [

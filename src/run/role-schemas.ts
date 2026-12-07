@@ -89,7 +89,7 @@ export const roleSchemas: Record<Role, RoleSchema> = {
     required: ["summary", "tasks", "needsHumanDecision"],
     properties: {
       summary: { type: "string" },
-      // The driver writes these to tasks.json and checks them as a "Valid plan" (AC-12, AC-45).
+      // The driver writes these to subtasks.json and checks them as a "Valid plan" (AC-12, AC-45).
       tasks: {
         type: "array",
         items: {

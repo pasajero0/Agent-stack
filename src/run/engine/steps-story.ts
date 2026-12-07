@@ -3,6 +3,7 @@
  * the common task loop with `run.attempts` attempts (cycle1 AC-9). Spec: docs/specs/v04/SPEC.md, "Task mode" table, "Gate input",
  * AC-5..AC-9, AC-13, AC-16, AC-22, AC-48, AC-49.
  */
+import { relative } from "node:path";
 import { RunError } from "../errors.js";
 import { clarifyPrompt } from "../prompts.js";
 import { parseClarify } from "../schemas-parse.js";
@@ -11,7 +12,7 @@ import { deferredIds, verifyIds } from "./accept-card.js";
 import { resumeHint, type ModeSteps, type StepHandler } from "./context.js";
 import { answersGate, usedStageIds } from "./gates/answers.js";
 import { fixComment } from "./gates/common.js";
-import { PLAN_FILE, planSpec, readPlan, stageTmp } from "./plan-file.js";
+import { planPath, planSpec, readPlan } from "./plan-file.js";
 import { withFeedback } from "./role-bounds.js";
 import { toLimit } from "./task-core.js";
 import { planTaskInfo } from "./plan-helpers.js";
@@ -56,7 +57,7 @@ export const storyMode: ModeSteps = {
     const stage = stageOf(run);
     // defer1: checks, review, v and e read the plan against the approved spec, not a spec edit still waiting for approval.
     const t = readPlan(ctx.projectDir, ctx.cfg, stage, run.id, run.specApproved).find((x) => x.id === id);
-    if (!t) throw new RunError(`Task ${id} is not in ${stageTmp(stage)}/${PLAN_FILE} any more. Restore the plan, then ${resumeHint(run.id)}.`, 1);
+    if (!t) throw new RunError(`Task ${id} is not in ${relative(ctx.projectDir, planPath(ctx.projectDir, stage))} any more. Restore the plan, then ${resumeHint(run.id)}.`, 1);
     return planTaskInfo(t, planSpec(ctx.projectDir, ctx.cfg, stage, run.specApproved));
   },
 
