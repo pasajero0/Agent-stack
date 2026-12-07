@@ -32,7 +32,7 @@ function threeItems(): Repo {
 const checkCmds = (r: Repo, id: string): string[] => r.run().tasks.find((t) => t.id === id)?.checks.map((c) => c.cmd) ?? [];
 
 describe("cycle1 AC-1: the check items", () => {
-  it("cycle1 AC-1: quick mode runs test files, then commands.test, then lint, in this order", async () => {
+  it("cycle1 AC-1: a task run runs test files, then commands.test, then lint, in this order", async () => {
     const r = threeItems();
     r.script([impl({ writes: { [TEST_FILE]: "x\n", "README.md": "# demo\nfixed\n" } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
@@ -43,7 +43,7 @@ describe("cycle1 AC-1: the check items", () => {
     expect(cmds[2]).toBe("bash .git/lint.sh");
   });
 
-  it("cycle1 AC-1: task mode runs test files, then .claude/bin/verify T1, then lint", async () => {
+  it("cycle1 AC-1: story mode runs test files, then .claude/bin/verify T1, then lint", async () => {
     const r = threeItems();
     await toPlanApprove(r, [
       plan(),
@@ -60,7 +60,7 @@ describe("cycle1 AC-1: the check items", () => {
     expect(cmds[2]).toBe("bash .git/lint.sh");
   });
 
-  it("cycle1 AC-1: a task-mode F1 with every task deferred has a skipped verify entry", async () => {
+  it("cycle1 AC-1: a story-mode F1 with every task deferred has a skipped verify entry", async () => {
     const TWO: PlanSubtask[] = [
       { id: "T1", ac: ["AC-1"], desc: "make a", verify: "test -f a.txt" },
       { id: "T2", ac: ["AC-2"], desc: "make c", verify: "test -f c.txt" },

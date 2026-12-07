@@ -1,7 +1,7 @@
 /**
  * allow1: a stop at a check. driverCheck checks each command with .claude/bin/allowed before it runs, and for
  * `.claude/bin/verify` also the verify of each task it will run; a refusal (or verify exiting 3) stops the run at
- * gate:limit `refused-command` (AC-10). `r` there reads gates.json and tasks.json again and counts no attempt (AC-11);
+ * gate:limit `refused-command` (AC-10). `r` there reads gates.json and subtasks.json again and counts no attempt (AC-11);
  * a broken check exits 1 with `next` kept (AC-5). Spec: docs/specs/allow1/SPEC.md, Contract "The driver".
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -44,7 +44,7 @@ const tasksWith = (verify: string): string => tasksJson([{ ...TWO_TASKS[0]!, ver
 const factsOf = (r: Repo): string[] => r.run().card?.facts ?? [];
 
 describe("allow1: a refused command at a check stops at gate:limit", () => {
-  it("allow1 AC-10: a task verify changed in tasks.json after approve stops at checks:T1; nothing is run", async () => {
+  it("allow1 AC-10: a task verify changed in subtasks.json after approve stops at checks:T1; nothing is run", async () => {
     const r = repo();
     await toPlanApprove(r, [plan(), impl({ writes: { "hello.txt": "hello\n", [TASKS_PATH]: tasksWith("npx foo") } })]);
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
@@ -199,7 +199,7 @@ describe("allow1: a refused command at a check stops at gate:limit", () => {
 });
 
 describe("allow1: the answers at gate:limit refused-command", () => {
-  it("allow1 AC-11: r reads tasks.json again and counts no attempt; still refused stops again; fixed goes on", async () => {
+  it("allow1 AC-11: r reads subtasks.json again and counts no attempt; still refused stops again; fixed goes on", async () => {
     const r = repo();
     await toPlanApprove(r, [
       plan(),
@@ -221,7 +221,7 @@ describe("allow1: the answers at gate:limit refused-command", () => {
     expect(run.tasks.find((t) => t.id === "T1")?.attempts).toBe(1);
     expect(r.logged().length).toBe(5);
 
-    // The human fixes tasks.json by hand: the retry reads it again and goes on.
+    // The human fixes subtasks.json by hand: the retry reads it again and goes on.
     writeFileSync(join(r.dir, TASKS_PATH), tasksWith("test -f hello.txt"));
     expect(await resumeRun({ ...r.opts({ gate: ["r"] }) }), text(r)).toBe(3);
     run = r.run();
@@ -313,13 +313,13 @@ describe("allow1: a broken allow list check during a run", () => {
     script(r, ".claude/bin/allowed", ['n=$(cat .git/allowed-count 2>/dev/null || echo 0)', "n=$((n + 1))", 'echo "$n" > .git/allowed-count', '[ "$n" -le 1 ] && exit 0', then].join("\n"));
   }
 
-  const quick = (r: Repo) => startRun({ ...r.opts(), mode: "task", description: DESC });
+  const startTask = (r: Repo) => startRun({ ...r.opts(), mode: "task", description: DESC });
   const failed = (r: Repo, why: string): string => `The allow list check failed: ${why}. Fix it, then agent-stack run --resume ${r.run().id}.`;
 
   it("allow1 AC-5: allowed exiting 2 at base-check exits 1 with its line, keeps next and prints the resume hint", async () => {
     const r = repo();
     failsAfterStart(r, 'echo "allowed: jq not found" >&2\nexit 2');
-    expect(await quick(r)).toBe(1);
+    expect(await startTask(r)).toBe(1);
     expect(text(r)).toContain(failed(r, "allowed: jq not found"));
     expect(r.run().next).toBe("base-check");
     expect(r.logged()).toEqual([]);
@@ -328,7 +328,7 @@ describe("allow1: a broken allow list check during a run", () => {
   it("allow1 AC-5: allowed exiting with another code at base-check exits 1", async () => {
     const r = repo();
     failsAfterStart(r, "exit 7");
-    expect(await quick(r)).toBe(1);
+    expect(await startTask(r)).toBe(1);
     expect(text(r)).toContain(failed(r, ".claude/bin/allowed exited 7"));
     expect(r.run().next).toBe("base-check");
   });
@@ -340,7 +340,7 @@ describe("allow1: a broken allow list check during a run", () => {
     const body = readFileSync(join(r.dir, ".claude/bin/allowed"), "utf8").replace("[ \"$n\" -le 1 ] && exit 0", '[ "$n" -le 1 ] && chmod 644 "$0" && exit 0');
     writeFileSync(join(r.dir, ".claude/bin/allowed"), body);
     commitAll(r, "chore: stub");
-    expect(await quick(r)).toBe(1);
+    expect(await startTask(r)).toBe(1);
     expect(text(r)).toMatch(/The allow list check failed: \.claude\/bin\/allowed did not start \(.+\)\. Fix it, then agent-stack run --resume r-\S+\./);
     expect(r.run().next).toBe("base-check");
   });

@@ -20,7 +20,7 @@ const ADD = "Add an entry to run.allowedCommands in .claude/gates.json, or chang
 const SCRIPT = ".claude/bin/allowed";
 const LOCK = ".claude/tmp/runs/lock";
 
-const quick = (r: Repo, gate?: string[]) => startRun({ ...r.opts(gate ? { gate } : {}), mode: "task", description: DESC });
+const startTask = (r: Repo, gate?: string[]) => startRun({ ...r.opts(gate ? { gate } : {}), mode: "task", description: DESC });
 
 /** Nothing of a run exists: no run folder, no lock, no Claude call, still on main. */
 function noRun(r: Repo): void {
@@ -36,10 +36,10 @@ function stub(r: Repo, body: string, mode = 0o755): void {
   chmodSync(join(r.dir, SCRIPT), mode);
 }
 
-/** A quick run stopped at gate:limit (blocked), waiting with the lock kept. */
+/** A task run stopped at gate:limit (blocked), waiting with the lock kept. */
 async function atLimit(r: Repo): Promise<void> {
   r.script([impl({ status: "BLOCKED", report: "the API key is missing" }), impl({ model: "opus", writes: { "README.md": "# demo\nok\n" } })]);
-  expect(await quick(r), text(r)).toBe(3);
+  expect(await startTask(r), text(r)).toBe(3);
   expect(r.run().next).toBe("gate:limit");
 }
 
@@ -47,10 +47,10 @@ const runFile = (r: Repo): string => readFileSync(join(r.dir, ".claude/tmp/runs"
 const lockFile = (r: Repo): string => readFileSync(join(r.dir, LOCK), "utf8");
 
 describe("allow1: the start check", () => {
-  it("allow1 AC-7: a refused commands.test stops a new quick run with the Contract message; no run folder, no lock", async () => {
+  it("allow1 AC-7: a refused commands.test stops a new task run with the Contract message; no run folder, no lock", async () => {
     const r = repo({ test: "pnpm test", run: { allowedCommands: ["pnpm vitest run", "true"] } });
     r.script([impl({ writes: { "README.md": "# demo\nx\n" } })]);
-    expect(await quick(r, ["a"])).toBe(1);
+    expect(await startTask(r, ["a"])).toBe(1);
     expect(text(r)).toBe(
       `gates.json commands.test is refused by the allow list (not on the list: pnpm test): pnpm test. ${ADD} Allowed: pnpm vitest run · true`
     );
@@ -59,7 +59,7 @@ describe("allow1: the start check", () => {
 
   it("allow1 AC-7: the lint command is checked with './f' in place of {file}", async () => {
     const r = repo({ test: "true", lint: "pnpm eslint {file}", run: { allowedCommands: ["true"] } });
-    expect(await quick(r)).toBe(1);
+    expect(await startTask(r)).toBe(1);
     expect(text(r)).toContain(`gates.json commands.lint is refused by the allow list (not on the list: pnpm eslint './f'): pnpm eslint {file}. ${ADD}`);
     noRun(r);
   });
@@ -67,12 +67,12 @@ describe("allow1: the start check", () => {
   it("allow1 AC-7: a lint command on the list and a refused commands.testFile: the testFile is named", async () => {
     const r = repo({ run: { allowedCommands: ["true", "pnpm eslint"] } });
     patchGates(r.dir, { commands: { test: "true", lint: "pnpm eslint {file}", testFile: "pnpm vitest run" } });
-    expect(await quick(r)).toBe(1);
+    expect(await startTask(r)).toBe(1);
     expect(text(r)).toContain("gates.json commands.testFile is refused by the allow list (not on the list: pnpm vitest run): pnpm vitest run.");
     expect(text(r)).toContain("Allowed: true · pnpm eslint");
   });
 
-  it("allow1 AC-7: in task mode the driver's commands are checked; a list without verify stops the run", async () => {
+  it("allow1 AC-7: in story mode the driver's commands are checked; a list without verify stops the run", async () => {
     const r = repo({ run: { allowedCommands: ["true", "test", ".claude/bin/trace"] } });
     const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC });
     expect(code).toBe(1);
@@ -82,7 +82,7 @@ describe("allow1: the start check", () => {
     noRun(r);
   });
 
-  it("allow1 AC-7: a list without trace stops a task run too", async () => {
+  it("allow1 AC-7: a list without trace stops a story run too", async () => {
     const r = repo({ run: { allowedCommands: ["true", ".claude/bin/verify"] } });
     expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC })).toBe(1);
     expect(text(r)).toContain("(not on the list: .claude/bin/trace --terms x): .claude/bin/trace --terms x.");
@@ -92,7 +92,7 @@ describe("allow1: the start check", () => {
   it("allow1 AC-7: a missing .claude/bin/allowed stops the run with the update hint", async () => {
     const r = repo();
     rmSync(join(r.dir, SCRIPT));
-    expect(await quick(r)).toBe(1);
+    expect(await startTask(r)).toBe(1);
     expect(text(r)).toBe("The harness has no .claude/bin/allowed: run agent-stack update, then commit .claude/.");
     noRun(r);
   });
@@ -123,21 +123,21 @@ describe("allow1: the start check", () => {
 describe("allow1: a broken allow list check at the start", () => {
   it("allow1 AC-5: a bad entry makes allowed exit 2; the driver exits 1 with the check-failed message", async () => {
     const r = repo({ run: { allowedCommands: ["true", "eval"] } });
-    expect(await quick(r)).toBe(1);
+    expect(await startTask(r)).toBe(1);
     expect(text(r)).toBe("The allow list check failed: allowed: run.allowedCommands entry 2 is bad: eval. Fix it, then run again.");
     noRun(r);
   });
 
   it("allow1 AC-5: a setting that is not an array of strings stops the run the same way", async () => {
     const r = repo({ run: { allowedCommands: "true" } });
-    expect(await quick(r)).toBe(1);
+    expect(await startTask(r)).toBe(1);
     expect(text(r)).toBe("The allow list check failed: allowed: run.allowedCommands is not an array of strings. Fix it, then run again.");
     noRun(r);
   });
 
   it("allow1 AC-5: an empty list refuses every command as not on the list", async () => {
     const r = repo({ run: { allowedCommands: [] } });
-    expect(await quick(r)).toBe(1);
+    expect(await startTask(r)).toBe(1);
     expect(text(r)).toBe(`gates.json commands.test is refused by the allow list (not on the list: true): true. ${ADD} Allowed: (none)`);
     noRun(r);
   });
@@ -145,7 +145,7 @@ describe("allow1: a broken allow list check at the start", () => {
   it("allow1 AC-5: a stub that exits 2 gives its stderr line", async () => {
     const r = repo();
     stub(r, 'echo "allowed: the stub cannot read the list" >&2\nexit 2');
-    expect(await quick(r)).toBe(1);
+    expect(await startTask(r)).toBe(1);
     expect(text(r)).toBe("The allow list check failed: allowed: the stub cannot read the list. Fix it, then run again.");
     noRun(r);
   });
@@ -153,7 +153,7 @@ describe("allow1: a broken allow list check at the start", () => {
   it("allow1 AC-5: a stub that exits with another code fails the check", async () => {
     const r = repo();
     stub(r, "exit 7");
-    expect(await quick(r)).toBe(1);
+    expect(await startTask(r)).toBe(1);
     expect(text(r)).toBe("The allow list check failed: .claude/bin/allowed exited 7. Fix it, then run again.");
     noRun(r);
   });
@@ -161,7 +161,7 @@ describe("allow1: a broken allow list check at the start", () => {
   it("allow1 AC-5: a script that does not start fails the check", async () => {
     const r = repo();
     stub(r, "exit 0", 0o644);
-    expect(await quick(r)).toBe(1);
+    expect(await startTask(r)).toBe(1);
     expect(text(r)).toMatch(/^The allow list check failed: \.claude\/bin\/allowed did not start \(.+\)\. Fix it, then run again\.$/);
     noRun(r);
   });
@@ -189,7 +189,7 @@ describe("allow1: a broken allow list check at the start", () => {
 });
 
 describe("allow1: an old gates.json without the setting", () => {
-  it("allow1 AC-4: a quick run on a gates.json without run.allowedCommands uses the default and reaches gate:accept", async () => {
+  it("allow1 AC-4: a task run on a gates.json without run.allowedCommands uses the default and reaches gate:accept", async () => {
     const r = repo({ test: "true" });
     const gates: unknown = JSON.parse(readFileSync(join(r.dir, ".claude/gates.json"), "utf8"));
     expect(JSON.stringify(gates)).not.toContain("allowedCommands");
@@ -198,7 +198,7 @@ describe("allow1: an old gates.json without the setting", () => {
       entries: ["true", "test", "grep", ".claude/bin/verify", ".claude/bin/trace", ".claude/bin/health"],
     });
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await quick(r), text(r)).toBe(3);
+    expect(await startTask(r), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:accept");
     expect(existsSync(join(r.dir, LOCK))).toBe(true);
   });

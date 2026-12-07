@@ -45,7 +45,7 @@ describe("step times (AC-81)", () => {
 });
 
 describe("step times in a run (AC-81)", () => {
-  it("v04 AC-81: a quick run keeps every step's time and shows it at gate:accept; the next run is estimated", async () => {
+  it("v04 AC-81: a task run keeps every step's time and shows it at gate:accept; the next run is estimated", async () => {
     const r = quickRepo();
     // The fake counts calls across both runs, so one script holds both.
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } }), impl({ writes: { "README.md": "# demo\nfixed again\n" } })]);

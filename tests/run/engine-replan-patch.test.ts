@@ -127,7 +127,7 @@ describe("replan1: p saves the open sub-task's work as the replan patch (AC-3)",
 /**
  * The run as a driver that died right after the run-file write of step 2 of `p` leaves it: the spec committed with
  * its `## Changes` entry, the `replan` record, `specApproved` the new blob, T3's base the spec commit, the marker with
- * `finished: false`. Steps 3 to 6 did not run: tasks.json is there and T3's work is in the tree.
+ * `finished: false`. Steps 3 to 6 did not run: subtasks.json is there and T3's work is in the tree.
  */
 function diedAfterStep2(r: Repo, over: { returnTo?: Next } = {}):{ base: string; done: Json; approved: string } {
   const run = r.run();

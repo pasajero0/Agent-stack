@@ -258,7 +258,7 @@ describe("headers", () => {
   it("v04 AC-20: commitlint accepts the normalised header of stage A0", () => {
     const headers = [
       normaliseHeader("feat", "A0", "Add the thing."),
-      normaliseHeader("fix", null, "Quick Fix for the parser..."),
+      normaliseHeader("fix", null, "Small Fix for the parser..."),
       normaliseHeader("docs", "A0", "y ".repeat(80)),
       // The spec-change commit the /spec skill asks for (hotfix 0.4.4).
       "docs(a0): spec — add a criterion for empty input",

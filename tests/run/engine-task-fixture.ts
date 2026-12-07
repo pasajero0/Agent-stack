@@ -1,4 +1,4 @@
-/** Task-mode helpers for the v04 engine tests: clarify / spec / plan responses and the path up to the gates. */
+/** Story-mode helpers for the v04 engine tests: clarify / spec / plan responses and the path up to the gates. */
 import { expect } from "vitest";
 import { git } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
@@ -33,7 +33,7 @@ export const specMd = (stage = STAGE): string =>
   ].join("\n");
 
 /**
- * A scout call (scout1): every task run makes it first. The default entry is README.md, which every test repo
+ * A scout call (scout1): every story run makes it first. The default entry is README.md, which every test repo
  * holds, so the run writes a scout map and goes on to clarify.
  */
 export const scout = (entries: Json[] = [{ path: "README.md", why: "the project readme" }]): Json => ({
@@ -122,7 +122,7 @@ export const TWO_TASKS: PlanSubtask[] = [
 ];
 
 /**
- * A plan call: it returns its tasks in the output and the driver writes tasks.json (AC-12). `raw` replaces the
+ * A plan call: it returns its tasks in the output and the driver writes subtasks.json (AC-12). `raw` replaces the
  * tasks with any value; `writes` are files the role changes (out of bounds); `denials` go to permission_denials.
  */
 export const plan = (
@@ -148,7 +148,7 @@ export const twoTasksDone = (): Json[] => [
   review(),
 ];
 
-/** Starts a task run that stops at gate:spec-merge (exit 3): scout, clarify, answers (Enter × 3), spec. */
+/** Starts a story run that stops at gate:spec-merge (exit 3): scout, clarify, answers (Enter × 3), spec. */
 export async function toSpecMerge(r: Repo, extra: Json[] = []): Promise<void> {
   r.script([scout(), clarify(), spec(), ...extra]);
   const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC });

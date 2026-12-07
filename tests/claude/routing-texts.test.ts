@@ -135,9 +135,9 @@ describe("routing texts", () => {
     expect(flat).toMatch(/purely mechanical/);
   });
 
-  it("effort1 AC-23: the tasks.json example shows complexity in every task and one L task with splitReason", () => {
+  it("effort1 AC-23: the subtasks.json example shows complexity in every task and one L task with splitReason", () => {
     const m = /```json\n([\s\S]*?)```/.exec(planSkill());
-    expect(m, "tasks.json example").not.toBeNull();
+    expect(m, "subtasks.json example").not.toBeNull();
     const example = JSON.parse(m![1]!) as {
       tasks: { tier: string; complexity?: string; splitReason?: string }[];
     };

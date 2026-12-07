@@ -1,6 +1,6 @@
 /**
  * replan1: the answer `p <reason>` and plain `p` at gate:spec-approve after a change: the spec approval of `a`, one
- * `replan` record, the replan marker, the old plan copy, tasks.json deleted, then plan with `returnTo` null; and its
+ * `replan` record, the replan marker, the old plan copy, subtasks.json deleted, then plan with `returnTo` null; and its
  * refusals. Spec: docs/specs/replan1/SPEC.md, Contract "`p <reason>` and plain `p`", AC-2, AC-10.
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -21,7 +21,7 @@ const COPY_PATH = ".claude/tmp/B1/tasks.before-replan.json";
 const PLAIN = "Answer a and one line on why the spec changed; the driver writes the ## Changes entry and commits the spec.";
 const NOTHING = "Nothing to rebuild: every sub-task is done or deferred and no criterion was added or changed. Answer a <reason>.";
 
-/** The plan the plan role returns after `p`: the same ids, new descriptions, so it differs from the old tasks.json. */
+/** The plan the plan role returns after `p`: the same ids, new descriptions, so it differs from the old subtasks.json. */
 const REPLANNED = (): Json => plan({ tasks: TWO_TASKS.map((t) => ({ ...t, desc: `${t.desc ?? t.id}, rebuilt` })) });
 
 /** A run-file task record; `over` sets what a test is about. */
@@ -78,7 +78,7 @@ function stepAfterSpecApprove(r: Repo): string | undefined {
   return i < 0 ? undefined : steps[i + 1];
 }
 
-/** What an accepted `p` leaves: the record, the marker, the old plan copy, a new tasks.json from the plan role, plan run. */
+/** What an accepted `p` leaves: the record, the marker, the old plan copy, a new subtasks.json from the plan role, plan run. */
 function expectReplanned(r: Repo, o: { approved: string | null; oldTasks: string; comment: string | null }): void {
   const run = r.run();
   expect(specDecisions(r)).toEqual(["approve", "replan"]);
@@ -87,7 +87,7 @@ function expectReplanned(r: Repo, o: { approved: string | null; oldTasks: string
   expect(run.specApproved).not.toBe(o.approved);
   expect(run.replan).toMatchObject({ from: "gate:plan-approve", before: o.approved, task: null });
   expect(read(r, COPY_PATH)).toBe(o.oldTasks);
-  // tasks.json was deleted at p: the plan role ran again and wrote the rebuilt plan.
+  // subtasks.json was deleted at p: the plan role ran again and wrote the rebuilt plan.
   expect(read(r, TASKS_PATH)).toContain(", rebuilt");
   expect(stepAfterSpecApprove(r)).toBe("plan");
   expect(run.returnTo).toBeNull();

@@ -111,7 +111,7 @@ describe("guard-bash: the driver as the bare command", () => {
   it.each([
     "agent-stack run task x",
     'agent-stack run task "fix a; b | c"',
-    "agent-stack run quick 'fix > x'",
+    "agent-stack run task 'fix > x'",
     "node bin/cli.mjs run task x",
     "agent-stack run --status r1 | cat",
     "agent-stack run --status r1 --json | jq .",

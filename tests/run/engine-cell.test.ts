@@ -1,6 +1,6 @@
 /**
  * effort1: `run task --cell <tier>·<complexity>` picks the routing cell of Q1, and the run file keeps it as `cell`.
- * Spec: docs/specs/effort1/SPEC.md (AC-28, AC-30, AC-31), Contract "run quick --cell" and "Run file field cell".
+ * Spec: docs/specs/effort1/SPEC.md (AC-28, AC-30, AC-31), the --cell Contract and "Run file field cell".
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -32,7 +32,7 @@ const FIXED = { "README.md": "# demo\nfixed\n" };
 
 const runJson = (r: Repo): string => join(runDir(r.dir, r.run().id), "run.json");
 
-/** A quick run whose base-check fails, so it stops before Q1's first attempt; `.git/base-ok` lets it pass later. */
+/** A task run whose base-check fails, so it stops before Q1's first attempt; `.git/base-ok` lets it pass later. */
 const stopsAtBaseCheck = (extra: Json = {}): Repo => repo({ test: "test -f .git/base-ok", extra });
 
 describe("effort1 AC-28: --cell picks the cell of Q1", () => {
@@ -155,14 +155,14 @@ describe("effort1 AC-31: a bad cell in the run file is malformed", () => {
   }
 
   for (const cell of ["L.low", "l·low", "M·max", 7, true, {}]) {
-    it(`effort1 AC-31: a quick run file with cell ${JSON.stringify(cell)} is malformed, not M·medium`, async () => {
+    it(`effort1 AC-31: a task run file with cell ${JSON.stringify(cell)} is malformed, not M·medium`, async () => {
       const r = stopsAtBaseCheck({ routing: ROUTING });
       expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
       await malformed(r, cell);
     });
   }
 
-  it("effort1 AC-31: a task run file with a valid cell is malformed", async () => {
+  it("effort1 AC-31: a story run file with a valid cell is malformed", async () => {
     const r = repo();
     await toSpecMerge(r);
     await malformed(r, "L·low");

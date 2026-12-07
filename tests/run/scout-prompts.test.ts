@@ -69,7 +69,7 @@ describe("scout1 AC-5: the prompt builders put the map section at the Contract's
 });
 
 describe("scout1 AC-5: the engine puts the map section in every clarify, spec and plan call", () => {
-  it("scout1 AC-5: clarify, spec and plan of a task run each get the scout map's entry lines", async () => {
+  it("scout1 AC-5: clarify, spec and plan of a story run each get the scout map's entry lines", async () => {
     const r = repo();
     await toSpecMerge(r, [plan()]);
     mergeSpec(r);

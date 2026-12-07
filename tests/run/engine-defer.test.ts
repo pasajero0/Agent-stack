@@ -29,7 +29,7 @@ const base = (r: Repo): string => {
   return b;
 };
 
-/** A task run whose plan task T1 reports BLOCKED with its work in the tree: it waits at gate:limit (blocked). */
+/** A story run whose plan task T1 reports BLOCKED with its work in the tree: it waits at gate:limit (blocked). */
 async function toBlockedT1(r: Repo, after: Json[] = T2_DONE(), work: Record<string, string> = T1_WORK): Promise<void> {
   await toPlanApprove(r, [plan(), impl({ status: "BLOCKED", report: "the key is missing", writes: work }), ...after]);
   r.out.length = 0;
@@ -189,7 +189,7 @@ describe("defer1: refused d answers", () => {
     expect(r.run().tasks).toEqual(before.tasks);
   });
 
-  it("defer1 AC-8: d for Q1 in quick mode is refused with today's text", async () => {
+  it("defer1 AC-8: d for Q1 in a task run is refused with today's text", async () => {
     const r = repo({ test: "test ! -f bad.txt" });
     r.script([impl({ writes: { "bad.txt": "x\n" } }), impl({ writes: { "bad.txt": "y\n" }, model: "opus" })]);
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);

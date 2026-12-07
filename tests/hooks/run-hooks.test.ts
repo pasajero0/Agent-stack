@@ -46,9 +46,12 @@ function writeRun(dir: string, run: RunFixture): void {
   write(
     dir,
     `.claude/tmp/runs/${id}/run.json`,
-    JSON.stringify({ id, mode: "quick", status: "running", next: "implement", branch: "fix/login", ...run })
+    JSON.stringify({ id, mode: "task", names: "jira", status: "running", next: "implement", branch: "fix/login", ...run })
   );
 }
+
+/** A run file as 0.6.8 wrote it: no names field (JSON drops the undefined), with the old word for one change. */
+const LEGACY_ONE_CHANGE = { mode: "quick", names: undefined };
 
 /** What the driver writes: the lock, as src/run/store.ts acquireLock does. */
 function writeLock(dir: string, id: string, pid: unknown): void {
@@ -66,19 +69,26 @@ function anyoneRepo(branch: string): string {
   return dir;
 }
 
-describe("spec-gate: quick-run bypass", () => {
-  // These tests check the quick-run bypass and the stage checks after it, not codeBy.
+describe("spec-gate: task-run bypass", () => {
+  // These tests check the task-run bypass and the stage checks after it, not codeBy.
   const repo = anyoneRepo;
 
-  it("v04 AC-26: a live quick run on the current branch may edit code without a stage spec or plan", () => {
+  it("v04 AC-26: a live task run on the current branch may edit code without a stage spec or plan", () => {
     const dir = repo("fix/login");
     writeRun(dir, {});
     writeLock(dir, RUN, LIVE);
     expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(0);
   });
 
+  it("v04 AC-26: a legacy run file of one change, without names, still gets the bypass", () => {
+    const dir = repo("fix/login");
+    writeRun(dir, LEGACY_ONE_CHANGE);
+    writeLock(dir, RUN, LIVE);
+    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(0);
+  });
+
   it("v04 AC-26: the bypass comes before the stage checks", () => {
-    // A stage branch whose spec is not merged and has no tasks.json: blocked without the driver.
+    // A stage branch whose spec is not merged and has no subtasks.json: blocked without the driver.
     const dir = repo("A0-fix");
     expect(runHook(dir, "spec-gate.sh", codeEdit(dir), NO_ENV).stderr).toContain("not merged");
     writeRun(dir, { branch: "A0-fix" });
@@ -143,9 +153,9 @@ describe("spec-gate: quick-run bypass", () => {
     expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(2);
   });
 
-  it("v04 AC-26: a task-mode run does not bypass spec-gate", () => {
+  it("v04 AC-26: a story run does not bypass spec-gate", () => {
     const dir = repo("fix/login");
-    writeRun(dir, { mode: "task" });
+    writeRun(dir, { mode: "story" });
     writeLock(dir, RUN, LIVE);
     expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(2);
   });
@@ -176,11 +186,11 @@ describe("spec-gate: run files with Jira mode names (names1)", () => {
     write(dir, "docs/specs/B1/SPEC.md", "# spec\n\n- **AC-1:** THE SYSTEM SHALL exist.\n");
     git(dir, "add", "-A");
     git(dir, "commit", "-q", "-m", "docs(B1): spec");
-    write(dir, ".claude/tmp/B1/tasks.json", JSON.stringify({ stage: "B1", tasks: [{ id: "T1", passes: false }] }));
+    write(dir, ".claude/tmp/B1/subtasks.json", JSON.stringify({ stage: "B1", tasks: [{ id: "T1", passes: false }] }));
     return dir;
   }
 
-  it("names1 AC-1: a live jira task run gets the quick bypass", () => {
+  it("names1 AC-1: a live jira task run gets the task bypass", () => {
     const dir = anyoneRepo("fix/login");
     writeRun(dir, { mode: "task", names: "jira" });
     writeLock(dir, RUN, LIVE);
@@ -206,7 +216,7 @@ describe("spec-gate: run files with Jira mode names (names1)", () => {
     expect(r.stderr).not.toContain("only the driver edits code");
   });
 
-  it("names1 AC-5: a jira story run gets no quick bypass", () => {
+  it("names1 AC-5: a jira story run gets no task bypass", () => {
     const dir = anyoneRepo("fix/login");
     writeRun(dir, { mode: "story", names: "jira" });
     writeLock(dir, RUN, LIVE);
@@ -215,7 +225,7 @@ describe("spec-gate: run files with Jira mode names (names1)", () => {
     expect(r.stderr).toContain("not on a stage branch");
   });
 
-  it("names1 AC-6: a jira quick run does not take the run stage", () => {
+  it("names1 AC-6: a jira run of mode quick does not take the run stage", () => {
     const dir = stageRepo();
     writeRun(dir, { mode: "quick", names: "jira", branch: "v2-login", stage: "B1" });
     writeLock(dir, RUN, LIVE);
@@ -246,7 +256,7 @@ describe("spec-gate: run files with Jira mode names (names1)", () => {
     expect(r.stderr).toContain("only the driver edits code");
   });
 
-  it.each(["other", null, 1])("names1 AC-7: names %j gives no quick bypass for quick or task", (names) => {
+  it.each(["other", null, 1])("names1 AC-7: names %j gives no task bypass for quick or task", (names) => {
     for (const mode of ["quick", "task"]) {
       const dir = anyoneRepo("fix/login");
       writeRun(dir, { mode, names });

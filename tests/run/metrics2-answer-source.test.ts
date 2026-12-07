@@ -37,7 +37,7 @@ const source = (g: RawGate | undefined): { by: unknown; ground: unknown; hasBy: 
   hasGround: g !== undefined && "ground" in g,
 });
 
-/** A quick run that waits at gate:accept: the fixture of the --answer tests. */
+/** A task run that waits at gate:accept: the fixture of the --answer tests. */
 async function waitingAtAccept(): Promise<Repo> {
   const r = repo();
   r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);

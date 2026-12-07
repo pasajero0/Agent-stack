@@ -27,8 +27,8 @@ import {
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
 
-describe("task mode: clarify, answers and the spec", () => {
-  it("v04 AC-5: run task starts with clarify on Opus and creates no branch before the answers", async () => {
+describe("story mode: clarify, answers and the spec", () => {
+  it("v04 AC-5: run story starts with clarify on Opus and creates no branch before the answers", async () => {
     const r = repo();
     r.script([scout(), clarify()]);
     const code = await startRun({ ...r.opts(), mode: "story", description: TASK_DESC });
@@ -365,7 +365,7 @@ describe("task mode: clarify, answers and the spec", () => {
   });
 });
 
-describe("task mode: gate:spec-merge", () => {
+describe("story mode: gate:spec-merge", () => {
   it("v04 AC-47: --resume with the spec not on the base ref stays at gate:spec-merge and exits 3 with the same steps", async () => {
     const r = repo();
     await toSpecMerge(r);
@@ -403,7 +403,7 @@ describe("task mode: gate:spec-merge", () => {
   });
 });
 
-describe("task mode: the whole path", () => {
+describe("story mode: the whole path", () => {
   it("v04 AC-21: the happy path ends at gate:accept with the diff stat, checks, notes and cost, then finishes without a push", async () => {
     const r = repo();
     await toSpecMerge(r, [plan(), ...twoTasksDone()]);
@@ -483,7 +483,7 @@ describe("task mode: the whole path", () => {
     expect(t1?.commit).toBe(sh(r.dir, "rev-parse", `${WORK_BRANCH}~1`));
   });
 
-  it("v04 AC-1: the task-mode rows of the transition table", () => {
+  it("v04 AC-1: the story-mode rows of the transition table", () => {
     expect(transition("clarify", { type: "clarified" }, null).next).toBe("gate:answers");
     expect(transition("gate:answers", { type: "answered" }, null).next).toBe("spec");
     expect(transition("gate:answers", { type: "epic" }, null).status).toBe("finished");

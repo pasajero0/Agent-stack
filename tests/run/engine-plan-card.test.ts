@@ -74,7 +74,7 @@ describe("plan-approve base check", () => {
 });
 
 describe("plan-approve card source", () => {
-  it("effort1 AC-21: a routing edit while the gate waits refuses --answer a and shows the new routes; a reject keeps the tasks.json planSha256", async () => {
+  it("effort1 AC-21: a routing edit while the gate waits refuses --answer a and shows the new routes; a reject keeps the subtasks.json planSha256", async () => {
     const r = repo();
     await toGate(r, [plan({ tasks: TASKS }), plan({ tasks: TASKS })]);
     const old = r.run().card?.source;

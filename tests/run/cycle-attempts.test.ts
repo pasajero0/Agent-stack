@@ -22,7 +22,7 @@ function runSettings(r: Repo): Record<string, unknown> {
   return typeof run === "object" && run !== null ? { ...run } : {};
 }
 
-/** A task run whose T1 is red twice: plan approved, then two implement calls that never make hello.txt. */
+/** A story run whose T1 is red twice: plan approved, then two implement calls that never make hello.txt. */
 async function taskTwoRed(r: Repo): Promise<number> {
   await toSpecMerge(r, [plan(), impl({ writes: { "wrong.txt": "1\n" } }), impl({ writes: { "wrong.txt": "2\n" }, model: "opus" })]);
   mergeSpec(r);
@@ -30,7 +30,7 @@ async function taskTwoRed(r: Repo): Promise<number> {
 }
 
 describe("cycle1: one attempts limit", () => {
-  it("cycle1 AC-9: a sub-task in task mode with two red checks stops at gate:limit attempts; the card says attempts 2 of 2", async () => {
+  it("cycle1 AC-9: a sub-task in story mode with two red checks stops at gate:limit attempts; the card says attempts 2 of 2", async () => {
     const r = repo();
     expect(await taskTwoRed(r), text(r)).toBe(3);
     const run = r.run();
@@ -39,7 +39,7 @@ describe("cycle1: one attempts limit", () => {
     expect(text(r)).toContain("T1: attempts 2 of 2");
   });
 
-  it("cycle1 AC-9: run.attempts 3 in gates.json gives a third attempt in quick mode", async () => {
+  it("cycle1 AC-9: run.attempts 3 in gates.json gives a third attempt in a task run", async () => {
     const r = quickRepo({ test: "test ! -f bad.txt", run: { attempts: 3 } });
     r.script([
       impl({ writes: { "bad.txt": "x\n" } }),
@@ -58,7 +58,7 @@ describe("cycle1: one attempts limit", () => {
     expect(runSettings(r).attempts).toBe(2);
     writeFileSync(join(r.dir, "bad.txt"), "x\n");
     const id = "r-20261201-000012";
-    // A run file as 0.6.8 wrote it: killed during the checks of Q1, after a third attempt (task mode allowed 3).
+    // A run file as 0.6.8 wrote it: killed during the checks of Q1, after a third attempt (0.6.8 could allow 3).
     const old = {
       id,
       description: DESC,

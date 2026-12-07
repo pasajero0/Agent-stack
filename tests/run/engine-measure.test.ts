@@ -1,6 +1,6 @@
 /**
  * measure2: after the last commit or deferral the driver measures the branch at gate:measure: the final check of the
- * mode, then commands.test, .claude/bin/health and (task mode) .claude/bin/trace <stage>. All green goes on to
+ * mode, then commands.test, .claude/bin/health and (story mode) .claude/bin/trace <stage>. All green goes on to
  * gate:accept with no stop; a red one stops at gate:measure with one card. Spec: docs/specs/measure2/SPEC.md.
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -62,7 +62,7 @@ describe("measure2: the measurements before gate:accept", () => {
     expect(transition("gate:limit", { type: "deferred-last" }, null)).toEqual({ next: "gate:measure", status: "running" });
   });
 
-  it("measure2 AC-1: quick mode runs the test command again, then health with AGENT_STACK_RUN; the test command gets none", async () => {
+  it("measure2 AC-1: a task run runs the test command again, then health with AGENT_STACK_RUN; the test command gets none", async () => {
     const r = measured();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
@@ -71,7 +71,7 @@ describe("measure2: the measurements before gate:accept", () => {
     expect(steps.indexOf("gate:measure")).toBeGreaterThan(steps.indexOf("commit:task-1"));
     expect(steps.indexOf("gate:accept")).toBeGreaterThan(steps.indexOf("gate:measure"));
     // base-check and Q1's check run the test command; Q1 (0.6.8): gate:measure does not run it again on the tree
-    // Q1's check found green, and says so. No trace in quick mode.
+    // Q1's check found green, and says so. No trace in a task run.
     const lines = measureLog(r);
     expect(lines.length).toBe(3);
     expect(lines.slice(0, 2).every((l) => testsLine(l, run.id)), lines.join("\n")).toBe(true);
@@ -89,7 +89,7 @@ describe("measure2: the measurements before gate:accept", () => {
     expect(facts(r)).toContain(`Full tests: ${TEST_CMD} → 0 green, from the last check`);
   });
 
-  it("measure2 AC-1: task mode runs the final check, then the test command, health and trace <stage>, in this order", async () => {
+  it("measure2 AC-1: story mode runs the final check, then the test command, health and trace <stage>, in this order", async () => {
     const r = measured();
     await toPlanApprove(r, [plan(), ...twoTasksDone()]);
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
@@ -121,7 +121,7 @@ describe("measure2: the measurements before gate:accept", () => {
     expect(log(r).length).toBe(before);
   });
 
-  it("measure2 AC-2: quick mode shows Full tests and Health on the accept card, no Trace line", async () => {
+  it("measure2 AC-2: a task run shows Full tests and Health on the accept card, no Trace line", async () => {
     const r = measured();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);

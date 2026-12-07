@@ -20,7 +20,7 @@ const ONE: PlanSubtask[] = [{ id: "T1", ac: ["AC-1", "AC-2"], desc: "create the 
 /** An implement call that writes `n` lines to src/hello.ts. */
 const srcLines = (n: number, o: Parameters<typeof impl>[0] = {}): Json => impl({ writes: { "src/hello.ts": lines(n) }, ...o });
 
-/** Task mode up to the plan gate, then approve and run the scripted calls; returns the exit code. */
+/** Story mode up to the plan gate, then approve and run the scripted calls; returns the exit code. */
 async function taskRun(r: Repo, rest: Json[], gate: string[] = ["a", "a"]): Promise<number> {
   await toPlanApprove(r, [plan({ tasks: ONE }), ...rest]);
   return resumeRun({ ...r.opts({ gate }) });
@@ -81,7 +81,7 @@ describe("Q1: verifyProves is ignored for a task with no criteria", () => {
 });
 
 describe("cycle1: both review depths use the opus model", () => {
-  it("cycle1 AC-5: a 30-line src change in task mode gets a small review, recorded, with --model opus", async () => {
+  it("cycle1 AC-5: a 30-line src change in story mode gets a small review, recorded, with --model opus", async () => {
     const r = repo();
     expect(await taskRun(r, [srcLines(30), review({ model: "opus" })]), text(r)).toBe(0);
     expect(r.run().status).toBe("finished");

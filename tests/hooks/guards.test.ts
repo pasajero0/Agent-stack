@@ -493,10 +493,10 @@ describe("guard-file: secret reads", () => {
     }
   });
 
-  it.each([".claude/tmp/S1/TASKS.JSON", ".Claude/tmp/s1/tasks.json"])(
-    "a case-disguised write to an existing tasks.json is blocked where it is the same file: %s",
+  it.each([".claude/tmp/S1/SUBTASKS.JSON", ".Claude/tmp/s1/subtasks.json"])(
+    "a case-disguised write to an existing subtasks.json is blocked where it is the same file: %s",
     (rel) => {
-      write(dir, ".claude/tmp/s1/tasks.json", "{}");
+      write(dir, ".claude/tmp/s1/subtasks.json", "{}");
       // A valid fresh plan, so only the "already exists" check can block it. On a case-insensitive disk
       // (macOS, Windows) the disguised path is the existing file → blocked; on a case-sensitive one (Linux
       // CI) it is a different, new file → a fresh plan is allowed.
@@ -512,9 +512,9 @@ describe("guard-file: secret reads", () => {
     }
   );
 
-  it("lets Read through on an existing tasks.json (the write-block is for writes only)", () => {
-    write(dir, ".claude/tmp/s1/tasks.json", "{}");
-    const r = runHook(dir, "guard-file.sh", readTool(join(dir, ".claude/tmp/s1/tasks.json")));
+  it("lets Read through on an existing subtasks.json (the write-block is for writes only)", () => {
+    write(dir, ".claude/tmp/s1/subtasks.json", "{}");
+    const r = runHook(dir, "guard-file.sh", readTool(join(dir, ".claude/tmp/s1/subtasks.json")));
     expect(r.code).toBe(0);
     expect(r.stdout).toBe("");
   });

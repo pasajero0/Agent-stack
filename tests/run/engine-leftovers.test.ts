@@ -108,7 +108,7 @@ async function until(cond: () => boolean, what: string, ms = POLL_MS): Promise<v
 /** The check command: the launcher in `mode`. */
 const launcher = (mode: "exit" | "stay"): string => `${process.execPath} ${launcherFile} ${childFile} ${otherFile} ${mode}`;
 
-/** The default allow list; a quick run also runs health and trace at gate:measure. */
+/** The default allow list; a task run also runs health and trace at gate:measure. */
 const DEFAULT_LIST = ["true", "test", "grep", ".claude/bin/verify", ".claude/bin/trace", ".claude/bin/health"];
 
 /** A fixture whose test command is the launcher, allowed by that exact command in run.allowedCommands. */
@@ -134,7 +134,7 @@ function startSibling(): number {
 
 const checkRecords = (r: Repo): CleanupRecord[] => (r.run().cleanups ?? []).filter((c) => c.when === "check");
 
-/** A quick run in this process with `realProcesses`; its test command is the launcher that exits after 5 s. */
+/** A task run in this process with `realProcesses`; its test command is the launcher that exits after 5 s. */
 async function launcherRun(): Promise<Repo> {
   const r = launcherRepo("exit");
   r.script([impl({ writes: FIXED })]);

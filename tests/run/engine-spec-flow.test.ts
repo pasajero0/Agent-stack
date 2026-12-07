@@ -25,7 +25,7 @@ function branchRepo(): Repo {
   return r;
 }
 
-/** Starts a task run in flow `branch` up to gate:spec-approve (exit 3). */
+/** Starts a story run in flow `branch` up to gate:spec-approve (exit 3). */
 async function toSpecApprove(r: Repo, extra: unknown[] = []): Promise<void> {
   r.script([scout(), clarify(), spec(), ...(extra as never[])]);
   const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC });
@@ -101,7 +101,7 @@ describe("spec flow: the setting (AC-83, AC-84)", () => {
 });
 
 describe("spec flow branch: the run stays on the branch (AC-85, AC-86, AC-90)", () => {
-  it("v04 AC-85: run task commits the spec on the current branch and creates no branch", async () => {
+  it("v04 AC-85: run story commits the spec on the current branch and creates no branch", async () => {
     const r = branchRepo();
     await toSpecApprove(r);
     const run = r.run();

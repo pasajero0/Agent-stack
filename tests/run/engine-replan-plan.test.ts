@@ -1,6 +1,6 @@
 /**
  * replan1: the plan step while the replan marker is set — the prompt's replan block, the checks of the new
- * sub-tasks, tasks.json as done, deferred, then new entries, and a replan that fails twice. Spec:
+ * sub-tasks, subtasks.json as done, deferred, then new entries, and a replan that fails twice. Spec:
  * docs/specs/replan1/SPEC.md, Contract "Plan step in replan", AC-4, AC-11.
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -84,7 +84,7 @@ describe("replan1: the plan step while the replan marker is set (AC-4)", () => {
     expect(prompt).toContain("Return only new sub-tasks. Put every added or changed criterion into the ac of a new sub-task.");
   });
 
-  it("replan1 AC-4: tasks.json is the done entries unchanged, the deferred entries, then the new sub-tasks; the run waits at gate:plan-approve", async () => {
+  it("replan1 AC-4: subtasks.json is the done entries unchanged, the deferred entries, then the new sub-tasks; the run waits at gate:plan-approve", async () => {
     const r = await toChanged([plan({ tasks: [T4] })], deferT2);
     const commits = sh(r.dir, "rev-list", "HEAD~0");
     expect(await answerP(r), text(r)).toBe(3);
@@ -103,7 +103,7 @@ describe("replan1: the plan step while the replan marker is set (AC-4)", () => {
     expect(sh(r.dir, "rev-list", "HEAD~1")).toBe(commits);
   });
 
-  it("replan1 AC-4: with no deferred sub-task, tasks.json is the done entries, then the new ones", async () => {
+  it("replan1 AC-4: with no deferred sub-task, subtasks.json is the done entries, then the new ones", async () => {
     const r = await toChanged([plan({ tasks: [T4] })]);
     expect(await answerP(r), text(r)).toBe(3);
     const now = entries(r, TASKS_PATH);
@@ -116,7 +116,7 @@ describe("replan1: the plan step while the replan marker is set (AC-4)", () => {
     const r = await toChanged([plan({ tasks: [T4] })], deferT2);
     expect(await answerP(r), text(r)).toBe(3);
     const now = entries(r, TASKS_PATH);
-    // With no deferred sub-task the final check is `.claude/bin/verify` with no ids: every entry of tasks.json.
+    // With no deferred sub-task the final check is `.claude/bin/verify` with no ids: every entry of subtasks.json.
     expect(now.find((e) => e.id === "T1")).toMatchObject({ verify: "test -f hello.txt" });
     // With one, it runs the ids of the plan records not deferred: the done T1 stays in, next to the new T4.
     const run = r.run();
@@ -168,7 +168,7 @@ describe("replan1: a replan output that breaks a check is undone and run once mo
     expect(ids(entries(r, TASKS_PATH))).toEqual(["T1", "T2", "T4"]);
   });
 
-  /** Fails twice, so the run stays at plan with the marker; then `tasks` is written as a leftover tasks.json. */
+  /** Fails twice, so the run stays at plan with the marker; then `tasks` is written as a leftover subtasks.json. */
   async function leftover(tasks: (old: Json[]) => Json[], replans: Json[]): Promise<{ r: Repo; calls: number }> {
     const bad = plan({ tasks: [{ ...T4, id: "T1" }] });
     const r = await toChanged([bad, bad, ...replans]);
@@ -179,7 +179,7 @@ describe("replan1: a replan output that breaks a check is undone and run once mo
 
   const newEntry = (t: PlanSubtask): Json => ({ id: t.id, ac: t.ac, tier: "S", complexity: "low", desc: t.desc, verify: t.verify, passes: false });
 
-  it("replan1 AC-11: in replan a leftover tasks.json that passes the replan checks is kept", async () => {
+  it("replan1 AC-11: in replan a leftover subtasks.json that passes the replan checks is kept", async () => {
     const { r, calls } = await leftover((old) => [...old.slice(0, 2), newEntry({ ...T4, desc: "the leftover T4" })], []);
     expect(await resumeRun({ ...r.opts({ pid: LIVE }) }), text(r)).toBe(3);
     expect(planPrompts(r)).toHaveLength(calls);
@@ -187,7 +187,7 @@ describe("replan1: a replan output that breaks a check is undone and run once mo
     expect(entries(r, TASKS_PATH).at(-1)).toMatchObject({ id: "T4", desc: "the leftover T4" });
   });
 
-  it("replan1 AC-11: in replan a leftover tasks.json that breaks a replan check is deleted and the replan runs again", async () => {
+  it("replan1 AC-11: in replan a leftover subtasks.json that breaks a replan check is deleted and the replan runs again", async () => {
     // Every criterion is covered, but the changed AC-2 is in no new sub-task.
     const { r, calls } = await leftover((old) => [...old.slice(0, 2), newEntry({ ...T4, ac: ["AC-3"], desc: "the leftover T4" })], [plan({ tasks: [T4] })]);
     expect(await resumeRun({ ...r.opts({ pid: LIVE }) }), text(r)).toBe(3);

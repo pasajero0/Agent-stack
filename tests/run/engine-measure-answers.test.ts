@@ -19,7 +19,7 @@ const TEST_CMD = "bash .git/test.sh";
 const LIST = ["true", "test", "grep", ".claude/bin/verify", ".claude/bin/trace", ".claude/bin/health", TEST_CMD];
 const OVER = "  over limit: big.txt base new now 500 limit 400 broken";
 
-/** A quick-mode repo whose health is red until README.md says "second". */
+/** A task-run repo whose health is red until README.md says "second". */
 function redRepo(): Repo {
   const r = repo({ test: TEST_CMD, run: { allowedCommands: LIST } });
   write(r.dir, ".git/test.sh", "#!/usr/bin/env bash\nexit 0\n");
@@ -45,7 +45,7 @@ async function stopped(...more: ReturnType<typeof impl>[]): Promise<Repo> {
 
 describe("measure2: the answers at gate:measure", () => {
   it("measure2 AC-4: f <text> records a fix, adds F1 with the text, the red line and its tail, and the run measures again", async () => {
-    // Q1: a fix task from gate:measure keeps its own route (the quick cell, sonnet), not the retry route.
+    // Q1: a fix task from gate:measure keeps its own route (the task cell, sonnet), not the retry route.
     const r = await stopped(impl({ writes: { "README.md": "# demo\nsecond\n" } }));
     expect(await resumeRun({ ...r.opts({ gate: ["f make it second"] }) }), text(r)).toBe(3);
     const run = r.run();
@@ -86,7 +86,7 @@ describe("measure2: the answers at gate:measure", () => {
   });
 
   it("Q1 AC-1: the same red health after a fix task keeps the accepted answer, records it, and does not stop again", async () => {
-    // Q1: a fix task from gate:accept keeps its own route (the quick cell, sonnet), not the retry route.
+    // Q1: a fix task from gate:accept keeps its own route (the task cell, sonnet), not the retry route.
     const r = await stopped(impl({ writes: { "other.txt": "x\n" } }));
     expect(await resumeRun({ ...r.opts({ gate: ["a the limit is known"] }) }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:accept");

@@ -77,7 +77,7 @@ const NEW_INVALID = "Answer r (retry, text may follow), v (fixed by hand), d <re
 const OLD_INVALID = "Answer r (retry, text may follow), v (fixed by hand) or c (cancel).";
 const REFUSED = "The gate keeps waiting; nothing was applied.";
 
-/** A task run whose plan task T1 reports BLOCKED: it stops at gate:limit (blocked) before T1's implement. */
+/** A story run whose plan task T1 reports BLOCKED: it stops at gate:limit (blocked) before T1's implement. */
 async function toBlockedT1(r: Repo): Promise<void> {
   await toPlanApprove(r, [plan({ tasks: PLAN }), impl({ status: "BLOCKED", report: "the key is missing" })]);
   r.out.length = 0;
@@ -98,8 +98,8 @@ async function expectRefused(r: Repo, answer: string, why: string): Promise<void
   expect(run.tasks).toEqual(before.tasks);
 }
 
-describe("defer1: the gate:limit card of a task run", () => {
-  it("defer1 AC-7: a stopped plan task's card lists d and e, and shows its verify from tasks.json whole", async () => {
+describe("defer1: the gate:limit card of a story run", () => {
+  it("defer1 AC-7: a stopped plan task's card lists d and e, and shows its verify from subtasks.json whole", async () => {
     const r = repo();
     await toBlockedT1(r);
     const out = text(r);
@@ -166,7 +166,7 @@ describe("defer1: the gate:limit card of a task run", () => {
     await expectRefused(r, "e true", "Answer r and your answer, or c (cancel).");
   });
 
-  it("defer1 AC-8: d and e for Q1 in quick mode under --answer are refused with today's text", async () => {
+  it("defer1 AC-8: d and e for Q1 in a task run under --answer are refused with today's text", async () => {
     const r = repo({ test: "test ! -f bad.txt" });
     r.script([impl({ writes: { "bad.txt": "x\n" } }), impl({ writes: { "bad.txt": "y\n" }, model: "opus" })]);
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);

@@ -20,10 +20,10 @@ function committed(r: ReturnType<typeof repo>, file: string, body: string): void
 }
 
 describe("Q1: listed changes to existing tests", () => {
-  it("Q1: a weakened test the implementer lists does not stop; the review runs on a small quick diff; gate:accept shows it", async () => {
+  it("Q1: a weakened test the implementer lists does not stop; the review runs on a small task diff; gate:accept shows it", async () => {
     const r = repo();
     committed(r, "tests/readme.test.ts", TWO);
-    // A small quick diff skips the review; a listed change makes it run: the script has the review call.
+    // A small task diff skips the review; a listed change makes it run: the script has the review call.
     r.script([
       impl({
         writes: { "README.md": "# demo\nfixed\n", "tests/readme.test.ts": ONE },

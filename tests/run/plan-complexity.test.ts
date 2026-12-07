@@ -59,7 +59,7 @@ describe("plan role: complexity and splitReason", () => {
     expect(typeof parsePlan(planOf(task({ tier: "L", splitReason: ` ${"x".repeat(80)} ` })), SPEC)).toBe("object");
   });
 
-  it("effort1 AC-6: through the engine, tasks.json gets complexity for every task and splitReason for L tasks only", async () => {
+  it("effort1 AC-6: through the engine, subtasks.json gets complexity for every task and splitReason for L tasks only", async () => {
     const r = repo();
     const tasks = [
       { id: "T1", ac: ["AC-1"], tier: "L" as const, complexity: "high" as const, splitReason: "  one seam  ", verify: "test -f hello.txt" },

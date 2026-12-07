@@ -24,7 +24,7 @@ function stage(tasks: Task[]): string {
   git(dir, "add", "README.md");
   git(dir, "commit", "-q", "-m", "init");
   git(dir, "checkout", "-q", "-b", "A0-work");
-  write(dir, ".claude/tmp/A0/tasks.json", JSON.stringify({ stage: "A0", tasks }, null, 2));
+  write(dir, ".claude/tmp/A0/subtasks.json",JSON.stringify({ stage: "A0", tasks }, null, 2));
   return dir;
 }
 
@@ -35,7 +35,7 @@ function verify(dir: string, ...args: string[]) {
 
 const say = (line: string): string => `printf '%s\\n' '${line}'`;
 const readTasks = (dir: string): Task[] =>
-  (JSON.parse(readFileSync(join(dir, ".claude/tmp/A0/tasks.json"), "utf-8")) as { tasks: Task[] }).tasks;
+  (JSON.parse(readFileSync(join(dir, ".claude/tmp/A0/subtasks.json"), "utf-8")) as { tasks: Task[] }).tasks;
 
 describe("verify: no test ran", () => {
   it("Q1 defect 92: a vitest summary with no passed test fails with exit 1 and the FAIL line", () => {

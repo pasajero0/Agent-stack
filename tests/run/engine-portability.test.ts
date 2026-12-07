@@ -16,7 +16,7 @@ afterEach(() => cleanupProjects());
 const SKILL = ".claude/skills/portability/SKILL.md";
 const LOCK = ".claude/tmp/runs/lock";
 
-const quick = (r: Repo, gate?: string[]) => startRun({ ...r.opts(gate ? { gate } : {}), mode: "task", description: DESC });
+const startTask = (r: Repo, gate?: string[]) => startRun({ ...r.opts(gate ? { gate } : {}), mode: "task", description: DESC });
 
 /** Nothing of a run exists: no run folder, no lock, no Claude call, still on main. */
 function noRun(r: Repo): void {
@@ -48,7 +48,7 @@ describe("checks1: the portability skill at the start of a run", () => {
     const r = repo();
     removeSkill(r);
     r.script([impl({ writes: { "README.md": "# demo\nx\n" } })]);
-    expect(await quick(r, ["a"])).toBe(1);
+    expect(await startTask(r, ["a"])).toBe(1);
     expect(text(r)).toBe(`skill not found: ${join(r.dir, SKILL)} (run agent-stack update)`);
     noRun(r);
   });
@@ -57,7 +57,7 @@ describe("checks1: the portability skill at the start of a run", () => {
     const r = repo();
     oldSkill(r);
     r.script([impl({ writes: { "README.md": "# demo\nx\n" } })]);
-    expect(await quick(r, ["a"])).toBe(1);
+    expect(await startTask(r, ["a"])).toBe(1);
     expect(text(r)).toBe(
       `skill ${join(r.dir, SKILL)} is out of date: no "## Known differences" section (run agent-stack update --force, or add it)`
     );
@@ -67,7 +67,7 @@ describe("checks1: the portability skill at the start of a run", () => {
   it("checks1 AC-7: a resumed run whose skill was removed stops at implement with exit 1 and no new claude call", async () => {
     const r = repo();
     r.script([impl({ status: "BLOCKED", report: "the API key is missing" }), impl({ model: "opus", writes: { "README.md": "# demo\nok\n" } })]);
-    expect(await quick(r), text(r)).toBe(3);
+    expect(await startTask(r), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:limit");
     expect(r.logged().length).toBe(1);
     removeSkill(r);

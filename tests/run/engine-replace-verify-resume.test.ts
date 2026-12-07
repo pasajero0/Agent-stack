@@ -1,6 +1,6 @@
 /**
  * defer1: `e <command>` at gate:limit, resume and repeat. A driver killed after the run file write is finished on
- * --resume: tasks.json is written first, the checks run with no implement call (AC-13). A second `e` adds a second
+ * --resume: subtasks.json is written first, the checks run with no implement call (AC-13). A second `e` adds a second
  * entry, in order; the card shows both; the review prompt says a human replaced the verify (AC-3).
  * Spec: docs/specs/defer1/SPEC.md, Contract "Replace verify".
  */
@@ -46,10 +46,10 @@ async function toStuckT1(r: Repo, after: Json[] = []): Promise<void> {
 }
 
 describe("defer1: e resume and repeat", () => {
-  it("defer1 AC-13: a kill after the run file write, then --resume, writes tasks.json and runs the checks with no implement call", async () => {
+  it("defer1 AC-13: a kill after the run file write, then --resume, writes subtasks.json and runs the checks with no implement call", async () => {
     const r = repo();
     await toStuckT1(r, [review(), ...T2_DONE()]);
-    // The state a kill leaves: the run file holds the gate record, the change and the route; tasks.json is old.
+    // The state a kill leaves: the run file holds the gate record, the change and the route; subtasks.json is old.
     const run = r.run();
     patchRun(r, {
       next: taskNext("checks", "T1"),

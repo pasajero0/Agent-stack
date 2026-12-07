@@ -52,7 +52,7 @@ const task = (id: string, attempts: number, commit: string | null): RunFile["tas
 const A = "r-20261120-101500";
 const B = "r-20261121-083000";
 
-/** Task run: 2 tasks, 3 attempts, 25:00 work (5:00 rework), 3:00 waiting, no progress.log (unknown split). */
+/** Story run: 2 tasks, 3 attempts, 25:00 work (5:00 rework), 3:00 waiting, no progress.log (unknown split). */
 function seedTask(): void {
   putRun(A, run(A, {
     costUsd: 1.5, tasks: [task("T1", 1, "abc"), task("T2", 2, "def")],

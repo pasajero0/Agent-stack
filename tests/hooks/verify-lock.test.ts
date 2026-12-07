@@ -24,7 +24,7 @@ function stage(tasks: Task[], allowed: string[]): string {
   git(dir, "add", "README.md");
   git(dir, "commit", "-q", "-m", "init");
   git(dir, "checkout", "-q", "-b", "A0-work");
-  write(dir, ".claude/tmp/A0/tasks.json", JSON.stringify({ stage: "A0", tasks }, null, 2));
+  write(dir, ".claude/tmp/A0/subtasks.json",JSON.stringify({ stage: "A0", tasks }, null, 2));
   return dir;
 }
 

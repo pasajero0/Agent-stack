@@ -30,7 +30,7 @@ const changedSpec = (): string =>
 const read = (r: Repo, path: string): string => readFileSync(join(r.dir, path), "utf8");
 const entryIds = (r: Repo): unknown[] => {
   const raw: unknown = JSON.parse(read(r, TASKS_PATH));
-  if (typeof raw !== "object" || raw === null || !("tasks" in raw) || !Array.isArray(raw.tasks)) throw new Error("tasks.json has no tasks");
+  if (typeof raw !== "object" || raw === null || !("tasks" in raw) || !Array.isArray(raw.tasks)) throw new Error("subtasks.json has no tasks");
   return (raw.tasks as Json[]).map((e) => e.id);
 };
 const planPrompts = (r: Repo): string[] => r.logged().filter((c) => c.prompt.trimStart().startsWith("# Role: plan")).map((c) => c.prompt);
@@ -61,7 +61,7 @@ describe("replan1: r at gate:plan-approve after a replan (AC-7)", () => {
     expect(prompt).toContain("Return only new sub-tasks.");
     expect(r.run()).toMatchObject({ next: "gate:plan-approve", replan: before });
     expect(r.run().gates.at(-1)).toMatchObject({ gate: "gate:plan-approve", decision: "reject", comment: COMMENT });
-    // The done entries stay in tasks.json; only the new sub-task is the new one.
+    // The done entries stay in subtasks.json; only the new sub-task is the new one.
     expect(entryIds(r)).toEqual(["T1", "T2", "T5"]);
     expect(existsSync(join(r.dir, COPY_PATH))).toBe(true);
   });

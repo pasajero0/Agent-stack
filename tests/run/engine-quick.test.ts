@@ -12,7 +12,7 @@ import { BRANCH, DESC, impl, lines, makeFakeExecutable, quickRepo, repo, review,
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
 
-describe("quick mode: the path", () => {
+describe("task run: the path", () => {
   it("v04 AC-24: creates task/<slug> from HEAD, runs base-check and Q1, commits once and finishes without a push", async () => {
     const r = quickRepo();
     const head = sh(r.dir, "rev-parse", "HEAD");
@@ -93,7 +93,7 @@ describe("quick mode: the path", () => {
   });
 });
 
-describe("quick mode: attempts, review and the fuse", () => {
+describe("task run: attempts, review and the fuse", () => {
   it("v04 AC-34: a red check retries on Opus, then stops at gate:limit (attempts); cancel there (AC-31)", async () => {
     const r = repo({ test: "test ! -f bad.txt" });
     r.script([impl({ writes: { "bad.txt": "x\n" } }), impl({ writes: { "bad.txt": "y\n" }, model: "opus" })]);
@@ -127,7 +127,7 @@ describe("quick mode: attempts, review and the fuse", () => {
     expect(sh(r.dir, "rev-list", "--count", `main..${BRANCH}`)).toBe("1");
   });
 
-  it("Q1: a quick task has no criteria list, yet verifyProves false still blocks it", async () => {
+  it("Q1: the task of a task run has no criteria list, yet verifyProves false still blocks it", async () => {
     const r = repo({ run: { smallReviewLines: 1 } });
     r.script([
       impl({ writes: { "notes.txt": lines(4) } }),
@@ -437,7 +437,7 @@ describe("quick mode: attempts, review and the fuse", () => {
   });
 });
 
-describe("quick mode: failures that exit 1", () => {
+describe("task run: failures that exit 1", () => {
   it("v04 AC-36: an infrastructure failure keeps next, counts no attempt, exits 1; --resume retries the step", async () => {
     const r = repo();
     r.script([{ stdout: "not json", exit: 1 }, impl({ writes: { "README.md": "# demo\nfixed\n" } })]);

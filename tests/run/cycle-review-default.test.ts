@@ -14,7 +14,7 @@ afterEach(() => cleanupProjects());
 const ONE: PlanSubtask[] = [{ id: "T1", ac: ["AC-1", "AC-2"], desc: "create the hello file", verify: "test -f src/hello.ts" }];
 
 describe("cycle1 AC-3: review by default", () => {
-  it("cycle1 AC-3: with no run.reviewSkip, a 1-line change in a quick run is reviewed before the commit", async () => {
+  it("cycle1 AC-3: with no run.reviewSkip, a 1-line change in a task run is reviewed before the commit", async () => {
     const r = repo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } }), review()]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
@@ -22,7 +22,7 @@ describe("cycle1 AC-3: review by default", () => {
     expect(r.run().tasks[0]?.commit).not.toBeNull();
   });
 
-  it("cycle1 AC-3: an empty diff in a quick run is reviewed too, then committed as \"empty\"", async () => {
+  it("cycle1 AC-3: an empty diff in a task run is reviewed too, then committed as \"empty\"", async () => {
     const r = repo();
     r.script([impl({}), review()]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
@@ -30,7 +30,7 @@ describe("cycle1 AC-3: review by default", () => {
     expect(r.run().tasks[0]?.commit).toBe("empty");
   });
 
-  it("cycle1 AC-3: with no run.reviewSkip, a task mode task is reviewed", async () => {
+  it("cycle1 AC-3: with no run.reviewSkip, a story sub-task is reviewed", async () => {
     const r = repo();
     await toPlanApprove(r, [plan({ tasks: ONE }), impl({ writes: { "src/hello.ts": "export const a = 1;\n" } }), review()]);
     expect(await resumeRun({ ...r.opts({ gate: ["a", "a"] }) }), text(r)).toBe(0);
@@ -44,7 +44,7 @@ describe("cycle1 AC-3: review by default", () => {
     expect(r.logged().length).toBe(1);
   });
 
-  it("cycle1 AC-3: a quick run with a diff over smallReviewLines but no reviewSkip is reviewed, and without a review answer the run stops", async () => {
+  it("cycle1 AC-3: a task run with a diff over smallReviewLines but no reviewSkip is reviewed, and without a review answer the run stops", async () => {
     const r = repo({ run: { smallReviewLines: 1 } });
     r.script([impl({ writes: { "notes.txt": "a\nb\nc\n" } })]);
     // FAKE_CLAUDE_DEFAULT_REVIEW=1 gives the default passing answer, so the run finishes with 2 calls.

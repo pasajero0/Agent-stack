@@ -1,4 +1,4 @@
-/** v04 end to end: the task and quick paths through the CLI entry `runCommand`, with the fake claude. */
+/** v04 end to end: the story and task paths through the CLI entry `runCommand`, with the fake claude. */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -79,7 +79,7 @@ function checkCalls(r: Repo, secret: string, expected: number): void {
 }
 
 describe("v04 end to end", () => {
-  it("v04 AC-1: run task goes clarify, answers, spec, merge stop, resume, plan, approve, two tasks, accept, finished", async () => {
+  it("v04 AC-1: run story goes clarify, answers, spec, merge stop, resume, plan, approve, two tasks, accept, finished", async () => {
     const r = repo();
     const origin = addBareRemote(r);
     const main = sh(r.dir, "rev-parse", "main");
@@ -123,7 +123,7 @@ describe("v04 end to end", () => {
     // scout1: the scout call comes first, so 8 call files.
     checkCalls(r, TASK_DESC, 8);
     expect(elapsedMs).toBeLessThan(10_000);
-    console.log(`task path wall time: ${elapsedMs} ms`);
+    console.log(`story path wall time: ${elapsedMs} ms`);
   }, 120_000);
 
   it("v04 AC-2: --status changes nothing and every calls/ file holds the argv, not the prompt", async () => {

@@ -1,5 +1,5 @@
 /**
- * Q1 load guard, wired into a real quick run: the load pause waits and goes on, or stops at gate:limit `load`; the
+ * Q1 load guard, wired into a real task run: the load pause waits and goes on, or stops at gate:limit `load`; the
  * driver starts keep-awake when a run goes live and stops it when the run ends. The load source and the keep-awake
  * tool are fakes.
  */

@@ -1,5 +1,5 @@
 /**
- * scout1: the scout step on its happy path — a task run starts at scout, one call on routing.scout, the scout map
+ * scout1: the scout step on its happy path — a story run starts at scout, one call on routing.scout, the scout map
  * written by rename, and the resumes that make no scout call. Spec: docs/specs/scout1/SPEC.md (AC-1, AC-2, AC-3,
  * AC-4, AC-6, AC-19, AC-20).
  */
@@ -24,14 +24,14 @@ const valueAfter = (args: string[], name: string): string | undefined => {
 };
 const scoutFile = (r: Repo): string => join(runDir(r.dir, r.run().id), "scout.md");
 
-/** Starts a task run that stops at gate:answers (no gate input): scout, then clarify. */
+/** Starts a story run that stops at gate:answers (no gate input): scout, then clarify. */
 async function toAnswers(r: Repo, first: Json = scout()): Promise<void> {
   r.script([first, clarify(), clarify()]);
   expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
 }
 
-describe("the scout step starts a task run (scout1 AC-1)", () => {
-  it("scout1 AC-1: run task makes scout its first step and call, before clarify", async () => {
+describe("the scout step starts a story run (scout1 AC-1)", () => {
+  it("scout1 AC-1: run story makes scout its first step and call, before clarify", async () => {
     const r = repo();
     await toAnswers(r);
     expect(roles(r)).toEqual(["scout", "clarify"]);

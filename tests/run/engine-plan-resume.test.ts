@@ -22,7 +22,7 @@ const noSplit = (task: string, id: string): string =>
 const longSplit = (task: string, id: string): string =>
   `${HEAD} task ${task}: splitReason must be at most 80 characters. Shorten it by hand, ${cancel(id)}`;
 
-/** The tasks.json text with each task changed by `edit` (e.g. a 0.4.7 plan: no complexity). */
+/** The subtasks.json text with each task changed by `edit` (e.g. a 0.4.7 plan: no complexity). */
 function planText(tasks: PlanSubtask[], edit: (t: Json) => Json): string {
   return JSON.stringify({ stage: STAGE, tasks: planSubtasks(tasks).map(edit) });
 }
@@ -37,7 +37,7 @@ const OLD_PLAN = planText(TWO_TASKS, without("complexity"));
 
 const runFilePath = (r: Repo): string => join(r.dir, ".claude/tmp/runs", r.run().id, "run.json");
 
-/** A task run at gate:plan-approve (exit 3), with `tasks` written over its tasks.json. */
+/** A story run at gate:plan-approve (exit 3), with `tasks` written over its subtasks.json. */
 async function atPlanApprove(r: Repo, tasks: string, after: Json[] = [plan()]): Promise<void> {
   await toPlanApprove(r, after);
   write(r.dir, TASKS_PATH, tasks);

@@ -65,7 +65,7 @@ function fakeIo(reason: string | null): FakeIo {
 const offLines = (r: Repo): string[] => r.out.filter((l) => l.startsWith("Cleanup is off: "));
 const runFileOff = (r: Repo): unknown => JSON.parse(readFileSync(join(r.dir, ".claude/tmp/runs", r.run().id, "run.json"), "utf8")).cleanupOff;
 
-/** A quick run whose base-check fails, so it stops at once; `.git/base-ok` lets a resume go on. */
+/** A task run whose base-check fails, so it stops at once; `.git/base-ok` lets a resume go on. */
 const stopping = (): Repo => repo({ test: "test -f .git/base-ok" });
 
 describe("watch1 AC-9: the mark check at start and resume", () => {
@@ -499,7 +499,7 @@ function catchStderr(): { cleanups: () => string[]; restore: () => void } {
   return { cleanups: () => lines.filter((l) => l.startsWith("Cleanup after ")), restore: () => spy.mockRestore() };
 }
 
-/** A stopped quick run (its base-check failed), so a run file exists at base-check. */
+/** A stopped task run (its base-check failed), so a run file exists at base-check. */
 async function stoppedRun(): Promise<Repo> {
   const r = stopping();
   expect(await startRun({ ...r.opts(), processes: fakeIo(null), mode: "task", description: DESC })).toBe(1);

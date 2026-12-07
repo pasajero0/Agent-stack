@@ -38,7 +38,7 @@ const call = (model: string, effort: string, o: Parameters<typeof impl>[0] = {})
 
 const newRepo = (o: { test?: string } = {}): Repo => repo({ ...o, extra: { routing: ROUTING } });
 
-/** Task mode up to the plan gate, then approve and run the scripted calls; returns the exit code. */
+/** Story mode up to the plan gate, then approve and run the scripted calls; returns the exit code. */
 async function taskRun(r: Repo, tasks: PlanSubtask[], rest: Json[], gate: string[] = ["a", "a"]): Promise<number> {
   // One script: the fake's call counter runs on across `r.script` calls.
   await toPlanApprove(r, [plan({ tasks }), ...rest]);
@@ -187,7 +187,7 @@ describe("implement route in a run", () => {
     expect(r.run().tasks[0]?.attempts).toBe(2);
   });
 
-  it("Q1: a fix task in task mode keeps its own route (M·medium) on its first attempt", async () => {
+  it("Q1: a fix task in story mode keeps its own route (M·medium) on its first attempt", async () => {
     const r = newRepo();
     const code = await taskRun(
       r,
@@ -204,7 +204,7 @@ describe("implement route in a run", () => {
     expect(text(r)).toContain("-> implement:fix-1 · implement · haiku · medium · call ");
   });
 
-  it("Q1: a fix task in quick mode keeps its own route (M·medium) on its first attempt, never the risky route", async () => {
+  it("Q1: a fix task in a task run keeps its own route (M·medium) on its first attempt, never the risky route", async () => {
     const r = newRepo();
     r.script([
       call("haiku", "medium", { writes: { "README.md": "# demo\nfixed\n" } }),
@@ -296,7 +296,7 @@ describe("implement route in a run", () => {
     ["cell null", (f: Json): void => void (f["cell"] = null)],
     ["no cell key (a 0.4.7 run file)", (f: Json): void => void delete f["cell"]],
   ] as const) {
-    it(`effort1 AC-5: Q1 of a quick run resumed with ${name} uses the cell M·medium`, async () => {
+    it(`effort1 AC-5: Q1 of a task run resumed with ${name} uses the cell M·medium`, async () => {
       const r = newRepo({ test: "test -f .git/base-ok" });
       // base-check fails, so the run stops before Q1's first attempt.
       expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
@@ -326,7 +326,7 @@ describe("implement route in a run", () => {
     expect(readFileSync(join(runDir(r.dir, r.run().id), "progress.log"), "utf8")).toMatch(head);
   });
 
-  it("effort1 AC-7: in task mode the argv of implement has --effort right after --model", async () => {
+  it("effort1 AC-7: in story mode the argv of implement has --effort right after --model", async () => {
     const r = newRepo();
     const code = await taskRun(r, ONE({ tier: "S", complexity: "high" }), [call("sonnet", "high", { writes: { "hello.txt": "hello\n" } }), review()]);
     expect(code, text(r)).toBe(0);

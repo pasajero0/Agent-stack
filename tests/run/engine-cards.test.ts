@@ -190,7 +190,7 @@ describe("--answer (AC-70)", () => {
 });
 
 describe("--answer on the paths that write files (AC-68, AC-70)", () => {
-  it("v04 AC-70: a reject with an extra answer is refused before run.json or tasks.json change", async () => {
+  it("v04 AC-70: a reject with an extra answer is refused before run.json or subtasks.json change", async () => {
     const r = repo();
     await toPlanApprove(r, [plan()]);
     const before = readFileSync(join(runDir(r.dir, r.run().id), "run.json"), "utf8");

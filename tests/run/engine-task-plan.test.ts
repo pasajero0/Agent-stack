@@ -25,7 +25,7 @@ import {
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
 
-describe("task mode: plan and gate:plan-approve", () => {
+describe("story mode: plan and gate:plan-approve", () => {
   it("v04 AC-12: a valid plan in bounds stops at gate:plan-approve showing each task's id, criteria, tier, model and verify", async () => {
     const r = repo();
     await toPlanApprove(r, [plan()]);
@@ -58,9 +58,9 @@ describe("task mode: plan and gate:plan-approve", () => {
     expect(code, text(r)).toBe(0);
   });
 
-  it("v04 AC-14: reject at gate:plan-approve deletes tasks.json and verify.log and re-runs plan with the comment", async () => {
+  it("v04 AC-14: reject at gate:plan-approve deletes subtasks.json and verify.log and re-runs plan with the comment", async () => {
     const r = repo();
-    // The second plan call fails (no result) unless the reject deleted tasks.json and verify.log first.
+    // The second plan call fails (no result) unless the reject deleted subtasks.json and verify.log first.
     const deleted = `test ! -f ${TASKS_PATH} && test ! -f .claude/tmp/B1/verify.log`;
     await toPlanApprove(r, [plan(), plan({ tasks: [{ id: "T1", ac: ["AC-1", "AC-2"] }], exec: deleted })]);
     write(r.dir, ".claude/tmp/B1/verify.log", "old\n");
@@ -101,7 +101,7 @@ describe("task mode: plan and gate:plan-approve", () => {
     expect(tasks).toMatchObject({ tasks: [{ verify: "test -f hello.txt" }, { verify: "test -f bye.txt" }] });
   });
 
-  it("v04 AC-45: an invalid plan twice exits 1 at plan and leaves no tasks.json", async () => {
+  it("v04 AC-45: an invalid plan twice exits 1 at plan and leaves no subtasks.json", async () => {
     const r = repo();
     const bad = [
       { id: "Q1", ac: ["AC-1"] },
@@ -185,7 +185,7 @@ describe("task mode: plan and gate:plan-approve", () => {
     expect(run.humanDecisions).toEqual(["T2 may need a new dependency"]);
   });
 
-  it("v04 AC-12: the driver writes the plan role's tasks to tasks.json; the role writes nothing", async () => {
+  it("v04 AC-12: the driver writes the plan role's tasks to subtasks.json; the role writes nothing", async () => {
     const r = repo();
     await toPlanApprove(r, [plan()]);
     expect(r.run().next).toBe("gate:plan-approve");
@@ -226,30 +226,30 @@ describe("task mode: plan and gate:plan-approve", () => {
 
   it("v04 AC-57: a plan role with no valid plan that asks for a decision stops at gate:limit, not a blind re-run", async () => {
     const r = repo();
-    await toSpecMerge(r, [plan({ tasks: [], needs: ["Approve writing tasks.json?"] }), plan()]);
+    await toSpecMerge(r, [plan({ tasks: [], needs: ["Approve writing subtasks.json?"] }), plan()]);
     mergeSpec(r);
     expect(await resumeRun({ ...r.opts() }), text(r)).toBe(3);
     expect(r.run()).toMatchObject({ next: "gate:limit", returnTo: "plan", limitReason: "decision" });
-    expect(text(r)).toContain("Approve writing tasks.json?");
+    expect(text(r)).toContain("Approve writing subtasks.json?");
     expect(r.logged().length).toBe(4);
     expect(existsSync(join(r.dir, TASKS_PATH))).toBe(false);
   });
 
   it("v04 AC-57: r at gate:limit (decision) re-runs the role with the human's comment, labelled FROM THE HUMAN", async () => {
     const r = repo();
-    await toSpecMerge(r, [plan({ tasks: [], needs: ["Approve writing tasks.json?"] }), plan()]);
+    await toSpecMerge(r, [plan({ tasks: [], needs: ["Approve writing subtasks.json?"] }), plan()]);
     mergeSpec(r);
     expect(await resumeRun({ ...r.opts({ gate: ["r", "return the tasks in the output"] }) }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:plan-approve");
     expect(r.logged().length).toBe(5);
     expect(r.logged()[4]?.prompt).toContain(
-      "FROM THE HUMAN: you asked: Approve writing tasks.json?; the answer: return the tasks in the output"
+      "FROM THE HUMAN: you asked: Approve writing subtasks.json?; the answer: return the tasks in the output"
     );
     expect(r.run().gates.at(-1)).toMatchObject({
       gate: "gate:limit",
       decision: "retry",
       comment: "return the tasks in the output",
-      asked: ["Approve writing tasks.json?"],
+      asked: ["Approve writing subtasks.json?"],
     });
   });
 
@@ -322,7 +322,7 @@ describe("task mode: plan and gate:plan-approve", () => {
   });
 });
 
-describe("task mode: base-check, tasks and gate:accept", () => {
+describe("story mode: base-check, tasks and gate:accept", () => {
   it("v04 AC-15: approve goes to base-check, which runs test on the clean tree before T1", async () => {
     const r = repo({ test: "test ! -f hello.txt || test -f bye.txt" });
     await toPlanApprove(r, [plan(), ...twoTasksDone()]);

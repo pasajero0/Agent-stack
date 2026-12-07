@@ -83,7 +83,7 @@ const EARLY: { reason: string; response: Json; slow?: boolean; parse?: boolean }
   },
 ];
 
-/** Starts a task run with `first` as the scout response; clarify then stops at gate:answers (exit 3). */
+/** Starts a story run with `first` as the scout response; clarify then stops at gate:answers (exit 3). */
 async function start(r: Repo, first: Json): Promise<number> {
   r.script([first, clarify(), clarify()]);
   return startRun({ ...r.opts(), mode: "story", description: TASK_DESC });
