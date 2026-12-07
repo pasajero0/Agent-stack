@@ -475,6 +475,31 @@ describe("task run: failures that exit 1", () => {
     expect(r.logged().length).toBe(0);
   });
 
+  // The failing line is followed by more than 50 lines, so it is not in the last lines of the output.
+  const noisyScript = (exit: number): string => `echo " FAIL  tests/flaky.test.ts > adds"\nfor i in {1..60}; do echo "noise $i"; done\nexit ${exit}\n`;
+  const progressLog = (r: Repo): string => readFileSync(join(r.dir, ".claude/tmp/runs", r.run().id, "progress.log"), "utf8");
+
+  it("a red base check names the failing test before the last lines and records it in the progress log", async () => {
+    const r = repo({ test: "bash .git/noisy.sh" });
+    write(r.dir, ".git/noisy.sh", noisyScript(1));
+    r.script([]);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
+    const t = text(r);
+    expect(t).toContain("Failing tests (from the whole output):\n FAIL  tests/flaky.test.ts > adds\nLast lines of its output:\n");
+    expect(t).toContain("noise 60");
+    expect(progressLog(r)).toContain("\tbase-check\tFAIL  tests/flaky.test.ts > adds\n");
+  });
+
+  it("a green base check prints no failing lines", async () => {
+    const r = quickRepo({ test: "bash .git/noisy.sh" });
+    write(r.dir, ".git/noisy.sh", noisyScript(0));
+    r.script([impl({ writes: { "notes.txt": "n\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
+    expect(text(r)).not.toContain("Failing tests");
+    expect(text(r)).not.toContain("tests/flaky.test.ts");
+    expect(progressLog(r)).not.toContain("tests/flaky.test.ts");
+  });
+
   it("v04 AC-62: a killed call counts as unknown cost, not $0, and the gate says so", async () => {
     const r = quickRepo({ run: { stepTimeoutMin: 0.005 } }); // 300 ms per call
     r.script([{ ...impl({ writes: { "late.txt": "x\n" } }), sleepMs: 5000 }, impl({ model: "opus", writes: { "notes.txt": "n\n" } })]);

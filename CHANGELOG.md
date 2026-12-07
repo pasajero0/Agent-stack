@@ -2,6 +2,8 @@
 
 ## 0.6.10
 
+- **A red base check names the failing tests:** the refusal shows the failing test lines from the whole output, before
+  its last lines. The driver also writes them to `progress.log`, so a flaky test stays known after a green rerun.
 - **`run.quickReviewLines` is now `run.smallReviewLines`** (ADR 0015). `agent-stack update` moves your value to the
   new key and removes the old one; if `gates.json` has both, the new key wins. Until then the driver still reads the
   old key.

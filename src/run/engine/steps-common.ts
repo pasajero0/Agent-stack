@@ -34,8 +34,11 @@ const baseCheck: StepHandler = async (ctx) => {
   if (r.aborted) throw new Interrupted();
   if (r.timedOut) throw timedOutError(ctx, "base-check", r);
   if (!r.skipped && r.exit !== 0) {
+    // A flaky test can be green on the next run, so its name is kept now: in the message and in progress.log.
+    for (const line of r.failing?.split("\n") ?? []) ctx.progress.line(line);
+    const output = r.failing ? `Failing tests (from the whole output):\n${r.failing}\nLast lines of its output:\n${r.tail}` : r.tail;
     throw new RunError(
-      `base-check: \`${r.cmd}\` exited ${r.exit} before any change, so the base is red. Fix the base, then ${resumeHint(ctx.run.id)}.\n${r.tail}`,
+      `base-check: \`${r.cmd}\` exited ${r.exit} before any change, so the base is red. Fix the base, then ${resumeHint(ctx.run.id)}.\n${output}`,
       1
     );
   }
