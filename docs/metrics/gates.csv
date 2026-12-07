@@ -449,3 +449,7 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261207-133853,gate:accept,reject,2026-12-07T13:02:04.358Z,2026-12-07T13:02:26.396Z,22,yes,chat,policy
 1,r-20261207-133853,gate:accept,accept,2026-12-07T13:17:46.509Z,2026-12-07T13:17:55.498Z,9,no,chat,policy
 1,r-20261207-141813,gate:accept,accept,2026-12-07T14:10:51.724Z,2026-12-07T14:11:06.003Z,14,no,chat,policy
+1,r-20261207-155339,gate:measure,fix,2026-12-07T15:47:26.684Z,2026-12-07T15:47:34.003Z,7,yes,chat,policy
+1,r-20261207-155339,gate:accept,reject,2026-12-07T16:06:34.531Z,2026-12-07T16:06:46.104Z,12,yes,chat,policy
+1,r-20261207-155339,gate:limit,allow,2026-12-07T16:10:26.807Z,2026-12-07T16:10:33.096Z,6,yes,chat,policy
+1,r-20261207-155339,gate:accept,accept,2026-12-07T16:25:37.590Z,2026-12-07T16:25:45.107Z,8,no,chat,policy
