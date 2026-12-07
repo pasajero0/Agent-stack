@@ -15,6 +15,7 @@ import type { Role, CycleRecord } from "../../types.js";
 import { NetworkStop, roleCall } from "../call.js";
 import { Interrupted, resumeHint, type Ctx, type StepHandler, type TaskInfo } from "../context.js";
 import { driverCheck, requireAllowed } from "../driver-check.js";
+import { planName } from "../plan-file.js";
 import { implementRoute } from "../plan-helpers.js";
 import { baseOf, taskOf, timedOutError, toLimit } from "../task-core.js";
 import { failAttempt } from "./retry.js";
@@ -75,7 +76,7 @@ export const START_NOTE = "its verify passed before the task started";
 
 /**
  * AC-63: before a task's first attempt, its verify through `.claude/bin/verify --dry`: guarded like any verify
- * (the plan file is re-read,so a rewritten command is not run raw), and nothing is recorded. Green there means
+ * (the plan file is re-read, so a rewritten command is not run raw), and nothing is recorded. Green there means
  * the verify cannot show the task's work, e.g. a test file that is missing and skipped. It is a note, not a
  * stop: a docs-only task may well have `true`.
  */
@@ -103,7 +104,7 @@ export const implement: StepHandler = async (ctx, id) => {
   }
   if (task.attempts === 0) task.attempts = 1;
   const commands = { test: ctx.cfg.commands.test, lint: ctx.cfg.commands.lint, verify: info.verify, testFile: ctx.cfg.commands.testFile, testGlobs: ctx.cfg.testGlobs };
-  const prompt = implementPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, feedback: task.lastFeedback, humanAnswers: task.humanAnswers ?? [], commands });
+  const prompt = implementPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, feedback: task.lastFeedback, humanAnswers: task.humanAnswers ?? [], commands, planName: planName(ctx.projectDir, ctx.run.stage) });
   const route = implementRoute(ctx.cfg.routing, info, task);
   let r: Awaited<ReturnType<typeof roleCall<ImplementOutput>>>;
   try {

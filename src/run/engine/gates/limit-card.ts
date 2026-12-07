@@ -5,6 +5,7 @@
 import { parseRoute, type Routing } from "../../routing.js";
 import type { CardAnswer, Mode, RunFile } from "../../types.js";
 import { A } from "../card.js";
+import { PLAN_FILE } from "../plan-file.js";
 
 /** The stops where `d` (defer) and `e` (new verify) are offered (defer1 AC-7). */
 const DEFER_REASONS: readonly string[] = ["attempts", "blocked", "review-loop"];
@@ -15,6 +16,8 @@ export interface LimitScope {
   task: string | null;
   /** Q1: the card of a test-conflict lists changed test titles, so `a <reason>` is offered. */
   titles?: boolean;
+  /** The name of the stage's plan file, for the refused-command retry label (ADR 0015). */
+  plan?: string;
 }
 
 /** A sub-task: story mode, and not Q1 or a fix F<k>. */
@@ -51,7 +54,7 @@ export function limitPrompt(reason: string, routing: Routing, scope?: LimitScope
     case "refused-command":
       return {
         text: "change the command or the allow list by hand, then retry; or cancel",
-        answers: [{ key: "r", follows: null, label: "retry (gates.json and subtasks.json are read again; no attempt is counted)" }, A.cancel],
+        answers: [{ key: "r", follows: null, label: `retry (gates.json and ${scope?.plan ?? PLAN_FILE} are read again; no attempt is counted)` }, A.cancel],
       };
     case "network":
       return {
@@ -99,12 +102,12 @@ export function invalidLimitText(reason: string | null, scope?: LimitScope): str
  * allow1 AC-10: the facts of a `refused-command` stop: the refused command, why, the effective list with its source
  * (the setting in gates.json, or the default), and what the human does.
  */
-export function refusedFacts(refused: NonNullable<RunFile["refused"]>, entries: string[], source: "setting" | "default"): string[] {
+export function refusedFacts(refused: NonNullable<RunFile["refused"]>, entries: string[], source: "setting" | "default", plan: string): string[] {
   const from = source === "setting" ? ".claude/gates.json → run.allowedCommands" : "default";
   return [
     `Refused: ${refused.what}: ${refused.cmd}`,
     `Why: ${refused.why}`,
     `Allowed (${from}): ${entries.length > 0 ? entries.join(" · ") : "(none)"}`,
-    "To go on: change the command (subtasks.json or commands.* in gates.json) or add an entry to run.allowedCommands, by hand; then retry.",
+    `To go on: change the command (${plan} or commands.* in gates.json) or add an entry to run.allowedCommands, by hand; then retry.`,
   ];
 }

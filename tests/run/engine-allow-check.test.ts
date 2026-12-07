@@ -5,14 +5,14 @@
  * a broken check exits 1 with `next` kept (AC-5). Spec: docs/specs/allow1/SPEC.md, Contract "The driver".
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
 import { cancelRun, resumeRun, startRun } from "../../src/run/engine/index.js";
 import { transition } from "../../src/run/engine/transitions.js";
 import type { Prompter } from "../../src/run/gate.js";
 import { DESC, impl, makeFakeExecutable, repo, review, text, type Repo } from "./engine-fixture.js";
-import { clarify, plan, scout, spec, TASK_DESC, TASKS_PATH, tasksJson, toPlanApprove, TWO_TASKS, twoTasksDone } from "./engine-task-fixture.js";
+import { clarify, OLD_TASKS_PATH, plan, scout, spec, TASK_DESC,TASKS_PATH, tasksJson, toPlanApprove, TWO_TASKS, twoTasksDone } from "./engine-task-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -69,6 +69,18 @@ describe("allow1: a refused command at a check stops at gate:limit", () => {
     expect(facts).toContain(TO_GO_ON);
     expect(r.run().card?.prompts[0]?.answers.map((a) => a.key)).toEqual(["r", "c"]);
     expect(text(r)).toContain("Refused: T1 verify: npx foo");
+  });
+
+  it("ADR 0015: in a stage with only the old plan file, the refused-command card and the implement prompt name that file", async () => {
+    const r = repo();
+    const old = basename(OLD_TASKS_PATH);
+    await toPlanApprove(r, [plan(), impl({ writes: { "hello.txt": "hello\n", [OLD_TASKS_PATH]: tasksWith("npx foo") } })]);
+    renameSync(join(r.dir, TASKS_PATH), join(r.dir, OLD_TASKS_PATH));
+    expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
+    expect(r.run().limitReason).toBe("refused-command");
+    expect(factsOf(r)).toContain(TO_GO_ON.replace(basename(TASKS_PATH), old));
+    expect(r.run().card?.prompts[0]?.answers[0]?.label).toBe(`retry (gates.json and ${old} are read again; no attempt is counted)`);
+    expect(r.logged()[4]?.prompt).toContain(`branch or edit ${old}.`);
   });
 
   it("allow1 AC-10: a task verify changed after approve stops at implement:T1 before the implement call", async () => {

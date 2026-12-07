@@ -7,7 +7,7 @@ import { loadRunConfig } from "../../config.js";
 import { RunError } from "../../errors.js";
 import type { LimitReason, RunFile, CycleRecord } from "../../types.js";
 import { defersOffered, invalidLimitText, limitAnswers, limitPrompt, refusedFacts } from "./limit-card.js";
-import { requirePlanOnResume } from "../plan-file.js";
+import { planName, requirePlanOnResume } from "../plan-file.js";
 import { decisionFacts, Facts, invalid, showCard, type CardInput } from "../card.js";
 import { resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { parseNext, taskNext, type StepEvent } from "../transitions.js";
@@ -24,12 +24,13 @@ function limitCard(ctx: Ctx): CardInput {
   const task = back ? parseNext(back).task : null;
   const reason = run.limitReason ?? "attempts";
   const f = new Facts();
+  const plan = planName(ctx.projectDir, run.stage);
   if (back) f.add(`Stopped before ${back}.`);
   if (reason === "refused-command" && run.refused !== undefined) {
     // allow1 AC-10: the list as it is now; a check that fails here exits 1 with next kept (AC-5).
     const list = allowedList(ctx.projectDir);
     if (list.kind === "failed") throw new RunError(checkFailed(list.why, resumeHint(run.id)), 1);
-    f.whole(...refusedFacts(run.refused, list.entries, listSource(ctx.projectDir)));
+    f.whole(...refusedFacts(run.refused, list.entries, listSource(ctx.projectDir), plan));
   }
   if (reason === "load" && run.loadStop !== undefined) {
     const s = run.loadStop;
@@ -49,7 +50,7 @@ function limitCard(ctx: Ctx): CardInput {
   }
   f.whole(...decisionFacts(ctx));
   f.whole(`Usage: ${costText(run)}`);
-  const p = limitPrompt(reason, ctx.cfg.routing, scope);
+  const p = limitPrompt(reason, ctx.cfg.routing, { ...scope, plan });
   return {
     gate: "limit",
     title: `Stopped: ${reason}`,

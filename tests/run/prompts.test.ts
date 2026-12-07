@@ -101,6 +101,12 @@ describe("role prompts", () => {
     expect(p).toMatch(/refused and waste turns/);
   });
 
+  it("ADR 0015: implement of an old stage names its plan file everywhere, also in the agent's rules", () => {
+    const p = implementPrompt(IMPL, { taskId: "T1", taskDesc: "d", criteria: [], feedback: null, commands: { test: "", lint: "", verify: "" }, planName: "old-plan.json" });
+    expect(flat(p)).toContain("edit `old-plan.json`");
+    expect(p).not.toContain("subtasks.json");
+  });
+
   it("v04 AC-4: clarify does not claim a branch exists", () => {
     const p = clarifyPrompt(GRILL, { description: "d", used: [] });
     expect(p).toContain("The driver has created the run.");

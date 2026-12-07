@@ -101,7 +101,7 @@ function planProblem(ctx: Ctx, stage: string, md: string): string | null {
   const r = parsePlan(readFileSync(file, "utf8"), md, false);
   if (typeof r !== "string") return null;
   const m = /^no task covers (.+) of the spec$/.exec(r);
-  const why = m === null ? `${r}. Fix ${basename(file)}`: `no task covers ${m[1] ?? ""} of the spec. Remove the criterion, answer p <reason> to rebuild the sub-tasks not done`;
+  const why = m === null ? `${r}. Fix ${basename(file)}` : `no task covers ${m[1] ?? ""} of the spec. Remove the criterion, answer p <reason> to rebuild the sub-tasks not done`;
   return `The changed spec cannot be approved with this plan: ${why}, or cancel.`;
 }
 

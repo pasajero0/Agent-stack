@@ -118,7 +118,7 @@ const planStep: StepHandler = async (ctx) => {
     const { problems, outside } = checkRole(ctx, mark, () => false);
     const plan = checkOutput(stage, specMd, replan, r.value.tasks);
     // The role returns `tasks` and never sees the file, so the error names its output (it was told not to write).
-    if ("problems" in plan) problems.push(...plan.problems.map((p) => p.replace("the plan needs a non-empty tasks array","your tasks output must be a non-empty array")));
+    if ("problems" in plan) problems.push(...plan.problems.map((p) => p.replace("the plan needs a non-empty tasks array", "your tasks output must be a non-empty array")));
     if (problems.length === 0 && "entries" in plan) {
       writePlan(newPlanPath(dir, stage), stage, plan.entries);
       run.humanDecisions.push(...r.value.needsHumanDecision);

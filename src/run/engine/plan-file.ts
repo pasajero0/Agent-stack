@@ -39,6 +39,8 @@ export function planPath(dir: string, stage: string): string {
   const old = join(dir, stageTmp(stage), OLD_PLAN_FILE);
   return !existsSync(file) && existsSync(old) ? old : file;
 }
+/** The file name a text for the human or a role uses: that of planPath; with no stage, PLAN_FILE. */
+export const planName = (dir: string, stage: string | null): string => (stage === null ? PLAN_FILE : basename(planPath(dir, stage)));
 /** Removes both plan files, so an old one never comes back in place of a deleted plan. */
 export function removePlanFiles(dir: string, stage: string): void {
   for (const name of [PLAN_FILE, OLD_PLAN_FILE]) rmSync(join(dir, stageTmp(stage), name), { force: true });
