@@ -437,7 +437,7 @@ describe("task mode: base-check, tasks and gate:accept", () => {
     expect(code, text(r)).toBe(0);
     const run = r.run();
     expect(run.status).toBe("finished");
-    const f1 = run.tasks.find((t) => t.id === "F1");
+    const f1 = run.tasks.find((t) => t.id === "fix-1");
     expect(f1?.checks.map((c) => c.cmd)).toEqual([".claude/bin/verify", "(empty lint command)"]);
     expect(f1?.commit).toBe(sh(r.dir, "rev-parse", "HEAD"));
     expect(sh(r.dir, "log", "-1", "--format=%s")).toBe("fix(b1): greet the world");
@@ -446,7 +446,7 @@ describe("task mode: base-check, tasks and gate:accept", () => {
     // AC-21: F1's own checks are every task's verify, so the gate after it runs no final check.
     expect(text(r).match(/Final check:/g)?.length).toBe(1);
     // AC-63: a fix task is not start-checked (every verify is green before it, by design).
-    expect(run.tasks.find((t) => t.id === "F1")?.notes.join("\n") ?? "").not.toContain("passed before");
+    expect(run.tasks.find((t) => t.id === "fix-1")?.notes.join("\n") ?? "").not.toContain("passed before");
   });
 
   it("Q1: the gate:accept card after a fix task says the final check was skipped, why, and what ran instead", async () => {
@@ -458,6 +458,6 @@ describe("task mode: base-check, tasks and gate:accept", () => {
       review(),
     ]);
     expect(await resumeRun({ ...r.opts({ gate: ["a", "r", "greet the world", "a"] }) }), text(r)).toBe(0);
-    expect(text(r)).toContain("Final check skipped after fix task F1: its own checks cover every task's verify; ran instead: .claude/bin/verify → 0");
+    expect(text(r)).toContain("Final check skipped after fix task fix-1: its own checks cover every task's verify; ran instead: .claude/bin/verify → 0");
   });
 });

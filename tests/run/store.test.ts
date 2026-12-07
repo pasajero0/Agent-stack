@@ -212,7 +212,7 @@ describe("run id and run file", () => {
     });
     start(full);
     expect(readRun(dir, full.id)).toEqual(full);
-    for (const next of ["gate:limit", "base-check", "implement:T1", "checks:Q1", "commit:T10"] as const) {
+    for (const next of ["gate:limit", "base-check", "implement:T1", "checks:task-1", "implement:fix-1", "commit:T10"] as const) {
       writeRun(dir, { ...full, next });
       expect(readRun(dir, full.id)?.next).toBe(next);
     }

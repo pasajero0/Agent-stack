@@ -8,6 +8,7 @@ import { basename, join } from "node:path";
 import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { git } from "../git.js";
+import { isReservedId } from "../task-ids.js";
 import { criterionText } from "../prompts.js";
 import type { RunFile } from "../types.js";
 import type { RunConfig } from "../types-modules.js";
@@ -98,7 +99,7 @@ function parseTask(v: unknown, i: number, seen: Set<string>, fresh: boolean): Pl
   const id = v.id;
   // The id goes into `.claude/bin/verify <id>` as one shell word.
   if (!/^[A-Za-z0-9._-]+$/.test(id)) return `task id ${JSON.stringify(id)} may hold only letters, digits, ".", "_" and "-"`;
-  if (id === "Q1" || /^F\d+$/.test(id)) return `task id ${id} is reserved (Q1 and F<number> are the driver's)`;
+  if (isReservedId(id)) return `task id ${id} is reserved (task-1, fix-<number>, Q1 and F<number> are the driver's)`;
   if (seen.has(id)) return `task id ${id} is used twice`;
   seen.add(id);
   // Q1: a task that only changes documents has an empty ac; its verify checks the text.

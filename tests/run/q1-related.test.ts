@@ -78,7 +78,7 @@ describe("Q1: the related check item", () => {
     git(r.dir, "commit", "-q", "--allow-empty", "-m", "chore: gates");
     return r;
   }
-  const cmds = (r: Repo): string[] => r.run().tasks.find((t) => t.id === "Q1")?.checks.map((c) => c.cmd).filter((c) => !c.startsWith("(empty")) ?? [];
+  const cmds = (r: Repo): string[] => r.run().tasks.find((t) => t.id === "task-1")?.checks.map((c) => c.cmd).filter((c) => !c.startsWith("(empty")) ?? [];
 
   it("Q1: with related set and a source file changed, the item runs after the test command", async () => {
     const r = stubbed(true);

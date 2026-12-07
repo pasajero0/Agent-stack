@@ -153,7 +153,7 @@ describe("watch1 AC-6: a check leaves a detached node (vitest 9) behind", () => 
       expect(children.length).toBeGreaterThan(0);
       for (const pid of children) await until(() => !alive(pid), `pid ${pid} (${TITLE}) is dead`);
       const records = checkRecords(r);
-      expect(records.map((c) => c.step)).toEqual(["base-check", "checks:Q1"]);
+      expect(records.map((c) => c.step)).toEqual(["base-check", "checks:task-1"]);
       expect(records).toHaveLength(children.length);
       for (const rec of records) {
         expect(rec).toMatchObject({ when: "check", count: 1, failed: 0, killed: [{ name: TITLE }] });

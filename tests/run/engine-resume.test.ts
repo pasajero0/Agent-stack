@@ -55,7 +55,7 @@ describe("gates, resume and the lock", () => {
     r.out.length = 0;
     expect(await statusRun({ ...r.opts() })).toBe(0);
     const t = text(r);
-    for (const want of [run.id, "task mode", "waiting", "gate:accept", BRANCH, "Q1", "attempts 1", "over 1 calls", "$0.01", "calls 40"]) {
+    for (const want of [run.id, "task mode", "waiting", "gate:accept", BRANCH, "task-1", "attempts 1", "over 1 calls", "$0.01", "calls 40"]) {
       expect(t).toContain(want);
     }
     expect(readFileSync(file, "utf8")).toBe(before);
@@ -100,7 +100,7 @@ describe("gates, resume and the lock", () => {
     expect(Date.now() - started).toBeLessThan(4000);
     let run = r.run();
     expect(run.status).toBe("running");
-    expect(run.next).toBe("implement:Q1");
+    expect(run.next).toBe("implement:task-1");
     expect(existsSync(join(r.dir, "late.txt"))).toBe(false);
 
     const code = await resumeRun({ ...r.opts({ gate: ["a"] }) });
@@ -194,8 +194,8 @@ describe("kills and resume after a side effect", () => {
     }
     expect(process.listenerCount("SIGINT")).toBe(listeners);
     expect(existsSync(join(r.dir, "late.txt"))).toBe(false);
-    expect(r.run().next).toBe("implement:Q1");
-    expect(text(r)).toContain("Interrupted at implement:Q1");
+    expect(r.run().next).toBe("implement:task-1");
+    expect(text(r)).toContain("Interrupted at implement:task-1");
     // AC-74: the text says the lock stays, and gives both ways on.
     expect(text(r)).toContain("holds the lock");
     expect(text(r)).toMatch(/continue: agent-stack run --resume r-/);
@@ -206,14 +206,14 @@ describe("kills and resume after a side effect", () => {
     const r = repo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
-    // Rebuild the moment of the kill: the commit is made by hand with the expected header, next still commit:Q1.
+    // Rebuild the moment of the kill: the commit is made by hand with the expected header, next still commit:task-1.
     git(r.dir, "reset", "-q", "--soft", "main");
     git(r.dir, "commit", "-q", "-m", "fix(task): fix the README line");
     const run = r.run();
     const task = run.tasks[0];
-    if (!task) throw new Error("no task Q1");
+    if (!task) throw new Error("no task task-1");
     task.commit = null;
-    run.next = "commit:Q1";
+    run.next = "commit:task-1";
     run.status = "running";
     writeRun(r.dir, run);
 

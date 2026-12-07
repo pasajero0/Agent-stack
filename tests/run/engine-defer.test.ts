@@ -181,7 +181,7 @@ describe("defer1: refused d answers", () => {
     const r = repo();
     await toPlanApprove(r, [plan(), ...twoTasksDone(), impl({ model: "sonnet", status: "BLOCKED", report: "stuck" })]);
     expect(await resumeRun({ ...r.opts({ gate: ["a", "r", "greet the world"] }) }), text(r)).toBe(3);
-    expect(r.run()).toMatchObject({ next: "gate:limit", limitReason: "blocked", returnTo: "implement:F1" });
+    expect(r.run()).toMatchObject({ next: "gate:limit", limitReason: "blocked", returnTo: "implement:fix-1" });
     const before = r.run();
     expect(await resumeRun({ ...r.opts(), answers: ["d too hard"] })).toBe(1);
     expect(text(r)).toContain(`${OLD_INVALID} ${REFUSED}`);

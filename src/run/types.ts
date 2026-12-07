@@ -228,7 +228,7 @@ export interface RunFile {
   /** The estimated work time in seconds, or null (AC-81). */
   estimateSec: number | null;
   /**
-   * `run task --cell`: the routing cell Q1 uses instead of M·medium, or null (effort1 AC-28). Optional: a run file
+   * `run task --cell`: the routing cell task-1 uses instead of M·medium, or null (effort1 AC-28). Optional: a run file
    * without the key (0.4.7) reads as null and stays without it.
    */
   cell?: string | null;

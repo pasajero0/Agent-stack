@@ -51,7 +51,7 @@ const ids = (r: Repo): string[] => r.run().tasks.map((t) => t.id);
 
 /** A fix record F1 not done, as a reject at gate:accept leaves it, with work counted on it. */
 const F1: CycleRecord = {
-  id: "F1",
+  id: "fix-1",
   taskBase: null,
   attempts: 2,
   blockingCount: 1,
@@ -138,13 +138,13 @@ describe("replan1: approval of a replanned plan (AC-6)", () => {
     });
     expect(await approve(r), text(r)).toBe(3);
     const run = r.run();
-    expect(ids(r)).toEqual(["T1", "T2", "T4", "F1"]);
+    expect(ids(r)).toEqual(["T1", "T2", "T4", "fix-1"]);
     expect(run.tasks.find((t) => t.id === "T4")?.commit).toMatch(/^[0-9a-f]{40}$/);
     // F1 was reset at the approval: its 2 old attempts and its note are gone; the BLOCKED call counts 1.
-    expect(run.tasks.find((t) => t.id === "F1")).toMatchObject({ attempts: 1, commit: null });
-    expect(run.tasks.find((t) => t.id === "F1")?.notes).not.toContain("an old note");
-    expect(afterPlanApprove(r)).toEqual(["implement:T4", "checks:T4", "review:T4", "commit:T4", "implement:F1", "gate:limit"]);
-    expect(run).toMatchObject({ next: "gate:limit", returnTo: "implement:F1" });
+    expect(run.tasks.find((t) => t.id === "fix-1")).toMatchObject({ attempts: 1, commit: null });
+    expect(run.tasks.find((t) => t.id === "fix-1")?.notes).not.toContain("an old note");
+    expect(afterPlanApprove(r)).toEqual(["implement:T4", "checks:T4", "review:T4", "commit:T4", "implement:fix-1", "gate:limit"]);
+    expect(run).toMatchObject({ next: "gate:limit", returnTo: "implement:fix-1" });
   });
 
   it("replan1 AC-6: with no fix sub-task not done, gate:measure follows the last plan sub-task", async () => {

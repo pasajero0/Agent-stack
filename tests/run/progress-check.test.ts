@@ -78,7 +78,7 @@ describe("heartbeat (v04 AC-78)", () => {
   function setup(): { p: Progress; dir: string; out: string[] } {
     vi.useFakeTimers();
     const dir = mkdtempSync(join(tmpdir(), "q1-beat-"));
-    return { p: new Progress(dir, RUN_ID, "implement:Q1", () => new Date()), dir, out: [] };
+    return { p: new Progress(dir, RUN_ID, "implement:task-1", () => new Date()), dir, out: [] };
   }
 
   it("Q1 AC-78: after 30 s without a line it writes still running, again every 30 s, and stops", () => {
@@ -94,7 +94,7 @@ describe("heartbeat (v04 AC-78)", () => {
       stop();
       vi.advanceTimersByTime(120_000);
       expect(out.length).toBe(2);
-      expect(readFileSync(join(runDir(dir, RUN_ID), "progress.log"), "utf8")).toMatch(/\timplement:Q1\tstill running · 60s\n/);
+      expect(readFileSync(join(runDir(dir, RUN_ID), "progress.log"), "utf8")).toMatch(/\timplement:task-1\tstill running · 60s\n/);
       expect(vi.getTimerCount()).toBe(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });

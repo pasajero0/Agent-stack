@@ -163,7 +163,7 @@ describe("allow1: a refused command at a check stops at gate:limit", () => {
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
     const run = r.run();
     expect(run.next).toBe("gate:limit");
-    expect(run.returnTo).toBe("checks:Q1");
+    expect(run.returnTo).toBe("checks:task-1");
     const cmd = "test -f './a'\\''b'\\''.md'";
     expect(run.refused).toEqual({ what: "commands.lint", cmd, why: `a backslash outside single quotes: ${cmd}` });
     expect(run.tasks[0]?.attempts).toBe(1);

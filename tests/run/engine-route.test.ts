@@ -82,10 +82,10 @@ describe("implement route: the order of the rules", () => {
   });
 
   it("Q1: the first attempt of a fix task keeps its own route (M·medium); its second attempt uses the retry route", () => {
-    const fix = info({ id: "F1", fix: true, tier: "M", complexity: "medium" });
+    const fix = info({ id: "fix-1", fix: true, tier: "M", complexity: "medium" });
     const [model, effort] = ROUTING.M.medium.split("·");
-    expect(implementRoute(ROUTING, fix, { ...newTask("F1"), attempts: 1 })).toEqual({ model, effort });
-    expect(implementRoute(ROUTING, fix, { ...newTask("F1"), attempts: 2 })).toEqual({ model: "opus", effort: "xhigh" });
+    expect(implementRoute(ROUTING, fix, { ...newTask("fix-1"), attempts: 1 })).toEqual({ model, effort });
+    expect(implementRoute(ROUTING, fix, { ...newTask("fix-1"), attempts: 2 })).toEqual({ model: "opus", effort: "xhigh" });
   });
 
   it("effort1 AC-3: an attempt after the first uses the retry route whatever the tier, complexity or risk", () => {
@@ -94,7 +94,7 @@ describe("implement route: the order of the rules", () => {
         for (const risky of [false, true]) {
           const i = info({ tier, complexity, risky });
           expect(implementRoute(ROUTING, i, { ...newTask("T1"), attempts: 2 })).toEqual({ model: "opus", effort: "xhigh" });
-          expect(implementRoute(ROUTING, { ...i, id: "F1", fix: true }, { ...newTask("F1"), attempts: 2 })).toEqual({ model: "opus", effort: "xhigh" });
+          expect(implementRoute(ROUTING, { ...i, id: "fix-1", fix: true }, { ...newTask("fix-1"), attempts: 2 })).toEqual({ model: "opus", effort: "xhigh" });
         }
       }
     }
@@ -201,7 +201,7 @@ describe("implement route in a run", () => {
       ["a", "r make it louder", "a"]
     );
     expect(code, text(r)).toBe(0);
-    expect(text(r)).toContain("-> implement:F1 · implement · haiku · medium · call ");
+    expect(text(r)).toContain("-> implement:fix-1 · implement · haiku · medium · call ");
   });
 
   it("Q1: a fix task in quick mode keeps its own route (M·medium) on its first attempt, never the risky route", async () => {
@@ -212,7 +212,7 @@ describe("implement route in a run", () => {
     ]);
     const code = await startRun({ ...r.opts({ gate: ["r fix the security line too", "a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
-    expect(text(r)).toContain("-> implement:F1 · implement · haiku · medium · call ");
+    expect(text(r)).toContain("-> implement:fix-1 · implement · haiku · medium · call ");
   });
 
   it("Q1: after an error during execution the retry keeps the task's route; after max turns it uses the retry route", async () => {
@@ -233,7 +233,7 @@ describe("implement route in a run", () => {
     moved.script([ending("error_max_turns", 60), call("opus", "xhigh", { writes: { "README.md": "# demo\nfixed\n" } })]);
     expect(await startRun({ ...moved.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(moved)).toBe(0);
     expect(moved.run().tasks[0]?.attempts).toBe(2);
-    expect(text(moved)).toContain("-> implement:Q1 · implement · opus · xhigh · call ");
+    expect(text(moved)).toContain("-> implement:task-1 · implement · opus · xhigh · call ");
   });
 
   it("Q1: r at gate:limit (tests-changed) starts a new attempt on the same route, not the retry route", async () => {
@@ -271,7 +271,7 @@ describe("implement route in a run", () => {
     blocked.script([call("haiku", "medium", { status: "BLOCKED", report: "stuck" }), call("opus", "xhigh", { writes: { "README.md": "# demo\nfixed\n" } })]);
     expect(await startRun({ ...blocked.opts(), mode: "task", description: DESC })).toBe(3);
     expect(await resumeRun({ ...blocked.opts({ gate: ["r", "a"] }) }), text(blocked)).toBe(0);
-    expect(text(blocked)).toContain("-> implement:Q1 · implement · opus · xhigh · call ");
+    expect(text(blocked)).toContain("-> implement:task-1 · implement · opus · xhigh · call ");
 
     const reviewed = repo({ run: { quickReviewLines: 1 }, extra: { routing: ROUTING } });
     reviewed.script([
@@ -281,7 +281,7 @@ describe("implement route in a run", () => {
       review(),
     ]);
     expect(await startRun({ ...reviewed.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(reviewed)).toBe(0);
-    expect(text(reviewed)).toContain("-> implement:Q1 · implement · opus · xhigh · call ");
+    expect(text(reviewed)).toContain("-> implement:task-1 · implement · opus · xhigh · call ");
   });
 
   it("effort1 AC-17: Q1 is never risky, even when its description has a risk word", async () => {
@@ -289,7 +289,7 @@ describe("implement route in a run", () => {
     r.script([call("haiku", "medium", { writes: { "README.md": "# demo\nfixed\n" } })]);
     const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the security line in the README" });
     expect(code, text(r)).toBe(0);
-    expect(text(r)).toContain("-> implement:Q1 · implement · haiku · medium · call ");
+    expect(text(r)).toContain("-> implement:task-1 · implement · haiku · medium · call ");
   });
 
   for (const [name, edit] of [
@@ -308,7 +308,7 @@ describe("implement route in a run", () => {
       r.script([call("haiku", "medium", { writes: { "README.md": "# demo\nfixed\n" } })]);
       const code = await resumeRun({ ...r.opts({ gate: ["a"] }) });
       expect(code, text(r)).toBe(0);
-      expect(text(r)).toContain("-> implement:Q1 · implement · haiku · medium · call ");
+      expect(text(r)).toContain("-> implement:task-1 · implement · haiku · medium · call ");
     });
   }
 
@@ -321,7 +321,7 @@ describe("implement route in a run", () => {
     const i = argv.indexOf("--model");
     expect(i).toBeGreaterThanOrEqual(0);
     expect(argv.slice(i, i + 4)).toEqual(["--model", "haiku", "--effort", "medium"]);
-    const head = /-> implement:Q1 · implement · haiku · medium · call 1\/\d+ \.\.\./;
+    const head = /-> implement:task-1 · implement · haiku · medium · call 1\/\d+ \.\.\./;
     expect(text(r)).toMatch(head);
     expect(readFileSync(join(runDir(r.dir, r.run().id), "progress.log"), "utf8")).toMatch(head);
   });

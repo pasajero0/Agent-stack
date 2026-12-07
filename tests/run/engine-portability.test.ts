@@ -74,7 +74,7 @@ describe("checks1: the portability skill at the start of a run", () => {
     r.out.length = 0;
     expect(await resumeRun({ ...r.opts({ gate: ["r"] }) })).toBe(1);
     expect(text(r)).toContain(`skill not found: ${join(r.dir, SKILL)} (run agent-stack update)`);
-    expect(r.run().next).toBe("implement:Q1");
+    expect(r.run().next).toBe("implement:task-1");
     expect(r.logged().length).toBe(1);
     expect(existsSync(join(r.dir, LOCK))).toBe(true);
   });

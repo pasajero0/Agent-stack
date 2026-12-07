@@ -41,7 +41,7 @@ describe("effort1 AC-28: --cell picks the cell of Q1", () => {
     r.script([call("opus", "high", { writes: FIXED })]);
     const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC, cell: "S·high" });
     expect(code, text(r)).toBe(0);
-    expect(text(r)).toContain("-> implement:Q1 · implement · opus · high · call ");
+    expect(text(r)).toContain("-> implement:task-1 · implement · opus · high · call ");
     expect(JSON.parse(readFileSync(runJson(r), "utf8")).cell).toBe("S·high");
   });
 
@@ -56,7 +56,7 @@ describe("effort1 AC-28: --cell picks the cell of Q1", () => {
     r.script([call("sonnet", "medium", { writes: FIXED })]);
     const code = await resumeRun({ ...r.opts({ gate: ["a"] }) });
     expect(code, text(r)).toBe(0);
-    expect(text(r)).toContain("-> implement:Q1 · implement · sonnet · medium · call ");
+    expect(text(r)).toContain("-> implement:task-1 · implement · sonnet · medium · call ");
     expect(r.run().cell).toBe("L·low");
   });
 
@@ -80,9 +80,9 @@ describe("effort1 AC-28: --cell picks the cell of Q1", () => {
     const code = await startRun({ ...r.opts({ gate: ["r say it twice", "a"] }), mode: "task", description: DESC, cell: "L·low" });
     expect(code, text(r)).toBe(0);
     expect(r.run().tasks[0]?.attempts).toBe(2);
-    expect(text(r)).toContain("-> implement:Q1 · implement · sonnet · xhigh · call ");
-    expect(text(r)).toContain("-> implement:Q1 · implement · opus · xhigh · call ");
-    expect(text(r)).toContain("-> implement:F1 · implement · sonnet · xhigh · call ");
+    expect(text(r)).toContain("-> implement:task-1 · implement · sonnet · xhigh · call ");
+    expect(text(r)).toContain("-> implement:task-1 · implement · opus · xhigh · call ");
+    expect(text(r)).toContain("-> implement:fix-1 · implement · sonnet · xhigh · call ");
   });
 });
 
@@ -151,7 +151,7 @@ describe("effort1 AC-31: a bad cell in the run file is malformed", () => {
     expect(code, text(r)).toBe(1);
     expect(text(r)).toContain("run.json is malformed: cell");
     expect(readFileSync(path, "utf8")).toBe(before);
-    expect(text(r)).not.toContain("-> implement:Q1");
+    expect(text(r)).not.toContain("-> implement:task-1");
   }
 
   for (const cell of ["L.low", "l·low", "M·max", 7, true, {}]) {

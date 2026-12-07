@@ -60,7 +60,7 @@ describe("replan1: the changed-spec card (AC-1)", () => {
       tasks: [
         record("T1", { commit: "abc1234" }),
         record("T2", { deferred: { reason: "stuck", limitReason: "attempts", at: "2026-12-04T00:00:00.000Z", patch: null } }),
-        record("F1"),
+        record("fix-1"),
       ],
     });
     // AC-3 added, AC-2 reworded, AC-1 removed.
@@ -73,7 +73,7 @@ describe("replan1: the changed-spec card (AC-1)", () => {
     expect(f).toContain("criteria: added AC-3 · changed AC-2 · removed AC-1");
     expect(f).toContain("not done: T3, T4");
     expect(f).toContain("deferred (kept): T2");
-    expect(f).toContain("fix not done (kept): F1");
+    expect(f).toContain("fix not done (kept): fix-1");
     expect(f).toContain("after p: the plan role rebuilds the sub-tasks not done; then gate:plan-approve");
     expect(f.indexOf("after a: back to gate:plan-approve with the same plan")).toBeLessThan(f.indexOf("after p: the plan role rebuilds the sub-tasks not done; then gate:plan-approve"));
     expect(r.run().card?.prompts[0]?.answers.map((a) => a.key)).toEqual(["a", "p", "r", "c"]);

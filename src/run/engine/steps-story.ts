@@ -7,6 +7,7 @@ import { relative } from "node:path";
 import { RunError } from "../errors.js";
 import { clarifyPrompt } from "../prompts.js";
 import { parseClarify } from "../schemas-parse.js";
+import { isFixId } from "../task-ids.js";
 import { judgeCall } from "./call.js";
 import { deferredIds, verifyIds } from "./accept-card.js";
 import { resumeHint, type ModeSteps, type StepHandler } from "./context.js";
@@ -23,8 +24,6 @@ import { readMapLines, scout, scoutMapPath } from "./steps-scout.js";
 import { commandName } from "./command.js";
 
 export { offeredStageId, stageIdProblem, usedStageIds } from "./gates/answers.js";
-
-const isFix = (id: string): boolean => /^F\d+$/.test(id);
 
 const clarify: StepHandler = async (ctx) => {
   const base = clarifyPrompt(ctx.projectDir, { description: ctx.run.description, used: usedStageIds(ctx), map: readMapLines(scoutMapPath(ctx)) });
@@ -47,9 +46,9 @@ export const storyMode: ModeSteps = {
 
   taskInfo(ctx, id) {
     const { run } = ctx;
-    if (isFix(id)) {
+    if (isFixId(id)) {
       const desc = `Fix what the human asked for after rejecting the result of "${run.description}" (stage ${run.stage ?? "?"}): ${fixComment(run, id)}`;
-      // defer1 AC-2: with deferred tasks F<k> runs the final check's command; empty (skipped) when every task is deferred.
+      // defer1 AC-2: with deferred tasks fix-<k> runs the final check's command; empty (skipped) when every task is deferred.
       const ids = verifyIds(run);
       const checkCmd = deferredIds(run).length === 0 ? ".claude/bin/verify" : ids.length === 0 ? "" : `.claude/bin/verify ${ids.join(" ")}`;
       return { id, desc, criteria: [], tier: "M", complexity: "medium", risky: false, fix: true, verify: "", checkCmd };
@@ -62,7 +61,7 @@ export const storyMode: ModeSteps = {
   },
 
   firstTask(ctx) {
-    const first = ctx.run.tasks.find((t) => !isFix(t.id));
+    const first = ctx.run.tasks.find((t) => !isFixId(t.id));
     if (!first) throw new RunError(`Run ${ctx.run.id} has no approved tasks; cancel it: ${commandName()} run --cancel ${ctx.run.id}.`, 1);
     return first.id;
   },
@@ -72,10 +71,10 @@ export const storyMode: ModeSteps = {
    * new sub-tasks), else none, so gate:measure follows.
    */
   nextTaskAfter(ctx, id) {
-    if (isFix(id)) return null;
-    const plan = ctx.run.tasks.filter((t) => !isFix(t.id));
+    if (isFixId(id)) return null;
+    const plan = ctx.run.tasks.filter((t) => !isFixId(t.id));
     const i = plan.findIndex((t) => t.id === id);
-    const fix = ctx.run.tasks.find((t) => isFix(t.id) && t.commit === null && t.deferred === undefined);
+    const fix = ctx.run.tasks.find((t) => isFixId(t.id) && t.commit === null && t.deferred === undefined);
     return plan[i + 1]?.id ?? fix?.id ?? null;
   },
 
@@ -85,8 +84,8 @@ export const storyMode: ModeSteps = {
    */
   finalCheck(ctx) {
     const last = ctx.run.tasks.at(-1);
-    if (last === undefined || isFix(last.id)) return null;
-    const plan = ctx.run.tasks.filter((t) => !isFix(t.id));
+    if (last === undefined || isFixId(last.id)) return null;
+    const plan = ctx.run.tasks.filter((t) => !isFixId(t.id));
     if (deferredIds(ctx.run).length === 0) return plan.length > 1 ? { label: "verify", cmd: ".claude/bin/verify" } : null;
     // defer1 AC-2: the tasks that are not deferred, in plan order; nothing runs when every task is deferred.
     const ids = verifyIds(ctx.run);

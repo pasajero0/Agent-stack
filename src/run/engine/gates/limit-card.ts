@@ -3,6 +3,7 @@
  * after tests-changed, where it keeps the route of the attempt before (Q1).
  */
 import { parseRoute, type Routing } from "../../routing.js";
+import { isReservedId } from "../../task-ids.js";
 import type { CardAnswer, Mode, RunFile } from "../../types.js";
 import { A } from "../card.js";
 import { PLAN_FILE } from "../plan-file.js";
@@ -20,9 +21,9 @@ export interface LimitScope {
   plan?: string;
 }
 
-/** A sub-task: story mode, and not Q1 or a fix F<k>. */
+/** A sub-task: story mode, and not an id of the driver (task-1 or a fix). */
 export function isSubtask(scope: LimitScope | undefined): boolean {
-  return scope !== undefined && scope.mode === "story" && scope.task !== null && scope.task !== "Q1" && !/^F\d+$/.test(scope.task);
+  return scope !== undefined && scope.mode === "story" && scope.task !== null && !isReservedId(scope.task);
 }
 
 /** True when the card lists `d` and `e` (defer1 AC-7). */

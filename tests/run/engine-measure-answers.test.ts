@@ -50,7 +50,7 @@ describe("measure2: the answers at gate:measure", () => {
     expect(await resumeRun({ ...r.opts({ gate: ["f make it second"] }) }), text(r)).toBe(3);
     const run = r.run();
     expect(run.gates.at(-1)).toMatchObject({ gate: "gate:measure", decision: "fix", comment: "make it second" });
-    const f1 = run.tasks.find((t) => t.id === "F1");
+    const f1 = run.tasks.find((t) => t.id === "fix-1");
     expect(f1?.lastFeedback).toContain("The human sent the result back at gate:measure: make it second");
     expect(f1?.lastFeedback).toContain("Health: .claude/bin/health → 1 RED");
     expect(f1?.lastFeedback).toContain(OVER);
@@ -71,7 +71,7 @@ describe("measure2: the answers at gate:measure", () => {
       { gate: "gate:accept", at, decision: "reject", comment: "third" },
     ];
     const both = { ...run, gates };
-    expect([1, 2, 3].map((k) => fixComment(both, `F${k}`))).toEqual(["first", "second", "third"]);
+    expect([1, 2, 3].map((k) => fixComment(both, `fix-${k}`))).toEqual(["first", "second", "third"]);
   });
 
   it("measure2 AC-5: a <reason> records an accept with a trimmed, one-line reason and the accept card shows it and the red line", async () => {
@@ -93,7 +93,7 @@ describe("measure2: the answers at gate:measure", () => {
     expect(await resumeRun({ ...r.opts({ gate: ["r change other.txt"] }) }), text(r)).toBe(3);
     const run = r.run();
     // The fix task changed the tree; health is red with the same file and line count; no second question.
-    expect(run.tasks.some((t) => t.id === "F1")).toBe(true);
+    expect(run.tasks.some((t) => t.id === "fix-1")).toBe(true);
     expect(run.next).toBe("gate:accept");
     const accepts = run.gates.filter((g) => g.gate === "gate:measure" && g.decision === "accept");
     expect(accepts.map((g) => g.comment)).toEqual(["the limit is known", "the limit is known"]);
@@ -150,7 +150,7 @@ describe("measure2: the answers at gate:measure", () => {
       const run = r.run();
       expect(run.gates.length).toBe(before);
       expect(run.next).toBe("gate:measure");
-      expect(run.tasks.some((t) => t.id === "F1")).toBe(false);
+      expect(run.tasks.some((t) => t.id === "fix-1")).toBe(false);
     }
   });
 
@@ -161,7 +161,7 @@ describe("measure2: the answers at gate:measure", () => {
     const run = r.run();
     expect(run.gates.length).toBe(before);
     expect(run.next).toBe("gate:measure");
-    expect(run.tasks.some((t) => t.id === "F1")).toBe(false);
+    expect(run.tasks.some((t) => t.id === "fix-1")).toBe(false);
   });
 
   it("measure2 AC-7: an unknown answer prints the answer list and records nothing", async () => {

@@ -58,7 +58,7 @@ const started = (r: Repo, cmd: string): number => r.out.map((l) => l.endsWith(` 
 
 describe("measure2: the measurements before gate:accept", () => {
   it("measure2 AC-1: the last commit and the last deferral go to gate:measure", () => {
-    expect(transition("commit:Q1", { type: "committed-last" }, null)).toEqual({ next: "gate:measure", status: "running" });
+    expect(transition("commit:task-1", { type: "committed-last" }, null)).toEqual({ next: "gate:measure", status: "running" });
     expect(transition("gate:limit", { type: "deferred-last" }, null)).toEqual({ next: "gate:measure", status: "running" });
   });
 
@@ -68,7 +68,7 @@ describe("measure2: the measurements before gate:accept", () => {
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     const run = r.run();
     const steps = run.steps.map((s) => s.step);
-    expect(steps.indexOf("gate:measure")).toBeGreaterThan(steps.indexOf("commit:Q1"));
+    expect(steps.indexOf("gate:measure")).toBeGreaterThan(steps.indexOf("commit:task-1"));
     expect(steps.indexOf("gate:accept")).toBeGreaterThan(steps.indexOf("gate:measure"));
     // base-check and Q1's check run the test command; Q1 (0.6.8): gate:measure does not run it again on the tree
     // Q1's check found green, and says so. No trace in quick mode.

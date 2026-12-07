@@ -63,7 +63,7 @@ const STEPS_A = [
   e("review:T1", at(6), at(7)),
   e("implement:T1", at(7), at(9)),
   e("gate:accept", at(9), at(11)),
-  e("implement:F1", at(11), at(12)),
+  e("implement:fix-1", at(11), at(12)),
   e("scout", at(12), at(13)),
 ];
 const HEADS_A: [string, number][] = [

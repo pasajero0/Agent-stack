@@ -57,7 +57,7 @@ describe("defer1: gate:accept with deferred tasks", () => {
     const r = repo();
     await toPlanApprove(r, [plan({ tasks: THREE }), ...done("a.txt"), blocked(), ...done("c.txt"), impl({ model: "sonnet", writes: { "d.txt": "x\n" }, subject: "Add d" }), review()]);
     expect(await resumeRun({ ...r.opts({ gate: ["a", "d later", "r", "add d", "a"] }) }), text(r)).toBe(0);
-    const f1 = r.run().tasks.find((x) => x.id === "F1");
+    const f1 = r.run().tasks.find((x) => x.id === "fix-1");
     expect(f1?.checks[0]?.cmd).toBe(".claude/bin/verify T1 T3");
     expect(text(r).match(/Final check:/g)?.length).toBe(1);
   });

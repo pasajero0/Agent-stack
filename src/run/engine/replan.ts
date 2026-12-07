@@ -11,6 +11,7 @@ import { join, relative } from "node:path";
 import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { writeRun } from "../store.js";
+import { isFixId } from "../task-ids.js";
 import type { CycleRecord } from "../types.js";
 import { invalid } from "./card.js";
 import { newTask, resumeHint, type Ctx } from "./context.js";
@@ -120,7 +121,6 @@ export function finishReplan(ctx: Ctx, stage: string): StepEvent {
   return { type: "replan" };
 }
 
-const isFix = (id: string): boolean => /^F\d+$/.test(id);
 /** Done (a commit) or deferred: the record stays as it is through a replan (replan1 Terms, m2). */
 const kept = (t: CycleRecord): boolean => t.deferred !== undefined || t.commit !== null;
 
@@ -135,8 +135,8 @@ export function approveReplan(ctx: Ctx, stage: string, tasks: PlanSubtask[]): St
   const { run } = ctx;
   const marker = run.replan;
   if (marker === undefined) throw new Error("gate:plan-approve: no replan marker to approve");
-  const keptPlan = run.tasks.filter((t) => !isFix(t.id) && kept(t));
-  const keptFix = run.tasks.filter((t) => isFix(t.id) && kept(t));
+  const keptPlan = run.tasks.filter((t) => !isFixId(t.id) && kept(t));
+  const keptFix = run.tasks.filter((t) => isFixId(t.id) && kept(t));
   const keptIds = new Set(keptPlan.map((t) => t.id));
   const fresh = tasks.filter((t) => !keptIds.has(t.id)).map((t) => newTask(t.id));
   const from = parseNext(marker.from).kind;
@@ -145,7 +145,7 @@ export function approveReplan(ctx: Ctx, stage: string, tasks: PlanSubtask[]): St
   // The plan role always returns a new sub-task; only a hand edit of the plan file while the gate waits removes them all.
   if (goOn && first === undefined) throw new RunError(`The replanned plan has no new sub-task. Restore ${relative(ctx.projectDir, planPath(ctx.projectDir, stage))}, then ${resumeHint(run.id)}.`, 1);
   // The fix keeps its id, so fixComment still finds its reject; its last feedback stays (at the reject, the human's text).
-  const fixes = run.tasks.filter((t) => isFix(t.id) && !kept(t)).map((t) => ({ ...newTask(t.id), lastFeedback: t.lastFeedback }));
+  const fixes = run.tasks.filter((t) => isFixId(t.id) && !kept(t)).map((t) => ({ ...newTask(t.id), lastFeedback: t.lastFeedback }));
   run.tasks = [...keptPlan, ...keptFix, ...fresh, ...fixes];
   delete run.replan;
   rmSync(oldPlanPath(ctx.projectDir, stage), { force: true });

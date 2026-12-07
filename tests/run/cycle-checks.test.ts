@@ -36,7 +36,7 @@ describe("cycle1 AC-1: the check items", () => {
     const r = threeItems();
     r.script([impl({ writes: { [TEST_FILE]: "x\n", "README.md": "# demo\nfixed\n" } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
-    const cmds = checkCmds(r, "Q1");
+    const cmds = checkCmds(r, "task-1");
     expect(cmds).toHaveLength(3);
     expect(cmds[0]).toMatch(/^bash \.git\/tf\.sh .*tests\/a\.test\.ts/);
     expect(cmds[1]).toBe("bash .git/test.sh");
@@ -70,7 +70,7 @@ describe("cycle1 AC-1: the check items", () => {
     await toPlanApprove(r, [plan({ tasks: TWO }), blocked(), blocked(), impl({ writes: { "fix.txt": "fix\n" }, subject: "Fix it" }), review()]);
     expect(await resumeRun({ ...r.opts({ gate: ["a", "d one", "d two"] }) }), text(r)).toBe(3);
     expect(await resumeRun({ ...r.opts({ gate: ["r", "fix it", "a"] }) }), text(r)).toBe(0);
-    const f1 = r.run().tasks.find((t) => t.id === "F1");
+    const f1 = r.run().tasks.find((t) => t.id === "fix-1");
     expect(f1?.checks[0]).toMatchObject({ cmd: "(empty verify command)", skipped: true });
   });
 });

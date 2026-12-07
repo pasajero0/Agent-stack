@@ -58,7 +58,7 @@ it here first.
   - **Sub-task** — one step of a story's plan: one task cycle, with the `verify` command the plan wrote. Today:
     a plan task `T1…` in `tasks.json`.
   - **Task** — one change with no new contract; a bug fix is a task. Base check → one task cycle → measure →
-    ✋ accept. Today: `agent-stack run quick`, ids `Q1`, fix `F1`.
+    ✋ accept. Today: `agent-stack run quick`, ids `task-1`, fix `fix-1`.
   - **Story** — a feature: requirements (clarify, ✋ answers) → spec + critic → ✋ approve → plan split into
     sub-tasks → ✋ approve → sub-tasks, each a task cycle → measure → ✋ accept. One branch. Today:
     `agent-stack run story` (`run task` does the same for now, with a notice).
@@ -337,7 +337,7 @@ it here first.
 - **Run stats** — `agent-stack run --stats`: a summary over every run folder of the repo, read only from the run
   files, the call files and the lock. It measures how the driver works; it changes nothing.
 - **First-pass success** — the share of started tasks that were committed after one attempt (`attempts == 1`).
-  A fix task F*k* counts like any task.
+  A fix task fix-*k* counts like any task.
 - **Iterations per task** — the mean `attempts` of the started tasks. 1.0 means every task passed the first time.
 - **Quiet stop** — the driver stopped a call because it printed nothing for `run.quietTimeoutMin`, with no Bash tool
   open, and started it again. The run file keeps each one in `quietStops`.
@@ -359,7 +359,7 @@ it here first.
 - **Throughput** — how much work the driver does for its time and money: tasks per hour of work, cost per task,
   minutes a run waited for a human, plan estimate against actual time. Release sizes come from it.
 - **Rework** — work the driver does again on a task: every step entry of a task from its second `implement` entry
-  on, and every step entry of a fix task F*k*. `run --stats` shows its share of work time and of cost.
+  on, and every step entry of a fix task fix-*k*. `run --stats` shows its share of work time and of cost.
 - **Run archive** — `docs/metrics/runs/runs-<version>.tgz`, written by `agent-stack metrics archive`: the run
   folders under `.claude/tmp/runs/` whose id no earlier archive in `docs/metrics/runs/` holds (it reads their file
   lists), with the machine paths replaced (`<repo>`, `<tmp>`, `~`). Entries that are not run ids are skipped. It is

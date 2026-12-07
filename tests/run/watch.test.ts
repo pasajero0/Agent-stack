@@ -17,7 +17,7 @@ describe("run --watch (AC-82)", () => {
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
     const view = watchView(r.dir, r.run().id) ?? "";
     expect(view).toMatch(/^run r-\S+ · task · finished · \d+:\d\d work · \$0\.01\n/);
-    expect(view).toMatch(/ {2}✓ implement:Q1 +\d+:\d\d\n/);
+    expect(view).toMatch(/ {2}✓ implement:task-1 +\d+:\d\d\n/);
     expect(view).toMatch(/ {2}✓ gate:accept +\d+:\d\d waiting for you$/);
   });
 
@@ -29,13 +29,13 @@ describe("run --watch (AC-82)", () => {
     expect(watchView(r.dir, run.id)).toMatch(/⏸ waiting at gate:accept — answer: agent-stack run --resume r-/);
     // Put it back to a running implement, with more tool lines than the view shows.
     const start = new Date(Date.now() - 65_000).toISOString();
-    writeRun(r.dir, { ...run, status: "running", next: "implement:Q1", steps: [{ step: "implement:Q1", start, end: null }] });
-    const log = Array.from({ length: 7 }, (_, i) => `${start}\timplement:Q1\t· Read f${i}.ts`).join("\n");
-    write(r.dir, `.claude/tmp/runs/${run.id}/progress.log`, `${start}\timplement:Q1\tstep implement:Q1\n${log}\n`);
+    writeRun(r.dir, { ...run, status: "running", next: "implement:task-1", steps: [{ step: "implement:task-1", start, end: null }] });
+    const log = Array.from({ length: 7 }, (_, i) => `${start}\timplement:task-1\t· Read f${i}.ts`).join("\n");
+    write(r.dir, `.claude/tmp/runs/${run.id}/progress.log`, `${start}\timplement:task-1\tstep implement:task-1\n${log}\n`);
     const view = watchView(r.dir, run.id) ?? "";
-    expect(view).toMatch(/ {2}▶ implement:Q1 +1:0\d\n/);
+    expect(view).toMatch(/ {2}▶ implement:task-1 +1:0\d\n/);
     expect(view.match(/ {6}· Read f\d\.ts/g)).toEqual(["      · Read f2.ts", "      · Read f3.ts", "      · Read f4.ts", "      · Read f5.ts", "      · Read f6.ts"]);
-    expect(view).not.toContain("step implement:Q1");
+    expect(view).not.toContain("step implement:task-1");
   });
 
   it("v04 AC-82: without a terminal it prints once; at a terminal it redraws until the run has ended", async () => {

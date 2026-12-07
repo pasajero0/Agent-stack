@@ -37,7 +37,7 @@ describe("quick mode: the path", () => {
     expect(calls).toEqual(["1-implement.json"]);
     expect(r.logged()[0]?.env.AGENT_STACK_RUN).toBe(run.id);
     expect(text(r)).toContain("━━ Accept:");
-    expect(text(r)).toMatch(/-> implement:Q1 · implement · sonnet · medium · call 1\/40 \.\.\./);
+    expect(text(r)).toMatch(/-> implement:task-1 · implement · sonnet · medium · call 1\/40 \.\.\./);
     expect(text(r)).toMatch(/ {3}ok in \d+s/);
   });
 
@@ -64,7 +64,7 @@ describe("quick mode: the path", () => {
     git(r2.dir, "commit", "-q", "-am", "chore: no reviewer");
     r2.script([impl({ writes: { "notes.txt": lines(5) } })]);
     expect(await startRun({ ...r2.opts(), mode: "task", description: DESC })).toBe(1);
-    expect(r2.run().next).toBe("review:Q1");
+    expect(r2.run().next).toBe("review:task-1");
     expect(text(r2)).toMatch(/agent not found: .*code-reviewer\.md \(run agent-stack update\)/);
   });
 
@@ -82,7 +82,7 @@ describe("quick mode: the path", () => {
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
     expect(r.run().tasks[0]?.commit).toBe("empty");
     expect(sh(r.dir, "rev-parse", "HEAD")).toBe(head);
-    expect(text(r)).toMatch(/Q1.*empty/);
+    expect(text(r)).toMatch(/task-1.*empty/);
   });
   it("v04 AC-20: an empty diff is reviewed by default (cycle1 AC-3), then records commit \"empty\" (AC-46)", async () => {
     const r = repo();
@@ -156,7 +156,7 @@ describe("quick mode: attempts, review and the fuse", () => {
     expect(run.status).toBe("waiting");
     expect(run.next).toBe("gate:limit");
     expect(run.limitReason).toBe("review-loop");
-    expect(run.returnTo).toBe("implement:Q1");
+    expect(run.returnTo).toBe("implement:task-1");
   });
 
   it("v04 AC-35: the calls fuse stops at gate:limit before the next call; raising it returns there (AC-31)", async () => {
@@ -166,7 +166,7 @@ describe("quick mode: attempts, review and the fuse", () => {
     let run = r.run();
     expect(run.next).toBe("gate:limit");
     expect(run.limitReason).toBe("fuse");
-    expect(run.returnTo).toBe("review:Q1");
+    expect(run.returnTo).toBe("review:task-1");
     expect(run.calls).toBe(1);
     expect(r.logged().length).toBe(1);
 
@@ -240,7 +240,7 @@ describe("quick mode: attempts, review and the fuse", () => {
     r.script([impl({ status: "TEST_CONFLICT" }), impl({ status: "TEST_CONFLICT" })]);
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
     expect(r.run().limitReason).toBeNull();
-    expect(r.run().next).toBe("implement:Q1");
+    expect(r.run().next).toBe("implement:task-1");
   });
 
   it("v04 AC-66: a deleted frozen test stops at gate:limit (tests-changed); a allows it, and gate:accept lists it", async () => {
@@ -252,7 +252,7 @@ describe("quick mode: attempts, review and the fuse", () => {
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     let run = r.run();
     expect(run.limitReason).toBe("tests-changed");
-    expect(run.returnTo).toBe("checks:Q1");
+    expect(run.returnTo).toBe("checks:task-1");
     expect(text(r)).toContain("deleted test file tests/readme.test.ts");
     expect(text(r)).toMatch(/a — allow exactly these/);
 
@@ -287,7 +287,7 @@ describe("quick mode: attempts, review and the fuse", () => {
     expect(run.limitReason).toBeNull();
     expect(run.tasks[0]?.allowedChanges).toEqual([]);
     expect(run.tasks[0]?.passedChanges).toEqual(["test config change passed: vitest.config.ts lists new test file(s) tests/b.test.ts"]);
-    expect(text(r)).toContain("Q1 test config change passed: vitest.config.ts lists new test file(s) tests/b.test.ts");
+    expect(text(r)).toContain("task-1 test config change passed: vitest.config.ts lists new test file(s) tests/b.test.ts");
   });
 
   it("v04 AC-66: a allows only the changes listed; one made while the gate waited stops again", async () => {
@@ -431,7 +431,7 @@ describe("quick mode: attempts, review and the fuse", () => {
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     const run = r.run();
     expect(run.limitReason).toBe("fuse");
-    expect(run.returnTo).toBe("implement:Q1");
+    expect(run.returnTo).toBe("implement:task-1");
     expect(run.tasks[0]?.attempts).toBe(1);
     expect(run.tasks[0]?.lastFeedback).toContain("continue from `git status`");
   });
@@ -444,7 +444,7 @@ describe("quick mode: failures that exit 1", () => {
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
     let run = r.run();
     expect(run.status).toBe("running");
-    expect(run.next).toBe("implement:Q1");
+    expect(run.next).toBe("implement:task-1");
     expect(run.tasks[0]?.attempts).toBe(1);
     expect(text(r)).toContain("--resume");
 
@@ -461,7 +461,7 @@ describe("quick mode: failures that exit 1", () => {
     r.script([bad, bad]);
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
     const run = r.run();
-    expect(run.next).toBe("implement:Q1");
+    expect(run.next).toBe("implement:task-1");
     expect(run.calls).toBe(2);
     expect(text(r)).toMatch(/schema/i);
   });
@@ -579,12 +579,12 @@ describe("refusals", () => {
 
 describe("transitions", () => {
   it("v04 AC-1: the next step comes from the table; an unknown (next, event) pair throws", () => {
-    expect(transition("base-check", { type: "green", task: "Q1" }, null)).toEqual({ next: "implement:Q1", status: "running" });
-    expect(transition("checks:Q1", { type: "review" }, null)).toEqual({ next: "review:Q1", status: "running" });
-    expect(transition("commit:Q1", { type: "committed-last" }, null)).toEqual({ next: "gate:measure", status: "running" });
-    expect(transition("gate:limit", { type: "resume" }, "review:Q1")).toEqual({ next: "review:Q1", status: "running" });
+    expect(transition("base-check", { type: "green", task: "task-1" }, null)).toEqual({ next: "implement:task-1", status: "running" });
+    expect(transition("checks:task-1", { type: "review" }, null)).toEqual({ next: "review:task-1", status: "running" });
+    expect(transition("commit:task-1", { type: "committed-last" }, null)).toEqual({ next: "gate:measure", status: "running" });
+    expect(transition("gate:limit", { type: "resume" }, "review:task-1")).toEqual({ next: "review:task-1", status: "running" });
     expect(transition("gate:accept", { type: "accept" }, null)).toEqual({ next: "gate:accept", status: "finished" });
     expect(() => transition("base-check", { type: "accept" }, null)).toThrow(/base-check/);
-    expect(() => transition("implement:Q1", { type: "review" }, null)).toThrow();
+    expect(() => transition("implement:task-1", { type: "review" }, null)).toThrow();
   });
 });

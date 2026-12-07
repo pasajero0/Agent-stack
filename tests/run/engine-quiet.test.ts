@@ -23,7 +23,7 @@ describe("Q1: a call that goes quiet is stopped and started again", () => {
     expect(run.calls).toBe(2);
     expect(run.tasks[0]?.attempts).toBe(1); // no attempt counted for the stop
     expect(run.quietStops).toHaveLength(1);
-    expect(run.quietStops?.[0]).toMatchObject({ role: "implement", task: "Q1" });
+    expect(run.quietStops?.[0]).toMatchObject({ role: "implement", task: "task-1" });
     expect(run.quietStops?.[0]?.seconds).toBeGreaterThanOrEqual(1);
     expect(run.quietStops?.[0]?.at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(text(r)).toMatch(/quiet: the implement call printed nothing for \d+s; starting it again/);

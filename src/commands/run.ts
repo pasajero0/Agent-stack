@@ -36,7 +36,7 @@ export interface RunOptions {
   stats?: boolean;
   /** `--json` with `--status` (AC-69) or `--stats` (stats1, AC-7). */
   json?: boolean;
-  /** `--cell`, with run task only: the routing cell Q1 uses instead of M·medium (effort1 AC-28, AC-30). */
+  /** `--cell`, with run task only: the routing cell task-1 uses instead of M·medium (effort1 AC-28, AC-30). */
   cell?: string;
   /** `--by`, with `--resume` and `--answer`: who gave the answers, chat or human (metrics2 D1). */
   by?: string;

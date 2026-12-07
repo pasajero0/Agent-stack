@@ -5,6 +5,7 @@
  */
 import { type CheckRun } from "../../checks.js";
 import { dirtyPaths, git, headSha } from "../../git.js";
+import { fixId, isFixId } from "../../task-ids.js";
 import { sha256 } from "../card.js";
 import { Interrupted, newTask, type Ctx } from "../context.js";
 import { driverCheck } from "../driver-check.js";
@@ -35,10 +36,10 @@ export function acceptSource(dir: string): string {
   return `${head}+${sha256(dirty.join("\n") + diff + untracked.join("\n") + blobs).slice(0, 12)}`;
 }
 
-/** The fix task F<k> for a gate:accept reject (AC-22, AC-25). */
+/** The fix task fix-<k> for a gate:accept reject (AC-22, AC-25). */
 export function newFixTask(ctx: Ctx, comment: string, feedback = `The human rejected the result at gate:accept: ${comment}`): string {
-  const k = ctx.run.tasks.filter((t) => /^F\d+$/.test(t.id)).length + 1;
-  const task = newTask(`F${k}`);
+  const k = ctx.run.tasks.filter((t) => isFixId(t.id)).length + 1;
+  const task = newTask(fixId(k));
   task.lastFeedback = feedback;
   ctx.run.tasks.push(task);
   return task.id;

@@ -138,7 +138,7 @@ describe("Q1: the human's answers at gate:limit", () => {
     r.out.length = 0;
     expect(await resumeRun({ ...r.opts({ gate: ["v"] }) }), text(r)).toBe(3);
     const run = r.run();
-    expect(run).toMatchObject({ next: "gate:limit", limitReason: "attempts", returnTo: "implement:Q1" });
+    expect(run).toMatchObject({ next: "gate:limit", limitReason: "attempts", returnTo: "implement:task-1" });
     expect(run.tasks[0]?.attempts).toBe(2);
     expect(r.logged().length).toBe(2);
     expect(text(r)).toContain("test ! -f bad.txt");

@@ -60,7 +60,7 @@ export interface TaskInfo {
   tier: Tier;
   complexity: Complexity;
   risky: boolean;
-  /** A fix task F<k> from gate:accept. */
+  /** A fix task fix-<k> from gate:accept. */
   fix: boolean;
   /** The task's verify command; empty in task mode. */
   verify: string;

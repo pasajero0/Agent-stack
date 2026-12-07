@@ -89,12 +89,12 @@ describe("role prompts", () => {
   });
 
   it("v04 AC-4: implement needs no test for a change to documentation only", () => {
-    const p = flat(implementPrompt(IMPL, { taskId: "Q1", taskDesc: "d", criteria: [], feedback: null, commands: { test: "", lint: "", verify: "" } }));
+    const p = flat(implementPrompt(IMPL, { taskId: "task-1", taskDesc: "d", criteria: [], feedback: null, commands: { test: "", lint: "", verify: "" } }));
     expect(p).toMatch(/documentation only \(Markdown, comments, no behaviour\) needs no test; say so in the report/);
   });
 
   it("Q1: implement tells the role to write files only with Write and Edit, never Bash", () => {
-    const p = flat(implementPrompt(IMPL, { taskId: "Q1", taskDesc: "d", criteria: [], feedback: null, commands: { test: "", lint: "", verify: "" } }));
+    const p = flat(implementPrompt(IMPL, { taskId: "task-1", taskDesc: "d", criteria: [], feedback: null, commands: { test: "", lint: "", verify: "" } }));
     expect(p).toMatch(/Create and change files only with the Write and Edit tools, never with Bash/);
     expect(p).toContain("cat > … <<EOF");
     expect(p).toContain("sed -i");
