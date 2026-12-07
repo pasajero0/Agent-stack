@@ -258,9 +258,12 @@ export interface RunFile {
   measures?: Measures;
   /** Q1: the tree hash of HEAD when gate:measure found every measurement green on a clean tree. Optional. */
   greenTree?: string;
-  /** Q1: the test command that ran green on `greenTree`; base-check skips only when the command is still the same. */
+  /** Q1: the test command that ran green on `greenTree`. */
   greenTestCmd?: string;
-  /** Q1: the commands this run saw exit 0 on a clean tree, so gate:measure does not run them again there. Optional. */
+  /**
+   * Q1: the commands this run saw exit 0 on a clean tree, so gate:measure does not run them again there, and a later
+   * run's base-check does not run commands.test again there. Optional.
+   */
   greenRuns?: GreenRun[];
   /** The replan marker (replan1). Optional: a 0.6.x run file has none. */
   replan?: Replan;

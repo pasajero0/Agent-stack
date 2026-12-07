@@ -1,13 +1,14 @@
 /**
- * Q1 (0.6.8): a driver run starts fewer tests. base-check is skipped when the last finished run found this tree green
- * at gate:measure; after each task the test files it added or changed run first with commands.testFile; gate:measure
+ * Q1 (0.6.8): a driver run starts fewer tests. base-check is skipped when an earlier run saw the test command green
+ * on this tree; after each task the test files it added or changed run first with commands.testFile; gate:measure
  * runs them once more for the whole run, and never runs a command again on a tree where it already ran green.
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
+import { earlierGreenRun, headTree } from "../../src/run/engine/test-files.js";
 import { writeRun } from "../../src/run/store.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 
@@ -16,7 +17,9 @@ afterEach(() => cleanupProjects());
 
 const LOG = ".git/q1.log";
 const LIST = ["true", "bash .git/test.sh", "bash .git/tf.sh", ".claude/bin/health", ".claude/bin/trace"];
-const SKIP_LINE = "base-check: skipped; gate:measure of the last finished run found this tree green";
+const SKIP_START = "base-check: skipped;";
+const skipLine = (id: string): string => `${SKIP_START} it reuses the green run of commands.test on this tree from run ${id}`;
+const skipped = (r: Repo): boolean => r.out.some((l) => l.startsWith(SKIP_START));
 const MEASURE_SKIP = "gate:measure: commands.test skipped; it already ran green on this tree in this run";
 const MEASURE_TF_SKIP = "gate:measure: commands.testFile skipped; it already ran green on this tree in this run";
 
@@ -56,7 +59,7 @@ describe("Q1: fewer tests in a driver run", () => {
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     // base-check, then Q1's check; gate:measure does not run it again on the tree Q1's check found green.
     expect(log(r)).toEqual(["tests", "tests"]);
-    expect(r.out).not.toContain(SKIP_LINE);
+    expect(skipped(r)).toBe(false);
   });
 
   it("Q1 AC-1: a green gate:measure records the tree, and the next run's base-check is skipped on that tree", async () => {
@@ -68,9 +71,37 @@ describe("Q1: fewer tests in a driver run", () => {
     const before = log(r).length;
     r.out.length = 0;
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the README line again" }), text(r)).toBe(0);
-    expect(r.out).toContain(SKIP_LINE);
+    expect(r.out).toContain(skipLine(first.id));
     // Q1's check only: no base-check run, and gate:measure skips the tree Q1's check found green.
     expect(log(r).length - before).toBe(1);
+  });
+
+  it("Q1: base-check reuses the green run of an earlier run that did not finish and passed no gate:measure", async () => {
+    const r = stubbed();
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } }), impl({ writes: { "README.md": "# demo\nfixed again\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
+    const { greenTree: _t, greenTestCmd: _c, ...first } = r.run();
+    writeRun(r.dir, { ...first, status: "cancelled" });
+    const before = log(r).length;
+    r.out.length = 0;
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the README line again" }), text(r)).toBe(0);
+    expect(r.out, text(r)).toContain(skipLine(first.id));
+    expect(log(r).length - before).toBe(1);
+  });
+
+  it("Q1: only the 20 most recent other runs are read for a green run", async () => {
+    const r = stubbed();
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
+    const run = r.run();
+    const tree = headTree(r.dir) ?? "";
+    const find = () => earlierGreenRun(r.dir, "r-29990101-000099", tree, "bash .git/test.sh");
+    // Newer run folders without a run file: they say nothing, but they count.
+    const newer = (n: number) => mkdirSync(join(r.dir, ".claude", "tmp", "runs", `r-29990101-0000${String(n).padStart(2, "0")}`));
+    for (let n = 0; n < 19; n++) newer(n);
+    expect(find()).toBe(run.id);
+    newer(19);
+    expect(find()).toBeNull();
   });
 
   it("Q1 AC-1: a base-check on a tree the last run did not find green still runs the test command", async () => {
@@ -84,7 +115,7 @@ describe("Q1: fewer tests in a driver run", () => {
     const before = log(r).length;
     r.out.length = 0;
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the README line again" }), text(r)).toBe(0);
-    expect(r.out).not.toContain(SKIP_LINE);
+    expect(skipped(r)).toBe(false);
     // base-check and Q1's check.
     expect(log(r).length - before).toBe(2);
   });
@@ -104,22 +135,23 @@ describe("Q1: fewer tests in a driver run", () => {
       impl({ writes: { "README.md": "# demo\nfixed a third time\n" } }),
     ]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
-    // The same tree, but the last run saved another test command: base-check runs the test command.
-    writeRun(r.dir, { ...r.run(), greenTestCmd: "bash .git/other.sh" });
+    // The same tree, but the earlier run saw another command green: base-check runs the test command.
+    const first = r.run();
+    writeRun(r.dir, { ...first, greenRuns: first.greenRuns?.map((g) => ({ ...g, cmd: "bash .git/other.sh" })) ?? [] });
     let before = log(r).length;
     r.out.length = 0;
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the README line again" }), text(r)).toBe(0);
     expect(r.run().next).toBe("gate:accept");
-    expect(r.out).not.toContain(SKIP_LINE);
+    expect(skipped(r)).toBe(false);
     expect(log(r).length - before).toBe(2);
-    // A run file with a tree but without a test command (an older one): base-check runs the test command.
-    const { greenTestCmd: _, ...older } = r.run();
+    // A run file without a green record (an older one): base-check runs the test command.
+    const { greenRuns: _, ...older } = r.run();
     writeRun(r.dir, older);
     before = log(r).length;
     r.out.length = 0;
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the README line a third time" }), text(r)).toBe(0);
     expect(r.run().next).toBe("gate:accept");
-    expect(r.out).not.toContain(SKIP_LINE);
+    expect(skipped(r)).toBe(false);
     expect(log(r).length - before).toBe(2);
   });
 

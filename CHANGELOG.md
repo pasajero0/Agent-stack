@@ -2,6 +2,11 @@
 
 ## 0.6.11
 
+- **base-check reuses a green `commands.test` of an earlier run.** It runs nothing when one of the 20 most recent
+  runs recorded the same command green on the tree id of HEAD; its line names that run. Before, only the last finished
+  run's gate:measure counted. In every other case the command runs. **Quality floor:** a reused result is for the
+  identical tree and command, so nothing that could change the result is skipped. The tree id does not cover files
+  git ignores (such as installed dependencies) or the machine.
 - **`commands.related` runs after the review, right before the commit**, as its own step `related:<task>` in the
   progress log and on the cards. The checks of an attempt are now the test files, `commands.test` and lint. A red
   related check fails the attempt; the next one runs implement, checks, review and related again. **Quality floor:**

@@ -1,7 +1,7 @@
 /**
- * Q1: the test files a task or a run added or changed, the `commands.testFile` command for them, and the tree hash
- * a green gate:measure records. They let a driver run start fewer tests: the new tests run first, and a base that
- * gate:measure already found green is not tested again.
+ * Q1: the test files a task or a run added or changed, the `commands.testFile` command for them, and the record of
+ * the commands that ran green on a tree. They let a driver run start fewer tests: the new tests run first, and a base
+ * that an earlier run already saw green is not tested again.
  */
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
@@ -130,14 +130,20 @@ export function workTree(dir: string): string | null {
   }
 }
 
-/** Q1: the tree and the test command the last finished run (other than `exceptId`) found green at gate:measure, or null. */
-export function lastGreen(dir: string, exceptId: string): { tree: string; cmd: string } | null {
-  for (const id of listRuns(dir).reverse()) {
-    if (id === exceptId) continue;
+/** Q1: how many of the most recent run folders `earlierGreenRun` reads. */
+const GREEN_LOOKBACK = 20;
+
+/**
+ * Q1: the id of the newest run (other than `exceptId`, among the GREEN_LOOKBACK most recent) whose `greenRuns` says
+ * `cmd` exited 0 on the tree `tree`, or null. The status of that run does not matter. Quality floor: a reused result
+ * is for the identical tree and command, so nothing that could change the result is skipped. The tree id does not
+ * cover files git ignores or the machine.
+ */
+export function earlierGreenRun(dir: string, exceptId: string, tree: string | null, cmd: string): string | null {
+  if (tree === null || cmd.trim() === "") return null;
+  const recent = listRuns(dir).filter((id) => id !== exceptId).slice(-GREEN_LOOKBACK).reverse();
+  return recent.find((id) => {
     const run = readRun(dir, id);
-    if (run === null || run.status !== "finished") continue;
-    // A run file without the command (from before the command was saved) never skips base-check.
-    return run.greenTree !== undefined && run.greenTestCmd !== undefined ? { tree: run.greenTree, cmd: run.greenTestCmd } : null;
-  }
-  return null;
+    return run !== null && ranGreen(run, tree, cmd);
+  }) ?? null;
 }
