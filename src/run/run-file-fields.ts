@@ -28,7 +28,7 @@ const FIXED_NEXT = [
   "gate:accept",
   "gate:limit",
 ] as const;
-const TASK_NEXT = /^(implement|checks|review|commit):([A-Za-z0-9._-]+)$/;
+const TASK_NEXT = /^(implement|checks|review|related|commit):([A-Za-z0-9._-]+)$/;
 
 export function oneOf<T extends string>(values: readonly T[], v: unknown, f: string): T {
   const hit = values.find((x) => x === v);
@@ -48,6 +48,8 @@ export function next(v: unknown, f: string): Next {
       return `checks:${id}`;
     case "review":
       return `review:${id}`;
+    case "related":
+      return `related:${id}`;
     default:
       return `commit:${id}`;
   }

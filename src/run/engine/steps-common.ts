@@ -8,6 +8,7 @@ import { Interrupted, resumeHint, type StepHandler } from "./context.js";
 import { driverCheck } from "./driver-check.js";
 import { requireClean } from "./role-bounds.js";
 import { checks } from "./cycle/checks.js";
+import { related } from "./cycle/related.js";
 import { commit } from "./cycle/commit.js";
 import { implement } from "./cycle/implement.js";
 import { review } from "./cycle/review.js";
@@ -53,5 +54,6 @@ export const commonHandlers: Partial<Record<StepKind, StepHandler>> = {
   implement,
   checks,
   review,
+  related,
   commit,
 };

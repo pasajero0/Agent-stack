@@ -84,7 +84,7 @@ function noteQuietStop(ctx: Ctx, role: Role, seconds: number, then: string): voi
   const line = `   quiet: the ${role} call printed nothing for ${seconds}s; ${then}`;
   ctx.out(line);
   ctx.progress.line(line);
-  const task = /^(?:implement|checks|review|commit):(.+)$/.exec(ctx.run.next)?.[1];
+  const task = /^(?:implement|checks|review|related|commit):(.+)$/.exec(ctx.run.next)?.[1];
   (ctx.run.quietStops ??= []).push({ role, ...(task !== undefined ? { task } : {}), at: new Date().toISOString(), seconds });
   writeRun(ctx.projectDir, ctx.run);
 }

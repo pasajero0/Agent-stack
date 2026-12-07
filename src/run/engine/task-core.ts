@@ -9,6 +9,7 @@ import { RunError } from "../errors.js";
 import { taskDiffPaths } from "../git.js";
 import type { LimitReason, Next, CycleRecord } from "../types.js";
 import { findTask, resumeHint, type CheckItem, type Ctx } from "./context.js";
+import { changedFiles, relatedCommand } from "./test-files.js";
 import type { StepEvent } from "./transitions.js";
 
 /** The task of a task step; a `next` without one is an engine bug. */
@@ -35,6 +36,14 @@ export function lintItems(ctx: Ctx, task: CycleRecord): CheckItem[] {
   if (lint.trim() === "") return [{ label: "lint", cmd: "" }];
   const files = taskDiffPaths(ctx.projectDir, baseOf(task));
   return lintRuns(lint, files, ctx.cfg.lintMatch, ctx.projectDir).map((cmd) => ({ label: "lint", cmd }));
+}
+
+/**
+ * Q1: the `commands.related` command the task has to pass before its commit; "" when the key is not set or the task
+ * changed no source file.
+ */
+export function taskRelatedCommand(ctx: Ctx, task: CycleRecord): string {
+  return relatedCommand(ctx.cfg.commands.related, changedFiles(ctx.projectDir, baseOf(task)), ctx.cfg.testGlobs);
 }
 
 /**

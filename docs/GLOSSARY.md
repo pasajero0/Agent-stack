@@ -52,8 +52,8 @@ it here first.
 ## Pipeline
 
 - **Size ladder** — the sizes of work, in Jira's words (decided 02/12/2026). Each size has one word:
-  - **Task cycle** — the smallest unit of work: implement → checks → review → commit; a retry stays inside the
-    cycle. One set of rules for a task and a sub-task, from `gates.json → run` (ADR-0014); the mode gives only the
+  - **Task cycle** — the smallest unit of work: implement → checks → review → related check → commit; a retry stays
+    inside the cycle. One set of rules for a task and a sub-task, from `gates.json → run` (ADR-0014); the mode gives only the
     work. Not "task loop": "loop" is taken by the driver's step loop and the tuning loop.
   - **Sub-task** — one step of a story's plan: one task cycle, with the `verify` command the plan wrote. Ids
     `subtask-1`, in `subtasks.json`.
@@ -225,7 +225,10 @@ it here first.
   card, passes the human's answer with `--answer`, and reports at the end. It does no step's work itself; the
   driver's roles do. By default (`codeBy` `"driver"`) spec-gate holds this: code edits outside `openPaths` and outside a
   driver call are refused. It speaks `language.chat` (English by default) and keeps terms in `language.terms`.
-- **Attempt** — one pass of implement → checks → review for a task. Limited by `run.attempts` (default 2), the same
+- **Related check** — the step that runs `commands.related`, the tests related to the changed source files. It runs
+  after the review passes or is skipped, right before the commit. A red one fails the attempt. The driver commits no
+  change without a green related check; an attempt the review rejects runs none. No key or no source file: no step.
+- **Attempt** — one pass of implement → checks → review → related check for a task. Limited by `run.attempts` (default 2), the same
   in every mode; a later attempt runs on the retry route, unless its cause was not the model's weakness (kept route).
 - **Review skip** — `gates.json → run.reviewSkip` (`paths`, `maxLines`): the Owner's list of safe changes. Every task
   cycle ends with a review; a task skips it only when every changed file matches `paths` and the diff is at most

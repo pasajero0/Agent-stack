@@ -21,10 +21,14 @@ export type StepKind =
   | "implement"
   | "checks"
   | "review"
+  | "related"
   | "commit";
 
+/** The steps of the task cycle; their `next` carries a task id. */
+export type TaskStep = "implement" | "checks" | "review" | "related" | "commit";
+
 /** `next` values that carry no task id. */
-export type FixedStep = Exclude<StepKind, "implement" | "checks" | "review" | "commit">;
+export type FixedStep = Exclude<StepKind, TaskStep>;
 
 /** What a step handler reports. Task-mode events (T9) are added here with their rows below. */
 export type EventType =
@@ -34,8 +38,9 @@ export type EventType =
   | "limit" // attempts used, BLOCKED, TEST_CONFLICT, review loop or a decision; the handler set limitReason and returnTo
   | "fuse" // the fuse is reached before a call; the handler set returnTo
   | "review" // checks green, review needed
-  | "commit" // checks green, no review needed
-  | "pass" // review does not block
+  | "related" // no review left to do, and commands.related has files to run
+  | "commit" // no review left to do and no related check to run, or the related check is green
+  | "pass" // review does not block, and no related check to run
   | "committed" // commit made (or empty diff); `task` is the next task
   | "committed-last" // commit made (or empty diff) and no task follows
   | "measured" // gate:measure: every measurement green or skipped (measure2 AC-2)
@@ -76,6 +81,7 @@ type Target =
   | "implement:<same>"
   | "checks:<same>"
   | "review:<same>"
+  | "related:<same>"
   | "commit:<same>"
   | "<returnTo>"
   | "finished"
@@ -88,7 +94,7 @@ interface Row {
   ac: string;
 }
 
-const TASK_STEPS: readonly StepKind[] = ["implement", "checks", "review", "commit"];
+const TASK_STEPS: readonly StepKind[] = ["implement", "checks", "review", "related", "commit"];
 const GATES: readonly StepKind[] = ["gate:answers", "gate:spec-merge", "gate:spec-approve", "gate:plan-approve", "gate:measure", "gate:accept", "gate:limit"];
 /** Steps that make a Claude call, so the fuse can stop them. */
 const CALL_STEPS: readonly StepKind[] = ["scout", "clarify", "spec", "plan", "implement", "review"];
@@ -98,8 +104,10 @@ export const TABLE: readonly Row[] = [
   { from: ["base-check"], event: "green", to: "implement:<event>", ac: "AC-15, AC-24" },
   { from: ["implement"], event: "done", to: "checks:<same>", ac: "AC-16, AC-19" },
   { from: ["checks"], event: "review", to: "review:<same>", ac: "AC-20, AC-25" },
-  { from: ["checks"], event: "commit", to: "commit:<same>", ac: "AC-25" },
+  { from: ["checks", "related"], event: "commit", to: "commit:<same>", ac: "AC-25" },
   { from: ["review"], event: "pass", to: "commit:<same>", ac: "AC-20" },
+  // Q1: commands.related runs after the review, right before the commit.
+  { from: ["checks", "review"], event: "related", to: "related:<same>", ac: "AC-25" },
   { from: ["commit"], event: "committed", to: "implement:<event>", ac: "AC-20, AC-46" },
   // measure2 AC-1 (A7): the last commit goes through gate:measure, which runs the final check and the measurements.
   { from: ["commit"], event: "committed-last", to: "gate:measure", ac: "AC-21, AC-25, measure2 AC-1" },
@@ -154,7 +162,7 @@ const FIXED: readonly FixedStep[] = [
   "gate:limit",
 ];
 
-const TASK_NEXT = /^(implement|checks|review|commit):(.+)$/;
+const TASK_NEXT = /^(implement|checks|review|related|commit):(.+)$/;
 
 /** Splits `next` into its step kind and task id. */
 export function parseNext(next: Next): { kind: StepKind; task: string | null } {
@@ -169,7 +177,7 @@ export function parseNext(next: Next): { kind: StepKind; task: string | null } {
 }
 
 
-export function taskNext(kind: "implement" | "checks" | "review" | "commit", task: string): Next {
+export function taskNext(kind: TaskStep, task: string): Next {
   switch (kind) {
     case "implement":
       return `implement:${task}`;
@@ -177,6 +185,8 @@ export function taskNext(kind: "implement" | "checks" | "review" | "commit", tas
       return `checks:${task}`;
     case "review":
       return `review:${task}`;
+    case "related":
+      return `related:${task}`;
     case "commit":
       return `commit:${task}`;
   }
@@ -214,6 +224,8 @@ export function transition(from: Next, event: StepEvent, returnTo: Next | null):
       return { next: taskNext("checks", need(task, "a task")), status: "running" };
     case "review:<same>":
       return { next: taskNext("review", need(task, "a task")), status: "running" };
+    case "related:<same>":
+      return { next: taskNext("related", need(task, "a task")), status: "running" };
     case "commit:<same>":
       return { next: taskNext("commit", need(task, "a task")), status: "running" };
     default:

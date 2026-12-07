@@ -127,6 +127,8 @@ export const implement: StepHandler = async (ctx, id) => {
   // AC-88: every attempt, T and F, starts from the approved spec.
   if (specChanged(ctx)) return toSpecApprove(ctx);
   const task = taskOf(ctx, id);
+  // Q1: `v` covers the hand fix only. It waits for the related step; a review that rejected the fix ends it here.
+  delete ctx.run.handFix;
   // The undo after the call moves the run's branch, so the call starts only there.
   requireBranch(ctx, ctx.run.branch);
   const info = ctx.mode.taskInfo(ctx, task.id);

@@ -61,8 +61,8 @@ flowchart LR
 
 | Run | What runs | Gates |
 |---|---|---|
-| Task run | base check → implement → checks → review (big diffs) → commit → measure | measure, accept |
-| Story run | scout → questions → spec → plan → per sub-task: implement, checks, review, commit → measure | answers, spec, plan, measure, accept |
+| Task run | base check → implement → checks → review (big diffs) → related check → commit → measure | measure, accept |
+| Story run | scout → questions → spec → plan → per sub-task: implement, checks, review, related check, commit → measure | answers, spec, plan, measure, accept |
 
 You can start the driver in your terminal and answer the gates there. Or you talk to an **operator chat**: Claude
 Code with the `/drive` skill. It starts the run, shows you each gate card, passes your answer and reports at the

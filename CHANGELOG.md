@@ -2,6 +2,12 @@
 
 ## 0.6.11
 
+- **`commands.related` runs after the review, right before the commit**, as its own step `related:<task>` in the
+  progress log and on the cards. The checks of an attempt are now the test files, `commands.test` and lint. A red
+  related check fails the attempt; the next one runs implement, checks, review and related again. **Quality floor:**
+  no change is committed without a green related check; the only related runs dropped are those on attempts the
+  review rejects anyway. A run stopped at `related:<task>` cannot be resumed by 0.6.10.
+
 ## 0.6.10 — Jira words everywhere; the driver stops wasting check time
 
 **Upgrading from 0.6.9:** run `agent-stack update` after you upgrade. The driver now writes `subtasks.json`, task

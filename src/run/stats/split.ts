@@ -34,12 +34,14 @@ export interface SloRework {
   costShare: number | null;
 }
 
-const TASK_STEP = /^(implement|checks|review|commit):(.+)$/;
+const TASK_STEP = /^(implement|checks|review|related|commit):(.+)$/;
 
 /** The step kind of a step id; null for a gate entry (m9). */
 export function stepKind(step: string): SplitKind | null {
   if (step.startsWith("gate:")) return null;
-  const head = step.split(":")[0] as string;
+  const name = step.split(":")[0] as string;
+  // The related step is check time, so the split stays comparable with runs that had it inside the checks.
+  const head = name === "related" ? "checks" : name;
   return (STEP_KINDS as readonly string[]).includes(head) && head !== "other" ? (head as SplitKind) : "other";
 }
 
