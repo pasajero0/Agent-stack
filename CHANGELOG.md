@@ -22,6 +22,8 @@ new and the old names, the 0.6.9 ones read only the old.
   `.gitignore` (a fixed bug: in 0.6.9 the repeat cost 6.6 % of work time).
 - **`commands.related` leaves config files out** (`*.config.*`): a changed `vitest.config.ts` made it run every test.
 - **`clean-deprecated --message <header>`** sets the commit header, for repos whose commitlint needs a scope.
+- **In agent-stack's own repo the task checks build `dist` first** when it is older than `src/` or missing, so the
+  eval tests check the new code, not the build from before the run. Other repos are not affected.
 - **Measured (0.6.10, `docs/metrics/tasks.csv`):** 33 tasks, 30 committed, 61 % on the first attempt; cost $43.97, of it
   review $14.55; work 13.4 h, of it checks 10.3 h (77 %).
 - **Metrics per task:** `agent-stack metrics` writes a new table `tasks.csv`, one row per task of each run: attempts,
