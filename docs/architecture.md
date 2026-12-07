@@ -3,7 +3,8 @@
 What agent-stack is made of, how one run goes, and where the architecture is going and why. Words follow
 `docs/GLOSSARY.md`. Decisions are in `docs/adr/`.
 
-State: release 0.6.7, 2026-12-03. Facts are checked against the code; each section names its source.
+State: release 0.6.7, 2026-12-03; the driver's blocks, how work enters and the task cycle (§1 to §3): 0.6.11,
+2026-12-07. Facts are checked against the code; each section names its source.
 
 ## 1. The product: three parts
 
@@ -11,7 +12,7 @@ State: release 0.6.7, 2026-12-03. Facts are checked against the code; each secti
 flowchart TB
   subgraph pkg["npm package @pasajero_0/agent-stack"]
     inst["Installer<br/>src/claude/, src/detect/<br/>generate · update"]
-    drv["Driver<br/>src/run/<br/>run task · run story"]
+    drv["Driver<br/>src/run/<br/>run task · run plan · run story"]
   end
   subgraph proj["Your project (any git repository)"]
     harness[".claude/ = the harness<br/>hooks/ · agents/ · skills/ · bin/ · gates.json"]
@@ -38,6 +39,8 @@ Claude Code logs).
 pnpm dlx @pasajero_0/agent-stack generate            # install the harness into .claude/
 pnpm dlx @pasajero_0/agent-stack run task "fix X"    # one change
 pnpm dlx @pasajero_0/agent-stack run story "add Y"   # a story: spec → plan → code → checks
+pnpm dlx @pasajero_0/agent-stack run plan "add Z"    # plan a story only: a commit of the spec and the plan
+pnpm dlx @pasajero_0/agent-stack run story --from-plan <stage>   # later: code that committed plan
 pnpm dlx @pasajero_0/agent-stack update              # after a new agent-stack release
 ```
 
@@ -46,9 +49,28 @@ allowed check commands (`run.allowedCommands`). `detect` knows Node, Python, Go 
 `generate` then `run` on 7 fresh repositories (`scripts/eval/try.mjs:22,100`, `evals/tasks/`). Not measured yet:
 a large real project in Python or Go.
 
+### The driver's three blocks
+
+Source: ADR 0016; `src/run/engine/`.
+
+```mermaid
+flowchart LR
+  planner["Planner<br/>scout → clarify → spec → plan"] -- "approved plan" --> runner["Runner<br/>base check → each task → measure → accept"]
+  runner -- "one task at a time" --> cycle["Task cycle<br/>implement → checks → review → related check → commit"]
+```
+
+| Block | Does | Gates | Code in `src/run/engine/` |
+| --- | --- | --- | --- |
+| **Planner** | Writes the spec and the plan of a story; writes the rest of a plan again (replan). | answers, spec approval or spec merge, plan approval | `steps-scout.ts`, `steps-story.ts` (clarify), `steps-spec.ts`, `steps-plan.ts`, `replan.ts` |
+| **Runner** | Leads a run over a list of tasks, one after another. | measure (stops only when red), accept | `steps-task.ts` and `steps-story.ts` give the list of tasks; `steps-common.ts`, `gates/` |
+| **Task cycle** | Does one task, with its retries (§3). | limit | `cycle/` |
+
+The blocks sit on a shared base: the run file, the model call, the process cleanup, keep-awake and the gates. The
+runner is not one module in the code yet (ADR 0016, amendment). It runs one task at a time by decision.
+
 ### How work enters
 
-Source: ADR 0003, ADR 0004.
+Source: ADR 0003, ADR 0004, ADR 0016.
 
 ```mermaid
 flowchart LR
@@ -56,9 +78,24 @@ flowchart LR
   h --> o2["operator chat<br/>story Y · worktree B"]
   o1 -- "one change" --> q["run task"]
   o1 -- "a feature" --> t["run story"]
+  o1 -- "plan now, code later" --> p["run plan"]
+  p -- "the human merges the commit" --> fp["run story --from-plan"]
   t -- "too big: epic" --> split["split into stories"]
   o2 --> t2["run story"]
 ```
+
+| Command | Blocks | Ends with |
+| --- | --- | --- |
+| `run task "<goal>"` | runner with one task | the accepted commit |
+| `run plan "<goal>"` | planner | a commit of the spec and the plan, no code |
+| `run story "<goal>"` | planner, then runner, in one run | the accepted commits of the sub-tasks |
+| `run story --from-plan <stage>` | runner over the committed plan | the accepted commits of the sub-tasks |
+
+**Where the approved plan lives.** `run plan` writes it to `docs/specs/<stage>/subtasks.json`, next to `SPEC.md`,
+and commits it (`src/run/engine/plan-commit.ts`). Git ignores `.claude/`, so only this copy can reach the base
+branch. `--from-plan` needs both files committed on HEAD. It copies the plan to `.claude/tmp/<stage>/subtasks.json`,
+the working copy, where `.claude/bin/verify` records `passes` (`src/run/engine/from-plan.ts`). A `run story "<goal>"`
+keeps its plan in the working copy only.
 
 - A human always talks to an operator chat: one operator per feature, story or release, each in its own
   worktree. The run lock is per folder, so operators do not block each other.
@@ -88,7 +125,7 @@ flowchart LR
 | Step | What happens |
 | --- | --- |
 | scout | A role maps the code the task touches. |
-| clarify → gate:answers | Up to 5 questions with recommended answers; the human answers and confirms the size (story or epic). |
+| clarify → gate:answers | Up to 5 main and 10 minor questions with recommended answers; the human answers and confirms the size (task, story or epic). |
 | spec → gate:spec-approve | The spec role writes `SPEC.md` with EARS criteria; the review loop runs at most 3 full passes (ADR 0006). With spec flow `merge` the gate is gate:spec-merge. |
 | plan → gate:plan-approve | Sub-tasks, each with a verify command, a tier and a complexity. |
 | base-check | The tests are green before any change. |
@@ -96,6 +133,9 @@ flowchart LR
 | gate:accept | The human accepts, or rejects and the driver adds a fix task. |
 
 `run task` is the short road: base-check → one task → gate:measure → gate:accept. No spec, no plan.
+
+`run plan` takes the same road up to gate:plan-approve. On `approve` it commits the spec and the plan and finishes.
+`run story --from-plan <stage>` starts at base-check.
 
 ### Who answers the gates
 
@@ -117,26 +157,32 @@ merge and tag stay with the human in every mode. The mode is the operator's rule
 
 ```mermaid
 flowchart LR
-  impl["implement<br/>test first, then code"] --> checks["checks<br/>verify, lint"]
-  checks -- "review needed" --> review --> commit
-  checks -- "small diff" --> commit
+  impl["implement<br/>test first, then code"] --> checks["checks<br/>tests, lint"]
+  checks --> review --> related["related check"] --> commit
+  checks -- "review skipped (run.reviewSkip)" --> related
   commit -- "next sub-task" --> impl
   commit -- "last" --> M{{"gate:measure"}}
-  impl & checks & review -- "retry" --> impl
-  impl & checks & review -- "attempts used, BLOCKED, TEST_CONFLICT" --> L{{"gate:limit"}}
+  impl & checks & review & related -- "retry" --> impl
+  impl & checks & review & related -- "attempts used, BLOCKED, TEST_CONFLICT" --> L{{"gate:limit"}}
   L -- "r retry" --> impl
   L -- "v I fixed it · e new verify" --> checks
   L -- "d defer" --> next["next sub-task"]
   L -- "c" --> cancelled(["cancelled"])
 ```
 
-This is the **task cycle**. A task (`run task`) runs the same cycle once. Decided in ADR 0014 (accepted, from the
-measures): one set of rules for both, from `gates.json → run`: 2 attempts, the task's verify plus lint,
-`verify --dry` before the work, review by risk (shell scripts, hooks, `bin/`, `templates/claude/`, `.github/`, check
-config) and then by size, and before a story's gate:accept one final review of the sub-tasks the cycle did not
-review. Code:
-`src/run/engine/cycle/`; a mode gives only the work (text, criteria, verify). Today the rules differ per mode
-(`ModeSteps` in `context.ts`).
+This is the **task cycle**. A task (`run task`) runs the same cycle once. One set of rules holds for both, from
+`gates.json → run` (ADR 0014):
+
+- `run.attempts` attempts (default 2).
+- Checks: the changed test files (with `commands.testFile`), then the sub-task's verify (a task: `commands.test`),
+  then lint. A sub-task's verify also runs once with `--dry` before the work.
+- Review of every task. Only `run.reviewSkip` skips it, never for CI files, check configs, dependency manifests or
+  executable files. A diff over `run.smallReviewLines`, or with such a file, gets a full review.
+- Related check (`commands.related`, when set) right before the commit.
+
+Code: `src/run/engine/cycle/`. A mode gives only the work: the text, the criteria and the check command
+(`ModeSteps` in `context.ts`). Before gate:accept, a story with more than one sub-task runs every verify once more
+(the final check, `gates/final-check.ts`).
 
 ### When a run stops
 
@@ -339,5 +385,5 @@ engineering ideas behind it).
 
 ## Sources
 
-`src/run/engine/transitions.ts`; `src/run/prompts.ts:22,41`; `src/run/engine/command.ts:15`;
-`scripts/eval/try.mjs`; `.claude/tmp/review/r3-modules.md`, `r5-layers.md`; ADR 0001, 0007, 0011.
+`src/run/engine/transitions.ts`; `src/run/engine/plan-commit.ts`, `from-plan.ts`; `src/run/prompts.ts:22,41`; `src/run/engine/command.ts:15`;
+`scripts/eval/try.mjs`; `.claude/tmp/review/r3-modules.md`, `r5-layers.md`; ADR 0001, 0007, 0011, 0014, 0016.

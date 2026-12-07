@@ -61,10 +61,11 @@ it here first.
     ✋ accept. Command: `agent-stack run task`, id `task-1`, fix `fix-1`.
   - **Story** — a feature: requirements (clarify, ✋ answers) → spec + critic → ✋ approve → plan split into
     sub-tasks → ✋ approve → sub-tasks, each a task cycle → measure → ✋ accept. One branch. Command:
-    `agent-stack run story`.
+    `agent-stack run story`. `agent-stack run plan` does the part up to the approved plan, and
+    `agent-stack run story --from-plan <stage>` does the rest later.
   - **Epic** — work that does not fit one story; made of stories. Today: `run story` proposes a split into
     stories and stops.
-  - **Run** — one execution of the driver for a task or a story. Today: id `r-<date>-<time>`.
+  - **Run** — one execution of the driver for a task, a story or the plan of a story. Today: id `r-<date>-<time>`.
 
   ADR-0015 (06/12/2026): these words hold everywhere from 0.6.10 — ids `task-1`, `subtask-1`, `fix-1`, plan file
   `subtasks.json`; the old words are decoded in **Old names** below.
@@ -87,12 +88,19 @@ it here first.
   Spec stage ids are names, not modes: `Q1`, `quick1`, `v04` stay as they are.
   <!-- old-names:end -->
 - **Planner** — the driver block that plans a story: scout → clarify (✋ answers) → spec writer (spec + critic,
-  ✋ spec) → plan writer (sub-tasks, ✋ plan); replan too. `run plan "<goal>"` runs it alone and ends with a commit
-  of the spec and the plan for the human to merge to `main` (ADR-0016, 0.6.11). The approved plan is in
-  `docs/specs/<stage>/subtasks.json`, next to `SPEC.md`.
+  ✋ spec) → plan writer (sub-tasks, ✋ plan); replan too (ADR-0016). `run story "<goal>"` runs the planner, then
+  the runner, in one run.
+  - **`run plan "<goal>"`** — the command that runs the planner alone. After the human approves the plan, the driver
+    writes it to `docs/specs/<stage>/subtasks.json`, next to `SPEC.md`, commits it and ends the run. The human
+    merges that commit to the base branch.
 - **Runner** — the driver block that leads a run over a list of tasks: base check → the task cycle for each task,
-  one after another → final check → measure (✋) → accept (✋). A task is a list of one; a story's list is its plan.
-  Sequential by decision (ADR-0016): parallel work goes above it, one runner per git worktree (an idea for later).
+  one after another → measure → accept (✋). A task run has a list of one task; the list of a story is its plan.
+  Measure stops for the human only when a check is red; in a story it also runs the final check. The runner is a
+  name for this part of a run, not yet one module in the code. Sequential by decision (ADR-0016): parallel work
+  goes above it, one runner per git worktree (an idea for later).
+  - **`run story --from-plan <stage>`** — the command that runs the runner over a committed plan, with no planner
+    step. It reads `docs/specs/<stage>/SPEC.md` and `docs/specs/<stage>/subtasks.json` from HEAD and copies the plan
+    to `.claude/tmp/<stage>/subtasks.json`.
 - **Stage** — the id of a story (`A0`, `PAY-12`, `v04`), with one spec and one branch. The gates
   read the stage from the branch name (`stagePattern`). The id names what the stage does: a word, then a
   number (`stats1`), not a code that only a plan explains (`M1`).
@@ -105,9 +113,10 @@ it here first.
   id in their names.
 - **ADR** — a numbered architecture decision (`docs/adr/NNNN-*.md`): context, decision, rejected
   alternatives, consequences. Accepted when merged.
-- **Plan** — `.claude/tmp/<stage>/subtasks.json`, written by `/plan`: every criterion covered by a sub-task, each
-  sub-task with a `verify` command and a tier. Written once; only `verify` and a replan change it (a replan
-  rebuilds the sub-tasks not done).
+- **Plan** — the sub-tasks of a story: every criterion covered by a sub-task, each sub-task with a `verify` command
+  and a tier. The working copy is `.claude/tmp/<stage>/subtasks.json`, written by the driver or by `/plan`. Written
+  once; only `verify`, a new verify at gate:limit and a replan change it (a replan rebuilds the sub-tasks not done).
+  `run plan` also commits the approved plan to `docs/specs/<stage>/subtasks.json`, because git ignores `.claude/tmp/`.
 - **Tier** — a sub-task's S / M / L: how much work it is. With the complexity it picks the implementer's route;
   `.claude/gates.json → routing` holds the mapping. An L sub-task that is not split into blocks says why
   (`splitReason`). Not a size of the size ladder (task, story, epic).
@@ -200,9 +209,13 @@ it here first.
   waits at another gate, `--answer g` comes first, then the answer for that gate.
 - **Stop mark** — the file `.claude/tmp/runs/<run id>/STOP`, written by `run --stop`. A live driver that sees it
   stops the run as interrupted; `--resume` removes it and goes on.
-- **Mode** — the path a run takes: **task** (one change: implement → checks → review → measure → accept), **story**
-  (a feature: scout → clarify → spec → plan → per sub-task implement → checks → review → commit → measure →
-  accept), **plan** (the planner alone: scout → clarify → spec → plan → one commit of the spec and the plan). Not built yet: **bug** (a failing test first), **refactor** (green before and after, tests untouched).
+- **Mode** — the path a run takes, made of the driver's blocks (**Planner**, **Runner**, **Task cycle**):
+  - **task** (`run task`): the runner with one task — base check → task cycle → measure → accept.
+  - **story** (`run story`): the planner, then the runner over the sub-tasks. `run story --from-plan <stage>` has the
+    same mode, starts at the base check and has no planner step.
+  - **plan** (`run plan`): the planner alone — scout → clarify → spec → plan → a commit of the spec and the plan.
+
+  Not built yet: **bug** (a failing test first), **refactor** (green before and after, tests untouched).
   - **Mode names** — the `names` field of the run file says which words `mode` uses. No field: the old words
     (**Old names** above). `"jira"`: the size ladder words (`task` for one change, `story` for a feature) and `plan`. The hooks
     read both (names1); any other value matches no mode.
