@@ -1,6 +1,7 @@
 /**
  * `agent-stack metrics [--out <dir>]` (spec metrics1, AC-1, AC-8, AC-11, AC-12, AC-14; metrics2, AC-1, AC-13, AC-14):
- * writes eight files: runs.csv, steps.csv, stops.csv, gates.csv, calls.csv, evals.csv, defects.csv and health.csv.
+ * writes nine files: runs.csv, steps.csv, stops.csv, gates.csv, calls.csv, evals.csv, defects.csv, health.csv and
+ * tasks.csv (0.6.10).
  * Reads runs only through `collectStats`; writes nothing under the runs folder and changes no source file.
  * `agent-stack metrics archive <version>` lives in `run/metrics/archive.ts`; this file holds its commander action.
  */
@@ -16,6 +17,7 @@ import { CALLS_COLUMNS, callsRows } from "../run/metrics/calls-table.js";
 import { EVALS_COLUMNS, evalsTable } from "../run/metrics/evals-table.js";
 import { DEFECTS_COLUMNS, defectsTable } from "../run/metrics/defects-table.js";
 import { HEALTH_COLUMNS, healthTable } from "../run/metrics/health-table.js";
+import { TASKS_COLUMNS, tasksRows } from "../run/metrics/tasks-table.js";
 import { collectStats } from "../run/stats/collect.js";
 import { clean } from "../run/stats/format.js";
 import { outOf } from "../utils/out-of.js";
@@ -24,7 +26,7 @@ import { outOf } from "../utils/out-of.js";
 export const METRICS_DIR = join("docs", "metrics");
 
 export interface MetricsOptions {
-  /** `--out <dir>`: the folder for the eight files; relative to the repo. */
+  /** `--out <dir>`: the folder for the nine files; relative to the repo. */
   out?: string;
 }
 
@@ -102,6 +104,7 @@ export async function metricsCommand(options: MetricsOptions, io: MetricsIo = {}
     ["evals.csv", EVALS_COLUMNS, evals.rows],
     ["defects.csv", DEFECTS_COLUMNS, defects.rows],
     ["health.csv", HEALTH_COLUMNS, health.rows],
+    ["tasks.csv", TASKS_COLUMNS, tasksRows(projectDir, counted)],
   ];
 
   try {

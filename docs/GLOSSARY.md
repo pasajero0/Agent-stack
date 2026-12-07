@@ -342,8 +342,8 @@ it here first.
   default is 0, which turns this off. The limit only works when every check command prints progress lines, for example
   vitest with `--reporter=verbose`. Set it above 0 only then.
 - **Metrics tables** — the CSV files under `docs/metrics/` that `agent-stack metrics` writes: from the run records
-  `runs.csv`, `steps.csv`, `stops.csv`, `gates.csv` and `calls.csv` (one row per run, step, limit stop, gate answer
-  and call); from the repo `evals.csv` (eval results files), `defects.csv` (`docs/defects.md`) and `health.csv`
+  `runs.csv`, `steps.csv`, `stops.csv`, `gates.csv`, `calls.csv` and `tasks.csv` (one row per run, step, limit stop,
+  gate answer, call and task); from the repo `evals.csv` (eval results files), `defects.csv` (`docs/defects.md`) and `health.csv`
   (`.claude/tmp/health.jsonl`). The first column `format` is the format version; new columns are only added at the
   end.
 - **Answer source** — who answered a gate and on what ground, kept in the gate record as `by` (`chat`: the operator

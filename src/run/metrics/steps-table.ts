@@ -115,7 +115,7 @@ export function readCallValues(path: string): CallValues {
 }
 
 /** Seconds of an ended entry, as `times` counts them; null when `end` is null (D6). */
-function entrySeconds(run: RunFile, entry: RunFile["steps"][number]): number | null {
+export function entrySeconds(run: RunFile, entry: RunFile["steps"][number]): number | null {
   if (entry.end === null) return null;
   const t = times({ ...run, steps: [entry] });
   return t.workSec + t.waitSec;
@@ -148,10 +148,15 @@ function windowOf(steps: RunFile["steps"], at: number): number {
 
 const add = (sum: number | null, v: number | null): number | null => (sum === null || v === null ? null : sum + v);
 
-/** Per step entry: its linked calls (by head line) and its reads. */
+/** The start line of a check, as `checkName` writes it; group 1 is set for the rerun of a red check. */
+const CHECK = /^check(?: \d+\/\d+)?( rerun)? · /;
+
+/** Per step entry: its linked calls (by head line), its reads, its started checks and the reruns among them. */
 export interface StepLinks {
   linked: Set<number>[];
   reads: number[];
+  checks: number[];
+  reruns: number[];
 }
 
 /** The head-line link of a run folder's `progress.log` (D2); null when it cannot be read. */
@@ -160,16 +165,21 @@ export function stepLinks(dir: string, steps: RunFile["steps"]): StepLinks | nul
   if (log === null) return null;
   const linked: Set<number>[] = steps.map(() => new Set<number>());
   const reads: number[] = steps.map(() => 0);
+  const checks: number[] = steps.map(() => 0);
+  const reruns: number[] = steps.map(() => 0);
   for (const line of log) {
     const isRead = line.text.startsWith(READ);
     const m = HEAD.exec(line.text);
-    if (!isRead && !m) continue;
+    const check = CHECK.exec(line.text);
+    if (!isRead && !m && !check) continue;
     const i = windowOf(steps, line.at);
     if (i < 0) continue;
     if (isRead) reads[i] = (reads[i] ?? 0) + 1;
     if (m) linked[i]?.add(Number(m[1]));
+    if (check) checks[i] = (checks[i] ?? 0) + 1;
+    if (check?.[1] !== undefined) reruns[i] = (reruns[i] ?? 0) + 1;
   }
-  return { linked, reads };
+  return { linked, reads, checks, reruns };
 }
 
 function runRows(projectDir: string, r: RunStats): Cell[][] {

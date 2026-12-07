@@ -2,6 +2,9 @@
 
 ## 0.6.10
 
+- **Metrics per task:** `agent-stack metrics` writes a new table `tasks.csv`, one row per task of each run: attempts,
+  time, cost by role, models, check reruns and review blocks. `runs.csv` gets one last column,
+  `cost_per_committed_task`. Both come from the records the driver already writes, so old runs get them too.
 - **The driver no longer resets a commit you made between two attempts:** before, the next implement attempt soft-reset
   it off the run branch. Now the driver soft-resets only the commits made during an implement call. If HEAD moved
   outside the run, the driver changes nothing, names the new commits and exits 1. Move them off the branch, or keep

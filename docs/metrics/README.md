@@ -7,7 +7,7 @@ step, stop, run archive, metrics tables. For the hook and harness numbers, see
 
 | File | What | Language |
 |---|---|---|
-| `runs.csv`, `steps.csv`, `stops.csv`, `gates.csv`, `calls.csv`, `evals.csv`, `defects.csv`, `health.csv` | the eight metrics tables: one row per run, step, limit stop, gate answer, call, eval result, defect, health measure | — |
+| `runs.csv`, `steps.csv`, `stops.csv`, `gates.csv`, `calls.csv`, `evals.csv`, `defects.csv`, `health.csv`, `tasks.csv` | the nine metrics tables: one row per run, step, limit stop, gate answer, call, eval result, defect, health measure, task | — |
 | `measures-2026-11.md` | one row per notable step: time, cost, actions, what took the time and why, the candidate fix | Russian (operator notes) |
 | `operator-log-2026-11.md` | the operator's log of runs and gate answers, with the reason for each answer | Russian (operator notes) |
 | `runs/runs-<version>.tgz` | the run archive: the raw run records of `.claude/tmp/runs/` at the release | — |
@@ -15,7 +15,7 @@ step, stop, run archive, metrics tables. For the hook and harness numbers, see
 ## Commands
 
 ```text
-agent-stack metrics [--out <dir>]       write runs.csv, steps.csv, stops.csv into docs/metrics/ or <dir>
+agent-stack metrics [--out <dir>]       write the nine tables into docs/metrics/ or <dir>
 agent-stack metrics archive <version>   write docs/metrics/runs/runs-<version>.tgz
 ```
 
@@ -72,7 +72,33 @@ One row per run that is not live.
 | `min_per_100_lines` | work minutes divided by `changed_lines`, times 100, two decimals; empty when `changed_lines` is 0 |
 | `description` | the description of the run on one line, in CSV quotes when needed |
 | `stops_network` | limit stops with reason `network` (a network or proxy failure of a call); last, so no older column moves |
-| `stops_load` | limit stops with reason `load` (the load average stayed high before a step); the last column, after `stops_network` |
+| `stops_load` | limit stops with reason `load` (the load average stayed high before a step); after `stops_network` |
+| `cost_per_committed_task` | `cost_usd` of the run divided by its committed tasks (`commits`), so the cost of failed tries is in it; six decimals; empty when no task was committed. A call of unknown cost is not in it, as in `cost_usd`. The last column |
+
+## `tasks.csv`
+
+One row per task of each run in `runs.csv`, in the order of the run record. A task of a plan that never started has a
+row too. The driver measures nothing new for this table. Calls and check lines belong to a task through its step
+entries (`implement`, `checks`, `review`, `commit`), as in `steps.csv`.
+
+| Column | Meaning |
+|---|---|
+| `format` | the format version |
+| `run_id` | the run id |
+| `task` | the task id, as the run record has it (old runs keep their old ids) |
+| `kind` | `task` (`task-1`, old `Q1`), `fix` (`fix-N`, old `FN`) or `subtask` (every other id) |
+| `attempts` | attempts of the task |
+| `first_pass` | 1 when the first attempt was committed, else 0. An empty diff makes no commit, so it gives 0, while `first_pass` of `runs.csv` counts it |
+| `committed` | 1 when the task has a commit, else 0 |
+| `work_sec` | seconds of the ended step entries of the task; empty when the run has no step |
+| `checks_sec` | seconds of the ended `checks` entries of the task; empty when the run has no step |
+| `cost_usd` | cost of the calls of the task; empty when a cost is not known |
+| `cost_implement_usd` | cost of its `implement` calls |
+| `cost_review_usd` | cost of its `review` calls |
+| `cost_other_usd` | cost of its calls of any other role |
+| `models` | the distinct models of its calls, in the order of first use, joined by `+` |
+| `check_reruns` | how many red checks of the task the driver ran again; empty when the progress log has no check line for it |
+| `review_blocks` | how many of its review calls blocked |
 
 ## `gates.csv`
 
@@ -167,7 +193,8 @@ One row per measure of each line in `.claude/tmp/health.jsonl`, measures sorted 
 
 ## Sources and skipped lines
 
-- `runs.csv`, `steps.csv`, `stops.csv`, `gates.csv`, `calls.csv` come from the run records in `.claude/tmp/runs/`.
+- `runs.csv`, `steps.csv`, `stops.csv`, `gates.csv`, `calls.csv`, `tasks.csv` come from the run records in
+  `.claude/tmp/runs/`.
 - `evals.csv` comes from `evals/results/*.json`; `defects.csv` from `docs/defects.md`; `health.csv` from
   `.claude/tmp/health.jsonl`.
 - A file or line that cannot be read is skipped. `metrics` prints a `skipped:` line with the file (and line number)

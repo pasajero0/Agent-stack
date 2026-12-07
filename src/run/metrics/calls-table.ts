@@ -33,7 +33,7 @@ export const CALLS_COLUMNS: readonly string[] = [
 ];
 
 /** The parsed call file, or null when it cannot be read or is not a JSON object. */
-function readRecord(path: string): Record<string, unknown> | null {
+export function readRecord(path: string): Record<string, unknown> | null {
   try {
     const rec: unknown = JSON.parse(readFileSync(path, "utf8"));
     return isRecord(rec) ? rec : null;
@@ -43,7 +43,7 @@ function readRecord(path: string): Record<string, unknown> | null {
 }
 
 /** The argv item after `flag`; null when argv is not an array of strings or the flag has no item after it (m2). */
-function flagValue(argv: unknown, flag: string): string | null {
+export function flagValue(argv: unknown, flag: string): string | null {
   if (!Array.isArray(argv) || !argv.every((a) => typeof a === "string")) return null;
   const i = argv.indexOf(flag);
   const v: unknown = i < 0 ? undefined : argv[i + 1];

@@ -24,8 +24,8 @@ afterEach(() => {
 
 const runs = (): string => join(dir, ".claude", "tmp", "runs");
 const metricsDir = (): string => join(dir, "docs", "metrics");
-const FILES = ["runs.csv", "steps.csv", "stops.csv", "gates.csv", "calls.csv", "evals.csv", "defects.csv", "health.csv"] as const;
-/** The wrote lines of the five tables metrics2 added, each with no rows, under `base`. */
+const FILES = ["runs.csv", "steps.csv", "stops.csv", "gates.csv", "calls.csv", "evals.csv", "defects.csv", "health.csv", "tasks.csv"] as const;
+/** The wrote lines of the five tables metrics2 added and of tasks.csv (0.6.10), each with no rows, under `base`. */
 const extraWrote = (base: string): string[] => FILES.slice(3).map((f) => `wrote ${join(base, f)} (0 rows)`);
 const header = (cols: readonly string[]): string => toCsv(cols, []);
 

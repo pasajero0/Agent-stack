@@ -96,8 +96,8 @@ program
 
 const metrics = program
   .command("metrics")
-  .description("Write runs.csv, steps.csv, stops.csv, gates.csv, calls.csv, evals.csv, defects.csv and health.csv into docs/metrics/ from the run records, the eval results, docs/defects.md and .claude/tmp/health.jsonl; change no run or source")
-  .option("--out <dir>", "write the eight files into this folder instead of docs/metrics/")
+  .description("Write runs.csv, steps.csv, stops.csv, gates.csv, calls.csv, evals.csv, defects.csv, health.csv and tasks.csv into docs/metrics/ from the run records, the eval results, docs/defects.md and .claude/tmp/health.jsonl; change no run or source")
+  .option("--out <dir>", "write the nine files into this folder instead of docs/metrics/")
   .action(metricsAction);
 
 metrics

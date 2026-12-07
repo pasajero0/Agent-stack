@@ -38,6 +38,7 @@ export const RUNS_COLUMNS: readonly string[] = [
   "commits",
   ...MEASURE_COLUMNS, // Q1: measures
   ...LAST_STOPS.map(stopColumn), // Q1: stops_network, added last
+  "cost_per_committed_task", // 0.6.10: added last
 ];
 
 function runRow(r: RunStats, projectDir?: string): Cell[] {
@@ -46,6 +47,7 @@ function runRow(r: RunStats, projectDir?: string): Cell[] {
   // D6: only ended entries count; an open entry adds nothing.
   const ended = times({ ...run, steps: steps.filter((s) => s.end !== null) });
   const none = steps.length === 0;
+  const commits = run.tasks.filter(hasTaskCommit).length; // D3
   return [
     METRICS_FORMAT,
     run.id,
@@ -68,9 +70,11 @@ function runRow(r: RunStats, projectDir?: string): Cell[] {
     run.gates.filter((g) => g.gate === "gate:cleanup-off").length, // D4 counts every decision, 0 when none
     run.size ?? null,
     run.estimateSec ?? null, // an old run file may have no key
-    run.tasks.filter(hasTaskCommit).length, // D3
+    commits,
     ...measureCells(projectDir, run, none ? null : ended.workSec),
     ...LAST_STOPS.map((s) => r.count.stopsByReason[s]),
+    // The whole cost of the run, so the tries that failed are in it.
+    commits === 0 ? null : costCell(run.costUsd / commits),
   ];
 }
 
