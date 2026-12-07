@@ -141,11 +141,11 @@ export async function runCommand(
     return 1;
   }
   if (mode !== "task" && mode !== "story" && mode !== "plan") {
-    out(`Unknown mode "${mode}": use task or story.`);
+    out(`Unknown mode "${mode}": use task, plan or story.`);
     return 1;
   }
   if (options.stage !== undefined && mode === "task") {
-    out("--stage applies to run story only.");
+    out("--stage applies to run plan and run story only.");
     return 1;
   }
   if (cell !== undefined && mode !== "task") {

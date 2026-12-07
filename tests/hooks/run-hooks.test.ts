@@ -225,6 +225,22 @@ describe("spec-gate: run files with Jira mode names (names1)", () => {
     expect(r.stderr).toContain("not on a stage branch");
   });
 
+  it("ADR-0016 P1: a jira plan run matches the hook word task: it takes its stage B1 on v2-login", () => {
+    const dir = stageRepo();
+    writeRun(dir, { mode: "plan", names: "jira", branch: "v2-login", stage: "B1" });
+    writeLock(dir, RUN, LIVE);
+    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(0);
+  });
+
+  it("ADR-0016 P1: a jira plan run does not match the hook word quick: no task bypass", () => {
+    const dir = anyoneRepo("fix/login");
+    writeRun(dir, { mode: "plan", names: "jira" });
+    writeLock(dir, RUN, LIVE);
+    const r = runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN));
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain("not on a stage branch");
+  });
+
   it("names1 AC-6: a jira run of mode quick does not take the run stage", () => {
     const dir = stageRepo();
     writeRun(dir, { mode: "quick", names: "jira", branch: "v2-login", stage: "B1" });

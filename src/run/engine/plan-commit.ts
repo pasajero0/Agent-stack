@@ -52,7 +52,7 @@ export function commitSpecAndPlan(ctx: Ctx, stage: string): void {
   const tracked = trackedPlanPath(ctx.cfg, stage);
   const header = planHeader(stage);
   const text = readFileSync(planPath(dir, stage), "utf8");
-  // A kill after the commit: it is not made again.
+  // A kill after the commit: it is not made again. `git` does not trim stdout, so the blob is compared exactly.
   if (git(dir, ["log", "-1", "--format=%s"]).stdout.trim() === header && git(dir, ["show", `HEAD:${tracked}`]).stdout === text) return;
   const head = headSha(dir);
   const below = belowSpecCommits(ctx, stage);

@@ -133,7 +133,7 @@ describe("effort1 AC-30: a bad --cell is refused before anything is written", ()
     const r = repo();
     const out: string[] = [];
     expect(await runCommand("fast", DESC, { cell: "L·low" }, { projectDir: r.dir, out: (l) => out.push(l) })).toBe(1);
-    expect(out).toEqual(['Unknown mode "fast": use task or story.']);
+    expect(out).toEqual(['Unknown mode "fast": use task, plan or story.']);
   });
 });
 

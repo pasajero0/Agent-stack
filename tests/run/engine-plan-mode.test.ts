@@ -8,7 +8,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { runCommand } from "../../src/commands/run.js";
 import { resumeRun, startRun, statusRun } from "../../src/run/engine/index.js";
 import { statsRun } from "../../src/run/stats/run.js";
-import { runDir } from "../../src/run/store.js";
+import { runDir, writeRun } from "../../src/run/store.js";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { makeFakeExecutable, repo, sh, text, type Json, type Repo } from "./engine-fixture.js";
 import {
@@ -126,6 +126,28 @@ describe("run plan: the whole path", () => {
     expect(await approve(r), text(r)).toBe(0);
     expect(sh(r.dir, "rev-parse", "HEAD~1")).toBe(pushed);
     expect(filesOfHead(r)).toEqual([PLAN_DOC]);
+  });
+
+  it("ADR-0016 P1: a kill after the commit, then --resume, makes no second commit for a plan file that ends with a newline", async () => {
+    const r = branchRepo();
+    await toPlanGate(r);
+    const planFile = join(r.dir, TASKS_PATH);
+    writeFileSync(planFile, `${readFileSync(planFile, "utf8").trimEnd()}\n`);
+    // The edit rebuilds the card; the run file of this moment is what a kill during the approve leaves behind.
+    expect(await resumeRun({ ...r.opts({ gate: [""], ...LIVE }) }), text(r)).toBe(3);
+    const atGate = r.run();
+    expect(await approve(r), text(r)).toBe(0);
+    const moves = sh(r.dir, "reflog", "--format=%H %gs");
+    writeRun(r.dir, atGate);
+    // A killed driver leaves its lock, with a pid that is gone (above pid_max on macOS and Linux).
+    write(r.dir, ".claude/tmp/runs/lock", JSON.stringify({ id: atGate.id, pid: 2 ** 22 + 12345 }));
+
+    expect(await approve(r), text(r)).toBe(0);
+    expect(r.run().status).toBe("finished");
+    // No new reflog entry: HEAD was neither reset nor committed on (a rebuilt commit could keep its sha).
+    expect(sh(r.dir, "reflog", "--format=%H %gs")).toBe(moves);
+    expect(subjects(r, `main..${WORK}`)).toEqual([HEADER]);
+    expect(readFileSync(join(r.dir, PLAN_DOC), "utf8").endsWith("}\n")).toBe(true);
   });
 
   it("ADR-0016 P1: a refused commit keeps the spec commit and the waiting gate; a new approve finishes", async () => {
