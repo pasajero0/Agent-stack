@@ -129,5 +129,5 @@ format,number,date,cause,class,guarded,release
 1,128,06/12,task-too-big-for-one-call,process,no,
 1,129,06/12,two-meanings-one-word,design,no,0.6.10
 1,130,07/12,role-cannot-move-files,design,no,
-1,131,07/12,child-processes-outlive-call,design,no,
+1,131,07/12,child-processes-outlive-call,design,no,0.6.10
 1,132,07/12,rename-breaks-history-check,design,no,0.6.10
