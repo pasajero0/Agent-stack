@@ -148,6 +148,8 @@ The run file does not change.
 - **AC-1:** WHEN a task's implement returns DONE, THE SYSTEM SHALL run, in this order, the test files the task added
   or changed (`commands.testFile`), the task's `checkCmd`, and lint, in both modes (ADR-0014).
   - An empty `checkCmd` is a skipped entry, as an empty command is today.
+  - The first red check ends the checks (0.6.10). The driver shows each later command as `not run`. A check that is
+    green on its rerun is not red.
 - **AC-2:** WHEN a task's first attempt starts and its `TaskInfo.verify` is not empty, THE SYSTEM SHALL run
   `.claude/bin/verify --dry <id>` once before the implement call, in both modes; green there adds the start note of
   v04 AC-63 (ADR-0014).

@@ -2,6 +2,9 @@
 
 ## 0.6.10
 
+- **The task checks stop at the first red check:** before, only a red run of the task's own test files or a timeout
+  stopped them. Now any red check does. The driver shows each later command as `not run`, and the attempt fails with
+  the feedback of the red check. A check that is green on its rerun counts as green.
 - **A release branch push reaches the permission rules:** guard-bash lets `git push [--dry-run] origin release/NAME`
   through, as the whole command, so an `ask` rule in `settings.json` can ask. It blocks every other push, and
   `.claude/bin/verify` still refuses every push. `generate` and `update` write the two `permissions.ask` rules for

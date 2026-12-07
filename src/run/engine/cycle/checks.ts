@@ -5,8 +5,9 @@
 import { verifyFailing, verifyTail, type CheckRun } from "../../checks.js";
 import { parseImplement } from "../../schemas-parse.js";
 import { Interrupted, type CheckItem, type Ctx, type StepHandler } from "../context.js";
-import { driverCheck } from "../driver-check.js";
+import { checkName, driverCheck } from "../driver-check.js";
 import { splitListed } from "../frozen.js";
+import { cutTarget } from "../progress.js";
 import { finishReplaceVerify } from "../replace-verify.js";
 import { changedFiles, changedTestFiles, failingTestFiles, noteGreen, relatedCommand, testFileCommand, workTree } from "../test-files.js";
 import { baseOf, dropVerifyLock, lintItems, taskOf, toLimit } from "../task-core.js";
@@ -77,7 +78,18 @@ async function runItem(ctx: Ctx, item: CheckItem, what: string, number: number, 
   return firstExit !== 0 && r.exit === 0 ? { ...r, firstExit } : r;
 }
 
-/** Runs the mode's commands, by exit code only (AC-19); red is a failed attempt (AC-33), a timeout exits 1 (AC-60). */
+/** Q1: one line for each command after the first red check; `last` is the number of that check. */
+function sayNotRun(ctx: Ctx, rest: readonly CheckItem[], last: number, count: number): void {
+  rest
+    .filter((item) => item.cmd.trim() !== "")
+    .forEach((item, i) => {
+      const line = `${checkName({ number: last + i + 1, count })}: not run · ${cutTarget(item.cmd)}`;
+      ctx.out(line);
+      ctx.progress.line(line);
+    });
+}
+
+/** Runs the mode's commands, by exit code only (AC-19), up to the first red one; red is a failed attempt (AC-33). */
 export const checks: StepHandler = async (ctx, id) => {
   const task = taskOf(ctx, id);
   // AC-66: a weakened frozen test or a changed check config goes to the human before any check runs.
@@ -129,13 +141,13 @@ export const checks: StepHandler = async (ctx, id) => {
     if (r.aborted) throw new Interrupted();
     runs.push(r);
     // Q1: a task check that timed out is red like any other: the lock is dropped, the attempt fails, and the next
-    // attempt hears of it. The rest would hang on the same tree, so the checks end here.
-    if (r.timedOut) {
-      dropVerifyLock(ctx, r);
+    // attempt hears of it.
+    if (r.timedOut) dropVerifyLock(ctx, r);
+    // Q1: the first red check ends the checks; the rest would only run on a tree that is already red.
+    if (r.timedOut || (!r.skipped && r.exit !== 0)) {
+      sayNotRun(ctx, items.slice(runs.length), number, count);
       break;
     }
-    // Q1: a red new test ends the checks here; the rest would only run on a tree that is already red.
-    if (item.label === "test-files" && !r.skipped && r.exit !== 0) break;
   }
   task.checks = runs.map((r, i) => ({
     cmd: r.cmd.trim() === "" ? `(empty ${items[i]?.label ?? "check"} command)` : r.cmd,
