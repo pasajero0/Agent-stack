@@ -131,3 +131,7 @@ format,number,date,cause,class,guarded,release
 1,130,07/12,role-cannot-move-files,design,no,
 1,131,07/12,child-processes-outlive-call,design,no,0.6.10
 1,132,07/12,rename-breaks-history-check,design,no,0.6.10
+1,133,07/12,check-scope-too-wide,design,no,
+1,134,07/12,test-depends-on-machine,env,no,
+1,135,07/12,guard-runs-late,process,no,0.6.11
+1,136,07/12,file-name-not-unique-per-run,design,no,
