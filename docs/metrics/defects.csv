@@ -120,7 +120,7 @@ format,number,date,cause,class,guarded,release
 1,119,06/12,driver-owns-branch,design,no,0.6.10
 1,120,06/12,feature-not-checked-on-own-repo,unverified,no,0.6.10
 1,121,07/12,safety-rule-in-one-layer-only,design,no,0.6.10
-1,122,06/12,stale-build-in-checks,design,no,
+1,122,06/12,stale-build-in-checks,design,no,0.6.10
 1,123,06/12,message-misleads,design,no,0.6.10
 1,124,06/12,check-scope-too-wide,design,no,0.6.10
 1,125,06/12,check-hangs-silent,env,no,
@@ -129,3 +129,5 @@ format,number,date,cause,class,guarded,release
 1,128,06/12,task-too-big-for-one-call,process,no,
 1,129,06/12,two-meanings-one-word,design,no,0.6.10
 1,130,07/12,role-cannot-move-files,design,no,
+1,131,07/12,child-processes-outlive-call,design,no,
+1,132,07/12,rename-breaks-history-check,design,no,
