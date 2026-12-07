@@ -31,7 +31,8 @@ costs 96 min of work on average (`docs/metrics/runs.csv`).
 The human decided these in the grill (2026-12-04):
 - Every added or changed criterion needs a new sub-task, also when a done sub-task covered its old text.
 - An open sub-task with work in the tree: the driver saves the work as a patch under `.claude/tmp/<stage>/`, resets
-  the tree to the task base, and counts the sub-task as not done.
+  the tree to the task base, and counts the sub-task as not done. Moved by replan2 (2026-12-07, defect 136): the
+  patch is now in the run folder `.claude/tmp/runs/<run id>/`, so another run of the stage cannot reuse its name.
 - The answer is `p <reason>` (approve exactly like `a <reason>`, then replan), and plain `p` after a human commit with
   a new `## Changes` entry. The reason has the same check as `a`.
 - After gate:plan-approve approves a replanned plan, the run goes to implement of the first new sub-task and skips
@@ -64,7 +65,7 @@ flow, deferred task, fix task (F*k*), gate card, role, run stats.
   `specAcIds`; a criterion is changed when its `criterionText` differs after each whitespace run is one space and
   the ends are trimmed.
 - **Replan marker** (local): `run.replan`, set at `p`, removed when gate:plan-approve approves the replanned plan.
-- **Replan patch** (local): `.claude/tmp/<stage>/replan-<n>-<task>.patch`, the open sub-task's work saved at `p`;
+- **Replan patch** (local): `.claude/tmp/runs/<run id>/replan-<n>-<task>.patch`, the open sub-task's work saved at `p`;
   `<n>` is the number of `replan` records in the run so far, this one included.
 - **Old plan copy** (local): `.claude/tmp/<stage>/tasks.before-replan.json`, tasks.json as it was at `p`.
 
@@ -107,8 +108,9 @@ Accepted, the driver does, in order:
    driver dies before this write, the run resumes at the same card; the spec commit already holds the `## Changes`
    entry, so plain `p` then works.
 3. If the old plan copy is missing, it copies tasks.json there (a temp file and a rename). Then it deletes tasks.json.
-4. If the open sub-task's diff since its base is not empty, it writes the replan patch once (defer1 step 2 rules:
-   untracked files in, `.claude/tmp/` and the spec file out, `git diff --binary`); an existing patch is kept.
+4. If the open sub-task's diff since its base is not empty, it writes the replan patch once, in the run folder
+   `.claude/tmp/runs/<run id>/` (defer1 step 2 rules: untracked files in, `.claude/tmp/` and the spec file out,
+   `git diff --binary`); an existing patch at that path is kept.
 5. It resets the tree to the open sub-task's base (defer1 step 3) and sets that record's `taskBase` to null.
 6. It sets the marker's `finished` to true and returns `replan`: `next` is plan, `returnTo` is null.
 
@@ -187,7 +189,8 @@ start to the start of the next `implement:*` entry; with no such entry it is not
   - Plain `p` SHALL work when the human committed the change with a new `## Changes` entry, as plain `a` does.
   - `p` SHALL work at a terminal and with `--resume --answer`.
 - **AC-3:** WHEN `p` is answered while the open sub-task has work in the tree, THE SYSTEM SHALL save that work as the
-  replan patch, reset the tree to the task base, and count the sub-task as not done.
+  replan patch in the run folder (`.claude/tmp/runs/<run id>/replan-<n>-<task>.patch`), reset the tree to the task
+  base, and count the sub-task as not done.
   - Test: at implement of T3 with a changed file and an untracked file, after `p` the tree is clean, `git apply` of
     the patch on T3's base gives the work back, and the commits of T1 and T2 are on the branch unchanged.
   - An empty diff SHALL give `patch: null` and no file.
@@ -278,6 +281,9 @@ pnpm typecheck && pnpm vitest run -t "replan1 AC-" && pnpm test
 
 ## Changes
 
+- 2026-12-07 — The replan patch moved from `.claude/tmp/<stage>/` to the run folder `.claude/tmp/runs/<run id>/`
+  (Terms, Decisions, Contract step 4, AC-3). Why: replan2, defect 136 — the old name had no run id, so a second run of
+  the stage could keep an old patch as its own and lose the new work.
 - 2026-12-04 — AC-15 removed: the doc updates became a done checklist under the criteria, because tests check facts
   a doc takes from the code, never its wording (rule of 02/12). Why: T10 of the plan would add a test that reads doc
   text.
