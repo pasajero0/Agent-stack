@@ -16,6 +16,7 @@ import { acquireLock, createRunDir, newRunId, releaseLock, runDir, writeRun } fr
 import type { Mode, RunFile } from "../types.js";
 import type { ExitCode } from "./loop.js";
 import { estimate } from "./timing.js";
+import { readFromPlan, writeWorkingPlan } from "./from-plan.js";
 import { commandName, requireHarness } from "./command.js";
 import { drive, guard, lockRefusal, modeSteps, refuseDirty, type EngineOptions } from "./drive.js";
 
@@ -26,11 +27,12 @@ export { statusRun } from "./status.js";
 export { resumeRun } from "./resume.js";
 export { cancelRun } from "./cancel.js";
 
-export function startRun(o: EngineOptions & { mode: Mode; description: string; stage?: string; cell?: string }): Promise<ExitCode> {
+/** `fromPlan` (story mode only): the stage of `run story --from-plan`; the description then comes from its spec. */
+export function startRun(o: EngineOptions & { mode: Mode; description: string; stage?: string; cell?: string; fromPlan?: string }): Promise<ExitCode> {
   return guard(o, async () => {
     const dir = o.projectDir;
     const description = o.description.trim();
-    if (description === "") throw new RunError(`The description is empty: say what to do, e.g. ${commandName()} run task "fix the README typo".`, 1);
+    if (description === "" && o.fromPlan === undefined) throw new RunError(`The description is empty: say what to do, e.g. ${commandName()} run task "fix the README typo".`, 1);
     const cfg = loadRunConfig(dir);
     // allow1 AC-7: before the run folder and the lock exist.
     requireAllowedAtStart(dir, cfg, o.mode);
@@ -50,7 +52,10 @@ export function startRun(o: EngineOptions & { mode: Mode; description: string; s
     }
     refuseDirty(dir, "to start a run");
     const head = headSha(dir);
-    const plan = mode.start({ projectDir: dir, cfg, description, stage: o.stage ?? null, branch, head });
+    const input = { projectDir: dir, cfg, description, stage: o.stage ?? null, branch, head };
+    // ADR 0016: the committed plan takes the place of the planner steps.
+    const from = o.fromPlan === undefined ? null : readFromPlan(input, o.fromPlan);
+    const plan = from?.start ?? mode.start(input);
     const id = newRunId(o.now ?? new Date());
     const run: RunFile = {
       id,
@@ -68,7 +73,7 @@ export function startRun(o: EngineOptions & { mode: Mode; description: string; s
       size: null,
       branch: plan.newBranch ?? branch,
       // AC-90: a task run in spec flow branch makes no branch; its diff still starts at HEAD.
-      baseCommit: plan.newBranch || o.mode === "task" ? head : null,
+      baseCommit: plan.newBranch || o.mode === "task" || from !== null ? head : null,
       tasks: plan.tasks,
       // Filled once the branch exists, so a kill in between leaves no false entry (AC-55).
       createdBranches: [],
@@ -84,9 +89,11 @@ export function startRun(o: EngineOptions & { mode: Mode; description: string; s
       fuse: cfg.fuse,
       // effort1 AC-28: run task --cell; every other run writes null. src/commands/run.ts checked the value.
       cell: o.mode === "task" ? (o.cell ?? null) : null,
+      ...(from?.fields ?? {}),
     };
     // AC-81: a task run is one task; a story run is estimated at gate:plan-approve, when its tasks are known.
-    if (o.mode === "task") run.estimateSec = estimate(dir, run, 1)?.sec ?? null;
+    // A run from a plan knows its tasks now.
+    if (o.mode === "task" || from !== null) run.estimateSec = estimate(dir, run, plan.tasks.length)?.sec ?? null;
     // checks1 AC-3: after the start checks, so a refused start makes no `claude --version` call.
     run.env = runEnv(o.env);
     // AC-1: folder and run file first, then the lock; a lost lock removes the folder again (AC-50).
@@ -96,17 +103,19 @@ export function startRun(o: EngineOptions & { mode: Mode; description: string; s
       rmSync(runDir(dir, id), { recursive: true, force: true });
       throw lockRefusal(dir);
     }
-    if (plan.newBranch) {
-      try {
+    try {
+      if (plan.newBranch) {
         refuseDirty(dir, `before creating ${plan.newBranch}`);
         createBranch(dir, plan.newBranch, head);
         run.createdBranches.push(plan.newBranch);
         writeRun(dir, run);
-      } catch (e) {
-        releaseLock(dir);
-        rmSync(runDir(dir, id), { recursive: true, force: true });
-        throw e;
       }
+      // After the lock, so a refused start never touches the working copy of a live run.
+      if (from !== null && run.stage !== null) writeWorkingPlan(dir, run.stage, from.planText);
+    } catch (e) {
+      releaseLock(dir);
+      rmSync(runDir(dir, id), { recursive: true, force: true });
+      throw e;
     }
     return drive(o, cfg, run, mode);
   });

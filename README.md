@@ -266,6 +266,7 @@ step it is given; the implement role may also run the test, lint and verify comm
 agent-stack run task [--cell <cell>] "<description>"   a task: one change
 agent-stack run plan [--stage <id>] "<description>"    plan a story: a spec and a plan in one commit, no code
 agent-stack run story [--stage <id>] "<description>"   a story: a spec, a plan and its sub-tasks
+agent-stack run story --from-plan <stage>              run the committed plan of a stage: no planner step
 agent-stack run --resume [<run id>] [--answer <text>]… continue a waiting or interrupted run
 agent-stack run --status [<run id>] [--json]           print the run; change nothing
 agent-stack run --cancel [<run id>]                    cancel a waiting or interrupted run
@@ -282,6 +283,13 @@ driver writes it to `docs/specs/<stage>/subtasks.json`, next to `SPEC.md`, commi
 `docs(<stage>): spec and plan` and ends the run. It runs no base check, no sub-task and no measure. With
 `specFlow: "branch"` that one commit holds the spec and the plan; run `agent-stack update` first. With
 `specFlow: "merge"` you have already merged the spec, so the commit adds the plan only.
+
+**From a plan.** `agent-stack run story --from-plan <stage>` runs a plan that `run plan` committed. It needs
+`docs/specs/<stage>/SPEC.md` and `docs/specs/<stage>/subtasks.json` on HEAD. It copies the plan to
+`.claude/tmp/<stage>/subtasks.json` and goes on with steps 5 and 6 of story mode below: the same task cycle, checks
+and review. It runs no scout, clarify, spec or plan step and asks no `answers`, `spec` or `plan` gate. If you change
+the spec during the run, the gates for a changed spec work as in any story. With `specFlow: "branch"` it works on your
+current branch. With `specFlow: "merge"` it makes `<stage>-<title of the spec>` from HEAD, or stays on that branch.
 
 **Task mode.** Creates `task/<slug>` from HEAD, runs your test command on it (it must pass), then the implement
 role, with up to 2 attempts. The driver runs the checks (the test command, plus lint on changed files). A diff above

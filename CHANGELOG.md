@@ -2,6 +2,13 @@
 
 ## 0.6.11
 
+- **`run story --from-plan <stage>` runs the plan that `run plan` committed** (ADR 0016). It needs
+  `docs/specs/<stage>/SPEC.md` and `subtasks.json` on HEAD, else it exits 1. It copies the plan to
+  `.claude/tmp/<stage>/subtasks.json` and starts at base-check: no scout, clarify, spec or plan step, and no answers,
+  spec or plan gate. In spec flow `branch` it works on the current branch; in `merge` it makes `<stage>-<title>` from
+  HEAD. The run file says `fromPlan`; the mode is `story`. `run story "<goal>"` is unchanged. **Quality floor:** the
+  sub-tasks run through the same task cycle, checks, review and related step as in a full story.
+
 - **`run plan "<goal>"` plans a story and writes no code** (ADR 0016). It runs scout, clarify, spec and plan with the
   gates of a story run. On approval the driver writes the plan to `docs/specs/<stage>/subtasks.json`, commits it as
   `docs(<stage>): spec and plan` and ends the run. In spec flow `branch` the run's spec commits, if not pushed, become

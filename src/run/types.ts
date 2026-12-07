@@ -238,6 +238,8 @@ export interface RunFile {
    * without the key (0.4.7) reads as null and stays without it.
    */
   cell?: string | null;
+  /** `run story --from-plan`: the run started at base-check from a committed plan (ADR 0016). Absent for any other run. */
+  fromPlan?: true;
   /** The command a gate:limit `refused-command` stop names (allow1); removed on retry or cancel. */
   refused?: { what: string; cmd: string; why: string };
   /** The numbers of a gate:limit `load` stop (Q1 load guard); removed on retry or cancel. */

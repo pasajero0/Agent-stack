@@ -75,6 +75,7 @@ program
   .argument("[mode]", "task (one change), plan (a spec and a plan, no code), story (a feature)")
   .argument("[description]", "what to build or fix")
   .option("--stage <id>", "with run plan or run story: stage id the task gate proposes (still validated)")
+  .option("--from-plan <stage>", "with run story: run the plan that run plan committed for this stage; no planner step, no description")
   .option("--cell <cell>", "with run task: the routing cell task-1 uses instead of M·medium, e.g. L·low")
   .option("--resume [id]", "continue a waiting or interrupted run (default: the locked one)")
   .option("--status [id]", "print the run; change nothing")

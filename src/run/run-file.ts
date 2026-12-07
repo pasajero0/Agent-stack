@@ -104,6 +104,8 @@ export function toRunFile(v: unknown, id: string): RunFile {
     estimateSec: o.estimateSec === undefined || o.estimateSec === null ? null : count(o.estimateSec, "estimateSec"),
     // effort1 AC-31: a run file from before this field has none; only a task run may name a cell.
     ...(o.cell === undefined ? {} : { cell: cellOf(o.cell, mode) }),
+    // ADR 0016: only a run from a plan has it.
+    ...(o.fromPlan === undefined ? {} : { fromPlan: o.fromPlan === true ? (true as const) : bad("fromPlan") }),
     // allow1 AC-11: a run file from before this stage has none.
     ...(o.refused === undefined ? {} : { refused: refusedOf(o.refused) }),
     // Q1 load guard: a run file from before it has none.
