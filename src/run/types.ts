@@ -79,6 +79,8 @@ export interface CycleRecord {
   leftHead?: string;
   /** The HEAD the stop for a moved branch named; the next resume accepts it. */
   movedHead?: string;
+  /** The human's hand-fix commit that `v` or `e` found on the branch: the only commit of the human that may be the task's. */
+  handCommit?: string;
   attempts: number;
   /** Q1: how many of the retries were not the model's weakness (a test-conflict answer, a refused command, a changed test, an early end); the retry model counts only the others. */
   keptRoute?: number;

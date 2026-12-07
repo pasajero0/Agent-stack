@@ -32,17 +32,30 @@ export const NETWORK_FEEDBACK = "The previous call failed on the network or prox
 /**
  * A HEAD that is not the one the driver left after the last implement call means the branch moved outside the
  * run: nothing in the repo is changed and the run stops. The HEAD it named is accepted on the next resume, so the
- * human may keep the commits; a branch put back at the left HEAD passes too.
+ * human may keep the commits; a branch put back at the left HEAD passes too. An accepted HEAD that no longer
+ * contains the task base becomes the base, so the task diff holds no change of the removed commits.
  */
 function requireUnmoved(ctx: Ctx, task: CycleRecord): void {
   const left = task.leftHead;
-  if (task.taskBase === null || left === undefined) return;
+  const base = task.taskBase;
+  if (base === null || left === undefined) return;
   const dir = ctx.projectDir;
   const head = headSha(dir);
-  if (head === left || head === task.movedHead) return;
+  if (head === left) return;
+  const contains = (sha: string): boolean => git(dir, ["merge-base", "--is-ancestor", sha, head]).ok;
+  if (head === task.movedHead) {
+    if (!contains(base)) task.taskBase = head;
+    return;
+  }
   task.movedHead = head;
+  if (!contains(left)) {
+    throw new RunError(
+      `Branch ${ctx.run.branch} was reset or rewritten below ${short(left)}: HEAD is now ${short(head)}. The program changed nothing. Restore it, or ${resumeHint(ctx.run.id)} to start the attempt from the new HEAD.`,
+      1
+    );
+  }
   const log = git(dir, ["log", "--reverse", "--format=%h %s", `${left}..${head}`]).stdout.trim();
-  const found = log === "" ? "It has no new commits." : `New commits:\n${log.split("\n").map((l) => `  ${l}`).join("\n")}`;
+  const found = `New commits:\n${log.split("\n").map((l) => `  ${l}`).join("\n")}`;
   throw new RunError(
     `Branch ${ctx.run.branch} moved outside the run: the program left HEAD at ${short(left)}, and it is now ${short(head)}. ${found}\nThe program changed nothing. Move them off the branch, or keep them (they become part of ${task.id}'s diff), then ${resumeHint(ctx.run.id)}.`,
     1
@@ -152,12 +165,13 @@ export const implement: StepHandler = async (ctx, id) => {
     } catch (u) {
       ctx.out(u instanceof Error ? u.message : String(u));
     }
+    // The role hears on the next attempt that it committed, whatever the call threw.
+    if (undone !== null) task.lastFeedback = task.lastFeedback ? `${task.lastFeedback}\n${undone}` : undone;
     // Q1 (defect 80): the network failed on every call; no attempt is counted, and the human retries at gate:limit.
     if (e instanceof NetworkStop) {
       // The network line goes in front: the review findings and red checks of this attempt stay in the feedback.
       const fb = task.lastFeedback;
       if (!fb?.startsWith(NETWORK_FEEDBACK)) task.lastFeedback = fb ? `${NETWORK_FEEDBACK}\n\n${fb}` : NETWORK_FEEDBACK;
-      if (undone !== null) task.lastFeedback = `${task.lastFeedback ?? ""}\n${undone}`;
       return toLimit(ctx, "network", ctx.run.next);
     }
     throw e;

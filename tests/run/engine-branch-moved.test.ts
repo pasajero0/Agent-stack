@@ -100,6 +100,45 @@ describe("task run: a commit made between attempts", () => {
   });
 });
 
+describe("task run: a kept commit is not the task's commit", () => {
+  it("v04 AC-46: an empty role diff above a kept commit is recorded as empty", async () => {
+    const r = quickRepo();
+    r.script([impl({ status: "BLOCKED", report: "stuck" }), impl({ model: "opus" })]);
+    await toBlocked(r);
+    const human = humanCommit(r, "one.txt", "chore: by hand");
+    expect(await resumeRun({ ...r.opts({ gate: ["r"] }) })).toBe(1);
+
+    expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(0);
+    expect(r.run().tasks[0]?.commit).toBe("empty");
+    expect(head(r)).toBe(human);
+  });
+});
+
+describe("task run: the branch was reset or rewritten below the HEAD the driver left", () => {
+  it("v04 AC-43: stops with its own message, and a resume starts the attempt from the new HEAD", async () => {
+    const r = quickRepo();
+    humanCommit(r, "old.txt", "chore: old file");
+    r.script([blocked(), done()]);
+    await toBlocked(r);
+    const left = head(r);
+    git(r.dir, "reset", "-q", "--hard", "HEAD~1");
+    const now = head(r);
+
+    expect(await resumeRun({ ...r.opts({ gate: ["r"] }) }), text(r)).toBe(1);
+    expect(text(r)).toContain(`was reset or rewritten below ${left.slice(0, 7)}`);
+    expect(text(r)).toContain("Restore it, or ");
+    expect(text(r)).toContain("to start the attempt from the new HEAD");
+    expect(text(r)).not.toContain("Move them off the branch");
+    expect(head(r)).toBe(now);
+    expect(r.logged().length).toBe(1);
+
+    expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(0);
+    expect(r.run().tasks[0]?.taskBase).toBe(now);
+    expect(subjects(r)).toEqual([HEADER]);
+    expect(sh(r.dir, "show", "--name-only", "--format=", "HEAD")).toBe("README.md");
+  });
+});
+
 describe("task run: a commit made by the role in a call that fails", () => {
   it("v04 AC-43: is reset before the driver stops, so the resume does not take it for a commit from outside", async () => {
     const r = quickRepo();
@@ -113,5 +152,7 @@ describe("task run: a commit made by the role in a call that fails", () => {
 
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(0);
     expect(subjects(r)).toEqual([HEADER]);
+    // The role hears on the next attempt that it committed.
+    expect(r.logged()[1]?.prompt).toContain("You made a commit");
   });
 });

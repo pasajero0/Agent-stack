@@ -12,7 +12,8 @@ import { stageSpec } from "./review.js";
 
 /**
  * Commits exactly the task diff with the normalised header (AC-20, AC-25). A HEAD that already carries the
- * header is recorded (AC-55); an empty diff is `"empty"` (AC-46); a refusal is a new attempt (AC-42).
+ * header or a hand-fix commit is recorded (AC-55); an empty diff is `"empty"` (AC-46); a refusal is a new
+ * attempt (AC-42).
  */
 export const commit: StepHandler = async (ctx, id) => {
   const task = taskOf(ctx, id);
@@ -32,9 +33,12 @@ export const commit: StepHandler = async (ctx, id) => {
   // defer1: the spec file is never in a task commit, also after `v` or `e` with a spec edit in the tree.
   const spec = stageSpec(ctx);
   const work = (paths: string[]): string[] => paths.filter((p) => p !== spec);
-  // Q1: a commit the human made by hand (gate:limit `v`) carries the task: nothing is left to commit, so HEAD is the commit.
-  if (head !== base && work(dirtyPaths(dir)).length === 0 && git(dir, ["merge-base", "--is-ancestor", base, "HEAD"]).ok) {
-    task.commit = head;
+  // Q1: a commit the human made by hand (gate:limit `v`) carries the task: with nothing left to commit, it is the
+  // task's commit. Without that record a commit on the branch is not the task's (a kept commit).
+  const hand = task.handCommit;
+  const isAncestor = (a: string, b: string): boolean => git(dir, ["merge-base", "--is-ancestor", a, b]).ok;
+  if (hand !== undefined && hand !== base && work(dirtyPaths(dir)).length === 0 && isAncestor(base, hand) && isAncestor(hand, head)) {
+    task.commit = hand;
     return after();
   }
   // Against HEAD, not the base: a commit kept on the branch is already committed, and git refuses its deleted paths.

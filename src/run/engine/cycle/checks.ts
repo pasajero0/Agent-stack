@@ -172,7 +172,12 @@ export const checks: StepHandler = async (ctx, id) => {
   const handFix = ctx.run.handFix;
   delete ctx.run.handFix;
   // The human's own commit behind `v` or `e` is known to the run, so the next attempt does not stop on it.
-  if (handFix !== undefined) task.leftHead = headSha(ctx.projectDir);
+  if (handFix !== undefined) {
+    const head = headSha(ctx.projectDir);
+    // A HEAD the run did not leave is the human's hand fix: the commit step may record it as the task's.
+    if (head !== task.leftHead) task.handCommit = head;
+    task.leftHead = head;
+  }
   if (red.length > 0 && handFix !== undefined) {
     task.lastFeedback = red.join("\n\n");
     return toLimit(ctx, handFix, taskNext("implement", task.id));

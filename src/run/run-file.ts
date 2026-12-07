@@ -42,9 +42,10 @@ function task(v: unknown, f: string): CycleRecord {
   return {
     id: str(o.id, `${f}.id`),
     taskBase: strOrNull(o.taskBase, `${f}.taskBase`),
-    // A run file written before the moved-branch stop has neither.
+    // A run file written before the moved-branch stop has none of these.
     ...(o.leftHead === undefined ? {} : { leftHead: gitId(o.leftHead, `${f}.leftHead`) }),
     ...(o.movedHead === undefined ? {} : { movedHead: gitId(o.movedHead, `${f}.movedHead`) }),
+    ...(o.handCommit === undefined ? {} : { handCommit: gitId(o.handCommit, `${f}.handCommit`) }),
     attempts: count(o.attempts, `${f}.attempts`),
     blockingCount: o.blockingCount === null ? null : count(o.blockingCount, `${f}.blockingCount`),
     lastFeedback: strOrNull(o.lastFeedback, `${f}.lastFeedback`),
