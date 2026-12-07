@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../../utils/is-record.js";
 import { RunError } from "../../errors.js";
-import { currentBranch, git, headSha, reusingReads, softReset } from "../../git.js";
+import { currentBranch, git, headSha, softReset } from "../../git.js";
 import { conflictText, implementPrompt } from "../prompts-task.js";
 import type { ImplementOutput } from "../../schemas.js";
 import { parseImplement } from "../../schemas-parse.js";
@@ -151,13 +151,11 @@ export const implement: StepHandler = async (ctx, id) => {
   const mark = headSha(ctx.projectDir);
   task.leftHead = mark;
   delete task.movedHead;
-  // HEAD is read once when the role made no commit; a reset or a checkout drops the answers, so it is read again.
-  const undo = (): string | null =>
-    reusingReads(() => {
-      const notes = undoGitSideEffects(ctx, mark);
-      task.leftHead = headSha(ctx.projectDir);
-      return notes;
-    });
+  const undo = (): string | null => {
+    const notes = undoGitSideEffects(ctx, mark);
+    task.leftHead = headSha(ctx.projectDir);
+    return notes;
+  };
   try {
     r = await roleCall(ctx, { role: "implement", commands }, route.model, prompt, parseImplement, route.effort);
   } catch (e) {

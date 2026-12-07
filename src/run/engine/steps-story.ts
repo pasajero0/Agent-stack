@@ -5,7 +5,6 @@
  */
 import { relative } from "node:path";
 import { RunError } from "../errors.js";
-import { reusingReads } from "../git.js";
 import { clarifyPrompt } from "../prompts.js";
 import { parseClarify } from "../schemas-parse.js";
 import { isFixId } from "../task-ids.js";
@@ -55,13 +54,10 @@ export const storyMode: ModeSteps = {
       return { id, desc, criteria: [], tier: "M", complexity: "medium", risky: false, fix: true, verify: "", checkCmd };
     }
     const stage = stageOf(run);
-    // The plan check and the criteria read the same approved spec blob: one git call answers both.
-    return reusingReads(() => {
-      // defer1: checks, review, v and e read the plan against the approved spec, not a spec edit still waiting for approval.
-      const t = readPlan(ctx.projectDir, ctx.cfg, stage, run.id, run.specApproved).find((x) => x.id === id);
-      if (!t) throw new RunError(`Task ${id} is not in ${relative(ctx.projectDir, planPath(ctx.projectDir, stage))} any more. Restore the plan, then ${resumeHint(run.id)}.`, 1);
-      return planTaskInfo(t, planSpec(ctx.projectDir, ctx.cfg, stage, run.specApproved));
-    });
+    // defer1: checks, review, v and e read the plan against the approved spec, not a spec edit still waiting for approval.
+    const t = readPlan(ctx.projectDir, ctx.cfg, stage, run.id, run.specApproved).find((x) => x.id === id);
+    if (!t) throw new RunError(`Task ${id} is not in ${relative(ctx.projectDir, planPath(ctx.projectDir, stage))} any more. Restore the plan, then ${resumeHint(run.id)}.`, 1);
+    return planTaskInfo(t, planSpec(ctx.projectDir, ctx.cfg, stage, run.specApproved));
   },
 
   firstTask(ctx) {

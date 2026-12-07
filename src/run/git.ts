@@ -4,9 +4,6 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RunError } from "./errors.js";
-import { answered } from "./git-reads.js";
-
-export { reusingReads } from "./git-reads.js";
 
 const TMP_DIR = ".claude/tmp";
 const TMP_EXCLUDE = `:(exclude)${TMP_DIR}`;
@@ -27,10 +24,6 @@ export interface CommitResult {
 
 /** Runs `git <args>` in `dir`. Never throws on a non-zero exit. `env` is added to the process environment. */
 export function git(dir: string, args: string[], input?: string, env?: Record<string, string>): GitResult {
-  return answered(dir, args, input === undefined && env === undefined, () => spawnGit(dir, args, input, env));
-}
-
-function spawnGit(dir: string, args: string[], input?: string, env?: Record<string, string>): GitResult {
   const r = spawnSync("git", args, {
     cwd: dir,
     encoding: "utf8",

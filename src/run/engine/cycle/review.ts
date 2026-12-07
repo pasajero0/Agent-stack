@@ -3,7 +3,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { git, reusingReads } from "../../git.js";
+import { git } from "../../git.js";
 import { reviewPrompt } from "../prompts-task.js";
 import { blockingCount, isBlocking, type ReviewOutput } from "../../schemas.js";
 import { parseReview } from "../../schemas-parse.js";
@@ -72,19 +72,15 @@ function blockingItems(r: ReviewOutput, hasCriteria: boolean): string {
  */
 export const review: StepHandler = async (ctx, id) => {
   const task = taskOf(ctx, id);
-  // Only reads up to the review call, so the diff text and the depth share their git answers.
-  const { info, diff, report, depth } = reusingReads(() => ({
-    info: ctx.mode.taskInfo(ctx, task.id),
-    diff: taskDiffText(ctx.projectDir, baseOf(task), stageSpec(ctx)),
-    report: lastImplement(ctx).report,
-    // cycle1 AC-5, A3: the depth comes from the diff now, so a resume or a retry decides it again.
-    depth: reviewPlan(ctx.projectDir, baseOf(task), ctx.cfg, (task.listedChanges ?? []).length, stageSpec(ctx)).depth,
-  }));
+  const info = ctx.mode.taskInfo(ctx, task.id);
+  const diff = taskDiffText(ctx.projectDir, baseOf(task), stageSpec(ctx));
+  const report = lastImplement(ctx).report;
   const prompt = (feedback: string | null): string => {
     const p = reviewPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, diff, report, verify: info.verify, verifyChanges: task.verifyChanges ?? [], listedChanges: task.listedChanges ?? [], humanAnswers: task.humanAnswers ?? [] });
     return feedback ? `${p}\n\n${feedback}` : p;
   };
-  task.reviewDepth = depth;
+  // cycle1 AC-5, A3: the depth comes from the diff now, so a resume or a retry decides it again.
+  task.reviewDepth = reviewPlan(ctx.projectDir, baseOf(task), ctx.cfg, (task.listedChanges ?? []).length, stageSpec(ctx)).depth;
   const r = await judgeCall(ctx, "review", prompt, parseReview, "opus");
   if (r.kind === "fuse") return toLimit(ctx, "fuse", ctx.run.next);
   // The start check's note (AC-63) outlives the review's own notes, which replace each other.
