@@ -414,3 +414,4 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261207-002722,gate:cleanup-off,cancel,,2026-12-06T23:27:44.818Z,,,,
 1,r-20261207-002749,gate:accept,reject,2026-12-06T23:51:10.995Z,2026-12-06T23:51:33.505Z,23,yes,chat,policy
 1,r-20261207-002749,gate:accept,accept,2026-12-07T00:26:55.481Z,2026-12-07T00:27:05.292Z,10,no,chat,policy
+1,r-20261207-012728,gate:accept,accept,2026-12-07T00:43:28.162Z,2026-12-07T00:43:40.659Z,12,no,chat,policy
