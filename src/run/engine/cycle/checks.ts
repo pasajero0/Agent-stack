@@ -5,6 +5,7 @@
 import { failingText, verifyFailing, verifyTail, type CheckRun } from "../../checks.js";
 import { headSha } from "../../git.js";
 import { parseImplement } from "../../schemas-parse.js";
+import { needsBuild } from "../../stale-build.js";
 import { Interrupted, type CheckItem, type Ctx, type StepHandler } from "../context.js";
 import { checkName, driverCheck } from "../driver-check.js";
 import { splitListed } from "../frozen.js";
@@ -44,6 +45,7 @@ export function needsRerun(r: CheckRun): boolean {
 
 /** What a refused check item is called on the gate:limit card (allow1). */
 function whatOf(item: CheckItem, taskId: string): string {
+  if (item.label === "build") return "the driver's command";
   if (item.label === "verify") return `${taskId} verify`;
   if (item.label === "test-files") return "commands.testFile";
   if (item.label === "related") return "commands.related";
@@ -119,8 +121,11 @@ export const checks: StepHandler = async (ctx, id) => {
   finishReplaceVerify(ctx, task);
   const info = ctx.mode.taskInfo(ctx, task.id);
   // cycle1 AC-1: the test files this task added or changed run first (Q1: a red new test shows at once), then the
-  // task's checkCmd, then lint.
+  // task's checkCmd, then lint. Only the build of defect 122 comes before them.
   const items: CheckItem[] = [];
+  // Defect 122: this package's tests start bin/cli.mjs, which loads dist/; an old dist/ would test old code. The
+  // running driver keeps the code it loaded.
+  if (needsBuild(ctx.projectDir)) items.push({ label: "build", cmd: "pnpm build" });
   const fileCmd = testFileCommand(ctx.cfg.commands.testFile, changedTestFiles(ctx.projectDir, baseOf(task), ctx.cfg.testGlobs));
   if (fileCmd !== "") items.push({ label: "test-files", cmd: fileCmd });
   // The label tells whatOf and checkFeedback what the command is; an empty command is a verify in story mode.
