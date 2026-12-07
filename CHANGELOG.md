@@ -1,7 +1,29 @@
 # Changelog
 
-## 0.6.10
+## 0.6.10 — Jira words everywhere; the driver stops wasting check time
 
+**Upgrading from 0.6.9:** run `agent-stack update` after you upgrade. The driver now writes `subtasks.json`, task
+ids `task-1` / `fix-N` and run files with `names: "jira"`; the 0.6.10 hooks and `.claude/bin/verify` read both the
+new and the old names, the 0.6.9 ones read only the old.
+
+- **Jira words in all code, files, keys, output and docs** (ADR 0015): `run task` is one change, `run story` a
+  story, a plan step is a sub-task. Old → new: mode `quick` → `task`, mode `task` → `story`, `run quick` → removed
+  (it says to use `run task` and exits 1), ids `Q1` / `F1` → `task-1` / `fix-1`, plan ids `T1` → `subtask-1` (the plan
+  role's examples), plan file `tasks.json` → `subtasks.json`, `run.quickReviewLines` → `run.smallReviewLines`, work
+  branch `quick/<slug>` → `task/<slug>`, commit scope `quick` → `task`, `RunTask` → `CycleRecord`, `PlanTask` →
+  `PlanSubtask`, `steps-quick.ts` / `steps-task.ts` → `steps-task.ts` / `steps-story.ts`. Old run files, old plans
+  and old ids are still read. The glossary decodes the old words (**Old names**). A guard test
+  (`tests/docs/glossary-words.test.ts`) counts the old words outside history and an allow list: it is 0.
+- **ADR 0016:** the driver is a planner, a runner and the task cycle; a story runs its sub-tasks one by one (the
+  planner as its own command comes in 0.6.11).
+- **A red check is rerun on its failing test files only**, not the whole command; the whole command again when the
+  failing lines were cut or name no test file.
+- **gate:measure reuses a green `commands.test` of the same tree** — it never did when `.claude/` is in
+  `.gitignore` (a fixed bug: in 0.6.9 the repeat cost 6.6 % of work time).
+- **`commands.related` leaves config files out** (`*.config.*`): a changed `vitest.config.ts` made it run every test.
+- **`clean-deprecated --message <header>`** sets the commit header, for repos whose commitlint needs a scope.
+- **Measured (0.6.10, `docs/metrics/tasks.csv`):** 33 tasks, 30 committed, 61 % on the first attempt; cost $43.97, of it
+  review $14.55; work 13.4 h, of it checks 10.3 h (77 %).
 - **Metrics per task:** `agent-stack metrics` writes a new table `tasks.csv`, one row per task of each run: attempts,
   time, cost by role, models, check reruns and review blocks. `runs.csv` gets one last column,
   `cost_per_committed_task`. Both come from the records the driver already writes, so old runs get them too.
