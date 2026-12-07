@@ -132,7 +132,7 @@ export async function runCommand(
     );
   }
   if (mode === undefined) {
-    out(`Say what to run: ${commandName()} run task "<description>" or run story "<description>"; or --resume, --status, --cancel.`);
+    out(`Say what to run: ${commandName()} run task "<description>", run plan "<description>" or run story "<description>"; or --resume, --status, --cancel.`);
     return 1;
   }
   // ADR 0015: the old command word only says its new name; it starts no run.
@@ -140,15 +140,15 @@ export async function runCommand(
     out(QUICK_RENAMED);
     return 1;
   }
-  if (mode !== "task" && mode !== "story") {
+  if (mode !== "task" && mode !== "story" && mode !== "plan") {
     out(`Unknown mode "${mode}": use task or story.`);
     return 1;
   }
-  if (options.stage !== undefined && mode !== "story") {
+  if (options.stage !== undefined && mode === "task") {
     out("--stage applies to run story only.");
     return 1;
   }
-  if (cell !== undefined && mode === "story") {
+  if (cell !== undefined && mode !== "task") {
     out(CELL_TASK_ONLY);
     return 1;
   }

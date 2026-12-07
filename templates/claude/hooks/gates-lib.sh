@@ -193,7 +193,7 @@ spec_flow() {
 # active_stage → stage id taken from the current git branch, so the agent cannot quietly point the
 # gates at another stage: the last path segment of the branch must match gates.json → stagePattern
 # (capture group 1; default: letters+digits at the start — A0-ingest, feat/A0-ingest, spec/A0 → A0).
-# In spec flow branch (AC-89) the stage of the live story run that AGENT_STACK_RUN names on this branch comes
+# In spec flow branch (AC-89) the stage of the live story or plan run that AGENT_STACK_RUN names on this branch comes
 # first: a work branch like v2-login would give v2.
 # Empty on a branch without a stage (main), on a detached HEAD, or outside git.
 active_stage() {
@@ -253,7 +253,8 @@ tasks_file() {
 #   - the run file says status running, branch = the current branch and, when given, a matching mode.
 #     Two mode schemes exist. A run file with no "names" key uses the old words: its mode must equal <mode>
 #     (quick, task). A run file with "names": "jira" uses the Jira words, one level up: the hook word quick
-#     matches a run of mode task, and task matches a run of mode story; any other word matches nothing.
+#     matches a run of mode task, and task matches a run of mode story or plan (the planner of a story, ADR 0016);
+#     any other word matches nothing.
 #     Any other "names" value (null too) fails every mode check. With no <mode>, any mode matches.
 # The variable alone opens nothing. guard-file blocks Edit/Write to the runs folder; forging it with Bash
 # is the known blocklist gap.
@@ -271,6 +272,6 @@ driver_run_on_branch() {
   jq -e --arg b "$branch" --arg m "$want" \
     '.status == "running" and .branch == $b and ($m == "" or
       (if has("names") then
-        (.names == "jira" and (($m == "quick" and .mode == "task") or ($m == "task" and .mode == "story")))
+        (.names == "jira" and (($m == "quick" and .mode == "task") or ($m == "task" and (.mode == "story" or .mode == "plan"))))
       else .mode == $m end))' "$runs/$id/run.json" >/dev/null 2>&1
 }

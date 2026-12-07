@@ -88,7 +88,8 @@ it here first.
   <!-- old-names:end -->
 - **Planner** — the driver block that plans a story: scout → clarify (✋ answers) → spec writer (spec + critic,
   ✋ spec) → plan writer (sub-tasks, ✋ plan); replan too. `run plan "<goal>"` runs it alone and ends with a commit
-  of the spec and the plan for the human to merge to `main` (ADR-0016, 0.6.11; today it runs only inside a story).
+  of the spec and the plan for the human to merge to `main` (ADR-0016, 0.6.11). The approved plan is in
+  `docs/specs/<stage>/subtasks.json`, next to `SPEC.md`.
 - **Runner** — the driver block that leads a run over a list of tasks: base check → the task cycle for each task,
   one after another → final check → measure (✋) → accept (✋). A task is a list of one; a story's list is its plan.
   Sequential by decision (ADR-0016): parallel work goes above it, one runner per git worktree (an idea for later).
@@ -201,9 +202,9 @@ it here first.
   stops the run as interrupted; `--resume` removes it and goes on.
 - **Mode** — the path a run takes: **task** (one change: implement → checks → review → measure → accept), **story**
   (a feature: scout → clarify → spec → plan → per sub-task implement → checks → review → commit → measure →
-  accept). Not built yet: **bug** (a failing test first), **refactor** (green before and after, tests untouched).
+  accept), **plan** (the planner alone: scout → clarify → spec → plan → one commit of the spec and the plan). Not built yet: **bug** (a failing test first), **refactor** (green before and after, tests untouched).
   - **Mode names** — the `names` field of the run file says which words `mode` uses. No field: the old words
-    (**Old names** above). `"jira"`: the size ladder words (`task` for one change, `story` for a feature). The hooks
+    (**Old names** above). `"jira"`: the size ladder words (`task` for one change, `story` for a feature) and `plan`. The hooks
     read both (names1); any other value matches no mode.
 - **Size** — clarify's verdict on the work, on the size ladder: **task** (a full spec with one or two sub-tasks),
   **story** or **epic** (the run proposes a split and stops).

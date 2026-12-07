@@ -4,7 +4,7 @@ import type { Mode, Role } from "../types.js";
 import { CALL_KINDS, CALL_ROLES, callTotal, type RoleCalls } from "./calls.js";
 import { SHOWN_STATUSES, type RunStats, type Stats } from "./collect.js";
 import { DEFER_REASONS, STOP_REASONS } from "./count.js";
-import { MEASURES, WINDOW_SIZE, type MeasureName, type SloBlock, type SloMeasure, type SloReport } from "./slo.js";
+import { MEASURES, shownModes, WINDOW_SIZE, type MeasureName, type SloBlock, type SloMeasure, type SloReport } from "./slo.js";
 import { sloJson } from "./slo-json.js";
 import { NORM_MIN_RUNS, type NormMeasure } from "./norm.js";
 import { STEP_KINDS, type buildSplit } from "./split.js";
@@ -112,8 +112,6 @@ const MEASURE_LABEL: Record<MeasureName, string> = {
   costPerTask: "cost per task",
 };
 
-const MODES = ["task", "story"] as const;
-
 function measureLine(name: MeasureName, m: SloMeasure): string {
   const dir = m.direction === ">=" ? "≥" : "≤";
   const verdict = m.verdict === null ? "" : ` · ${m.verdict}`;
@@ -192,7 +190,7 @@ function sloLines(mode: Mode, b: SloBlock, sp: ReturnType<typeof buildSplit>): s
 export function statsText(s: Stats, report: SloReport): string[] {
   const tail = [...s.skipped.map((k) => clean(`skipped: ${k.id} — ${k.reason}`)), ...s.warnings.map((w) => clean(`warning: ${w}`))];
   if (s.runs.length === 0) return [s.folders === 0 ? "no runs in this repo" : "no runs counted", ...tail];
-  const blocks = MODES.flatMap((m) => sloLines(m, report.slo[m], report.splits[m]).map(clean));
+  const blocks = shownModes(report.slo).flatMap((m) => sloLines(m, report.slo[m], report.splits[m]).map(clean));
   return [...table([HEAD, ...s.runs.map(runRow)]), ...totalsLines(s), ...blocks, ...tail];
 }
 

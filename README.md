@@ -49,6 +49,7 @@ A **sub-task** is one step of a story's plan: one commit. Times are work time wi
 the runs of this repo, 20/11–02/12/2026 (`docs/metrics/runs.csv`).
 
 `run task` runs a task and `run story` runs a story. `run quick` is removed: it says to use `run task` and exits 1.
+`run plan` plans a story and writes no code: it ends with a commit of the spec and the plan.
 The words are in [docs/GLOSSARY.md](docs/GLOSSARY.md) → Size ladder.
 
 ```mermaid
@@ -263,6 +264,7 @@ step it is given; the implement role may also run the test, lint and verify comm
 
 ```text
 agent-stack run task [--cell <cell>] "<description>"   a task: one change
+agent-stack run plan [--stage <id>] "<description>"    plan a story: a spec and a plan in one commit, no code
 agent-stack run story [--stage <id>] "<description>"   a story: a spec, a plan and its sub-tasks
 agent-stack run --resume [<run id>] [--answer <text>]… continue a waiting or interrupted run
 agent-stack run --status [<run id>] [--json]           print the run; change nothing
@@ -273,7 +275,13 @@ agent-stack run --stats [--json]                       sum up every run of this 
 
 **A run refuses to start** when the working tree is not clean, HEAD is detached, the harness is older than
 0.6.0 or misses a file the driver needs (the `portability` skill, `bin/allowed`), a check command is not on the
-allow list, or (story mode) `gates.json` sets its own `stagePattern`. The message says what to do.
+allow list, or (story and plan mode) `gates.json` sets its own `stagePattern`. The message says what to do.
+
+**Plan mode.** `run plan` runs steps 1 to 4 of story mode below, with the same gates. When you approve the plan, the
+driver writes it to `docs/specs/<stage>/subtasks.json`, next to `SPEC.md`, commits it as
+`docs(<stage>): spec and plan` and ends the run. It runs no base check, no sub-task and no measure. With
+`specFlow: "branch"` that one commit holds the spec and the plan; run `agent-stack update` first. With
+`specFlow: "merge"` you have already merged the spec, so the commit adds the plan only.
 
 **Task mode.** Creates `task/<slug>` from HEAD, runs your test command on it (it must pass), then the implement
 role, with up to 2 attempts. The driver runs the checks (the test command, plus lint on changed files). A diff above

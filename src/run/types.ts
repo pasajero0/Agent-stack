@@ -28,8 +28,8 @@ export type {
   Tier,
 } from "./types-modules.js";
 
-/** The size of a run: `task` is one change, `story` is a feature (ADR 0015). */
-export type Mode = "task" | "story";
+/** The path of a run: `task` is one change, `story` is a feature (ADR 0015), `plan` is a story's planner alone (ADR 0016). */
+export type Mode = "task" | "story" | "plan";
 
 export type RunStatus = "running" | "waiting" | "finished" | "cancelled";
 

@@ -2,6 +2,14 @@
 
 ## 0.6.11
 
+- **`run plan "<goal>"` plans a story and writes no code** (ADR 0016). It runs scout, clarify, spec and plan with the
+  gates of a story run. On approval the driver writes the plan to `docs/specs/<stage>/subtasks.json`, commits it as
+  `docs(<stage>): spec and plan` and ends the run. In spec flow `branch` the run's spec commits, if not pushed, become
+  part of that one commit; in spec flow `merge` the spec is merged already, so the commit adds the plan only. The run
+  mode is `plan`, apart from `story` in `--status`, `--stats` and the metrics tables. `run story` is unchanged.
+  **Quality floor:** the spec and plan gates are those of a story run. Run `agent-stack update`: the hooks find the
+  stage of a plan run in spec flow `branch`. 0.6.10 cannot read a run file of mode `plan`.
+
 - **base-check reuses a green `commands.test` of an earlier run.** It runs nothing when one of the 20 most recent
   runs recorded the same command green on the tree id of HEAD; its line names that run. Before, only the last finished
   run's gate:measure counted. In every other case the command runs. **Quality floor:** a reused result is for the

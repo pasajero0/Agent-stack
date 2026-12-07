@@ -29,7 +29,7 @@ import { DEFAULT_SPEC_FLOW, SPEC_FLOWS } from "./spec-flow.js";
 import type { Mode, RunFile, RunStatus, CycleRecord } from "./types.js";
 
 const STATUSES: readonly RunStatus[] = ["running", "waiting", "finished", "cancelled"];
-const MODES: readonly Mode[] = ["task", "story"];
+const MODES: readonly Mode[] = ["task", "story", "plan"];
 /** The word set a run file the driver writes names. A run file without `names` holds the old words (ADR 0015). */
 export const RUN_NAMES = "jira";
 /** Old mode word → new mode word: quick → task, task → story. */

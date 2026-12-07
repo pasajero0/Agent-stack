@@ -9,6 +9,7 @@ import { writeRun } from "../../store.js";
 import { A, decisionFacts, Facts, GateChanged, invalid, sha256, showCard, type CardInput } from "../card.js";
 import { Interrupted, newTask, resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { driverCheck } from "../driver-check.js";
+import { approvePlanOnly } from "../plan-commit.js";
 import { deletePlan, planPath, planSha256, readPlan, readSpec, type PlanSubtask } from "../plan-file.js";
 import { approveReplan } from "../replan.js";
 import { specChanged, toSpecApprove } from "../spec-change.js";
@@ -144,7 +145,8 @@ function planCard(ctx: Ctx, stage: string, view: PlanView, text: string, green: 
   f.add(`full task text: ${relative(ctx.projectDir, planPath(ctx.projectDir, stage))}`, `branch: ${ctx.run.branch}`);
   // AC-81: the work time this plan should take, from the earlier runs in this repo.
   const e = estimate(ctx.projectDir, ctx.run, tasks.length);
-  ctx.run.estimateSec = e?.sec ?? null;
+  // A plan run implements nothing: the card shows the estimate, but the run's own estimate stays empty (ADR 0016).
+  ctx.run.estimateSec = ctx.run.mode === "plan" ? null : (e?.sec ?? null);
   f.add(estimateText(e));
   f.whole(...decisionFacts(ctx));
   const reject = { ...A.reject, label: "reject (a comment follows; the plan is redone)" };
@@ -265,6 +267,8 @@ export const planApproveGate: StepHandler = async (ctx) => {
       invalid(ctx, NO_APPROVE);
       continue;
     }
+    // ADR 0016: in plan mode the approval ends the run with the commit of the spec and the plan.
+    if (s === "a" && run.mode === "plan") return approvePlanOnly(ctx, stage, view.tasks);
     if (s === "a") {
       recordGate(ctx, "gate:plan-approve", "approve");
       // replan1 AC-6, AC-14: a replanned plan keeps the done and deferred records.

@@ -7,6 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { RunError } from "../errors.js";
 import { commitPaths, git, headSha, normaliseHeader } from "../git.js";
+import { plansStory } from "../modes.js";
 import { invalid } from "./card.js";
 import { resumeHint } from "./context.js";
 import type { Ctx } from "./context.js";
@@ -37,7 +38,7 @@ export function treeBlob(dir: string, file: string): string | null {
  */
 export function specChanged(ctx: Ctx): boolean {
   const { run } = ctx;
-  if (run.mode !== "story" || run.specFlow !== "branch" || run.specApproved === null || run.stage === null) return false;
+  if (!plansStory(run.mode) || run.specFlow !== "branch" || run.specApproved === null || run.stage === null) return false;
   const file = specPath(ctx.cfg, run.stage);
   return specBlob(ctx.projectDir, file) !== run.specApproved || !git(ctx.projectDir, ["diff", "--quiet", "HEAD", "--", file]).ok;
 }

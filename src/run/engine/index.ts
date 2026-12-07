@@ -10,6 +10,7 @@ import { requireAllowedAtStart } from "../allow-list.js";
 import { runEnv } from "../env.js";
 import { loadPortability } from "./prompt-load.js";
 import { RunError } from "../errors.js";
+import { plansStory } from "../modes.js";
 import { createBranch, currentBranch, headSha } from "../git.js";
 import { acquireLock, createRunDir, newRunId, releaseLock, runDir, writeRun } from "../store.js";
 import type { Mode, RunFile } from "../types.js";
@@ -37,8 +38,8 @@ export function startRun(o: EngineOptions & { mode: Mode; description: string; s
     requireHarness(dir);
     // checks1 AC-7: a missing or old portability skill stops here, before the run folder, the lock and any call.
     loadPortability(dir);
-    if (o.mode === "story" && cfg.stagePattern !== DEFAULT_STAGE_PATTERN) {
-      throw new RunError(`gates.json sets a custom stagePattern (${cfg.stagePattern}); story mode needs the default ${DEFAULT_STAGE_PATTERN}. Remove the key, or use run task.`, 1);
+    if (plansStory(o.mode) && cfg.stagePattern !== DEFAULT_STAGE_PATTERN) {
+      throw new RunError(`gates.json sets a custom stagePattern (${cfg.stagePattern}); ${o.mode} mode needs the default ${DEFAULT_STAGE_PATTERN}. Remove the key, or use run task.`, 1);
     }
     const mode = modeSteps(o.mode);
     const branch = currentBranch(dir);

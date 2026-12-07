@@ -65,6 +65,7 @@ export type EventType =
   | "merged" // gate:spec-merge: the spec is on the base ref, <stage>-<slug> created
   | "planned" // plan: a valid plan in bounds
   | "approve" // gate:plan-approve: approved (its reject reuses "reject")
+  | "plan-committed" // gate:plan-approve in plan mode: the spec and the plan are committed, the run ends (ADR 0016)
   | "replanned"; // gate:plan-approve: a replanned plan approved, the marker from implement or gate:accept; `task` is the first new sub-task (replan1 AC-6)
 
 export interface StepEvent {
@@ -131,6 +132,7 @@ export const TABLE: readonly Row[] = [
   { from: ["implement", "gate:plan-approve", "gate:accept"], event: "spec-changed", to: "gate:spec-approve", ac: "AC-88" },
   { from: ["plan"], event: "planned", to: "gate:plan-approve", ac: "AC-12, AC-13" },
   { from: ["gate:plan-approve"], event: "approve", to: "base-check", ac: "AC-14, replan1 AC-14" },
+  { from: ["gate:plan-approve"], event: "plan-committed", to: "finished", ac: "ADR-0016 P1" },
   { from: ["gate:plan-approve"], event: "replanned", to: "implement:<event>", ac: "replan1 AC-6" },
   { from: ["gate:plan-approve"], event: "reject", to: "plan", ac: "AC-14" },
   // ---- from any step ----

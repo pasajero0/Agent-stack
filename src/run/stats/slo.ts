@@ -82,7 +82,11 @@ export interface SloBlock {
 export interface Slo {
   task: SloBlock;
   story: SloBlock;
+  plan: SloBlock;
 }
+
+/** The modes the output shows: task and story always, plan only when it has runs in its window (ADR 0016). */
+export const shownModes = (slo: Slo): Mode[] => (slo.plan.runs > 0 ? ["task", "story", "plan"] : ["task", "story"]);
 
 const COUNTED: readonly RunStats["status"][] = ["finished", "cancelled", "interrupted"];
 
@@ -189,7 +193,7 @@ function block(runs: RunStats[], mode: Mode, targets: DriverTargets): SloBlock {
 }
 
 export function buildSlo(runs: RunStats[], targets: DriverTargets): Slo {
-  return { task: block(runs, "task", targets), story: block(runs, "story", targets) };
+  return { task: block(runs, "task", targets), story: block(runs, "story", targets), plan: block(runs, "plan", targets) };
 }
 
 /** Everything the SLO output needs: the blocks, the split and rework per mode, the targets used. */
@@ -204,6 +208,7 @@ export function buildSplits(projectDir: string, runs: RunStats[]): SloReport["sp
   return {
     task: buildSplit(projectDir, windowRuns(runs, "task")),
     story: buildSplit(projectDir, windowRuns(runs, "story")),
+    plan: buildSplit(projectDir, windowRuns(runs, "plan")),
   };
 }
 

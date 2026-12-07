@@ -10,7 +10,6 @@ import { baseRef, commitPaths, currentBranch, dirtyPaths, git, headSha, normalis
 import { specPrompt } from "../prompts.js";
 import { parseSpecOut } from "../schemas-parse.js";
 import { writeRun } from "../store.js";
-import type { RunConfig } from "../types-modules.js";
 import { judgeCall } from "./call.js";
 import { resumeHint, type Ctx, type StepHandler } from "./context.js";
 import { CommandRefused, driverCheck } from "./driver-check.js";
@@ -19,19 +18,11 @@ import { specApproveGate } from "./gates/spec-approve.js";
 import { specMergeGate } from "./gates/spec-merge.js";
 import { specPath, stageTmp } from "./plan-file.js";
 import type { StepEvent } from "./transitions.js";
-import { boundsFeedback, checkRole, guardRole, requireBranch, requireClean, undoGit, undoOutside, under, withFeedback, type RoleMark } from "./role-bounds.js";
+import { boundsFeedback, checkRole, guardRole, requireBranch, requireClean, undoGit, undoOutside, withFeedback, type RoleMark } from "./role-bounds.js";
 import { toLimit } from "./task-core.js";
 import { clearReviewFiles, writeReviewFiles } from "./spec-findings.js";
-import { enterRunBranch, lastSpecReject, proposalOf, specBudget, stageOf } from "./spec-helpers.js";
+import { enterRunBranch, lastSpecReject, proposalOf, specBudget, specInBounds, stageOf } from "./spec-helpers.js";
 import { readMapLines, scoutMapPath } from "./steps-scout.js";
-
-/**
- * The spec role may change only `<specsDir>/<stage>/`, `<adrDir>/` and the glossary file (AC-8); all are
- * normalised by loadRunConfig. The glossary is in bounds so a shared word lands in the spec's own commit.
- */
-export function specInBounds(cfg: RunConfig, stage: string): (path: string) => boolean {
-  return (p) => under(p, `${cfg.specsDir}/${stage}`) || under(p, cfg.adrDir) || (cfg.glossary !== "" && p === cfg.glossary);
-}
 
 /**
  * `.claude/bin/trace --terms <stage>` after the spec role (AC-59): its output when it exits 1, else null. A
