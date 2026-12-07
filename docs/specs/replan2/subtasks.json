@@ -1,0 +1,48 @@
+{
+  "stage": "replan2",
+  "tasks": [
+    {
+      "id": "subtask-1",
+      "ac": [],
+      "tier": "S",
+      "complexity": "low",
+      "desc": "Edit docs/specs/replan1/SPEC.md in place, before any code change (replan2 Decisions): Terms 'Replan patch' path becomes .claude/tmp/runs/<run id>/replan-<n>-<task>.patch; Contract step 4 and AC-3 name the run folder; Decisions notes the move; add a '## Changes' entry that cites replan2 (defect 136). Docs only, no behaviour.",
+      "verify": "grep -q \"runs/<run id>/replan-\" docs/specs/replan1/SPEC.md && grep -q \"replan2\" docs/specs/replan1/SPEC.md",
+      "passes": false
+    },
+    {
+      "id": "subtask-2",
+      "ac": [
+        "AC-1",
+        "AC-2",
+        "AC-3",
+        "AC-5"
+      ],
+      "tier": "M",
+      "complexity": "medium",
+      "desc": "Tests first, then code. In src/run/engine/replan.ts replanPatchPath builds .claude/tmp/runs/<run id>/replan-<n>-<task>.patch (as defer.ts patchPath); keep-if-exists rule and writePatch unchanged; fix the doc comment. Update PATCH_PATH and the replanPatches filter in tests/run/engine-replan-patch.test.ts and the regex in tests/run/engine-replan-plan-card.test.ts. Add 'replan2 AC-1' (patch in run folder, git apply gives work back, no replan-*.patch in .claude/tmp/B1/), 'replan2 AC-3' (old-name file and another run's file with same n and task stay byte-equal; replan.patch is this run's path), 'replan2 AC-2' (card line ends in runs/<run id>/replan-1-T3.patch), 'replan2 AC-5' (0.6.x run file with old-name replan.patch loads and the card names it as written; --resume keeps this run's own patch).",
+      "verify": "test -f tests/run/engine-replan-patch.test.ts && test -f tests/run/engine-replan-plan-card.test.ts && grep -q \"replan2 AC-3\" tests/run/engine-replan-patch.test.ts && grep -q \"replan2 AC-5\" tests/run/engine-replan-plan-card.test.ts && pnpm vitest run tests/run/engine-replan-patch.test.ts tests/run/engine-replan-plan-card.test.ts tests/run/replan-run-file.test.ts tests/run/engine-replan-approve.test.ts && pnpm typecheck",
+      "passes": false
+    },
+    {
+      "id": "subtask-3",
+      "ac": [
+        "AC-4"
+      ],
+      "tier": "S",
+      "complexity": "low",
+      "desc": "Add test 'replan2 AC-4' in tests/run/engine-from-plan.test.ts: put an old-name patch .claude/tmp/B1/replan-1-T3.patch and an earlier run's .claude/tmp/runs/r-20000101-000000/replan-1-T3.patch, start run story --from-plan; both files keep their bytes and the old plan copy is still removed. Change src/run/engine/from-plan.ts only if the test shows it touches them.",
+      "verify": "test -f tests/run/engine-from-plan.test.ts && grep -q \"replan2 AC-4\" tests/run/engine-from-plan.test.ts && pnpm vitest run tests/run/engine-from-plan.test.ts && .claude/bin/trace replan2",
+      "passes": false
+    },
+    {
+      "id": "subtask-4",
+      "ac": [],
+      "tier": "S",
+      "complexity": "low",
+      "desc": "Docs only: docs/architecture.md 'When the spec is wrong in the middle of a run' gets one line with the new patch path; docs/defects.md defect 136 closed with replan2; CHANGELOG.md 0.6.11 entry for the replan patch in the run folder. No glossary change (m7).",
+      "verify": "grep -q \"runs/<run id>/replan-\" docs/architecture.md && grep -q \"replan2\" docs/defects.md && grep -q \"replan2\" CHANGELOG.md",
+      "passes": false
+    }
+  ]
+}
