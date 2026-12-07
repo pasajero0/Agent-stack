@@ -423,3 +423,5 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261207-025852,gate:accept,accept,2026-12-07T02:29:54.533Z,2026-12-07T02:30:02.696Z,8,no,chat,policy
 1,r-20261207-033022,gate:limit,allow,2026-12-07T02:36:46.041Z,2026-12-07T02:36:52.654Z,7,yes,chat,policy
 1,r-20261207-033022,gate:accept,accept,2026-12-07T02:56:53.023Z,2026-12-07T02:57:04.300Z,11,no,chat,policy
+1,r-20261207-035728,gate:accept,reject,2026-12-07T03:26:02.756Z,2026-12-07T03:26:20.088Z,17,yes,chat,policy
+1,r-20261207-035728,gate:accept,accept,2026-12-07T03:46:22.699Z,2026-12-07T03:46:32.306Z,10,no,chat,policy
