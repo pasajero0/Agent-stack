@@ -1,0 +1,22 @@
+{
+  "testResults": [
+    {
+      "name": "/repo/tests/run/short.test.ts",
+      "startTime": 1000,
+      "endTime": 2000,
+      "assertionResults": [{ "title": "a" }]
+    },
+    {
+      "name": "/repo/tests/hooks/long.test.ts",
+      "startTime": 1000,
+      "endTime": 7000,
+      "assertionResults": [{ "title": "a" }, { "title": "b" }, { "title": "c" }]
+    },
+    {
+      "name": "/repo/tests/e2e/middle.test.ts",
+      "startTime": 2000,
+      "endTime": 5000,
+      "assertionResults": [{ "title": "a" }, { "title": "b" }]
+    }
+  ]
+}

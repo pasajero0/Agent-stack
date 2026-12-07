@@ -67,6 +67,8 @@ Two groups (`vitest.config.ts`):
 unrelated tests fail; locally `vitest.config.ts` caps every run at 4 processes. A new test file that spawns bash or git goes into the `SLOW` list. A shell test prints the
 tool's exit and output when it fails, so a CI failure says why.
 
+`pnpm test:durations [project] [--top N]` runs one group (default `slow`) and lists its test files, longest first.
+
 A rename layer lowers `tests/docs/glossary-words.baseline.json`; the rename of ADR 0015 is done when every count is 0.
 
 Some lines must name an old word, for example code that reads a legacy file. A new old-word line needs an entry in

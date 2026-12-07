@@ -21,6 +21,7 @@
     "test:slow": "vitest run --project slow",
     "test:procs": "vitest run --project procs",
     "test:watch": "vitest",
+    "test:durations": "node scripts/test-durations.mjs",
     "typecheck": "tsc --noEmit",
     "defects": "node scripts/defect-causes.mjs",
     "evals:check": "node scripts/evals-readme-check.mjs",
