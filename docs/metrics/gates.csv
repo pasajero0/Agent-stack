@@ -430,3 +430,4 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261207-051608,gate:accept,accept,2026-12-07T04:59:23.245Z,2026-12-07T04:59:33.524Z,10,no,chat,policy
 1,r-20261207-055950,gate:limit,allow,2026-12-07T05:04:17.208Z,2026-12-07T05:04:23.088Z,6,yes,chat,policy
 1,r-20261207-055950,gate:accept,accept,2026-12-07T05:21:45.347Z,2026-12-07T05:21:55.137Z,10,no,chat,policy
+1,r-20261207-062222,gate:accept,accept,2026-12-07T05:28:57.674Z,2026-12-07T05:29:08.533Z,11,no,chat,policy
