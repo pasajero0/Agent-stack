@@ -41,8 +41,8 @@ describe("quick mode: the path", () => {
     expect(text(r)).toMatch(/ {3}ok in \d+s/);
   });
 
-  it("v04 AC-25: a diff above quickReviewLines is reviewed before the commit; review notes are kept", async () => {
-    const r = repo({ run: { quickReviewLines: 3 } });
+  it("v04 AC-25: a diff above smallReviewLines is reviewed before the commit; review notes are kept", async () => {
+    const r = repo({ run: { smallReviewLines: 3 } });
     r.script([impl({ writes: { "notes.txt": lines(5) } }), review({ warning: "name the file better" })]);
     const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
@@ -53,13 +53,13 @@ describe("quick mode: the path", () => {
   });
 
   it("v04 AC-67: the review call gets the project's code-reviewer rules; without the agent the run exits 1 at review", async () => {
-    const r = repo({ run: { quickReviewLines: 3 } });
+    const r = repo({ run: { smallReviewLines: 3 } });
     r.script([impl({ writes: { "notes.txt": lines(5) } }), review()]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
     expect(r.logged()[1]?.prompt).toContain("You are a code reviewer. For each file:");
     expect(r.logged()[0]?.prompt).toContain("You implement one task.");
 
-    const r2 = repo({ run: { quickReviewLines: 3 } });
+    const r2 = repo({ run: { smallReviewLines: 3 } });
     rmSync(join(r2.dir, ".claude/agents/code-reviewer.md"));
     git(r2.dir, "commit", "-q", "-am", "chore: no reviewer");
     r2.script([impl({ writes: { "notes.txt": lines(5) } })]);
@@ -69,7 +69,7 @@ describe("quick mode: the path", () => {
   });
 
   it("v04 AC-25: a diff within run.reviewSkip skips the review", async () => {
-    const r = quickRepo({ run: { quickReviewLines: 10 } });
+    const r = quickRepo({ run: { smallReviewLines: 10 } });
     r.script([impl({ writes: { "notes.txt": lines(5) } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
     expect(r.logged().length).toBe(1);
@@ -111,7 +111,7 @@ describe("quick mode: attempts, review and the fuse", () => {
   });
 
   it("v04 AC-34: a blocking review returns to implement as a new attempt on Opus", async () => {
-    const r = repo({ run: { quickReviewLines: 1 } });
+    const r = repo({ run: { smallReviewLines: 1 } });
     r.script([
       impl({ writes: { "notes.txt": lines(4) } }),
       review({ quality: "fail" }),
@@ -128,7 +128,7 @@ describe("quick mode: attempts, review and the fuse", () => {
   });
 
   it("Q1: a quick task has no criteria list, yet verifyProves false still blocks it", async () => {
-    const r = repo({ run: { quickReviewLines: 1 } });
+    const r = repo({ run: { smallReviewLines: 1 } });
     r.script([
       impl({ writes: { "notes.txt": lines(4) } }),
       review({ verifyProves: false }),
@@ -143,7 +143,7 @@ describe("quick mode: attempts, review and the fuse", () => {
   });
 
   it("v04 AC-39: a blocking count not lower than at the previous review stops at gate:limit (review loop)", async () => {
-    const r = repo({ run: { quickReviewLines: 1 } });
+    const r = repo({ run: { smallReviewLines: 1 } });
     r.script([
       impl({ writes: { "notes.txt": lines(4) } }),
       review({ verifyProves: false }),
@@ -160,7 +160,7 @@ describe("quick mode: attempts, review and the fuse", () => {
   });
 
   it("v04 AC-35: the calls fuse stops at gate:limit before the next call; raising it returns there (AC-31)", async () => {
-    const r = repo({ run: { quickReviewLines: 1, fuse: { calls: 1 } } });
+    const r = repo({ run: { smallReviewLines: 1, fuse: { calls: 1 } } });
     r.script([impl({ writes: { "notes.txt": lines(4) } }), review()]);
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     let run = r.run();

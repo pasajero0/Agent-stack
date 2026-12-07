@@ -38,7 +38,7 @@ async function toAttemptsStop(r: Repo, later: Json[] = []): Promise<void> {
 
 describe("Q1: the human's answers at gate:limit", () => {
   it("v04 AC-91: an answer from a test-conflict stop reaches the attempt after a review return", async () => {
-    const r = repo({ run: { quickReviewLines: 3 } });
+    const r = repo({ run: { smallReviewLines: 3 } });
     const conflict = { test: "tests/readme.test.ts:has the line", criterion: "the README says fixed", reason: "the test wants broken" };
     r.script([
       impl({ status: "TEST_CONFLICT", conflict, writes: { "notes.txt": lines(5) } }),
@@ -166,14 +166,14 @@ describe("Q1: the human's answers at gate:limit", () => {
   });
 
   it("Q1: v at a review-loop stop and raise at a fuse stop record the reason", async () => {
-    const r = repo({ run: { quickReviewLines: 1 } });
+    const r = repo({ run: { smallReviewLines: 1 } });
     r.script([impl({ writes: { "notes.txt": lines(4) } }), review({ verifyProves: false }), impl({ model: "opus" }), review({ quality: "fail" })]);
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     expect(r.run().limitReason).toBe("review-loop");
     await resumeRun({ ...r.opts({ gate: ["v"] }) });
     expect(r.run().gates.find((g) => g.gate === "gate:limit")).toMatchObject({ decision: "fixed", reason: "review-loop" });
 
-    const f = repo({ run: { quickReviewLines: 1, fuse: { calls: 1 } } });
+    const f = repo({ run: { smallReviewLines: 1, fuse: { calls: 1 } } });
     f.script([impl({ writes: { "notes.txt": lines(4) } }), review()]);
     expect(await startRun({ ...f.opts(), mode: "task", description: DESC })).toBe(3);
     await resumeRun({ ...f.opts({ gate: ["f 3", "a"] }) });

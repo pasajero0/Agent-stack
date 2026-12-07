@@ -20,7 +20,7 @@ export interface RunConfig extends LoadSettings {
   checkSilentMin: number;
   /** Q1: minutes a call may print nothing, with no Bash tool open, before the driver stops it and starts it again. */
   quietTimeoutMin: number;
-  quickReviewLines: number;
+  smallReviewLines: number;
   /** cycle1: the attempts one task may use, shared by every kind of failure (default 2). */
   attempts: number;
   /** Q1: minutes the machine stays awake while the driver waits at a gate; 0 means until the run ends (default 20). */

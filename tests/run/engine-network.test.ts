@@ -69,7 +69,7 @@ describe("Q1: a network or proxy failure does not count an attempt", () => {
   });
 
   it("Q1 AC-103: after a review rejection, a network stop and r keep the review feedback in the next implement prompt", async () => {
-    const r = repo({ run: { quickReviewLines: 1 } });
+    const r = repo({ run: { smallReviewLines: 1 } });
     r.script([
       impl({ writes: { "notes.txt": lines(4) } }),
       review({ quality: "fail", warning: "the loop misses the last line" }),

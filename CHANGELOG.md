@@ -2,6 +2,9 @@
 
 ## 0.6.10
 
+- **`run.quickReviewLines` is now `run.smallReviewLines`** (ADR 0015). `agent-stack update` moves your value to the
+  new key and removes the old one; if `gates.json` has both, the new key wins. Until then the driver still reads the
+  old key.
 - **A hung check can be stopped early:** with `run.checkSilentMin` above 0, a check command that prints no new line for
   that many minutes is stopped and run once more. A second silent run counts as timed out. `checkTimeoutMin` stays the
   upper limit of each run. The default is `0` (off): the limit only works when every check command prints progress

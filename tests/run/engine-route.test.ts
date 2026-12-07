@@ -273,7 +273,7 @@ describe("implement route in a run", () => {
     expect(await resumeRun({ ...blocked.opts({ gate: ["r", "a"] }) }), text(blocked)).toBe(0);
     expect(text(blocked)).toContain("-> implement:task-1 · implement · opus · xhigh · call ");
 
-    const reviewed = repo({ run: { quickReviewLines: 1 }, extra: { routing: ROUTING } });
+    const reviewed = repo({ run: { smallReviewLines: 1 }, extra: { routing: ROUTING } });
     reviewed.script([
       call("haiku", "medium", { writes: { "notes.txt": "1\n2\n3\n4\n" } }),
       review({ quality: "fail" }),

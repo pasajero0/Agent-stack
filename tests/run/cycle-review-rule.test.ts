@@ -40,7 +40,7 @@ function fresh(): { dir: string; base: string } {
 
 const lines = (n: number, tag = "line"): string => Array.from({ length: n }, (_, i) => `${tag} ${i}\n`).join("");
 
-const cfg = (reviewSkip: ReviewRuleConfig["reviewSkip"], quickReviewLines = 120): ReviewRuleConfig => ({ reviewSkip, quickReviewLines });
+const cfg = (reviewSkip: ReviewRuleConfig["reviewSkip"], smallReviewLines = 120): ReviewRuleConfig => ({ reviewSkip, smallReviewLines });
 
 const DOCS = cfg({ paths: ["docs/*"], maxLines: 40 });
 const ALL = cfg({ paths: ["*"], maxLines: 500 });

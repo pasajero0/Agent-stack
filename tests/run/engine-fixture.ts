@@ -145,12 +145,12 @@ export function repo(gates: { test?: string; lint?: string; run?: Json; extra?: 
   };
 }
 
-/** Q1: like `repo`, but `run.reviewSkip` covers every path up to `quickReviewLines`, so a small diff skips the review. */
+/** Q1: like `repo`, but `run.reviewSkip` covers every path up to `smallReviewLines`, so a small diff skips the review. */
 export function quickRepo(gates: { test?: string; lint?: string; run?: Json; extra?: Json } = {}): Repo {
-  const quickReviewLines = typeof gates.run?.["quickReviewLines"] === "number" ? gates.run["quickReviewLines"] : 120;
+  const smallReviewLines = typeof gates.run?.["smallReviewLines"] === "number" ? gates.run["smallReviewLines"] : 120;
   return repo({
     ...gates,
-    run: { ...gates.run, quickReviewLines, reviewSkip: { paths: ["**"], maxLines: quickReviewLines } },
+    run: { ...gates.run, smallReviewLines, reviewSkip: { paths: ["**"], maxLines: smallReviewLines } },
   });
 }
 

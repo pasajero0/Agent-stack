@@ -96,12 +96,12 @@ describe("fake-claude roles: a call takes the response of its role", () => {
 });
 
 describe("fake-claude roles: quickRepo", () => {
-  it("fake-claude roles: gates.json run.reviewSkip has every path and maxLines equal to quickReviewLines", () => {
-    const r = quickRepo({ run: { quickReviewLines: 7 } });
+  it("fake-claude roles: gates.json run.reviewSkip has every path and maxLines equal to smallReviewLines", () => {
+    const r = quickRepo({ run: { smallReviewLines: 7 } });
     try {
-      const gates = JSON.parse(readFileSync(join(r.dir, ".claude", "gates.json"), "utf8")) as { run: { quickReviewLines: number; reviewSkip: { paths: string[]; maxLines: number } } };
+      const gates = JSON.parse(readFileSync(join(r.dir, ".claude", "gates.json"), "utf8")) as { run: { smallReviewLines: number; reviewSkip: { paths: string[]; maxLines: number } } };
       expect(gates.run.reviewSkip.maxLines).toBe(7);
-      expect(gates.run.reviewSkip.maxLines).toBe(gates.run.quickReviewLines);
+      expect(gates.run.reviewSkip.maxLines).toBe(gates.run.smallReviewLines);
       writeFileSync(join(r.dir, "README.md"), "# demo\nmore\n");
       const cfg = loadRunConfig(r.dir);
       expect(cfg.reviewSkip).toEqual({ paths: gates.run.reviewSkip.paths, maxLines: 7 });

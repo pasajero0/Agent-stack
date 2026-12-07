@@ -136,7 +136,7 @@ export function runSettingDefaults(): Record<string, unknown> {
     checkTimeoutMin: 15,
     checkSilentMin: 0,
     quietTimeoutMin: 5,
-    quickReviewLines: 120,
+    smallReviewLines: 120,
     // cycle1: run.reviewSkip is never written here; absent means every task is reviewed.
     attempts: 2,
     loadWarn: 20,

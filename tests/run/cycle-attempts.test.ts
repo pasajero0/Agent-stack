@@ -102,7 +102,7 @@ describe("cycle1: one attempts limit", () => {
   });
 
   it("cycle1 AC-12: a gates.json without run.attempts allows 2 attempts", async () => {
-    const r = repo({ run: { quickReviewLines: 120 } });
+    const r = repo({ run: { smallReviewLines: 120 } });
     expect(runSettings(r)).not.toHaveProperty("attempts");
     expect(await taskTwoRed(r), text(r)).toBe(3);
     const run = r.run();

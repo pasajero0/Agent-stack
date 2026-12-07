@@ -14,7 +14,7 @@ const DEFAULTS = {
   checkTimeoutMin: 15,
   checkSilentMin: 0,
   quietTimeoutMin: 5,
-  quickReviewLines: 120,
+  smallReviewLines: 120,
   attempts: 2,
   loadWarn: 20,
   maxLoad: 40,
@@ -118,6 +118,12 @@ function positiveInt(o: Obj, key: string, fallback: number): number {
   return v;
 }
 
+/** `run.smallReviewLines` (ADR 0015 D4). A gates.json with only the old key keeps its value; `update` moves it. */
+function smallReviewLines(run: Obj): number {
+  const onlyOld = run["smallReviewLines"] === undefined && run["quickReviewLines"] !== undefined;
+  return positiveInt(run, onlyOld ? "quickReviewLines" : "smallReviewLines", DEFAULTS.smallReviewLines);
+}
+
 /** `name` is the key's path in gates.json, for the message. */
 function str(o: Obj, key: string, fallback: string, name: string = key): string {
   const v = o[key];
@@ -177,7 +183,7 @@ export function loadRunConfig(projectDir: string): RunConfig {
     checkTimeoutMin: positive(run, "checkTimeoutMin", DEFAULTS.checkTimeoutMin),
     checkSilentMin: minutesOrZero(run, "checkSilentMin"),
     quietTimeoutMin: positive(run, "quietTimeoutMin", DEFAULTS.quietTimeoutMin),
-    quickReviewLines: positiveInt(run, "quickReviewLines", DEFAULTS.quickReviewLines),
+    smallReviewLines: smallReviewLines(run),
     attempts: positiveInt(run, "attempts", DEFAULTS.attempts),
     reviewSkip: reviewSkip(run, "reviewSkip"),
     // Q1 load guard: the 1-minute load average above which the driver warns, waits (the load pause) and goes on again.

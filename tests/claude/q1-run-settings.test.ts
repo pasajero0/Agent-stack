@@ -16,7 +16,7 @@ const DEFAULTS = {
   checkTimeoutMin: 15,
   checkSilentMin: 0,
   quietTimeoutMin: 5,
-  quickReviewLines: 120,
+  smallReviewLines: 120,
   attempts: 2,
   loadWarn: 20,
   maxLoad: 40,
@@ -87,12 +87,34 @@ describe("Q1: the run settings in gates.json", () => {
     const gates = JSON.parse(readGates());
     expect(gates.run).not.toHaveProperty("reviewSkip");
     const { attempts: _a, ...rest } = gates.run;
-    writeGates({ ...gates, run: { ...rest, quickReviewLines: 80 } });
+    writeGates({ ...gates, run: { ...rest, smallReviewLines: 80 } });
     await updateCommand();
     const run = JSON.parse(readGates()).run;
     expect(run.attempts).toBe(2);
-    expect(run.quickReviewLines).toBe(80);
+    expect(run.smallReviewLines).toBe(80);
     expect(run).not.toHaveProperty("reviewSkip");
+  });
+
+  it("ADR 0015 D4: update moves run.quickReviewLines to run.smallReviewLines and keeps the value", async () => {
+    const gates = JSON.parse(readGates());
+    const { smallReviewLines: _s, ...rest } = gates.run;
+    writeGates({ ...gates, run: { ...rest, quickReviewLines: 80 } });
+    await updateCommand();
+    const once = readGates();
+    const run = JSON.parse(once).run;
+    expect(run.smallReviewLines).toBe(80);
+    expect(run).not.toHaveProperty("quickReviewLines");
+    await updateCommand();
+    expect(readGates()).toBe(once);
+  });
+
+  it("ADR 0015 D4: with both keys the value of run.smallReviewLines wins and the old key is removed", async () => {
+    const gates = JSON.parse(readGates());
+    writeGates({ ...gates, run: { ...gates.run, quickReviewLines: 80, smallReviewLines: 50 } });
+    await updateCommand();
+    const run = JSON.parse(readGates()).run;
+    expect(run.smallReviewLines).toBe(50);
+    expect(run).not.toHaveProperty("quickReviewLines");
   });
 
   it("v04 AC-101: a run value that is not an object is left as it is", async () => {

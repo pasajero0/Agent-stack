@@ -44,8 +44,8 @@ describe("cycle1 AC-3: review by default", () => {
     expect(r.logged().length).toBe(1);
   });
 
-  it("cycle1 AC-3: a quick run with a diff over quickReviewLines but no reviewSkip is reviewed, and without a review answer the run stops", async () => {
-    const r = repo({ run: { quickReviewLines: 1 } });
+  it("cycle1 AC-3: a quick run with a diff over smallReviewLines but no reviewSkip is reviewed, and without a review answer the run stops", async () => {
+    const r = repo({ run: { smallReviewLines: 1 } });
     r.script([impl({ writes: { "notes.txt": "a\nb\nc\n" } })]);
     // FAKE_CLAUDE_DEFAULT_REVIEW=1 gives the default passing answer, so the run finishes with 2 calls.
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);

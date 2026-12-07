@@ -278,7 +278,7 @@ allow list, or (story mode) `gates.json` sets its own `stagePattern`. The messag
 
 **Task mode.** Creates `task/<slug>` from HEAD, runs your test command on it (it must pass), then the implement
 role, with up to 2 attempts. The driver runs the checks (the test command, plus lint on changed files). A diff above
-`quickReviewLines` is also reviewed. Then the driver commits (`<type>(task): <subject>`), runs gate `measure` and
+`smallReviewLines` is also reviewed. Then the driver commits (`<type>(task): <subject>`), runs gate `measure` and
 stops at the accept gate. `--cell <cell>` picks the routing cell for the implement role instead of M·medium, for
 example `L·low`.
 
@@ -305,7 +305,7 @@ example `L·low`.
    `verify` plus lint), review on that task's diff, commit `<type>(<stage>): <subject>` (the scope in lower case:
    `A1` → `feat(a1): …`). A red check or a blocking review goes back to implement with the feedback, up to the
    attempt limit. The review runs on opus at both depths: a small review (a diff of at most
-   `run.quickReviewLines`, 120 lines, with no never-skip file) and a full review. A review is judgment, so it gets
+   `run.smallReviewLines`, 120 lines, with no never-skip file) and a full review. A review is judgment, so it gets
    the strongest model. The run file records the depth on the task (`reviewDepth`). The implement and review roles
    take their rules from `.claude/agents/implementer.md` and `.claude/agents/code-reviewer.md`, so a change to an
    agent reaches the driver too.
@@ -387,7 +387,7 @@ Hints print the command as you started it (`agent-stack run …`, or `node <path
 the settings that are missing without changing a value you set:
 
 ```json
-{ "run": { "maxTurns": 60, "fuse": { "calls": 40 }, "stepTimeoutMin": 30, "checkTimeoutMin": 15, "checkSilentMin": 0, "quietTimeoutMin": 5, "quickReviewLines": 120, "awakeAtGateMin": 20 } }
+{ "run": { "maxTurns": 60, "fuse": { "calls": 40 }, "stepTimeoutMin": 30, "checkTimeoutMin": 15, "checkSilentMin": 0, "quietTimeoutMin": 5, "smallReviewLines": 120, "awakeAtGateMin": 20 } }
 ```
 
 `awakeAtGateMin` is how long the machine stays awake while the driver waits at a gate (default 20 minutes; 0 means
