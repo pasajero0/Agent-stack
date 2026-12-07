@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
@@ -8,8 +8,9 @@ import {
   clarify,
   scout,
   mergeSpec,
+  OLD_TASKS_PATH,
   plan,
-  planTasks,
+  planSubtasks,
   spec,
   SPEC_BRANCH,
   TASK_DESC,
@@ -19,12 +20,12 @@ import {
   TWO_TASKS,
   twoTasksDone,
   WORK_BRANCH,
-} from "./engine-task-fixture.js";
+} from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
 
-describe("task mode: plan and gate:plan-approve", () => {
+describe("story mode: plan and gate:plan-approve", () => {
   it("v04 AC-12: a valid plan in bounds stops at gate:plan-approve showing each task's id, criteria, tier, model and verify", async () => {
     const r = repo();
     await toPlanApprove(r, [plan()]);
@@ -57,9 +58,9 @@ describe("task mode: plan and gate:plan-approve", () => {
     expect(code, text(r)).toBe(0);
   });
 
-  it("v04 AC-14: reject at gate:plan-approve deletes tasks.json and verify.log and re-runs plan with the comment", async () => {
+  it("v04 AC-14: reject at gate:plan-approve deletes subtasks.json and verify.log and re-runs plan with the comment", async () => {
     const r = repo();
-    // The second plan call fails (no result) unless the reject deleted tasks.json and verify.log first.
+    // The second plan call fails (no result) unless the reject deleted subtasks.json and verify.log first.
     const deleted = `test ! -f ${TASKS_PATH} && test ! -f .claude/tmp/B1/verify.log`;
     await toPlanApprove(r, [plan(), plan({ tasks: [{ id: "T1", ac: ["AC-1", "AC-2"] }], exec: deleted })]);
     write(r.dir, ".claude/tmp/B1/verify.log", "old\n");
@@ -100,7 +101,7 @@ describe("task mode: plan and gate:plan-approve", () => {
     expect(tasks).toMatchObject({ tasks: [{ verify: "test -f hello.txt" }, { verify: "test -f bye.txt" }] });
   });
 
-  it("v04 AC-45: an invalid plan twice exits 1 at plan and leaves no tasks.json", async () => {
+  it("v04 AC-45: an invalid plan twice exits 1 at plan and leaves no subtasks.json", async () => {
     const r = repo();
     const bad = [
       { id: "Q1", ac: ["AC-1"] },
@@ -173,7 +174,7 @@ describe("task mode: plan and gate:plan-approve", () => {
   it("v04 AC-32: needsHumanDecision from spec and plan is shown at the next gate, then cleared", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec({ needs: ["pick a greeting language"] }), plan({ needs: ["T2 may need a new dependency"] })]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC })).toBe(3);
     expect(text(r)).toContain("pick a greeting language");
     mergeSpec(r);
     r.out.length = 0;
@@ -184,41 +185,71 @@ describe("task mode: plan and gate:plan-approve", () => {
     expect(run.humanDecisions).toEqual(["T2 may need a new dependency"]);
   });
 
-  it("v04 AC-12: the driver writes the plan role's tasks to tasks.json; the role writes nothing", async () => {
+  it("v04 AC-12: the driver writes the plan role's tasks to subtasks.json; the role writes nothing", async () => {
     const r = repo();
     await toPlanApprove(r, [plan()]);
     expect(r.run().next).toBe("gate:plan-approve");
     const onDisk: unknown = JSON.parse(readFileSync(join(r.dir, TASKS_PATH), "utf8"));
-    expect(onDisk).toEqual({ stage: "B1", tasks: planTasks(TWO_TASKS) });
-    expect(r.logged()[3]?.prompt).toMatch(/do not write `?tasks\.json`?/i);
+    expect(onDisk).toEqual({ stage: "B1", tasks: planSubtasks(TWO_TASKS) });
+    expect(r.logged()[3]?.prompt).toMatch(/do not write `?subtasks\.json`?/i);
+  });
+
+  it("ADR 0015: a new plan is written as subtasks.json only", async () => {
+    const r = repo();
+    await toPlanApprove(r, [plan()]);
+    expect(existsSync(join(r.dir, ".claude/tmp/B1/subtasks.json"))).toBe(true);
+    expect(existsSync(join(r.dir, OLD_TASKS_PATH))).toBe(false);
+  });
+
+  it("ADR 0015: a stage with only the old plan file is run to the end from it; nothing renames it", async () => {
+    const r = repo();
+    await toPlanApprove(r, [plan(), ...twoTasksDone()]);
+    renameSync(join(r.dir, TASKS_PATH), join(r.dir, OLD_TASKS_PATH));
+    // The card kept for gate:plan-approve is of the same plan text, so `a` is taken.
+    const code = await resumeRun({ ...r.opts({ gate: ["a", "a"] }) });
+    expect(code, text(r)).toBe(0);
+    expect(existsSync(join(r.dir, TASKS_PATH))).toBe(false);
+    const onDisk: unknown = JSON.parse(readFileSync(join(r.dir, OLD_TASKS_PATH), "utf8"));
+    expect(onDisk).toMatchObject({ tasks: [{ id: "T1", passes: true }, { id: "T2", passes: true }] });
+  });
+
+  it("ADR 0015: a reject of a plan in the old file deletes it, and the new plan is subtasks.json", async () => {
+    const r = repo();
+    const deleted = `test ! -f ${TASKS_PATH} && test ! -f ${OLD_TASKS_PATH}`;
+    await toPlanApprove(r, [plan(), plan({ tasks: [{ id: "T1", ac: ["AC-1", "AC-2"] }], exec: deleted })]);
+    renameSync(join(r.dir, TASKS_PATH), join(r.dir, OLD_TASKS_PATH));
+    const code = await resumeRun({ ...r.opts({ gate: ["r", "one task", "c"] }) });
+    expect(code, text(r)).toBe(0);
+    expect(existsSync(join(r.dir, TASKS_PATH))).toBe(true);
+    expect(existsSync(join(r.dir, OLD_TASKS_PATH))).toBe(false);
   });
 
   it("v04 AC-57: a plan role with no valid plan that asks for a decision stops at gate:limit, not a blind re-run", async () => {
     const r = repo();
-    await toSpecMerge(r, [plan({ tasks: [], needs: ["Approve writing tasks.json?"] }), plan()]);
+    await toSpecMerge(r, [plan({ tasks: [], needs: ["Approve writing subtasks.json?"] }), plan()]);
     mergeSpec(r);
     expect(await resumeRun({ ...r.opts() }), text(r)).toBe(3);
     expect(r.run()).toMatchObject({ next: "gate:limit", returnTo: "plan", limitReason: "decision" });
-    expect(text(r)).toContain("Approve writing tasks.json?");
+    expect(text(r)).toContain("Approve writing subtasks.json?");
     expect(r.logged().length).toBe(4);
     expect(existsSync(join(r.dir, TASKS_PATH))).toBe(false);
   });
 
   it("v04 AC-57: r at gate:limit (decision) re-runs the role with the human's comment, labelled FROM THE HUMAN", async () => {
     const r = repo();
-    await toSpecMerge(r, [plan({ tasks: [], needs: ["Approve writing tasks.json?"] }), plan()]);
+    await toSpecMerge(r, [plan({ tasks: [], needs: ["Approve writing subtasks.json?"] }), plan()]);
     mergeSpec(r);
     expect(await resumeRun({ ...r.opts({ gate: ["r", "return the tasks in the output"] }) }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:plan-approve");
     expect(r.logged().length).toBe(5);
     expect(r.logged()[4]?.prompt).toContain(
-      "FROM THE HUMAN: you asked: Approve writing tasks.json?; the answer: return the tasks in the output"
+      "FROM THE HUMAN: you asked: Approve writing subtasks.json?; the answer: return the tasks in the output"
     );
     expect(r.run().gates.at(-1)).toMatchObject({
       gate: "gate:limit",
       decision: "retry",
       comment: "return the tasks in the output",
-      asked: ["Approve writing tasks.json?"],
+      asked: ["Approve writing subtasks.json?"],
     });
   });
 
@@ -235,7 +266,7 @@ describe("task mode: plan and gate:plan-approve", () => {
   it("v04 AC-57: a spec role with no SPEC.md that asks for a decision stops at gate:limit (decision)", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec({ writes: {}, needs: ["Which greeting language?"] })]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC })).toBe(3);
     expect(r.run()).toMatchObject({ next: "gate:limit", returnTo: "spec", limitReason: "decision" });
     expect(text(r)).toContain("Which greeting language?");
     expect(r.logged().length).toBe(3);
@@ -244,7 +275,7 @@ describe("task mode: plan and gate:plan-approve", () => {
   it("v04 AC-57: r at gate:limit (decision) re-runs the spec role with its question and the answer", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec({ writes: {}, needs: ["Which greeting language?"] }), spec()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", "", "r", "English"] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", "", "r", "English"] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:spec-merge");
     expect(r.logged().length).toBe(4);
     expect(r.logged()[3]?.prompt).toContain("FROM THE HUMAN: you asked: Which greeting language?; the answer: English");
@@ -279,7 +310,7 @@ describe("task mode: plan and gate:plan-approve", () => {
     // scout1: the scout and clarify calls come before spec.
     const r = repo({ run: { fuse: { calls: 2 } } });
     r.script([scout(), clarify(), spec()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC })).toBe(3);
     let run = r.run();
     expect(run.next).toBe("gate:limit");
     expect(run.returnTo).toBe("spec");
@@ -291,7 +322,7 @@ describe("task mode: plan and gate:plan-approve", () => {
   });
 });
 
-describe("task mode: base-check, tasks and gate:accept", () => {
+describe("story mode: base-check, tasks and gate:accept", () => {
   it("v04 AC-15: approve goes to base-check, which runs test on the clean tree before T1", async () => {
     const r = repo({ test: "test ! -f hello.txt || test -f bye.txt" });
     await toPlanApprove(r, [plan(), ...twoTasksDone()]);
@@ -406,7 +437,7 @@ describe("task mode: base-check, tasks and gate:accept", () => {
     expect(code, text(r)).toBe(0);
     const run = r.run();
     expect(run.status).toBe("finished");
-    const f1 = run.tasks.find((t) => t.id === "F1");
+    const f1 = run.tasks.find((t) => t.id === "fix-1");
     expect(f1?.checks.map((c) => c.cmd)).toEqual([".claude/bin/verify", "(empty lint command)"]);
     expect(f1?.commit).toBe(sh(r.dir, "rev-parse", "HEAD"));
     expect(sh(r.dir, "log", "-1", "--format=%s")).toBe("fix(b1): greet the world");
@@ -415,7 +446,7 @@ describe("task mode: base-check, tasks and gate:accept", () => {
     // AC-21: F1's own checks are every task's verify, so the gate after it runs no final check.
     expect(text(r).match(/Final check:/g)?.length).toBe(1);
     // AC-63: a fix task is not start-checked (every verify is green before it, by design).
-    expect(run.tasks.find((t) => t.id === "F1")?.notes.join("\n") ?? "").not.toContain("passed before");
+    expect(run.tasks.find((t) => t.id === "fix-1")?.notes.join("\n") ?? "").not.toContain("passed before");
   });
 
   it("Q1: the gate:accept card after a fix task says the final check was skipped, why, and what ran instead", async () => {
@@ -427,6 +458,6 @@ describe("task mode: base-check, tasks and gate:accept", () => {
       review(),
     ]);
     expect(await resumeRun({ ...r.opts({ gate: ["a", "r", "greet the world", "a"] }) }), text(r)).toBe(0);
-    expect(text(r)).toContain("Final check skipped after fix task F1: its own checks cover every task's verify; ran instead: .claude/bin/verify → 0");
+    expect(text(r)).toContain("Final check skipped after fix task fix-1: its own checks cover every task's verify; ran instead: .claude/bin/verify → 0");
   });
 });

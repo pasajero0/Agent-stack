@@ -32,13 +32,13 @@ const lastImplementPrompt = (r: Repo): string =>
 async function toAttemptsStop(r: Repo, later: Json[] = []): Promise<void> {
   // The fake's script is read once across runs, so the later responses are listed now.
   r.script([impl({ writes: { "bad.txt": "x\n" } }), impl({ writes: { "bad.txt": "y\n" }, model: "opus" }), ...later]);
-  expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
   expect(r.run()).toMatchObject({ next: "gate:limit", limitReason: "attempts" });
 }
 
 describe("Q1: the human's answers at gate:limit", () => {
   it("v04 AC-91: an answer from a test-conflict stop reaches the attempt after a review return", async () => {
-    const r = repo({ run: { quickReviewLines: 3 } });
+    const r = repo({ run: { smallReviewLines: 3 } });
     const conflict = { test: "tests/readme.test.ts:has the line", criterion: "the README says fixed", reason: "the test wants broken" };
     r.script([
       impl({ status: "TEST_CONFLICT", conflict, writes: { "notes.txt": lines(5) } }),
@@ -47,7 +47,7 @@ describe("Q1: the human's answers at gate:limit", () => {
       impl({ model: "opus", writes: { "notes.txt": lines(7) } }),
       review(),
     ]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     const code = await resumeRun({ ...r.opts({ gate: ["r the test is right", "a"] }) });
     expect(code, text(r)).toBe(0);
     const run = r.run();
@@ -128,7 +128,7 @@ describe("Q1: the human's answers at gate:limit", () => {
     writeFileSync(join(r.dir, "README.md"), "# demo\nfixed by hand\n");
     expect(await resumeRun({ ...r.opts({ gate: ["v", "a"] }) }), text(r)).toBe(0);
     expect(r.logged().length).toBe(2);
-    expect(sh(r.dir, "log", "-1", "--format=%s")).toBe("fix(quick): fix the README line");
+    expect(sh(r.dir, "log", "-1", "--format=%s")).toBe("fix(task): fix the README line");
     expect(sh(r.dir, "show", "HEAD:README.md")).toBe("# demo\nfixed by hand");
   });
 
@@ -138,7 +138,7 @@ describe("Q1: the human's answers at gate:limit", () => {
     r.out.length = 0;
     expect(await resumeRun({ ...r.opts({ gate: ["v"] }) }), text(r)).toBe(3);
     const run = r.run();
-    expect(run).toMatchObject({ next: "gate:limit", limitReason: "attempts", returnTo: "implement:Q1" });
+    expect(run).toMatchObject({ next: "gate:limit", limitReason: "attempts", returnTo: "implement:task-1" });
     expect(run.tasks[0]?.attempts).toBe(2);
     expect(r.logged().length).toBe(2);
     expect(text(r)).toContain("test ! -f bad.txt");
@@ -148,7 +148,7 @@ describe("Q1: the human's answers at gate:limit", () => {
   it("v04 AC-95: v is refused where the card does not list it", async () => {
     const r = repo();
     r.script([impl({ status: "TEST_CONFLICT", conflict: { test: "t:x", criterion: "c", reason: "y" } })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     expect(await resumeRun({ ...r.opts({ gate: ["v"] }) })).toBe(3);
     expect(r.run().gates.some((g) => g.decision === "fixed")).toBe(false);
     expect(r.run().next).toBe("gate:limit");
@@ -166,16 +166,16 @@ describe("Q1: the human's answers at gate:limit", () => {
   });
 
   it("Q1: v at a review-loop stop and raise at a fuse stop record the reason", async () => {
-    const r = repo({ run: { quickReviewLines: 1 } });
+    const r = repo({ run: { smallReviewLines: 1 } });
     r.script([impl({ writes: { "notes.txt": lines(4) } }), review({ verifyProves: false }), impl({ model: "opus" }), review({ quality: "fail" })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     expect(r.run().limitReason).toBe("review-loop");
     await resumeRun({ ...r.opts({ gate: ["v"] }) });
     expect(r.run().gates.find((g) => g.gate === "gate:limit")).toMatchObject({ decision: "fixed", reason: "review-loop" });
 
-    const f = repo({ run: { quickReviewLines: 1, fuse: { calls: 1 } } });
+    const f = repo({ run: { smallReviewLines: 1, fuse: { calls: 1 } } });
     f.script([impl({ writes: { "notes.txt": lines(4) } }), review()]);
-    expect(await startRun({ ...f.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...f.opts(), mode: "task", description: DESC })).toBe(3);
     await resumeRun({ ...f.opts({ gate: ["f 3", "a"] }) });
     expect(f.run().gates.find((g) => g.gate === "gate:limit")).toMatchObject({ decision: "raise", reason: "fuse" });
   });

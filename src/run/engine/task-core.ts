@@ -7,17 +7,17 @@ import { join } from "node:path";
 import { lintRuns, type CheckRun } from "../checks.js";
 import { RunError } from "../errors.js";
 import { taskDiffPaths } from "../git.js";
-import type { LimitReason, Next, RunTask } from "../types.js";
+import type { LimitReason, Next, CycleRecord } from "../types.js";
 import { findTask, resumeHint, type CheckItem, type Ctx } from "./context.js";
 import type { StepEvent } from "./transitions.js";
 
 /** The task of a task step; a `next` without one is an engine bug. */
-export function taskOf(ctx: Ctx, id: string | null): RunTask {
+export function taskOf(ctx: Ctx, id: string | null): CycleRecord {
   if (id === null) throw new Error(`step ${ctx.run.next} has no task`);
   return findTask(ctx, id);
 }
 
-export function baseOf(task: RunTask): string {
+export function baseOf(task: CycleRecord): string {
   if (task.taskBase === null) throw new Error(`task ${task.id} has no taskBase yet`);
   return task.taskBase;
 }
@@ -30,7 +30,7 @@ export function toLimit(ctx: Ctx, reason: LimitReason, returnTo: Next): StepEven
 }
 
 /** Lint entries of the checks: per lint file, once without `{file}`, or one skipped entry when empty (AC-19, AC-56). */
-export function lintItems(ctx: Ctx, task: RunTask): CheckItem[] {
+export function lintItems(ctx: Ctx, task: CycleRecord): CheckItem[] {
   const lint = ctx.cfg.commands.lint;
   if (lint.trim() === "") return [{ label: "lint", cmd: "" }];
   const files = taskDiffPaths(ctx.projectDir, baseOf(task));
@@ -38,7 +38,7 @@ export function lintItems(ctx: Ctx, task: RunTask): CheckItem[] {
 }
 
 /**
- * A verify killed on timeout cannot run its EXIT trap, so its lock stays; the driver killed it, so the lock
+ * A verify killed on timeout (or as hung) cannot run its EXIT trap, so its lock stays; the driver killed it, so the lock
  * is the driver's to drop. Otherwise the next verify waits 60 s and fails (AC-60).
  */
 export function dropVerifyLock(ctx: Ctx, r: CheckRun): void {
@@ -48,14 +48,22 @@ export function dropVerifyLock(ctx: Ctx, r: CheckRun): void {
   }
 }
 
+/** Which limit stopped a timed-out check, and its gates.json key (Q1: the silence limit or the full one). */
+export function timeoutWhy(ctx: Ctx, r: CheckRun): { text: string; key: "checkTimeoutMin" | "checkSilentMin" } {
+  return r.silent === true
+    ? { text: `timed out: silent ${ctx.cfg.checkSilentMin} min on two runs (checkSilentMin)`, key: "checkSilentMin" }
+    : { text: `timed out after ${ctx.cfg.checkTimeoutMin} min (checkTimeoutMin)`, key: "checkTimeoutMin" };
+}
+
 /**
  * A check that ran past `checkTimeoutMin` (AC-60): exit 1 with `next` kept and no attempt counted. A hang is the
  * environment's (a package manager waiting on the network), not the code's, so it does not go back to implement.
  */
 export function timedOutError(ctx: Ctx, step: string, r: CheckRun): RunError {
   dropVerifyLock(ctx, r);
+  const why = timeoutWhy(ctx, r);
   return new RunError(
-    `${step}: \`${r.cmd}\` timed out after ${ctx.cfg.checkTimeoutMin} min (checkTimeoutMin). No attempt was counted. Fix what hangs, or raise run.checkTimeoutMin in gates.json, then ${resumeHint(ctx.run.id)} runs the checks again.\n${r.tail}`,
+    `${step}: \`${r.cmd}\` ${why.text}. No attempt was counted. Fix what hangs, or raise run.${why.key} in gates.json, then ${resumeHint(ctx.run.id)} runs the checks again.\n${r.tail}`,
     1
   );
 }

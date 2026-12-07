@@ -1,5 +1,5 @@
 /**
- * `agent-stack clean-deprecated [--yes]` (Q1): lists the files marked `@deprecated delete:`; with --yes removes them
+ * `agent-stack clean-deprecated [--yes] [--message <header>]` (Q1): lists the files marked `@deprecated delete:`; with --yes removes them
  * in one commit `chore: remove deprecated files` whose body names each file and its reason, so `git revert` brings
  * them back. Refuses on a dirty tree and when a marked file is still imported. Only a human runs it.
  */
@@ -9,6 +9,8 @@ import { markedFiles, markedLine, stillImported } from "../run/deprecated.js";
 
 export interface CleanOptions {
   yes?: boolean;
+  /** Replaces the commit header line; the body stays. */
+  message?: string;
 }
 
 export interface CleanIo {
@@ -48,11 +50,12 @@ export async function cleanDeprecatedCommand(options: CleanOptions, io: CleanIo 
     return 1;
   }
   const body = marked.map((m) => `- ${m.path}: ${m.reason === "" ? "no reason given" : m.reason}`).join("\n");
-  const c = commitPaths(dir, paths, CLEAN_HEADER, body);
+  const header = options.message !== undefined && options.message.trim() !== "" ? options.message.trim() : CLEAN_HEADER;
+  const c = commitPaths(dir, paths, header, body);
   if (!c.ok) {
     git(dir, ["reset", "-q", "--", ...paths.map((p) => `:(literal)${p}`)]);
     git(dir, ["checkout", "-q", "--", ...paths.map((p) => `:(literal)${p}`)]);
-    out(`refused: the commit failed:\n${c.output.trim()}`);
+    out(`refused: the commit failed (--message <header> sets the commit header):\n${c.output.trim()}`);
     return 1;
   }
   out(`removed ${paths.length} file(s) in one commit; git revert ${(c.sha ?? "").slice(0, 7)} brings them back`);

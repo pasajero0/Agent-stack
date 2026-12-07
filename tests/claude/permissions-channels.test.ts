@@ -8,6 +8,12 @@ import { cleanupProjects, deployHarness, TS_PARAMS } from "../hooks/fixture.js";
 afterAll(cleanupProjects);
 
 const CHROME = "mcp__claude-in-chrome__*";
+const PUSH = "Bash(git push origin release/*)";
+const DRY_PUSH = "Bash(git push --dry-run origin release/*)";
+const ASK = ["WebFetch", "mcp__*", PUSH, DRY_PUSH];
+const OPEN_PUSH = "a release branch push can run without a question in auto and bypass mode";
+const WARN_PUSH = `${PUSH} is not in permissions.ask of .claude/settings.json: ${OPEN_PUSH}`;
+const WARN_DRY_PUSH = `${DRY_PUSH} is not in permissions.ask of .claude/settings.json: ${OPEN_PUSH}`;
 const WARN_CHROME =
   "mcp__claude-in-chrome__* is not in permissions.deny of .claude/settings.json: Claude in Chrome tools run without a question";
 const WARN_FETCH = "WebFetch is not in permissions.ask of .claude/settings.json: WebFetch runs under the usual permission rules";
@@ -26,16 +32,16 @@ const apply = (dir: string, plan: ReturnType<typeof planUpdate>) => {
 };
 
 describe("Q1: the channels past the OS sandbox", () => {
-  it("Q1: the constants hold the deny entry and the two ask entries, in order", () => {
+  it("Q1: the constants hold the deny entry and the ask entries, in order", () => {
     expect(DENY_ENTRIES).toEqual([CHROME]);
-    expect(ASK_ENTRIES).toEqual(["WebFetch", "mcp__*"]);
+    expect(ASK_ENTRIES).toEqual(ASK);
   });
 
-  it("Q1: generate writes the deny entry and the two ask entries; allow keeps WebSearch", () => {
+  it("Q1: generate writes the deny entry and the ask entries, both release push rules too; allow keeps WebSearch", () => {
     const files = buildHarnessFiles(TS_PARAMS);
     const s = JSON.parse(files.find((f) => f.path === ".claude/settings.json")!.content);
     expect(s.permissions.deny).toEqual([CHROME]);
-    expect(s.permissions.ask).toEqual(["WebFetch", "mcp__*"]);
+    expect(s.permissions.ask).toEqual(ASK);
     expect(s.permissions.allow).toContain("WebSearch");
     expect(Object.keys(s.permissions)).toEqual(["allow", "deny", "ask"]);
   });
@@ -43,13 +49,49 @@ describe("Q1: the channels past the OS sandbox", () => {
   it("Q1: the manifest records the generated deny and ask entries next to generatedAllow", () => {
     const m = JSON.parse(buildHarnessFiles(TS_PARAMS).find((f) => f.path === ".claude/.harness.json")!.content);
     expect(m.generatedDeny).toEqual([CHROME]);
-    expect(m.generatedAsk).toEqual(["WebFetch", "mcp__*"]);
+    expect(m.generatedAsk).toEqual(ASK);
     const keys = Object.keys(m);
     expect(keys.indexOf("generatedDeny")).toBe(keys.indexOf("generatedAllow") + 1);
     expect(keys.indexOf("generatedAsk")).toBe(keys.indexOf("generatedAllow") + 2);
   });
 
-  it("Q1: update on an older settings.json adds the three entries and keeps the user's own deny and ask", () => {
+  it("F1: update adds the release push ask rules to a settings.json written without them", () => {
+    const dir = deployHarness();
+    const m = readJson(manifestPath(dir));
+    m.generatedAsk = ["WebFetch", "mcp__*"]; // as the previous version wrote it
+    writeJson(manifestPath(dir), m);
+    const s = readJson(settingsPath(dir));
+    s.permissions.ask = ["WebFetch", "mcp__*", "Bash(curl:*)"];
+    writeJson(settingsPath(dir), s);
+
+    const plan = planUpdate(dir, buildHarnessFiles(TS_PARAMS));
+    expect(planned(plan, ".claude/settings.json").permissions.ask).toEqual([...ASK, "Bash(curl:*)"]);
+    expect(plan.permissionLines).toEqual([]);
+    apply(dir, plan);
+
+    const again = planUpdate(dir, buildHarnessFiles(TS_PARAMS));
+    expect(again.toWrite).toEqual([]);
+    expect(readJson(settingsPath(dir)).permissions.ask).toEqual([...ASK, "Bash(curl:*)"]);
+  });
+
+  it("F1: update warns when the user removed a release push ask rule", () => {
+    const dir = deployHarness();
+    const s = readJson(settingsPath(dir));
+    s.permissions.ask = ["WebFetch", "mcp__*"];
+    writeJson(settingsPath(dir), s);
+    const plan = planUpdate(dir, buildHarnessFiles(TS_PARAMS));
+    expect(plan.permissionLines).toEqual([WARN_PUSH, WARN_DRY_PUSH]);
+  });
+
+  it("F1: the generated CLAUDE.md says which push reaches the permission rules", () => {
+    const md = buildHarnessFiles(TS_PARAMS).find((f) => f.path === "CLAUDE.md")!.content;
+    expect(md).toContain(
+      "Only `git push origin release/NAME` reaches the permission rules (ask), guard-bash blocks every other push."
+    );
+    expect(md).not.toContain("manual-only");
+  });
+
+  it("Q1: update on an older settings.json adds the harness entries and keeps the user's own deny and ask", () => {
     const dir = deployHarness();
     const m = readJson(manifestPath(dir));
     delete m.generatedDeny; // as an older version wrote it
@@ -63,11 +105,11 @@ describe("Q1: the channels past the OS sandbox", () => {
     const plan = planUpdate(dir, buildHarnessFiles(TS_PARAMS));
     const next = planned(plan, ".claude/settings.json");
     expect(next.permissions.deny).toEqual([CHROME, "Bash(rm -rf:*)"]);
-    expect(next.permissions.ask).toEqual(["WebFetch", "mcp__*", "Bash(curl:*)"]);
+    expect(next.permissions.ask).toEqual([...ASK, "Bash(curl:*)"]);
     expect(plan.permissionLines).toEqual([]);
     const nextManifest = planned(plan, ".claude/.harness.json");
     expect(nextManifest.generatedDeny).toEqual([CHROME]);
-    expect(nextManifest.generatedAsk).toEqual(["WebFetch", "mcp__*"]);
+    expect(nextManifest.generatedAsk).toEqual(ASK);
   });
 
   it("Q1: update on a settings.json without deny and ask keys adds the entries", () => {
@@ -79,7 +121,7 @@ describe("Q1: the channels past the OS sandbox", () => {
     const plan = planUpdate(dir, buildHarnessFiles(TS_PARAMS));
     const next = planned(plan, ".claude/settings.json");
     expect(next.permissions.deny).toEqual([CHROME]);
-    expect(next.permissions.ask).toEqual(["WebFetch", "mcp__*"]);
+    expect(next.permissions.ask).toEqual(ASK);
     expect(plan.permissionLines).toEqual([]);
   });
 
@@ -87,14 +129,14 @@ describe("Q1: the channels past the OS sandbox", () => {
     const dir = deployHarness();
     const s = readJson(settingsPath(dir));
     s.permissions.deny = ["Bash(rm -rf:*)"]; // the Chrome entry removed, the user's own added
-    s.permissions.ask = ["mcp__*"]; // WebFetch removed
+    s.permissions.ask = ["mcp__*", PUSH, DRY_PUSH]; // WebFetch removed
     writeJson(settingsPath(dir), s);
 
     const plan = planUpdate(dir, buildHarnessFiles(TS_PARAMS));
     expect(plan.permissionLines).toEqual([WARN_CHROME, WARN_FETCH]);
     const next = planned(plan, ".claude/settings.json") ?? readJson(settingsPath(dir));
     expect(next.permissions.deny).toEqual(["Bash(rm -rf:*)"]);
-    expect(next.permissions.ask).toEqual(["mcp__*"]);
+    expect(next.permissions.ask).toEqual(["mcp__*", PUSH, DRY_PUSH]);
     apply(dir, plan);
 
     const again = planUpdate(dir, buildHarnessFiles(TS_PARAMS));
@@ -113,7 +155,7 @@ describe("Q1: the channels past the OS sandbox", () => {
     s.permissions.ask = [];
     writeJson(settingsPath(dir), s);
     const plan = planUpdate(dir, buildHarnessFiles(TS_PARAMS));
-    expect(plan.permissionLines).toEqual([WARN_CHROME, WARN_FETCH, WARN_MCP]);
+    expect(plan.permissionLines).toEqual([WARN_CHROME, WARN_FETCH, WARN_MCP, WARN_PUSH, WARN_DRY_PUSH]);
     const next = planned(plan, ".claude/settings.json") ?? readJson(settingsPath(dir));
     expect(next.permissions.deny).toEqual([]);
     expect(next.permissions.ask).toEqual([]);
@@ -122,14 +164,14 @@ describe("Q1: the channels past the OS sandbox", () => {
   it("Q1: an entry the user did not remove is not warned about", () => {
     const dir = deployHarness();
     const s = readJson(settingsPath(dir));
-    s.permissions.ask = ["WebFetch"]; // only mcp__* removed
+    s.permissions.ask = ["WebFetch", PUSH, DRY_PUSH]; // only mcp__* removed
     s.permissions.deny.push("Bash(rm:*)");
     writeJson(settingsPath(dir), s);
     const plan = planUpdate(dir, buildHarnessFiles(TS_PARAMS));
     expect(plan.permissionLines).toEqual([WARN_MCP]);
     const next = planned(plan, ".claude/settings.json") ?? readJson(settingsPath(dir));
     expect(next.permissions.deny).toEqual([CHROME, "Bash(rm:*)"]);
-    expect(next.permissions.ask).toEqual(["WebFetch"]);
+    expect(next.permissions.ask).toEqual(["WebFetch", PUSH, DRY_PUSH]);
   });
 
   it("Q1: an untouched harness gets no warning", () => {

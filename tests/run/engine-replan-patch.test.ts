@@ -8,10 +8,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import type { RunTask } from "../../src/run/types.js";
+import type { CycleRecord } from "../../src/run/types.js";
 import type { Next } from "../../src/run/types-steps.js";
 import { impl, makeFakeExecutable, repo, sh, text, type Json, type Repo } from "./engine-fixture.js";
-import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, twoTasksDone, TWO_TASKS } from "./engine-task-fixture.js";
+import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, twoTasksDone, TWO_TASKS } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -33,7 +33,7 @@ const read = (r: Repo, path: string): string => readFileSync(join(r.dir, path), 
 const head = (r: Repo): string => sh(r.dir, "rev-parse", "HEAD");
 /** `git status --porcelain` (index and tree), `.claude/tmp/` left out; trimmed. */
 const status = (r: Repo): string => sh(r.dir, "status", "--porcelain", "--", ".", ":(exclude).claude/tmp");
-const task = (r: Repo, id: string): RunTask => {
+const task = (r: Repo, id: string): CycleRecord => {
   const t = r.run().tasks.find((x) => x.id === id);
   if (!t) throw new Error(`no ${id}`);
   return t;
@@ -59,7 +59,7 @@ async function toChangedAtT3(writes: Record<string, string>): Promise<Repo> {
   const r = repo({ extra: { specFlow: "branch" } });
   git(r.dir, "switch", "-q", "-c", WORK);
   r.script([scout(), clarify(), spec(), plan({ tasks: THREE_TASKS }), ...twoTasksDone(), impl({ status: "BLOCKED", report: "the wave is unclear", writes })]);
-  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
   expect(await resumeRun({ ...r.opts({ gate: ["a", "a"], pid: LIVE }) }), text(r)).toBe(3);
   expect(r.run()).toMatchObject({ next: "gate:limit", limitReason: "blocked", returnTo: "implement:T3" });
   write(r.dir, SPEC_PATH, changedSpec());
@@ -127,7 +127,7 @@ describe("replan1: p saves the open sub-task's work as the replan patch (AC-3)",
 /**
  * The run as a driver that died right after the run-file write of step 2 of `p` leaves it: the spec committed with
  * its `## Changes` entry, the `replan` record, `specApproved` the new blob, T3's base the spec commit, the marker with
- * `finished: false`. Steps 3 to 6 did not run: tasks.json is there and T3's work is in the tree.
+ * `finished: false`. Steps 3 to 6 did not run: subtasks.json is there and T3's work is in the tree.
  */
 function diedAfterStep2(r: Repo, over: { returnTo?: Next } = {}):{ base: string; done: Json; approved: string } {
   const run = r.run();
@@ -212,7 +212,7 @@ describe("replan1: --resume after the driver died during p (AC-13)", () => {
     const r = repo({ extra: { specFlow: "branch" } });
     git(r.dir, "switch", "-q", "-c", WORK);
     r.script([scout(), clarify(), spec(), plan()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
     const marker = { from: "implement:T1" as const, before: r.run().specApproved ?? "", at: "2026-12-04T00:00:00.000Z", task: null, patch: null, finished: true };
     patchRun(r, { replan: marker });

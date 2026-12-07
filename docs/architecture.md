@@ -11,7 +11,7 @@ State: release 0.6.7, 2026-12-03. Facts are checked against the code; each secti
 flowchart TB
   subgraph pkg["npm package @pasajero_0/agent-stack"]
     inst["Installer<br/>src/claude/, src/detect/<br/>generate · update"]
-    drv["Driver<br/>src/run/<br/>run quick · run task"]
+    drv["Driver<br/>src/run/<br/>run task · run story"]
   end
   subgraph proj["Your project (any git repository)"]
     harness[".claude/ = the harness<br/>hooks/ · agents/ · skills/ · bin/ · gates.json"]
@@ -36,8 +36,8 @@ Claude Code logs).
 
 ```text
 pnpm dlx @pasajero_0/agent-stack generate            # install the harness into .claude/
-pnpm dlx @pasajero_0/agent-stack run quick "fix X"   # one change
-pnpm dlx @pasajero_0/agent-stack run task "add Y"    # a story: spec → plan → code → checks
+pnpm dlx @pasajero_0/agent-stack run task "fix X"    # one change
+pnpm dlx @pasajero_0/agent-stack run story "add Y"   # a story: spec → plan → code → checks
 pnpm dlx @pasajero_0/agent-stack update              # after a new agent-stack release
 ```
 
@@ -54,19 +54,19 @@ Source: ADR 0003, ADR 0004.
 flowchart LR
   h(["human"]) --> o1["operator chat<br/>feature X · worktree A"]
   h --> o2["operator chat<br/>story Y · worktree B"]
-  o1 -- "one change" --> q["run quick"]
-  o1 -- "a feature" --> t["run task"]
+  o1 -- "one change" --> q["run task"]
+  o1 -- "a feature" --> t["run story"]
   t -- "too big: epic" --> split["split into stories"]
-  o2 --> t2["run task"]
+  o2 --> t2["run story"]
 ```
 
 - A human always talks to an operator chat: one operator per feature, story or release, each in its own
   worktree. The run lock is per folder, so operators do not block each other.
-- The chat writes no code. A small fix is `run quick`. Only when the driver itself is broken does the human set
+- The chat writes no code. A small fix is `run task`. Only when the driver itself is broken does the human set
   `codeBy: "anyone"` for one fix commit, then set it back (ADR 0004).
 - Merging branches and token spend are the human's. Preparing a worktree is manual today.
 
-## 2. One story: `run task`
+## 2. One story: `run story`
 
 Source: the transition table `src/run/engine/transitions.ts`. The code picks the next step from this table, never
 the model (ADR 0001).
@@ -95,7 +95,7 @@ flowchart LR
 | gate:measure | Full tests, `health` (drift), `trace` (each criterion has a test). |
 | gate:accept | The human accepts, or rejects and the driver adds a fix task. |
 
-`run quick` is the short road: base-check → one task → gate:measure → gate:accept. No spec, no plan.
+`run task` is the short road: base-check → one task → gate:measure → gate:accept. No spec, no plan.
 
 ### Who answers the gates
 
@@ -130,7 +130,7 @@ flowchart LR
   L -- "c" --> cancelled(["cancelled"])
 ```
 
-This is the **task cycle**. A task (`run quick`) runs the same cycle once. Decided in ADR 0014 (accepted, from the
+This is the **task cycle**. A task (`run task`) runs the same cycle once. Decided in ADR 0014 (accepted, from the
 measures): one set of rules for both, from `gates.json → run`: 2 attempts, the task's verify plus lint,
 `verify --dry` before the work, review by risk (shell scripts, hooks, `bin/`, `templates/claude/`, `.github/`, check
 config) and then by size, and before a story's gate:accept one final review of the sub-tasks the cycle did not
@@ -188,7 +188,7 @@ flowchart LR
 - Measured by: stories cancelled and started again because of the spec (the goal is 0), and the time from the
   spec edit to the next sub-task.
 
-What the stops cost (`.claude/tmp/review/r8-stops.md`, task runs up to 0.6.6): 76 stops, 25 needed a human
+What the stops cost (`.claude/tmp/review/r8-stops.md`, story runs up to 0.6.6): 76 stops, 25 needed a human
 (33 %). `tests-changed` was needed 1 time in 23, `test-conflict` 8 in 28. False stops cost 111 min of waiting and
 one night of 8.3 h. Making the guards stop only for a dangerous action is work for 0.7; 33 % is the baseline.
 
@@ -281,7 +281,7 @@ in 0.6.8 (0.6.9 was merged into it):
 | `run/engine/context.ts` | 357 | seam chosen when it is split |
 | `run/run-file.ts` | 354 | seam chosen when it is split |
 | `run/schemas.ts` | 353 | seam chosen when it is split |
-| `run/engine/steps-task.ts` | 352 | seam chosen when it is split |
+| `run/engine/steps-story.ts` | 352 | seam chosen when it is split |
 | `run/engine/steps-plan.ts` | 326 | seam chosen when it is split |
 | `run/engine/call.ts` | 318 | seam chosen when it is split |
 | `run/engine/frozen.ts` | 312 | seam chosen when it is split |

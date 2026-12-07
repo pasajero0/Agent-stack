@@ -32,7 +32,7 @@ function tasksDir(tasks: TaskDef[]): string {
     writeFileSync(
       join(dir, t.id, "task.json"),
       JSON.stringify({
-        mode: "quick",
+        mode: "task",
         description: t.description ?? "Change the a file",
         fixture: "fixture",
         check: t.check ?? "true",
@@ -43,7 +43,7 @@ function tasksDir(tasks: TaskDef[]): string {
   return dir;
 }
 
-/** One implement response: writes a.txt, DONE. Quick mode then commits and stops at gate:accept (exit 3). */
+/** One implement response: writes a.txt, DONE. Task mode then commits and stops at gate:accept (exit 3). */
 const implResponse = (): Json => ({
   expectRole: "implement",
   expectModel: "sonnet",
@@ -116,7 +116,7 @@ describe("eval runner try loop", () => {
     expect(files).toContain(".claude/gates.json");
   }, 60_000);
 
-  it("evals1 AC-4: runs run quick with the description and reads the outcome and the run id from the one run folder", () => {
+  it("evals1 AC-4: runs run task with the description and reads the outcome and the run id from the one run folder", () => {
     const probe = tempDir();
     const check = `ls .claude/tmp/runs > ${probe}/runs; git log -1 --format=%s > ${probe}/subject`;
     const r = runEval(["--tasks-dir", tasksDir([{ id: "t1", check }]), "--k", "1", "--yes"], { fakeScript: fakeScript(1) });
@@ -125,7 +125,7 @@ describe("eval runner try loop", () => {
     expect(t?.outcome).toBe("gate:accept");
     expect(t?.runId).toMatch(/^r-[0-9]{8}-[0-9]{6}$/);
     expect(readFileSync(join(probe, "runs"), "utf8").split("\n")).toContain(t?.runId);
-    expect(readFileSync(join(probe, "subject"), "utf8").trim()).toBe("fix(quick): change the a file");
+    expect(readFileSync(join(probe, "subject"), "utf8").trim()).toBe("fix(task): change the a file");
     expect(r.stdout).toContain("t1 1/1: gate:accept · check 0 · pass · $0.02 · ");
   }, 60_000);
 

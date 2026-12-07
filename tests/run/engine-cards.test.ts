@@ -6,7 +6,7 @@ import { resumeRun, startRun, statusRun } from "../../src/run/engine/index.js";
 import { sha256 } from "../../src/run/engine/card.js";
 import { impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 import { runDir } from "../../src/run/store.js";
-import { clarify, mergeSpec, patchRun, plan, scout, TASK_DESC, TASKS_PATH, toPlanApprove, toSpecMerge, twoTasksDone } from "./engine-task-fixture.js";
+import { clarify, mergeSpec, patchRun, plan, scout, TASK_DESC, TASKS_PATH, toPlanApprove, toSpecMerge, twoTasksDone } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -179,7 +179,7 @@ describe("--answer (AC-70)", () => {
     const r = repo();
     r.script([scout(), clarify()]);
     // No terminal and no gate input: the run waits at gate:answers.
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC })).toBe(3);
     expect(await resumeRun({ ...r.opts(), answers: [""] })).toBe(3);
     const run = r.run();
     expect(run.next).toBe("gate:answers");
@@ -190,7 +190,7 @@ describe("--answer (AC-70)", () => {
 });
 
 describe("--answer on the paths that write files (AC-68, AC-70)", () => {
-  it("v04 AC-70: a reject with an extra answer is refused before run.json or tasks.json change", async () => {
+  it("v04 AC-70: a reject with an extra answer is refused before run.json or subtasks.json change", async () => {
     const r = repo();
     await toPlanApprove(r, [plan()]);
     const before = readFileSync(join(runDir(r.dir, r.run().id), "run.json"), "utf8");
@@ -204,7 +204,7 @@ describe("--answer on the paths that write files (AC-68, AC-70)", () => {
   it("v04 AC-70: with size epic a stage-id answer is extra, and split.md is not written", async () => {
     const r = repo();
     r.script([scout(), clarify({ size: "epic", split: [{ id: "C1", goal: "part one" }] })]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC })).toBe(3);
     const questions = (r.run().card?.prompts.length ?? 0) - 2;
     const answers = [...Array.from({ length: questions }, () => ""), "epic", ""];
     expect(await resumeRun({ ...r.opts(), answers })).toBe(1);
@@ -216,7 +216,7 @@ describe("--answer on the paths that write files (AC-68, AC-70)", () => {
   it("v04 AC-68: a gate:answers resume takes the stage id the card showed", async () => {
     const r = repo();
     r.script([scout(), clarify()]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC })).toBe(3);
     const card = r.run().card;
     if (!card) throw new Error("no card");
     const prompts = card.prompts.map((p, i) => (i === card.prompts.length - 1 ? { ...p, default: "C7" } : p));
@@ -270,7 +270,7 @@ describe("run command flags (AC-69, AC-70)", () => {
     const r = repo();
     const out: string[] = [];
     const io = { projectDir: r.dir, out: (l: string) => out.push(l) };
-    expect(await runCommand("quick", "x", { answer: ["a"] }, io)).toBe(1);
+    expect(await runCommand("task", "x", { answer: ["a"] }, io)).toBe(1);
     expect(out.join("\n")).toContain("--answer needs --resume");
     expect(await runCommand(undefined, undefined, { cancel: true, json: true }, io)).toBe(1);
     expect(out.join("\n")).toContain("--json goes with --status");

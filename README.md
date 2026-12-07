@@ -48,9 +48,8 @@ Work comes in three sizes. The words follow Jira:
 A **sub-task** is one step of a story's plan: one commit. Times are work time without waiting for a human, from
 the runs of this repo, 20/11–02/12/2026 (`docs/metrics/runs.csv`).
 
-`run task` runs a task and `run story` runs a story. `run quick` is the old name of `run task`: it still works and
-prints one line. The plan file still calls its sub-tasks "tasks" (`tasks.json`)
-([docs/GLOSSARY.md](docs/GLOSSARY.md) → Size ladder).
+`run task` runs a task and `run story` runs a story. `run quick` is removed: it says to use `run task` and exits 1.
+The words are in [docs/GLOSSARY.md](docs/GLOSSARY.md) → Size ladder.
 
 ```mermaid
 flowchart LR
@@ -62,8 +61,8 @@ flowchart LR
 
 | Run | What runs | Gates |
 |---|---|---|
-| Quick run | base check → implement → checks → review (big diffs) → commit → measure | measure, accept |
-| Task run | scout → questions → spec → plan → per sub-task: implement, checks, review, commit → measure | answers, spec, plan, measure, accept |
+| Task run | base check → implement → checks → review (big diffs) → commit → measure | measure, accept |
+| Story run | scout → questions → spec → plan → per sub-task: implement, checks, review, commit → measure | answers, spec, plan, measure, accept |
 
 You can start the driver in your terminal and answer the gates there. Or you talk to an **operator chat**: Claude
 Code with the `/drive` skill. It starts the run, shows you each gate card, passes your answer and reports at the
@@ -90,10 +89,11 @@ CODEMAP.md                 # where things live — a stub to fill in (yours afte
 ├── settings.json          # hook registration + permission allow-list
 ├── settings.local.json    # your local permissions (yours after generate); no Read deny rules
 ├── hooks/                 # deterministic shell hooks, run outside the model
-│   ├── guard-bash.sh        # block git push (in any form), foreign package managers; installs (also a bare
+│   ├── guard-bash.sh        # block git push (only `git push origin release/NAME` reaches the permission
+│   │                        #   rules: ask), foreign package managers; installs (also a bare
 │   │                        #   `pnpm install`: use --frozen-lockfile), download-and-run (npx, dlx, curl | sh)
 │   │                        #   and reading secrets: ask / deny
-│   ├── guard-file.sh        # protect the harness itself, generated files, lockfiles, tasks.json; confirm
+│   ├── guard-file.sh        # protect the harness itself, generated files, lockfiles, subtasks.json; confirm
 │   │                        #   editing .env; reading env files and keys: ask / deny
 │   ├── spec-gate.sh         # the spec leads the code: first spec merged, later changes committed first, then /plan;
 │   │                        #   a chat's code edit is refused (codeBy)
@@ -137,7 +137,7 @@ job of the driver, `agent-stack run` ([ADR 0001](docs/adr/0001-pipeline-driver.m
    Setup work with nothing to see — scaffold, tooling, CI — gets a **light spec** instead: a checklist, each
    item with the command that proves it; no review, not traced to tests.
 3. **`/plan <stage>`** on a branch named after the stage (`A0-ingest` — the gates read the stage from it):
-   `.claude/tmp/<stage>/tasks.json`, every criterion → a task with a `verify` command and a tier (S/M/L)
+   `.claude/tmp/<stage>/subtasks.json`, every criterion → a task with a `verify` command and a tier (S/M/L)
    that picks the implementer's model. Until it exists **spec-gate** keeps code closed: in the first trial
    `/plan` was never called, and nothing checked the "done".
    **Requirements change?** The spec changes first, in the same branch: a `docs(<stage>): spec — …` commit with a
@@ -174,7 +174,7 @@ Detected for node, python, go and rust (other stacks get empty defaults to fill 
 | `mode` | `interactive` (default: the model is told to confirm each diff; no hook holds that) or `autonomous` (installs denied, no push, commit per phase) |
 | `baseBranch` | where merged specs are read from (`origin/<base>` if present, else local) |
 | `specGate` | `strict` (no code without a merged spec) · `stage` (only on a stage branch) · `off` |
-| `stagePattern` | bash regex on the **branch name** (its last `/` segment); capture group 1 is the stage id, and the spec lives at `<specsDir>/<group 1>/SPEC.md`. Default `^([A-Za-z]+[0-9]+)([-_.]\|$)`: branch `feat/A0-ingest` → `docs/specs/A0/SPEC.md`. To name specs after features, `^f-([a-z0-9]+(-[a-z0-9]+)*)$`: branch `f-request-review` → `docs/specs/request-review/SPEC.md`, and `fix-typo` is no stage. Stage ids with `-` cannot appear in Python test function names, so name such tests with a string (`pytest.mark.parametrize` ids, a docstring) or keep `A0`-style ids. Task mode of the driver needs the default |
+| `stagePattern` | bash regex on the **branch name** (its last `/` segment); capture group 1 is the stage id, and the spec lives at `<specsDir>/<group 1>/SPEC.md`. Default `^([A-Za-z]+[0-9]+)([-_.]\|$)`: branch `feat/A0-ingest` → `docs/specs/A0/SPEC.md`. To name specs after features, `^f-([a-z0-9]+(-[a-z0-9]+)*)$`: branch `f-request-review` → `docs/specs/request-review/SPEC.md`, and `fix-typo` is no stage. Stage ids with `-` cannot appear in Python test function names, so name such tests with a string (`pytest.mark.parametrize` ids, a docstring) or keep `A0`-style ids. Story mode of the driver needs the default |
 | `openPaths` | paths editable without a spec; the list is in the `gates.json` seed |
 | `protectedGlobs` | generated files and lockfiles — never hand-edited |
 | `packageManager`, `forbiddenPackageManagers` | the one package manager, the blocked ones |
@@ -249,7 +249,7 @@ The agent cannot edit `gates.json`, `settings*.json`, `hooks/` or `bin/` — gua
 | `agent-stack usage` | What the harness did in this project, read from Claude Code's session logs: hook blocks and context, Stop-hook runs, subagents, skills, commands, `bin/` runs, tokens by agent and model, and installed parts that never acted. `--days <n>`, `--logs <dir>`, `--json`; `--save` keeps the summary in `.claude/tmp/usage/<date>.json`, since Claude Code deletes old logs. How to read it: [docs/usage-analytics.md](docs/usage-analytics.md) |
 | `agent-stack detect` | Report project context + whether Claude Code is installed |
 | `agent-stack mcp install` / `list` | MCP servers from the catalog |
-| `agent-stack run` | Experimental pipeline driver: `quick` / `task` modes, `--resume`, `--status`, `--cancel`, `--watch`, `--stats`. See [Driving the pipeline](#driving-the-pipeline-agent-stack-run-experimental) |
+| `agent-stack run` | Experimental pipeline driver: `task` / `story` modes, `--resume`, `--status`, `--cancel`, `--watch`, `--stats`. See [Driving the pipeline](#driving-the-pipeline-agent-stack-run-experimental) |
 | `agent-stack metrics` | Write the eight metrics tables of the driver runs (runs, steps, stops, gates, calls, evals, defects, health) as CSV into `docs/metrics/`; `--out <dir>` for another folder. What each column means: [docs/metrics/README.md](docs/metrics/README.md) |
 | `agent-stack metrics archive <version>` | Pack the run records of a release into `docs/metrics/runs/` |
 
@@ -262,7 +262,7 @@ step it is given; the implement role may also run the test, lint and verify comm
 [docs/GLOSSARY.md](docs/GLOSSARY.md).
 
 ```text
-agent-stack run task [--cell <cell>] "<description>"   a task: one change (run quick is the old name)
+agent-stack run task [--cell <cell>] "<description>"   a task: one change
 agent-stack run story [--stage <id>] "<description>"   a story: a spec, a plan and its sub-tasks
 agent-stack run --resume [<run id>] [--answer <text>]… continue a waiting or interrupted run
 agent-stack run --status [<run id>] [--json]           print the run; change nothing
@@ -273,15 +273,15 @@ agent-stack run --stats [--json]                       sum up every run of this 
 
 **A run refuses to start** when the working tree is not clean, HEAD is detached, the harness is older than
 0.6.0 or misses a file the driver needs (the `portability` skill, `bin/allowed`), a check command is not on the
-allow list, or (task mode) `gates.json` sets its own `stagePattern`. The message says what to do.
+allow list, or (story mode) `gates.json` sets its own `stagePattern`. The message says what to do.
 
-**Quick mode.** Creates `quick/<slug>` from HEAD, runs your test command on it (it must pass), then the implement
+**Task mode.** Creates `task/<slug>` from HEAD, runs your test command on it (it must pass), then the implement
 role, with up to 2 attempts. The driver runs the checks (the test command, plus lint on changed files). A diff above
-`quickReviewLines` is also reviewed. Then the driver commits (`<type>(quick): <subject>`), runs gate `measure` and
+`smallReviewLines` is also reviewed. Then the driver commits (`<type>(task): <subject>`), runs gate `measure` and
 stops at the accept gate. `--cell <cell>` picks the routing cell for the implement role instead of M·medium, for
 example `L·low`.
 
-**Task mode.**
+**Story mode.**
 1. *Scout*: maps the places in the repository that the work touches. Clarify, spec and plan get the map.
 2. *Clarify* (Opus): up to 5 main questions and up to 10 minor ones with recommended answers (rules from the grill skill), a size (task, story, epic) and a stage id.
    **You decide** at gate `answers`: accept or change each answer, the size and the stage id. An epic ends
@@ -294,7 +294,7 @@ example `L·low`.
    - `specFlow: "branch"`: the spec is a commit on the work branch, and gate `spec-approve` asks you: `a`
      approves, `r <text>` returns it with your comment, `c` cancels. No merge request.
 4. *Plan* (Opus). With `specFlow: "merge"`, `--resume` first creates `<stage>-<slug>`. The role returns the tasks
-   and the driver writes `tasks.json`. **You decide** at gate `plan-approve`: approve, or reject with a comment
+   and the driver writes `subtasks.json`. **You decide** at gate `plan-approve`: approve, or reject with a comment
    (the plan is redone). The card shows each task's model, a risky mark and a time estimate. The model may run
    each task's `verify` command as written, so read the plan table. A new plan with a `verify` that cannot fail
    (`|| true`, `; exit 0`, `| tee` and the like) is not valid: the plan role is run again with the pattern. A
@@ -304,7 +304,7 @@ example `L·low`.
    `verify` plus lint), review on that task's diff, commit `<type>(<stage>): <subject>` (the scope in lower case:
    `A1` → `feat(a1): …`). A red check or a blocking review goes back to implement with the feedback, up to the
    attempt limit. The review runs on opus at both depths: a small review (a diff of at most
-   `run.quickReviewLines`, 120 lines, with no never-skip file) and a full review. A review is judgment, so it gets
+   `run.smallReviewLines`, 120 lines, with no never-skip file) and a full review. A review is judgment, so it gets
    the strongest model. The run file records the depth on the task (`reviewDepth`). The implement and review roles
    take their rules from `.claude/agents/implementer.md` and `.claude/agents/code-reviewer.md`, so a change to an
    agent reaches the driver too.
@@ -312,7 +312,7 @@ example `L·low`.
    comment, which adds a fix task.
 
 **Gate `measure`.** After the last commit, in both modes, the driver runs the full test command,
-`.claude/bin/health` and, in task mode, `.claude/bin/trace <stage>`. If all are green, the run goes on to gate
+`.claude/bin/health` and, in story mode, `.claude/bin/trace <stage>`. If all are green, the run goes on to gate
 `accept`. If one is red, the run stops: `f <text>` adds a fix task, `a <reason>` accepts with the reason, `c`
 cancels.
 
@@ -325,10 +325,10 @@ fixed it by hand: the checks run again and no attempt is counted. A check comman
 stops the run with the reason `refused-command`. When the spec
 or plan role asks you something instead of doing its job, gate `limit` (reason `decision`) shows the question:
 `r` and your answer re-run the role with it.
-If a plan task stops (attempts, BLOCKED or review loop) in a task run, two more answers let the run go on
+If a plan task stops (attempts, BLOCKED or review loop) in a story run, two more answers let the run go on
 without a cancel. `d <reason>` defers the task: the driver saves its work as a patch in the run folder, resets
 it, and starts the next task; gate `accept` lists the deferred tasks. `e <command>` replaces the task's verify:
-the driver writes it into `tasks.json` and runs the checks again, with no attempt counted.
+the driver writes it into `subtasks.json` and runs the checks again, with no attempt counted.
 
 **Tests are the contract.** If implement finds that an existing test or the task's `verify` contradicts a
 criterion, it leaves the test alone: gate `limit` (reason `test-conflict`) shows the test, the criterion and the
@@ -344,7 +344,7 @@ under its opening line (`include: [`); a comment or a blank line in between stop
 it as `test config change passed: …`.
 A new file in `setupFiles` or `globalSetup` still stops: that file runs before every test.
 
-Before gate `accept`, a task run with more than one task runs every
+Before gate `accept`, a story run with more than one task runs every
 task's verify once more and marks a red result.
 
 **Exit codes.** `0`: finished, cancelled or `--status`. `3`: waiting at the spec-merge gate, or at any gate
@@ -386,13 +386,17 @@ Hints print the command as you started it (`agent-stack run …`, or `node <path
 the settings that are missing without changing a value you set:
 
 ```json
-{ "run": { "maxTurns": 60, "fuse": { "calls": 40 }, "stepTimeoutMin": 30, "checkTimeoutMin": 15, "quietTimeoutMin": 5, "quickReviewLines": 120, "awakeAtGateMin": 20 } }
+{ "run": { "maxTurns": 60, "fuse": { "calls": 40 }, "stepTimeoutMin": 30, "checkTimeoutMin": 15, "checkSilentMin": 0, "quietTimeoutMin": 5, "smallReviewLines": 120, "awakeAtGateMin": 20 } }
 ```
 
 `awakeAtGateMin` is how long the machine stays awake while the driver waits at a gate (default 20 minutes; 0 means
-until the run ends). During a step the machine stays awake with a separate process that does not end with the
-driver. At a gate the driver replaces it by one that ends after `awakeAtGateMin` minutes: `caffeinate -t` on macOS,
-`systemd-inhibit` with `sleep` on Linux. `--resume` replaces it again; a finished or cancelled run stops it.
+12 hours at most). During a step the machine stays awake with a separate process that ends with the driver:
+`caffeinate -w` on macOS, `systemd-inhibit` with `tail --pid` on Linux. At a gate the driver replaces it by one with a
+time limit: `caffeinate -t` on macOS, `systemd-inhibit` with `sleep` on Linux. `--resume` replaces it again; a
+finished or cancelled run stops it. If a keep-awake of a run that is not live may still run, `run --status` and the
+session-start hint name its pid and the line to stop it outside the sandbox. If the process list gives no answer for
+the pid, they say it was not checked: confirm first that it is `caffeinate` or `systemd-inhibit`
+(`ps -p PID -o comm=`), then stop it.
 
 `maxTurns` limits the turns of one call and `stepTimeoutMin` its minutes. If an implement call reaches one, the
 attempt fails. Another role gets one more call, and then the run stops with exit 1. A role answer that does not
@@ -408,6 +412,13 @@ Turns per call, attempts per task and the review-loop stop apply whatever the ki
 A call that was killed, or whose result has no cost, counts as unknown cost, and the gates name those calls.
 A check that runs past `checkTimeoutMin` stops the run with exit 1 and counts no attempt: fix what hangs, then
 `--resume`.
+`checkSilentMin` is off by default (0). If you set it above 0 and a check command prints no new line for that many
+minutes, the driver stops it as hung and runs it once more. If the second run is silent that long too, the check
+counts as timed out.
+The limit only works when every check command prints progress lines, for example vitest with `--reporter=verbose`.
+Set it above 0 only then. Without a terminal, vitest by default prints nothing between its header line and its
+summary, so a slow but healthy run looks hung. `.claude/bin/verify` prints a line only when a task's verify ends, so
+the value must also be longer than your longest task verify.
 If a check command ends red (a non-zero exit), the driver runs it once more before it decides. If the second
 run is green, the check counts as green, and gate `accept` shows the line
 `check passed on a second run: <command> (first exit <n>)`. If it is red too, the attempt fails with the
@@ -417,7 +428,7 @@ second run. That is why gate `accept` shows the line: read it as "something is u
 
 **Hooks stay on.** Claude is never started with `--bare`, `bypassPermissions` or `disableAllHooks`. One hook
 steps aside only for a live driver run on the run's own branch: spec-gate (its `codeBy` check in any mode, its
-spec and plan checks in quick mode).
+spec and plan checks in task mode).
 **Nothing is pushed or merged**: you push, and you merge the spec yourself.
 Each call is logged in `.claude/tmp/runs/<run id>/calls/` (argv, exit code, result; never the prompt).
 Ctrl-C stops the run with exit 1; the run and its lock stay, and `--resume` goes on from where it stopped.
@@ -428,11 +439,11 @@ claude.ai connectors (Gmail, Drive and so on), auto-memory and the git status sn
 vars. Besides privacy, this is the cost: the connectors alone added about 150k tokens to every turn.
 
 **Limits of this part.**
-- Experimental: 72 runs with the real `claude` on this repo from 20/11 to 02/12/2026 (53 quick, 19 task), plus the
-  evals above; the rest is tested with a fake `claude`. Of the last 20 task runs, 68 % finished and 11 % finished
+- Experimental: 72 runs with the real `claude` on this repo from 20/11 to 02/12/2026 (53 task, 19 story), plus the
+  evals above; the rest is tested with a fake `claude`. Of the last 20 story runs, 68 % finished and 11 % finished
   without a stop.
 - **`/plan` needs a person in a plain session.** Claude Code guards `.claude/` itself, even with an allow rule,
-  so writing `tasks.json` asks for approval. With no one to approve (a headless or autonomous session), `/plan`
+  so writing `subtasks.json` asks for approval. With no one to approve (a headless or autonomous session), `/plan`
   cannot write it; use `agent-stack run story`, where the driver writes the plan.
 - With a claude.ai login, Claude Code still puts the account email into the session context. No switch removes
   it short of `--bare`, which needs an API key and skips the hooks. It stays in the model's context; nothing
@@ -463,6 +474,8 @@ vars. Besides privacy, this is the cost: the connectors alone added about 150k t
       has your own logins. A deny rule blocks in every permission mode.
     - **WebFetch and every MCP tool ask each time:** `permissions.ask` has `WebFetch` and `mcp__*`. Claude Code
       asks also in `bypassPermissions`, because an explicit ask rule wins there.
+    - **A release branch push asks each time:** `permissions.ask` has `Bash(git push origin release/*)` and
+      `Bash(git push --dry-run origin release/*)`. guard-bash blocks every other push.
     - **WebSearch is allowed and is not limited.**
     - **The Read tool:** guard-file asks before it reads env files and key files (see the secret folders below).
     - **To open a channel:** remove its entry from `.claude/settings.json` by hand. `update` keeps it removed
@@ -581,7 +594,7 @@ stays unused is a candidate for removal.
 
 | Part | First trial (chat, before the driver) | Now (driver and chat, this repo) |
 | --- | --- | --- |
-| `/plan` → `tasks.json` → `bin/verify` | no `tasks.json` written | the plan step follows `/plan` and writes `tasks.json` (23 plan calls); the driver runs `bin/verify` after each task and before accept |
+| `/plan` → `subtasks.json` → `bin/verify` | no `subtasks.json` written | the plan step follows `/plan` and writes `subtasks.json` (23 plan calls); the driver runs `bin/verify` after each task and before accept |
 | `spec-reviewer` subagent | called once (~47k tokens), result discarded | the spec step follows `/spec`, which runs it: 58 runs in the last 7 days |
 | `/grill` skill | never called | the clarify step asks the grill questions (at most 5 main and 10 minor); the driver loads the skill's `## Under the driver` section |
 | `evidence-gate` hook | ran 218 times, stopped nothing | ran 580 times, output once — removed in 0.6.0 |
@@ -641,7 +654,8 @@ Release notes: [CHANGELOG.md](CHANGELOG.md).
 ## Conventions
 
 [Conventional Commits](https://www.conventionalcommits.org/) enforced by commitlint + husky
-(`commit-msg`). Default branch `main`; `git push` is manual. GitHub PRs (`gh`).
+(`commit-msg`). Default branch `main`; only `git push origin release/NAME` reaches the permission rules (ask),
+guard-bash blocks every other push. GitHub PRs (`gh`).
 
 ## License
 

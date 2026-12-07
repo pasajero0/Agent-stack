@@ -2,7 +2,7 @@
  * A failed attempt: a new attempt or gate:limit. Spec: docs/specs/v04/SPEC.md, AC-33; docs/specs/cycle1/SPEC.md,
  * AC-9 (cycle1). Imports task-core.ts; task-core.ts never imports cycle/ (no cycle).
  */
-import type { RunTask } from "../../types.js";
+import type { CycleRecord } from "../../types.js";
 import type { Ctx } from "../context.js";
 import { toLimit } from "../task-core.js";
 import { taskNext, type StepEvent } from "../transitions.js";
@@ -11,7 +11,7 @@ import { taskNext, type StepEvent } from "../transitions.js";
  * A failed attempt: feedback recorded, then a new attempt or gate:limit (attempts) (AC-33). cycle1 AC-9: one limit,
  * `run.attempts` of gates.json, in both modes; AC-12: a task above it (a 0.6.8 run file) stops at its next failure.
  */
-export function failAttempt(ctx: Ctx, task: RunTask, feedback: string, keepRoute = false): StepEvent {
+export function failAttempt(ctx: Ctx, task: CycleRecord, feedback: string, keepRoute = false): StepEvent {
   task.lastFeedback = feedback;
   if (task.attempts < ctx.cfg.attempts) {
     task.attempts += 1;

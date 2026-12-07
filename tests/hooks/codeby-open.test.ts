@@ -44,7 +44,7 @@ function stageRepo(codeBy: unknown): string {
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "spec");
   git(dir, "checkout", "-q", "-b", BRANCH);
-  write(dir, `.claude/tmp/${STAGE}/tasks.json`, JSON.stringify({ stage: STAGE, tasks: [{ id: "T1", passes: false }] }));
+  write(dir, `.claude/tmp/${STAGE}/subtasks.json`, JSON.stringify({ stage: STAGE, tasks: [{ id: "T1", passes: false }] }));
   return dir;
 }
 
@@ -56,12 +56,12 @@ function emptyRepo(codeBy: unknown): string {
   return dir;
 }
 
-/** What the driver writes for a live task run on `branch`: the run file and the lock. */
-function liveTaskRun(dir: string, branch: string): void {
+/** What the driver writes for a live story run on `branch`: the run file and the lock. */
+function liveStoryRun(dir: string, branch: string): void {
   write(
     dir,
     `.claude/tmp/runs/${RUN}/run.json`,
-    JSON.stringify({ id: RUN, mode: "task", status: "running", next: "spec", branch, stage: STAGE })
+    JSON.stringify({ id: RUN, mode: "story", names: "jira", status: "running", next: "spec", branch, stage: STAGE })
   );
   write(dir, ".claude/tmp/runs/lock", JSON.stringify({ id: RUN, pid: process.pid }));
 }
@@ -197,9 +197,9 @@ describe("the generated openPaths keep docs and the harness open with any codeBy
   it.each(named(ALL))(
     "drive1 AC-24: a driver role writes the spec and the glossary with codeBy %s",
     (_name, codeBy) => {
-      // A live task run on a stage branch whose spec is not merged yet: code is still closed for it.
+      // A live story run on a stage branch whose spec is not merged yet: code is still closed for it.
       const dir = repo(codeBy, BRANCH);
-      liveTaskRun(dir, BRANCH);
+      liveStoryRun(dir, BRANCH);
       const env = { AGENT_STACK_RUN: RUN };
       for (const p of SPEC_AND_GLOSSARY) {
         for (const input of [writeTool(join(dir, p)), edit(join(dir, p))]) {

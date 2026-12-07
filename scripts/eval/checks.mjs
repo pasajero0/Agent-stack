@@ -82,7 +82,7 @@ function validateTask(id, taskDir) {
   if (data === null || typeof data !== "object" || Array.isArray(data)) return [`${at}: not an object`];
   const problems = [];
   const rules = {
-    mode: [(v) => v === "quick", 'mode: must be "quick"'],
+    mode: [(v) => v === "task", 'mode: must be "task"'],
     description: [(v) => isText(v) && !v.trim().startsWith("-") && !v.startsWith("-"), "description: must be a text that does not start with -"],
     fixture: [(v) => fixtureOk(taskDir, v), `fixture: must be a folder inside ${id}/ with no symlinks`],
     check: [isText, "check: must be a command"],

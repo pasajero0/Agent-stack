@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { isRecord } from "../utils/is-record.js";
 import { RunError } from "./errors.js";
 import { commandName } from "./engine/command.js";
-import type { Mode, RunConfig } from "./types.js";
+import type { Mode } from "./types.js";
+import type { RunConfig } from "./types-modules.js";
 
 export const ALLOWED_SCRIPT = ".claude/bin/allowed";
 export const ALLOWED_TIMEOUT_MS = 10_000;
@@ -89,14 +90,14 @@ export function listSource(projectDir: string): "setting" | "default" {
 }
 
 /** The driver's own commands, checked at the start of a task run. */
-export const DRIVER_COMMANDS = [".claude/bin/verify T1", ".claude/bin/trace --terms x"] as const;
+export const DRIVER_COMMANDS = [".claude/bin/verify subtask-1", ".claude/bin/trace --terms x"] as const;
 
 /** `{file}` as the start check fills it (m8). */
 const withFile = (cmd: string): string => cmd.split("{file}").join("'./f'");
 
 /**
- * AC-7: at the start of `run quick`, `run task` and `--resume`, right after loadRunConfig. The script must exist;
- * then each non-empty config command (lint and testFile with `'./f'` for `{file}`) and, in task mode, the driver's
+ * AC-7: at the start of `run task`, `run story` and `--resume`, right after loadRunConfig. The script must exist;
+ * then each non-empty config command (lint and testFile with `'./f'` for `{file}`) and, in story mode, the driver's
  * commands. A refusal, a missing script or a failed check is a RunError (exit 1); nothing of the run is written.
  */
 export function requireAllowedAtStart(projectDir: string, cfg: RunConfig, mode: Mode): void {
@@ -111,7 +112,7 @@ export function requireAllowedAtStart(projectDir: string, cfg: RunConfig, mode: 
     ["commands.related", cfg.commands.related],
   ];
   for (const [what, cmd] of config) if (cmd !== undefined && cmd.trim() !== "") items.push({ what, cmd, checked: withFile(cmd).split("{files}").join("'./f'") });
-  if (mode === "task") for (const cmd of DRIVER_COMMANDS) items.push({ what: "the driver's command", cmd, checked: cmd });
+  if (mode === "story") for (const cmd of DRIVER_COMMANDS) items.push({ what: "the driver's command", cmd, checked: cmd });
   for (const it of items) {
     const r = checkAllowed(projectDir, it.checked);
     if (r.kind === "allowed") continue;

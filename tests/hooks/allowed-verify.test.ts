@@ -27,7 +27,7 @@ function stage(tasks: Task[], list?: unknown): string {
   git(dir, "add", "README.md");
   git(dir, "commit", "-q", "-m", "init");
   git(dir, "checkout", "-q", "-b", "A0-work");
-  write(dir, ".claude/tmp/A0/tasks.json", JSON.stringify({ stage: "A0", tasks }, null, 2));
+  write(dir, ".claude/tmp/A0/subtasks.json", JSON.stringify({ stage: "A0", tasks }, null, 2));
   return dir;
 }
 
@@ -36,7 +36,7 @@ function verify(dir: string, ...args: string[]) {
   return { code: r.status, out: r.stdout + r.stderr };
 }
 
-const plan = (dir: string): string => readFileSync(join(dir, ".claude/tmp/A0/tasks.json"), "utf-8");
+const plan = (dir: string): string => readFileSync(join(dir, ".claude/tmp/A0/subtasks.json"), "utf-8");
 const readTasks = (dir: string): Task[] => (JSON.parse(plan(dir)) as { tasks: Task[] }).tasks;
 const logOf = (dir: string): string => readFileSync(join(dir, ".claude/tmp/A0/verify.log"), "utf-8");
 
@@ -170,5 +170,13 @@ describe("verify and the allow list", () => {
     expect(r.out).toContain("FAIL T2 — verify command refused by guard-bash: true && git push origin main");
     expect(r.out).not.toContain("refused by the allow list");
     expect(readTasks(dir).every((t) => !t.passes)).toBe(true);
+  });
+
+  it("Q1: verify refuses the release branch push too: no permission rule would ask there", () => {
+    const cmd = "git push --dry-run origin release/1.0";
+    const dir = stage([{ id: "T1", verify: cmd, passes: false }], ["git push"]);
+    const r = verify(dir);
+    expect(r.code, r.out).toBe(1);
+    expect(r.out).toContain(`FAIL T1 — verify command refused by guard-bash: ${cmd}`);
   });
 });

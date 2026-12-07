@@ -30,6 +30,12 @@ describe("Q1: relatedCommand", () => {
     expect(relatedCommand("x {files}", [], globs)).toBe("");
     expect(relatedCommand("x {files}", ["README.md", "tests/a.test.ts"], globs)).toBe("");
   });
+
+  it("Q1: a <name>.config.<ext> file is left out; with no other source file there is no command", () => {
+    expect(relatedCommand("x {files}", ["vitest.config.ts"], globs)).toBe("");
+    expect(relatedCommand("x {files}", ["vitest.config.ts", "src/a.ts"], globs)).toBe("x './src/a.ts'");
+    expect(relatedCommand("x {files}", ["sub/tsup.config.mjs", "commitlint.config.js"], globs)).toBe("");
+  });
 });
 
 describe("Q1: the config reads commands.related", () => {
@@ -72,26 +78,26 @@ describe("Q1: the related check item", () => {
     git(r.dir, "commit", "-q", "--allow-empty", "-m", "chore: gates");
     return r;
   }
-  const cmds = (r: Repo): string[] => r.run().tasks.find((t) => t.id === "Q1")?.checks.map((c) => c.cmd).filter((c) => !c.startsWith("(empty")) ?? [];
+  const cmds = (r: Repo): string[] => r.run().tasks.find((t) => t.id === "task-1")?.checks.map((c) => c.cmd).filter((c) => !c.startsWith("(empty")) ?? [];
 
   it("Q1: with related set and a source file changed, the item runs after the test command", async () => {
     const r = stubbed(true);
     r.script([impl({ writes: { "src/a.ts": "export {};\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     expect(cmds(r)).toEqual(["bash .git/test.sh", "bash .git/rel.sh './src/a.ts'"]);
   });
 
   it("Q1: with related set and only a doc changed, there is no item", async () => {
     const r = stubbed(true);
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     expect(cmds(r)).toEqual(["bash .git/test.sh"]);
   });
 
   it("Q1: without related, a source change adds no item", async () => {
     const r = stubbed(false);
     r.script([impl({ writes: { "src/a.ts": "export {};\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     expect(cmds(r)).toEqual(["bash .git/test.sh"]);
   });
 });

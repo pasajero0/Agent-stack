@@ -58,13 +58,13 @@ describe("effort1 AC-25: the rename-many and auth-boundary eval tasks", () => {
   for (const [id, row] of Object.entries(TABLE)) {
     const taskDir = join(TASKS_DIR, id);
 
-    it(`effort1 AC-25: ${id} task.json is valid: quick, cell ${row.cell}, expect finished, answers ["a"]`, () => {
+    it(`effort1 AC-25: ${id} task.json is valid: task, cell ${row.cell}, expect finished, answers ["a"]`, () => {
       const r = runEval(["--tasks-dir", TASKS_DIR, "--task", id]);
       // A valid task reaches the start question; with no terminal the runner then says "not started".
       expect(r.stderr).toBe("not started\n");
       expect(r.code).toBe(1);
       const task = JSON.parse(readFileSync(join(taskDir, "task.json"), "utf8"));
-      expect(task.mode).toBe("quick");
+      expect(task.mode).toBe("task");
       expect(task.cell).toBe(row.cell);
       expect(task.expect).toBe("finished");
       expect(task.answers).toEqual(["a"]);

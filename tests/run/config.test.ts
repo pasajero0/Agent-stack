@@ -41,8 +41,9 @@ const DEFAULTS = {
   fuse: { calls: 40 },
   stepTimeoutMin: 30,
   checkTimeoutMin: 15,
+  checkSilentMin: 0,
   quietTimeoutMin: 5,
-  quickReviewLines: 120,
+  smallReviewLines: 120,
   attempts: 2,
   reviewSkip: null,
   loadWarn: 20,
@@ -136,8 +137,17 @@ describe("loadRunConfig", () => {
     }
   });
 
-  it("refuses a non-integer or non-positive maxTurns and quickReviewLines", () => {
-    for (const key of ["maxTurns", "quickReviewLines"]) {
+  it("ADR 0015 D4: reads run.smallReviewLines, falls back to the old run.quickReviewLines, and the new key wins", () => {
+    writeGates({ run: { smallReviewLines: 50 } });
+    expect(loadRunConfig(dir).smallReviewLines).toBe(50);
+    writeGates({ run: { quickReviewLines: 80 } });
+    expect(loadRunConfig(dir).smallReviewLines).toBe(80);
+    writeGates({ run: { quickReviewLines: 80, smallReviewLines: 50 } });
+    expect(loadRunConfig(dir).smallReviewLines).toBe(50);
+  });
+
+  it("refuses a non-integer or non-positive maxTurns, smallReviewLines and the old quickReviewLines", () => {
+    for (const key of ["maxTurns", "smallReviewLines", "quickReviewLines"]) {
       for (const v of [0, -3, 2.5, "60", null, true]) {
         writeGates({ run: { [key]: v } });
         expect(refusal(`${key}=${JSON.stringify(v)}`).message).toContain(`run.${key}`);

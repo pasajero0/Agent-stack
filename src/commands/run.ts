@@ -19,10 +19,8 @@ import type { AnswerSource } from "../run/types.js";
 import { outOf } from "../utils/out-of.js";
 import { commitMetrics } from "./metrics-end.js";
 
-const CELL_TASK_ONLY = "--cell applies to run task and run quick only.";
-
-/** Q1: `run quick` is the old name of `run task`; it still works and says so once. */
-export const QUICK_NOTICE = "run quick is now run task.";
+const CELL_TASK_ONLY = "--cell applies to run task only.";
+const QUICK_RENAMED = "run quick is renamed: use run task";
 
 export interface RunOptions {
   /** `true` for the flag alone, a run id when one is given. */
@@ -38,7 +36,7 @@ export interface RunOptions {
   stats?: boolean;
   /** `--json` with `--status` (AC-69) or `--stats` (stats1, AC-7). */
   json?: boolean;
-  /** `--cell`, with run quick only: the routing cell Q1 uses instead of M·medium (effort1 AC-28, AC-30). */
+  /** `--cell`, with run task only: the routing cell task-1 uses instead of M·medium (effort1 AC-28, AC-30). */
   cell?: string;
   /** `--by`, with `--resume` and `--answer`: who gave the answers, chat or human (metrics2 D1). */
   by?: string;
@@ -137,13 +135,15 @@ export async function runCommand(
     out(`Say what to run: ${commandName()} run task "<description>" or run story "<description>"; or --resume, --status, --cancel.`);
     return 1;
   }
-  if (mode !== "quick" && mode !== "task" && mode !== "story") {
-    out(`Unknown mode "${mode}": use quick, task or story.`);
+  // ADR 0015: the old command word only says its new name; it starts no run.
+  if (mode === "quick") {
+    out(QUICK_RENAMED);
     return 1;
   }
-  // Q1 (Jira names, layer 1): `run task` and `run quick` start one change; `run story` starts a story.
-  // The engine mode names stay for now: its "quick" is one change, its "task" is a story.
-  const engineMode = mode === "story" ? "task" : "quick";
+  if (mode !== "task" && mode !== "story") {
+    out(`Unknown mode "${mode}": use task or story.`);
+    return 1;
+  }
   if (options.stage !== undefined && mode !== "story") {
     out("--stage applies to run story only.");
     return 1;
@@ -156,14 +156,13 @@ export async function runCommand(
     out(`--cell must be one of ${CELLS.join(", ")}; got ${show(cell)}.`);
     return 1;
   }
-  if (mode === "quick") out(QUICK_NOTICE);
   const stale = staleBuildWarning(projectDir);
   if (stale !== null) out(stale);
   return withSignals((signal) =>
     startRun({
       ...base,
       signal,
-      mode: engineMode,
+      mode,
       description: description ?? "",
       ...(options.stage ? { stage: options.stage } : {}),
       ...(cell !== undefined ? { cell } : {}),

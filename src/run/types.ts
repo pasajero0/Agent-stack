@@ -1,9 +1,9 @@
 /** Shared types of the pipeline driver (`agent-stack run`). Spec: docs/specs/v04/SPEC.md. */
 // Q1, F1: this file imports only the type files next to it; they never import it, so no import cycle closes here.
-// Types of other modules: `types-modules.ts`; `Next`: `types-steps.ts`; load guard: `types-load.ts`.
+// Types of other modules and `RunConfig`: `types-modules.ts`; `Next`: `types-steps.ts`; load guard: `types-load.ts`.
 import type { Next } from "./types-steps.js";
-import type { CleanupRecord, Routing, RunEnv, SpecFlow } from "./types-modules.js";
-import type { LoadSettings, LoadStop } from "./types-load.js";
+import type { CleanupRecord, Fuse, RunEnv, SpecFlow } from "./types-modules.js";
+import type { LoadStop } from "./types-load.js";
 import type { Measures } from "./types-measure.js";
 import type { Replan } from "./types-replan.js";
 
@@ -17,6 +17,7 @@ export type {
   CleanupRecord,
   CleanupWhen,
   Complexity,
+  Fuse,
   OwnSet,
   ProcEntry,
   Routing,
@@ -27,7 +28,8 @@ export type {
   Tier,
 } from "./types-modules.js";
 
-export type Mode = "task" | "quick";
+/** The size of a run: `task` is one change, `story` is a feature (ADR 0015). */
+export type Mode = "task" | "story";
 
 export type RunStatus = "running" | "waiting" | "finished" | "cancelled";
 
@@ -35,9 +37,6 @@ export type LimitReason = "attempts" | "blocked" | "review-loop" | "fuse" | "dec
 
 /** Roles the driver calls Claude in. */
 export type Role = "clarify" | "spec" | "plan" | "scout" | "implement" | "review";
-
-/** `{calls: n}`, `{usd: n}` or `"off"`. */
-export type Fuse = { calls: number } | { usd: number } | "off";
 
 export interface CheckResult {
   cmd: string;
@@ -68,13 +67,20 @@ export interface VerifyChange {
   at: string;
 }
 
-export interface RunTask {
+/** The record of one task cycle in the run file: a task, a sub-task or a fix. */
+export interface CycleRecord {
   id: string;
   /** Set when the human deferred the task (defer1). A 0.6.x run file has none. */
   deferred?: Deferred;
   /** The verify changes the human made (defer1). A 0.6.x run file has none. */
   verifyChanges?: VerifyChange[];
   taskBase: string | null;
+  /** HEAD as the driver left it after the last implement call (or `v`, `e`, a spec approval); another HEAD at the next attempt means the branch moved outside the run. */
+  leftHead?: string;
+  /** The HEAD the stop for a moved branch named; the next resume accepts it. */
+  movedHead?: string;
+  /** The human's hand-fix commit that `v` or `e` found on the branch: the only commit of the human that may be the task's. */
+  handCommit?: string;
   attempts: number;
   /** Q1: how many of the retries were not the model's weakness (a test-conflict answer, a refused command, a changed test, an early end); the retry model counts only the others. */
   keptRoute?: number;
@@ -115,7 +121,7 @@ export interface GateRecord {
   at: string;
   decision: string;
   comment: string | null;
-  /** A plan-approve reject: the sha256 of the rejected tasks.json, so a leftover copy is known exactly (AC-14). */
+  /** A plan-approve reject: the sha256 of the rejected plan file, so a leftover copy is known exactly (AC-14). */
   planSha256?: string;
   /** A gate:limit (decision) retry: the items the role asked, given back with the answer (AC-57). */
   asked?: string[];
@@ -167,7 +173,7 @@ export interface GateCard {
   /** Indexes of facts the terminal never cuts: a verify, an AC-66 change line, an AC-32 line. */
   keep: number[];
   prompts: CardPrompt[];
-  /** The inputs the gate decides on: the sha256 of tasks.json (plan-approve), the HEAD commit (accept); else null. */
+  /** The inputs the gate decides on: the sha256 of the plan file (plan-approve), the HEAD commit (accept); else null. */
   source: string | null;
   /** The command to continue. */
   hint: string;
@@ -204,14 +210,14 @@ export interface RunFile {
   limitReason: LimitReason | null;
   /** Clarify output (questions, size, stage, split); null until clarify returns. */
   proposal: unknown;
-  /** The confirmed stage id; null until gate:answers confirms one (and for an epic or a quick run). */
+  /** The confirmed stage id; null until gate:answers confirms one (and for an epic or a task run). */
   stage: string | null;
   /** `--stage`: the stage id gate:answers proposes, or null. */
   stagePrefill: string | null;
   size: "task" | "story" | "epic" | null;
   branch: string;
   baseCommit: string | null;
-  tasks: RunTask[];
+  tasks: CycleRecord[];
   createdBranches: string[];
   gates: GateRecord[];
   answers: AnswerRecord[];
@@ -228,7 +234,7 @@ export interface RunFile {
   /** The estimated work time in seconds, or null (AC-81). */
   estimateSec: number | null;
   /**
-   * `run quick --cell`: the routing cell Q1 uses instead of M·medium, or null (effort1 AC-28). Optional: a run file
+   * `run task --cell`: the routing cell task-1 uses instead of M·medium, or null (effort1 AC-28). Optional: a run file
    * without the key (0.4.7) reads as null and stays without it.
    */
   cell?: string | null;
@@ -264,36 +270,4 @@ export interface RunFile {
 export interface GreenRun {
   tree: string;
   cmd: string;
-}
-
-/** gates.json values the driver needs, with the `run` key's defaults filled in. */
-export interface RunConfig extends LoadSettings {
-  maxTurns: number;
-  fuse: Fuse;
-  stepTimeoutMin: number;
-  checkTimeoutMin: number;
-  /** Q1: minutes a call may print nothing, with no Bash tool open, before the driver stops it and starts it again. */
-  quietTimeoutMin: number;
-  quickReviewLines: number;
-  /** cycle1: the attempts one task may use, shared by every kind of failure (default 2). */
-  attempts: number;
-  /** Q1: minutes the machine stays awake while the driver waits at a gate; 0 means until the run ends (default 20). */
-  awakeAtGateMin: number;
-  /** cycle1: `run.reviewSkip`, the paths and line limit of a diff that needs no review; null when absent. */
-  reviewSkip: { paths: string[]; maxLines: number } | null;
-  /** `testFile`: a prefix that runs the test files given after it (e.g. `pnpm vitest run`); the implement role may use it. */
-  commands: { test: string; lint: string; testFile?: string; related?: string };
-  lintMatch: string[];
-  /** Test files (`gates.json → testGlobs`): their tests are frozen at a task's base (AC-66). */
-  testGlobs: string[];
-  specsDir: string;
-  adrDir: string;
-  baseBranch: string;
-  /** `gates.json → specFlow` (AC-83). */
-  specFlow: SpecFlow;
-  stagePattern: string;
-  /** The glossary file: the spec role may edit it, and `trace --terms` checks against it; "" for none (AC-8, AC-59). */
-  glossary: string;
-  /** `gates.json → routing`, checked when the run starts or resumes (effort1 AC-1). */
-  routing: Routing;
 }

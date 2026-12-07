@@ -6,6 +6,7 @@ import {
   cleanupProjects,
   deployHarness,
   edit,
+  git,
   grepTool,
   patchGates,
   PY_PARAMS,
@@ -48,6 +49,74 @@ describe("guard-bash", () => {
     "pnpm test",
   ])("allows: %s", (cmd) => {
     expect(runHook(dir, "guard-bash.sh", bash(cmd)).code).toBe(0);
+  });
+
+  it.each([
+    "git push origin release/0.6.10",
+    "git push --dry-run origin release/0.6.10",
+    "git push origin release/next_1-rc",
+  ])("Q1: leaves a release branch push to the permission rules: %s", (cmd) => {
+    const r = runHook(dir, "guard-bash.sh", bash(cmd));
+    expect(r.code).toBe(0);
+    expect(r.stdout).toBe(""); // no decision of its own: settings.json decides
+  });
+
+  it.each([
+    "git push",
+    "git push origin",
+    "git push origin main",
+    "git push origin feature/x",
+    "git push upstream release/1.0",
+    "git push origin release/",
+    "git push origin release/a/b",
+    "git push origin release/1.0 main",
+    "git push origin v1.0.0",
+    "git push origin refs/tags/release/1.0",
+    "git push --tags origin release/1.0",
+    "git push origin release/1.0 --tags",
+    "git push --follow-tags origin release/1.0",
+    "git push --force origin release/1.0",
+    "git push -f origin release/1.0",
+    "git push origin release/1.0 -f",
+    "git push --force-with-lease origin release/1.0",
+    "git push --mirror origin release/1.0",
+    "git push --delete origin release/1.0",
+    "git push origin --dry-run release/1.0",
+    "git push origin +release/1.0",
+    "git push origin release/1.0:main",
+    "git push origin :release/1.0",
+    "git -C . push origin release/1.0",
+    "git --no-pager push origin release/1.0",
+    "env git push origin release/1.0",
+    "FOO=1 git push origin release/1.0",
+    "command git push origin release/1.0",
+    "bash -c 'git push origin release/1.0'",
+    "echo $(git push origin release/1.0)",
+    "echo `git push origin release/1.0`",
+    "(git push origin release/1.0)",
+    "cd repo && git push origin release/1.0",
+    "git push origin release/1.0 && git push origin main",
+    "git push origin release/1.0; ls",
+    "git push origin release/1.0 | tail",
+    "git push origin release/1.0 &",
+    "git push origin release/1.0 > log",
+    "git push origin release/1.0\ngit push origin main",
+    "git push origin release/1.0\nls",
+    "git push origin release/$(git branch --show-current)",
+    "git push origin release/*",
+  ])("Q1: still blocks the push: %s", (cmd) => {
+    const r = runHook(dir, "guard-bash.sh", bash(cmd));
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain("manual-only");
+  });
+
+  it("Q1: blocks the release form when the name is a tag", () => {
+    const repo = deployHarness();
+    git(repo, "init", "-q", "-b", "main");
+    git(repo, "commit", "-q", "--allow-empty", "-m", "init");
+    git(repo, "tag", "release/9.9");
+    expect(runHook(repo, "guard-bash.sh", bash("git push origin release/9.9")).code).toBe(2);
+    expect(runHook(repo, "guard-bash.sh", bash("git push origin release/9.8")).code).toBe(0);
   });
 
   it("blocks a forbidden package manager", () => {
@@ -424,10 +493,10 @@ describe("guard-file: secret reads", () => {
     }
   });
 
-  it.each([".claude/tmp/S1/TASKS.JSON", ".Claude/tmp/s1/tasks.json"])(
-    "a case-disguised write to an existing tasks.json is blocked where it is the same file: %s",
+  it.each([".claude/tmp/S1/SUBTASKS.JSON", ".Claude/tmp/s1/subtasks.json"])(
+    "a case-disguised write to an existing subtasks.json is blocked where it is the same file: %s",
     (rel) => {
-      write(dir, ".claude/tmp/s1/tasks.json", "{}");
+      write(dir, ".claude/tmp/s1/subtasks.json", "{}");
       // A valid fresh plan, so only the "already exists" check can block it. On a case-insensitive disk
       // (macOS, Windows) the disguised path is the existing file → blocked; on a case-sensitive one (Linux
       // CI) it is a different, new file → a fresh plan is allowed.
@@ -443,9 +512,9 @@ describe("guard-file: secret reads", () => {
     }
   );
 
-  it("lets Read through on an existing tasks.json (the write-block is for writes only)", () => {
-    write(dir, ".claude/tmp/s1/tasks.json", "{}");
-    const r = runHook(dir, "guard-file.sh", readTool(join(dir, ".claude/tmp/s1/tasks.json")));
+  it("lets Read through on an existing subtasks.json (the write-block is for writes only)", () => {
+    write(dir, ".claude/tmp/s1/subtasks.json", "{}");
+    const r = runHook(dir, "guard-file.sh", readTool(join(dir, ".claude/tmp/s1/subtasks.json")));
     expect(r.code).toBe(0);
     expect(r.stdout).toBe("");
   });

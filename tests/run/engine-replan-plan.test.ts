@@ -1,6 +1,6 @@
 /**
  * replan1: the plan step while the replan marker is set — the prompt's replan block, the checks of the new
- * sub-tasks, tasks.json as done, deferred, then new entries, and a replan that fails twice. Spec:
+ * sub-tasks, subtasks.json as done, deferred, then new entries, and a replan that fails twice. Spec:
  * docs/specs/replan1/SPEC.md, Contract "Plan step in replan", AC-4, AC-11.
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -10,9 +10,9 @@ import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { verifyIds } from "../../src/run/engine/accept-card.js";
 import { newTask } from "../../src/run/engine/context.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import type { RunTask } from "../../src/run/types.js";
+import type { CycleRecord } from "../../src/run/types.js";
 import { DEAD_PID, impl, makeFakeExecutable, repo, sh, text, type Json, type Repo } from "./engine-fixture.js";
-import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, twoTasksDone, TWO_TASKS, type PlanTask } from "./engine-task-fixture.js";
+import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, twoTasksDone, TWO_TASKS, type PlanSubtask } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -24,9 +24,9 @@ const COPY_PATH = ".claude/tmp/B1/tasks.before-replan.json";
 const LIVE = process.pid;
 
 /** T1 and T2 of TWO_TASKS, then T3, which the BLOCKED call leaves open. */
-const THREE_TASKS: PlanTask[] = [...TWO_TASKS, { id: "T3", ac: ["AC-2"], desc: "make the bye wave", verify: "test -f wave.txt" }];
+const THREE_TASKS: PlanSubtask[] = [...TWO_TASKS, { id: "T3", ac: ["AC-2"], desc: "make the bye wave", verify: "test -f wave.txt" }];
 /** The new sub-task of a good replan: it covers the changed AC-2 and the added AC-3. */
-const T4: PlanTask = { id: "T4", ac: ["AC-2", "AC-3"], desc: "say bye in one line and wave", verify: "test -f wave.txt" };
+const T4: PlanSubtask = { id: "T4", ac: ["AC-2", "AC-3"], desc: "say bye in one line and wave", verify: "test -f wave.txt" };
 
 /** The spec with AC-2 reworded and AC-3 added: criteria added AC-3, changed AC-2. */
 const changedSpec = (): string =>
@@ -47,11 +47,11 @@ const DEFERRED = { reason: "needs the key", limitReason: "attempts" as const, at
  * implement:T3 finds the change, and the run waits at gate:spec-approve. `replans` are the plan calls after `p`.
  * `records` changes the run-file records before `p` (a deferred T2, a T1 not done).
  */
-async function toChanged(replans: Json[], records: (t: RunTask) => RunTask = (t) => t): Promise<Repo> {
+async function toChanged(replans: Json[], records: (t: CycleRecord) => CycleRecord = (t) => t): Promise<Repo> {
   const r = repo({ extra: { specFlow: "branch" } });
   git(r.dir, "switch", "-q", "-c", WORK);
   r.script([scout(), clarify(), spec(), plan({ tasks: THREE_TASKS }), ...twoTasksDone(), impl({ status: "BLOCKED", report: "the wave is unclear" }), ...replans]);
-  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
   expect(await resumeRun({ ...r.opts({ gate: ["a", "a"], pid: LIVE }) }), text(r)).toBe(3);
   expect(r.run()).toMatchObject({ next: "gate:limit", limitReason: "blocked", returnTo: "implement:T3" });
   write(r.dir, SPEC_PATH, changedSpec());
@@ -68,8 +68,8 @@ async function toChanged(replans: Json[], records: (t: RunTask) => RunTask = (t)
  */
 const answerP = async (r: Repo, pid = LIVE): Promise<number> => resumeRun({ ...r.opts({ gate: [`p ${REASON}`], pid }) });
 
-const deferT2 = (t: RunTask): RunTask => (t.id === "T2" ? { ...t, commit: null, deferred: DEFERRED } : t);
-const undoT1 = (t: RunTask): RunTask => (t.id === "T1" ? { ...t, commit: null } : t);
+const deferT2 = (t: CycleRecord): CycleRecord => (t.id === "T2" ? { ...t, commit: null, deferred: DEFERRED } : t);
+const undoT1 = (t: CycleRecord): CycleRecord => (t.id === "T1" ? { ...t, commit: null } : t);
 
 describe("replan1: the plan step while the replan marker is set (AC-4)", () => {
   it("replan1 AC-4: the plan role gets the done sub-tasks read-only, the deferred ids and the criteria change", async () => {
@@ -84,7 +84,7 @@ describe("replan1: the plan step while the replan marker is set (AC-4)", () => {
     expect(prompt).toContain("Return only new sub-tasks. Put every added or changed criterion into the ac of a new sub-task.");
   });
 
-  it("replan1 AC-4: tasks.json is the done entries unchanged, the deferred entries, then the new sub-tasks; the run waits at gate:plan-approve", async () => {
+  it("replan1 AC-4: subtasks.json is the done entries unchanged, the deferred entries, then the new sub-tasks; the run waits at gate:plan-approve", async () => {
     const r = await toChanged([plan({ tasks: [T4] })], deferT2);
     const commits = sh(r.dir, "rev-list", "HEAD~0");
     expect(await answerP(r), text(r)).toBe(3);
@@ -103,7 +103,7 @@ describe("replan1: the plan step while the replan marker is set (AC-4)", () => {
     expect(sh(r.dir, "rev-list", "HEAD~1")).toBe(commits);
   });
 
-  it("replan1 AC-4: with no deferred sub-task, tasks.json is the done entries, then the new ones", async () => {
+  it("replan1 AC-4: with no deferred sub-task, subtasks.json is the done entries, then the new ones", async () => {
     const r = await toChanged([plan({ tasks: [T4] })]);
     expect(await answerP(r), text(r)).toBe(3);
     const now = entries(r, TASKS_PATH);
@@ -116,7 +116,7 @@ describe("replan1: the plan step while the replan marker is set (AC-4)", () => {
     const r = await toChanged([plan({ tasks: [T4] })], deferT2);
     expect(await answerP(r), text(r)).toBe(3);
     const now = entries(r, TASKS_PATH);
-    // With no deferred sub-task the final check is `.claude/bin/verify` with no ids: every entry of tasks.json.
+    // With no deferred sub-task the final check is `.claude/bin/verify` with no ids: every entry of subtasks.json.
     expect(now.find((e) => e.id === "T1")).toMatchObject({ verify: "test -f hello.txt" });
     // With one, it runs the ids of the plan records not deferred: the done T1 stays in, next to the new T4.
     const run = r.run();
@@ -126,7 +126,7 @@ describe("replan1: the plan step while the replan marker is set (AC-4)", () => {
 });
 
 /** The first plan call breaks a check and the second is good: the problem goes to the second call. */
-const CASES: { name: string; bad: PlanTask[]; records?: (t: RunTask) => RunTask; problem: string }[] = [
+const CASES: { name: string; bad: PlanSubtask[]; records?: (t: CycleRecord) => CycleRecord; problem: string }[] = [
   { name: "a reused done id", bad: [{ ...T4, id: "T1" }], problem: "task T1 is done or deferred; use a new id" },
   { name: "a reused deferred id", bad: [{ ...T4, id: "T2" }], records: deferT2, problem: "task T2 is done or deferred; use a new id" },
   { name: "an id the spec lacks", bad: [{ ...T4, ac: ["AC-2", "AC-3", "AC-9"] }], problem: "task T4 covers AC-9, which the spec does not have" },
@@ -168,7 +168,7 @@ describe("replan1: a replan output that breaks a check is undone and run once mo
     expect(ids(entries(r, TASKS_PATH))).toEqual(["T1", "T2", "T4"]);
   });
 
-  /** Fails twice, so the run stays at plan with the marker; then `tasks` is written as a leftover tasks.json. */
+  /** Fails twice, so the run stays at plan with the marker; then `tasks` is written as a leftover subtasks.json. */
   async function leftover(tasks: (old: Json[]) => Json[], replans: Json[]): Promise<{ r: Repo; calls: number }> {
     const bad = plan({ tasks: [{ ...T4, id: "T1" }] });
     const r = await toChanged([bad, bad, ...replans]);
@@ -177,9 +177,9 @@ describe("replan1: a replan output that breaks a check is undone and run once mo
     return { r, calls: planPrompts(r).length };
   }
 
-  const newEntry = (t: PlanTask): Json => ({ id: t.id, ac: t.ac, tier: "S", complexity: "low", desc: t.desc, verify: t.verify, passes: false });
+  const newEntry = (t: PlanSubtask): Json => ({ id: t.id, ac: t.ac, tier: "S", complexity: "low", desc: t.desc, verify: t.verify, passes: false });
 
-  it("replan1 AC-11: in replan a leftover tasks.json that passes the replan checks is kept", async () => {
+  it("replan1 AC-11: in replan a leftover subtasks.json that passes the replan checks is kept", async () => {
     const { r, calls } = await leftover((old) => [...old.slice(0, 2), newEntry({ ...T4, desc: "the leftover T4" })], []);
     expect(await resumeRun({ ...r.opts({ pid: LIVE }) }), text(r)).toBe(3);
     expect(planPrompts(r)).toHaveLength(calls);
@@ -187,7 +187,7 @@ describe("replan1: a replan output that breaks a check is undone and run once mo
     expect(entries(r, TASKS_PATH).at(-1)).toMatchObject({ id: "T4", desc: "the leftover T4" });
   });
 
-  it("replan1 AC-11: in replan a leftover tasks.json that breaks a replan check is deleted and the replan runs again", async () => {
+  it("replan1 AC-11: in replan a leftover subtasks.json that breaks a replan check is deleted and the replan runs again", async () => {
     // Every criterion is covered, but the changed AC-2 is in no new sub-task.
     const { r, calls } = await leftover((old) => [...old.slice(0, 2), newEntry({ ...T4, ac: ["AC-3"], desc: "the leftover T4" })], [plan({ tasks: [T4] })]);
     expect(await resumeRun({ ...r.opts({ pid: LIVE }) }), text(r)).toBe(3);

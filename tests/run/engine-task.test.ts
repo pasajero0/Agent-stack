@@ -1,497 +1,615 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { chmodSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { cleanupProjects, git, write } from "../hooks/fixture.js";
+import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { transition } from "../../src/run/engine/transitions.js";
-import { offeredStageId } from "../../src/run/engine/steps-task.js";
-import { readLock } from "../../src/run/store.js";
-import { impl, makeFakeExecutable, repo, review, sh, text } from "./engine-fixture.js";
-import {
-  clarify,
-  scout,
-  mergeSpec,
-  plan,
-  spec,
-  SPEC_BRANCH,
-  SPEC_PATH,
-  specMd,
-  STAGE,
-  TASK_DESC,
-  TASKS_PATH,
-  toSpecMerge,
-  twoTasksDone,
-  WORK_BRANCH,
-} from "./engine-task-fixture.js";
+import { listRuns, readLock } from "../../src/run/store.js";
+import { runCommand } from "../../src/commands/run.js";
+import { humanFeedback } from "../../src/run/engine/gates/common.js";
+import { BRANCH, DESC, impl, lines, makeFakeExecutable, quickRepo, repo, review, sh, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
 
-describe("task mode: clarify, answers and the spec", () => {
-  it("v04 AC-5: run task starts with clarify on Opus and creates no branch before the answers", async () => {
-    const r = repo();
-    r.script([scout(), clarify()]);
-    const code = await startRun({ ...r.opts(), mode: "task", description: TASK_DESC });
-    expect(code, text(r)).toBe(3);
-    const run = r.run();
-    expect(run.next).toBe("gate:answers");
-    expect(run.createdBranches).toEqual([]);
-    expect(sh(r.dir, "branch", "--show-current")).toBe("main");
-    // scout1 AC-1: the scout call comes first; clarify is the second call.
-    const argv = r.logged()[1]?.argv ?? [];
-    expect(argv[argv.indexOf("--model") + 1]).toBe("opus");
-  });
-
-  it("v04 AC-6: clarify output is stored as proposal and gate:answers shows the questions, size and stage", async () => {
-    const r = repo();
-    r.script([scout(), clarify()]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC })).toBe(3);
-    const run = r.run();
-    expect(run.proposal).toMatchObject({ size: "task", stage: { id: STAGE } });
-    const t = text(r);
-    for (const want of ["Which file?", "hello.txt", "task", STAGE]) expect(t).toContain(want);
-  });
-
-  it("v04 AC-6: each question's prompt says that Enter takes the recommended answer", async () => {
-    const r = repo();
-    r.script([scout(), clarify()]);
-    const asked: string[] = [];
-    const p = { ask: async (q: string) => (asked.push(q), null), close: () => {} };
-    expect(await startRun({ ...r.opts(), prompter: p, mode: "task", description: TASK_DESC })).toBe(3);
-    expect(asked[0]).toBe("answer 1 (Enter = recommended, or type your own)> ");
-  });
-
-  describe("v04 AC-59: the spec's terms are checked after the spec role", () => {
-    const withTerms = (terms: string): string => specMd().replace("## Acceptance criteria", `## Terms\n\n${terms}\n## Acceptance criteria`);
-    /** A repo whose base commit has docs/GLOSSARY.md with one headword, Greeting. */
-    function glossaryRepo(): ReturnType<typeof repo> {
-      const r = repo();
-      write(r.dir, "docs/GLOSSARY.md", "# Glossary\n\n- **Greeting** — what the file says.\n");
-      sh(r.dir, "add", "-A");
-      sh(r.dir, "commit", "-q", "-m", "docs: glossary");
-      return r;
-    }
-    const start = (r: ReturnType<typeof repo>) => startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
-
-    it("v04 AC-59: an unlisted term undoes the spec and re-runs the role with trace's output", async () => {
-      const r = glossaryRepo();
-      r.script([
-        scout(),
-        clarify(),
-        spec({ writes: { [SPEC_PATH]: withTerms("- **Greeting** — shared.\n- **Wave** — new word.\n") } }),
-        spec({ writes: { [SPEC_PATH]: withTerms("- **Greeting** — shared.\n- **Wave** (local): this spec only.\n") } }),
-      ]);
-      expect(await start(r), text(r)).toBe(3);
-      expect(r.run().next).toBe("gate:spec-merge");
-      expect(r.logged().length).toBe(4);
-      expect(r.logged()[3]?.prompt).toMatch(/FROM THE PROGRAM[\s\S]*terms not in docs\/GLOSSARY\.md: Wave/);
-      expect(sh(r.dir, "show", `${SPEC_BRANCH}:${SPEC_PATH}`)).toContain("**Wave** (local)");
-    });
-
-    it("v04 AC-8: a glossary edit by the spec role is in bounds and committed with the spec", async () => {
-      const r = glossaryRepo();
-      const glossary = "# Glossary\n\n- **Greeting** — what the file says.\n- **Wave** — a farewell.\n";
-      r.script([scout(), clarify(), spec({ writes: { [SPEC_PATH]: withTerms("- **Wave** — shared now.\n"), "docs/GLOSSARY.md": glossary } })]);
-      expect(await start(r), text(r)).toBe(3);
-      expect(r.logged().length).toBe(3);
-      expect(sh(r.dir, "show", "--stat", "--format=", SPEC_BRANCH)).toContain("docs/GLOSSARY.md");
-    });
-
-    it("v04 AC-59: unlisted terms twice exit 1 at spec", async () => {
-      const r = glossaryRepo();
-      const bad = spec({ writes: { [SPEC_PATH]: withTerms("- **Wave** — new word.\n") } });
-      r.script([scout(), clarify(), bad, bad]);
-      expect(await start(r)).toBe(1);
-      expect(r.run().next).toBe("spec");
-      expect(text(r)).toContain("Wave");
-    });
-  });
-
-  it("v04 AC-8: the confirmed answers create spec/<stage> from the base ref and the spec is committed as docs(<stage>): spec — <title>", async () => {
-    const r = repo();
-    const main = sh(r.dir, "rev-parse", "main");
-    r.script([scout(), clarify(), spec()]);
-    const code = await startRun({ ...r.opts({ gate: ["README.md please", "story", ""] }), mode: "task", description: TASK_DESC });
-    expect(code, text(r)).toBe(3);
-    const run = r.run();
-    expect(run.answers).toEqual([{ question: "Which file?", answer: "README.md please" }]);
-    expect(run.size).toBe("story");
-    expect(run.stage).toBe(STAGE);
-    expect(run.createdBranches).toEqual([SPEC_BRANCH]);
-    expect(sh(r.dir, "rev-parse", `${SPEC_BRANCH}~1`)).toBe(main);
-    expect(sh(r.dir, "log", "-1", "--format=%s", SPEC_BRANCH)).toBe("docs(b1): spec — Add a greeting");
-    expect(sh(r.dir, "show", "--name-only", "--format=", SPEC_BRANCH)).toBe(SPEC_PATH);
-    expect(r.run().gates.map((g) => `${g.gate} ${g.decision}`)).toEqual(["gate:answers confirm"]);
-  });
-
-  it("v04 AC-10: after the spec commit the run waits at gate:spec-merge with exit 3 and names the branch to merge", async () => {
-    const r = repo();
-    await toSpecMerge(r);
-    const run = r.run();
-    expect(run.next).toBe("gate:spec-merge");
-    expect(run.status).toBe("waiting");
-    expect(text(r)).toContain(SPEC_BRANCH);
-    expect(readLock(r.dir)?.id).toBe(run.id);
-  });
-
-  it("v04 AC-10: with no remote, the spec-merge gate prints the local merge commands and no push", async () => {
-    const r = repo();
-    await toSpecMerge(r);
-    const t = text(r);
-    expect(t).toContain(`git checkout main && git merge ${SPEC_BRANCH}`);
-    expect(t).not.toMatch(/push|pull request|git fetch/i);
-  });
-
-  it("v04 AC-10: with origin/<base>, the spec-merge gate says push, merge the pull request, then git fetch", async () => {
-    const r = repo();
-    sh(r.dir, "update-ref", "refs/remotes/origin/main", "HEAD");
-    await toSpecMerge(r);
-    const t = text(r);
-    for (const want of [`push -u origin ${SPEC_BRANCH}`, "pull request", "git fetch"]) expect(t).toContain(want);
-    expect(t).not.toContain("git merge");
-  });
-
-  it("v04 AC-9: an epic writes split.md, prints one run command per part and finishes without a branch or code", async () => {
-    const r = repo();
-    const split = [
-      { id: "B2", goal: "Add the parser" },
-      { id: "B3", goal: 'Add the "printer"' },
-      { id: "B4", goal: "Say it's $HOME\nand `done`" },
-    ];
-    r.script([scout(), clarify({ size: "epic", split })]);
-    const code = await startRun({ ...r.opts({ gate: ["", ""] }), mode: "task", description: TASK_DESC });
+describe("task run: the path", () => {
+  it("v04 AC-24: creates task/<slug> from HEAD, runs base-check and Q1, commits once and finishes without a push", async () => {
+    const r = quickRepo();
+    const head = sh(r.dir, "rev-parse", "HEAD");
+    const origin = join(r.dir, ".git", "origin.git");
+    git(r.dir, "init", "-q", "--bare", origin);
+    git(r.dir, "remote", "add", "origin", origin);
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const run = r.run();
     expect(run.status).toBe("finished");
-    expect(run.size).toBe("epic");
-    const md = readFileSync(join(r.dir, ".claude/tmp/runs", run.id, "split.md"), "utf8");
-    expect(md).toContain("B2");
-    expect(md).toContain("Add the parser");
-    expect(text(r)).toContain("agent-stack run story --stage B2 'Add the parser'");
-    expect(text(r)).toContain(`agent-stack run story --stage B3 'Add the "printer"'`);
-    expect(text(r)).toContain("agent-stack run story --stage B4 'Say it'\\''s $HOME and `done`'");
-    expect(r.logged().length).toBe(2);
-    expect(sh(r.dir, "branch", "--list")).toBe("* main");
+    expect(run.branch).toBe(BRANCH);
+    expect(run.createdBranches).toEqual([BRANCH]);
+    expect(run.baseCommit).toBe(head);
+    expect(sh(r.dir, "branch", "--show-current")).toBe(BRANCH);
+    expect(sh(r.dir, "rev-list", "--count", `main..${BRANCH}`)).toBe("1");
+    expect(sh(r.dir, "log", "-1", "--format=%s")).toBe("fix(task): fix the README line");
+    expect(sh(origin, "for-each-ref")).toBe("");
+    expect(run.tasks[0]?.commit).toBe(sh(r.dir, "rev-parse", "HEAD"));
     expect(readLock(r.dir)).toBeNull();
+    const calls = readdirSync(join(r.dir, ".claude/tmp/runs", run.id, "calls"));
+    expect(calls).toEqual(["1-implement.json"]);
+    expect(r.logged()[0]?.env.AGENT_STACK_RUN).toBe(run.id);
+    expect(text(r)).toContain("━━ Accept:");
+    expect(text(r)).toMatch(/-> implement:task-1 · implement · sonnet · medium · call 1\/40 \.\.\./);
+    expect(text(r)).toMatch(/ {3}ok in \d+s/);
   });
 
-  it("v04 AC-48: an invalid stage id is explained and asked again at the same gate (AC-7: pattern, spec dir, spec branch)", async () => {
+  it("v04 AC-25: a diff above smallReviewLines is reviewed before the commit; review notes are kept", async () => {
+    const r = repo({ run: { smallReviewLines: 3 } });
+    r.script([impl({ writes: { "notes.txt": lines(5) } }), review({ warning: "name the file better" })]);
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
+    expect(code, text(r)).toBe(0);
+    const task = r.run().tasks[0];
+    expect(task?.notes.join("\n")).toContain("name the file better");
+    expect(r.logged().length).toBe(2);
+    expect(sh(r.dir, "show", "--stat", "--format=%s", "HEAD")).toContain("notes.txt");
+  });
+
+  it("v04 AC-67: the review call gets the project's code-reviewer rules; without the agent the run exits 1 at review", async () => {
+    const r = repo({ run: { smallReviewLines: 3 } });
+    r.script([impl({ writes: { "notes.txt": lines(5) } }), review()]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
+    expect(r.logged()[1]?.prompt).toContain("You are a code reviewer. For each file:");
+    expect(r.logged()[0]?.prompt).toContain("You implement one task.");
+
+    const r2 = repo({ run: { smallReviewLines: 3 } });
+    rmSync(join(r2.dir, ".claude/agents/code-reviewer.md"));
+    git(r2.dir, "commit", "-q", "-am", "chore: no reviewer");
+    r2.script([impl({ writes: { "notes.txt": lines(5) } })]);
+    expect(await startRun({ ...r2.opts(), mode: "task", description: DESC })).toBe(1);
+    expect(r2.run().next).toBe("review:task-1");
+    expect(text(r2)).toMatch(/agent not found: .*code-reviewer\.md \(run agent-stack update\)/);
+  });
+
+  it("v04 AC-25: a diff within run.reviewSkip skips the review", async () => {
+    const r = quickRepo({ run: { smallReviewLines: 10 } });
+    r.script([impl({ writes: { "notes.txt": lines(5) } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
+    expect(r.logged().length).toBe(1);
+  });
+
+  it("v04 AC-46: an empty task diff records commit \"empty\", makes no commit and shows it at gate:accept", async () => {
     const r = repo();
-    write(r.dir, "docs/specs/B1/SPEC.md", specMd());
-    git(r.dir, "add", "-A");
-    git(r.dir, "commit", "-q", "-m", "docs: old spec");
-    git(r.dir, "branch", "spec/B2");
-    r.script([scout(), clarify(), spec({ stage: "B3" })]);
-    // The proposal B1 is taken, so B3 is offered (B2 is a branch); "greeting" and B2 fail; Enter takes B3.
-    const code = await startRun({ ...r.opts({ gate: ["", "", "greeting", "B2", ""] }), mode: "task", description: TASK_DESC });
-    expect(code, text(r)).toBe(3);
-    const t = text(r);
-    expect(t).toContain("docs/specs/B1");
-    expect(t).toContain("Stage id greeting cannot be used: it must be letters then digits, like A1");
-    expect(t).not.toContain("maps \"greeting-x\"");
-    expect(t).toContain("spec/B2");
-    expect(t).toContain("Stage id [B3]");
-    expect(t).not.toContain("Stage id [B1]");
+    const head = sh(r.dir, "rev-parse", "HEAD");
+    r.script([impl({})]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
+    expect(r.run().tasks[0]?.commit).toBe("empty");
+    expect(sh(r.dir, "rev-parse", "HEAD")).toBe(head);
+    expect(text(r)).toMatch(/task-1.*empty/);
+  });
+  it("v04 AC-20: an empty diff is reviewed by default (cycle1 AC-3), then records commit \"empty\" (AC-46)", async () => {
+    const r = repo();
+    r.script([impl({}), review()]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
+    expect(r.logged().length).toBe(2);
+    expect(r.run().tasks[0]?.commit).toBe("empty");
+  });
+});
+
+describe("task run: attempts, review and the fuse", () => {
+  it("v04 AC-34: a red check retries on Opus, then stops at gate:limit (attempts); cancel there (AC-31)", async () => {
+    const r = repo({ test: "test ! -f bad.txt" });
+    r.script([impl({ writes: { "bad.txt": "x\n" } }), impl({ writes: { "bad.txt": "y\n" }, model: "opus" })]);
+    const code = await startRun({ ...r.opts({ gate: ["c"] }), mode: "task", description: DESC });
+    expect(code, text(r)).toBe(0);
     const run = r.run();
-    expect(run.stage).toBe("B3");
-    expect(run.next).toBe("gate:spec-merge");
-    expect(run.gates.filter((g) => g.gate === "gate:answers").length).toBe(1);
+    expect(run.status).toBe("cancelled");
+    expect(run.tasks[0]?.attempts).toBe(2);
+    expect(run.tasks[0]?.lastFeedback).toContain("test ! -f bad.txt");
+    expect(run.tasks[0]?.lastFeedback).toContain("exited 1");
+    expect(run.gates.map((g) => `${g.gate} ${g.decision}`)).toEqual(["gate:limit cancel"]);
+    expect(text(r)).toContain("attempts");
+    expect(readLock(r.dir)).toBeNull();
+    expect(sh(r.dir, "branch", "--list", BRANCH)).toContain(BRANCH);
   });
 
-  it("v04 AC-48: a proposal that fails AC-7 is not the default; Enter takes the offered free id", async () => {
-    const r = repo();
-    r.script([scout(), clarify({ id: "greet" }), spec({ stage: "A1" })]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
+  it("v04 AC-34: a blocking review returns to implement as a new attempt on Opus", async () => {
+    const r = repo({ run: { smallReviewLines: 1 } });
+    r.script([
+      impl({ writes: { "notes.txt": lines(4) } }),
+      review({ quality: "fail" }),
+      impl({ model: "opus" }),
+      review(),
+    ]);
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
+    expect(code, text(r)).toBe(0);
+    const task = r.run().tasks[0];
+    expect(task?.attempts).toBe(2);
+    expect(task?.blockingCount).toBe(1);
+    expect(task?.lastFeedback).toContain("quality: fail");
+    expect(sh(r.dir, "rev-list", "--count", `main..${BRANCH}`)).toBe("1");
+  });
+
+  it("Q1: the task of a task run has no criteria list, yet verifyProves false still blocks it", async () => {
+    const r = repo({ run: { smallReviewLines: 1 } });
+    r.script([
+      impl({ writes: { "notes.txt": lines(4) } }),
+      review({ verifyProves: false }),
+      impl({ model: "opus" }),
+      review(),
+    ]);
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
+    expect(code, text(r)).toBe(0);
+    const task = r.run().tasks[0];
+    expect(task?.attempts).toBe(2);
+    expect(task?.lastFeedback).toContain("verify does not prove the task's criteria");
+  });
+
+  it("v04 AC-39: a blocking count not lower than at the previous review stops at gate:limit (review loop)", async () => {
+    const r = repo({ run: { smallReviewLines: 1 } });
+    r.script([
+      impl({ writes: { "notes.txt": lines(4) } }),
+      review({ verifyProves: false }),
+      impl({ model: "opus" }),
+      review({ quality: "fail" }),
+    ]);
+    const code = await startRun({ ...r.opts(), mode: "task", description: DESC });
     expect(code, text(r)).toBe(3);
-    expect(text(r)).toContain("Stage id greet cannot be used: it must be letters then digits, like A1");
-    expect(text(r)).toContain("Stage id [A1]");
-    expect(r.run().stage).toBe("A1");
-    expect(r.logged()[1]?.prompt).toContain("Ids already in use: none");
+    const run = r.run();
+    expect(run.status).toBe("waiting");
+    expect(run.next).toBe("gate:limit");
+    expect(run.limitReason).toBe("review-loop");
+    expect(run.returnTo).toBe("implement:task-1");
   });
 
-  it("v04 AC-48: a typo after a valid proposal goes back to the proposal, not to the typo", async () => {
+  it("v04 AC-35: the calls fuse stops at gate:limit before the next call; raising it returns there (AC-31)", async () => {
+    const r = repo({ run: { smallReviewLines: 1, fuse: { calls: 1 } } });
+    r.script([impl({ writes: { "notes.txt": lines(4) } }), review()]);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
+    let run = r.run();
+    expect(run.next).toBe("gate:limit");
+    expect(run.limitReason).toBe("fuse");
+    expect(run.returnTo).toBe("review:task-1");
+    expect(run.calls).toBe(1);
+    expect(r.logged().length).toBe(1);
+
+    const code = await resumeRun({ ...r.opts({ gate: ["f 1", "f 3", "a"] }) });
+    expect(code, text(r)).toBe(0);
+    run = r.run();
+    expect(run.status).toBe("finished");
+    expect(run.fuse).toEqual({ calls: 3 });
+    expect(run.calls).toBe(2);
+    expect(run.tasks[0]?.attempts).toBe(1);
+    expect(run.gates.map((g) => `${g.gate} ${g.decision}`)).toEqual(["gate:limit raise", "gate:accept accept"]);
+  });
+
+  it("v04 AC-31: BLOCKED goes to gate:limit (blocked) with the report; retry runs on Opus", async () => {
     const r = repo();
-    r.script([scout(), clarify(), spec()]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", "b-1", ""] }), mode: "task", description: TASK_DESC });
-    expect(code, text(r)).toBe(3);
-    expect(text(r).match(/Stage id \[B1\]/g)?.length).toBe(2);
-    expect(r.run().stage).toBe("B1");
+    r.script([
+      impl({ status: "BLOCKED", report: "the API key is missing", needs: ["which key?"] }),
+      impl({ model: "opus", writes: { "README.md": "# demo\nok\n" } }),
+    ]);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
+    let run = r.run();
+    expect(run.limitReason).toBe("blocked");
+    expect(run.tasks[0]?.lastFeedback).toContain("the API key is missing");
+    expect(run.humanDecisions).toEqual(["which key?"]);
+    expect(text(r)).toContain("the API key is missing");
+
+    const code = await resumeRun({ ...r.opts({ gate: ["r", "a"] }) });
+    expect(code, text(r)).toBe(0);
+    run = r.run();
+    expect(run.status).toBe("finished");
+    expect(run.tasks[0]?.attempts).toBe(2);
+    expect(run.humanDecisions).toEqual([]);
   });
 
-  it("v04 AC-48: the offered id takes the letters of the id in use with the highest number", () => {
-    expect(offeredStageId([])).toBe("A1");
-    expect(offeredStageId(["B1", "B2", "A7"])).toBe("A8");
-    expect(offeredStageId(["v04", "notes"])).toBe("v05"); // the number keeps its width
-  });
-
-  it("v04 AC-7: --stage pre-fills the stage id, and it is still validated", async () => {
+  it("v04 AC-64: TEST_CONFLICT goes to gate:limit (test-conflict); r with an answer retries on the same model, no attempt counted", async () => {
     const r = repo();
-    git(r.dir, "branch", "spec/C7");
-    r.script([scout(), clarify(), spec({ stage: "C8" })]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", "C8"] }), mode: "task", description: TASK_DESC, stage: "C7" });
-    expect(code, text(r)).toBe(3);
-    expect(text(r)).toContain("Stage id C7 cannot be used");
-    expect(text(r)).toContain("spec/C7");
-    expect(text(r)).not.toContain("[C7]"); // a failed id is never the default (AC-48)
-    expect(text(r)).toContain("Stage id [B1]"); // the proposal passes AC-7, so it is offered (AC-48)
-    expect(r.run().stage).toBe("C8");
-    expect(r.run().stagePrefill).toBe("C7");
-  });
+    const conflict = { test: "tests/readme.test.ts:has the line", criterion: "the README says fixed", reason: "the test wants broken" };
+    r.script([
+      impl({ status: "TEST_CONFLICT", conflict, writes: { "README.md": "# demo\nhalf\n" } }),
+      impl({ writes: { "README.md": "# demo\nfixed\n" } }),
+    ]);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
+    let run = r.run();
+    expect(run.limitReason).toBe("test-conflict");
+    expect(run.next).toBe("gate:limit");
+    expect(run.tasks[0]?.attempts).toBe(1);
+    const out = text(r);
+    expect(out).toContain("━━ Stopped: test-conflict ━━");
+    expect(out).toContain("tests/readme.test.ts:has the line");
+    expect(out).toContain("the test wants broken");
+    expect(out).toMatch(/r <text> — retry with your answer for the implementer/);
+    // The attempt's edits are kept for the retry.
+    expect(readFileSync(join(r.dir, "README.md"), "utf8")).toBe("# demo\nhalf\n");
 
-  it("v04 AC-7: a free --stage value is the default, and Enter takes it", async () => {
-    const r = repo();
-    r.script([scout(), clarify(), spec({ stage: "C7" })]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC, stage: "C7" });
-    expect(code, text(r)).toBe(3);
-    expect(text(r)).toContain("Stage id [C7]");
-    expect(r.run().stage).toBe("C7");
-  });
-
-  it("v04 AC-7: a branch under spec/<id>/ takes the id, and the offered id skips it", async () => {
-    const r = repo();
-    git(r.dir, "branch", "spec/A4");
-    git(r.dir, "branch", "spec/A5/wip");
-    write(r.dir, "docs/specs/README.md", "# specs\n");
-    git(r.dir, "add", "-A");
-    git(r.dir, "commit", "-q", "-m", "docs: specs readme");
-    r.script([scout(), clarify({ id: "A5" }), spec({ stage: "A6" })]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
-    expect(code, text(r)).toBe(3);
-    expect(text(r)).toContain("Stage id A5 cannot be used");
-    expect(text(r)).toContain("Stage id [A6]");
-    expect(r.run().stage).toBe("A6");
+    const code = await resumeRun({ ...r.opts({ gate: ["r the test is right, follow it", "a"] }) });
+    expect(code, text(r)).toBe(0);
+    run = r.run();
+    expect(run.status).toBe("finished");
+    expect(run.tasks[0]?.attempts).toBe(1);
+    const g = run.gates.find((x) => x.gate === "gate:limit");
+    expect(g).toMatchObject({ decision: "retry", comment: "the test is right, follow it", reason: "test-conflict" });
+    // The answer is the implementer's: a spec or plan role never reads it as FROM THE HUMAN (AC-57).
+    expect(g && humanFeedback({ ...run, gates: [g] })).toBeNull();
     const prompt = r.logged()[1]?.prompt ?? "";
-    expect(prompt).toContain("Ids already in use: A4, A5");
-    expect(prompt).toContain("Ids already in use: A4, A5.");
+    expect(prompt).toContain("FROM THE HUMAN: the test is right, follow it");
+    expect(prompt).toContain("the test wants broken");
   });
 
-  it("v04 AC-48: an id with other characters gets the same plain reason", async () => {
+  it("v04 AC-64: TEST_CONFLICT without its conflict is a schema mismatch, not a gate", async () => {
     const r = repo();
-    r.script([scout(), clarify(), spec()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", "A1 b", ""] }), mode: "task", description: TASK_DESC })).toBe(3);
-    expect(text(r)).toContain("Stage id A1 b cannot be used: it must be letters then digits, like A1");
+    r.script([impl({ status: "TEST_CONFLICT" }), impl({ status: "TEST_CONFLICT" })]);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
+    expect(r.run().limitReason).toBeNull();
+    expect(r.run().next).toBe("implement:task-1");
   });
 
-  it("v04 AC-7: --stage is kept apart from the confirmed stage, so an epic run leaves stage null", async () => {
+  it("v04 AC-66: a deleted frozen test stops at gate:limit (tests-changed); a allows it, and gate:accept lists it", async () => {
     const r = repo();
-    r.script([scout(), clarify({ size: "epic", split: [{ id: "B2", goal: "Add the parser" }] })]);
-    expect(await startRun({ ...r.opts({ gate: ["", ""] }), mode: "task", description: TASK_DESC, stage: "C7" })).toBe(0);
-    const run = r.run();
-    expect(run.size).toBe("epic");
-    expect(run.stage).toBeNull();
-    expect(run.stagePrefill).toBe("C7");
-  });
+    write(r.dir, "tests/readme.test.ts", 'it("a", () => {\n  expect(1).toBe(1);\n});\n');
+    git(r.dir, "add", "-A");
+    git(r.dir, "commit", "-q", "-m", "test: readme");
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n" }, deletes: ["tests/readme.test.ts"] })]);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
+    let run = r.run();
+    expect(run.limitReason).toBe("tests-changed");
+    expect(run.returnTo).toBe("checks:task-1");
+    expect(text(r)).toContain("deleted test file tests/readme.test.ts");
+    expect(text(r)).toMatch(/a — allow exactly these/);
 
-  it("v04 AC-9: a split part whose id fails the stage-id characters gets no command, only a note in split.md", async () => {
-    const r = repo();
-    const split = [
-      { id: "B2", goal: "Add the parser" },
-      { id: "B3; touch pwned", goal: "Add the printer" },
-      { id: ".B4", goal: "Add the docs" },
-    ];
-    r.script([scout(), clarify({ size: "epic", split })]);
-    expect(await startRun({ ...r.opts({ gate: ["", ""] }), mode: "task", description: TASK_DESC })).toBe(0);
-    const t = text(r);
-    expect(t).toContain("agent-stack run story --stage B2 'Add the parser'");
-    expect(t).not.toContain("--stage B3");
-    expect(t).not.toContain("--stage .B4");
-    const md = readFileSync(join(r.dir, ".claude/tmp/runs", r.run().id, "split.md"), "utf8");
-    expect(md).toContain("--stage B2");
-    expect(md).not.toContain("--stage B3");
-    expect(md).toMatch(/B3; touch pwned.*(dropped|not a valid)/);
-    expect(md).toMatch(/\.B4.*(dropped|not a valid)/);
-  });
-
-  it("v04 AC-28: c at gate:answers cancels the run before any branch exists", async () => {
-    const r = repo();
-    r.script([scout(), clarify()]);
-    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "task", description: TASK_DESC })).toBe(0);
-    expect(r.run().status).toBe("cancelled");
-    expect(sh(r.dir, "branch", "--list")).toBe("* main");
-  });
-
-  it("v04 AC-40: a spec role that writes outside its bounds is undone and re-run once with that feedback", async () => {
-    const r = repo();
-    r.script([scout(), clarify(), spec({ writes: { [SPEC_PATH]: specMd(), "src/code.ts": "x\n" } }), spec()]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
-    expect(code, text(r)).toBe(3);
-    expect(existsSync(join(r.dir, "src/code.ts"))).toBe(false);
-    expect(sh(r.dir, "show", "--name-only", "--format=", SPEC_BRANCH)).toBe(SPEC_PATH);
-    expect(r.logged().length).toBe(4);
-    expect(r.logged()[3]?.prompt).toMatch(/FROM THE PROGRAM[\s\S]*src\/code\.ts/);
-  });
-
-  it("v04 AC-8: specsDir and adrDir written with a trailing / (or a leading ./) still bound the spec role", async () => {
-    const r = repo({ extra: { specsDir: "docs/specs/", adrDir: "./docs/adr/" } });
-    r.script([scout(), clarify(), spec({ writes: { [SPEC_PATH]: specMd(), "docs/adr/0001-greeting.md": "# ADR\n" } })]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
-    expect(code, text(r)).toBe(3);
-    expect(r.run().next).toBe("gate:spec-merge");
-    expect(sh(r.dir, "show", "--name-only", "--format=", SPEC_BRANCH)).toBe(`docs/adr/0001-greeting.md\n${SPEC_PATH}`);
-    expect(r.logged().length).toBe(3);
-  });
-
-  it("v04 AC-40: a spec role that commits is reset and re-run; a second violation exits 1 with next kept", async () => {
-    const r = repo();
-    const commits = "git add docs && git commit -q -m sneaky";
-    r.script([scout(), clarify(), { ...spec(), exec: commits }, { ...spec(), exec: commits }]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
-    expect(code, text(r)).toBe(1);
-    const run = r.run();
-    expect(run.next).toBe("spec");
-    expect(sh(r.dir, "rev-parse", SPEC_BRANCH)).toBe(sh(r.dir, "rev-parse", "main"));
-    expect(text(r)).toMatch(/commit/);
-  });
-
-  it("v04 AC-44: a spec role that leaves no SPEC.md is re-run once, then the run exits 1 at spec", async () => {
-    const r = repo();
-    r.script([scout(), clarify(), spec({ writes: { "docs/specs/B1/notes.md": "x\n" } }), spec({ writes: {} })]);
-    const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
-    expect(code, text(r)).toBe(1);
-    expect(r.run().next).toBe("spec");
-    expect(text(r)).toContain(SPEC_PATH);
-    expect(r.logged().length).toBe(4);
-  });
-
-  it("v04 AC-49: a dirty tree right before spec/<stage> is created is refused with the changes listed", async () => {
-    const r = repo();
-    r.script([scout(), clarify(), spec()]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC })).toBe(3);
-    write(r.dir, "stray.txt", "x");
-    expect(await resumeRun({ ...r.opts({ gate: ["", "", ""] }) })).toBe(1);
-    expect(text(r)).toContain("stray.txt");
-    expect(r.run().next).toBe("spec");
-    expect(sh(r.dir, "branch", "--list", SPEC_BRANCH)).toBe("");
-  });
-});
-
-describe("task mode: gate:spec-merge", () => {
-  it("v04 AC-47: --resume with the spec not on the base ref stays at gate:spec-merge and exits 3 with the same steps", async () => {
-    const r = repo();
-    await toSpecMerge(r);
-    r.out.length = 0;
-    expect(await resumeRun({ ...r.opts() })).toBe(3);
-    const run = r.run();
-    expect(run.next).toBe("gate:spec-merge");
-    const t = text(r);
-    for (const want of [`git checkout main && git merge ${SPEC_BRANCH}`, SPEC_PATH]) expect(t).toContain(want);
-  });
-
-  it("v04 AC-11: --resume with the spec merged creates <stage>-<slug> from the base ref, sets branch and baseCommit, and runs plan", async () => {
-    const r = repo();
-    await toSpecMerge(r, [plan()]);
-    mergeSpec(r);
-    const main = sh(r.dir, "rev-parse", "main");
-    expect(await resumeRun({ ...r.opts() })).toBe(3);
-    const run = r.run();
-    expect(run.branch).toBe(WORK_BRANCH);
-    expect(run.baseCommit).toBe(main);
-    expect(run.createdBranches).toEqual([SPEC_BRANCH, WORK_BRANCH]);
-    expect(sh(r.dir, "branch", "--show-current")).toBe(WORK_BRANCH);
-    expect(run.next).toBe("gate:plan-approve");
-    expect(existsSync(join(r.dir, TASKS_PATH))).toBe(true);
-  });
-
-  it("v04 AC-54: an existing <stage>-<slug> branch this run did not create is refused at gate:spec-merge", async () => {
-    const r = repo();
-    await toSpecMerge(r, [plan()]);
-    mergeSpec(r);
-    git(r.dir, "branch", WORK_BRANCH);
-    expect(await resumeRun({ ...r.opts() })).toBe(1);
-    expect(text(r)).toContain(WORK_BRANCH);
-    expect(r.run().next).toBe("gate:spec-merge");
-  });
-});
-
-describe("task mode: the whole path", () => {
-  it("v04 AC-21: the happy path ends at gate:accept with the diff stat, checks, notes and cost, then finishes without a push", async () => {
-    const r = repo();
-    await toSpecMerge(r, [plan(), ...twoTasksDone()]);
-    mergeSpec(r);
     const code = await resumeRun({ ...r.opts({ gate: ["a", "a"] }) });
     expect(code, text(r)).toBe(0);
+    run = r.run();
+    expect(run.status).toBe("finished");
+    expect(run.tasks[0]?.attempts).toBe(1);
+    expect(run.tasks[0]?.allowedChanges).toEqual(["deleted test file tests/readme.test.ts"]);
+    expect(run.gates.map((g) => `${g.gate} ${g.decision}`)).toEqual(["gate:limit allow", "gate:accept accept"]);
+    expect(text(r)).toContain("test change allowed: deleted test file tests/readme.test.ts");
+  });
+
+  it("Q1: a test runner config that lists a new test file does not stop; gate:accept shows the line", async () => {
+    const r = repo();
+    write(r.dir, "vitest.config.ts", 'export default {\n  test: {\n    include: [\n      "tests/a.test.ts",\n    ],\n  },\n};\n');
+    write(r.dir, "tests/a.test.ts", 'it("a", () => {\n  expect(1).toBe(1);\n});\n');
+    git(r.dir, "add", "-A");
+    git(r.dir, "commit", "-q", "-m", "test: config");
+    r.script([
+      impl({
+        writes: {
+          "vitest.config.ts": 'export default {\n  test: {\n    include: [\n      "tests/a.test.ts",\n      "tests/b.test.ts",\n    ],\n  },\n};\n',
+          "tests/b.test.ts": 'it("b", () => {\n  expect(1).toBe(1);\n});\n',
+        },
+      }),
+    ]);
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
+    expect(code, text(r)).toBe(0);
     const run = r.run();
     expect(run.status).toBe("finished");
-    expect(run.tasks.map((t) => t.id)).toEqual(["T1", "T2"]);
-    expect(sh(r.dir, "log", "--format=%s", `main..${WORK_BRANCH}`)).toBe("fix(b1): add the bye file\nfix(b1): add the hello file");
-    const t = text(r);
-    expect(t).toContain("━━ Accept:");
-    expect(t).toContain("hello.txt");
-    expect(t).toContain(".claude/bin/verify T1 → 0");
-    expect(t).toContain("$0.0");
-    const tasks: unknown = JSON.parse(readFileSync(join(r.dir, TASKS_PATH), "utf8"));
-    expect(tasks).toMatchObject({ tasks: [{ id: "T1", passes: true }, { id: "T2", passes: true }] });
-    expect(readLock(r.dir)).toBeNull();
+    expect(run.limitReason).toBeNull();
+    expect(run.tasks[0]?.allowedChanges).toEqual([]);
+    expect(run.tasks[0]?.passedChanges).toEqual(["test config change passed: vitest.config.ts lists new test file(s) tests/b.test.ts"]);
+    expect(text(r)).toContain("task-1 test config change passed: vitest.config.ts lists new test file(s) tests/b.test.ts");
   });
 
-  it("v04 AC-21: with two plan tasks, gate:accept shows a final check of every task's verify", async () => {
+  it("v04 AC-66: a allows only the changes listed; one made while the gate waited stops again", async () => {
     const r = repo();
-    await toSpecMerge(r, [plan(), ...twoTasksDone()]);
-    mergeSpec(r);
-    expect(await resumeRun({ ...r.opts({ gate: ["a", "a"] }) }), text(r)).toBe(0);
-    expect(text(r)).toContain("Final check: .claude/bin/verify (every task) → 0");
+    write(r.dir, "tests/a.test.ts", 'it("a", () => {\n  expect(1).toBe(1);\n});\n');
+    write(r.dir, "tests/b.test.ts", 'it("b", () => {\n  expect(1).toBe(1);\n});\n');
+    git(r.dir, "add", "-A");
+    git(r.dir, "commit", "-q", "-m", "test: two");
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n" }, deletes: ["tests/a.test.ts"] })]);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
+    expect(r.run().tasks[0]?.pendingChanges).toEqual(["deleted test file tests/a.test.ts"]);
+    rmSync(join(r.dir, "tests/b.test.ts"));
+    expect(await resumeRun({ ...r.opts({ gate: ["a"] }) })).toBe(3);
+    const run = r.run();
+    expect(run.tasks[0]?.allowedChanges).toEqual(["deleted test file tests/a.test.ts"]);
+    expect(run.limitReason).toBe("tests-changed");
+    expect(run.tasks[0]?.pendingChanges).toEqual(["deleted test file tests/b.test.ts"]);
   });
 
-  it("v04 AC-61: a later task that breaks an earlier one's verify shows a red final check; a still accepts", async () => {
+  it("v04 AC-66: r at gate:limit (tests-changed) is a new attempt on the same route (Q1) with the list and the comment", async () => {
     const r = repo();
-    // T2 makes bye.txt (its own verify passes) and deletes hello.txt, which T1's verify needs.
-    const breaker = impl({ writes: { "bye.txt": "bye\n" }, exec: "rm hello.txt", subject: "Add the bye file" });
-    await toSpecMerge(r, [plan(), impl({ writes: { "hello.txt": "hello\n" }, subject: "Add the hello file" }), review(), breaker, review()]);
-    mergeSpec(r);
-    expect(await resumeRun({ ...r.opts({ gate: ["a", "a"] }) }), text(r)).toBe(0);
-    const t = text(r);
-    expect(t).toMatch(/Final check: \.claude\/bin\/verify \(every task\) → [1-9]\d* RED/);
-    expect(t).toContain("r with a comment adds a fix task; a accepts a red result");
-    expect(t).toContain("FAIL T1"); // the last lines of the red check (AC-61)
-    expect(r.run().status).toBe("finished");
-  });
-
-  it("v04 AC-21: with one plan task there is no final check", async () => {
-    const r = repo();
-    const one = [{ id: "T1", ac: ["AC-1", "AC-2"], verify: "test -f hello.txt" }];
-    await toSpecMerge(r, [plan({ tasks: one }), impl({ writes: { "hello.txt": "hello\n" }, subject: "Add the hello file" }), review()]);
-    mergeSpec(r);
-    expect(await resumeRun({ ...r.opts({ gate: ["a", "a"] }) }), text(r)).toBe(0);
-    expect(text(r)).toContain("━━ Accept:");
-    expect(text(r)).not.toContain("Final check");
-  });
-
-  it("v04 AC-21: the gate says when the final check ran on uncommitted changes", async () => {
-    const r = repo();
-    await toSpecMerge(r, [plan(), ...twoTasksDone()]);
-    mergeSpec(r);
-    expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3); // waits at gate:accept
-    expect(text(r)).not.toContain("uncommitted changes");
-    write(r.dir, "hand-fix.txt", "x\n");
-    r.out.length = 0;
-    expect(await resumeRun({ ...r.opts() })).toBe(3);
-    expect(text(r)).toContain("The final check ran on uncommitted changes");
-  });
-
-  it("v04 AC-20: each task's checks are its verify plus lint, then review, then the commit; the next task follows", async () => {
-    const r = repo({ lint: "true {file}", extra: { lintMatch: ["*.txt"] } });
-    await toSpecMerge(r, [plan(), ...twoTasksDone()]);
-    mergeSpec(r);
-    expect(await resumeRun({ ...r.opts({ gate: ["a", "a"] }) })).toBe(0);
-    const [t1, t2] = r.run().tasks;
-    expect(t1?.checks).toEqual([
-      { cmd: ".claude/bin/verify T1", exit: 0, skipped: false },
-      { cmd: "true './hello.txt'", exit: 0, skipped: false },
+    write(r.dir, "tests/readme.test.ts", 'it("a", () => {\n  expect(1).toBe(1);\n  expect(2).toBe(2);\n});\n');
+    git(r.dir, "add", "-A");
+    git(r.dir, "commit", "-q", "-m", "test: readme");
+    r.script([
+      impl({ writes: { "README.md": "# demo\nfixed\n", "tests/readme.test.ts": 'it("a", () => {\n  expect(1).toBe(1);\n});\n' } }),
+      // Q1: a changed test is not the model's weakness, so the new attempt keeps sonnet (not the retry route).
+      impl({ writes: { "tests/readme.test.ts": 'it("a", () => {\n  expect(1).toBe(1);\n  expect(2).toBe(2);\n});\n' } }),
     ]);
-    expect(t2?.checks.map((c) => c.cmd)).toEqual([".claude/bin/verify T2", "true './bye.txt'"]);
-    expect(r.logged().length).toBe(8);
-    expect(t1?.commit).toBe(sh(r.dir, "rev-parse", `${WORK_BRANCH}~1`));
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
+    expect(text(r)).toContain("tests/readme.test.ts: assertions 2 → 1");
+    const code = await resumeRun({ ...r.opts({ gate: ["r keep both assertions", "a"] }) });
+    expect(code, text(r)).toBe(0);
+    const run = r.run();
+    expect(run.tasks[0]?.attempts).toBe(2);
+    expect(run.tasks[0]?.allowedChanges).toEqual([]);
+    const g = run.gates.find((x) => x.gate === "gate:limit");
+    expect(g).toMatchObject({ decision: "retry", comment: "keep both assertions", reason: "tests-changed" });
+    expect(g && humanFeedback({ ...run, gates: [g] })).toBeNull();
+    const prompt = r.logged()[1]?.prompt ?? "";
+    expect(prompt).toContain("tests/readme.test.ts: assertions 2 → 1");
+    expect(prompt).toContain("FROM THE HUMAN: keep both assertions");
   });
 
-  it("v04 AC-1: the task-mode rows of the transition table", () => {
-    expect(transition("clarify", { type: "clarified" }, null).next).toBe("gate:answers");
-    expect(transition("gate:answers", { type: "answered" }, null).next).toBe("spec");
-    expect(transition("gate:answers", { type: "epic" }, null).status).toBe("finished");
-    expect(transition("spec", { type: "spec-done" }, null).next).toBe("gate:spec-merge");
-    expect(transition("gate:spec-merge", { type: "merged" }, null).next).toBe("plan");
-    expect(transition("plan", { type: "planned" }, null).next).toBe("gate:plan-approve");
-    expect(transition("gate:plan-approve", { type: "approve" }, null).next).toBe("base-check");
-    expect(transition("gate:plan-approve", { type: "reject" }, null).next).toBe("plan");
-    expect(transition("spec", { type: "fuse" }, null).next).toBe("gate:limit");
+  it("v04 AC-38: an implement call stopped at max turns is a failed attempt; its edits stay for the next one", async () => {
+    const r = quickRepo();
+    const turns = { type: "result", subtype: "error_max_turns", is_error: true, num_turns: 60, total_cost_usd: 0.02 };
+    r.script([
+      { expectRole: "implement", expectModel: "sonnet", writes: { "README.md": "# demo\nhalf\n" }, stdout: turns },
+      impl({ model: "opus" }),
+    ]);
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
+    expect(code, text(r)).toBe(0);
+    const run = r.run();
+    expect(run.tasks[0]?.attempts).toBe(2);
+    expect(run.tasks[0]?.lastFeedback).toContain("max turns");
+    expect(run.costUsd).toBeCloseTo(0.03);
+    expect(sh(r.dir, "show", "HEAD:README.md")).toBe("# demo\nhalf");
+  });
+
+  it("v04 AC-42: a commit refused by a git hook returns to implement with the hook's output", async () => {
+    const r = repo();
+    write(r.dir, ".git/hooks/commit-msg", "#!/bin/sh\nif [ -f .git/refuse-once ]; then rm .git/refuse-once; echo 'hook says no' >&2; exit 1; fi\n");
+    chmodSync(join(r.dir, ".git/hooks/commit-msg"), 0o755);
+    write(r.dir, ".git/refuse-once", "1");
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } }), impl({ model: "opus" })]);
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
+    expect(code, text(r)).toBe(0);
+    const task = r.run().tasks[0];
+    expect(task?.attempts).toBe(2);
+    expect(task?.lastFeedback).toContain("hook says no");
+    expect(sh(r.dir, "rev-list", "--count", `main..${BRANCH}`)).toBe("1");
+  });
+
+  it("v04 AC-43: implement committing by itself is soft-reset to taskBase and counted as a failed attempt", async () => {
+    const r = repo();
+    r.script([
+      impl({ writes: { "README.md": "# demo\nfixed\n" }, exec: "git add README.md && git commit -q -m sneaky" }),
+      impl({ model: "opus" }),
+    ]);
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
+    expect(code, text(r)).toBe(0);
+    const task = r.run().tasks[0];
+    expect(task?.attempts).toBe(2);
+    expect(task?.lastFeedback).toContain("commit");
+    expect(sh(r.dir, "log", "--format=%s", `main..${BRANCH}`)).toBe("fix(task): fix the README line");
+    expect(readFileSync(join(r.dir, "README.md"), "utf8")).toBe("# demo\nfixed\n");
+  });
+
+  it("v04 AC-43: implement switching the branch is returned to the run's branch, edits kept", async () => {
+    const r = repo();
+    r.script([
+      impl({ writes: { "README.md": "# demo\nfixed\n" }, exec: "git checkout -q -b stray" }),
+      impl({ model: "opus" }),
+    ]);
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
+    expect(code, text(r)).toBe(0);
+    expect(r.run().tasks[0]?.lastFeedback).toContain("branch");
+    expect(sh(r.dir, "branch", "--show-current")).toBe(BRANCH);
+    expect(sh(r.dir, "log", "-1", "--format=%s", BRANCH)).toBe("fix(task): fix the README line");
+  });
+  it("v04 AC-43: implement committing on the run's branch, then switching to main, is soft-reset on the run's branch", async () => {
+    const r = repo();
+    const main = sh(r.dir, "rev-parse", "main");
+    r.script([
+      impl({ writes: { "README.md": "# demo\nfixed\n" }, exec: "git add README.md && git commit -q -m sneaky && git checkout -q main" }),
+      impl({ model: "opus" }),
+    ]);
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
+    expect(code, text(r)).toBe(0);
+    const task = r.run().tasks[0];
+    expect(task?.attempts).toBe(2);
+    expect(task?.lastFeedback).toContain("commit");
+    expect(sh(r.dir, "branch", "--show-current")).toBe(BRANCH);
+    expect(sh(r.dir, "log", "--format=%s", `main..${BRANCH}`)).toBe("fix(task): fix the README line");
+    expect(sh(r.dir, "rev-parse", "main")).toBe(main);
+    expect(readFileSync(join(r.dir, "README.md"), "utf8")).toBe("# demo\nfixed\n");
+  });
+
+  it("v04 AC-43: implement committing, then running checkout -b stray, is soft-reset and returned, edits kept", async () => {
+    const r = repo();
+    r.script([
+      impl({ writes: { "README.md": "# demo\nfixed\n" }, exec: "git add README.md && git commit -q -m sneaky && git checkout -q -b stray" }),
+      impl({ model: "opus" }),
+    ]);
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
+    expect(code, text(r)).toBe(0);
+    const task = r.run().tasks[0];
+    expect(task?.attempts).toBe(2);
+    expect(task?.lastFeedback).toContain("commit");
+    expect(task?.lastFeedback).toContain("stray");
+    expect(sh(r.dir, "branch", "--show-current")).toBe(BRANCH);
+    expect(sh(r.dir, "log", "--format=%s", `main..${BRANCH}`)).toBe("fix(task): fix the README line");
+    expect(readFileSync(join(r.dir, "README.md"), "utf8")).toBe("# demo\nfixed\n");
+  });
+
+  it("v04 AC-35: a call ended by error_max_budget_usd goes to gate:limit (fuse); implement continues from git status", async () => {
+    const r = repo({ run: { fuse: { usd: 1 } } });
+    const budget = { type: "result", subtype: "error_max_budget_usd", is_error: true, num_turns: 9, total_cost_usd: 0.5 };
+    r.script([{ expectRole: "implement", expectModel: "sonnet", writes: { "README.md": "# demo\nhalf\n" }, stdout: budget, exit: 1 }]);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
+    const run = r.run();
+    expect(run.limitReason).toBe("fuse");
+    expect(run.returnTo).toBe("implement:task-1");
+    expect(run.tasks[0]?.attempts).toBe(1);
+    expect(run.tasks[0]?.lastFeedback).toContain("continue from `git status`");
+  });
+});
+
+describe("task run: failures that exit 1", () => {
+  it("v04 AC-36: an infrastructure failure keeps next, counts no attempt, exits 1; --resume retries the step", async () => {
+    const r = repo();
+    r.script([{ stdout: "not json", exit: 1 }, impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
+    let run = r.run();
+    expect(run.status).toBe("running");
+    expect(run.next).toBe("implement:task-1");
+    expect(run.tasks[0]?.attempts).toBe(1);
+    expect(text(r)).toContain("--resume");
+
+    const code = await resumeRun({ ...r.opts({ gate: ["a"] }) });
+    expect(code, text(r)).toBe(0);
+    run = r.run();
+    expect(run.status).toBe("finished");
+    expect(run.tasks[0]?.attempts).toBe(1);
+  });
+
+  it("v04 AC-37: a schema mismatch is re-run once; a second one keeps next and exits 1", async () => {
+    const r = repo();
+    const bad = { expectRole: "implement", output: { status: "DONE" } };
+    r.script([bad, bad]);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
+    const run = r.run();
+    expect(run.next).toBe("implement:task-1");
+    expect(run.calls).toBe(2);
+    expect(text(r)).toMatch(/schema/i);
+  });
+
+  it("v04 AC-41: a red test at base-check exits 1 naming the command and keeps next", async () => {
+    const r = repo({ test: "test -f ok.txt" });
+    r.script([]);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
+    expect(r.run().next).toBe("base-check");
+    expect(text(r)).toContain("test -f ok.txt");
+    expect(r.logged().length).toBe(0);
+  });
+
+  // The failing line is followed by more than 50 lines, so it is not in the last lines of the output.
+  const noisyScript = (exit: number): string => `echo " FAIL  tests/flaky.test.ts > adds"\nfor i in {1..60}; do echo "noise $i"; done\nexit ${exit}\n`;
+  const progressLog = (r: Repo): string => readFileSync(join(r.dir, ".claude/tmp/runs", r.run().id, "progress.log"), "utf8");
+
+  it("a red base check names the failing test before the last lines and records it in the progress log", async () => {
+    const r = repo({ test: "bash .git/noisy.sh" });
+    write(r.dir, ".git/noisy.sh", noisyScript(1));
+    r.script([]);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
+    const t = text(r);
+    expect(t).toContain("Failing tests (from the whole output):\n FAIL  tests/flaky.test.ts > adds\nLast lines of its output:\n");
+    expect(t).toContain("noise 60");
+    expect(progressLog(r)).toContain("\tbase-check\tFAIL  tests/flaky.test.ts > adds\n");
+  });
+
+  it("a green base check prints no failing lines", async () => {
+    const r = quickRepo({ test: "bash .git/noisy.sh" });
+    write(r.dir, ".git/noisy.sh", noisyScript(0));
+    r.script([impl({ writes: { "notes.txt": "n\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
+    expect(text(r)).not.toContain("Failing tests");
+    expect(text(r)).not.toContain("tests/flaky.test.ts");
+    expect(progressLog(r)).not.toContain("tests/flaky.test.ts");
+  });
+
+  it("v04 AC-62: a killed call counts as unknown cost, not $0, and the gate says so", async () => {
+    const r = quickRepo({ run: { stepTimeoutMin: 0.005 } }); // 300 ms per call
+    r.script([{ ...impl({ writes: { "late.txt": "x\n" } }), sleepMs: 5000 }, impl({ model: "opus", writes: { "notes.txt": "n\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
+    const run = r.run();
+    expect(run.costUnknownCalls).toBe(1);
+    expect(run.costUsd).toBeCloseTo(0.01);
+    expect(text(r)).toMatch(/over 2 calls, 1 with unknown cost/);
+    expect(text(r)).not.toContain("may count too little");
+  });
+
+  it("v04 AC-62: with a dollar fuse, unknown-cost calls are flagged as a fuse that may count too little", async () => {
+    const r = repo({ run: { stepTimeoutMin: 0.005, fuse: { usd: 5 } } });
+    r.script([{ ...impl({ writes: { "late.txt": "x\n" } }), sleepMs: 5000 }, impl({ model: "opus", writes: { "notes.txt": "n\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
+    expect(text(r)).toContain("the dollar fuse may count too little");
+  });
+
+  // The test command hangs while .git/slow exists (outside the task diff); the limit is 0.003 min = 180 ms.
+  // allow1: the brackets live in a script file; its command is in the default allow list.
+  const SLOW = "bash .git/slow.sh";
+  const FAST_LIMIT = { checkTimeoutMin: 0.003 };
+  const slowRepo = (): Repo => {
+    const r = quickRepo({ test: SLOW, run: FAST_LIMIT });
+    write(r.dir, ".git/slow.sh", "if [ -f .git/slow ]; then sleep 5; fi\n");
+    return r;
+  };
+
+  it("v04 AC-60 (Q1): a task check that times out fails the attempt, and the next attempt hears of it", async () => {
+    const r = slowRepo();
+    r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } }), impl({ model: "opus", writes: { "more.txt": "x\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "task", description: DESC }), text(r)).toBe(0);
+    const run = r.run();
+    expect(run.tasks[0]?.attempts).toBe(2);
+    expect(r.logged().length).toBe(2);
+    expect(r.logged()[1]?.prompt).toMatch(/timed out after .*checkTimeoutMin/);
+    expect(r.logged()[1]?.prompt).toContain(SLOW);
+    expect(run.tasks[0]?.lastFeedback).toMatch(/timed out after .*checkTimeoutMin/);
+  });
+
+  it("v04 AC-60 (Q1): after the last attempt a timed-out check stops at gate:limit (attempts)", async () => {
+    const r = slowRepo();
+    r.script([impl({ writes: { "notes.txt": "n\n", ".git/slow": "" } }), impl({ model: "opus", writes: { "more.txt": "x\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "task", description: DESC }), text(r)).toBe(0);
+    expect(r.run().gates.map((g) => `${g.gate} ${g.decision}`)).toEqual(["gate:limit cancel"]);
+    expect(text(r)).toContain("attempts");
+  });
+
+  it("v04 AC-60: a base-check test that times out exits 1 with the limit, not as a red base", async () => {
+    const r = repo({ test: "sleep 5", run: FAST_LIMIT });
+    r.script([]);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
+    expect(r.run().next).toBe("base-check");
+    const t = text(r);
+    expect(t).toMatch(/timed out after .*checkTimeoutMin/);
+    expect(t).not.toContain("the base is red");
+  });
+});
+
+describe("refusals", () => {
+  it("v04 AC-54: an empty description, a detached HEAD, an existing task branch and a custom story stagePattern are refused", async () => {
+    const r = repo();
+    expect(await startRun({ ...r.opts(), mode: "task", description: "   " })).toBe(1);
+    expect(text(r)).toMatch(/description/i);
+
+    git(r.dir, "branch", BRANCH);
+    r.out.length = 0;
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
+    expect(text(r)).toContain(BRANCH);
+
+    git(r.dir, "checkout", "-q", "--detach");
+    r.out.length = 0;
+    expect(await startRun({ ...r.opts(), mode: "task", description: "other" })).toBe(1);
+    expect(text(r)).toMatch(/detached/i);
+    git(r.dir, "checkout", "-q", "main");
+
+    patchGates(r.dir, { stagePattern: "^(x[0-9]+)" });
+    git(r.dir, "commit", "-q", "-am", "chore: custom pattern");
+    r.out.length = 0;
+    expect(await startRun({ ...r.opts(), mode: "story", description: "a feature" })).toBe(1);
+    expect(text(r)).toContain("stagePattern");
+    expect(listRuns(r.dir)).toEqual([]);
+  });
+
+  it("v04 AC-54: the CLI refuses an unknown mode and a missing description with code 1", async () => {
+    const r = repo();
+    const out: string[] = [];
+    expect(await runCommand("bogus", "x", {}, { projectDir: r.dir, out: (l) => out.push(l) })).toBe(1);
+    expect(out.join("\n")).toContain("bogus");
+    expect(await runCommand("task", undefined, {}, { projectDir: r.dir, out: (l) => out.push(l) })).toBe(1);
+    expect(await runCommand(undefined, undefined, { status: true }, { projectDir: r.dir, out: (l) => out.push(l) })).toBe(0);
+  });
+
+  it("v04 AC-49: a dirty tree is refused at the start and the changes are listed", async () => {
+    const r = repo();
+    write(r.dir, "stray.txt", "x");
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
+    expect(text(r)).toContain("stray.txt");
+    expect(listRuns(r.dir)).toEqual([]);
+  });
+});
+
+describe("transitions", () => {
+  it("v04 AC-1: the next step comes from the table; an unknown (next, event) pair throws", () => {
+    expect(transition("base-check", { type: "green", task: "task-1" }, null)).toEqual({ next: "implement:task-1", status: "running" });
+    expect(transition("checks:task-1", { type: "review" }, null)).toEqual({ next: "review:task-1", status: "running" });
+    expect(transition("commit:task-1", { type: "committed-last" }, null)).toEqual({ next: "gate:measure", status: "running" });
+    expect(transition("gate:limit", { type: "resume" }, "review:task-1")).toEqual({ next: "review:task-1", status: "running" });
+    expect(transition("gate:accept", { type: "accept" }, null)).toEqual({ next: "gate:accept", status: "finished" });
+    expect(() => transition("base-check", { type: "accept" }, null)).toThrow(/base-check/);
+    expect(() => transition("implement:task-1", { type: "review" }, null)).toThrow();
   });
 });

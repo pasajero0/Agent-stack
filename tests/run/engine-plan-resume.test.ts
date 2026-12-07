@@ -8,12 +8,12 @@ import { readPlan } from "../../src/run/engine/plan-file.js";
 import { loadRunConfig } from "../../src/run/config.js";
 import { RunError } from "../../src/run/errors.js";
 import { makeFakeExecutable, text, type Json, type Repo, repo } from "./engine-fixture.js";
-import { patchRun, plan, planTasks, STAGE, TASKS_PATH, toPlanApprove, TWO_TASKS, WORK_BRANCH, type PlanTask } from "./engine-task-fixture.js";
+import { patchRun, plan, planSubtasks, STAGE, TASKS_PATH, toPlanApprove, TWO_TASKS, WORK_BRANCH, type PlanSubtask } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
 
-const HEAD = `.claude/tmp/${STAGE}/tasks.json is no longer a valid plan:`;
+const HEAD = `.claude/tmp/${STAGE}/subtasks.json is no longer a valid plan:`;
 const cancel = (id: string): string => `or cancel the run: ${commandName()} run --cancel ${id}.`;
 const noComplexity = (task: string, id: string): string =>
   `${HEAD} task ${task} needs a complexity of low, medium or high. Add "complexity" to each task by hand, ${cancel(id)}`;
@@ -22,9 +22,9 @@ const noSplit = (task: string, id: string): string =>
 const longSplit = (task: string, id: string): string =>
   `${HEAD} task ${task}: splitReason must be at most 80 characters. Shorten it by hand, ${cancel(id)}`;
 
-/** The tasks.json text with each task changed by `edit` (e.g. a 0.4.7 plan: no complexity). */
-function planText(tasks: PlanTask[], edit: (t: Json) => Json): string {
-  return JSON.stringify({ stage: STAGE, tasks: planTasks(tasks).map(edit) });
+/** The subtasks.json text with each task changed by `edit` (e.g. a 0.4.7 plan: no complexity). */
+function planText(tasks: PlanSubtask[], edit: (t: Json) => Json): string {
+  return JSON.stringify({ stage: STAGE, tasks: planSubtasks(tasks).map(edit) });
 }
 
 const without =
@@ -37,7 +37,7 @@ const OLD_PLAN = planText(TWO_TASKS, without("complexity"));
 
 const runFilePath = (r: Repo): string => join(r.dir, ".claude/tmp/runs", r.run().id, "run.json");
 
-/** A task run at gate:plan-approve (exit 3), with `tasks` written over its tasks.json. */
+/** A story run at gate:plan-approve (exit 3), with `tasks` written over its subtasks.json. */
 async function atPlanApprove(r: Repo, tasks: string, after: Json[] = [plan()]): Promise<void> {
   await toPlanApprove(r, after);
   write(r.dir, TASKS_PATH, tasks);

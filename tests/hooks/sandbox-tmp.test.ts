@@ -18,7 +18,7 @@ describe("Q1: harness temp files stay where the sandbox allows", () => {
     write(dir, "README.md", "# demo\n");
     git(dir, "add", "README.md");
     git(dir, "commit", "-q", "-m", "init");
-    write(dir, ".claude/tmp/A0/tasks.json", JSON.stringify({ stage: "A0", tasks: [{ id: "T1", verify: "true", passes: false }] }));
+    write(dir, ".claude/tmp/A0/subtasks.json", JSON.stringify({ stage: "A0", tasks: [{ id: "T1", verify: "true", passes: false }] }));
     git(dir, "checkout", "-q", "-b", "A0-x");
     // A mktemp that always fails, like the sandbox on macOS (bare mktemp ignores $TMPDIR).
     const fake = scratch();
@@ -32,7 +32,7 @@ describe("Q1: harness temp files stay where the sandbox allows", () => {
     const out = r.stdout + r.stderr;
     expect(out).toContain("PASS T1");
     expect(out).toContain("1/1 tasks passing");
-    const tasks = JSON.parse(readFileSync(join(dir, ".claude/tmp/A0/tasks.json"), "utf-8")).tasks;
+    const tasks = JSON.parse(readFileSync(join(dir, ".claude/tmp/A0/subtasks.json"), "utf-8")).tasks;
     expect(tasks[0].passes).toBe(true);
   });
 

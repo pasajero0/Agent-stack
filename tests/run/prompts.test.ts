@@ -89,16 +89,22 @@ describe("role prompts", () => {
   });
 
   it("v04 AC-4: implement needs no test for a change to documentation only", () => {
-    const p = flat(implementPrompt(IMPL, { taskId: "Q1", taskDesc: "d", criteria: [], feedback: null, commands: { test: "", lint: "", verify: "" } }));
+    const p = flat(implementPrompt(IMPL, { taskId: "task-1", taskDesc: "d", criteria: [], feedback: null, commands: { test: "", lint: "", verify: "" } }));
     expect(p).toMatch(/documentation only \(Markdown, comments, no behaviour\) needs no test; say so in the report/);
   });
 
   it("Q1: implement tells the role to write files only with Write and Edit, never Bash", () => {
-    const p = flat(implementPrompt(IMPL, { taskId: "Q1", taskDesc: "d", criteria: [], feedback: null, commands: { test: "", lint: "", verify: "" } }));
+    const p = flat(implementPrompt(IMPL, { taskId: "task-1", taskDesc: "d", criteria: [], feedback: null, commands: { test: "", lint: "", verify: "" } }));
     expect(p).toMatch(/Create and change files only with the Write and Edit tools, never with Bash/);
     expect(p).toContain("cat > … <<EOF");
     expect(p).toContain("sed -i");
     expect(p).toMatch(/refused and waste turns/);
+  });
+
+  it("ADR 0015: implement of an old stage names its plan file everywhere, also in the agent's rules", () => {
+    const p = implementPrompt(IMPL, { taskId: "T1", taskDesc: "d", criteria: [], feedback: null, commands: { test: "", lint: "", verify: "" }, planName: "old-plan.json" });
+    expect(flat(p)).toContain("edit `old-plan.json`");
+    expect(p).not.toContain("subtasks.json");
   });
 
   it("v04 AC-4: clarify does not claim a branch exists", () => {
@@ -167,6 +173,11 @@ describe("role prompts", () => {
     expect(p).not.toContain("every task ends green");
     expect(p).toContain("make it smaller");
     expect(p).toMatch(/skip the precondition and step 1/);
+  });
+
+  it("ADR 0015 D2: the plan role prompt names the subtask-N id form", () => {
+    const p = planPrompt(project("plan", "P"), { stage: "A1", title: "t" });
+    expect(p).toContain("Sub-task ids are subtask-1, subtask-2 and so on, in order.");
   });
 
   it("v04 AC-17: the /plan skill says every task ends green, no test-only tasks, and a driver retry runs on the retry route", () => {

@@ -20,10 +20,10 @@ function committed(r: ReturnType<typeof repo>, file: string, body: string): void
 }
 
 describe("Q1: listed changes to existing tests", () => {
-  it("Q1: a weakened test the implementer lists does not stop; the review runs on a small quick diff; gate:accept shows it", async () => {
+  it("Q1: a weakened test the implementer lists does not stop; the review runs on a small task diff; gate:accept shows it", async () => {
     const r = repo();
     committed(r, "tests/readme.test.ts", TWO);
-    // A small quick diff skips the review; a listed change makes it run: the script has the review call.
+    // A small task diff skips the review; a listed change makes it run: the script has the review call.
     r.script([
       impl({
         writes: { "README.md": "# demo\nfixed\n", "tests/readme.test.ts": ONE },
@@ -31,7 +31,7 @@ describe("Q1: listed changes to existing tests", () => {
       }),
       review(),
     ]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const run = r.run();
     expect(run.status).toBe("finished");
@@ -47,7 +47,7 @@ describe("Q1: listed changes to existing tests", () => {
     const r = repo();
     committed(r, "tests/readme.test.ts", TWO);
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n", "tests/readme.test.ts": ONE } })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     expect(r.run().limitReason).toBe("tests-changed");
     expect(r.run().tasks[0]?.pendingChanges).toEqual(["tests/readme.test.ts: assertions 2 → 1"]);
   });
@@ -61,7 +61,7 @@ describe("Q1: listed changes to existing tests", () => {
         testChanges: [{ test: "tests/other.test.ts:b", reason: "ordered" }],
       }),
     ]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     expect(r.run().limitReason).toBe("tests-changed");
   });
 
@@ -74,7 +74,7 @@ describe("Q1: listed changes to existing tests", () => {
         testChanges: [{ test: "tests/readme.test.ts:a", reason: "ordered" }],
       }),
     ]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     expect(r.run().limitReason).toBe("tests-changed");
     expect(r.run().tasks[0]?.pendingChanges.join("\n")).toContain("skip marks");
   });

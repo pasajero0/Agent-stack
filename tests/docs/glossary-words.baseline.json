@@ -1,0 +1,6 @@
+{
+  "quick": { "src": 0, "tests": 0, "templates": 0, "docs": 0, "root": 0 },
+  "tasks-json": { "src": 0, "tests": 0, "templates": 0, "docs": 0, "root": 0 },
+  "steps-quick": { "src": 0, "tests": 0, "templates": 0, "docs": 0, "root": 0 },
+  "plan-run-task": { "src": 0, "tests": 0, "templates": 0, "docs": 0, "root": 0 }
+}

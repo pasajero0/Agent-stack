@@ -10,18 +10,19 @@ import { ask, recordGate } from "./gates/common.js";
 import { dirtyPaths } from "../git.js";
 import { lockedRunState, readLock, releaseLock, writeRun } from "../store.js";
 import { cleanupOffLine, markCheckOnce, realProcesses, type ProcessIo } from "../leftovers.js";
-import type { AnswerSource, Mode, RunConfig, RunFile } from "../types.js";
+import type { AnswerSource, Mode, RunFile } from "../types.js";
+import type { RunConfig } from "../types-modules.js";
 import { resumeHint, type Ctx, type ModeSteps } from "./context.js";
 import { cleanupOffGate } from "./gates/cleanup-off.js";
 import { runLoop, type ExitCode } from "./loop.js";
 import { Progress } from "./progress.js";
 import { makeAwake, realAwakeIo, sweepAwake, type Awake, type AwakeIo } from "./keep-awake.js";
 import type { LoadIo } from "../load-source.js";
-import { quickMode } from "./steps-quick.js";
+import { storyMode } from "./steps-story.js";
 import { taskMode } from "./steps-task.js";
 import { commandName } from "./command.js";
 
-const MODES: Record<Mode, ModeSteps | null> = { quick: quickMode, task: taskMode };
+const MODES: Record<Mode, ModeSteps | null> = { task: taskMode, story: storyMode };
 
 export interface EngineOptions {
   projectDir: string;
@@ -68,7 +69,7 @@ export async function guard(o: EngineOptions, fn: () => Promise<ExitCode>): Prom
 
 export function modeSteps(mode: Mode): ModeSteps {
   const steps = MODES[mode];
-  if (!steps) throw new RunError(`${mode} mode: not built yet. Use ${commandName()} run quick "<description>" for now.`, 1);
+  if (!steps) throw new RunError(`${mode} mode: not built yet. Use ${commandName()} run task "<description>" for now.`, 1);
   return steps;
 }
 

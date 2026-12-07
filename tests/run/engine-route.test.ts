@@ -14,7 +14,7 @@ import { COMPLEXITIES, TIERS, type Routing } from "../../src/run/routing.js";
 import { runDir } from "../../src/run/store.js";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { DESC, FAKE, impl, lines, makeFakeExecutable, repo, review, text, type Json, type Repo } from "./engine-fixture.js";
-import { plan, toPlanApprove, type PlanTask } from "./engine-task-fixture.js";
+import { plan, toPlanApprove, type PlanSubtask } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -38,8 +38,8 @@ const call = (model: string, effort: string, o: Parameters<typeof impl>[0] = {})
 
 const newRepo = (o: { test?: string } = {}): Repo => repo({ ...o, extra: { routing: ROUTING } });
 
-/** Task mode up to the plan gate, then approve and run the scripted calls; returns the exit code. */
-async function taskRun(r: Repo, tasks: PlanTask[], rest: Json[], gate: string[] = ["a", "a"]): Promise<number> {
+/** Story mode up to the plan gate, then approve and run the scripted calls; returns the exit code. */
+async function taskRun(r: Repo, tasks: PlanSubtask[], rest: Json[], gate: string[] = ["a", "a"]): Promise<number> {
   // One script: the fake's call counter runs on across `r.script` calls.
   await toPlanApprove(r, [plan({ tasks }), ...rest]);
   return resumeRun({ ...r.opts({ gate }) });
@@ -47,7 +47,7 @@ async function taskRun(r: Repo, tasks: PlanTask[], rest: Json[], gate: string[] 
 
 const isImplement = (prompt: string): boolean => prompt.trimStart().startsWith("# Role: implement");
 
-const ONE = (o: Partial<PlanTask>): PlanTask[] => [
+const ONE = (o: Partial<PlanSubtask>): PlanSubtask[] => [
   { id: "T1", ac: ["AC-1", "AC-2"], tier: "S", complexity: "low", desc: "create the hello file", verify: "test -f hello.txt", ...o },
 ];
 
@@ -82,10 +82,10 @@ describe("implement route: the order of the rules", () => {
   });
 
   it("Q1: the first attempt of a fix task keeps its own route (M·medium); its second attempt uses the retry route", () => {
-    const fix = info({ id: "F1", fix: true, tier: "M", complexity: "medium" });
+    const fix = info({ id: "fix-1", fix: true, tier: "M", complexity: "medium" });
     const [model, effort] = ROUTING.M.medium.split("·");
-    expect(implementRoute(ROUTING, fix, { ...newTask("F1"), attempts: 1 })).toEqual({ model, effort });
-    expect(implementRoute(ROUTING, fix, { ...newTask("F1"), attempts: 2 })).toEqual({ model: "opus", effort: "xhigh" });
+    expect(implementRoute(ROUTING, fix, { ...newTask("fix-1"), attempts: 1 })).toEqual({ model, effort });
+    expect(implementRoute(ROUTING, fix, { ...newTask("fix-1"), attempts: 2 })).toEqual({ model: "opus", effort: "xhigh" });
   });
 
   it("effort1 AC-3: an attempt after the first uses the retry route whatever the tier, complexity or risk", () => {
@@ -94,7 +94,7 @@ describe("implement route: the order of the rules", () => {
         for (const risky of [false, true]) {
           const i = info({ tier, complexity, risky });
           expect(implementRoute(ROUTING, i, { ...newTask("T1"), attempts: 2 })).toEqual({ model: "opus", effort: "xhigh" });
-          expect(implementRoute(ROUTING, { ...i, id: "F1", fix: true }, { ...newTask("F1"), attempts: 2 })).toEqual({ model: "opus", effort: "xhigh" });
+          expect(implementRoute(ROUTING, { ...i, id: "fix-1", fix: true }, { ...newTask("fix-1"), attempts: 2 })).toEqual({ model: "opus", effort: "xhigh" });
         }
       }
     }
@@ -116,7 +116,7 @@ describe("implement route: the order of the rules", () => {
 describe("implement route in a run", () => {
   it("effort1 AC-2: a plan task uses the cell of its tier and complexity (S·low, M·high)", async () => {
     const r = newRepo();
-    const tasks: PlanTask[] = [
+    const tasks: PlanSubtask[] = [
       { id: "T1", ac: ["AC-1"], tier: "S", complexity: "low", desc: "create the hello file", verify: "test -f hello.txt" },
       { id: "T2", ac: ["AC-2"], tier: "M", complexity: "high", desc: "create the bye file", verify: "test -f bye.txt" },
     ];
@@ -187,7 +187,7 @@ describe("implement route in a run", () => {
     expect(r.run().tasks[0]?.attempts).toBe(2);
   });
 
-  it("Q1: a fix task in task mode keeps its own route (M·medium) on its first attempt", async () => {
+  it("Q1: a fix task in story mode keeps its own route (M·medium) on its first attempt", async () => {
     const r = newRepo();
     const code = await taskRun(
       r,
@@ -201,18 +201,18 @@ describe("implement route in a run", () => {
       ["a", "r make it louder", "a"]
     );
     expect(code, text(r)).toBe(0);
-    expect(text(r)).toContain("-> implement:F1 · implement · haiku · medium · call ");
+    expect(text(r)).toContain("-> implement:fix-1 · implement · haiku · medium · call ");
   });
 
-  it("Q1: a fix task in quick mode keeps its own route (M·medium) on its first attempt, never the risky route", async () => {
+  it("Q1: a fix task in a task run keeps its own route (M·medium) on its first attempt, never the risky route", async () => {
     const r = newRepo();
     r.script([
       call("haiku", "medium", { writes: { "README.md": "# demo\nfixed\n" } }),
       call("haiku", "medium", { writes: { "README.md": "# demo\nfixed security\n" } }),
     ]);
-    const code = await startRun({ ...r.opts({ gate: ["r fix the security line too", "a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["r fix the security line too", "a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
-    expect(text(r)).toContain("-> implement:F1 · implement · haiku · medium · call ");
+    expect(text(r)).toContain("-> implement:fix-1 · implement · haiku · medium · call ");
   });
 
   it("Q1: after an error during execution the retry keeps the task's route; after max turns it uses the retry route", async () => {
@@ -224,16 +224,16 @@ describe("implement route in a run", () => {
     });
     const kept = newRepo();
     kept.script([ending("error_during_execution", 3), call("haiku", "medium", { writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...kept.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(kept)).toBe(0);
+    expect(await startRun({ ...kept.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(kept)).toBe(0);
     expect(kept.run().tasks[0]?.attempts).toBe(2);
     expect(kept.run().tasks[0]?.keptRoute).toBe(1);
     expect(text(kept)).not.toContain("· opus · xhigh · call ");
 
     const moved = newRepo();
     moved.script([ending("error_max_turns", 60), call("opus", "xhigh", { writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...moved.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(moved)).toBe(0);
+    expect(await startRun({ ...moved.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(moved)).toBe(0);
     expect(moved.run().tasks[0]?.attempts).toBe(2);
-    expect(text(moved)).toContain("-> implement:Q1 · implement · opus · xhigh · call ");
+    expect(text(moved)).toContain("-> implement:task-1 · implement · opus · xhigh · call ");
   });
 
   it("Q1: r at gate:limit (tests-changed) starts a new attempt on the same route, not the retry route", async () => {
@@ -246,7 +246,7 @@ describe("implement route in a run", () => {
       call("haiku", "medium", { writes: { "README.md": "# demo\nfixed\n", "tests/readme.test.ts": 'it("a", () => {\n  expect(1).toBe(1);\n});\n' } }),
       call("haiku", "medium", { writes: { "tests/readme.test.ts": two } }),
     ]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     expect(r.run().limitReason).toBe("tests-changed");
     expect(await resumeRun({ ...r.opts({ gate: ["r keep both assertions", "a"] }) }), text(r)).toBe(0);
     expect(r.run().tasks[0]?.attempts).toBe(2);
@@ -260,7 +260,7 @@ describe("implement route in a run", () => {
       call("haiku", "medium", { status: "TEST_CONFLICT", conflict }),
       call("haiku", "medium", { writes: { "README.md": "# demo\nfixed\n" } }),
     ]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     expect(r.run().limitReason).toBe("test-conflict");
     expect(await resumeRun({ ...r.opts({ gate: ["r the test is right", "a"] }) }), text(r)).toBe(0);
     expect(text(r)).not.toContain("· opus · xhigh · call ");
@@ -269,37 +269,37 @@ describe("implement route in a run", () => {
   it("Q1: BLOCKED and a blocking review still move the retry to the retry route", async () => {
     const blocked = newRepo();
     blocked.script([call("haiku", "medium", { status: "BLOCKED", report: "stuck" }), call("opus", "xhigh", { writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...blocked.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...blocked.opts(), mode: "task", description: DESC })).toBe(3);
     expect(await resumeRun({ ...blocked.opts({ gate: ["r", "a"] }) }), text(blocked)).toBe(0);
-    expect(text(blocked)).toContain("-> implement:Q1 · implement · opus · xhigh · call ");
+    expect(text(blocked)).toContain("-> implement:task-1 · implement · opus · xhigh · call ");
 
-    const reviewed = repo({ run: { quickReviewLines: 1 }, extra: { routing: ROUTING } });
+    const reviewed = repo({ run: { smallReviewLines: 1 }, extra: { routing: ROUTING } });
     reviewed.script([
       call("haiku", "medium", { writes: { "notes.txt": "1\n2\n3\n4\n" } }),
       review({ quality: "fail" }),
       call("opus", "xhigh"),
       review(),
     ]);
-    expect(await startRun({ ...reviewed.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(reviewed)).toBe(0);
-    expect(text(reviewed)).toContain("-> implement:Q1 · implement · opus · xhigh · call ");
+    expect(await startRun({ ...reviewed.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(reviewed)).toBe(0);
+    expect(text(reviewed)).toContain("-> implement:task-1 · implement · opus · xhigh · call ");
   });
 
   it("effort1 AC-17: Q1 is never risky, even when its description has a risk word", async () => {
     const r = newRepo();
     r.script([call("haiku", "medium", { writes: { "README.md": "# demo\nfixed\n" } })]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: "Fix the security line in the README" });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the security line in the README" });
     expect(code, text(r)).toBe(0);
-    expect(text(r)).toContain("-> implement:Q1 · implement · haiku · medium · call ");
+    expect(text(r)).toContain("-> implement:task-1 · implement · haiku · medium · call ");
   });
 
   for (const [name, edit] of [
     ["cell null", (f: Json): void => void (f["cell"] = null)],
     ["no cell key (a 0.4.7 run file)", (f: Json): void => void delete f["cell"]],
   ] as const) {
-    it(`effort1 AC-5: Q1 of a quick run resumed with ${name} uses the cell M·medium`, async () => {
+    it(`effort1 AC-5: Q1 of a task run resumed with ${name} uses the cell M·medium`, async () => {
       const r = newRepo({ test: "test -f .git/base-ok" });
       // base-check fails, so the run stops before Q1's first attempt.
-      expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(1);
+      expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
       const path = join(runDir(r.dir, r.run().id), "run.json");
       const file = JSON.parse(readFileSync(path, "utf8")) as Json;
       edit(file);
@@ -308,25 +308,25 @@ describe("implement route in a run", () => {
       r.script([call("haiku", "medium", { writes: { "README.md": "# demo\nfixed\n" } })]);
       const code = await resumeRun({ ...r.opts({ gate: ["a"] }) });
       expect(code, text(r)).toBe(0);
-      expect(text(r)).toContain("-> implement:Q1 · implement · haiku · medium · call ");
+      expect(text(r)).toContain("-> implement:task-1 · implement · haiku · medium · call ");
     });
   }
 
   it("effort1 AC-7: the argv has --effort right after --model, and the head line shows both on stdout and in progress.log", async () => {
     const r = newRepo();
     r.script([call("haiku", "medium", { writes: { "README.md": "# demo\nfixed\n" } })]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const argv = r.logged().find((c) => isImplement(c.prompt))?.argv ?? [];
     const i = argv.indexOf("--model");
     expect(i).toBeGreaterThanOrEqual(0);
     expect(argv.slice(i, i + 4)).toEqual(["--model", "haiku", "--effort", "medium"]);
-    const head = /-> implement:Q1 · implement · haiku · medium · call 1\/\d+ \.\.\./;
+    const head = /-> implement:task-1 · implement · haiku · medium · call 1\/\d+ \.\.\./;
     expect(text(r)).toMatch(head);
     expect(readFileSync(join(runDir(r.dir, r.run().id), "progress.log"), "utf8")).toMatch(head);
   });
 
-  it("effort1 AC-7: in task mode the argv of implement has --effort right after --model", async () => {
+  it("effort1 AC-7: in story mode the argv of implement has --effort right after --model", async () => {
     const r = newRepo();
     const code = await taskRun(r, ONE({ tier: "S", complexity: "high" }), [call("sonnet", "high", { writes: { "hello.txt": "hello\n" } }), review()]);
     expect(code, text(r)).toBe(0);
@@ -379,7 +379,7 @@ describe("the fake claude checks --effort (effort1 AC-24)", () => {
   it("effort1 AC-24: an engine run with a wrong --effort fails", async () => {
     const r = newRepo();
     r.script([call("haiku", "high", { writes: { "README.md": "# demo\nfixed\n" } })]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).not.toBe(0);
   });
 });

@@ -10,7 +10,7 @@ import { cleanupProjects } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { runDir } from "../../src/run/store.js";
 import { makeFakeExecutable, repo, text, type Json, type LoggedCall, type Repo } from "./engine-fixture.js";
-import { clarify, patchRun, scout, TASK_DESC } from "./engine-task-fixture.js";
+import { clarify, patchRun, scout, TASK_DESC } from "./engine-story-fixture.js";
 
 /** Switches for the fs and parse failures this file makes (off by default, reset after each test). */
 const fail = vi.hoisted(() => ({ write: false, rename: false, parse: false }));
@@ -83,10 +83,10 @@ const EARLY: { reason: string; response: Json; slow?: boolean; parse?: boolean }
   },
 ];
 
-/** Starts a task run with `first` as the scout response; clarify then stops at gate:answers (exit 3). */
+/** Starts a story run with `first` as the scout response; clarify then stops at gate:answers (exit 3). */
 async function start(r: Repo, first: Json): Promise<number> {
   r.script([first, clarify(), clarify()]);
-  return startRun({ ...r.opts(), mode: "task", description: TASK_DESC });
+  return startRun({ ...r.opts(), mode: "story", description: TASK_DESC });
 }
 
 /** The run went on to clarify with no scout map, after exactly one scout call. */
@@ -161,7 +161,7 @@ describe("the fuse at the scout step (scout1 AC-13)", () => {
     const r = repo({ run: { fuse: { usd: 1 } } });
     const budget = result({ subtype: "error_max_budget_usd", is_error: true, num_turns: 9, total_cost_usd: 0.5 });
     r.script([{ expectRole: "scout", stdout: budget, exit: 1 }, scout(), clarify()]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     let run = r.run();
     expect(run.next).toBe("gate:limit");
     expect(run.limitReason).toBe("fuse");
@@ -211,7 +211,7 @@ describe("an interrupt during the scout call (scout1 AC-14)", () => {
     const ac = new AbortController();
     setTimeout(() => ac.abort(), 800);
     const started = Date.now();
-    expect(await startRun({ ...r.opts({ signal: ac.signal }), mode: "task", description: TASK_DESC }), text(r)).toBe(1);
+    expect(await startRun({ ...r.opts({ signal: ac.signal }), mode: "story", description: TASK_DESC }), text(r)).toBe(1);
     expect(Date.now() - started).toBeLessThan(4000);
     let run = r.run();
     expect(run.status).toBe("running");

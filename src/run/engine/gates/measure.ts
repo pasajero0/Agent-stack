@@ -1,6 +1,6 @@
 /**
  * gate:measure (measure2): on the final tree the driver runs the mode's final check, then the measurements: the full
- * test command, `.claude/bin/health` and, in task mode, `.claude/bin/trace <stage>`. It judges them by exit code
+ * test command, `.claude/bin/health` and, in story mode, `.claude/bin/trace <stage>`. It judges them by exit code
  * (ADR-0001). All green or skipped: on to gate:accept with no stop. One or more red: one card with every red line and
  * its output tail. Spec: docs/specs/measure2/SPEC.md, AC-1, AC-2, AC-3, AC-6.
  */
@@ -9,6 +9,7 @@ import { join } from "node:path";
 import type { CheckRun } from "../../checks.js";
 import { RunError } from "../../errors.js";
 import { git, headSha } from "../../git.js";
+import { isFixId } from "../../task-ids.js";
 import type { MeasureName, MeasureResult, Measures } from "../../types.js";
 import { A, Facts, GateChanged, invalid, showCard, type CardInput } from "../card.js";
 import { Interrupted, resumeHint, type Ctx, type StepHandler } from "../context.js";
@@ -27,6 +28,7 @@ export const isRed = (m: MeasureResult): boolean => !m.skipped && m.exit !== 0;
 /** One measurement as a card line (Contract): `Full tests: pnpm test → 0 green`. */
 export function measureLine(m: MeasureResult): string {
   if (m.skipped) return `${LABEL[m.name]}: skipped (commands.test is empty)`;
+  if (m.reused === true) return `${LABEL[m.name]}: ${m.cmd} → ${m.exit ?? "?"} green, from the last check`;
   return `${LABEL[m.name]}: ${m.cmd} → ${m.exit ?? "?"} ${isRed(m) ? "RED" : "green"}`;
 }
 
@@ -36,7 +38,7 @@ function commands(ctx: Ctx): { name: MeasureName; cmd: string; what: string }[] 
     { name: "tests", cmd: ctx.cfg.commands.test, what: "commands.test" },
     { name: "health", cmd: ".claude/bin/health", what: "health" },
   ];
-  if (ctx.run.mode === "task") out.push({ name: "trace", cmd: `.claude/bin/trace ${ctx.run.stage ?? ""}`.trim(), what: "trace" });
+  if (ctx.run.mode === "story") out.push({ name: "trace", cmd: `.claude/bin/trace ${ctx.run.stage ?? ""}`.trim(), what: "trace" });
   return out;
 }
 
@@ -44,12 +46,12 @@ function commands(ctx: Ctx): { name: MeasureName; cmd: string; what: string }[] 
  * One test command of gate:measure. Q1: a command this run already saw green on this clean tree (`tree`) does not
  * run again; one line says so, and its earlier exit 0 is the measurement.
  */
-async function testRun(ctx: Ctx, cmd: string, what: string, tree: string | null): Promise<CheckRun> {
+async function testRun(ctx: Ctx, cmd: string, what: string, tree: string | null): Promise<CheckRun & { reused?: boolean }> {
   if (cmd.trim() !== "" && ranGreen(ctx.run, tree, cmd)) {
     const line = `gate:measure: ${what} skipped; it already ran green on this tree in this run`;
     ctx.out(line);
     ctx.progress.line(line);
-    return { cmd, exit: 0, skipped: false, tail: "" };
+    return { cmd, exit: 0, skipped: false, tail: "", reused: true };
   }
   const r = await driverCheck(ctx, cmd, what, { measure: true });
   if (r.aborted) throw new Interrupted();
@@ -71,7 +73,7 @@ async function measure(ctx: Ctx, source: string, tree: string | null): Promise<M
     if (script !== null && !existsSync(join(ctx.projectDir, ".claude", "bin", script))) {
       throw new RunError(`The harness has no .claude/bin/${script}: run agent-stack update, then commit .claude/.`, 1);
     }
-    let r: CheckRun;
+    let r: CheckRun & { reused?: boolean };
     if (script === null) {
       r = await testRun(ctx, c.cmd, c.what, tree);
       // Q1: every test file the run added or changed, once, with commands.testFile; a red one is the measurement.
@@ -93,7 +95,7 @@ async function measure(ctx: Ctx, source: string, tree: string | null): Promise<M
     }
     // Only a red measurement keeps its tail: the card shows it, and a green output stays out of the run file.
     const red = !r.skipped && r.exit !== 0;
-    results.push({ name: c.name, cmd: r.cmd.trim() === "" ? c.cmd : r.cmd, exit: r.skipped ? null : r.exit, skipped: r.skipped, tail: red ? r.tail : "" });
+    results.push({ name: c.name, cmd: r.cmd.trim() === "" ? c.cmd : r.cmd, exit: r.skipped ? null : r.exit, skipped: r.skipped, tail: red ? r.tail : "", ...(r.reused === true ? { reused: true } : {}) });
   }
   return { source, final: f === null ? null : { cmd: f.cmd, exit: f.exit, tail: f.tail }, results };
 }
@@ -109,7 +111,7 @@ function measureCard(ctx: Ctx, m: Measures): CardInput {
   }
   return {
     gate: "measure",
-    title: `Measure: ${run.mode === "task" ? (run.stage ?? "task") : "quick"} · ${red.length} red`,
+    title: `Measure: ${run.mode === "story" ? (run.stage ?? "story") : "task"} · ${red.length} red`,
     facts: f.list,
     keep: f.keep,
     prompts: [
@@ -146,7 +148,7 @@ function onlyFixCommits(ctx: Ctx, from: string, to: string): boolean {
   if (from.includes("+") || to.includes("+")) return false;
   const dir = ctx.projectDir;
   if (!git(dir, ["merge-base", "--is-ancestor", from, to]).ok) return false;
-  const fixes = new Set(ctx.run.tasks.filter((t) => /^F\d+$/.test(t.id) && t.commit !== null && t.commit !== "empty").map((t) => t.commit));
+  const fixes = new Set(ctx.run.tasks.filter((t) => isFixId(t.id) && t.commit !== null && t.commit !== "empty").map((t) => t.commit));
   const between = git(dir, ["rev-list", `${from}..${to}`]);
   if (!between.ok) return false;
   const shas = between.stdout.split(/\r?\n/).map((s) => s.trim()).filter((s) => s !== "");

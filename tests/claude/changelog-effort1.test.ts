@@ -42,7 +42,7 @@ describe("effort1 AC-26: CHANGELOG 0.4.8 and defect #41", () => {
     expect(up).toMatch(/implement head line/);
   });
 
-  it("effort1 AC-26: says run quick --cell and eval task.json cell", () => {
+  it("effort1 AC-26: says the --cell option and eval task.json cell", () => {
     const up = entry().split("### Upgrading from 0.4.7")[1] ?? "";
     expect(up).toContain("run quick --cell <tier>·<complexity>");
     expect(up).toContain("M·medium");

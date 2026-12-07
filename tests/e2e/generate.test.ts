@@ -72,9 +72,9 @@ describe("generate → full gate cycle on a TypeScript repo", () => {
       stage: "A0",
       tasks: [{ id: "T1", ac: ["AC-1"], tier: "S", complexity: "low", verify: "test -f src/app.ts", passes: false }],
     });
-    const planPath = join(dir, ".claude/tmp/A0/tasks.json");
+    const planPath = join(dir, ".claude/tmp/A0/subtasks.json");
     expect(runHook(dir, "guard-file.sh", writeTool(planPath, plan)).code).toBe(0);
-    write(dir, ".claude/tmp/A0/tasks.json", plan);
+    write(dir, ".claude/tmp/A0/subtasks.json", plan);
     expect(runHook(dir, "spec-gate.sh", edit(src)).code).toBe(0);
     // 5. Cheating is blocked.
     expect(runHook(dir, "cheat-guard.sh", writeTool(src, "export const x: any = 1;")).code).toBe(2);

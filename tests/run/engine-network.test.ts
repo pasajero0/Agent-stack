@@ -36,7 +36,7 @@ describe("Q1: a network or proxy failure does not count an attempt", () => {
   it("v04 AC-103: one failure, then a good call, goes on with the attempts unchanged", async () => {
     const r = quickRepo();
     r.script([failed(PROXY, 1), impl({ writes: { "notes.txt": "n\n" } })]);
-    expect(await startRun({ ...withWait(r.opts({ gate: ["a"] })), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...withWait(r.opts({ gate: ["a"] })), mode: "task", description: DESC }), text(r)).toBe(0);
     const run = r.run();
     expect(run.calls).toBe(2);
     expect(run.tasks[0]?.attempts).toBe(1);
@@ -47,7 +47,7 @@ describe("Q1: a network or proxy failure does not count an attempt", () => {
   it("v04 AC-103: three failures stop at gate:limit with the reason network and no attempt counted", async () => {
     const r = repo();
     r.script([failed(PROXY, 1), failed(PROXY, 1), failed(PROXY, 1), impl({})]);
-    expect(await startRun({ ...withWait(r.opts({ gate: [] })), mode: "quick", description: DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...withWait(r.opts({ gate: [] })), mode: "task", description: DESC }), text(r)).toBe(3);
     const run = r.run();
     expect(run.calls).toBe(3);
     expect(r.logged()).toHaveLength(3);
@@ -61,7 +61,7 @@ describe("Q1: a network or proxy failure does not count an attempt", () => {
   it("Q1 AC-103: r at the network stop calls again with no new attempt", async () => {
     const r = quickRepo();
     r.script([failed(PROXY, 1), failed(PROXY, 1), failed(PROXY, 1), impl({ writes: { "notes.txt": "n\n" } })]);
-    expect(await startRun({ ...withWait(r.opts({ gate: ["r", "a"] })), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...withWait(r.opts({ gate: ["r", "a"] })), mode: "task", description: DESC }), text(r)).toBe(0);
     const run = r.run();
     expect(run.calls).toBe(4);
     expect(run.tasks[0]?.attempts).toBe(1);
@@ -69,7 +69,7 @@ describe("Q1: a network or proxy failure does not count an attempt", () => {
   });
 
   it("Q1 AC-103: after a review rejection, a network stop and r keep the review feedback in the next implement prompt", async () => {
-    const r = repo({ run: { quickReviewLines: 1 } });
+    const r = repo({ run: { smallReviewLines: 1 } });
     r.script([
       impl({ writes: { "notes.txt": lines(4) } }),
       review({ quality: "fail", warning: "the loop misses the last line" }),
@@ -79,7 +79,7 @@ describe("Q1: a network or proxy failure does not count an attempt", () => {
       impl({ model: "opus" }),
       review(),
     ]);
-    expect(await startRun({ ...withWait(r.opts({ gate: ["r", "a"] })), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...withWait(r.opts({ gate: ["r", "a"] })), mode: "task", description: DESC }), text(r)).toBe(0);
     const calls = r.logged();
     expect(calls).toHaveLength(7);
     const feedback = "The review blocks (count 1):\n- quality: fail";
@@ -95,7 +95,7 @@ describe("Q1: a network or proxy failure does not count an attempt", () => {
     const r = quickRepo();
     // Q1: an exec-error is not the model's weakness, so the second attempt keeps sonnet (not the retry route).
     r.script([failed("something else failed", 3), impl({ writes: { "notes.txt": "n\n" } })]);
-    expect(await startRun({ ...withWait(r.opts({ gate: ["a"] })), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...withWait(r.opts({ gate: ["a"] })), mode: "task", description: DESC }), text(r)).toBe(0);
     const run = r.run();
     expect(run.calls).toBe(2);
     expect(run.tasks[0]?.attempts).toBe(2);

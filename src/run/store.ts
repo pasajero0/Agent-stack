@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { isRecord } from "../utils/is-record.js";
 import { RunError } from "./errors.js";
 import { Malformed } from "./run-file-fields.js";
-import { toRunFile } from "./run-file.js";
+import { RUN_NAMES, toRunFile } from "./run-file.js";
 import type { RunFile } from "./types.js";
 
 /**
@@ -92,7 +92,7 @@ export function readRun(projectDir: string, id: string): RunFile | null {
 export function writeRun(projectDir: string, run: RunFile, fs: RunFs = nodeFs): void {
   const dir = runDir(projectDir, run.id);
   const tmp = join(dir, `run.json.${process.pid}.tmp`);
-  fs.writeFileSync(tmp, JSON.stringify(run, null, 2) + "\n");
+  fs.writeFileSync(tmp, JSON.stringify({ ...run, names: RUN_NAMES }, null, 2) + "\n");
   fs.renameSync(tmp, join(dir, "run.json"));
 }
 

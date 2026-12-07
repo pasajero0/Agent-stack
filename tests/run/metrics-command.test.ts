@@ -24,14 +24,14 @@ afterEach(() => {
 
 const runs = (): string => join(dir, ".claude", "tmp", "runs");
 const metricsDir = (): string => join(dir, "docs", "metrics");
-const FILES = ["runs.csv", "steps.csv", "stops.csv", "gates.csv", "calls.csv", "evals.csv", "defects.csv", "health.csv"] as const;
-/** The wrote lines of the five tables metrics2 added, each with no rows, under `base`. */
+const FILES = ["runs.csv", "steps.csv", "stops.csv", "gates.csv", "calls.csv", "evals.csv", "defects.csv", "health.csv", "tasks.csv"] as const;
+/** The wrote lines of the five tables metrics2 added and of tasks.csv (0.6.10), each with no rows, under `base`. */
 const extraWrote = (base: string): string[] => FILES.slice(3).map((f) => `wrote ${join(base, f)} (0 rows)`);
 const header = (cols: readonly string[]): string => toCsv(cols, []);
 
 function runFile(id: string, over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    id, description: "d", mode: "task", specFlow: "merge", specApproved: null, status: "finished",
+    id, description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: "s1", stagePrefill: null,
     size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
     humanDecisions: [], costUsd: 0.5, costUnknownCalls: 0, calls: 1, fuse: "off", card: null,
@@ -43,7 +43,7 @@ function runFile(id: string, over: Record<string, unknown> = {}): Record<string,
 function putRun(id: string, over: Record<string, unknown> = {}): void {
   const d = join(runs(), id);
   mkdirSync(join(d, "calls"), { recursive: true });
-  writeFileSync(join(d, "run.json"), JSON.stringify(runFile(id, over)));
+  writeFileSync(join(d, "run.json"), JSON.stringify({ ...runFile(id, over), names: "jira" }));
 }
 
 /** A live run: status running and a lock that names it with this (alive) process. */

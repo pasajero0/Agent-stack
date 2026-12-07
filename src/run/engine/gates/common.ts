@@ -3,6 +3,7 @@
  * cost line. Spec: "Gate input", AC-21, AC-32, AC-57, AC-62, AC-70. Task-mode gates reuse `ask` and `recordGate`.
  */
 import { RunError } from "../../errors.js";
+import { fixNumber } from "../../task-ids.js";
 import type { AnswerSource, GateRecord, RunFile } from "../../types.js";
 import { fuseText } from "../call-limits.js";
 import { Interrupted, type Ctx } from "../context.js";
@@ -85,11 +86,11 @@ export function humanFeedback(run: RunFile): string | null {
 }
 
 /**
- * The comment of the record that made fix task `id`: F<k> is the k-th gate:accept reject or gate:measure fix, one
+ * The comment of the record that made fix task `id`: fix-<k> is the k-th gate:accept reject or gate:measure fix, one
  * sequence in gates-list order (measure2 A2).
  */
 export function fixComment(run: RunFile, id: string): string {
-  const k = Number(id.slice(1));
+  const k = fixNumber(id);
   const rejects = run.gates.filter((g) => (g.gate === "gate:accept" && g.decision === "reject") || (g.gate === "gate:measure" && g.decision === "fix"));
   return rejects[k - 1]?.comment ?? "";
 }

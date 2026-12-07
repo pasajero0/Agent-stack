@@ -1,4 +1,4 @@
-/** effort1: an eval task.json may name a routing `cell`; each try then runs `run quick --cell <cell> <description>`. */
+/** effort1: an eval task.json may name a routing `cell`; each try then runs `run task --cell <cell> <description>`. */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -17,7 +17,7 @@ function tasksDir(check: string, extra: Record<string, unknown>): string {
   writeFileSync(join(fixture, "a.txt"), "a\n");
   writeFileSync(
     join(dir, "t1", "task.json"),
-    JSON.stringify({ mode: "quick", description: "Change the a file", fixture: "fixture", check, expect: "gate:accept", ...extra }),
+    JSON.stringify({ mode: "task", description: "Change the a file", fixture: "fixture", check, expect: "gate:accept", ...extra }),
   );
   return dir;
 }
@@ -39,7 +39,7 @@ function fakeScript(model: string | null, effort: string | null): string {
 /** The check copies the run file's `cell` into `<probe>/cell`; returns what the try wrote. */
 const probeCheck = (probe: string): string => `cat .claude/tmp/runs/*/run.json > ${probe}/run.json`;
 
-describe("effort1 AC-29: a task.json cell reaches run quick --cell", () => {
+describe("effort1 AC-29: a task.json cell reaches run task --cell", () => {
   it("effort1 AC-29: with cell S·high the fake claude sees implement on opus · high, and the run file holds the cell", () => {
     const probe = tempDir();
     const dir = tasksDir(probeCheck(probe), { cell: "S·high" });

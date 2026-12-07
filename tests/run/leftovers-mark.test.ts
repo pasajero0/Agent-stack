@@ -79,7 +79,7 @@ describe("the driver puts the run mark on every call and check", () => {
         exec: `printf %s "$AGENT_STACK_OWNER" > .git/call-owner.txt`,
       }),
     ]);
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const run = r.run();
     const own = `${run.id}:${process.pid}`;

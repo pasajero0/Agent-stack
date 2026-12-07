@@ -19,7 +19,7 @@ afterEach(() => {
 
 function run(id: string, over: Partial<RunFile> = {}): RunFile {
   return {
-    id, description: "d", mode: "task", specFlow: "merge", specApproved: null, status: "finished",
+    id, description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: null, stagePrefill: null,
     size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
     humanDecisions: [], costUsd: 0, costUnknownCalls: 0, calls: 0, fuse: "off", card: null, steps: [],
@@ -30,7 +30,7 @@ function run(id: string, over: Partial<RunFile> = {}): RunFile {
 function putRun(body: RunFile): void {
   const d = join(dir, ".claude", "tmp", "runs", body.id);
   mkdirSync(d, { recursive: true });
-  writeFileSync(join(d, "run.json"), JSON.stringify(body));
+  writeFileSync(join(d, "run.json"), JSON.stringify({ ...body, names: "jira" }));
 }
 
 /** A small RFC 4180 reader. */
@@ -103,9 +103,9 @@ describe("metrics2 runs table", () => {
   it("metrics2 AC-9: the four columns come last, after the metrics1 list, unchanged", () => {
     const i = RUNS_COLUMNS.indexOf("cost_unknown_calls");
     expect(i).toBeGreaterThan(0);
-    // Q1 added five measure columns after these four, then stops_network and stops_load last.
+    // Q1 added five measure columns after these four, then stops_network and stops_load; 0.6.10 added one more.
     expect(RUNS_COLUMNS.slice(i + 1, i + 1 + NEW.length)).toEqual(NEW);
-    expect(RUNS_COLUMNS).toHaveLength(i + 1 + NEW.length + 5 + 2);
+    expect(RUNS_COLUMNS).toHaveLength(i + 1 + NEW.length + 5 + 2 + 1);
     const first = RUNS_COLUMNS.slice(0, i + 1);
     for (const c of NEW) expect(first).not.toContain(c);
     expect(first[0]).toBe("format");

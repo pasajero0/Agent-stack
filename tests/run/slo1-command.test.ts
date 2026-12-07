@@ -26,7 +26,7 @@ const runs = (): string => join(dir, ".claude", "tmp", "runs");
 // run / putRun / putCall / putLock as in tests/run/stats-collect.test.ts.
 function run(id: string, over: Partial<RunFile> = {}): RunFile {
   return {
-    id, description: "d", mode: "task", specFlow: "merge", specApproved: null, status: "finished",
+    id, description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: null, stagePrefill: null,
     size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
     humanDecisions: [], costUsd: 0, costUnknownCalls: 0, calls: 0, fuse: "off", card: null, steps: [],
@@ -37,7 +37,7 @@ function run(id: string, over: Partial<RunFile> = {}): RunFile {
 function putRun(folder: string, body: unknown): string {
   const d = join(runs(), folder);
   mkdirSync(d, { recursive: true });
-  writeFileSync(join(d, "run.json"), typeof body === "string" ? body : JSON.stringify(body));
+  writeFileSync(join(d, "run.json"), typeof body === "string" ? body : JSON.stringify({ ...body, names: "jira" }));
   return d;
 }
 
@@ -119,8 +119,8 @@ const RUN_WARNING = `${TB}: calls/1-*.json is missing`;
 const DEFAULTS = { firstPass: 0.75, finished: 0.9, noStop: 0.6, attemptsPerTask: 1.3, costPerTask: 2 };
 
 /**
- * Two task window runs (one with a progress.log, one without), a waiting and a running task run (left out), and
- * one quick run with a progress.log. `lock` adds TR and the lock that keeps it running.
+ * Two story window runs (one with a progress.log, one without), a waiting and a running story run (left out), and
+ * one task run with a progress.log. `lock` adds TR and the lock that keeps it running.
  */
 function seed(lock = true): void {
   putRun(TA, run(TA, {
@@ -150,7 +150,7 @@ function seed(lock = true): void {
     steps: [{ step: "implement:T1", start: "2026-11-22T09:00:00.000Z", end: "2026-11-22T09:10:00.000Z" }],
   }));
   putRun(Q, run(Q, {
-    mode: "quick", costUsd: 0.2, calls: 1, tasks: [task("T1", 1, "q")], estimateSec: 300,
+    mode: "task", costUsd: 0.2, calls: 1, tasks: [task("T1", 1, "q")], estimateSec: 300,
     steps: [{ step: "implement:T1", start: "2026-11-23T10:00:00.000Z", end: "2026-11-23T10:06:00.000Z" }],
   }));
   putCall(Q, "1-review.json", review(0.2));
@@ -164,8 +164,8 @@ function seed(lock = true): void {
   }
 }
 
-const QUICK_BLOCK = [
-  "driver SLO · quick · 1 run (fewer than 20)",
+const TASK_BLOCK = [
+  "driver SLO · task · 1 run (fewer than 20)",
   "  first pass 100% (1/1) · target ≥ 75% · ok",
   "  finished 100% (1/1) · target ≥ 90% · ok",
   "  without a stop 100% (1/1) · target ≥ 60% · ok",
@@ -180,8 +180,8 @@ const QUICK_BLOCK = [
   "  norm: no norm yet (1 finished run, need 3)",
 ];
 
-const TASK_BLOCK = [
-  "driver SLO · task · 2 runs (fewer than 20)",
+const STORY_BLOCK = [
+  "driver SLO · story · 2 runs (fewer than 20)",
   "  first pass 50% (1/2) · target ≥ 75% · below",
   "  finished 50% (1/2) · target ≥ 90% · below",
   "  without a stop 100% (2/2) · target ≥ 60% · ok",
@@ -247,13 +247,13 @@ function linesFromJson(mode: string, m: Record<string, any>, t: Record<string, n
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 describe("run --stats with the driver SLO", () => {
-  it("slo1 AC-1: after the totals, the quick block then the task block; waiting and running runs are left out", async () => {
+  it("slo1 AC-1: after the totals, the task block then the story block; waiting and running runs are left out", async () => {
     seed();
     const l = await text();
     const cost = l.findIndex((x) => x.startsWith("  cost:"));
     expect(cost).toBeGreaterThan(0);
-    expect(l.slice(cost + 1, cost + 1 + QUICK_BLOCK.length + TASK_BLOCK.length)).toEqual([...QUICK_BLOCK, ...TASK_BLOCK]);
-    expect(l.slice(cost + 1 + QUICK_BLOCK.length + TASK_BLOCK.length)).toEqual([`warning: ${RUN_WARNING}`]);
+    expect(l.slice(cost + 1, cost + 1 + TASK_BLOCK.length + STORY_BLOCK.length)).toEqual([...TASK_BLOCK, ...STORY_BLOCK]);
+    expect(l.slice(cost + 1 + TASK_BLOCK.length + STORY_BLOCK.length)).toEqual([`warning: ${RUN_WARNING}`]);
     // stats1 still counts the waiting and the running run; no window holds them.
     expect(l.some((x) => x.startsWith(TW) && x.includes("waiting"))).toBe(true);
     expect(l.some((x) => x.startsWith(TR) && x.includes("running"))).toBe(true);
@@ -262,10 +262,10 @@ describe("run --stats with the driver SLO", () => {
   it("slo1 AC-1: a run of one mode never counts in the other mode's block", async () => {
     seed();
     const j = await json();
-    expect(j["slo"]["modes"]["quick"]["runs"]).toBe(1);
-    expect(j["slo"]["modes"]["task"]["runs"]).toBe(2);
-    expect(j["slo"]["modes"]["quick"]["measures"]["attemptsPerTask"]).toMatchObject({ sum: 1, of: 1 });
-    expect(j["slo"]["modes"]["task"]["measures"]["attemptsPerTask"]).toMatchObject({ sum: 3, of: 2 });
+    expect(j["slo"]["modes"]["task"]["runs"]).toBe(1);
+    expect(j["slo"]["modes"]["story"]["runs"]).toBe(2);
+    expect(j["slo"]["modes"]["task"]["measures"]["attemptsPerTask"]).toMatchObject({ sum: 1, of: 1 });
+    expect(j["slo"]["modes"]["story"]["measures"]["attemptsPerTask"]).toMatchObject({ sum: 3, of: 2 });
   });
 
   it("slo1 AC-1: the --stats help text names the driver SLO", () => {
@@ -282,14 +282,14 @@ describe("run --stats with the driver SLO", () => {
     const t = j["slo"]["targets"];
     expect(t).toEqual(DEFAULTS);
     const l = await text();
-    for (const mode of ["quick", "task"]) {
+    for (const mode of ["task", "story"]) {
       const expected = linesFromJson(mode, j["slo"]["modes"][mode], t);
       const i = l.indexOf(expected[0] as string);
       expect(i).toBeGreaterThan(0);
       expect(l.slice(i, i + expected.length)).toEqual(expected);
     }
-    expect(j["slo"]["modes"]["task"]["split"]).toMatchObject({ notLinkedCostUsd: 0.2, costUnknownCalls: 0, runsUnknownSplit: 1 });
-    expect(j["slo"]["modes"]["task"]["rework"]).toEqual({ workSec: 300, workShare: 0.23, costUsd: 0, costShare: 0 });
+    expect(j["slo"]["modes"]["story"]["split"]).toMatchObject({ notLinkedCostUsd: 0.2, costUnknownCalls: 0, runsUnknownSplit: 1 });
+    expect(j["slo"]["modes"]["story"]["rework"]).toEqual({ workSec: 300, workShare: 0.23, costUsd: 0, costShare: 0 });
   });
 
   it("slo1 AC-10: driverTargets that is not an object gives the defaults and one warning before the run warnings", async () => {

@@ -19,7 +19,7 @@ const LOG = ".git/measure.log";
 
 const logged = (name: string, body: string): string => `#!/usr/bin/env bash\necho "${name}" >> ${LOG}\n${body}\n`;
 
-/** A quick-mode repo whose test command and health are logging stubs; health is red while ok.flag is missing. */
+/** A task-run repo whose test command and health are logging stubs; health is red while ok.flag is missing. */
 function stubbed(redHealth: boolean): Repo {
   const r = repo({ test: TEST_CMD, run: { allowedCommands: LIST } });
   write(r.dir, ".git/test.sh", logged("tests", "exit 0"));
@@ -38,11 +38,11 @@ const count = (r: Repo, name: string): number => {
   return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter((l) => l === name).length : 0;
 };
 
-/** Quick mode up to the first stop (gate:measure when health is red, gate:accept when green). */
+/** A task run up to the first stop (gate:measure when health is red, gate:accept when green). */
 async function stopped(redHealth: boolean): Promise<Repo> {
   const r = stubbed(redHealth);
   r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-  expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
   expect(r.run().next).toBe(redHealth ? "gate:measure" : "gate:accept");
   return r;
 }

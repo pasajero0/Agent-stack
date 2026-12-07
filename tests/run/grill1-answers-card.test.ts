@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { startRun } from "../../src/run/engine/index.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
-import { patchRun, clarify, scout, TASK_DESC } from "./engine-task-fixture.js";
+import { patchRun, clarify, scout, TASK_DESC } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -15,7 +15,7 @@ const MINOR = [
 /** Starts a run that waits at gate:answers (no gate input, exit 3). */
 async function toAnswers(r: Repo, c: ReturnType<typeof clarify>): Promise<void> {
   r.script([scout(), c]);
-  expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
 }
 
 describe("grill1 answers card", () => {

@@ -59,7 +59,7 @@ function driverRun(dir: string, run: RunFixture = {}, lock: { id?: string; pid?:
   write(
     dir,
     `.claude/tmp/runs/${id}/run.json`,
-    JSON.stringify({ id, mode: "task", status: "running", next: "implement", branch: BRANCH, ...run })
+    JSON.stringify({ id, mode: "story", names: "jira", status: "running", next: "implement", branch: BRANCH, ...run })
   );
   write(dir, ".claude/tmp/runs/lock", JSON.stringify({ id: lock.id ?? id, pid: lock.pid ?? LIVE }));
 }
@@ -77,7 +77,7 @@ const codeEdits = (dir: string): Array<[string, unknown]> => [
 
 /** The Contract's refusal line for `path`, with `why` from its table. */
 const refusal = (path: string, why: string) =>
-  `Blocked by spec-gate (${path}): only the driver edits code here — ${why}. Run the work through the driver: /drive in this chat, or agent-stack run task "<goal>" (agent-stack run quick "<fix>" for a small fix). If the driver itself is broken, a human opens the emergency exit: set "codeBy": "anyone" in .claude/gates.json by hand.\n`;
+  `Blocked by spec-gate (${path}): only the driver edits code here — ${why}. Run the work through the driver: /drive in this chat, or agent-stack run story "<goal>" (agent-stack run task "<fix>" for a small fix). If the driver itself is broken, a human opens the emergency exit: set "codeBy": "anyone" in .claude/gates.json by hand.\n`;
 const NOT_SET = 'gates.json → codeBy is not set, so it is "driver"';
 const DRIVER = 'gates.json → codeBy is "driver"';
 const unknown = (v: string) => `gates.json → codeBy is "${v}", which is unknown, so it is read as "driver"`;
@@ -133,9 +133,9 @@ describe("a chat's code edit is refused when codeBy reads as driver", () => {
 
 describe("a driver call of a live run on this branch passes the codeBy check", () => {
   it.each([...DRIVER_VALUES, ...UNKNOWN_VALUES])(
-    "drive1 AC-15: codeBy %s lets a live task or quick run edit code; with specGate off nothing else holds it",
+    "drive1 AC-15: codeBy %s lets a live story or task run edit code; with specGate off nothing else holds it",
     (_name, codeBy) => {
-      for (const mode of ["task", "quick"]) {
+      for (const mode of ["story", "task"]) {
         const dir = repo(codeBy);
         driverRun(dir, { mode });
         for (const [rel, input] of codeEdits(dir)) {
@@ -149,18 +149,18 @@ describe("a driver call of a live run on this branch passes the codeBy check", (
     }
   );
 
-  it.each(DRIVER_VALUES)("drive1 AC-15: with codeBy %s the rest of spec-gate then decides for a live task run", (_name, codeBy) => {
-    // A stage branch whose spec is not merged: the stage check refuses the task run, not codeBy.
+  it.each(DRIVER_VALUES)("drive1 AC-15: with codeBy %s the rest of spec-gate then decides for a live story run", (_name, codeBy) => {
+    // A stage branch whose spec is not merged: the stage check refuses the story run, not codeBy.
     const dir = repo(codeBy, "strict", "A0-work");
-    driverRun(dir, { mode: "task", branch: "A0-work" });
+    driverRun(dir, { mode: "story", branch: "A0-work" });
     const r = gate(dir, codeEdit(dir), { AGENT_STACK_RUN: RUN });
     expect(r.code).toBe(2);
     expect(r.stderr).toContain("not merged");
     expect(r.stderr).not.toContain("codeBy");
-    // A quick run skips the stage checks as before.
-    const quick = repo(codeBy, "strict", "A0-fix");
-    driverRun(quick, { mode: "quick", branch: "A0-fix" });
-    expect(gate(quick, codeEdit(quick), { AGENT_STACK_RUN: RUN }).code).toBe(0);
+    // A task run skips the stage checks as before.
+    const task = repo(codeBy, "strict", "A0-fix");
+    driverRun(task, { mode: "task", branch: "A0-fix" });
+    expect(gate(task, codeEdit(task), { AGENT_STACK_RUN: RUN }).code).toBe(0);
   });
 });
 
@@ -170,7 +170,7 @@ describe("a run that is not live, on another branch, or with a bad id opens noth
     ["a lock pid of 0", (d) => driverRun(d, {}, { pid: 0 }), RUN],
     ["a waiting run", (d) => driverRun(d, { status: "waiting" }), RUN],
     ["a done run", (d) => driverRun(d, { status: "done" }), RUN],
-    ["no lock", (d) => write(d, `.claude/tmp/runs/${RUN}/run.json`, JSON.stringify({ id: RUN, mode: "task", status: "running", branch: BRANCH })), RUN],
+    ["no lock", (d) => write(d, `.claude/tmp/runs/${RUN}/run.json`, JSON.stringify({ id: RUN, mode: "story", names: "jira", status: "running", branch: BRANCH })), RUN],
     ["a lock naming another run", (d) => driverRun(d, {}, { id: OTHER }), RUN],
     ["a run on another branch", (d) => driverRun(d, { branch: "fix/other" }), RUN],
     ["a malformed id", (d) => driverRun(d, { id: "r-2026112-120000" }), "r-2026112-120000"],

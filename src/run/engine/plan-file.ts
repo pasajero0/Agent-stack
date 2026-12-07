@@ -1,31 +1,51 @@
 /**
- * The stage's `tasks.json` and spec as the driver reads them. Spec: docs/specs/v04/SPEC.md, Terms "Valid plan",
+ * The stage's plan file (`subtasks.json`) and spec as the driver reads them. Spec: docs/specs/v04/SPEC.md, Terms "Valid plan",
  * "Criterion text", "Risk words"; AC-12, AC-13, AC-45.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { git } from "../git.js";
+import { isReservedId } from "../task-ids.js";
 import { criterionText } from "../prompts.js";
-import type { RunConfig, RunFile } from "../types.js";
+import type { RunFile } from "../types.js";
+import type { RunConfig } from "../types-modules.js";
 import { commandName } from "./command.js";
 import type { Complexity, Tier } from "./context.js";
 
-export interface PlanTask {
+/** One sub-task of a story's plan: one entry of the plan file. */
+export interface PlanSubtask {
   id: string;
   ac: string[];
   tier: Tier;
   complexity: Complexity;
-  /** Tier L only: why the task is not split (at most 80 characters, trimmed). */
+  /** Tier L only: why the sub-task is not split (at most 80 characters, trimmed). */
   splitReason?: string;
   desc: string;
   verify: string;
 }
 
 export const stageTmp = (stage: string): string => `.claude/tmp/${stage}`;
-export const tasksPath = (dir: string, stage: string): string => join(dir, stageTmp(stage), "tasks.json");
+/** The name of a story's plan file in the stage's tmp folder. */
+export const PLAN_FILE = "subtasks.json";
+/** The name until 0.6.9 (ADR 0015): read when the stage has no PLAN_FILE, and never renamed. */
+const OLD_PLAN_FILE = "tasks.json";
+/** Where a new plan is written. */
+export const newPlanPath = (dir: string, stage: string): string => join(dir, stageTmp(stage), PLAN_FILE);
+/** The stage's plan on disk: PLAN_FILE, else the old file; with neither, the path of PLAN_FILE. */
+export function planPath(dir: string, stage: string): string {
+  const file = newPlanPath(dir, stage);
+  const old = join(dir, stageTmp(stage), OLD_PLAN_FILE);
+  return !existsSync(file) && existsSync(old) ? old : file;
+}
+/** The file name a text for the human or a role uses: that of planPath; with no stage, PLAN_FILE. */
+export const planName = (dir: string, stage: string | null): string => (stage === null ? PLAN_FILE : basename(planPath(dir, stage)));
+/** Removes both plan files, so an old one never comes back in place of a deleted plan. */
+export function removePlanFiles(dir: string, stage: string): void {
+  for (const name of [PLAN_FILE, OLD_PLAN_FILE]) rmSync(join(dir, stageTmp(stage), name), { force: true });
+}
 export const specPath = (cfg: RunConfig, stage: string): string => `${cfg.specsDir}/${stage}/SPEC.md`;
 
 const TIERS: readonly Tier[] = ["S", "M", "L"];
@@ -72,14 +92,14 @@ export function neverFails(verify: string): string | null {
 }
 
 /** One task of the plan, or why it is not valid. A verify that cannot fail is checked in a new plan only. */
-function parseTask(v: unknown, i: number, seen: Set<string>, fresh: boolean): PlanTask | string {
+function parseTask(v: unknown, i: number, seen: Set<string>, fresh: boolean): PlanSubtask | string {
   const at = `tasks[${i}]`;
   if (!isRecord(v)) return `${at} is not an object`;
   if (!nonEmptyStr(v.id)) return `${at} has no id`;
   const id = v.id;
   // The id goes into `.claude/bin/verify <id>` as one shell word.
   if (!/^[A-Za-z0-9._-]+$/.test(id)) return `task id ${JSON.stringify(id)} may hold only letters, digits, ".", "_" and "-"`;
-  if (id === "Q1" || /^F\d+$/.test(id)) return `task id ${id} is reserved (Q1 and F<number> are the driver's)`;
+  if (isReservedId(id)) return `task id ${id} is reserved (task-1, fix-<number>, Q1 and F<number> are the driver's)`;
   if (seen.has(id)) return `task id ${id} is used twice`;
   seen.add(id);
   // Q1: a task that only changes documents has an empty ac; its verify checks the text.
@@ -100,7 +120,7 @@ function parseTask(v: unknown, i: number, seen: Set<string>, fresh: boolean): Pl
   const never = fresh ? neverFails(v.verify) : null;
   if (never !== null) return `task ${id}: verify cannot fail (${never}); remove it`;
   if (v.passes !== false) return `task ${id} must have passes: false`;
-  const task: PlanTask = { id, ac: v.ac, tier, complexity, desc: typeof v.desc === "string" ? v.desc : "", verify: v.verify };
+  const task: PlanSubtask = { id, ac: v.ac, tier, complexity, desc: typeof v.desc === "string" ? v.desc : "", verify: v.verify };
   if (splitReason !== undefined) task.splitReason = splitReason;
   return task;
 }
@@ -110,7 +130,7 @@ function parseTask(v: unknown, i: number, seen: Set<string>, fresh: boolean): Pl
  * plan) the `passes` flags verify has written since are accepted, and the verify commands are not re-checked:
  * a run in progress is not stopped by a rule newer than its plan (AC-65).
  */
-export function parsePlan(text: string, specMd: string, fresh = true): PlanTask[] | string {
+export function parsePlan(text: string, specMd: string, fresh = true): PlanSubtask[] | string {
   const tasks = parseTasks(text, fresh);
   if (typeof tasks === "string") return tasks;
   const covered = new Set(tasks.flatMap((t) => t.ac));
@@ -120,16 +140,16 @@ export function parsePlan(text: string, specMd: string, fresh = true): PlanTask[
 }
 
 /** The rules of parsePlan apart from the coverage of the spec: the new sub-tasks of a replan (replan1 Contract). */
-export function parseTasks(text: string, fresh = true): PlanTask[] | string {
+export function parseTasks(text: string, fresh = true): PlanSubtask[] | string {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch (e) {
-    return `tasks.json is not JSON: ${e instanceof Error ? e.message : String(e)}`;
+    return `the plan is not JSON: ${e instanceof Error ? e.message : String(e)}`;
   }
-  if (!isRecord(raw) || !Array.isArray(raw.tasks) || raw.tasks.length === 0) return "tasks.json needs a non-empty tasks array";
+  if (!isRecord(raw) || !Array.isArray(raw.tasks) || raw.tasks.length === 0) return "the plan needs a non-empty tasks array";
   const seen = new Set<string>();
-  const tasks: PlanTask[] = [];
+  const tasks: PlanSubtask[] = [];
   for (const [i, v] of raw.tasks.entries()) {
     const t = parseTask(fresh || !isRecord(v) ? v : { ...v, passes: false }, i, seen, fresh);
     if (typeof t === "string") return t;
@@ -169,14 +189,14 @@ function fixByHand(problem: string): string | null {
  * complexity or splitReason names the fix and the cancel command of run `runId` (effort1 AC-15). With `approved`
  * (the run's `specApproved`) the plan is checked against that blob, not the working tree (defer1 AC-11).
  */
-export function readPlan(dir: string, cfg: RunConfig, stage: string, runId: string, approved: string | null = null): PlanTask[] {
-  const file = tasksPath(dir, stage);
+export function readPlan(dir: string, cfg: RunConfig, stage: string, runId: string, approved: string | null = null): PlanSubtask[] {
+  const file = planPath(dir, stage);
   const text = existsSync(file) ? readFileSync(file, "utf8") : "";
-  const r = text === "" ? "tasks.json is missing" : parsePlan(text, planSpec(dir, cfg, stage, approved), false);
+  const r = text === "" ? `${PLAN_FILE} is missing` : parsePlan(text, planSpec(dir, cfg, stage, approved), false);
   if (typeof r === "string") {
     const fix = fixByHand(r);
     const end = fix === null ? "Restore it, or cancel the run." : `${fix}, or cancel the run: ${commandName()} run --cancel ${runId}.`;
-    throw new RunError(`${stageTmp(stage)}/tasks.json is no longer a valid plan: ${r}. ${end}`, 1);
+    throw new RunError(`${stageTmp(stage)}/${basename(file)} is no longer a valid plan: ${r}. ${end}`, 1);
   }
   return r;
 }
@@ -185,23 +205,23 @@ export function readPlan(dir: string, cfg: RunConfig, stage: string, runId: stri
 const BEFORE_PLAN = new Set(["scout", "clarify", "gate:answers", "spec", "gate:spec-approve", "gate:spec-merge", "plan"]);
 
 /**
- * effort1 AC-15: on resume of a task-mode run past plan, the stage's tasks.json (if there) must be a valid plan
+ * effort1 AC-15: on resume of a story-mode run past plan, the stage's plan file (if there) must be a valid plan
  * by readPlan's rules, so a 0.4.7 plan exits 1 before the lock. At plan the file is a leftover: keepLeftover
  * deletes an invalid one and plans again.
  */
 export function requirePlanOnResume(dir: string, cfg: RunConfig, run: RunFile): void {
-  if (run.mode !== "task" || run.stage === null || BEFORE_PLAN.has(run.next)) return;
+  if (run.mode !== "story" || run.stage === null || BEFORE_PLAN.has(run.next)) return;
   if (run.next === "gate:limit" && run.returnTo !== null && BEFORE_PLAN.has(run.returnTo)) return;
-  if (!existsSync(tasksPath(dir, run.stage))) return;
+  if (!existsSync(planPath(dir, run.stage))) return;
   readPlan(dir, cfg, run.stage, run.id, run.specApproved);
 }
 
-/** The sha256 of a tasks.json text, kept in a plan-approve reject (AC-14). */
+/** The sha256 of a plan file's text, kept in a plan-approve reject (AC-14). */
 export const planSha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 
-/** Removes the stage's tasks.json and verify.log (AC-14, AC-45). */
+/** Removes the stage's plan and verify.log (AC-14, AC-45). */
 export function deletePlan(dir: string, stage: string): void {
-  rmSync(tasksPath(dir, stage), { force: true });
+  removePlanFiles(dir, stage);
   rmSync(join(dir, stageTmp(stage), "verify.log"), { force: true });
 }
 

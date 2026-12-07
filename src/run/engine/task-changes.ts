@@ -5,12 +5,12 @@
  */
 import { git } from "../git.js";
 import { removedAcTitles, type ListedChange } from "../listed-changes.js";
-import type { RunTask } from "../types.js";
+import type { CycleRecord } from "../types.js";
 import { passedConfigChanges, testChanges } from "./frozen.js";
 import { named } from "./frozen-manifest.js";
 
 /** The task's changes the human has not allowed (AC-66). */
-export function newChanges(dir: string, task: RunTask, testGlobs: string[]): string[] {
+export function newChanges(dir: string, task: CycleRecord, testGlobs: string[]): string[] {
   if (task.taskBase === null) return [];
   return testChanges(dir, task.taskBase, testGlobs).filter((c) => !task.allowedChanges.includes(c));
 }
@@ -19,7 +19,7 @@ export function newChanges(dir: string, task: RunTask, testGlobs: string[]): str
  * Q1: the removed or changed titles that name an AC id, in the diff since the task base of each listed test file.
  * The driver reads the diff, not the text the implementer listed.
  */
-export function pinnedTitles(dir: string, task: RunTask, listed: ListedChange[]): string[] {
+export function pinnedTitles(dir: string, task: CycleRecord, listed: ListedChange[]): string[] {
   if (task.taskBase === null) return [];
   const files = new Set(listed.map((l) => named(l.test.trim().split(":")[0] ?? "")).filter((f) => f !== ""));
   const out: string[] = [];
@@ -32,7 +32,7 @@ export function pinnedTitles(dir: string, task: RunTask, listed: ListedChange[])
 }
 
 /** The task's test runner config changes that passed without a stop (defect 58). */
-export function newPassedChanges(dir: string, task: RunTask, testGlobs: string[]): string[] {
+export function newPassedChanges(dir: string, task: CycleRecord, testGlobs: string[]): string[] {
   return task.taskBase === null ? [] : passedConfigChanges(dir, task.taskBase, testGlobs);
 }
 

@@ -38,7 +38,7 @@ function tasksDir(check: string, expectOutcome = "gate:accept"): string {
   writeFileSync(join(fixture, "a.txt"), "a\n");
   writeFileSync(
     join(dir, "t1", "task.json"),
-    JSON.stringify({ mode: "quick", description: "Change the a file", fixture: "fixture", check, expect: expectOutcome }),
+    JSON.stringify({ mode: "task", description: "Change the a file", fixture: "fixture", check, expect: expectOutcome }),
   );
   return dir;
 }

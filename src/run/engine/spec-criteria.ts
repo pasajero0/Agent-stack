@@ -5,9 +5,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { isRecord } from "../../utils/is-record.js";
 import { criterionText } from "../prompts.js";
-import type { RunTask } from "../types.js";
+import { isFixId } from "../task-ids.js";
+import type { CycleRecord } from "../types.js";
 import type { Ctx } from "./context.js";
-import { specAcIds, tasksPath } from "./plan-file.js";
+import { planPath, specAcIds } from "./plan-file.js";
 
 /** The AC ids added, changed and removed between two spec texts (replan1 Terms "Criteria change"). */
 export interface CriteriaChange {
@@ -40,9 +41,9 @@ export function criteriaLine(c: CriteriaChange): string {
   return parts.length === 0 ? "criteria: none added, changed or removed" : `criteria: ${parts.join(" · ")}`;
 }
 
-/** The sub-task ids of the stage's tasks.json, in plan order; empty when it is missing or unreadable. */
+/** The sub-task ids of the stage's plan file, in plan order; empty when it is missing or unreadable. */
 function planIds(dir: string, stage: string): string[] {
-  const file = tasksPath(dir, stage);
+  const file = planPath(dir, stage);
   if (!existsSync(file)) return [];
   try {
     const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
@@ -56,9 +57,9 @@ function planIds(dir: string, stage: string): string[] {
 /** The plan sub-tasks of a changed spec: those not done and not deferred, and the deferred ones, in plan order. */
 function planState(ctx: Ctx, stage: string): { notDone: string[]; deferred: string[] } {
   const { tasks } = ctx.run;
-  const rec = (id: string): RunTask | undefined => tasks.find((t) => t.id === id);
+  const rec = (id: string): CycleRecord | undefined => tasks.find((t) => t.id === id);
   const plan = planIds(ctx.projectDir, stage);
-  const ids = plan.length > 0 ? plan : tasks.filter((t) => !/^F\d+$/.test(t.id)).map((t) => t.id);
+  const ids = plan.length > 0 ? plan : tasks.filter((t) => !isFixId(t.id)).map((t) => t.id);
   return {
     notDone: ids.filter((id) => rec(id)?.deferred === undefined && (rec(id)?.commit ?? null) === null),
     deferred: ids.filter((id) => rec(id)?.deferred !== undefined),
@@ -70,12 +71,12 @@ export const notDoneIds = (ctx: Ctx, stage: string): string[] => planState(ctx, 
 
 /**
  * The sub-task lines of a changed-spec card: `not done`, then `deferred (kept)` and `fix not done (kept)` when there
- * is one. Done means the run-file record has a commit; a fix sub-task (F<k>) is never in `not done`.
+ * is one. Done means the run-file record has a commit; a fix sub-task (fix-<k>) is never in `not done`.
  */
 export function replanTaskLines(ctx: Ctx, stage: string): string[] {
   const { tasks } = ctx.run;
   const { notDone, deferred } = planState(ctx, stage);
-  const fixes = tasks.filter((t) => /^F\d+$/.test(t.id) && t.commit === null && t.deferred === undefined).map((t) => t.id);
+  const fixes = tasks.filter((t) => isFixId(t.id) && t.commit === null && t.deferred === undefined).map((t) => t.id);
   return [
     `not done: ${notDone.length > 0 ? notDone.join(", ") : "none"}`,
     ...(deferred.length > 0 ? [`deferred (kept): ${deferred.join(", ")}`] : []),

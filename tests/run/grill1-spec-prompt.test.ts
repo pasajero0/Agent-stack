@@ -12,7 +12,7 @@ import { specPrompt } from "../../src/run/prompts.js";
 import { readRunStrict, runDir } from "../../src/run/store.js";
 import type { AnswerRecord } from "../../src/run/types.js";
 import { makeFakeExecutable, repo, text, type Json, type Repo } from "./engine-fixture.js";
-import { clarify, scout, spec, SPEC_PATH, specMd, TASK_DESC } from "./engine-task-fixture.js";
+import { clarify, scout, spec, SPEC_PATH, specMd, TASK_DESC } from "./engine-story-fixture.js";
 
 function project(): string {
   const dir = mkdtempSync(join(tmpdir(), "grill1-sp-"));
@@ -106,7 +106,7 @@ describe("grill1 spec prompt in a run", () => {
   it("grill1 AC-6: the spec call of the worked case gets the main answer, the minor answers and the Minor decisions line", async () => {
     const r = repo();
     r.script([scout(), clarify({ minor: MINOR }), spec()]);
-    expect(await startRun({ ...r.opts({ gate: ANSWERS }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ANSWERS }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     expect(r.run().answers).toEqual(WORKED);
     const p = prompts(r);
     expect(p.length).toBe(3);
@@ -117,7 +117,7 @@ describe("grill1 spec prompt in a run", () => {
   it("grill1 AC-10: a run with no minor records sends a spec prompt with no minor answers block", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     expect(r.run().answers).toEqual([{ question: "Which file?", answer: "hello.txt" }]);
     const p = prompts(r)[2] ?? "";
     expect(p).toContain("Main answers (these are the grill; the human answered each):\nQ: Which file?\nA: hello.txt\n");
@@ -128,7 +128,7 @@ describe("grill1 spec prompt in a run", () => {
   it("grill1 AC-10: an old run file's answers load as main answers, and its spec prompt has no minor block", async () => {
     const r = repo();
     r.script([scout(), clarify()]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     const id = r.run().id;
     const file = runJson(r);
     const raw = JSON.parse(readFileSync(file, "utf8")) as Json;
@@ -143,7 +143,7 @@ describe("grill1 spec prompt in a run", () => {
   it("grill1 AC-10: a bad group or changed refuses the run file with run.json is malformed: answers", async () => {
     const r = repo();
     r.script([scout(), clarify()]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     const id = r.run().id;
     const file = runJson(r);
     const raw = JSON.parse(readFileSync(file, "utf8")) as Json;
@@ -157,7 +157,7 @@ describe("grill1 spec prompt in a run", () => {
   it("grill1 AC-20: a spec re-run after a schema mismatch gets the same minor answers block", async () => {
     const r = repo();
     r.script([scout(), clarify({ minor: MINOR }), { expectRole: "spec", output: { summary: "no path" } }, spec()]);
-    expect(await startRun({ ...r.opts({ gate: ANSWERS }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ANSWERS }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:spec-merge");
     const p = prompts(r);
     expect(p.length).toBe(4);
@@ -168,7 +168,7 @@ describe("grill1 spec prompt in a run", () => {
   it("grill1 AC-20: a spec re-run after a bounds problem gets the same minor answers block", async () => {
     const r = repo();
     r.script([scout(), clarify({ minor: MINOR }), spec({ writes: {} }), spec()]);
-    expect(await startRun({ ...r.opts({ gate: ANSWERS }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ANSWERS }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:spec-merge");
     const p = prompts(r);
     expect(p.length).toBe(4);
@@ -181,7 +181,7 @@ describe("grill1 spec prompt in a run", () => {
     const r = repo({ extra: { specFlow: "branch" } });
     git(r.dir, "switch", "-q", "-c", "release/1.0");
     r.script([scout(), clarify({ minor: MINOR }), spec(), spec({ writes: { [SPEC_PATH]: `${specMd()}\nOne more line.\n` } })]);
-    expect(await startRun({ ...r.opts({ gate: ANSWERS }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ANSWERS }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:spec-approve");
     expect(await resumeRun({ ...r.opts({ gate: ["r say who greets"] }) }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:spec-approve");
@@ -195,7 +195,7 @@ describe("grill1 spec prompt in a run", () => {
   it("grill1 AC-20: a spec retry after gate:limit (decision) holds the FROM THE HUMAN answer and the changed minor line", async () => {
     const r = repo();
     r.script([scout(), clarify({ minor: MINOR }), spec({ writes: {}, needs: ["Which greeting language?"] }), spec()]);
-    expect(await startRun({ ...r.opts({ gate: [...ANSWERS, "r", "English"] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: [...ANSWERS, "r", "English"] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:spec-merge");
     const p = prompts(r);
     expect(p.length).toBe(4);

@@ -11,9 +11,9 @@ import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { transition } from "../../src/run/engine/transitions.js";
-import type { RunTask } from "../../src/run/types.js";
+import type { CycleRecord } from "../../src/run/types.js";
 import { impl, makeFakeExecutable, repo, review, sh, text, type Json, type Repo } from "./engine-fixture.js";
-import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, twoTasksDone, TWO_TASKS, type PlanTask } from "./engine-task-fixture.js";
+import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, twoTasksDone, TWO_TASKS, type PlanSubtask } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -24,16 +24,16 @@ const COPY_PATH = ".claude/tmp/B1/tasks.before-replan.json";
 /** A live driver (this process): verify finds the stage through the run in spec flow branch (v04 AC-89). */
 const LIVE = process.pid;
 
-const THREE_TASKS: PlanTask[] = [...TWO_TASKS, { id: "T3", ac: ["AC-2"], desc: "make the bye wave", verify: "test -f wave.txt" }];
+const THREE_TASKS: PlanSubtask[] = [...TWO_TASKS, { id: "T3", ac: ["AC-2"], desc: "make the bye wave", verify: "test -f wave.txt" }];
 /** The new sub-task of a good replan: it covers the changed AC-2 and the added AC-3. */
-const T4: PlanTask = { id: "T4", ac: ["AC-2", "AC-3"], desc: "say bye in one line and wave", verify: "test -f wave.txt" };
+const T4: PlanSubtask = { id: "T4", ac: ["AC-2", "AC-3"], desc: "say bye in one line and wave", verify: "test -f wave.txt" };
 
 const WAVE = "- **AC-3:** WHEN the greeting ends, THE SYSTEM SHALL wave.\n";
 /** The spec with AC-2 reworded and AC-3 added: criteria added AC-3, changed AC-2. */
 const changedSpec = (): string => specMd().replace("SHALL say bye too.", "SHALL say bye too, in one line.") + WAVE;
 
 const DEFERRED = { reason: "needs the key", limitReason: "attempts" as const, at: "2026-12-04T00:00:00.000Z", patch: null };
-const deferT2 = (t: RunTask): RunTask => (t.id === "T2" ? { ...t, commit: null, deferred: DEFERRED } : t);
+const deferT2 = (t: CycleRecord): CycleRecord => (t.id === "T2" ? { ...t, commit: null, deferred: DEFERRED } : t);
 
 const read = (r: Repo, path: string): string => readFileSync(join(r.dir, path), "utf8");
 const entries = (r: Repo, path: string): Json[] => {
@@ -50,8 +50,8 @@ const afterPlanApprove = (r: Repo): string[] => {
 const ids = (r: Repo): string[] => r.run().tasks.map((t) => t.id);
 
 /** A fix record F1 not done, as a reject at gate:accept leaves it, with work counted on it. */
-const F1: RunTask = {
-  id: "F1",
+const F1: CycleRecord = {
+  id: "fix-1",
   taskBase: null,
   attempts: 2,
   blockingCount: 1,
@@ -68,11 +68,11 @@ const F1: RunTask = {
  * and retries: implement:T3 finds the change. `records` changes the run-file records before `p`; `p <reason>` runs
  * the replan, and the run waits at gate:plan-approve. `after` are the calls after the replan's plan call.
  */
-async function toReplanned(o: { replan?: PlanTask[]; after?: Json[]; records?: (ts: RunTask[]) => RunTask[]; body?: string } = {}): Promise<Repo> {
+async function toReplanned(o: { replan?: PlanSubtask[]; after?: Json[]; records?: (ts: CycleRecord[]) => CycleRecord[]; body?: string } = {}): Promise<Repo> {
   const r = repo({ extra: { specFlow: "branch" } });
   git(r.dir, "switch", "-q", "-c", WORK);
   r.script([scout(), clarify(), spec(), plan({ tasks: THREE_TASKS }), ...twoTasksDone(), impl({ status: "BLOCKED", report: "the wave is unclear" }), plan({ tasks: o.replan ?? [T4] }), ...(o.after ?? [])]);
-  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
   expect(await resumeRun({ ...r.opts({ gate: ["a", "a"], pid: LIVE }) }), text(r)).toBe(3);
   write(r.dir, SPEC_PATH, o.body ?? changedSpec());
   expect(await resumeRun({ ...r.opts({ gate: ["r"], pid: LIVE }) }), text(r)).toBe(3);
@@ -138,13 +138,13 @@ describe("replan1: approval of a replanned plan (AC-6)", () => {
     });
     expect(await approve(r), text(r)).toBe(3);
     const run = r.run();
-    expect(ids(r)).toEqual(["T1", "T2", "T4", "F1"]);
+    expect(ids(r)).toEqual(["T1", "T2", "T4", "fix-1"]);
     expect(run.tasks.find((t) => t.id === "T4")?.commit).toMatch(/^[0-9a-f]{40}$/);
     // F1 was reset at the approval: its 2 old attempts and its note are gone; the BLOCKED call counts 1.
-    expect(run.tasks.find((t) => t.id === "F1")).toMatchObject({ attempts: 1, commit: null });
-    expect(run.tasks.find((t) => t.id === "F1")?.notes).not.toContain("an old note");
-    expect(afterPlanApprove(r)).toEqual(["implement:T4", "checks:T4", "review:T4", "commit:T4", "implement:F1", "gate:limit"]);
-    expect(run).toMatchObject({ next: "gate:limit", returnTo: "implement:F1" });
+    expect(run.tasks.find((t) => t.id === "fix-1")).toMatchObject({ attempts: 1, commit: null });
+    expect(run.tasks.find((t) => t.id === "fix-1")?.notes).not.toContain("an old note");
+    expect(afterPlanApprove(r)).toEqual(["implement:T4", "checks:T4", "review:T4", "commit:T4", "implement:fix-1", "gate:limit"]);
+    expect(run).toMatchObject({ next: "gate:limit", returnTo: "implement:fix-1" });
   });
 
   it("replan1 AC-6: with no fix sub-task not done, gate:measure follows the last plan sub-task", async () => {
@@ -163,12 +163,12 @@ describe("replan1: the replan cases (AC-14)", () => {
   it("replan1 AC-14: with no done sub-task the replan rebuilds the whole plan and goes to its first sub-task", async () => {
     const r = repo({ extra: { specFlow: "branch" } });
     git(r.dir, "switch", "-q", "-c", WORK);
-    const whole: PlanTask[] = [
+    const whole: PlanSubtask[] = [
       { id: "T1", ac: ["AC-1"], desc: "create the hello file, rebuilt", verify: "test -f hello.txt" },
       { id: "T2", ac: ["AC-2", "AC-3"], desc: "say bye in one line and wave", verify: "test -f wave.txt" },
     ];
     r.script([scout(), clarify(), spec(), plan({ tasks: TWO_TASKS }), BLOCKED(), plan({ tasks: whole }), BLOCKED()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     expect(await resumeRun({ ...r.opts({ gate: ["a", "a"], pid: LIVE }) }), text(r)).toBe(3);
     expect(r.run()).toMatchObject({ next: "gate:limit", returnTo: "implement:T1" });
     write(r.dir, SPEC_PATH, changedSpec());
@@ -188,7 +188,7 @@ describe("replan1: the replan cases (AC-14)", () => {
     git(r.dir, "switch", "-q", "-c", WORK);
     const rebuilt = TWO_TASKS.map((t) => ({ ...t, desc: `${t.desc ?? t.id}, rebuilt` }));
     r.script([scout(), clarify(), spec(), plan(), plan({ tasks: rebuilt }), BLOCKED()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:plan-approve");
     write(r.dir, SPEC_PATH, specMd().replace("SHALL say bye too.", "SHALL say bye too, in one line."));
@@ -202,7 +202,7 @@ describe("replan1: the replan cases (AC-14)", () => {
   });
 
   it("replan1 AC-14: IF the spec changes again before the approval and p is answered, THEN the marker keeps its from and before", async () => {
-    const T5: PlanTask = { id: "T5", ac: ["AC-2", "AC-3", "AC-4"], desc: "say bye in one line, wave and bow", verify: "test -f bow.txt" };
+    const T5: PlanSubtask = { id: "T5", ac: ["AC-2", "AC-3", "AC-4"], desc: "say bye in one line, wave and bow", verify: "test -f bow.txt" };
     const r = await toReplanned({ after: [plan({ tasks: [T5] }), BLOCKED()] });
     const first = r.run().replan;
     if (first === undefined) throw new Error("no replan marker");

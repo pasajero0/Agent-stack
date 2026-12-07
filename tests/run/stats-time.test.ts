@@ -7,7 +7,7 @@ const e = (step: string, start: string, end: string | null): StepTime => ({ step
 
 function run(over: Partial<RunFile> = {}): RunFile {
   return {
-    id: "r1", description: "d", mode: "task", specFlow: "merge", specApproved: null, status: "finished",
+    id: "r1", description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: null, stagePrefill: null,
     size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
     humanDecisions: [], costUsd: 0, costUnknownCalls: 0, calls: 0, fuse: "off", card: null, steps: [],

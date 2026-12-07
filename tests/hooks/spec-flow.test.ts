@@ -13,7 +13,7 @@ afterAll(cleanupProjects);
 const RUN = "r-20261123-120000";
 const LIVE = process.pid;
 const SPEC = "docs/specs/B1/SPEC.md";
-const TASKS = ".claude/tmp/B1/tasks.json";
+const TASKS = ".claude/tmp/B1/subtasks.json";
 
 /** A repo with the harness in flow `branch`, an initial commit on main, and work on `branch`. */
 function repo(branch: string, flow: string = "branch"): string {
@@ -35,9 +35,9 @@ function specAndPlan(dir: string): void {
   write(dir, TASKS, JSON.stringify({ stage: "B1", tasks: [] }));
 }
 
-/** A live task run of stage B1 on `branch`, named by AGENT_STACK_RUN. */
-function liveTaskRun(dir: string, branch: string): void {
-  write(dir, `.claude/tmp/runs/${RUN}/run.json`, JSON.stringify({ id: RUN, mode: "task", status: "running", next: "implement:T1", branch, stage: "B1" }));
+/** A live story run of stage B1 on `branch`, named by AGENT_STACK_RUN. */
+function liveStoryRun(dir: string, branch: string): void {
+  write(dir, `.claude/tmp/runs/${RUN}/run.json`, JSON.stringify({ id: RUN, mode: "story", names: "jira", status: "running", next: "implement:T1", branch, stage: "B1" }));
   write(dir, ".claude/tmp/runs/lock", JSON.stringify({ id: RUN, pid: LIVE }));
 }
 
@@ -66,7 +66,7 @@ function start(dir: string) {
   return runHook(dir, "session-start-context.sh", { session_id: "t", cwd: dir, source: "startup" });
 }
 const SPEC_ON_BRANCH =
-  "📋 Active stage: B1 — spec committed on this branch, no tasks.json yet. Next: /plan B1 (code is closed until then).";
+  "📋 Active stage: B1 — spec committed on this branch, no subtasks.json yet. Next: /plan B1 (code is closed until then).";
 const NO_SPEC_ON_BRANCH =
   "📋 Active stage: B1 — no spec committed on this branch yet. Next: /spec B1, commit it, then the human approves it (gate:spec-approve).";
 
@@ -87,7 +87,7 @@ describe("spec flow: session-start hint (flow1)", () => {
     specAndPlan(dir);
     rmSync(join(dir, TASKS));
     const r = start(dir);
-    expect(r.stdout).toContain("spec committed on this branch, no tasks.json yet. Next: /plan B1.\n");
+    expect(r.stdout).toContain("spec committed on this branch, no subtasks.json yet. Next: /plan B1.\n");
     expect(r.stdout).not.toContain("code is closed until then");
   });
 
@@ -153,19 +153,19 @@ describe("spec flow branch: spec-gate (AC-89)", () => {
     expect(runHook(dir, "spec-gate.sh", codeEdit(dir), NO_ENV).code).toBe(0);
   });
 
-  it("v04 AC-89: the stage of the live task run comes first, so a branch like v2-login is not stage v2", () => {
+  it("v04 AC-89: the stage of the live story run comes first, so a branch like v2-login is not stage v2", () => {
     const dir = repo("v2-login");
     specAndPlan(dir);
     // Without the run, the branch name gives stage v2, which has no spec.
     expect(runHook(dir, "spec-gate.sh", codeEdit(dir), NO_ENV).code).toBe(2);
-    liveTaskRun(dir, "v2-login");
+    liveStoryRun(dir, "v2-login");
     expect(runHook(dir, "spec-gate.sh", codeEdit(dir), ENV).code).toBe(0);
   });
 
-  it("v04 AC-89: on a branch with no stage in its name, the live task run gives the stage", () => {
+  it("v04 AC-89: on a branch with no stage in its name, the live story run gives the stage", () => {
     const dir = repo("release/1.0");
     specAndPlan(dir);
-    liveTaskRun(dir, "release/1.0");
+    liveStoryRun(dir, "release/1.0");
     expect(runHook(dir, "spec-gate.sh", codeEdit(dir), ENV).code).toBe(0);
   });
 

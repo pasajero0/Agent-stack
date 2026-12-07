@@ -38,8 +38,8 @@ function setRouting(r: Repo, value: unknown): void {
 
 const runsDir = (r: Repo): string => join(r.dir, ".claude", "tmp", "runs");
 
-/** Starts a quick run and checks: exit 1, the message ends with FIX, nothing changed. Returns the printed lines. */
-async function refusedStart(r: Repo, mode: "quick" | "task" = "quick"): Promise<string[]> {
+/** Starts a task run and checks: exit 1, the message ends with FIX, nothing changed. Returns the printed lines. */
+async function refusedStart(r: Repo, mode: "task" | "story" = "task"): Promise<string[]> {
   const head = sh(r.dir, "rev-parse", "HEAD");
   const branches = sh(r.dir, "branch", "--format=%(refname:short)");
   r.out.length = 0;
@@ -59,7 +59,7 @@ describe("the routing check at run start and resume", () => {
     const r = repo();
     expect(loadRunConfig(r.dir).routing).toEqual(DEFAULT_ROUTING);
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
   });
 
   it("effort1 AC-12: no routing key gives the update line, then the fix line", async () => {
@@ -131,7 +131,7 @@ describe("the routing check at run start and resume", () => {
       S: { high: "opus·high", low: "sonnet·low", odd: "x" },
       M: { low: "sonnet·low", medium: "sonnet·medium", high: "opus·high", extra: "y" },
     });
-    expect(await refusedStart(r, "task")).toEqual([
+    expect(await refusedStart(r, "story")).toEqual([
       `gates.json routing.S.medium is missing. Add it as ${HINT}.`,
       'gates.json routing.L must be an object with low, medium and high; got "big".',
       `gates.json routing.retry is missing. Add it as ${HINT}.`,
@@ -156,7 +156,7 @@ describe("the routing check at run start and resume", () => {
   it("effort1 AC-12: run --resume with a bad routing exits 1 and changes nothing", async () => {
     const r = repo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     const run = r.run();
     const runFile = join(runsDir(r), run.id, "run.json");
     const before = readFileSync(runFile, "utf8");

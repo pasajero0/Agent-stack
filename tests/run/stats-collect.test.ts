@@ -25,7 +25,7 @@ const runs = (): string => join(dir, ".claude", "tmp", "runs");
 
 function run(id: string, over: Partial<RunFile> = {}): RunFile {
   return {
-    id, description: "d", mode: "task", specFlow: "merge", specApproved: null, status: "finished",
+    id, description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: null, stagePrefill: null,
     size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
     humanDecisions: [], costUsd: 0, costUnknownCalls: 0, calls: 0, fuse: "off", card: null, steps: [],
@@ -36,7 +36,7 @@ function run(id: string, over: Partial<RunFile> = {}): RunFile {
 function putRun(folder: string, body: unknown): string {
   const d = join(runs(), folder);
   mkdirSync(d, { recursive: true });
-  writeFileSync(join(d, "run.json"), typeof body === "string" ? body : JSON.stringify(body));
+  writeFileSync(join(d, "run.json"), typeof body === "string" ? body : JSON.stringify({ ...body, names: "jira" }));
   return d;
 }
 

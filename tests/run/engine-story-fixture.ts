@@ -1,4 +1,4 @@
-/** Task-mode helpers for the v04 engine tests: clarify / spec / plan responses and the path up to the gates. */
+/** Story-mode helpers for the v04 engine tests: clarify / spec / plan responses and the path up to the gates. */
 import { expect } from "vitest";
 import { git } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
@@ -13,7 +13,9 @@ export const TITLE = "Add a greeting";
 export const SPEC_BRANCH = "spec/B1";
 export const WORK_BRANCH = "B1-add-a-greeting";
 export const SPEC_PATH = "docs/specs/B1/SPEC.md";
-export const TASKS_PATH = ".claude/tmp/B1/tasks.json";
+export const TASKS_PATH = ".claude/tmp/B1/subtasks.json";
+/** The plan file's name until 0.6.9 (ADR 0015): an old stage has only this one. */
+export const OLD_TASKS_PATH = ".claude/tmp/B1/tasks.json";
 
 export const specMd = (stage = STAGE): string =>
   [
@@ -31,7 +33,7 @@ export const specMd = (stage = STAGE): string =>
   ].join("\n");
 
 /**
- * A scout call (scout1): every task run makes it first. The default entry is README.md, which every test repo
+ * A scout call (scout1): every story run makes it first. The default entry is README.md, which every test repo
  * holds, so the run writes a scout map and goes on to clarify.
  */
 export const scout = (entries: Json[] = [{ path: "README.md", why: "the project readme" }]): Json => ({
@@ -82,7 +84,7 @@ export const spec = (
   },
 });
 
-export interface PlanTask {
+export interface PlanSubtask {
   id: string;
   ac: string[];
   tier?: "S" | "M" | "L";
@@ -94,8 +96,8 @@ export interface PlanTask {
 
 const COMPLEXITY = { S: "low", M: "medium", L: "high" } as const;
 
-/** The tasks as the plan role returns them: every task has a complexity, an L task a splitReason. */
-export const planTasks = (tasks: PlanTask[]): Json[] =>
+/** The sub-tasks as the plan role returns them: every sub-task has a complexity, an L sub-task a splitReason. */
+export const planSubtasks = (tasks: PlanSubtask[]): Json[] =>
   tasks.map((t) => {
     const tier = t.tier ?? "S";
     const splitReason = t.splitReason ?? (tier === "L" ? "one change, no seam" : undefined);
@@ -111,22 +113,22 @@ export const planTasks = (tasks: PlanTask[]): Json[] =>
     };
   });
 
-export const tasksJson = (tasks: PlanTask[]): string => JSON.stringify({ stage: STAGE, tasks: planTasks(tasks) });
+export const tasksJson = (tasks: PlanSubtask[]): string => JSON.stringify({ stage: STAGE, tasks: planSubtasks(tasks) });
 
 /** The default plan: T1 makes hello.txt (AC-1), T2 makes bye.txt (AC-2). */
-export const TWO_TASKS: PlanTask[] = [
+export const TWO_TASKS: PlanSubtask[] = [
   { id: "T1", ac: ["AC-1"], desc: "create the hello file", verify: "test -f hello.txt" },
   { id: "T2", ac: ["AC-2"], desc: "create the bye file", verify: "test -f bye.txt" },
 ];
 
 /**
- * A plan call: it returns its tasks in the output and the driver writes tasks.json (AC-12). `raw` replaces the
+ * A plan call: it returns its tasks in the output and the driver writes subtasks.json (AC-12). `raw` replaces the
  * tasks with any value; `writes` are files the role changes (out of bounds); `denials` go to permission_denials.
  */
 export const plan = (
-  o: { tasks?: PlanTask[]; raw?: unknown; writes?: Record<string, string>; needs?: string[]; exec?: string; denials?: Json[] } = {}
+  o: { tasks?: PlanSubtask[]; raw?: unknown; writes?: Record<string, string>; needs?: string[]; exec?: string; denials?: Json[] } = {}
 ): Json => {
-  const output = { summary: "the plan", tasks: o.raw !== undefined ? o.raw : planTasks(o.tasks ?? TWO_TASKS), needsHumanDecision: o.needs ?? [] };
+  const output = { summary: "the plan", tasks: o.raw !== undefined ? o.raw : planSubtasks(o.tasks ?? TWO_TASKS), needsHumanDecision: o.needs ?? [] };
   return {
     expectRole: "plan",
     writes: o.writes ?? {},
@@ -146,10 +148,10 @@ export const twoTasksDone = (): Json[] => [
   review(),
 ];
 
-/** Starts a task run that stops at gate:spec-merge (exit 3): scout, clarify, answers (Enter × 3), spec. */
+/** Starts a story run that stops at gate:spec-merge (exit 3): scout, clarify, answers (Enter × 3), spec. */
 export async function toSpecMerge(r: Repo, extra: Json[] = []): Promise<void> {
   r.script([scout(), clarify(), spec(), ...extra]);
-  const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
+  const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC });
   expect(code, text(r)).toBe(3);
 }
 

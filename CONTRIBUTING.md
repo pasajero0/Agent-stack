@@ -37,7 +37,8 @@ CI runs on every commit sent to `main`, `release/**` and `hotfix/**`, and on eve
 | `readme`, `changelog`, `glossary`, `adr`, `contributing` | that document |
 | `<spec>-<version>` | a spec change, before the code: `docs(driver-0.4.2): …` |
 | `<stage>` | a commit `agent-stack run` makes for a stage with a folder in `docs/specs/`: `feat(c1): …` |
-| `quick` | a commit of `agent-stack run quick`: a small fix with no spec, `fix(quick): …` |
+| `task` | a commit of `agent-stack run task`: one change with no spec, `fix(task): …` |
+| `quick` | an old scope: new commits do not use it. It stays so commits made before ADR 0015 still pass |
 
 Tests take the scope of the code they test: `test(hooks): …`.
 
@@ -66,10 +67,16 @@ Two groups (`vitest.config.ts`):
 unrelated tests fail; locally `vitest.config.ts` caps every run at 4 processes. A new test file that spawns bash or git goes into the `SLOW` list. A shell test prints the
 tool's exit and output when it fails, so a CI failure says why.
 
+A rename layer lowers `tests/docs/glossary-words.baseline.json`; the rename of ADR 0015 is done when every count is 0.
+
+Some lines must name an old word, for example code that reads a legacy file. A new old-word line needs an entry in
+the allow list of `tests/docs/glossary-words.test.ts`: the file, an exact part of the line, and the reason. The guard
+does not count that line. If an entry matches no old-word line any more, the test fails: remove the entry.
+
 ## Evals
 
 `evals/` holds a regression task set for the driver; it is not shipped. Each `evals/tasks/<id>/` has a
-`task.json` (a quick-mode description, the expected outcome, the gate answers, a `check` command) and a tiny
+`task.json` (a task-mode description, the expected outcome, the gate answers, a `check` command) and a tiny
 `fixture/` repo. Spec: [docs/specs/evals1/SPEC.md](docs/specs/evals1/SPEC.md).
 
 ```text
@@ -77,7 +84,7 @@ pnpm build
 node scripts/eval.mjs [--k 3] [--task <id>]…
 ```
 
-The runner copies each fixture to a temp folder, deploys the harness, runs `run quick` with the **real** `claude`
+The runner copies each fixture to a temp folder, deploys the harness, runs `run task` with the **real** `claude`
 k times, then runs the `check`. It prints pass@1 and pass^k per task and in total, with the cost, and writes
 `evals/results/<date>-<time>.json`; commit that file. A full run costs money (about $1.50 for 5 tasks × 3), so
 it asks first. Run it after a change to the prompts, the roles or the checks, and compare with the last results

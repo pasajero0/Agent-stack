@@ -10,7 +10,7 @@ import { cleanupProjects, git } from "../hooks/fixture.js";
 import { startRun } from "../../src/run/engine/index.js";
 import { clarifyPrompt } from "../../src/run/prompts.js";
 import { makeFakeExecutable, repo, text } from "./engine-fixture.js";
-import { scout, TASK_DESC } from "./engine-task-fixture.js";
+import { scout, TASK_DESC } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -79,7 +79,7 @@ describe("grill1 clarify prompt", () => {
     rmSync(join(r.dir, ".claude/skills/grill/SKILL.md"));
     git(r.dir, "commit", "-q", "-am", "chore: no grill");
     r.script([scout()]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC })).toBe(1);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC })).toBe(1);
     expect(r.run().next).toBe("clarify");
     expect(r.logged().length).toBe(1);
     expect(text(r)).toMatch(/skill not found: .*grill\/SKILL\.md \(run agent-stack update\)/);

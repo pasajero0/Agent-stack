@@ -2,6 +2,7 @@
  * Steps both modes share: base-check here, and the registry of the task steps. Spec: docs/specs/v04/SPEC.md,
  * AC-15, AC-24, AC-41. The steps live in cycle/; their helpers in task-core.ts.
  */
+import { failingText } from "../checks.js";
 import { RunError } from "../errors.js";
 import { Interrupted, resumeHint, type StepHandler } from "./context.js";
 import { driverCheck } from "./driver-check.js";
@@ -34,8 +35,11 @@ const baseCheck: StepHandler = async (ctx) => {
   if (r.aborted) throw new Interrupted();
   if (r.timedOut) throw timedOutError(ctx, "base-check", r);
   if (!r.skipped && r.exit !== 0) {
+    // A flaky test can be green on the next run, so its name is kept now: in the message and in progress.log.
+    for (const line of r.failing?.split("\n") ?? []) ctx.progress.line(line);
+    const output = r.failing ? failingText(r.failing, r.tail) : r.tail;
     throw new RunError(
-      `base-check: \`${r.cmd}\` exited ${r.exit} before any change, so the base is red. Fix the base, then ${resumeHint(ctx.run.id)}.\n${r.tail}`,
+      `base-check: \`${r.cmd}\` exited ${r.exit} before any change, so the base is red. Fix the base, then ${resumeHint(ctx.run.id)}.\n${output}`,
       1
     );
   }

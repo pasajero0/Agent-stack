@@ -11,7 +11,7 @@ import { startRun } from "../../src/run/engine/index.js";
 import { SPEC_BUDGET, specBudget } from "../../src/run/engine/spec-helpers.js";
 import { specPrompt } from "../../src/run/prompts.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
-import { clarify, scout, spec, SPEC_PATH, specMd, TASK_DESC } from "./engine-task-fixture.js";
+import { clarify, scout, spec, SPEC_PATH, specMd, TASK_DESC } from "./engine-story-fixture.js";
 
 function project(): string {
   const dir = mkdtempSync(join(tmpdir(), "size1-"));
@@ -46,7 +46,7 @@ async function card(size: "task" | "story", md: string): Promise<string> {
   const r: Repo = repo(BRANCH);
   git(r.dir, "switch", "-q", "-c", "release/1.0");
   r.script([scout(), clarify({ size }), spec({ writes: { [SPEC_PATH]: md } })]);
-  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
   return text(r);
 }
 

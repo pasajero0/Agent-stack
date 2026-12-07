@@ -62,7 +62,7 @@ describe("routing.scout", () => {
   });
 
   for (const [name, value] of [["missing", undefined], ["bad", "gpt·low"]] as const) {
-    for (const mode of ["task", "quick"] as const) {
+    for (const mode of ["story", "task"] as const) {
       it(`scout1 AC-15: run ${mode} with scout ${name} exits 1 before any step and changes nothing`, async () => {
         const r = repo();
         const g = clone();

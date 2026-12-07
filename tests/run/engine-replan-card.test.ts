@@ -6,9 +6,9 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import type { RunTask } from "../../src/run/types.js";
+import type { CycleRecord } from "../../src/run/types.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
-import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, tasksJson } from "./engine-task-fixture.js";
+import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, tasksJson } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -17,7 +17,7 @@ const WORK = "release/1.0";
 const REASON = "bye in one line";
 
 /** A run-file task record; `over` sets what a test is about. */
-const record = (id: string, over: Partial<RunTask> = {}): RunTask => ({
+const record = (id: string, over: Partial<CycleRecord> = {}): CycleRecord => ({
   id,
   taskBase: null,
   attempts: 0,
@@ -36,7 +36,7 @@ async function toPlanWaiting(): Promise<Repo> {
   const r = repo({ extra: { specFlow: "branch" } });
   git(r.dir, "switch", "-q", "-c", WORK);
   r.script([scout(), clarify(), spec(), plan()]);
-  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
   expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
   expect(r.run().next).toBe("gate:plan-approve");
   return r;
@@ -60,7 +60,7 @@ describe("replan1: the changed-spec card (AC-1)", () => {
       tasks: [
         record("T1", { commit: "abc1234" }),
         record("T2", { deferred: { reason: "stuck", limitReason: "attempts", at: "2026-12-04T00:00:00.000Z", patch: null } }),
-        record("F1"),
+        record("fix-1"),
       ],
     });
     // AC-3 added, AC-2 reworded, AC-1 removed.
@@ -73,7 +73,7 @@ describe("replan1: the changed-spec card (AC-1)", () => {
     expect(f).toContain("criteria: added AC-3 · changed AC-2 · removed AC-1");
     expect(f).toContain("not done: T3, T4");
     expect(f).toContain("deferred (kept): T2");
-    expect(f).toContain("fix not done (kept): F1");
+    expect(f).toContain("fix not done (kept): fix-1");
     expect(f).toContain("after p: the plan role rebuilds the sub-tasks not done; then gate:plan-approve");
     expect(f.indexOf("after a: back to gate:plan-approve with the same plan")).toBeLessThan(f.indexOf("after p: the plan role rebuilds the sub-tasks not done; then gate:plan-approve"));
     expect(r.run().card?.prompts[0]?.answers.map((a) => a.key)).toEqual(["a", "p", "r", "c"]);

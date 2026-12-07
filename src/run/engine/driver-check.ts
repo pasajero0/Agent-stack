@@ -7,10 +7,11 @@ import { RunError } from "../errors.js";
 import { ownerValue } from "../leftovers.js";
 import { cleanUpChild, watchChild, type ChildWatch } from "./child-watch.js";
 import { resumeHint, type Ctx } from "./context.js";
-import { tasksPath } from "./plan-file.js";
+import { planPath } from "./plan-file.js";
 import { senseWhile } from "./load-guard.js";
 import { valveCommand } from "./load-valve.js";
 import { cutTarget } from "./progress.js";
+import { dropVerifyLock } from "./task-core.js";
 
 /** Q1 AC-78: what the check's two lines say about it: its place among the step's commands, the final check, a rerun. */
 export interface CheckNote {
@@ -39,6 +40,31 @@ export function checkResult(r: CheckRun): string {
 }
 
 /**
+ * One spawn of a check, with its watch and cleanup. The valve changes only what runs; the result names the command
+ * as it was given.
+ */
+async function runWatched(ctx: Ctx, cmd: string, env: Record<string, string>): Promise<CheckRun> {
+  const { checkTimeoutMin, checkSilentMin } = ctx.cfg;
+  let watched: ChildWatch | null = null;
+  try {
+    const r = await runCheck(
+      valveCommand(cmd),
+      ctx.projectDir,
+      checkTimeoutMin * 60_000,
+      ctx.signal,
+      env,
+      (pid) => {
+        watched = watchChild(ctx, pid);
+      },
+      checkSilentMin * 60_000
+    );
+    return { ...r, cmd };
+  } finally {
+    await cleanUpChild(ctx, watched, "check");
+  }
+}
+
+/**
  * A check the driver runs. Only the harness scripts (`.claude/bin/…`: verify, trace) get `AGENT_STACK_RUN`, so
  * they find the stage of a run in spec flow branch, whose branch name has none (AC-89); the project's own
  * commands (test, lint) do not, so nothing they start passes as a driver call. Every check gets the run mark
@@ -53,7 +79,6 @@ export async function driverCheck(ctx: Ctx, cmd: string, what: string, note: Che
     ...(/^\s*\.claude\/bin\//.test(cmd) ? { AGENT_STACK_RUN: ctx.run.id } : {}),
     AGENT_STACK_OWNER: ownerValue(process.env["AGENT_STACK_OWNER"], ctx.run.id, process.pid),
   };
-  let watched: ChildWatch | null = null;
   let r: CheckRun;
   // Q1 AC-78: an empty command is skipped without a line; any other check says it starts, is heard while it runs, and says how it ended.
   const said = cmd.trim() !== "";
@@ -71,16 +96,17 @@ export async function driverCheck(ctx: Ctx, cmd: string, what: string, note: Che
   // Q1 load guard: the sensor once a minute while the check runs; the valve gives a vitest check two workers.
   const stopLoad = said ? senseWhile(ctx) : null;
   try {
-    r = await runCheck(valveCommand(cmd), ctx.projectDir, ctx.cfg.checkTimeoutMin * 60_000, ctx.signal, env, (pid) => {
-      watched = watchChild(ctx, pid);
-    });
+    r = await runWatched(ctx, cmd, env);
+    // Q1: a hung check (silent for run.checkSilentMin) is run once more; a second silent run stays timed out.
+    if (r.silent === true) {
+      say(`   ${name}: hung, silent ${ctx.cfg.checkSilentMin} min, run again`);
+      dropVerifyLock(ctx, r);
+      r = await runWatched(ctx, cmd, env);
+    }
   } finally {
     stopBeat?.();
     stopLoad?.();
-    await cleanUpChild(ctx, watched, "check");
   }
-  // The valve changed only what ran; the result names the command as it was given.
-  r = { ...r, cmd };
   if (said && !r.skipped) say(`   ${name}: ${checkResult(r)} in ${Math.round((Date.now() - started) / 1000)}s`);
   // allow1: verify exits 3 when it refused a requested verify; that is a refusal, not a red check.
   if (verifies !== null && r.exit === 3 && !r.aborted && !r.timedOut && !r.skipped) throw verifyRefusal(r.tail, verifies, what, cmd);
@@ -116,15 +142,15 @@ export function requireAllowed(ctx: Ctx, cmd: string, what: string): void {
 /** `.claude/bin/verify [--dry] [ids]`, as the driver writes it; group 1 holds the arguments. */
 const VERIFY = /^\s*(?:\.\/)?\.claude\/bin\/verify(?:\s+(.*))?$/;
 
-/** The verify of each task in the stage's tasks.json on disk, in its order; empty when it cannot be read. */
+/** The verify of each task in the stage's plan file on disk, in its order; empty when it cannot be read. */
 function planVerifies(projectDir: string, stage: string | null): Map<string, string> {
   const out = new Map<string, string>();
   if (stage === null) return out;
   let raw: unknown;
   try {
-    raw = JSON.parse(readFileSync(tasksPath(projectDir, stage), "utf8"));
+    raw = JSON.parse(readFileSync(planPath(projectDir, stage), "utf8"));
   } catch {
-    // verify itself reports a missing or broken tasks.json (exit 2), as a red check.
+    // verify itself reports a missing or broken plan file (exit 2), as a red check.
     return out;
   }
   if (!isRecord(raw) || !Array.isArray(raw.tasks)) return out;
@@ -134,7 +160,7 @@ function planVerifies(projectDir: string, stage: string | null): Map<string, str
 
 /**
  * allow1 AC-10: the command, then for `.claude/bin/verify [--dry] [ids]` the verify of each task it will run (no
- * ids: every task), read from tasks.json on disk. Returns that map for a verify command, else null.
+ * ids: every task), read from the plan file on disk. Returns that map for a verify command, else null.
  */
 function checkBeforeRun(ctx: Ctx, cmd: string, what: string): Map<string, string> | null {
   if (cmd.trim() === "") return null;

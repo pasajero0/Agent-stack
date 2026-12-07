@@ -9,18 +9,18 @@ import { cleanupProjects } from "../hooks/fixture.js";
 import { resumeRun } from "../../src/run/engine/index.js";
 import { runDir } from "../../src/run/store.js";
 import { impl, lines, makeFakeExecutable, repo, review, text, type Json, type LoggedCall, type Repo } from "./engine-fixture.js";
-import { patchRun, plan, toPlanApprove, type PlanTask } from "./engine-task-fixture.js";
+import { patchRun, plan, toPlanApprove, type PlanSubtask } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
 
 /** One plan task T1 that makes src/hello.ts. */
-const ONE: PlanTask[] = [{ id: "T1", ac: ["AC-1", "AC-2"], desc: "create the hello file", verify: "test -f src/hello.ts" }];
+const ONE: PlanSubtask[] = [{ id: "T1", ac: ["AC-1", "AC-2"], desc: "create the hello file", verify: "test -f src/hello.ts" }];
 
 /** An implement call that writes `n` lines to src/hello.ts. */
 const srcLines = (n: number, o: Parameters<typeof impl>[0] = {}): Json => impl({ writes: { "src/hello.ts": lines(n) }, ...o });
 
-/** Task mode up to the plan gate, then approve and run the scripted calls; returns the exit code. */
+/** Story mode up to the plan gate, then approve and run the scripted calls; returns the exit code. */
 async function taskRun(r: Repo, rest: Json[], gate: string[] = ["a", "a"]): Promise<number> {
   await toPlanApprove(r, [plan({ tasks: ONE }), ...rest]);
   return resumeRun({ ...r.opts({ gate }) });
@@ -34,7 +34,7 @@ const depthOf = (r: Repo): string | undefined => r.run().tasks.find((t) => t.id 
 
 describe("Q1: verifyProves is ignored for a task with no criteria", () => {
   /** T1 lists no criteria; T2 covers the spec's two. */
-  const NONE_THEN_ALL: PlanTask[] = [
+  const NONE_THEN_ALL: PlanSubtask[] = [
     { id: "T1", ac: [], desc: "create the hello file", verify: "test -f src/hello.ts" },
     { id: "T2", ac: ["AC-1", "AC-2"], desc: "create the two file", verify: "test -f src/two.ts" },
   ];
@@ -81,7 +81,7 @@ describe("Q1: verifyProves is ignored for a task with no criteria", () => {
 });
 
 describe("cycle1: both review depths use the opus model", () => {
-  it("cycle1 AC-5: a 30-line src change in task mode gets a small review, recorded, with --model opus", async () => {
+  it("cycle1 AC-5: a 30-line src change in story mode gets a small review, recorded, with --model opus", async () => {
     const r = repo();
     expect(await taskRun(r, [srcLines(30), review({ model: "opus" })]), text(r)).toBe(0);
     expect(r.run().status).toBe("finished");

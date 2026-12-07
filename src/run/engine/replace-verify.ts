@@ -1,7 +1,7 @@
 /**
  * gate:limit `e <command>`: replace the stopped plan task's verify. Spec: docs/specs/defer1/SPEC.md, Contract
  * "Replace verify", AC-3, AC-9, AC-10. Order: check the command; record the gate and the change, set `handFix` and
- * `returnTo`, write the run file; then write tasks.json. The checks run next with no implement call and no attempt;
+ * `returnTo`, write the run file; then write the plan file. The checks run next with no implement call and no attempt;
  * a red check stops at gate:limit again through `handFix` (cycle/checks.ts).
  */
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -9,12 +9,12 @@ import { checkAllowed, checkFailed } from "../allow-list.js";
 import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { writeRun } from "../store.js";
-import type { RunTask } from "../types.js";
+import type { CycleRecord } from "../types.js";
 import { invalid } from "./card.js";
 import { resumeHint, type Ctx } from "./context.js";
 import { CONTROL, LIMITS } from "./defer.js";
 import { recordGate } from "./gates/common.js";
-import { neverFails, tasksPath } from "./plan-file.js";
+import { neverFails, planPath } from "./plan-file.js";
 import { taskNext, type StepEvent } from "./transitions.js";
 
 const MAX_COMMAND = 500;
@@ -39,7 +39,7 @@ function refusal(ctx: Ctx, id: string, now: string, cmd: string): string | null 
 }
 
 /**
- * Writes task `id`'s `verify` and sets its `passes` to false in tasks.json `file`; nothing else changes. Through a
+ * Writes task `id`'s `verify` and sets its `passes` to false in the plan file `file`; nothing else changes. Through a
  * temp file and a rename, so a kill leaves the old file or the new one.
  */
 export function writeTaskVerify(file: string, id: string, verify: string): void {
@@ -52,25 +52,25 @@ export function writeTaskVerify(file: string, id: string, verify: string): void 
 }
 
 /**
- * AC-13: a driver killed after the run file write leaves tasks.json old. If the newest gate record is a
- * replace-verify of task `t` (its newest change has the record's command) and tasks.json does not hold that
+ * AC-13: a driver killed after the run file write leaves the plan file old. If the newest gate record is a
+ * replace-verify of task `t` (its newest change has the record's command) and the plan does not hold that
  * command, write it now, before the checks. The record has no task id; the change on `t` ties it to `t`, so the
  * next task's checks never take another task's command.
  */
-export function finishReplaceVerify(ctx: Ctx, t: RunTask): void {
+export function finishReplaceVerify(ctx: Ctx, t: CycleRecord): void {
   const { run } = ctx;
   const last = run.gates[run.gates.length - 1];
   if (last === undefined || last.decision !== "replace-verify" || last.comment === null || run.stage === null) return;
   if (t.verifyChanges?.at(-1)?.to !== last.comment) return;
   if (ctx.mode.taskInfo(ctx, t.id).verify.trim() === last.comment) return;
-  writeTaskVerify(tasksPath(ctx.projectDir, run.stage), t.id, last.comment);
+  writeTaskVerify(planPath(ctx.projectDir, run.stage), t.id, last.comment);
 }
 
 /**
  * `e <command>` for the stopped plan task (the caller checked the scope). A refusal (AC-9) goes through the gate's
  * invalid answer: null at a terminal, nothing written. Accepted: the checks of the task run next (AC-3).
  */
-export function replaceVerifyAnswer(ctx: Ctx, t: RunTask, answer: string): StepEvent | null {
+export function replaceVerifyAnswer(ctx: Ctx, t: CycleRecord, answer: string): StepEvent | null {
   const { run } = ctx;
   const limit = LIMITS.find((x) => x === run.limitReason);
   if (limit === undefined || run.stage === null) throw new Error(`gate:limit (${String(run.limitReason)}) takes no e`);
@@ -81,13 +81,13 @@ export function replaceVerifyAnswer(ctx: Ctx, t: RunTask, answer: string): StepE
     invalid(ctx, why);
     return null;
   }
-  // The run file first: the record says what tasks.json must hold, so a kill before its write is finished later.
+  // The run file first: the record says what the plan file must hold, so a kill before its write is finished later.
   recordGate(ctx, "gate:limit", "replace-verify", cmd, { reason: limit });
   t.verifyChanges = [...(t.verifyChanges ?? []), { from, to: cmd, at: new Date().toISOString() }];
   run.handFix = limit;
   run.returnTo = taskNext("checks", t.id);
   writeRun(ctx.projectDir, run);
-  writeTaskVerify(tasksPath(ctx.projectDir, run.stage), t.id, cmd);
+  writeTaskVerify(planPath(ctx.projectDir, run.stage), t.id, cmd);
   ctx.out(`${t.id} verify replaced: ${cmd}. The checks run again; no attempt is counted.`);
   return { type: "resume" };
 }

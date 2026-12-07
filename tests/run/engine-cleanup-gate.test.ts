@@ -33,7 +33,7 @@ const runJson = (r: Repo): { gates: { gate: string; decision: string }[]; status
 describe("Q1: gate:cleanup-off", () => {
   it("Q1 AC-1: with cleanup off and no answer the run stops at the gate with the reason, before the first step", async () => {
     const r = fixed();
-    const code = await startRun({ ...r.opts(), processes: failingPs(), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts(), processes: failingPs(), mode: "task", description: DESC });
     expect(code, text(r)).toBe(3);
     expect(text(r)).toContain(REASON);
     expect(text(r)).toContain("gate:cleanup-off");
@@ -46,7 +46,7 @@ describe("Q1: gate:cleanup-off", () => {
 
   it("Q1 AC-2: the go-on answer starts the first step and is recorded in the run file", async () => {
     const r = fixed();
-    const code = await startRun({ ...r.opts({ gate: ["g", "a"] }), processes: failingPs(), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["g", "a"] }), processes: failingPs(), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     expect(r.logged().length).toBeGreaterThan(0);
     const gates = runJson(r).gates.filter((g) => g.gate === "gate:cleanup-off");
@@ -57,7 +57,7 @@ describe("Q1: gate:cleanup-off", () => {
 
   it("Q1 AC-3: the cancel answer cancels the run before any step", async () => {
     const r = fixed();
-    const code = await startRun({ ...r.opts({ gate: ["c"] }), processes: failingPs(), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["c"] }), processes: failingPs(), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     expect(runJson(r).status).toBe("cancelled");
     expect(r.logged()).toHaveLength(0);
@@ -66,7 +66,7 @@ describe("Q1: gate:cleanup-off", () => {
 
   it("Q1 AC-4: an unknown answer asks again and nothing starts", async () => {
     const r = fixed();
-    const code = await startRun({ ...r.opts({ gate: ["x", "c"] }), processes: failingPs(), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["x", "c"] }), processes: failingPs(), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     expect(text(r)).toContain("Answer g");
     expect(r.logged()).toHaveLength(0);
@@ -75,7 +75,7 @@ describe("Q1: gate:cleanup-off", () => {
   it("Q1 AC-5: a resume with cleanup off stops at the gate too, and --answer g goes on", async () => {
     const r = fixed();
     const io = failingPs();
-    expect(await startRun({ ...r.opts(), processes: io, mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), processes: io, mode: "task", description: DESC })).toBe(3);
     expect(await resumeRun({ ...r.opts(), processes: io })).toBe(3);
     expect(r.logged()).toHaveLength(0);
     const code = await resumeRun({ ...r.opts({ gate: ["g", "a"] }), processes: io });
@@ -86,7 +86,7 @@ describe("Q1: gate:cleanup-off", () => {
   it("Q1 AC-5: under --answer the go-on answer is taken at the gate, and a later gate waits for the human", async () => {
     const r = fixed();
     const io = failingPs();
-    expect(await startRun({ ...r.opts(), processes: io, mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), processes: io, mode: "task", description: DESC })).toBe(3);
     const code = await resumeRun({ ...r.opts(), processes: io, answers: ["g"] });
     expect(code, text(r)).toBe(3);
     expect(runJson(r).gates.map((g) => g.gate)).toEqual(["gate:cleanup-off"]);
@@ -95,7 +95,7 @@ describe("Q1: gate:cleanup-off", () => {
 
   it("F1 AC-2: --answer at another gate with cleanup off is refused, names gate:cleanup-off and keeps that gate's card", async () => {
     const r = fixed();
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     expect(runJson(r).card?.gate).toBe("accept");
     r.out.length = 0;
     const code = await resumeRun({ ...r.opts(), processes: failingPs(), answers: ["a"] });
@@ -111,7 +111,7 @@ describe("Q1: gate:cleanup-off", () => {
 
   it("F1 AC-2: --answer g first, then the waiting gate's answer, goes on at gate:cleanup-off and answers that gate", async () => {
     const r = fixed();
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     const code = await resumeRun({ ...r.opts(), processes: failingPs(), answers: ["g", "a"] });
     expect(code, text(r)).toBe(0);
     expect(runJson(r).gates.map((g) => `${g.gate}:${g.decision}`)).toEqual(["gate:cleanup-off:go-on", "gate:accept:accept"]);
@@ -120,7 +120,7 @@ describe("Q1: gate:cleanup-off", () => {
 
   it("F1 AC-3: a resume with a passing mark check clears the stale cleanup-off card before the loop", async () => {
     const r = fixed();
-    expect(await startRun({ ...r.opts(), processes: failingPs(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), processes: failingPs(), mode: "task", description: DESC })).toBe(3);
     expect(runJson(r).card?.gate).toBe("cleanup-off");
     const stop = new AbortController();
     stop.abort();
@@ -132,7 +132,7 @@ describe("Q1: gate:cleanup-off", () => {
 
   it("F1 AC-3: --answer at a stale cleanup-off card is not used once cleanup works, and the run goes on", async () => {
     const r = fixed();
-    expect(await startRun({ ...r.opts(), processes: failingPs(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), processes: failingPs(), mode: "task", description: DESC })).toBe(3);
     const code = await resumeRun({ ...r.opts(), processes: failingPs(null), answers: ["g"] });
     expect(code, text(r)).toBe(3);
     expect(text(r)).toContain("not used");
@@ -142,7 +142,7 @@ describe("Q1: gate:cleanup-off", () => {
 
   it("Q1 AC-1: --answer c at a stale cleanup-off card still cancels the run", async () => {
     const r = fixed();
-    expect(await startRun({ ...r.opts(), processes: failingPs(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), processes: failingPs(), mode: "task", description: DESC })).toBe(3);
     const code = await resumeRun({ ...r.opts(), processes: failingPs(null), answers: ["c"] });
     expect(code, text(r)).toBe(0);
     expect(runJson(r).status).toBe("cancelled");
@@ -152,7 +152,7 @@ describe("Q1: gate:cleanup-off", () => {
 
   it("Q1 AC-1: a different --answer at a stale cleanup-off card is refused once cleanup works, names the gate the run is at, applies nothing", async () => {
     const r = fixed();
-    expect(await startRun({ ...r.opts(), processes: failingPs(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), processes: failingPs(), mode: "task", description: DESC })).toBe(3);
     const next = r.run().next;
     r.out.length = 0;
     const code = await resumeRun({ ...r.opts(), processes: failingPs(null), answers: ["a"] });
@@ -167,7 +167,7 @@ describe("Q1: gate:cleanup-off", () => {
 
   it("F1 AC-4: run --status names gate:cleanup-off when the run waits there", async () => {
     const r = fixed();
-    expect(await startRun({ ...r.opts(), processes: failingPs(), mode: "quick", description: DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), processes: failingPs(), mode: "task", description: DESC })).toBe(3);
     const lines: string[] = [];
     expect(await statusRun({ ...r.opts(), out: (l) => lines.push(l) })).toBe(0);
     expect(lines[0]).toContain("waiting at gate:cleanup-off");
@@ -176,7 +176,7 @@ describe("Q1: gate:cleanup-off", () => {
 
   it("Q1 AC-6: with a working ps there is no gate and nothing changes", async () => {
     const r = fixed();
-    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: failingPs(null), mode: "quick", description: DESC });
+    const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: failingPs(null), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     expect(text(r)).not.toContain("cleanup-off");
     expect(runJson(r).gates.map((g) => g.gate)).toEqual(["gate:accept"]);

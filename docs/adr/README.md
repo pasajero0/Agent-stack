@@ -36,3 +36,5 @@ A later change to an accepted ADR goes into its `## Amendments` with a date.
 | [0012](0012-file-size.md) | One job per file: aim for 100–200 lines, limit 300 | Accepted |
 | [0013](0013-tuning-loop-first.md) | Measure and speed up the driver until quality holds; no new features before that | Accepted |
 | [0014](0014-one-task-cycle.md) | One task cycle with one set of rules for a task and a sub-task | Accepted |
+| [0015](0015-jira-words-everywhere.md) | Jira words for the sizes of work, in all code, files, keys and docs | Accepted |
+| [0016](0016-planner-runner-task-cycle.md) | The driver is a planner, a runner and the task cycle; a story runs its sub-tasks one by one | Accepted |

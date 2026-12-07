@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { countRun, sumCounts } from "../../src/run/stats/count.js";
-import type { GateRecord, LimitReason, RunFile, RunTask } from "../../src/run/types.js";
+import type { GateRecord, LimitReason, RunFile, CycleRecord } from "../../src/run/types.js";
 
-function task(id: string, attempts: number, commit: string | null): RunTask {
+function task(id: string, attempts: number, commit: string | null): CycleRecord {
   return { id, taskBase: null, attempts, blockingCount: null, lastFeedback: null, checks: [], notes: [], allowedChanges: [], pendingChanges: [], commit };
 }
 
@@ -14,7 +14,7 @@ function run(over: Partial<RunFile> = {}): RunFile {
   return {
     id: "r1",
     description: "d",
-    mode: "task",
+    mode: "story",
     specFlow: "merge",
     specApproved: null,
     status: "running",

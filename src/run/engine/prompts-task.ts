@@ -3,6 +3,7 @@ import type { CallCommands } from "../model/types.js";
 import { allowedCommandLines } from "../model/args.js";
 import { reviewChangeLines } from "../listed-changes.js";
 import type { TestConflict } from "../schemas.js";
+import { PLAN_FILE } from "./plan-file.js";
 import { dataNotice, dataTag, loadAgent, portabilityLines } from "./prompt-load.js";
 
 export function implementPrompt(
@@ -16,18 +17,22 @@ export function implementPrompt(
     humanAnswers?: string[];
     /** The commands its `--allowedTools` is built from; the prompt lists the same (AC-4). */
     commands: CallCommands;
+    /** The name of the stage's plan file (ADR 0015). */
+    planName?: string;
   }
 ): string {
   // checks1 Contract: the agent loads first, so a missing agent still gives its own error.
   const agent = loadAgent(projectDir, "implementer", { re: /^## Under the driver[ \t]*$/m, what: '"## Under the driver" section' });
+  const plan = p.planName ?? PLAN_FILE;
   const lines = [
     "# Role: implement",
     "",
-    "The driver has created the branch and recorded this task's base. The driver, not you, runs the checks, the review and the commit. You must not commit, branch or edit tasks.json.",
+    `The driver has created the branch and recorded this task's base. The driver, not you, runs the checks, the review and the commit. You must not commit, branch or edit ${plan}.`,
     "",
     "Rules (.claude/agents/implementer.md); follow 'Under the driver':",
     "",
-    agent,
+    // The agent file names the new plan file; an old stage has the old one (ADR 0015).
+    agent.replaceAll(PLAN_FILE, plan),
     "",
     ...portabilityLines(projectDir),
     dataNotice(p.feedback ? ["task_description", "feedback"] : ["task_description"]),

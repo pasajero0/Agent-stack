@@ -72,10 +72,10 @@ program
 program
   .command("run")
   .description('Drive the pipeline: run task|story "<description>", or --resume / --status / --cancel a run')
-  .argument("[mode]", "task (one change), story (a feature); quick is the old name of task")
+  .argument("[mode]", "task (one change), story (a feature)")
   .argument("[description]", "what to build or fix")
   .option("--stage <id>", "with run story: stage id the task gate proposes (still validated)")
-  .option("--cell <cell>", "with run task:the routing cell Q1 uses instead of M·medium, e.g. L·low")
+  .option("--cell <cell>", "with run task: the routing cell task-1 uses instead of M·medium, e.g. L·low")
   .option("--resume [id]", "continue a waiting or interrupted run (default: the locked one)")
   .option("--status [id]", "print the run; change nothing")
   .option("--cancel [id]", "cancel a waiting or interrupted run")
@@ -91,12 +91,13 @@ program
   .command("clean-deprecated")
   .description("List the files marked '@deprecated delete:'; with --yes remove them in one commit (a human runs it)")
   .option("--yes", "remove the files and commit")
+  .option("--message <header>", "commit header instead of 'chore: remove deprecated files' (for a commitlint that needs a scope)")
   .action(cleanDeprecatedAction);
 
 const metrics = program
   .command("metrics")
-  .description("Write runs.csv, steps.csv, stops.csv, gates.csv, calls.csv, evals.csv, defects.csv and health.csv into docs/metrics/ from the run records, the eval results, docs/defects.md and .claude/tmp/health.jsonl; change no run or source")
-  .option("--out <dir>", "write the eight files into this folder instead of docs/metrics/")
+  .description("Write runs.csv, steps.csv, stops.csv, gates.csv, calls.csv, evals.csv, defects.csv, health.csv and tasks.csv into docs/metrics/ from the run records, the eval results, docs/defects.md and .claude/tmp/health.jsonl; change no run or source")
+  .option("--out <dir>", "write the nine files into this folder instead of docs/metrics/")
   .action(metricsAction);
 
 metrics

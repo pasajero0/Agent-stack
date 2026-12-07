@@ -12,7 +12,7 @@ function tasksDir(count: number): string {
     writeFileSync(join(t, "fixture", "a.txt"), "a");
     writeFileSync(
       join(t, "task.json"),
-      JSON.stringify({ mode: "quick", description: "A valid task", fixture: "fixture", check: "true", expect: "finished" }),
+      JSON.stringify({ mode: "task", description: "A valid task", fixture: "fixture", check: "true", expect: "finished" }),
     );
   }
   return dir;

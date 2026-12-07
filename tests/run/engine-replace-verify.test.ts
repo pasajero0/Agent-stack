@@ -1,6 +1,6 @@
 /**
  * defer1: `e <command>` at gate:limit replaces the stopped plan task's verify. The driver checks the command,
- * records the gate and the change, writes the run file and then tasks.json, and runs the checks with no implement
+ * records the gate and the change, writes the run file and then subtasks.json, and runs the checks with no implement
  * call and no attempt (AC-3). A red check stops at gate:limit again (AC-10); a refused command changes nothing
  * (AC-9). Spec: docs/specs/defer1/SPEC.md, Contract "Replace verify".
  */
@@ -12,7 +12,7 @@ import { cleanupProjects, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { writeTaskVerify } from "../../src/run/engine/replace-verify.js";
 import { DESC, impl, makeFakeExecutable, repo, review, text, type Json, type Repo } from "./engine-fixture.js";
-import { plan, TASKS_PATH, toPlanApprove, TWO_TASKS } from "./engine-task-fixture.js";
+import { plan, TASKS_PATH, toPlanApprove, TWO_TASKS } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -39,12 +39,12 @@ const planTask = (r: Repo, id: string): Json => {
   const raw: unknown = JSON.parse(tasksText(r));
   const tasks = typeof raw === "object" && raw !== null && "tasks" in raw && Array.isArray(raw.tasks) ? raw.tasks : [];
   const found: unknown = tasks.find((t: unknown) => typeof t === "object" && t !== null && "id" in t && t.id === id);
-  if (typeof found !== "object" || found === null) throw new Error(`no ${id} in tasks.json`);
+  if (typeof found !== "object" || found === null) throw new Error(`no ${id} in subtasks.json`);
   return { ...found };
 };
 
 /**
- * A task run whose plan task T1 has a verify that cannot pass; implement reports BLOCKED with hello.txt in the
+ * A story run whose plan task T1 has a verify that cannot pass; implement reports BLOCKED with hello.txt in the
  * tree, so the run waits at gate:limit (blocked) before implement:T1. 5 calls so far.
  */
 async function toStuckT1(r: Repo, after: Json[] = []): Promise<void> {
@@ -95,9 +95,9 @@ describe("defer1: e <command> at gate:limit", () => {
     ]);
   });
 
-  it("defer1 AC-3: the driver writes only that task's verify and passes into tasks.json", () => {
+  it("defer1 AC-3: the driver writes only that task's verify and passes into subtasks.json", () => {
     const dir = mkdtempSync(join(tmpdir(), "replace-verify-"));
-    const file = join(dir, "tasks.json");
+    const file = join(dir, "subtasks.json");
     const other = { id: "T2", ac: ["AC-2"], tier: "S", complexity: "low", desc: "two", verify: "test -f b", passes: true, fails: 1 };
     writeFileSync(file, JSON.stringify({ stage: "B1", tasks: [{ id: "T1", ac: ["AC-1"], tier: "M", complexity: "medium", desc: "one", verify: "old", passes: true, fails: 2 }, other] }));
     writeTaskVerify(file, "T1", "test -f a");
@@ -133,7 +133,7 @@ describe("defer1: e <command> at gate:limit", () => {
   });
 });
 
-/** What a refused e must leave as it was: tasks.json and the run file's gates, tasks and route. */
+/** What a refused e must leave as it was: subtasks.json and the run file's gates, tasks and route. */
 interface Before {
   tasksJson: string;
   gates: unknown;
@@ -191,7 +191,7 @@ describe("defer1: refused e answers", () => {
     await refusedAnswer(r, "e test -f a\ntest -f b", BAD);
   });
 
-  it("defer1 AC-9: the same command as the task's verify in tasks.json is refused", async () => {
+  it("defer1 AC-9: the same command as the task's verify in subtasks.json is refused", async () => {
     const r = repo();
     await toStuckT1(r);
     await expectRefused(r, `e   ${STUCK} `, `T1's verify is already this command; answer v to run the checks again.`);
@@ -240,10 +240,10 @@ describe("defer1: refused e answers", () => {
     }
   });
 
-  it("defer1 AC-9: e for Q1 in quick mode is refused with today's text", async () => {
+  it("defer1 AC-9: e for Q1 in a task run is refused with today's text", async () => {
     const r = repo({ test: "test ! -f bad.txt" });
     r.script([impl({ writes: { "bad.txt": "x\n" } }), impl({ writes: { "bad.txt": "y\n" }, model: "opus" })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
     const before = r.run();
     r.out.length = 0;
     expect(await resumeRun({ ...r.opts(), answers: [`e ${GOOD}`] })).toBe(1);

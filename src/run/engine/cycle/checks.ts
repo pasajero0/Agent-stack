@@ -2,14 +2,17 @@
  * The checks step. Spec: docs/specs/v04/SPEC.md, AC-19, AC-25, AC-33, AC-60, AC-66; docs/specs/cycle1/SPEC.md
  * (cycle1).
  */
-import { verifyFailing, verifyTail, type CheckRun } from "../../checks.js";
+import { failingText, verifyFailing, verifyTail, type CheckRun } from "../../checks.js";
+import { headSha } from "../../git.js";
 import { parseImplement } from "../../schemas-parse.js";
+import { needsBuild } from "../../stale-build.js";
 import { Interrupted, type CheckItem, type Ctx, type StepHandler } from "../context.js";
-import { driverCheck } from "../driver-check.js";
+import { checkName, driverCheck } from "../driver-check.js";
 import { splitListed } from "../frozen.js";
+import { cutTarget } from "../progress.js";
 import { finishReplaceVerify } from "../replace-verify.js";
-import { changedFiles, changedTestFiles, noteGreen, relatedCommand, testFileCommand, workTree } from "../test-files.js";
-import { baseOf, dropVerifyLock, lintItems, taskOf, toLimit } from "../task-core.js";
+import { changedFiles, changedTestFiles, failingTestFiles, noteGreen, relatedCommand, testFileCommand, workTree } from "../test-files.js";
+import { baseOf, dropVerifyLock, lintItems, taskOf, timeoutWhy, toLimit } from "../task-core.js";
 import { newChanges, newPassedChanges, pinnedTitles, testChangesText } from "../task-changes.js";
 import { taskNext } from "../transitions.js";
 import { lastCallOutput } from "./implement.js";
@@ -25,7 +28,7 @@ function checkFeedback(ctx: Ctx, item: CheckItem, r: CheckRun): string {
   const failing = logTail && stage ? verifyFailing(ctx.projectDir, stage) : (r.failing ?? "");
   const head = `Check failed: \`${r.cmd}\` exited ${r.exit}.`;
   if (failing === "") return `${head} Last lines of its output:\n${tail}`;
-  return `${head}\nFailing tests (from the whole output):\n${failing}\nLast lines of its output:\n${tail}`;
+  return `${head}\n${failingText(failing, tail)}`;
 }
 
 /**
@@ -42,6 +45,7 @@ export function needsRerun(r: CheckRun): boolean {
 
 /** What a refused check item is called on the gate:limit card (allow1). */
 function whatOf(item: CheckItem, taskId: string): string {
+  if (item.label === "build") return "the driver's command";
   if (item.label === "verify") return `${taskId} verify`;
   if (item.label === "test-files") return "commands.testFile";
   if (item.label === "related") return "commands.related";
@@ -49,18 +53,46 @@ function whatOf(item: CheckItem, taskId: string): string {
 }
 
 /**
+ * Q1: the command a red check reruns. Only commands.test (the `test` item) is narrowed: with commands.testFile and
+ * failing test files in the red output, the rerun runs only those files. A task's verify reruns whole, because its
+ * output names the files of its own command, and a narrowed run would drop the rest of it (a typecheck, a `-t`
+ * filter, the verify script). The other items are already narrow.
+ */
+function rerunCommand(ctx: Ctx, item: CheckItem, r: CheckRun): string {
+  if (item.label !== "test") return item.cmd;
+  const narrowed = testFileCommand(ctx.cfg.commands.testFile, failingTestFiles(ctx.projectDir, r.failing, ctx.cfg.testGlobs));
+  return narrowed === "" ? item.cmd : narrowed;
+}
+
+/**
  * Runs one check; a red run is run again up to CHECK_RERUNS times, and the last run decides. A refused command
  * throws before it runs, so it is never rerun (allow1 AC-10).
  */
-async function runItem(ctx: Ctx, cmd: string, what: string, number: number, count: number): Promise<CheckRun> {
+async function runItem(ctx: Ctx, item: CheckItem, what: string, number: number, count: number): Promise<CheckRun> {
+  const cmd = item.cmd;
   let r = await driverCheck(ctx, cmd, what, { number, count });
   const firstExit = r.exit;
-  for (let n = 0; n < CHECK_RERUNS && needsRerun(r); n++) r = await driverCheck(ctx, cmd, what, { number, count, rerun: true });
+  for (let n = 0; n < CHECK_RERUNS && needsRerun(r); n++) {
+    const again = await driverCheck(ctx, rerunCommand(ctx, item, r), what, { number, count, rerun: true });
+    // The record keeps the command as it was given.
+    r = { ...again, cmd };
+  }
   // Exit 0 after a non-zero first exit: only a rerun turned it green.
   return firstExit !== 0 && r.exit === 0 ? { ...r, firstExit } : r;
 }
 
-/** Runs the mode's commands, by exit code only (AC-19); red is a failed attempt (AC-33), a timeout exits 1 (AC-60). */
+/** Q1: one line for each command after the first red check; `last` is the number of that check. */
+function sayNotRun(ctx: Ctx, rest: readonly CheckItem[], last: number, count: number): void {
+  rest
+    .filter((item) => item.cmd.trim() !== "")
+    .forEach((item, i) => {
+      const line = `${checkName({ number: last + i + 1, count })}: not run · ${cutTarget(item.cmd)}`;
+      ctx.out(line);
+      ctx.progress.line(line);
+    });
+}
+
+/** Runs the mode's commands, by exit code only (AC-19), up to the first red one; red is a failed attempt (AC-33). */
 export const checks: StepHandler = async (ctx, id) => {
   const task = taskOf(ctx, id);
   // AC-66: a weakened frozen test or a changed check config goes to the human before any check runs.
@@ -89,12 +121,15 @@ export const checks: StepHandler = async (ctx, id) => {
   finishReplaceVerify(ctx, task);
   const info = ctx.mode.taskInfo(ctx, task.id);
   // cycle1 AC-1: the test files this task added or changed run first (Q1: a red new test shows at once), then the
-  // task's checkCmd, then lint.
+  // task's checkCmd, then lint. Only the build of defect 122 comes before them.
   const items: CheckItem[] = [];
+  // Defect 122: this package's tests start bin/cli.mjs, which loads dist/; an old dist/ would test old code. The
+  // running driver keeps the code it loaded.
+  if (needsBuild(ctx.projectDir)) items.push({ label: "build", cmd: "pnpm build" });
   const fileCmd = testFileCommand(ctx.cfg.commands.testFile, changedTestFiles(ctx.projectDir, baseOf(task), ctx.cfg.testGlobs));
   if (fileCmd !== "") items.push({ label: "test-files", cmd: fileCmd });
-  // The label tells whatOf and checkFeedback what the command is; an empty command is a verify in task mode.
-  const isVerify = info.checkCmd.startsWith(".claude/bin/verify") || (info.checkCmd === "" && ctx.run.mode === "task");
+  // The label tells whatOf and checkFeedback what the command is; an empty command is a verify in story mode.
+  const isVerify = info.checkCmd.startsWith(".claude/bin/verify") || (info.checkCmd === "" && ctx.run.mode === "story");
   items.push({ label: isVerify ? "verify" : "test", cmd: info.checkCmd });
   // Q1: commands.related runs the tests related to the changed source files, after the task verify.
   const relatedCmd = relatedCommand(ctx.cfg.commands.related, changedFiles(ctx.projectDir, baseOf(task)), ctx.cfg.testGlobs);
@@ -108,17 +143,17 @@ export const checks: StepHandler = async (ctx, id) => {
   let number = 0;
   for (const item of items) {
     if (item.cmd.trim() !== "") number += 1;
-    const r = await runItem(ctx, item.cmd, whatOf(item, task.id), number, count);
+    const r = await runItem(ctx, item, whatOf(item, task.id), number, count);
     if (r.aborted) throw new Interrupted();
     runs.push(r);
     // Q1: a task check that timed out is red like any other: the lock is dropped, the attempt fails, and the next
-    // attempt hears of it. The rest would hang on the same tree, so the checks end here.
-    if (r.timedOut) {
-      dropVerifyLock(ctx, r);
+    // attempt hears of it.
+    if (r.timedOut) dropVerifyLock(ctx, r);
+    // Q1: the first red check ends the checks; the rest would only run on a tree that is already red.
+    if (r.timedOut || (!r.skipped && r.exit !== 0)) {
+      sayNotRun(ctx, items.slice(runs.length), number, count);
       break;
     }
-    // Q1: a red new test ends the checks here; the rest would only run on a tree that is already red.
-    if (item.label === "test-files" && !r.skipped && r.exit !== 0) break;
   }
   task.checks = runs.map((r, i) => ({
     cmd: r.cmd.trim() === "" ? `(empty ${items[i]?.label ?? "check"} command)` : r.cmd,
@@ -134,13 +169,20 @@ export const checks: StepHandler = async (ctx, id) => {
   const red = runs.flatMap((r, i) => {
     const item = items[i];
     if (item && r.timedOut) {
-      return [`Check failed: \`${r.cmd}\` timed out after ${ctx.cfg.checkTimeoutMin} min (checkTimeoutMin). Fix what makes it hang.\nLast lines of its output:\n${r.tail}`];
+      return [`Check failed: \`${r.cmd}\` ${timeoutWhy(ctx, r).text}. Fix what makes it hang.\nLast lines of its output:\n${r.tail}`];
     }
     return item && !r.skipped && r.exit !== 0 ? [checkFeedback(ctx, item, r)] : [];
   });
   // Q1: after `v` at gate:limit, a red check stops there again with its output; no attempt is counted.
   const handFix = ctx.run.handFix;
   delete ctx.run.handFix;
+  // The human's own commit behind `v` or `e` is known to the run, so the next attempt does not stop on it.
+  if (handFix !== undefined) {
+    const head = headSha(ctx.projectDir);
+    // A HEAD the run did not leave is the human's hand fix: the commit step may record it as the task's.
+    if (head !== task.leftHead) task.handCommit = head;
+    task.leftHead = head;
+  }
   if (red.length > 0 && handFix !== undefined) {
     task.lastFeedback = red.join("\n\n");
     return toLimit(ctx, handFix, taskNext("implement", task.id));

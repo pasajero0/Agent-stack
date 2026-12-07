@@ -6,7 +6,7 @@ import { closeSync, lstatSync, openSync, readSync } from "node:fs";
 import { basename, join } from "node:path";
 import { globMatch } from "../../checks.js";
 import { diffLines, git, taskDiffPaths } from "../../git.js";
-import type { RunConfig } from "../../types.js";
+import type { RunConfig } from "../../types-modules.js";
 import { isCheckConfig } from "../frozen-config.js";
 
 /**
@@ -51,7 +51,7 @@ export const NEVER_SKIP: readonly string[] = [
 
 const EXEC_MODE = "100755";
 
-export type ReviewRuleConfig = Pick<RunConfig, "reviewSkip" | "quickReviewLines">;
+export type ReviewRuleConfig = Pick<RunConfig, "reviewSkip" | "smallReviewLines">;
 
 export interface ReviewPlan {
   review: boolean;
@@ -122,5 +122,5 @@ export function reviewPlan(dir: string, base: string, cfg: ReviewRuleConfig, lis
     listedCount === 0 &&
     lines <= rule.maxLines &&
     files.every((p) => rule.paths.some((g) => globMatch(g, p)));
-  return { review: !skip, depth: !neverSkip && lines <= cfg.quickReviewLines ? "small" : "full" };
+  return { review: !skip, depth: !neverSkip && lines <= cfg.smallReviewLines ? "small" : "full" };
 }

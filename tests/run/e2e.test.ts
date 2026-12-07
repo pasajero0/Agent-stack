@@ -1,4 +1,4 @@
-/** v04 end to end: the task and quick paths through the CLI entry `runCommand`, with the fake claude. */
+/** v04 end to end: the story and task paths through the CLI entry `runCommand`, with the fake claude. */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -18,7 +18,7 @@ import {
   TASK_DESC,
   twoTasksDone,
   WORK_BRANCH,
-} from "./engine-task-fixture.js";
+} from "./engine-story-fixture.js";
 
 const QUICK_DESC = "Tidy the readme wording";
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -79,7 +79,7 @@ function checkCalls(r: Repo, secret: string, expected: number): void {
 }
 
 describe("v04 end to end", () => {
-  it("v04 AC-1: run task goes clarify, answers, spec, merge stop, resume, plan, approve, two tasks, accept, finished", async () => {
+  it("v04 AC-1: run story goes clarify, answers, spec, merge stop, resume, plan, approve, two tasks, accept, finished", async () => {
     const r = repo();
     const origin = addBareRemote(r);
     const main = sh(r.dir, "rev-parse", "main");
@@ -123,7 +123,7 @@ describe("v04 end to end", () => {
     // scout1: the scout call comes first, so 8 call files.
     checkCalls(r, TASK_DESC, 8);
     expect(elapsedMs).toBeLessThan(10_000);
-    console.log(`task path wall time: ${elapsedMs} ms`);
+    console.log(`story path wall time: ${elapsedMs} ms`);
   }, 120_000);
 
   it("v04 AC-2: --status changes nothing and every calls/ file holds the argv, not the prompt", async () => {
@@ -151,17 +151,17 @@ describe("v04 end to end", () => {
     expect(r.run().status).toBe("finished");
   }, 120_000);
 
-  it("v04 AC-25: run quick makes one fix, commits it with a quick header and finishes at accept; nothing is pushed", async () => {
+  it("v04 AC-25: run task makes one fix, commits it with a task header and finishes at accept; nothing is pushed", async () => {
     const r = quickRepo();
     const origin = addBareRemote(r);
     const main = sh(r.dir, "rev-parse", "main");
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     const started = Date.now();
-    expect(await cli(r, ["a"], "quick", QUICK_DESC), r.out.join("\n")).toBe(0);
+    expect(await cli(r, ["a"], "task", QUICK_DESC), r.out.join("\n")).toBe(0);
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(r.run().status).toBe("finished");
     const headers = sh(r.dir, "log", "--format=%s", `${main}..HEAD`).split("\n");
-    expect(headers).toEqual(["fix(quick): fix the README line"]);
+    expect(headers).toEqual(["fix(task): fix the README line"]);
     commitlintAccepts(headers);
     expect(sh(origin, "for-each-ref")).toBe("");
     checkCalls(r, QUICK_DESC, 1);

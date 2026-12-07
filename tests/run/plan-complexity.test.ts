@@ -5,7 +5,7 @@ import { cleanupProjects } from "../hooks/fixture.js";
 import { parsePlan } from "../../src/run/engine/plan-file.js";
 import { roleSchemas } from "../../src/run/schemas.js";
 import { makeFakeExecutable, repo, text } from "./engine-fixture.js";
-import { plan, TASKS_PATH, toPlanApprove, toSpecMerge, mergeSpec } from "./engine-task-fixture.js";
+import { plan, TASKS_PATH, toPlanApprove, toSpecMerge, mergeSpec } from "./engine-story-fixture.js";
 import { resumeRun } from "../../src/run/engine/index.js";
 
 beforeAll(makeFakeExecutable);
@@ -59,7 +59,7 @@ describe("plan role: complexity and splitReason", () => {
     expect(typeof parsePlan(planOf(task({ tier: "L", splitReason: ` ${"x".repeat(80)} ` })), SPEC)).toBe("object");
   });
 
-  it("effort1 AC-6: through the engine, tasks.json gets complexity for every task and splitReason for L tasks only", async () => {
+  it("effort1 AC-6: through the engine, subtasks.json gets complexity for every task and splitReason for L tasks only", async () => {
     const r = repo();
     const tasks = [
       { id: "T1", ac: ["AC-1"], tier: "L" as const, complexity: "high" as const, splitReason: "  one seam  ", verify: "test -f hello.txt" },

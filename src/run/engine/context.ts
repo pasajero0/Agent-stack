@@ -1,11 +1,12 @@
 /**
- * What every step handler gets, and the interface a mode implements. Quick mode is `steps-quick.ts`;
- * task mode (T9) plugs in as a second `ModeSteps` with its own handlers for clarify … gate:plan-approve.
+ * What every step handler gets, and the interface a mode implements. Task mode is `steps-task.ts`;
+ * story mode (T9, `steps-story.ts`) plugs in as a second `ModeSteps` with its own handlers for clarify … gate:plan-approve.
  * The watch of a child is in `child-watch.ts`, the checks the driver runs are in `driver-check.ts`.
  */
 import type { Prompter } from "../gate.js";
 import type { Progress } from "./progress.js";
-import type { AnswerSource, Complexity, Next, RunConfig, RunFile, RunTask, Tier } from "../types.js";
+import type { AnswerSource, Complexity, Next, RunFile, CycleRecord, Tier } from "../types.js";
+import type { RunConfig } from "../types-modules.js";
 import type { StepEvent, StepKind } from "./transitions.js";
 import { commandName } from "./command.js";
 import type { ProcessIo } from "../leftovers.js";
@@ -54,21 +55,21 @@ export type { Complexity, Tier };
 export interface TaskInfo {
   id: string;
   desc: string;
-  /** Criterion texts (AC-16 prompt); empty in quick mode. */
+  /** Criterion texts (AC-16 prompt); empty in task mode. */
   criteria: string[];
   tier: Tier;
   complexity: Complexity;
   risky: boolean;
-  /** A fix task F<k> from gate:accept. */
+  /** A fix task fix-<k> from gate:accept. */
   fix: boolean;
-  /** The task's verify command; empty in quick mode. */
+  /** The task's verify command; empty in task mode. */
   verify: string;
   /** The command the checks step runs after the test files (cycle1 AC-1); empty is a skipped entry. */
   checkCmd: string;
 }
 
 export interface CheckItem {
-  label: "test" | "test-files" | "related" | "lint" | "verify";
+  label: "build" | "test" | "test-files" | "related" | "lint" | "verify";
   cmd: string;
 }
 
@@ -85,10 +86,10 @@ export interface StartInput {
 
 export interface StartPlan {
   next: Next;
-  tasks: RunTask[];
-  /** A work branch the driver creates from HEAD right after the lock (quick/<slug>); null for none. */
+  tasks: CycleRecord[];
+  /** A work branch the driver creates from HEAD right after the lock (task/<slug>); null for none. */
   newBranch: string | null;
-  /** `--stage`: the stage id gate:answers proposes (task mode); the confirmed id is `run.stage`. */
+  /** `--stage`: the stage id gate:answers proposes (story mode); the confirmed id is `run.stage`. */
   stagePrefill: string | null;
 }
 
@@ -114,11 +115,11 @@ export class Interrupted extends Error {
   }
 }
 
-export function newTask(id: string): RunTask {
+export function newTask(id: string): CycleRecord {
   return { id, taskBase: null, attempts: 0, blockingCount: null, lastFeedback: null, checks: [], notes: [], allowedChanges: [], pendingChanges: [], commit: null };
 }
 
-export function findTask(ctx: Ctx, id: string): RunTask {
+export function findTask(ctx: Ctx, id: string): CycleRecord {
   const t = ctx.run.tasks.find((x) => x.id === id);
   if (!t) throw new Error(`run ${ctx.run.id} has no task ${id}`);
   return t;

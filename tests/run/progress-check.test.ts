@@ -23,7 +23,7 @@ describe("lines around a check (v04 AC-78, AC-79)", () => {
   it("Q1 AC-78: a check has a start line and an end line, in the output and in progress.log", async () => {
     const r = repo({ test: "true", lint: "" });
     r.script([impl({ writes: { "notes.txt": "n\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     const t = text(r);
     expect(t).toMatch(/^check · true$/m);
     expect(t).toMatch(/^ {3}check: ok in \d+s$/m);
@@ -35,7 +35,7 @@ describe("lines around a check (v04 AC-78, AC-79)", () => {
   it("Q1 AC-78: with more than one command the line has the number and the count", async () => {
     const r = repo({ test: "true", lint: "true", extra: { lintMatch: ["*.md"] } });
     r.script([impl({ writes: { "notes.md": "n\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     const t = text(r);
     expect(t).toMatch(/^check 1\/2 · true$/m);
     expect(t).toMatch(/^ {3}check 1\/2: ok in \d+s$/m);
@@ -46,7 +46,7 @@ describe("lines around a check (v04 AC-78, AC-79)", () => {
     const r = repo({ test: "bash .git/check.sh" });
     write(r.dir, ".git/check.sh", "if [ -f .git/flaky ]; then rm .git/flaky; exit 3; fi\n");
     r.script([impl({ writes: { "notes.txt": "n\n", ".git/flaky": "" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     const t = text(r);
     expect(t).toMatch(/^ {3}check: red \(exit 3\) in \d+s$/m);
     expect(t).toMatch(/^check rerun · bash \.git\/check\.sh$/m);
@@ -56,7 +56,7 @@ describe("lines around a check (v04 AC-78, AC-79)", () => {
   it("Q1 AC-78: an empty command is skipped with no line", async () => {
     const r = repo({ test: "", lint: "" });
     r.script([impl({ writes: { "notes.txt": "n\n" } })]);
-    await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC });
+    await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(text(r)).not.toMatch(/^ *check/m);
     expect(logOf(r.dir, r.run().id)).not.toMatch(/\tcheck[ :]/);
   });
@@ -78,7 +78,7 @@ describe("heartbeat (v04 AC-78)", () => {
   function setup(): { p: Progress; dir: string; out: string[] } {
     vi.useFakeTimers();
     const dir = mkdtempSync(join(tmpdir(), "q1-beat-"));
-    return { p: new Progress(dir, RUN_ID, "implement:Q1", () => new Date()), dir, out: [] };
+    return { p: new Progress(dir, RUN_ID, "implement:task-1", () => new Date()), dir, out: [] };
   }
 
   it("Q1 AC-78: after 30 s without a line it writes still running, again every 30 s, and stops", () => {
@@ -94,7 +94,7 @@ describe("heartbeat (v04 AC-78)", () => {
       stop();
       vi.advanceTimersByTime(120_000);
       expect(out.length).toBe(2);
-      expect(readFileSync(join(runDir(dir, RUN_ID), "progress.log"), "utf8")).toMatch(/\timplement:Q1\tstill running · 60s\n/);
+      expect(readFileSync(join(runDir(dir, RUN_ID), "progress.log"), "utf8")).toMatch(/\timplement:task-1\tstill running · 60s\n/);
       expect(vi.getTimerCount()).toBe(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });

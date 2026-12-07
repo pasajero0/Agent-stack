@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { times } from "../engine/timing.js";
 import { listCalls, readCallValues, stepLinks } from "../metrics/steps-table.js";
 import { runDir } from "../store.js";
+import { isFixId } from "../task-ids.js";
 import type { RunFile } from "../types.js";
 import type { RunStats } from "./collect.js";
 
@@ -33,7 +34,6 @@ export interface SloRework {
   costShare: number | null;
 }
 
-const FIX_TASK = /^F[0-9]+$/;
 const TASK_STEP = /^(implement|checks|review|commit):(.+)$/;
 
 /** The step kind of a step id; null for a gate entry (m9). */
@@ -50,7 +50,7 @@ function reworkFlags(steps: RunFile["steps"]): boolean[] {
     const m = TASK_STEP.exec(s.step);
     if (!m) return false;
     const id = m[2] as string;
-    if (FIX_TASK.test(id)) return true;
+    if (isFixId(id)) return true;
     if (m[1] !== "implement") return (seen.get(id) ?? 0) >= 2;
     const n = (seen.get(id) ?? 0) + 1;
     seen.set(id, n);

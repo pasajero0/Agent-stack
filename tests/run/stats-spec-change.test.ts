@@ -21,7 +21,7 @@ afterEach(() => {
 
 function run(id: string, over: Partial<RunFile> = {}): RunFile {
   return {
-    id, description: "d", mode: "task", specFlow: "branch", specApproved: null, status: "finished",
+    id, description: "d", mode: "story", specFlow: "branch", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: null, stagePrefill: null,
     size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
     humanDecisions: [], costUsd: 0, costUnknownCalls: 0, calls: 0, fuse: "off", card: null, steps: [],
@@ -36,7 +36,7 @@ const at = (hm: string): string => `2026-11-20T${hm}:00.000Z`;
 function put(r: RunFile): void {
   const d = join(dir, ".claude", "tmp", "runs", r.id);
   mkdirSync(d, { recursive: true });
-  writeFileSync(join(d, "run.json"), JSON.stringify(r));
+  writeFileSync(join(d, "run.json"), JSON.stringify({ ...r, names: "jira" }));
 }
 
 async function out(json: boolean): Promise<string[]> {

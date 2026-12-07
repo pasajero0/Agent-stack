@@ -3,17 +3,17 @@ import { cleanupProjects } from "../hooks/fixture.js";
 import { resumeRun } from "../../src/run/engine/index.js";
 import { finishedText } from "../../src/run/engine/end-texts.js";
 import { impl, makeFakeExecutable, repo, review, text, type Json } from "./engine-fixture.js";
-import { plan, toPlanApprove, type PlanTask } from "./engine-task-fixture.js";
+import { plan, toPlanApprove, type PlanSubtask } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
 
-const THREE: PlanTask[] = [
+const THREE: PlanSubtask[] = [
   { id: "T1", ac: ["AC-1"], desc: "make a", verify: "test -f a.txt" },
   { id: "T2", ac: ["AC-1"], desc: "make b", verify: "test -f b.txt" },
   { id: "T3", ac: ["AC-2"], desc: "make c", verify: "test -f c.txt" },
 ];
-const TWO: PlanTask[] = [THREE[0] as PlanTask, { ...(THREE[2] as PlanTask), id: "T2" }];
+const TWO: PlanSubtask[] = [THREE[0] as PlanSubtask, { ...(THREE[2] as PlanSubtask), id: "T2" }];
 
 const done = (file: string): Json[] => [impl({ writes: { [file]: "x\n" }, subject: `Add ${file}` }), review()];
 const blocked = (): Json => impl({ status: "BLOCKED", report: "stuck", writes: { "half.txt": "half\n" } });
@@ -57,7 +57,7 @@ describe("defer1: gate:accept with deferred tasks", () => {
     const r = repo();
     await toPlanApprove(r, [plan({ tasks: THREE }), ...done("a.txt"), blocked(), ...done("c.txt"), impl({ model: "sonnet", writes: { "d.txt": "x\n" }, subject: "Add d" }), review()]);
     expect(await resumeRun({ ...r.opts({ gate: ["a", "d later", "r", "add d", "a"] }) }), text(r)).toBe(0);
-    const f1 = r.run().tasks.find((x) => x.id === "F1");
+    const f1 = r.run().tasks.find((x) => x.id === "fix-1");
     expect(f1?.checks[0]?.cmd).toBe(".claude/bin/verify T1 T3");
     expect(text(r).match(/Final check:/g)?.length).toBe(1);
   });

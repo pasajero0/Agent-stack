@@ -38,7 +38,7 @@ const B = "r-20261121-083000";
 
 function runFile(id: string, over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    id, description: "d", mode: "task", specFlow: "merge", specApproved: null, status: "finished",
+    id, description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: "s1", stagePrefill: null,
     size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
     humanDecisions: [], costUsd: 0.5, costUnknownCalls: 0, calls: 1, fuse: "off", card: null,
@@ -50,7 +50,7 @@ function runFile(id: string, over: Record<string, unknown> = {}): Record<string,
 function putRun(id: string, files: Record<string, string> = {}, over: Record<string, unknown> = {}): void {
   const d = join(runs(), id);
   mkdirSync(join(d, "calls"), { recursive: true });
-  writeFileSync(join(d, "run.json"), JSON.stringify(runFile(id, over)));
+  writeFileSync(join(d, "run.json"), JSON.stringify({ ...runFile(id, over), names: "jira" }));
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(join(d, name, ".."), { recursive: true });
     writeFileSync(join(d, name), text);

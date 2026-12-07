@@ -22,7 +22,7 @@ import {
   toSpecMerge,
   TWO_TASKS,
   WORK_BRANCH,
-} from "./engine-task-fixture.js";
+} from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -40,7 +40,7 @@ async function toFuseBeforePlan(r: Repo): Promise<void> {
   r.out.length = 0;
 }
 
-describe("task mode: AC-49, the human's changes before the spec and plan roles", () => {
+describe("story mode: AC-49, the human's changes before the spec and plan roles", () => {
   it("v04 AC-49: after a fuse stop before plan, a human edit is refused when the fuse is raised, and kept", async () => {
     const r = repo({ run: { fuse: { calls: 3 } } });
     await toFuseBeforePlan(r);
@@ -66,7 +66,7 @@ describe("task mode: AC-49, the human's changes before the spec and plan roles",
   it("v04 AC-49: a resume at spec with a change outside the spec's bounds is refused, and the change is kept", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec({ writes: {} }), spec({ writes: {} }), spec()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC })).toBe(1);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC })).toBe(1);
     expect(r.run().next).toBe("spec");
     humanEdit(r);
     r.out.length = 0;
@@ -91,8 +91,8 @@ describe("task mode: AC-49, the human's changes before the spec and plan roles",
   });
 });
 
-describe("task mode: a leftover tasks.json at plan", () => {
-  it("v04 AC-49: a leftover valid tasks.json with a change outside .claude/tmp/ is refused, not taken as the plan", async () => {
+describe("story mode: a leftover subtasks.json at plan", () => {
+  it("v04 AC-49: a leftover valid subtasks.json with a change outside .claude/tmp/ is refused, not taken as the plan", async () => {
     const r = repo({ run: { fuse: { calls: 3 } } });
     await toFuseBeforePlan(r);
     write(r.dir, TASKS_PATH, tasksJson(TWO_TASKS));
@@ -103,10 +103,10 @@ describe("task mode: a leftover tasks.json at plan", () => {
     expect(r.run().next).toBe("plan");
   });
 
-  it("v04 AC-32: a leftover valid tasks.json is shown with the needsHumanDecision of the newest plan call", async () => {
+  it("v04 AC-32: a leftover valid subtasks.json is shown with the needsHumanDecision of the newest plan call", async () => {
     const r = repo({ run: { fuse: { calls: 3 } } });
     await toFuseBeforePlan(r);
-    // A kill after the plan call: its tasks.json and its call record are there, the run file is not updated.
+    // A kill after the plan call: its subtasks.json and its call record are there, the run file is not updated.
     write(r.dir, TASKS_PATH, tasksJson(TWO_TASKS));
     const call = (needs: string[]) =>
       JSON.stringify({ argv: [], exitCode: 0, result: { structured_output: { summary: "s", tasks: [], needsHumanDecision: needs } } });
@@ -120,7 +120,7 @@ describe("task mode: a leftover tasks.json at plan", () => {
     expect(r.logged().length).toBe(3);
   });
 
-  it("v04 AC-14: a kill after the reject is written but before tasks.json is deleted re-runs plan with the comment", async () => {
+  it("v04 AC-14: a kill after the reject is written but before subtasks.json is deleted re-runs plan with the comment", async () => {
     const r = repo();
     const one = tasksJson([{ id: "T1", ac: ["AC-1", "AC-2"] }]);
     await toPlanApprove(r, [plan(), plan({ tasks: [{ id: "T1", ac: ["AC-1", "AC-2"] }] })]);
@@ -137,11 +137,11 @@ describe("task mode: a leftover tasks.json at plan", () => {
   });
 });
 
-describe("task mode: AC-55, a resume after a git side effect", () => {
+describe("story mode: AC-55, a resume after a git side effect", () => {
   it("v04 AC-55: a spec/<stage> in createdBranches that exists is checked out on resume, not refused or created again", async () => {
     const r = repo();
     r.script([scout(), clarify(), spec()]);
-    expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC })).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC })).toBe(3);
     git(r.dir, "branch", SPEC_BRANCH);
     patchRun(r, { next: "spec", stage: STAGE, size: "task", createdBranches: [SPEC_BRANCH] });
     expect(await resumeRun({ ...r.opts() }), text(r)).toBe(3);
@@ -181,7 +181,7 @@ describe("task mode: AC-55, a resume after a git side effect", () => {
   });
 });
 
-describe("task mode: AC-15, base-check on a clean tree", () => {
+describe("story mode: AC-15, base-check on a clean tree", () => {
   it("v04 AC-15: a change made while gate:plan-approve waits is refused at base-check with the change listed, and kept", async () => {
     const r = repo();
     await toPlanApprove(r, [plan()]);
@@ -196,7 +196,7 @@ describe("task mode: AC-15, base-check on a clean tree", () => {
   });
 });
 
-describe("task mode: re-review fixes at plan (branch, leftover decisions, rejected-plan hash)", () => {
+describe("story mode: re-review fixes at plan (branch, leftover decisions, rejected-plan hash)", () => {
   const sha256 = (s: string): string => createHash("sha256").update(s).digest("hex");
 
   it("v04 AC-52: a branch switch while gate:plan-approve waits for a reject is refused before plan; both branches are untouched", async () => {
@@ -226,7 +226,7 @@ describe("task mode: re-review fixes at plan (branch, leftover decisions, reject
     expect(r.run().gates.at(-1)?.planSha256).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("v04 AC-32: a leftover tasks.json after a reject is not shown with the rejected plan call's needsHumanDecision", async () => {
+  it("v04 AC-32: a leftover subtasks.json after a reject is not shown with the rejected plan call's needsHumanDecision", async () => {
     const r = repo();
     await toPlanApprove(r, [plan({ needs: ["an old decision"] })]);
     const reject = { gate: "gate:plan-approve", at: new Date(Date.now() - 60_000).toISOString(), decision: "reject", comment: "one task" };

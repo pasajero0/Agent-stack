@@ -31,7 +31,7 @@ function tasksDir(tasks: TaskDef[]): string {
     writeFileSync(
       join(dir, t.id, "task.json"),
       JSON.stringify({
-        mode: "quick",
+        mode: "task",
         description: t.description ?? "Change the a file",
         fixture: "fixture",
         check: t.check ?? "true",
@@ -145,7 +145,7 @@ describe("eval runner answers and error outcomes", () => {
     expect(tries(r.outDir)[0]).toMatchObject({ outcome: "gate:accept", check: 0, pass: true, unusedAnswers: 0, error: null });
     const runs = readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[]).filter((a) => a[0] === "run");
     expect(runs).toEqual([
-      ["run", "quick", "Change the a file"],
+      ["run", "task", "Change the a file"],
       ["run", "--resume", "r-20260101-000000", "--answer", "first"],
       ["run", "--resume", "r-20260101-000000", "--answer", "second"],
       ["run", "--resume", "r-20260101-000000", "--answer", "third"],
@@ -293,7 +293,7 @@ describe("eval runner answers and error outcomes", () => {
     expect(r.code, r.stdout + r.stderr).toBe(0);
     const runs = readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[]).filter((a) => a[0] === "run");
     expect(runs).toEqual([
-      ["run", "quick", "Change the a file"],
+      ["run", "task", "Change the a file"],
       ["run", "--resume", "r-20260101-000000", "--answer", "a"],
     ]);
     expect(tries(r.outDir)[0]).toMatchObject({ outcome: "gate:limit tests-changed", check: 1, pass: false, unusedAnswers: 0 });

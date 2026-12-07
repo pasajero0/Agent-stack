@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { DESC, impl, makeFakeExecutable, repo, review, text, type Json, type Repo } from "./engine-fixture.js";
-import { plan, toPlanApprove, type PlanTask } from "./engine-task-fixture.js";
+import { plan, toPlanApprove, type PlanSubtask } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -32,18 +32,18 @@ function threeItems(): Repo {
 const checkCmds = (r: Repo, id: string): string[] => r.run().tasks.find((t) => t.id === id)?.checks.map((c) => c.cmd) ?? [];
 
 describe("cycle1 AC-1: the check items", () => {
-  it("cycle1 AC-1: quick mode runs test files, then commands.test, then lint, in this order", async () => {
+  it("cycle1 AC-1: a task run runs test files, then commands.test, then lint, in this order", async () => {
     const r = threeItems();
     r.script([impl({ writes: { [TEST_FILE]: "x\n", "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
-    const cmds = checkCmds(r, "Q1");
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
+    const cmds = checkCmds(r, "task-1");
     expect(cmds).toHaveLength(3);
     expect(cmds[0]).toMatch(/^bash \.git\/tf\.sh .*tests\/a\.test\.ts/);
     expect(cmds[1]).toBe("bash .git/test.sh");
     expect(cmds[2]).toBe("bash .git/lint.sh");
   });
 
-  it("cycle1 AC-1: task mode runs test files, then .claude/bin/verify T1, then lint", async () => {
+  it("cycle1 AC-1: story mode runs test files, then .claude/bin/verify T1, then lint", async () => {
     const r = threeItems();
     await toPlanApprove(r, [
       plan(),
@@ -60,8 +60,8 @@ describe("cycle1 AC-1: the check items", () => {
     expect(cmds[2]).toBe("bash .git/lint.sh");
   });
 
-  it("cycle1 AC-1: a task-mode F1 with every task deferred has a skipped verify entry", async () => {
-    const TWO: PlanTask[] = [
+  it("cycle1 AC-1: a story-mode F1 with every task deferred has a skipped verify entry", async () => {
+    const TWO: PlanSubtask[] = [
       { id: "T1", ac: ["AC-1"], desc: "make a", verify: "test -f a.txt" },
       { id: "T2", ac: ["AC-2"], desc: "make c", verify: "test -f c.txt" },
     ];
@@ -70,7 +70,7 @@ describe("cycle1 AC-1: the check items", () => {
     await toPlanApprove(r, [plan({ tasks: TWO }), blocked(), blocked(), impl({ writes: { "fix.txt": "fix\n" }, subject: "Fix it" }), review()]);
     expect(await resumeRun({ ...r.opts({ gate: ["a", "d one", "d two"] }) }), text(r)).toBe(3);
     expect(await resumeRun({ ...r.opts({ gate: ["r", "fix it", "a"] }) }), text(r)).toBe(0);
-    const f1 = r.run().tasks.find((t) => t.id === "F1");
+    const f1 = r.run().tasks.find((t) => t.id === "fix-1");
     expect(f1?.checks[0]).toMatchObject({ cmd: "(empty verify command)", skipped: true });
   });
 });
@@ -106,7 +106,7 @@ describe("cycle1 AC-2: the dry verify", () => {
     // Q1: its verify is empty, so no dry verify runs: only base-check and the check run the test command.
     const q = counting("bash .git/green.sh");
     q.script([impl({ writes: { "hello.txt": "hi\n" } })]);
-    expect(await startRun({ ...q.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(q)).toBe(0);
+    expect(await startRun({ ...q.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(q)).toBe(0);
     expect(runs(q)).toBe(2);
   });
 });
@@ -126,7 +126,7 @@ describe("cycle1 AC-6: a dry verify that does not run", () => {
   it("cycle1 AC-6: a dry verify refused by the allow list stops at gate:limit refused-command", async () => {
     const r = repo({ test: "bash swap.sh", run: { allowedCommands: ["bash swap.sh", "true", "test", ".claude/bin/verify", ".claude/bin/trace"] } });
     // base-check runs after the approve: it rewrites T1's verify, as a hand edit would.
-    write(r.dir, "swap.sh", "#!/bin/sh\nsed -i.bak 's/test -f hello.txt/npx foo/' .claude/tmp/B1/tasks.json\n");
+    write(r.dir, "swap.sh", "#!/bin/sh\nsed -i.bak 's/test -f hello.txt/npx foo/' .claude/tmp/B1/subtasks.json\n");
     chmodSync(join(r.dir, "swap.sh"), 0o755);
     git(r.dir, "add", "-A");
     git(r.dir, "commit", "-q", "-m", "chore: swap");

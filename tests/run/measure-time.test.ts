@@ -25,12 +25,12 @@ describe("F1: gate:measure measurement time", () => {
     git(r.dir, "add", "-A");
     git(r.dir, "commit", "-q", "-m", "chore: health stub");
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
 
     let run = r.run();
     expect(run.next).toBe("gate:measure");
     const names = run.steps.map((s) => s.step);
-    expect(names.slice(-3)).toEqual(["commit:Q1", "measure", "gate:measure"]);
+    expect(names.slice(-3)).toEqual(["commit:task-1", "measure", "gate:measure"]);
     const measure = run.steps.at(-2);
     const gate = run.steps.at(-1);
     if (measure === undefined || gate === undefined) throw new Error("no steps");

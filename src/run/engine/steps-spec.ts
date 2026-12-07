@@ -1,5 +1,5 @@
 /**
- * Task mode: the spec step on `spec/<stage>`; gate:spec-merge and gate:spec-approve are in gates/. In spec flow
+ * Story mode: the spec step on `spec/<stage>`; gate:spec-merge and gate:spec-approve are in gates/. In spec flow
  * `branch`, the spec step runs on the run's branch. Spec: docs/specs/v04/SPEC.md, "Task mode" table, AC-8, AC-10,
  * AC-11, AC-40, AC-44, AC-47, AC-49, AC-52, AC-54, AC-55, AC-85, AC-87, AC-88.
  */
@@ -10,7 +10,7 @@ import { baseRef, commitPaths, currentBranch, dirtyPaths, git, headSha, normalis
 import { specPrompt } from "../prompts.js";
 import { parseSpecOut } from "../schemas-parse.js";
 import { writeRun } from "../store.js";
-import type { RunConfig } from "../types.js";
+import type { RunConfig } from "../types-modules.js";
 import { judgeCall } from "./call.js";
 import { resumeHint, type Ctx, type StepHandler } from "./context.js";
 import { CommandRefused, driverCheck } from "./driver-check.js";

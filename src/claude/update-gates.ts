@@ -65,11 +65,25 @@ export function addRouting(full: string, builtContent: string, plan: UpdatePlan)
     plan.routingAdded = true;
     next = { ...next, routing: built.routing };
   }
+  next = moveSmallReviewLines(next, plan); // before the defaults, so the user's value is not replaced by one
   next = addRunSettings(next, plan);
   next = addSchemaRef(next, plan);
   if (next === current) return;
   // Not in toWrite: gates.json stays a seed file.
   plan.gatesWithRouting = { path: GATES, content: JSON.stringify(next, null, 2) + "\n", action: "create" };
+}
+
+/**
+ * ADR 0015 D4: moves `run.quickReviewLines` to `run.smallReviewLines` and removes the old key. A value already
+ * under the new key wins.
+ */
+function moveSmallReviewLines(gates: Record<string, unknown>, plan: UpdatePlan): Record<string, unknown> {
+  const run = gates.run;
+  if (!isRecord(run) || !Object.prototype.hasOwnProperty.call(run, "quickReviewLines")) return gates;
+  const { quickReviewLines, ...rest } = run;
+  plan.runKeyMoved = true;
+  const hasNew = Object.prototype.hasOwnProperty.call(rest, "smallReviewLines");
+  return { ...gates, run: hasNew ? rest : { ...rest, smallReviewLines: quickReviewLines } };
 }
 
 /** Q1: adds the run settings gates.json lacks, with their defaults; a value already there is never changed. */

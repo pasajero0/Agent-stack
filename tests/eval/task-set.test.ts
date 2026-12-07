@@ -72,7 +72,7 @@ describe("the shipped eval task set", () => {
         expect(r.stderr).toBe("not started\n");
         expect(r.code).toBe(1);
         const task = JSON.parse(readFileSync(join(taskDir, "task.json"), "utf8"));
-        expect(task.mode).toBe("quick");
+        expect(task.mode).toBe("task");
         expect(task.expect).toBe(row.expect);
         expect(task.answers).toEqual(row.answers);
       });

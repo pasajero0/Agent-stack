@@ -112,7 +112,7 @@ const MEASURE_LABEL: Record<MeasureName, string> = {
   costPerTask: "cost per task",
 };
 
-const MODES = ["quick", "task"] as const;
+const MODES = ["task", "story"] as const;
 
 function measureLine(name: MeasureName, m: SloMeasure): string {
   const dir = m.direction === ">=" ? "≥" : "≤";

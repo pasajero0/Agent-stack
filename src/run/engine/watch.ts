@@ -7,7 +7,7 @@ import { outOf } from "../../utils/out-of.js";
 import { readLock, readRun, runDir } from "../store.js";
 import { commandName } from "./command.js";
 import { resumeHint } from "./context.js";
-import { sweepAwake } from "./keep-awake.js";
+import { sweepAwake, type Killer } from "./keep-awake.js";
 import { clock, times } from "./timing.js";
 
 /** Lines of progress.log shown under the step in progress. */
@@ -56,7 +56,7 @@ export interface WatchOptions {
   signal?: AbortSignal;
   write?: (text: string) => void;
   /** The killer of the keep-awake process; a test passes a fake. */
-  awakeIo?: { kill: (pid: number) => void };
+  awakeIo?: { kill: Killer };
 }
 
 /**

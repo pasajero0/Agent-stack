@@ -41,7 +41,7 @@ const step = (s: string, start: string, end: string | null): RunFile["steps"][nu
 
 function run(over: Partial<RunFile> = {}): RunFile {
   return {
-    id: A, description: "d", mode: "task", specFlow: "merge", specApproved: null, status: "finished",
+    id: A, description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: null, stagePrefill: null,
     size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
     humanDecisions: [], costUsd: 0, costUnknownCalls: 0, calls: 0, fuse: "off", card: null, steps: [],
@@ -52,7 +52,7 @@ function run(over: Partial<RunFile> = {}): RunFile {
 function only(r: RunFile): Cell[] {
   const d = join(dir, ".claude", "tmp", "runs", r.id);
   mkdirSync(d, { recursive: true });
-  writeFileSync(join(d, "run.json"), JSON.stringify(r));
+  writeFileSync(join(d, "run.json"), JSON.stringify({ ...r, names: "jira" }));
   const rows = runsRows(collectStats(dir, NOW).runs, dir);
   expect(rows).toHaveLength(1);
   return rows[0] as Cell[];
@@ -62,19 +62,20 @@ const cellOf = (row: Cell[], col: string): Cell => row[RUNS_COLUMNS.indexOf(col)
 
 describe("Q1 runs measures", () => {
   it("Q1: the five columns come last, in order", () => {
-    // Q1 (network stop, load stop): stops_network and stops_load were added after these five, as the last two columns.
-    expect(RUNS_COLUMNS.slice(-7, -2)).toEqual(["changed_lines", "test_sec", "model_sec", "min_per_100_lines", "description"]);
-    expect(RUNS_COLUMNS[RUNS_COLUMNS.length - 8]).toBe("commits");
+    // Q1 (network stop, load stop): stops_network and stops_load were added after these five; then, in 0.6.10,
+    // cost_per_committed_task as the last column.
+    expect(RUNS_COLUMNS.slice(-8, -3)).toEqual(["changed_lines", "test_sec", "model_sec", "min_per_100_lines", "description"]);
+    expect(RUNS_COLUMNS[RUNS_COLUMNS.length - 9]).toBe("commits");
   });
 
-  it("Q1 load: stops_load is the last column, right after stops_network", () => {
-    expect(RUNS_COLUMNS[RUNS_COLUMNS.length - 1]).toBe("stops_load");
-    expect(RUNS_COLUMNS[RUNS_COLUMNS.length - 2]).toBe("stops_network");
+  it("Q1 load: stops_load is right after stops_network, before the 0.6.10 column", () => {
+    expect(RUNS_COLUMNS[RUNS_COLUMNS.length - 2]).toBe("stops_load");
+    expect(RUNS_COLUMNS[RUNS_COLUMNS.length - 3]).toBe("stops_network");
     expect(RUNS_COLUMNS.filter((c) => c === "stops_load")).toHaveLength(1);
   });
 
   it("Q1 network: stops_network comes after the measures; stops_unknown keeps its place", () => {
-    expect(RUNS_COLUMNS[RUNS_COLUMNS.length - 2]).toBe("stops_network");
+    expect(RUNS_COLUMNS[RUNS_COLUMNS.length - 3]).toBe("stops_network");
     expect(RUNS_COLUMNS.filter((c) => c === "stops_network")).toHaveLength(1);
     const u = RUNS_COLUMNS.indexOf("stops_unknown");
     expect(RUNS_COLUMNS[u - 1]).toBe("stops_refused_command");

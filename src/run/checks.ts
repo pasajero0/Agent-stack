@@ -34,6 +34,14 @@ export function failingLines(text: string): string {
   return kept.join("\n");
 }
 
+/**
+ * True when `failing` (the output of failingLines) lost something: the "more failing lines not shown" line is
+ * there, or a line reached the length limit. A file named in a lost part would be missed.
+ */
+export function failingCut(failing: string): boolean {
+  return failing.split("\n").some((l) => /^\(\d+ more failing lines not shown\)$/.test(l) || l.length >= FAILING_MAX_CHARS);
+}
+
 /** A check result plus the last lines of its output. */
 export interface CheckRun extends CheckResult {
   tail: string;
@@ -43,6 +51,8 @@ export interface CheckRun extends CheckResult {
   aborted?: boolean;
   /** Set when the check ran past its limit: the environment's fault, not a red check (AC-60). */
   timedOut?: boolean;
+  /** Q1: set with `timedOut` when the silence limit stopped the check: it printed no new line for that long. */
+  silent?: boolean;
 }
 
 function lastLines(text: string): string {
@@ -57,7 +67,8 @@ function lastLines(text: string): string {
  * group, such as a daemon or a tool that calls setsid, is not reached). `env` is added to the
  * check's environment (driverCheck passes `AGENT_STACK_RUN` to the harness scripts, AC-89). `onSpawn` is called
  * once, right after the spawn, with the pid of bash (watch1: driverCheck starts the watch); never when no child is
- * spawned (an empty command, an aborted signal).
+ * spawned (an empty command, an aborted signal). Q1: with `silentMs` above 0, a check that prints no new line (stdout
+ * or stderr, ended by LF or CR) for that long is stopped too, and reports `timedOut` and `silent`.
  */
 export function runCheck(
   cmd: string,
@@ -66,6 +77,7 @@ export function runCheck(
   signal?: AbortSignal,
   env: Record<string, string> = {},
   onSpawn?: (pid: number) => void,
+  silentMs = 0,
 ): Promise<CheckRun> {
   if (cmd.trim() === "") return Promise.resolve({ cmd, exit: 0, skipped: true, tail: "" });
   if (signal?.aborted) return Promise.resolve({ cmd, exit: 130, skipped: false, tail: "interrupted", aborted: true });
@@ -73,14 +85,17 @@ export function runCheck(
     const child = spawn("bash", ["-c", cmd], { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env } });
     if (child.pid !== undefined) onSpawn?.(child.pid);
     let out = "";
-    let stopped: "timeout" | "aborted" | null = null;
+    let stopped: "timeout" | "silent" | "aborted" | null = null;
+    let quiet: NodeJS.Timeout | undefined;
     const take = (chunk: Buffer): void => {
-      out += chunk.toString("utf8");
+      const text = chunk.toString("utf8");
+      out += text;
+      if (/[\r\n]/.test(text)) quiet?.refresh();
     };
     child.stdout.on("data", take);
     child.stderr.on("data", take);
     const group = trackGroup(child.pid);
-    const stop = (why: "timeout" | "aborted"): void => {
+    const stop = (why: "timeout" | "silent" | "aborted"): void => {
       if (stopped) return;
       stopped = why;
       group.kill(() => child.kill("SIGKILL"));
@@ -91,12 +106,21 @@ export function runCheck(
     const onAbort = (): void => stop("aborted");
     signal?.addEventListener("abort", onAbort, { once: true });
     const timer = setTimeout(() => stop("timeout"), timeoutMs);
+    if (silentMs > 0) quiet = setTimeout(() => stop("silent"), silentMs);
     const finish = (exit: number, extra: string): void => {
       group.end();
       clearTimeout(timer);
+      clearTimeout(quiet);
       signal?.removeEventListener("abort", onAbort);
       const text = extra ? (out ? `${out}\n${extra}` : extra) : out;
-      const flag = stopped === "aborted" ? { aborted: true } : stopped === "timeout" ? { timedOut: true } : {};
+      const flag =
+        stopped === "aborted"
+          ? { aborted: true }
+          : stopped === "timeout"
+            ? { timedOut: true }
+            : stopped === "silent"
+              ? { timedOut: true, silent: true }
+              : {};
       // Defect 60: only a red check keeps failing lines; a timed-out or aborted check is unchanged.
       const failing = stopped === null && exit !== 0 ? failingLines(text) : "";
       resolve({ cmd, exit, skipped: false, tail: lastLines(text), ...flag, ...(failing ? { failing } : {}) });
@@ -104,6 +128,7 @@ export function runCheck(
     child.on("error", (e) => finish(1, e.message));
     child.on("close", (code) => {
       if (stopped === "timeout") finish(code !== null && code !== 0 ? code : 124, `timed out after ${timeoutMs} ms`);
+      else if (stopped === "silent") finish(code !== null && code !== 0 ? code : 124, `no new output line for ${silentMs} ms`);
       else if (stopped === "aborted") finish(code !== null && code !== 0 ? code : 130, "interrupted");
       else finish(code ?? 1, "");
     });
@@ -122,6 +147,11 @@ export function verifyFailing(projectDir: string, stage: string): string {
   const log = join(projectDir, ".claude", "tmp", stage, "verify.log");
   if (!existsSync(log)) return "";
   return failingLines(readFileSync(log, "utf8"));
+}
+
+/** Defect 60: the failing lines, then the tail, as the base-check message and the task-check feedback show them. */
+export function failingText(failing: string, tail: string): string {
+  return `Failing tests (from the whole output):\n${failing}\nLast lines of its output:\n${tail}`;
 }
 
 /** Bash `case` glob semantics: `*` matches `/` too. */

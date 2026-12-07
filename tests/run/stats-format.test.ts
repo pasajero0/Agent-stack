@@ -19,7 +19,7 @@ const runs = (): string => join(dir, ".claude", "tmp", "runs");
 
 function run(id: string, over: Partial<RunFile> = {}): RunFile {
   return {
-    id, description: "d", mode: "task", specFlow: "merge", specApproved: null, status: "finished",
+    id, description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: null, stagePrefill: null,
     size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
     humanDecisions: [], costUsd: 0, costUnknownCalls: 0, calls: 0, fuse: "off", card: null, steps: [],
@@ -30,7 +30,7 @@ function run(id: string, over: Partial<RunFile> = {}): RunFile {
 function putRun(folder: string, body: unknown): void {
   const d = join(runs(), folder);
   mkdirSync(d, { recursive: true });
-  writeFileSync(join(d, "run.json"), typeof body === "string" ? body : JSON.stringify(body));
+  writeFileSync(join(d, "run.json"), typeof body === "string" ? body : JSON.stringify({ ...body, names: "jira" }));
 }
 
 async function text(): Promise<string[]> {
@@ -66,7 +66,7 @@ function seed(): void {
       { step: "gate:accept", start: "2026-11-20T10:29:05.000Z", end: "2026-11-20T10:32:15.000Z" },
     ],
   }));
-  putRun(B, run(B, { mode: "quick", status: "cancelled", steps: [] }));
+  putRun(B, run(B, { mode: "task", status: "cancelled", steps: [] }));
 }
 
 describe("run stats format", () => {
@@ -74,8 +74,8 @@ describe("run stats format", () => {
     seed();
     const l = await text();
     expect(l[0]).toMatch(/^run +date +mode +stage +status +1st pass +iter +rejected s\/p\/a +limits +calls +work +wait +cost$/);
-    expect(l[1]?.split(/ {2,}/)).toEqual([A, "2026-11-20", "task", "v04", "finished", "2/3", "1.33", "0/1/0", "0", "0", "14:05", "3:10", "$1.23 · 1 unknown"]);
-    expect(l[2]?.split(/ {2,}/)).toEqual([B, "2026-11-21", "quick", "—", "cancelled", "0/0", "—", "0/0/0", "0", "0", "—", "—", "$0.00"]);
+    expect(l[1]?.split(/ {2,}/)).toEqual([A, "2026-11-20", "story", "v04", "finished", "2/3", "1.33", "0/1/0", "0", "0", "14:05", "3:10", "$1.23 · 1 unknown"]);
+    expect(l[2]?.split(/ {2,}/)).toEqual([B, "2026-11-21", "task", "—", "cancelled", "0/0", "—", "0/0/0", "0", "0", "—", "—", "$0.00"]);
     expect(l.slice(3, l.findIndex((x) => x.startsWith("  cost:")) + 1)).toEqual([
       "total: 2 runs · finished 1 · cancelled 1 · waiting 0 · interrupted 0 · running 0",
       "  first pass 2/3 (67%) · iterations per task 1.33",
@@ -144,7 +144,7 @@ describe("run stats format", () => {
     expect(j["runs"]).toHaveLength(2);
     const r = j["runs"][0];
     expect(r).toMatchObject({
-      id: A, date: "2026-11-20", mode: "task", stage: "v04", status: "finished", tasks: 3, firstPass: 2,
+      id: A, date: "2026-11-20", mode: "story", stage: "v04", status: "finished", tasks: 3, firstPass: 2,
       firstPassShare: 0.67, iterationsPerTask: 1.33, rejected: { spec: 0, plan: 1, accept: 0 },
       workSec: 845, waitSec: 190, costUsd: 1.234, costUnknownCalls: 1,
     });

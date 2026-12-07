@@ -19,7 +19,7 @@ const TEST_CMD = "bash .git/test.sh";
 const LIST = ["true", "test", "grep", ".claude/bin/verify", ".claude/bin/trace", ".claude/bin/health", TEST_CMD];
 const OVER = "  over limit: big.txt base new now 500 limit 400 broken";
 
-/** A quick-mode repo whose health is red until README.md says "second". */
+/** A task-run repo whose health is red until README.md says "second". */
 function redRepo(): Repo {
   const r = repo({ test: TEST_CMD, run: { allowedCommands: LIST } });
   write(r.dir, ".git/test.sh", "#!/usr/bin/env bash\nexit 0\n");
@@ -38,19 +38,19 @@ async function stopped(...more: ReturnType<typeof impl>[]): Promise<Repo> {
   const r = redRepo();
   // The fake script is consumed in order across invocations: Q1 first, then what the test adds.
   r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } }), ...more]);
-  expect(await startRun({ ...r.opts(), mode: "quick", description: DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
   expect(r.run().next).toBe("gate:measure");
   return r;
 }
 
 describe("measure2: the answers at gate:measure", () => {
   it("measure2 AC-4: f <text> records a fix, adds F1 with the text, the red line and its tail, and the run measures again", async () => {
-    // Q1: a fix task from gate:measure keeps its own route (the quick cell, sonnet), not the retry route.
+    // Q1: a fix task from gate:measure keeps its own route (the task cell, sonnet), not the retry route.
     const r = await stopped(impl({ writes: { "README.md": "# demo\nsecond\n" } }));
     expect(await resumeRun({ ...r.opts({ gate: ["f make it second"] }) }), text(r)).toBe(3);
     const run = r.run();
     expect(run.gates.at(-1)).toMatchObject({ gate: "gate:measure", decision: "fix", comment: "make it second" });
-    const f1 = run.tasks.find((t) => t.id === "F1");
+    const f1 = run.tasks.find((t) => t.id === "fix-1");
     expect(f1?.lastFeedback).toContain("The human sent the result back at gate:measure: make it second");
     expect(f1?.lastFeedback).toContain("Health: .claude/bin/health → 1 RED");
     expect(f1?.lastFeedback).toContain(OVER);
@@ -71,7 +71,7 @@ describe("measure2: the answers at gate:measure", () => {
       { gate: "gate:accept", at, decision: "reject", comment: "third" },
     ];
     const both = { ...run, gates };
-    expect([1, 2, 3].map((k) => fixComment(both, `F${k}`))).toEqual(["first", "second", "third"]);
+    expect([1, 2, 3].map((k) => fixComment(both, `fix-${k}`))).toEqual(["first", "second", "third"]);
   });
 
   it("measure2 AC-5: a <reason> records an accept with a trimmed, one-line reason and the accept card shows it and the red line", async () => {
@@ -86,14 +86,14 @@ describe("measure2: the answers at gate:measure", () => {
   });
 
   it("Q1 AC-1: the same red health after a fix task keeps the accepted answer, records it, and does not stop again", async () => {
-    // Q1: a fix task from gate:accept keeps its own route (the quick cell, sonnet), not the retry route.
+    // Q1: a fix task from gate:accept keeps its own route (the task cell, sonnet), not the retry route.
     const r = await stopped(impl({ writes: { "other.txt": "x\n" } }));
     expect(await resumeRun({ ...r.opts({ gate: ["a the limit is known"] }) }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:accept");
     expect(await resumeRun({ ...r.opts({ gate: ["r change other.txt"] }) }), text(r)).toBe(3);
     const run = r.run();
     // The fix task changed the tree; health is red with the same file and line count; no second question.
-    expect(run.tasks.some((t) => t.id === "F1")).toBe(true);
+    expect(run.tasks.some((t) => t.id === "fix-1")).toBe(true);
     expect(run.next).toBe("gate:accept");
     const accepts = run.gates.filter((g) => g.gate === "gate:measure" && g.decision === "accept");
     expect(accepts.map((g) => g.comment)).toEqual(["the limit is known", "the limit is known"]);
@@ -150,7 +150,7 @@ describe("measure2: the answers at gate:measure", () => {
       const run = r.run();
       expect(run.gates.length).toBe(before);
       expect(run.next).toBe("gate:measure");
-      expect(run.tasks.some((t) => t.id === "F1")).toBe(false);
+      expect(run.tasks.some((t) => t.id === "fix-1")).toBe(false);
     }
   });
 
@@ -161,7 +161,7 @@ describe("measure2: the answers at gate:measure", () => {
     const run = r.run();
     expect(run.gates.length).toBe(before);
     expect(run.next).toBe("gate:measure");
-    expect(run.tasks.some((t) => t.id === "F1")).toBe(false);
+    expect(run.tasks.some((t) => t.id === "fix-1")).toBe(false);
   });
 
   it("measure2 AC-7: an unknown answer prints the answer list and records nothing", async () => {

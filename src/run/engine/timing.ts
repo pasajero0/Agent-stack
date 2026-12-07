@@ -95,13 +95,13 @@ function means(projectDir: string, exceptId: string): { mean: Partial<Record<Ste
 }
 
 /**
- * The estimated work time (AC-81): base-check once, then per task implement, checks, review and commit (quick
+ * The estimated work time (AC-81): base-check once, then per task implement, checks, review and commit (task
  * mode: no review, which runs only for a large diff). Null when no earlier run has implement entries.
  */
 export function estimate(projectDir: string, run: RunFile, tasks: number): { sec: number; runs: number } | null {
   const { mean, runs } = means(projectDir, run.id);
   if (mean.implement === undefined) return null;
-  const per = (mean.implement ?? 0) + (mean.checks ?? 0) + (run.mode === "task" ? (mean.review ?? 0) : 0) + (mean.commit ?? 0);
+  const per = (mean.implement ?? 0) + (mean.checks ?? 0) + (run.mode === "story" ? (mean.review ?? 0) : 0) + (mean.commit ?? 0);
   return { sec: Math.round((mean["base-check"] ?? 0) + tasks * per), runs };
 }
 

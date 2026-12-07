@@ -5,9 +5,9 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import type { RunTask } from "../../src/run/types.js";
+import type { CycleRecord } from "../../src/run/types.js";
 import { impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
-import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, twoTasksDone, TWO_TASKS, type PlanTask } from "./engine-task-fixture.js";
+import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, twoTasksDone, TWO_TASKS, type PlanSubtask } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -16,22 +16,22 @@ const WORK = "release/1.0";
 const REASON = "bye in one line and a wave, as the human asked";
 const LIVE = process.pid;
 
-const THREE_TASKS: PlanTask[] = [...TWO_TASKS, { id: "T3", ac: ["AC-2"], desc: "make the bye wave", verify: "test -f wave.txt" }];
-const T4: PlanTask = { id: "T4", ac: ["AC-2", "AC-3"], desc: "say bye in one line and wave", verify: "test -f wave.txt" };
+const THREE_TASKS: PlanSubtask[] = [...TWO_TASKS, { id: "T3", ac: ["AC-2"], desc: "make the bye wave", verify: "test -f wave.txt" }];
+const T4: PlanSubtask = { id: "T4", ac: ["AC-2", "AC-3"], desc: "say bye in one line and wave", verify: "test -f wave.txt" };
 
 const changedSpec = (): string =>
   specMd().replace("SHALL say bye too.", "SHALL say bye too, in one line.") + "- **AC-3:** WHEN the greeting ends, THE SYSTEM SHALL wave.\n";
 
 const DEFERRED = { reason: "needs the key", limitReason: "attempts" as const, at: "2026-12-04T00:00:00.000Z", patch: null };
-const deferT2 = (t: RunTask): RunTask => (t.id === "T2" ? { ...t, commit: null, deferred: DEFERRED } : t);
-const emptyT1 = (t: RunTask): RunTask => (t.id === "T1" ? { ...t, commit: "empty" } : t);
+const deferT2 = (t: CycleRecord): CycleRecord => (t.id === "T2" ? { ...t, commit: null, deferred: DEFERRED } : t);
+const emptyT1 = (t: CycleRecord): CycleRecord => (t.id === "T1" ? { ...t, commit: "empty" } : t);
 
 /** Spec flow branch; T1 and T2 commit, T3 is blocked, the spec changes, and `p <reason>` replans to gate:plan-approve. */
-async function toCard(records: (t: RunTask) => RunTask, work?: string): Promise<Repo> {
+async function toCard(records: (t: CycleRecord) => CycleRecord, work?: string): Promise<Repo> {
   const r = repo({ extra: { specFlow: "branch" } });
   git(r.dir, "switch", "-q", "-c", WORK);
   r.script([scout(), clarify(), spec(), plan({ tasks: THREE_TASKS }), ...twoTasksDone(), impl({ status: "BLOCKED", report: "the wave is unclear" }), plan({ tasks: [T4] })]);
-  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
   expect(await resumeRun({ ...r.opts({ gate: ["a", "a"], pid: LIVE }) }), text(r)).toBe(3);
   write(r.dir, SPEC_PATH, changedSpec());
   expect(await resumeRun({ ...r.opts({ gate: ["r"], pid: LIVE }) }), text(r)).toBe(3);

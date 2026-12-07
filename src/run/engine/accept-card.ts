@@ -1,23 +1,22 @@
 /**
  * What gate:accept says about deferred tasks (defer1 AC-2): which ids the final check runs, and the card lines;
- * and each task's test change lines. Pure functions of the run file, so the task mode and the card share one answer.
+ * and each task's test change lines. Pure functions of the run file, so the story mode and the card share one answer.
  */
-import type { RunFile, RunTask } from "../types.js";
+import { isFixId } from "../task-ids.js";
+import type { RunFile, CycleRecord } from "../types.js";
 
-const isFix = (id: string): boolean => /^F\d+$/.test(id);
-
-/** The plan tasks (no fix task), in plan order. */
-const planTasks = (run: RunFile): RunTask[] => run.tasks.filter((t) => !isFix(t.id));
+/** The records of the plan's sub-tasks (no fix), in plan order. */
+const planSubtasks = (run: RunFile): CycleRecord[] => run.tasks.filter((t) => !isFixId(t.id));
 
 /** The ids of the deferred tasks, in plan order. */
 export const deferredIds = (run: RunFile): string[] => run.tasks.filter((t) => t.deferred !== undefined).map((t) => t.id);
 
 /** The plan tasks that are not deferred, in plan order: the ids the final check and a fix task's verify run. */
-export const verifyIds = (run: RunFile): string[] => planTasks(run).filter((t) => t.deferred === undefined).map((t) => t.id);
+export const verifyIds = (run: RunFile): string[] => planSubtasks(run).filter((t) => t.deferred === undefined).map((t) => t.id);
 
 /** True when the plan has tasks and every one is deferred. */
 export const everyTaskDeferred = (run: RunFile): boolean => {
-  const plan = planTasks(run);
+  const plan = planSubtasks(run);
   return plan.length > 0 && plan.every((t) => t.deferred !== undefined);
 };
 
@@ -28,7 +27,7 @@ export function taskCount(run: RunFile): string {
 }
 
 /** One deferred task's card line. */
-export function deferredLine(t: RunTask): string {
+export function deferredLine(t: CycleRecord): string {
   const d = t.deferred;
   if (d === undefined) return "";
   const patch = d.patch === null ? "no changes to keep" : `patch ${d.patch}`;
@@ -46,7 +45,7 @@ export const allDeferredLines = (run: RunFile): string[] =>
  */
 export function fixSkipLines(run: RunFile): string[] {
   const last = run.tasks.at(-1);
-  if (last === undefined || !isFix(last.id)) return [];
+  if (last === undefined || !isFixId(last.id)) return [];
   const ran = last.checks.filter((c) => !c.skipped).map((c) => `${c.cmd} → ${c.exit}`).join("; ");
   return [`Final check skipped after fix task ${last.id}: its own checks cover every task's verify; ran instead: ${ran || "none"}`];
 }
@@ -55,7 +54,7 @@ export function fixSkipLines(run: RunFile): string[] {
  * One task's test change lines, kept whole on the card: the changes the human allowed (AC-66), the changes the
  * implementer listed with a reason (Q1), and the test runner config changes that passed (defect 58).
  */
-export const testChangeLines = (t: RunTask): string[] => [
+export const testChangeLines = (t: CycleRecord): string[] => [
   ...t.allowedChanges.map((c) => `${t.id} test change allowed: ${c}`),
   ...(t.listedChanges ?? []).map((c) => `${t.id} test change listed: ${c}`),
   ...(t.passedChanges ?? []).map((c) => `${t.id} ${c}`),

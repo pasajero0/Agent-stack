@@ -19,7 +19,7 @@ const callFile = (r: Repo): { loops?: { tool: string; repeats: number }[] } =>
 
 async function runWith(r: Repo, tools: Json[]): Promise<void> {
   r.script([{ ...impl({ writes: { "notes.txt": "n\n" } }), tools }]);
-  expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: DESC }), text(r)).toBe(0);
+  expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
 }
 
 describe("Q1: the same tool call 5 times in a row", () => {

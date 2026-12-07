@@ -6,12 +6,12 @@
 #     uncommitted edits, code is closed; a committed spec that differs from the base must say what
 #     changed under "## Changes". So history always reads "docs(<stage>): spec — …" before the code it explains.
 #  3. The plan follows the spec: code waits until /plan has broken the spec into tasks
-#     (.claude/tmp/<stage>/tasks.json), so verify has something to check.
+#     (.claude/tmp/<stage>/subtasks.json), so verify has something to check.
 # In spec flow branch (gates.json → specFlow, AC-89) 1 is: the spec committed on this branch, no merge; the
 # human approves it at the driver's gate:spec-approve. 2 holds without the check against the base.
 # openPaths (docs, *.md, .claude/) stay open. gates.json → specGate: strict (default) | stage | off.
 # A repository with no commits yet is open too: there is nothing to merge a spec into before the scaffold.
-# So is a live quick run of the driver on this branch (a task run in the Jira words; gates-lib: driver_run_on_branch).
+# So is a live task run of the driver on this branch (gates-lib: driver_run_on_branch).
 # gates.json → codeBy: "driver" (the default) closes code to everything but a live driver run on this branch,
 # any mode; "anyone" is the emergency exit.
 set -euo pipefail
@@ -40,7 +40,7 @@ if [ "$code_by" != anyone ]; then
       driver) why='gates.json → codeBy is "driver"' ;;
       *) why="gates.json → codeBy is \"$code_by\", which is unknown, so it is read as \"driver\"" ;;
     esac
-    printf '%s\n' "Blocked by spec-gate ($rel): only the driver edits code here — $why. Run the work through the driver: /drive in this chat, or agent-stack run task \"<goal>\" (agent-stack run quick \"<fix>\" for a small fix). If the driver itself is broken, a human opens the emergency exit: set \"codeBy\": \"anyone\" in .claude/gates.json by hand." >&2
+    printf '%s\n' "Blocked by spec-gate ($rel): only the driver edits code here — $why. Run the work through the driver: /drive in this chat, or agent-stack run story \"<goal>\" (agent-stack run task \"<fix>\" for a small fix). If the driver itself is broken, a human opens the emergency exit: set \"codeBy\": \"anyone\" in .claude/gates.json by hand." >&2
     exit 2
   fi
 fi
@@ -60,7 +60,7 @@ deny() {
 # Spec flow (AC-83): how a human approves a spec. An unknown name opens nothing.
 flow=$(spec_flow) || deny "gates.json → specFlow \"$flow\" is not a spec flow; use one of: $SPEC_FLOWS."
 
-# A quick fix run by the driver has no stage spec or plan: open only while that run is live on this branch.
+# A task run by the driver has no stage spec or plan: open only while that run is live on this branch.
 driver_run_on_branch quick && exit 0
 
 stage=$(active_stage)
@@ -97,8 +97,9 @@ fi
 
 # The plan itself is always writable — even with openPaths narrowed below .claude/ — or /plan could never
 # open the gate. guard-file checks what a new plan contains.
-plan=".claude/tmp/$stage/tasks.json"
-[ "$rel" = "$plan" ] || [ -f "$PROJECT_DIR/$plan" ] ||
+plan=".claude/tmp/$stage/subtasks.json"
+old_plan=".claude/tmp/$stage/tasks.json" # a stage planned until 0.6.9 (ADR 0015)
+[ "$rel" = "$plan" ] || [ "$rel" = "$old_plan" ] || [ -f "$PROJECT_DIR/$plan" ] || [ -f "$PROJECT_DIR/$old_plan" ] ||
   deny "stage $stage has no task list yet ($plan). Run /plan $stage first — it breaks the merged spec into tasks with verify commands; the code comes after."
 
 exit 0

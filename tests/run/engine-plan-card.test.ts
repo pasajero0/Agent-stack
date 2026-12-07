@@ -9,7 +9,7 @@ import { cleanupProjects, git, patchGates } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { sha256 } from "../../src/run/engine/card.js";
 import { makeFakeExecutable, repo, text, type Json, type Repo } from "./engine-fixture.js";
-import { clarify, mergeSpec, plan, scout, spec, TASK_DESC, TASKS_PATH, type PlanTask } from "./engine-task-fixture.js";
+import { clarify, mergeSpec, plan, scout, spec, TASK_DESC, TASKS_PATH, type PlanSubtask } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -27,7 +27,7 @@ const SIX_AC = [
   "",
 ].join("\n");
 
-const TASKS: PlanTask[] = [
+const TASKS: PlanSubtask[] = [
   { id: "T1", ac: ["AC-1", "AC-2", "AC-3"], tier: "M", complexity: "high", desc: "add the cache", verify: "test -f a.txt" },
   { id: "T2", ac: ["AC-4"], tier: "S", complexity: "low", desc: "check the token expiry", verify: "test -f b.txt" },
   { id: "T3", ac: ["AC-5", "AC-6"], tier: "L", complexity: "low", splitReason: "rename used\nby all\t modules\u0001x", desc: "rename getTotal", verify: "test -f c.txt" },
@@ -36,7 +36,7 @@ const TASKS: PlanTask[] = [
 /** Start to gate:plan-approve (exit 3) with a six-criteria spec; `after` are the role calls after the spec. */
 async function toGate(r: Repo, after: Json[]): Promise<void> {
   r.script([scout(), clarify(), spec({ writes: { "docs/specs/B1/SPEC.md": SIX_AC } }), ...after]);
-  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
   mergeSpec(r);
   expect(await resumeRun({ ...r.opts() }), text(r)).toBe(3);
 }
@@ -74,7 +74,7 @@ describe("plan-approve base check", () => {
 });
 
 describe("plan-approve card source", () => {
-  it("effort1 AC-21: a routing edit while the gate waits refuses --answer a and shows the new routes; a reject keeps the tasks.json planSha256", async () => {
+  it("effort1 AC-21: a routing edit while the gate waits refuses --answer a and shows the new routes; a reject keeps the subtasks.json planSha256", async () => {
     const r = repo();
     await toGate(r, [plan({ tasks: TASKS }), plan({ tasks: TASKS })]);
     const old = r.run().card?.source;

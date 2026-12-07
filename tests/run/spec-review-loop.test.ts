@@ -14,7 +14,7 @@ import { findingsFacts, parseFindings, readFindings } from "../../src/run/engine
 import { stageTmp } from "../../src/run/engine/plan-file.js";
 import { specPrompt } from "../../src/run/prompts.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
-import { clarify, scout, spec, specMd, STAGE, TASK_DESC } from "./engine-task-fixture.js";
+import { clarify, scout, spec, specMd, STAGE, TASK_DESC } from "./engine-story-fixture.js";
 
 const TEMPLATES = join(dirname(fileURLToPath(import.meta.url)), "../../templates/claude");
 const read = (p: string): string => readFileSync(join(TEMPLATES, p), "utf8").replace(/\s+/g, " ");
@@ -164,7 +164,7 @@ describe("Q1 spec-approve card", () => {
     const r: Repo = repo({ extra: { specFlow: "branch" } });
     git(r.dir, "switch", "-q", "-c", "release/1.0");
     r.script([scout(), clarify(), spec()]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     if (findings !== null) {
       const file = join(r.dir, stageTmp(STAGE), "spec-findings.md");
       mkdirSync(dirname(file), { recursive: true });
@@ -196,7 +196,7 @@ describe("Q1 spec-approve card", () => {
     git(r.dir, "switch", "-q", "-c", "release/1.0");
     const specFile = `docs/specs/${STAGE}/SPEC.md`;
     r.script([scout(), clarify(), spec(), spec({ writes: { [specFile]: `${specMd()}\nOne more line.\n` } })]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:spec-approve");
     const folder = join(r.dir, stageTmp(STAGE));
     mkdirSync(folder, { recursive: true });
@@ -226,7 +226,7 @@ describe("review1 spec step writes the review files", () => {
   const folderOf = (r: Repo): string => join(r.dir, stageTmp(STAGE));
   async function toCard(r: Repo, script: unknown[]): Promise<void> {
     r.script(script as never[]);
-    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+    expect(await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
   }
   const branchRepo = (): Repo => {
     const r: Repo = repo({ extra: { specFlow: "branch" } });
@@ -293,7 +293,7 @@ describe("review1 spec step writes the review files", () => {
   it("review1 AC-8: after the AC-57 decision stop neither file exists", async () => {
     const r: Repo = repo();
     r.script([scout(), clarify(), spec({ writes: {}, needs: ["Which greeting language?"], fullPasses: 1, findings: [FINDING], excerpts: "ex\n" })]);
-    await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "task", description: TASK_DESC });
+    await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC });
     expect(r.run().next).toBe("gate:limit");
     expect(existsSync(join(folderOf(r), "spec-findings.md"))).toBe(false);
     expect(existsSync(join(folderOf(r), "spec-excerpts.md"))).toBe(false);

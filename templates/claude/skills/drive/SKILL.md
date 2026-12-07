@@ -1,5 +1,5 @@
 ---
-description: Run a task through the pipeline driver (agent-stack run) from this chat — start the run, show each gate card to the human, pass their answer, report at the end — and do none of the work yourself. Use when the user asks to build, fix or change something in this repo, says "/drive" or "run it through the driver".
+description: Run a task or a story through the pipeline driver (agent-stack run) from this chat — start the run, show each gate card to the human, pass their answer, report at the end — and do none of the work yourself. Use when the user asks to build, fix or change something in this repo, says "/drive" or "run it through the driver".
 argument-hint: "<what to build or fix>"
 ---
 
@@ -28,7 +28,7 @@ their answer, and report. Spec: the driver spec, AC-68 to AC-76.
    `.claude/gates.json` makes it the default; do not edit `gates.json`.
 5. **Say in one fixed form whether the human is needed.** HITL means human in the loop. Two forms only, in the
    chat language (gate keys, commands, ids and glossary words stay as they are, in `language.terms`):
-   - A run status is one line: `<stage or quick> · <done>/<all> tasks · $<cost> · <step> · HITL: no`.
+   - A run status is one line: `<stage or task> · <done>/<all> tasks · $<cost> · <step> · HITL: no`.
    - When a decision or a manual step needs the human, the first line of the message is
      `**HITL: yes** — <one question the human can answer with a letter or yes/no>`.
    Nothing else in a message says whether the human is needed: no "you are not needed", no "nothing is
@@ -62,7 +62,7 @@ has no process cleanup. If the driver stops at `gate:cleanup-off`, show the card
    Monitor command:** stopping the watch would stop the run.
    **Keep the human informed while it runs.** Follow that file with the Monitor tool (`tail -f`), filtered to the
    lines that start with `->` (a step's call starts) or `   ok in` / `   <kind> in` (it ends). Tell the human one
-   short line for each: "implement:T1 started (sonnet · low)", "done in 90s". Not each tool line: those are for the
+   short line for each: "implement:subtask-1 started (sonnet · low)", "done in 90s". Not each tool line: those are for the
    status line and the log. Without a Monitor tool, say once that the run is going and how long a step usually
    takes. The status line (`.claude/bin/run-status`, see README) shows the step, its time and the cost. When a
    run starts, give the human the live view once: `<cmd> run --watch` in a terminal next to this chat.

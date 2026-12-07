@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
-import { clarify, scout, TASK_DESC } from "./engine-task-fixture.js";
+import { clarify, scout, TASK_DESC } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -18,7 +18,7 @@ const LINE = "Minor answers: Enter keeps every recommendation; m<n> and your ans
 async function waiting(o: Parameters<typeof clarify>[0] = {}): Promise<Repo> {
   const r = repo();
   r.script([scout(), clarify({ minor: MINOR, ...o })]);
-  expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
   return r;
 }
 

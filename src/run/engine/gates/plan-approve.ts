@@ -9,7 +9,7 @@ import { writeRun } from "../../store.js";
 import { A, decisionFacts, Facts, GateChanged, invalid, sha256, showCard, type CardInput } from "../card.js";
 import { Interrupted, newTask, resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { driverCheck } from "../driver-check.js";
-import { deletePlan, planSha256, readPlan, readSpec, tasksPath, type PlanTask } from "../plan-file.js";
+import { deletePlan, planPath, planSha256, readPlan, readSpec, type PlanSubtask } from "../plan-file.js";
 import { approveReplan } from "../replan.js";
 import { specChanged, toSpecApprove } from "../spec-change.js";
 import { allowFailed, effectiveList, implementRoute, planTaskInfo } from "../plan-helpers.js";
@@ -23,12 +23,12 @@ import { ask, comment, NO_INPUT, recordGate } from "./common.js";
  * the effective list when any verify is refused (allow1 AC-8, AC-9).
  */
 interface PlanView {
-  tasks: PlanTask[];
+  tasks: PlanSubtask[];
   refused: Map<string, string>;
   entries: string[];
 }
 
-function planView(ctx: Ctx, tasks: PlanTask[]): PlanView {
+function planView(ctx: Ctx, tasks: PlanSubtask[]): PlanView {
   const refused = new Map<string, string>();
   for (const t of tasks) {
     const r = checkAllowed(ctx.projectDir, t.verify);
@@ -141,7 +141,7 @@ function planCard(ctx: Ctx, stage: string, view: PlanView, text: string, green: 
   if (refused.size > 0) f.whole(`${refused.size} verify command(s) are refused by the allow list; the plan cannot be approved.`);
   const marker = ctx.run.replan;
   if (marker?.patch != null && marker.task !== null) f.add(`work of ${marker.task} saved in ${marker.patch}`);
-  f.add(`full task text: ${relative(ctx.projectDir, tasksPath(ctx.projectDir, stage))}`, `branch: ${ctx.run.branch}`);
+  f.add(`full task text: ${relative(ctx.projectDir, planPath(ctx.projectDir, stage))}`, `branch: ${ctx.run.branch}`);
   // AC-81: the work time this plan should take, from the earlier runs in this repo.
   const e = estimate(ctx.projectDir, ctx.run, tasks.length);
   ctx.run.estimateSec = e?.sec ?? null;
@@ -167,7 +167,7 @@ function planCard(ctx: Ctx, stage: string, view: PlanView, text: string, green: 
  * After a replan (marker set): the card line of each done and deferred sub-task by id (replan1 AC-5). A done one is
  * `<id> done (<sha7>)`, or `(empty)` for an empty commit; a deferred one is `<id> deferred (kept)`. Empty with no marker.
  */
-function keptLines(ctx: Ctx, tasks: PlanTask[]): Map<string, string> {
+function keptLines(ctx: Ctx, tasks: PlanSubtask[]): Map<string, string> {
   const lines = new Map<string, string>();
   if (ctx.run.replan === undefined) return lines;
   for (const t of tasks) {
@@ -187,7 +187,7 @@ function splitText(s: string): string {
 }
 
 /**
- * The card's source: tasks.json and the 11 routes this process read, so a routing edit is a changed plan (effort1
+ * The card's source: the plan file and the 11 routes this process read, so a routing edit is a changed plan (effort1
  * AC-21). When a verify is refused, also the effective list, so an entry added while the gate waits rebuilds the card
  * (allow1 AC-9). With no refusal the list is left out: the card does not depend on it, and a narrowed list that
  * refuses a verify adds it, so that card changes too.
@@ -219,12 +219,12 @@ async function greenOnBase(ctx: Ctx, view: PlanView): Promise<Set<string>> {
 /** The plan on disk now: readPlan first, so a plan removed while the gate waited is its clean refusal, not a crash. */
 function planNow(ctx: Ctx, stage: string): { view: PlanView; text: string } {
   const tasks = readPlan(ctx.projectDir, ctx.cfg, stage, ctx.run.id, ctx.run.specApproved);
-  const text = readFileSync(tasksPath(ctx.projectDir, stage), "utf8");
+  const text = readFileSync(planPath(ctx.projectDir, stage), "utf8");
   return { view: planView(ctx, tasks), text };
 }
 
 /**
- * Shows the plan card; a kept card for another tasks.json is rebuilt, and under `--answer` that is a refusal,
+ * Shows the plan card; a kept card for another plan text is rebuilt, and under `--answer` that is a refusal,
  * so the human approves only the verify commands the card showed (AC-68).
  */
 async function planShown(ctx: Ctx, stage: string): Promise<PlanView> {
@@ -283,7 +283,7 @@ export const planApproveGate: StepHandler = async (ctx) => {
       // allow1 AC-9: the refusals go with the reject, so the plan role's next prompt names them.
       const refused = refusedItems(view);
       recordGate(ctx, "gate:plan-approve", "reject", c, {
-        planSha256: planSha256(readFileSync(tasksPath(dir, stage), "utf8")),
+        planSha256: planSha256(readFileSync(planPath(dir, stage), "utf8")),
         ...(refused.length > 0 ? { refused } : {}),
       });
       // The reject and `next` go to disk before the plan is deleted, so a kill in between re-plans (keepLeftover).

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_STAGE_PATTERN, driverTargetDefaults } from "../claude/gates.js";
 import { RunError } from "./errors.js";
-import type { Fuse, RunConfig } from "./types.js";
+import type { Fuse, RunConfig } from "./types-modules.js";
 import { commandName } from "./engine/command.js";
 import { DEFAULT_SPEC_FLOW, isSpecFlow, specFlowNames, type SpecFlow } from "./spec-flow.js";
 import { checkRouting, type Routing } from "./routing.js";
@@ -12,8 +12,9 @@ const DEFAULTS = {
   maxTurns: 60,
   stepTimeoutMin: 30,
   checkTimeoutMin: 15,
+  checkSilentMin: 0,
   quietTimeoutMin: 5,
-  quickReviewLines: 120,
+  smallReviewLines: 120,
   attempts: 2,
   loadWarn: 20,
   maxLoad: 40,
@@ -97,12 +98,15 @@ function loadLevels(o: Obj): { loadWarn: number; maxLoad: number; loadResume: nu
   return { loadWarn, maxLoad, loadResume };
 }
 
-/** `run.awakeAtGateMin`: minutes the machine stays awake at a gate; 0 means until the run ends. */
-function awakeAtGateMin(o: Obj): number {
-  const v = o.awakeAtGateMin;
-  if (v === undefined) return DEFAULTS.awakeAtGateMin;
+/**
+ * A number of minutes where 0 has its own meaning: `run.awakeAtGateMin` (0: 12 hours at most) and
+ * `run.checkSilentMin` (0: no silence limit).
+ */
+function minutesOrZero(o: Obj, key: "awakeAtGateMin" | "checkSilentMin"): number {
+  const v = o[key];
+  if (v === undefined) return DEFAULTS[key];
   if (typeof v !== "number" || !Number.isFinite(v) || v < 0) {
-    throw new RunError(`gates.json run.awakeAtGateMin must be a number of minutes, 0 or above; got ${JSON.stringify(v)}. Fix .claude/gates.json.`, 1);
+    throw new RunError(`gates.json run.${key} must be a number of minutes, 0 or above; got ${JSON.stringify(v)}. Fix .claude/gates.json.`, 1);
   }
   return v;
 }
@@ -112,6 +116,12 @@ function positiveInt(o: Obj, key: string, fallback: number): number {
   if (v === undefined) return fallback;
   if (!isPositiveInt(v)) throw new RunError(`gates.json run.${key} must be a whole number above 0; got ${JSON.stringify(v)}.`, 1);
   return v;
+}
+
+/** `run.smallReviewLines` (ADR 0015 D4). A gates.json with only the old key keeps its value; `update` moves it. */
+function smallReviewLines(run: Obj): number {
+  const onlyOld = run["smallReviewLines"] === undefined && run["quickReviewLines"] !== undefined;
+  return positiveInt(run, onlyOld ? "quickReviewLines" : "smallReviewLines", DEFAULTS.smallReviewLines);
 }
 
 /** `name` is the key's path in gates.json, for the message. */
@@ -171,13 +181,14 @@ export function loadRunConfig(projectDir: string): RunConfig {
     fuse: fuse(run),
     stepTimeoutMin: positive(run, "stepTimeoutMin", DEFAULTS.stepTimeoutMin),
     checkTimeoutMin: positive(run, "checkTimeoutMin", DEFAULTS.checkTimeoutMin),
+    checkSilentMin: minutesOrZero(run, "checkSilentMin"),
     quietTimeoutMin: positive(run, "quietTimeoutMin", DEFAULTS.quietTimeoutMin),
-    quickReviewLines: positiveInt(run, "quickReviewLines", DEFAULTS.quickReviewLines),
+    smallReviewLines: smallReviewLines(run),
     attempts: positiveInt(run, "attempts", DEFAULTS.attempts),
     reviewSkip: reviewSkip(run, "reviewSkip"),
     // Q1 load guard: the 1-minute load average above which the driver warns, waits (the load pause) and goes on again.
     ...loadLevels(run),
-    awakeAtGateMin: awakeAtGateMin(run),
+    awakeAtGateMin: minutesOrZero(run, "awakeAtGateMin"),
     commands: {
       test: str(cmds, "test", "", "commands.test"),
       lint: str(cmds, "lint", "", "commands.lint"),

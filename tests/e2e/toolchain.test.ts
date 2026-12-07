@@ -61,6 +61,11 @@ describe("Q1: build and commit tools after the update", () => {
     expect(commitMsgHook("updated some stuff")).not.toBe(0);
   }, 60_000);
 
+  it("defect 132: the commit-msg hook passes the scope task and the old scope it replaced", () => {
+    expect(commitMsgHook("fix(quick): a commit made before ADR 0015")).toBe(0);
+    expect(commitMsgHook("fix(task): a commit of a task run")).toBe(0);
+  }, 60_000);
+
   it("Q1: the commit-msg hook fails a scope this repo does not know", () => {
     expect(commitMsgHook("chore(nope): update commitlint")).not.toBe(0);
   }, 60_000);

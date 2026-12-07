@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
-import { plan, toPlanApprove, twoTasksDone } from "./engine-task-fixture.js";
+import { plan, toPlanApprove, twoTasksDone } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -43,16 +43,16 @@ const count = (r: Repo, name: string): number => lines(r).filter((l) => l.starts
 
 const FIX = { writes: { "README.md": "# demo\nfixed\n" } };
 
-/** Quick mode up to the measurement; `gate` answers the card if there is one. */
-const quick = async (r: Repo, gate?: string[]): Promise<number> => {
+/** A task run up to the measurement; `gate` answers the card if there is one. */
+const startTask = async (r: Repo, gate?: string[]): Promise<number> => {
   r.script([impl(FIX)]);
-  return startRun({ ...r.opts(gate ? { gate } : {}), mode: "quick", description: DESC });
+  return startRun({ ...r.opts(gate ? { gate } : {}), mode: "task", description: DESC });
 };
 
 describe("measure2 AC-8: a measurement that cannot run stops without a card", () => {
   it("measure2 AC-8: health exiting 2 exits 1 with next kept at gate:measure; the message names the script and its output", async () => {
     const r = stubbed({ health: 'echo "health: jq is missing"; exit 2' });
-    expect(await quick(r, ["a"]), text(r)).toBe(1);
+    expect(await startTask(r, ["a"]), text(r)).toBe(1);
     const run = r.run();
     expect(run.next).toBe("gate:measure");
     expect(run.card ?? null).toBeNull();
@@ -81,7 +81,7 @@ describe("measure2 AC-8: a measurement that cannot run stops without a card", ()
     rmSync(join(r.dir, ".claude/bin/health"));
     git(r.dir, "add", "-A");
     git(r.dir, "commit", "-q", "-m", "chore: drop health");
-    expect(await quick(r, ["a"]), text(r)).toBe(1);
+    expect(await startTask(r, ["a"]), text(r)).toBe(1);
     expect(r.run().next).toBe("gate:measure");
     expect(r.run().card ?? null).toBeNull();
     expect(text(r)).toContain("The harness has no .claude/bin/health: run agent-stack update, then commit .claude/.");
@@ -98,7 +98,7 @@ describe("measure2 AC-8: a measurement that cannot run stops without a card", ()
 
   it("measure2 AC-8 (m5): a measurement that times out stops as a check timeout does", async () => {
     const r = stubbed({ health: "sleep 5", run: { checkTimeoutMin: 0.01 } });
-    expect(await quick(r, ["a"]), text(r)).toBe(1);
+    expect(await startTask(r, ["a"]), text(r)).toBe(1);
     const run = r.run();
     expect(run.next).toBe("gate:measure");
     expect(run.card ?? null).toBeNull();
@@ -134,7 +134,7 @@ describe("measure2 AC-8: a measurement that cannot run stops without a card", ()
 describe("measure2 AC-10: a refused command, an empty test command, a test command's exit 2", () => {
   it("measure2 AC-10: a refused measurement stops at gate:limit refused-command; r returns to gate:measure", async () => {
     const r = stubbed({ run: { allowedCommands: LIST.filter((c) => c !== ".claude/bin/health") } });
-    expect(await quick(r), text(r)).toBe(3);
+    expect(await startTask(r), text(r)).toBe(3);
     let run = r.run();
     expect(run.next).toBe("gate:limit");
     expect(run.limitReason).toBe("refused-command");
@@ -152,7 +152,7 @@ describe("measure2 AC-10: a refused command, an empty test command, a test comma
 
   it("measure2 AC-10: r with the command still refused returns to gate:measure, which stops at gate:limit again", async () => {
     const r = stubbed({ run: { allowedCommands: LIST.filter((c) => c !== ".claude/bin/health") } });
-    expect(await quick(r), text(r)).toBe(3);
+    expect(await startTask(r), text(r)).toBe(3);
     expect(await resumeRun({ ...r.opts({ gate: ["r"] }) }), text(r)).toBe(3);
     const run = r.run();
     expect(run.gates.filter((g) => g.gate === "gate:limit" && g.decision === "retry").length).toBe(1);
@@ -162,7 +162,7 @@ describe("measure2 AC-10: a refused command, an empty test command, a test comma
 
   it("measure2 AC-10 (m7): an empty commands.test is skipped and shown as skipped, never red", async () => {
     const r = stubbed({ emptyTest: true });
-    expect(await quick(r), text(r)).toBe(3);
+    expect(await startTask(r), text(r)).toBe(3);
     const run = r.run();
     expect(run.next).toBe("gate:accept");
     expect(run.measures?.results[0]).toMatchObject({ name: "tests", skipped: true });
@@ -174,7 +174,7 @@ describe("measure2 AC-10: a refused command, an empty test command, a test comma
     // Q1 (0.6.8): gate:measure skips a tree the task's check found green, so a commit after the check makes a new
     // tree, and on it the test command exits 2 at the measurement.
     const r = stubbed({ test: 'if [ -f red.flag ]; then echo "tests: boom"; exit 2; fi' });
-    expect(await quick(r), text(r)).toBe(3);
+    expect(await startTask(r), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:accept");
     write(r.dir, "red.flag", "red\n");
     git(r.dir, "add", "-A");

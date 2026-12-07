@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Run the active stage's task checks and record the result in .claude/tmp/<stage>/tasks.json.
-# The ONLY writer of `passes` (guard-file blocks Edit/Write on an existing tasks.json), so "passes"
+# Run the active stage's task checks and record the result in .claude/tmp/<stage>/subtasks.json.
+# The ONLY writer of `passes` (guard-file blocks Edit/Write on an existing subtasks.json), so "passes"
 # always means "its verify command really exited 0". Output of every run goes to verify.log.
+# A stage planned until 0.6.9 has only the old plan file: it is read and updated in place (gates-lib: tasks_file).
 #
 # Usage: .claude/bin/verify [--dry] [TASK_ID ...]     (no ids → every task)
 #   --dry: the same guard and run, but nothing is recorded (no passes, no fails, no verify.log). The driver's
 #          start check uses it before a task's first attempt (v04 AC-63).
 #   Each verify is checked first by .claude/bin/allowed (the allow list, allow1), then by guard-bash.
-# Exit:  0 all requested tasks pass · 1 some fail · 2 no active stage / bad tasks.json / the allow list cannot
+# Exit:  0 all requested tasks pass · 1 some fail · 2 no active stage / bad subtasks.json / the allow list cannot
 #        be read · 3 some requested verify is refused by the allow list (wins over 1)
 set -uo pipefail
 
@@ -23,7 +24,7 @@ fi
 
 tasks=$(tasks_file)
 if [ -z "$tasks" ] || [ ! -f "$tasks" ]; then
-  echo "verify: no active stage or no tasks.json — run /plan first (.claude/tmp/<stage>/tasks.json)." >&2
+  echo "verify: no active stage or no subtasks.json — run /plan first (.claude/tmp/<stage>/subtasks.json)." >&2
   exit 2
 fi
 if ! jq -e '.tasks | type == "array"' "$tasks" >/dev/null 2>&1; then
@@ -155,7 +156,7 @@ while IFS= read -r id; do
   guard_out=""
   if [ -n "$cmd" ]; then
     guard_out=$(jq -n --arg c "$cmd" '{tool_input: {command: $c}}' |
-      bash "$PROJECT_DIR/.claude/hooks/guard-bash.sh" 2>&1)
+      AGENT_STACK_NO_PUSH=1 bash "$PROJECT_DIR/.claude/hooks/guard-bash.sh" 2>&1)
     guard_rc=$?
   fi
   if [ -z "$cmd" ]; then
@@ -186,7 +187,7 @@ while IFS= read -r id; do
   pass=false
   [ "$rc" -eq 0 ] && pass=true
   if [ "$dry" -eq 0 ]; then
-    # Next to tasks.json, not mktemp: inside the OS sandbox bare mktemp ignores $TMPDIR on macOS and fails.
+    # Next to the plan file, not mktemp: inside the OS sandbox bare mktemp ignores $TMPDIR on macOS and fails.
     tmp="$tasks.tmp.$$"
     jq --arg id "$id" --argjson pass "$pass" '
       .tasks |= map(if .id == $id

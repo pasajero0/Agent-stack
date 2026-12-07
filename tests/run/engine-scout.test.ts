@@ -1,5 +1,5 @@
 /**
- * scout1: the scout step on its happy path — a task run starts at scout, one call on routing.scout, the scout map
+ * scout1: the scout step on its happy path — a story run starts at scout, one call on routing.scout, the scout map
  * written by rename, and the resumes that make no scout call. Spec: docs/specs/scout1/SPEC.md (AC-1, AC-2, AC-3,
  * AC-4, AC-6, AC-19, AC-20).
  */
@@ -11,7 +11,7 @@ import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { roleSchemas } from "../../src/run/schemas.js";
 import { runDir } from "../../src/run/store.js";
 import { impl, makeFakeExecutable, quickRepo, repo, sh, text, type Json, type LoggedCall, type Repo } from "./engine-fixture.js";
-import { clarify, patchRun, scout, TASK_DESC } from "./engine-task-fixture.js";
+import { clarify, patchRun, scout, TASK_DESC } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -24,14 +24,14 @@ const valueAfter = (args: string[], name: string): string | undefined => {
 };
 const scoutFile = (r: Repo): string => join(runDir(r.dir, r.run().id), "scout.md");
 
-/** Starts a task run that stops at gate:answers (no gate input): scout, then clarify. */
+/** Starts a story run that stops at gate:answers (no gate input): scout, then clarify. */
 async function toAnswers(r: Repo, first: Json = scout()): Promise<void> {
   r.script([first, clarify(), clarify()]);
-  expect(await startRun({ ...r.opts(), mode: "task", description: TASK_DESC }), text(r)).toBe(3);
+  expect(await startRun({ ...r.opts(), mode: "story", description: TASK_DESC }), text(r)).toBe(3);
 }
 
-describe("the scout step starts a task run (scout1 AC-1)", () => {
-  it("scout1 AC-1: run task makes scout its first step and call, before clarify", async () => {
+describe("the scout step starts a story run (scout1 AC-1)", () => {
+  it("scout1 AC-1: run story makes scout its first step and call, before clarify", async () => {
     const r = repo();
     await toAnswers(r);
     expect(roles(r)).toEqual(["scout", "clarify"]);
@@ -40,10 +40,10 @@ describe("the scout step starts a task run (scout1 AC-1)", () => {
     expect(run.next).toBe("gate:answers");
   });
 
-  it("scout1 AC-1: run quick makes no scout step and no scout call", async () => {
+  it("scout1 AC-1: run task makes no scout step and no scout call", async () => {
     const r = quickRepo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
-    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "quick", description: "Fix the README line" }), text(r)).toBe(0);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the README line" }), text(r)).toBe(0);
     expect(r.logged()).toHaveLength(1);
     expect(roles(r)).not.toContain("scout");
     const run = r.run();
@@ -120,7 +120,7 @@ describe("the worked case (scout1 AC-4)", () => {
       ]),
       clarify(),
     ]);
-    const code = await startRun({ ...r.opts(), now: new Date(2026, 10, 25, 10, 15, 0), mode: "task", description: TASK_DESC });
+    const code = await startRun({ ...r.opts(), now: new Date(2026, 10, 25, 10, 15, 0), mode: "story", description: TASK_DESC });
     expect(code, text(r)).toBe(3);
     const run = r.run();
     expect(run.id).toBe("r-20261125-101500");

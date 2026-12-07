@@ -49,7 +49,7 @@ export interface ScoutOutput {
 export interface TestConflict {
   /** `file:test name`, or the verify command. */
   test: string;
-  /** The AC id (or, in quick mode, the description) the test contradicts. */
+  /** The AC id (or, in task mode, the description) the test contradicts. */
   criterion: string;
   reason: string;
 }

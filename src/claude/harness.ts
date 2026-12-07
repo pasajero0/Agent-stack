@@ -97,7 +97,7 @@ function buildSettings(p: HarnessParams): string {
     "Bash(git show:*)",
     `Bash(${p.forgeCli} pr view:*)`,
     `Bash(${p.forgeCli} pr diff:*)`,
-    // Deliberately NOT allow-listed: .claude/bin/verify runs commands from agent-written tasks.json.
+    // Deliberately NOT allow-listed: .claude/bin/verify runs commands from agent-written subtasks.json.
     "WebSearch",
   ];
   const settings = {
@@ -125,7 +125,7 @@ function buildClaudeMd(p: HarnessParams, root: string): string {
       ? `- Package manager: **${p.packageManager}** only` +
         (p.forbiddenPms ? " — foreign package managers are blocked by the guard-bash hook." : ".")
       : "",
-    `- Default branch: \`${p.mainBranch}\`. \`git push\` is manual-only.`,
+    `- Default branch: \`${p.mainBranch}\`. Only \`git push origin release/NAME\` reaches the permission rules (ask), guard-bash blocks every other push.`,
     "- Never hand-edit generated files or lockfiles (`protectedGlobs` in `.claude/gates.json`).",
     p.commands.length ? `- Commands: ${p.commands.map((c) => `\`${c}\``).join(", ")}.` : "",
     "- Gate settings (mode, base branch, specs dir, lint/test commands): `.claude/gates.json` — human-edited.",

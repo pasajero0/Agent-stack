@@ -30,7 +30,7 @@ const argsFor = (commands: typeof BASE & { testFile?: string }): string[] => {
   return buildArgs(spec, { mcpConfig: "{}", userClaudeMd: "/x/CLAUDE.md" });
 };
 const prompt = (testFile?: string) =>
-  implementPrompt(dir, { taskId: "Q1", taskDesc: "d", criteria: [], feedback: null, commands: { ...BASE, ...(testFile === undefined ? {} : { testFile }) } });
+  implementPrompt(dir, { taskId: "task-1", taskDesc: "d", criteria: [], feedback: null, commands: { ...BASE, ...(testFile === undefined ? {} : { testFile }) } });
 
 describe("Q1: commands.testFile", () => {
   it("Q1: the config reads commands.testFile when it is set", () => {

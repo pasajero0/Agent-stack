@@ -29,7 +29,7 @@ export function startRun(o: EngineOptions & { mode: Mode; description: string; s
   return guard(o, async () => {
     const dir = o.projectDir;
     const description = o.description.trim();
-    if (description === "") throw new RunError(`The description is empty: say what to do, e.g. ${commandName()} run quick "fix the README typo".`, 1);
+    if (description === "") throw new RunError(`The description is empty: say what to do, e.g. ${commandName()} run task "fix the README typo".`, 1);
     const cfg = loadRunConfig(dir);
     // allow1 AC-7: before the run folder and the lock exist.
     requireAllowedAtStart(dir, cfg, o.mode);
@@ -37,8 +37,8 @@ export function startRun(o: EngineOptions & { mode: Mode; description: string; s
     requireHarness(dir);
     // checks1 AC-7: a missing or old portability skill stops here, before the run folder, the lock and any call.
     loadPortability(dir);
-    if (o.mode === "task" && cfg.stagePattern !== DEFAULT_STAGE_PATTERN) {
-      throw new RunError(`gates.json sets a custom stagePattern (${cfg.stagePattern}); task mode needs the default ${DEFAULT_STAGE_PATTERN}. Remove the key, or use run quick.`, 1);
+    if (o.mode === "story" && cfg.stagePattern !== DEFAULT_STAGE_PATTERN) {
+      throw new RunError(`gates.json sets a custom stagePattern (${cfg.stagePattern}); story mode needs the default ${DEFAULT_STAGE_PATTERN}. Remove the key, or use run task.`, 1);
     }
     const mode = modeSteps(o.mode);
     const branch = currentBranch(dir);
@@ -66,8 +66,8 @@ export function startRun(o: EngineOptions & { mode: Mode; description: string; s
       stagePrefill: plan.stagePrefill,
       size: null,
       branch: plan.newBranch ?? branch,
-      // AC-90: a quick run in spec flow branch makes no branch; its diff still starts at HEAD.
-      baseCommit: plan.newBranch || o.mode === "quick" ? head : null,
+      // AC-90: a task run in spec flow branch makes no branch; its diff still starts at HEAD.
+      baseCommit: plan.newBranch || o.mode === "task" ? head : null,
       tasks: plan.tasks,
       // Filled once the branch exists, so a kill in between leaves no false entry (AC-55).
       createdBranches: [],
@@ -81,11 +81,11 @@ export function startRun(o: EngineOptions & { mode: Mode; description: string; s
       estimateSec: null,
       calls: 0,
       fuse: cfg.fuse,
-      // effort1 AC-28: run quick --cell; every other run writes null. src/commands/run.ts checked the value.
-      cell: o.mode === "quick" ? (o.cell ?? null) : null,
+      // effort1 AC-28: run task --cell; every other run writes null. src/commands/run.ts checked the value.
+      cell: o.mode === "task" ? (o.cell ?? null) : null,
     };
-    // AC-81: a quick run is one task; a task run is estimated at gate:plan-approve, when its tasks are known.
-    if (o.mode === "quick") run.estimateSec = estimate(dir, run, 1)?.sec ?? null;
+    // AC-81: a task run is one task; a story run is estimated at gate:plan-approve, when its tasks are known.
+    if (o.mode === "task") run.estimateSec = estimate(dir, run, 1)?.sec ?? null;
     // checks1 AC-3: after the start checks, so a refused start makes no `claude --version` call.
     run.env = runEnv(o.env);
     // AC-1: folder and run file first, then the lock; a lost lock removes the folder again (AC-50).

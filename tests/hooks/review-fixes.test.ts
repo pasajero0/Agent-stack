@@ -33,8 +33,8 @@ describe("review fixes", () => {
     symlinkSync(real, link);
     const viaReal = edit(join(realpathSync(real), "src/app.ts"));
     expect(runHook(link, "spec-gate.sh", viaReal, { CLAUDE_PROJECT_DIR: link }).code).toBe(2);
-    const plan = join(realpathSync(real), ".claude/tmp/A0/tasks.json");
-    write(real, ".claude/tmp/A0/tasks.json", '{"tasks":[]}');
+    const plan = join(realpathSync(real), ".claude/tmp/A0/subtasks.json");
+    write(real, ".claude/tmp/A0/subtasks.json", '{"tasks":[]}');
     expect(runHook(link, "guard-file.sh", edit(plan), { CLAUDE_PROJECT_DIR: link }).code).toBe(2);
   });
 
@@ -107,7 +107,7 @@ describe("review fixes", () => {
     git(dir, "checkout", "-q", "-b", "A0-work");
     write(
       dir,
-      ".claude/tmp/A0/tasks.json",
+      ".claude/tmp/A0/subtasks.json",
       JSON.stringify({ tasks: [{ id: "T1", verify: "cat", passes: false }, { id: "T2", verify: "true", passes: false }] })
     );
     const r = spawnSync(join(dir, ".claude/bin/verify"), [], { cwd: dir, encoding: "utf-8" });
@@ -121,17 +121,17 @@ describe("review fixes", () => {
     allowList(dir, ["sleep"]);
     git(dir, "checkout", "-q", "-b", "A0-work");
     const tasks = Array.from({ length: 4 }, (_, i) => ({ id: `T${i}`, verify: "sleep 0.2", passes: false }));
-    write(dir, ".claude/tmp/A0/tasks.json", JSON.stringify({ tasks }));
+    write(dir, ".claude/tmp/A0/subtasks.json", JSON.stringify({ tasks }));
     // Each run's output and exit go to the log, so a failure on a loaded CI runner says which run and why.
     const script =
       tasks.map((t) => `{ ${join(dir, ".claude/bin/verify")} ${t.id}; echo "exit $? (${t.id})"; } >"$PWD/.git/out-${t.id}" 2>&1 &`).join("\n") +
       "\nwait";
     const r = spawnSync("bash", ["-c", script], { cwd: dir, encoding: "utf-8" });
-    const text = readFileSync(join(dir, ".claude/tmp/A0/tasks.json"), "utf-8");
+    const text = readFileSync(join(dir, ".claude/tmp/A0/subtasks.json"), "utf-8");
     const why = [
       `bash: exit ${String(r.status)}, signal ${String(r.signal)}, ${r.stderr}`,
       ...tasks.map((t) => readFileSync(join(dir, ".git", `out-${t.id}`), "utf-8")),
-      `tasks.json: ${text}`,
+      `subtasks.json: ${text}`,
       `verify.log: ${readFileSync(join(dir, ".claude/tmp/A0/verify.log"), "utf-8")}`,
     ].join("\n");
     expect(JSON.parse(text).tasks.every((t: { passes: boolean }) => t.passes), why).toBe(true);

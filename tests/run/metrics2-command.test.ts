@@ -25,13 +25,13 @@ afterEach(() => {
 
 const runs = (): string => join(dir, ".claude", "tmp", "runs");
 const metricsDir = (): string => join(dir, "docs", "metrics");
-const FILES = ["runs.csv", "steps.csv", "stops.csv", "gates.csv", "calls.csv", "evals.csv", "defects.csv", "health.csv"] as const;
+const FILES = ["runs.csv", "steps.csv", "stops.csv", "gates.csv", "calls.csv", "evals.csv", "defects.csv", "health.csv", "tasks.csv"] as const;
 const header = (cols: readonly string[]): string => toCsv(cols, []);
 const read = (d: string, name: string): string => readFileSync(join(d, name), "utf8");
 
 function runFile(id: string, over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    id, description: "d", mode: "task", specFlow: "merge", specApproved: null, status: "finished",
+    id, description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: "s1", stagePrefill: null,
     size: null, branch: "b", baseCommit: null, tasks: [], createdBranches: [], gates: [], answers: [],
     humanDecisions: [], costUsd: 0.5, costUnknownCalls: 0, calls: 1, fuse: "off", card: null,
@@ -43,7 +43,7 @@ function runFile(id: string, over: Record<string, unknown> = {}): Record<string,
 function putRun(id: string, over: Record<string, unknown> = {}): void {
   const d = join(runs(), id);
   mkdirSync(join(d, "calls"), { recursive: true });
-  writeFileSync(join(d, "run.json"), JSON.stringify(runFile(id, over)));
+  writeFileSync(join(d, "run.json"), JSON.stringify({ ...runFile(id, over), names: "jira" }));
 }
 
 function putFile(rel: string, text: string): void {
@@ -107,7 +107,7 @@ describe("agent-stack metrics command, metrics2", () => {
     putRun("r-20261120-101500");
     const r = await call();
     expect(r.code).toBe(0);
-    expect(r.out).toHaveLength(8);
+    expect(r.out).toHaveLength(9);
     FILES.forEach((name, i) => expect(r.out[i]).toMatch(new RegExp(`^wrote ${join("docs", "metrics", name).replace(".", "\\.")} \\(\\d+ rows\\)$`)));
     expect(readdirSync(metricsDir()).sort()).toEqual([...FILES].sort());
     expect(read(metricsDir(), "gates.csv")).toBe(header(GATES_COLUMNS));
@@ -123,8 +123,8 @@ describe("agent-stack metrics command, metrics2", () => {
     expect((await call({}, { fs: recordingFs(log) })).code).toBe(0);
     const writes = log.filter((l) => l.startsWith("write "));
     const renames = log.filter((l) => l.startsWith("rename "));
-    expect(writes).toHaveLength(8);
-    expect(renames).toHaveLength(8);
+    expect(writes).toHaveLength(9);
+    expect(renames).toHaveLength(9);
     FILES.forEach((name, i) => {
       const target = join(metricsDir(), name);
       const tmp = (writes[i] as string).slice("write ".length);
@@ -179,7 +179,7 @@ describe("agent-stack metrics command, metrics2", () => {
       "skipped: docs/defects.md:4 — not a defect row",
       "skipped: .claude/tmp/health.jsonl:3 — not a health line",
     ]);
-    expect(r.out).toHaveLength(3 + 8);
+    expect(r.out).toHaveLength(3 + 9);
     expect(r.out).toContain(`wrote ${join("docs", "metrics", "evals.csv")} (1 rows)`);
     expect(r.out).toContain(`wrote ${join("docs", "metrics", "defects.csv")} (2 rows)`);
     expect(r.out).toContain(`wrote ${join("docs", "metrics", "health.csv")} (4 rows)`);

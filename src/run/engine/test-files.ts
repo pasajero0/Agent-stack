@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { dashSafe, shellQuote } from "../checks.js";
+import { dashSafe, failingCut, shellQuote } from "../checks.js";
 import { git, taskDiffPaths } from "../git.js";
 import { listRuns, readRun } from "../store.js";
 import type { RunFile } from "../types.js";
@@ -33,8 +33,34 @@ export function testFileCommand(testFile: string | undefined, files: string[]): 
   return `${prefix} ${files.map((f) => shellQuote(dashSafe(f))).join(" ")}`;
 }
 
+/**
+ * Q1: the files named in the failing lines of a red output (vitest `FAIL path > test` lines) that exist as files
+ * inside the repository, in order, once each. A path outside the repository, one that does not exist and one that
+ * matches no `testGlobs` is left out. When the failing lines were cut, nothing is returned: a file in the lost lines
+ * would be missed, so the caller reruns the whole command.
+ */
+export function failingTestFiles(dir: string, failing: string | undefined, testGlobs: string[]): string[] {
+  const found: string[] = [];
+  if (failingCut(failing ?? "")) return found;
+  for (const line of (failing ?? "").split("\n")) {
+    for (const m of line.matchAll(/[\w@./-]+\.[A-Za-z]\w*/g)) {
+      const p = m[0].replace(/^\.\//, "");
+      if (p.startsWith("/") || p.split("/").includes("..") || found.includes(p) || !isTestFile(testGlobs, p)) continue;
+      try {
+        if (statSync(join(dir, p)).isFile()) found.push(p);
+      } catch {
+        // not a file in the repository
+      }
+    }
+  }
+  return found;
+}
+
 /** Q1: the code files `commands.related` is given; a document or a config file has no related test. */
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|swift|php|cs|sh)$/;
+
+/** Q1: a config file (`vitest.config.ts`): a test runner reruns every test when it changes, so it is not related. */
+const CONFIG_FILE = /(?:^|\/)[^/]+\.config\.[^/.]+$/;
 
 /**
  * Q1: `commands.related` with `{files}` replaced by the quoted source files among `changed` (a test file is left
@@ -42,7 +68,7 @@ const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|swift|php|cs|sh)$/;
  */
 export function relatedCommand(related: string | undefined, changed: string[], testGlobs: string[]): string {
   const cmd = related?.trim() ?? "";
-  const files = changed.filter((p) => SOURCE_FILE.test(p) && !isTestFile(testGlobs, p));
+  const files = changed.filter((p) => SOURCE_FILE.test(p) && !CONFIG_FILE.test(p) && !isTestFile(testGlobs, p));
   if (cmd === "" || files.length === 0) return "";
   return cmd.split("{files}").join(files.map((f) => shellQuote(dashSafe(f))).join(" "));
 }
@@ -85,12 +111,17 @@ export function workTree(dir: string): string | null {
   const tmp = mkdtempSync(join(tmpdir(), "agent-stack-tree-"));
   try {
     const index = join(tmp, "index");
-    const env = { ...process.env, GIT_INDEX_FILE: index };
+    // LC_ALL=C: the refusal below is matched by its English text.
+    const env = { ...process.env, GIT_INDEX_FILE: index, LC_ALL: "C" };
     const run = (args: string[]) => spawnSync("git", args, { cwd: dir, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
     const real = git(dir, ["rev-parse", "--git-path", "index"]).stdout.trim();
     if (real !== "" && existsSync(resolve(dir, real))) copyFileSync(resolve(dir, real), index);
     else if (run(["read-tree", "HEAD"]).status !== 0) return null;
-    if (run(["add", "-A", "--", ".", ":(exclude).claude/tmp"]).status !== 0) return null;
+    const added = run(["add", "-A", "--", ".", ":(exclude).claude/tmp"]);
+    // F1: when `.gitignore` ignores `.claude/`, git refuses the exclude of `.claude/tmp` (exit 1), so the tree was
+    // null and no check was ever marked green. `add -A` skips ignored paths by itself, so the plain `.` is enough.
+    const ignored = added.status !== 0 && /ignored by one of your \.gitignore/.test(added.stderr ?? "");
+    if (ignored ? run(["add", "-A", "--", "."]).status !== 0 : added.status !== 0) return null;
     const r = run(["write-tree"]);
     const t = (r.stdout ?? "").trim();
     return r.status === 0 && t !== "" ? t : null;
