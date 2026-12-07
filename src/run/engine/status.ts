@@ -38,7 +38,7 @@ export async function statusRun(o: EngineOptions & { id?: string; json?: boolean
   const out = outOf(o);
   sweepAwake(dir, o.awakeIo?.kill);
   // Defect 131: what the sweep could not stop, of any run.
-  const leftovers = leftoverAwake(dir);
+  const leftovers = leftoverAwake(dir, o.awakeIo?.commandOf);
   const lock = readLock(dir);
   const id = o.id ?? lock?.id ?? listRuns(dir).at(-1);
   if (o.json) {

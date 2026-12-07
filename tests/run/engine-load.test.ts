@@ -92,7 +92,10 @@ describe("Q1 load guard: the run wiring", () => {
         spawned.push([cmd, ...args]);
         return Object.assign(new EventEmitter(), { pid: ++pid, unref: () => undefined }) as unknown as ChildProcess;
       },
-      kill: (p: number) => killed.push(p),
+      kill: (p: number) => {
+        killed.push(p);
+        return true;
+      },
       platform: "darwin" as const,
       enabled: true,
     };
@@ -117,7 +120,10 @@ describe("Q1 load guard: the run wiring", () => {
         spawned.push([cmd, ...args]);
         return Object.assign(new EventEmitter(), { pid: ++pid, unref: () => undefined }) as unknown as ChildProcess;
       },
-      kill: (p: number) => killed.push(p),
+      kill: (p: number) => {
+        killed.push(p);
+        return true;
+      },
       platform: "darwin" as const,
       enabled: true,
     };

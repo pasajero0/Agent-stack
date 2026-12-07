@@ -33,6 +33,15 @@ describe("defect 131: the session-start hint", () => {
     expect(start("finished", process.pid, "")).toContain(`kill ${process.pid}`);
   });
 
+  it("defect 131: a pid that ps does not answer for is named as not checked", () => {
+    const out = start("finished", process.pid, "");
+    expect(out).toContain(`pid ${process.pid} was not checked`);
+    expect(out).toContain("caffeinate or systemd-inhibit");
+    expect(out).toContain(`ps -p ${process.pid} -o comm=`);
+    expect(out).toContain(`then: kill ${process.pid}`);
+    expect(out).not.toContain("Stop it outside the sandbox");
+  });
+
   it("defect 131: a run marked running whose driver is gone is not live", () => {
     expect(start("running", process.pid, "caffeinate", GONE)).toContain(`kill ${process.pid}`);
   });

@@ -58,13 +58,15 @@ export function keepAwake(note: (line: string) => void, pid: number = process.pi
 
 /**
  * Stops the process group of `pid` (the keep-awake process is the leader of its group); a test passes a fake.
- * `false` means the process may still live; any other result means it is gone.
+ * `true` only when the process is gone or was stopped; `false` otherwise.
  */
-export type Killer = (pid: number) => unknown;
+export type Killer = (pid: number) => boolean;
 
 export interface AwakeIo {
   spawner: Spawner;
   kill: Killer;
+  /** How `leftoverAwake` reads a command name; the real `ps` when not given. */
+  commandOf?: CommandOf;
   platform: NodeJS.Platform;
   /** False: keep awake starts nothing and prints nothing (the tests). */
   enabled: boolean;
@@ -141,7 +143,7 @@ export function realAwakeIo(platform: NodeJS.Platform = process.platform, env: N
       spawner: () => {
         throw new Error("keep awake is off");
       },
-      kill: () => undefined,
+      kill: () => false,
       platform,
       enabled: false,
     };
@@ -183,7 +185,7 @@ const writePids = (file: string, pids: number[]): void => writeFileSync(file, pi
 export function stopAwakeOf(dir: string, id: string, kill: Killer): void {
   const file = pidFile(dir, id);
   if (!existsSync(file)) return;
-  const left = readPids(file).filter((pid) => kill(pid) === false);
+  const left = readPids(file).filter((pid) => kill(pid) !== true);
   if (left.length === 0) rmSync(file, { force: true });
   else writePids(file, left);
 }
@@ -204,10 +206,20 @@ export function sweepAwake(dir: string, kill: Killer = realKill): void {
   for (const id of idleAwakeRuns(dir)) stopAwakeOf(dir, id, kill);
 }
 
-/** One line per keep-awake that is left of a run that is not live. Call it after `sweepAwake`. */
-export function leftoverAwake(dir: string): string[] {
+/**
+ * One line per keep-awake that is left of a run that is not live. Call it after `sweepAwake`. When the process list gives
+ * no answer for a pid, the line says so and asks to confirm it before the kill. A pid of another program has no line.
+ */
+export function leftoverAwake(dir: string, commandOf: CommandOf = realCommandOf): string[] {
   return idleAwakeRuns(dir).flatMap((id) =>
-    readPids(pidFile(dir, id)).map((pid) => `Leftover keep-awake of run ${id} (not live): pid ${pid}. Stop it outside the sandbox: kill ${pid}`)
+    readPids(pidFile(dir, id)).flatMap((pid) => {
+      const head = `Leftover keep-awake of run ${id} (not live): pid ${pid}`;
+      const command = commandOf(pid);
+      if (command === null) {
+        return [`${head} was not checked. Outside the sandbox, first confirm that it is caffeinate or systemd-inhibit: ps -p ${pid} -o comm= — then: kill ${pid}`];
+      }
+      return isAwakeName(command) ? [`${head}. Stop it outside the sandbox: kill ${pid}`] : [];
+    })
   );
 }
 

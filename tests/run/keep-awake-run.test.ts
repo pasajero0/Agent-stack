@@ -37,7 +37,10 @@ function setup(platform: NodeJS.Platform = "darwin") {
       spawned.push([cmd, ...args]);
       return fakeChild(++pid);
     },
-    kill: (p) => killed.push(p),
+    kill: (p) => {
+      killed.push(p);
+      return true;
+    },
     platform,
     enabled: true,
   };

@@ -394,7 +394,9 @@ the settings that are missing without changing a value you set:
 `caffeinate -w` on macOS, `systemd-inhibit` with `tail --pid` on Linux. At a gate the driver replaces it by one with a
 time limit: `caffeinate -t` on macOS, `systemd-inhibit` with `sleep` on Linux. `--resume` replaces it again; a
 finished or cancelled run stops it. If a keep-awake of a run that is not live may still run, `run --status` and the
-session-start hint name its pid and the line to stop it outside the sandbox.
+session-start hint name its pid and the line to stop it outside the sandbox. If the process list gives no answer for
+the pid, they say it was not checked: confirm first that it is `caffeinate` or `systemd-inhibit`
+(`ps -p PID -o comm=`), then stop it.
 
 `maxTurns` limits the turns of one call and `stepTimeoutMin` its minutes. If an implement call reaches one, the
 attempt fails. Another role gets one more call, and then the run stops with exit 1. A role answer that does not

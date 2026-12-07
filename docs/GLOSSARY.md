@@ -264,8 +264,9 @@ it here first.
   `run.awakeAtGateMin` minutes (default 20; 0 means 12 hours). `--resume` replaces it again; a finished or cancelled run
   stops it, and any driver command stops the process of a run that is not running or waiting. If the driver cannot
   check or stop a process, its pid stays in `awake.pid`. `run --status` and the session-start hint name such a
-  **leftover keep-awake** with the line `kill PID`. If no tool exists, the driver writes one line in `progress.log` and
-  goes on.
+  **leftover keep-awake** with the line `kill PID`. If the process list gives no answer for the pid, they say it was
+  not checked, and to confirm first that it is `caffeinate` or `systemd-inhibit`. If no tool exists, the driver writes
+  one line in `progress.log` and goes on.
 - **Listed change** — a change to an existing test that the task's text or a criterion orders. The implementer
   lists it in `testChanges` with the test (`file:test name`) and the reason. The driver does not stop for it: a
   listed test covers a deleted or replaced test file, and fewer tests or assertions, in its whole file. A listed

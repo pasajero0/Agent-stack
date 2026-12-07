@@ -127,11 +127,16 @@ for f in "$runs"/r-*/awake.pid; do
     if ! err=$(LC_ALL=C; kill -0 "$pid" 2>&1); then
       case "$err" in *"not permitted"*) ;; *) continue ;; esac
     fi
-    # An empty answer: ps cannot check, so name the pid. Another program has the pid: the keep-awake is gone.
+    # An empty answer: ps cannot check, so do not call the kill safe. Another program has the pid: the keep-awake is gone.
     comm=$(ps -o comm= -p "$pid" 2>/dev/null || true)
-    case "${comm##*/}" in ''|caffeinate|systemd-inhibit) ;; *) continue ;; esac
+    line="⚠️ Leftover keep-awake of run $id (not live): pid $pid"
+    case "${comm##*/}" in
+      caffeinate|systemd-inhibit) line="$line. Stop it outside the sandbox: kill $pid" ;;
+      '') line="$line was not checked. Outside the sandbox, first confirm that it is caffeinate or systemd-inhibit: ps -p $pid -o comm= — then: kill $pid" ;;
+      *) continue ;;
+    esac
     left="$left
-⚠️ Leftover keep-awake of run $id (not live): pid $pid. Stop it outside the sandbox: kill $pid"
+$line"
   done <"$f"
 done
 if [ -n "$left" ]; then

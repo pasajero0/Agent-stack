@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { awakeKiller, leftoverAwake, makeAwake, stopAwakeOf, sweepAwake, type AwakeIo } from "../../src/run/engine/keep-awake.js";
+import { awakeKiller, leftoverAwake, makeAwake, realAwakeIo, stopAwakeOf, sweepAwake, type AwakeIo, type Killer } from "../../src/run/engine/keep-awake.js";
 import { statusRun } from "../../src/run/engine/status.js";
 import { runDir, writeRun } from "../../src/run/store.js";
 import type { RunFile } from "../../src/run/types.js";
@@ -75,6 +75,17 @@ describe("defect 131: awake.pid stays while the process may live", () => {
     }
   });
 
+  it("defect 131: only an answer of true removes the pid file", () => {
+    const t = setup();
+    writeFileSync(t.file, "4242\n");
+    stopAwakeOf(t.dir, ID, (() => undefined) as unknown as Killer);
+    stopAwakeOf(t.dir, ID, () => false);
+    stopAwakeOf(t.dir, ID, realAwakeIo("darwin", { AGENT_STACK_KEEP_AWAKE: "0" }).kill);
+    expect(readFileSync(t.file, "utf-8").trim()).toBe("4242");
+    stopAwakeOf(t.dir, ID, () => true);
+    expect(existsSync(t.file)).toBe(false);
+  });
+
   it("defect 131: another program with the pid is never signalled", () => {
     const s = signals();
     awakeKiller(() => "node", s.send)(4242);
@@ -129,10 +140,10 @@ describe("defect 131: every keep-awake command has an end", () => {
 });
 
 describe("defect 131: run --status names a leftover keep-awake", () => {
-  const io: AwakeIo = { spawner: () => { throw new Error("off"); }, kill: () => false, platform: "darwin", enabled: true };
-  const status = async (dir: string, json = false): Promise<string> => {
+  const io: AwakeIo = { spawner: () => { throw new Error("off"); }, kill: () => false, commandOf: () => "caffeinate", platform: "darwin", enabled: true };
+  const status = async (dir: string, json = false, awakeIo: AwakeIo = io): Promise<string> => {
     const lines: string[] = [];
-    await statusRun({ projectDir: dir, out: (l) => lines.push(l), awakeIo: io, json });
+    await statusRun({ projectDir: dir, out: (l) => lines.push(l), awakeIo, json });
     return lines.join("\n");
   };
 
@@ -143,6 +154,19 @@ describe("defect 131: run --status names a leftover keep-awake", () => {
     expect(text).toContain(`Leftover keep-awake of run ${ID}`);
     expect(text).toContain("pid 4242");
     expect(text).toContain("outside the sandbox: kill 4242");
+  });
+
+  it("defect 131: a pid the process list does not answer for is named as not checked", async () => {
+    const t = setup("cancelled");
+    writeFileSync(t.file, "4242\n");
+    for (const json of [false, true]) {
+      const text = await status(t.dir, json, { ...io, commandOf: () => null });
+      expect(text).toContain("pid 4242 was not checked");
+      expect(text).toContain("caffeinate or systemd-inhibit");
+      expect(text).toContain("ps -p 4242 -o comm=");
+      expect(text).toContain("then: kill 4242");
+      expect(text).not.toContain("Stop it outside the sandbox");
+    }
   });
 
   it("defect 131: status --json names it in the warnings", async () => {
