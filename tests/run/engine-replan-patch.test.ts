@@ -20,7 +20,8 @@ const WORK = "release/1.0";
 const REASON = "bye in one line, as the human asked";
 const STAGE_TMP = ".claude/tmp/B1";
 const COPY_PATH = `${STAGE_TMP}/tasks.before-replan.json`;
-const PATCH_PATH = `${STAGE_TMP}/replan-1-T3.patch`;
+const runDir = (r: Repo): string => `.claude/tmp/runs/${r.run().id}`;
+const PATCH_PATH = (r: Repo): string => `${runDir(r)}/replan-1-T3.patch`;
 /** A live driver (this process): verify finds the stage through the run in spec flow branch (v04 AC-89). */
 const LIVE = process.pid;
 
@@ -38,7 +39,7 @@ const task = (r: Repo, id: string): CycleRecord => {
   if (!t) throw new Error(`no ${id}`);
   return t;
 };
-const replanPatches = (r: Repo): string[] => readdirSync(join(r.dir, STAGE_TMP)).filter((f) => /^replan-.*\.patch$/.test(f));
+const replanPatches = (r: Repo, dir: string = runDir(r)): string[] => readdirSync(join(r.dir, dir)).filter((f) => /^replan-.*\.patch$/.test(f));
 
 /** The spec with AC-2 reworded, plus `extra` at the end. */
 const changedSpec = (extra = ""): string => specMd().replace("SHALL say bye too.", "SHALL say bye too, in one line.") + extra;
@@ -107,11 +108,11 @@ describe("replan1: p saves the open sub-task's work as the replan patch (AC-3)",
     expect(status(r)).not.toBe("");
     await resumeRun({ ...r.opts({ gate: [`p ${REASON}`], pid: LIVE }) });
     expect(r.run().gates.at(-1)).toMatchObject({ gate: "gate:spec-approve", decision: "replan", comment: REASON });
-    expectFinished(r, { base, done, patch: PATCH_PATH });
+    expectFinished(r, { base, done, patch: PATCH_PATH(r) });
     expect(read(r, "hello.txt")).toBe("hello\n");
     expect(existsSync(join(r.dir, "wave.txt"))).toBe(false);
     expect(replanPatches(r)).toEqual(["replan-1-T3.patch"]);
-    expectPatchGivesWork(r, PATCH_PATH);
+    expectPatchGivesWork(r, PATCH_PATH(r));
   });
 
   it("replan1 AC-3: an empty diff gives patch: null and no patch file", async () => {
@@ -121,6 +122,30 @@ describe("replan1: p saves the open sub-task's work as the replan patch (AC-3)",
     await resumeRun({ ...r.opts({ gate: [`p ${REASON}`], pid: LIVE }) });
     expectFinished(r, { base, done, patch: null });
     expect(replanPatches(r)).toEqual([]);
+  });
+});
+
+describe("replan2: the replan patch is in the run folder", () => {
+  it("replan2 AC-1: p writes the patch in the run folder, git apply gives the work back, and the stage folder holds none", async () => {
+    const r = await toChangedAtT3(WORK_FILES);
+    await resumeRun({ ...r.opts({ gate: [`p ${REASON}`], pid: LIVE }) });
+    expect(r.run().replan?.patch).toBe(PATCH_PATH(r));
+    expect(existsSync(join(r.dir, PATCH_PATH(r)))).toBe(true);
+    expect(replanPatches(r, STAGE_TMP)).toEqual([]);
+    expectPatchGivesWork(r, PATCH_PATH(r));
+  });
+
+  it("replan2 AC-3: a patch with the same n and task at the old name or in another run's folder stays as it is", async () => {
+    const r = await toChangedAtT3(WORK_FILES);
+    const others = {
+      [`${STAGE_TMP}/replan-1-T3.patch`]: "the patch of an earlier run, old name\n",
+      ".claude/tmp/runs/r-20000101-000000/replan-1-T3.patch": "the patch of another run\n",
+    };
+    for (const [path, content] of Object.entries(others)) write(r.dir, path, content);
+    await resumeRun({ ...r.opts({ gate: [`p ${REASON}`], pid: LIVE }) });
+    expect(r.run().replan?.patch).toBe(PATCH_PATH(r));
+    expectPatchGivesWork(r, PATCH_PATH(r));
+    for (const [path, content] of Object.entries(others)) expect(read(r, path)).toBe(content);
   });
 });
 
@@ -157,24 +182,36 @@ describe("replan1: --resume after the driver died during p (AC-13)", () => {
     const { base, done } = diedAfterStep2(r);
     r.out.length = 0;
     await resumeRun({ ...r.opts({ pid: LIVE }) });
-    expectFinished(r, { base, done, patch: PATCH_PATH });
+    expectFinished(r, { base, done, patch: PATCH_PATH(r) });
     // No answer was asked: the one replan record is the one of step 2.
     expect(r.run().gates.filter((g) => g.decision === "replan")).toHaveLength(1);
     expect(read(r, COPY_PATH)).toBe(oldTasks);
-    expectPatchGivesWork(r, PATCH_PATH);
+    expectPatchGivesWork(r, PATCH_PATH(r));
   });
 
   it("replan1 AC-13: --resume keeps a replan patch and an old plan copy that are already there", async () => {
     const r = await toChangedAtT3(WORK_FILES);
     diedAfterStep2(r);
-    write(r.dir, PATCH_PATH, "the first patch\n");
+    write(r.dir, PATCH_PATH(r), "the first patch\n");
     write(r.dir, COPY_PATH, "the first old plan copy\n");
     await resumeRun({ ...r.opts({ pid: LIVE }) });
-    expect(read(r, PATCH_PATH)).toBe("the first patch\n");
+    expect(read(r, PATCH_PATH(r))).toBe("the first patch\n");
     expect(read(r, COPY_PATH)).toBe("the first old plan copy\n");
-    expect(r.run().replan).toMatchObject({ patch: PATCH_PATH, finished: true });
+    expect(r.run().replan).toMatchObject({ patch: PATCH_PATH(r), finished: true });
     expect(status(r)).toBe("");
     expect(stepAfterSpecApprove(r)).toBe("plan");
+  });
+
+  it("replan2 AC-5: --resume with finished: false keeps this run's own patch in the run folder, not an old-name one", async () => {
+    const r = await toChangedAtT3(WORK_FILES);
+    diedAfterStep2(r);
+    const old = `${STAGE_TMP}/replan-1-T3.patch`;
+    write(r.dir, PATCH_PATH(r), "this run's patch\n");
+    write(r.dir, old, "an old-name patch\n");
+    await resumeRun({ ...r.opts({ pid: LIVE }) });
+    expect(r.run().replan).toMatchObject({ patch: PATCH_PATH(r), finished: true });
+    expect(read(r, PATCH_PATH(r))).toBe("this run's patch\n");
+    expect(read(r, old)).toBe("an old-name patch\n");
   });
 
   it("replan1 AC-13: the resume clean check uses the kind of the marker's from, so T3's work in the tree does not stop the resume", async () => {
@@ -184,8 +221,8 @@ describe("replan1: --resume after the driver died during p (AC-13)", () => {
     r.out.length = 0;
     await resumeRun({ ...r.opts({ pid: LIVE }) });
     expect(text(r)).not.toContain("The tree is not clean");
-    expectFinished(r, { base, done, patch: PATCH_PATH });
-    expectPatchGivesWork(r, PATCH_PATH);
+    expectFinished(r, { base, done, patch: PATCH_PATH(r) });
+    expectPatchGivesWork(r, PATCH_PATH(r));
   });
 
   it("replan1 AC-13: the driver dies before the write of step 2: --resume shows the same card, and plain p works", async () => {
@@ -204,8 +241,8 @@ describe("replan1: --resume after the driver died during p (AC-13)", () => {
     expect(r.run().replan).toBeUndefined();
     await resumeRun({ ...r.opts({ gate: ["p"], pid: LIVE }) });
     expect(r.run().gates.at(-1)).toMatchObject({ gate: "gate:spec-approve", decision: "replan", comment: null });
-    expectFinished(r, { base, done, patch: PATCH_PATH });
-    expectPatchGivesWork(r, PATCH_PATH);
+    expectFinished(r, { base, done, patch: PATCH_PATH(r) });
+    expectPatchGivesWork(r, PATCH_PATH(r));
   });
 
   it("replan1 AC-13: while the marker's finished is true, a spec put back while gate:spec-approve waits gives reapproved", async () => {
