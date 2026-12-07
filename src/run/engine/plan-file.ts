@@ -14,12 +14,13 @@ import type { RunConfig } from "../types-modules.js";
 import { commandName } from "./command.js";
 import type { Complexity, Tier } from "./context.js";
 
-export interface PlanTask {
+/** One sub-task of a story's plan: one entry of the plan file. */
+export interface PlanSubtask {
   id: string;
   ac: string[];
   tier: Tier;
   complexity: Complexity;
-  /** Tier L only: why the task is not split (at most 80 characters, trimmed). */
+  /** Tier L only: why the sub-task is not split (at most 80 characters, trimmed). */
   splitReason?: string;
   desc: string;
   verify: string;
@@ -75,7 +76,7 @@ export function neverFails(verify: string): string | null {
 }
 
 /** One task of the plan, or why it is not valid. A verify that cannot fail is checked in a new plan only. */
-function parseTask(v: unknown, i: number, seen: Set<string>, fresh: boolean): PlanTask | string {
+function parseTask(v: unknown, i: number, seen: Set<string>, fresh: boolean): PlanSubtask | string {
   const at = `tasks[${i}]`;
   if (!isRecord(v)) return `${at} is not an object`;
   if (!nonEmptyStr(v.id)) return `${at} has no id`;
@@ -103,7 +104,7 @@ function parseTask(v: unknown, i: number, seen: Set<string>, fresh: boolean): Pl
   const never = fresh ? neverFails(v.verify) : null;
   if (never !== null) return `task ${id}: verify cannot fail (${never}); remove it`;
   if (v.passes !== false) return `task ${id} must have passes: false`;
-  const task: PlanTask = { id, ac: v.ac, tier, complexity, desc: typeof v.desc === "string" ? v.desc : "", verify: v.verify };
+  const task: PlanSubtask = { id, ac: v.ac, tier, complexity, desc: typeof v.desc === "string" ? v.desc : "", verify: v.verify };
   if (splitReason !== undefined) task.splitReason = splitReason;
   return task;
 }
@@ -113,7 +114,7 @@ function parseTask(v: unknown, i: number, seen: Set<string>, fresh: boolean): Pl
  * plan) the `passes` flags verify has written since are accepted, and the verify commands are not re-checked:
  * a run in progress is not stopped by a rule newer than its plan (AC-65).
  */
-export function parsePlan(text: string, specMd: string, fresh = true): PlanTask[] | string {
+export function parsePlan(text: string, specMd: string, fresh = true): PlanSubtask[] | string {
   const tasks = parseTasks(text, fresh);
   if (typeof tasks === "string") return tasks;
   const covered = new Set(tasks.flatMap((t) => t.ac));
@@ -123,7 +124,7 @@ export function parsePlan(text: string, specMd: string, fresh = true): PlanTask[
 }
 
 /** The rules of parsePlan apart from the coverage of the spec: the new sub-tasks of a replan (replan1 Contract). */
-export function parseTasks(text: string, fresh = true): PlanTask[] | string {
+export function parseTasks(text: string, fresh = true): PlanSubtask[] | string {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -132,7 +133,7 @@ export function parseTasks(text: string, fresh = true): PlanTask[] | string {
   }
   if (!isRecord(raw) || !Array.isArray(raw.tasks) || raw.tasks.length === 0) return "tasks.json needs a non-empty tasks array";
   const seen = new Set<string>();
-  const tasks: PlanTask[] = [];
+  const tasks: PlanSubtask[] = [];
   for (const [i, v] of raw.tasks.entries()) {
     const t = parseTask(fresh || !isRecord(v) ? v : { ...v, passes: false }, i, seen, fresh);
     if (typeof t === "string") return t;
@@ -172,7 +173,7 @@ function fixByHand(problem: string): string | null {
  * complexity or splitReason names the fix and the cancel command of run `runId` (effort1 AC-15). With `approved`
  * (the run's `specApproved`) the plan is checked against that blob, not the working tree (defer1 AC-11).
  */
-export function readPlan(dir: string, cfg: RunConfig, stage: string, runId: string, approved: string | null = null): PlanTask[] {
+export function readPlan(dir: string, cfg: RunConfig, stage: string, runId: string, approved: string | null = null): PlanSubtask[] {
   const file = tasksPath(dir, stage);
   const text = existsSync(file) ? readFileSync(file, "utf8") : "";
   const r = text === "" ? "tasks.json is missing" : parsePlan(text, planSpec(dir, cfg, stage, approved), false);

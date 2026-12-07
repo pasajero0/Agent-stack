@@ -9,7 +9,7 @@ import { writeRun } from "../../store.js";
 import { A, decisionFacts, Facts, GateChanged, invalid, sha256, showCard, type CardInput } from "../card.js";
 import { Interrupted, newTask, resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { driverCheck } from "../driver-check.js";
-import { deletePlan, planSha256, readPlan, readSpec, tasksPath, type PlanTask } from "../plan-file.js";
+import { deletePlan, planSha256, readPlan, readSpec, tasksPath, type PlanSubtask } from "../plan-file.js";
 import { approveReplan } from "../replan.js";
 import { specChanged, toSpecApprove } from "../spec-change.js";
 import { allowFailed, effectiveList, implementRoute, planTaskInfo } from "../plan-helpers.js";
@@ -23,12 +23,12 @@ import { ask, comment, NO_INPUT, recordGate } from "./common.js";
  * the effective list when any verify is refused (allow1 AC-8, AC-9).
  */
 interface PlanView {
-  tasks: PlanTask[];
+  tasks: PlanSubtask[];
   refused: Map<string, string>;
   entries: string[];
 }
 
-function planView(ctx: Ctx, tasks: PlanTask[]): PlanView {
+function planView(ctx: Ctx, tasks: PlanSubtask[]): PlanView {
   const refused = new Map<string, string>();
   for (const t of tasks) {
     const r = checkAllowed(ctx.projectDir, t.verify);
@@ -167,7 +167,7 @@ function planCard(ctx: Ctx, stage: string, view: PlanView, text: string, green: 
  * After a replan (marker set): the card line of each done and deferred sub-task by id (replan1 AC-5). A done one is
  * `<id> done (<sha7>)`, or `(empty)` for an empty commit; a deferred one is `<id> deferred (kept)`. Empty with no marker.
  */
-function keptLines(ctx: Ctx, tasks: PlanTask[]): Map<string, string> {
+function keptLines(ctx: Ctx, tasks: PlanSubtask[]): Map<string, string> {
   const lines = new Map<string, string>();
   if (ctx.run.replan === undefined) return lines;
   for (const t of tasks) {

@@ -7,17 +7,17 @@ import { join } from "node:path";
 import { lintRuns, type CheckRun } from "../checks.js";
 import { RunError } from "../errors.js";
 import { taskDiffPaths } from "../git.js";
-import type { LimitReason, Next, RunTask } from "../types.js";
+import type { LimitReason, Next, CycleRecord } from "../types.js";
 import { findTask, resumeHint, type CheckItem, type Ctx } from "./context.js";
 import type { StepEvent } from "./transitions.js";
 
 /** The task of a task step; a `next` without one is an engine bug. */
-export function taskOf(ctx: Ctx, id: string | null): RunTask {
+export function taskOf(ctx: Ctx, id: string | null): CycleRecord {
   if (id === null) throw new Error(`step ${ctx.run.next} has no task`);
   return findTask(ctx, id);
 }
 
-export function baseOf(task: RunTask): string {
+export function baseOf(task: CycleRecord): string {
   if (task.taskBase === null) throw new Error(`task ${task.id} has no taskBase yet`);
   return task.taskBase;
 }
@@ -30,7 +30,7 @@ export function toLimit(ctx: Ctx, reason: LimitReason, returnTo: Next): StepEven
 }
 
 /** Lint entries of the checks: per lint file, once without `{file}`, or one skipped entry when empty (AC-19, AC-56). */
-export function lintItems(ctx: Ctx, task: RunTask): CheckItem[] {
+export function lintItems(ctx: Ctx, task: CycleRecord): CheckItem[] {
   const lint = ctx.cfg.commands.lint;
   if (lint.trim() === "") return [{ label: "lint", cmd: "" }];
   const files = taskDiffPaths(ctx.projectDir, baseOf(task));

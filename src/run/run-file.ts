@@ -26,7 +26,7 @@ import {
 import { loadStopOf } from "./run-file-load.js";
 import { arr, bad, count, gitId, LIMITS, next, obj, oneOf, str, strings, strOrNull } from "./run-file-fields.js";
 import { DEFAULT_SPEC_FLOW, SPEC_FLOWS } from "./spec-flow.js";
-import type { Mode, RunFile, RunStatus, RunTask } from "./types.js";
+import type { Mode, RunFile, RunStatus, CycleRecord } from "./types.js";
 
 const STATUSES: readonly RunStatus[] = ["running", "waiting", "finished", "cancelled"];
 const MODES: readonly Mode[] = ["task", "story"];
@@ -37,7 +37,7 @@ const OLD_MODES: Readonly<Record<string, Mode>> = { quick: "task", task: "story"
 const SIZES = ["task", "story", "epic"] as const;
 const REVIEW_DEPTHS = ["small", "full"] as const;
 
-function task(v: unknown, f: string): RunTask {
+function task(v: unknown, f: string): CycleRecord {
   const o = obj(v, f);
   return {
     id: str(o.id, `${f}.id`),

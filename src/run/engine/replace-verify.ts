@@ -9,7 +9,7 @@ import { checkAllowed, checkFailed } from "../allow-list.js";
 import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { writeRun } from "../store.js";
-import type { RunTask } from "../types.js";
+import type { CycleRecord } from "../types.js";
 import { invalid } from "./card.js";
 import { resumeHint, type Ctx } from "./context.js";
 import { CONTROL, LIMITS } from "./defer.js";
@@ -57,7 +57,7 @@ export function writeTaskVerify(file: string, id: string, verify: string): void 
  * command, write it now, before the checks. The record has no task id; the change on `t` ties it to `t`, so the
  * next task's checks never take another task's command.
  */
-export function finishReplaceVerify(ctx: Ctx, t: RunTask): void {
+export function finishReplaceVerify(ctx: Ctx, t: CycleRecord): void {
   const { run } = ctx;
   const last = run.gates[run.gates.length - 1];
   if (last === undefined || last.decision !== "replace-verify" || last.comment === null || run.stage === null) return;
@@ -70,7 +70,7 @@ export function finishReplaceVerify(ctx: Ctx, t: RunTask): void {
  * `e <command>` for the stopped plan task (the caller checked the scope). A refusal (AC-9) goes through the gate's
  * invalid answer: null at a terminal, nothing written. Accepted: the checks of the task run next (AC-3).
  */
-export function replaceVerifyAnswer(ctx: Ctx, t: RunTask, answer: string): StepEvent | null {
+export function replaceVerifyAnswer(ctx: Ctx, t: CycleRecord, answer: string): StepEvent | null {
   const { run } = ctx;
   const limit = LIMITS.find((x) => x === run.limitReason);
   if (limit === undefined || run.stage === null) throw new Error(`gate:limit (${String(run.limitReason)}) takes no e`);

@@ -9,7 +9,7 @@ import type { RunStats, ShownStatus } from "../../src/run/stats/collect.js";
 import { countRun } from "../../src/run/stats/count.js";
 import { buildSlo } from "../../src/run/stats/slo.js";
 import { runTime } from "../../src/run/stats/time.js";
-import type { RunFile, RunTask, StepTime } from "../../src/run/types.js";
+import type { RunFile, CycleRecord, StepTime } from "../../src/run/types.js";
 
 const NOW = new Date("2026-01-01T00:10:00Z");
 const T = driverTargetDefaults();
@@ -28,7 +28,7 @@ const BAD_SCHEMA = { type: "result", subtype: "success", is_error: false, num_tu
 const MAX_TURNS = { type: "result", subtype: "error_max_turns", is_error: true, num_turns: 60, total_cost_usd: 1 };
 const rec = (result: unknown, exitCode: unknown = 0): unknown => ({ argv: ["claude"], exitCode, result });
 
-function task(id: string, commit: string | null): RunTask {
+function task(id: string, commit: string | null): CycleRecord {
   return { id, taskBase: null, attempts: 1, blockingCount: null, lastFeedback: null, checks: [], notes: [], allowedChanges: [], pendingChanges: [], commit };
 }
 

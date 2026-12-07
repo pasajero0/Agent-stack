@@ -8,7 +8,7 @@ import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import type { RunTask } from "../../src/run/types.js";
+import type { CycleRecord } from "../../src/run/types.js";
 import { makeFakeExecutable, repo, sh, text, type Json, type Repo } from "./engine-fixture.js";
 import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, TWO_TASKS } from "./engine-task-fixture.js";
 
@@ -25,7 +25,7 @@ const NOTHING = "Nothing to rebuild: every sub-task is done or deferred and no c
 const REPLANNED = (): Json => plan({ tasks: TWO_TASKS.map((t) => ({ ...t, desc: `${t.desc ?? t.id}, rebuilt` })) });
 
 /** A run-file task record; `over` sets what a test is about. */
-const record = (id: string, over: Partial<RunTask> = {}): RunTask => ({
+const record = (id: string, over: Partial<CycleRecord> = {}): CycleRecord => ({
   id,
   taskBase: null,
   attempts: 0,

@@ -5,7 +5,7 @@
 import { allowedList, checkFailed, listSource } from "../../allow-list.js";
 import { loadRunConfig } from "../../config.js";
 import { RunError } from "../../errors.js";
-import type { LimitReason, RunFile, RunTask } from "../../types.js";
+import type { LimitReason, RunFile, CycleRecord } from "../../types.js";
 import { defersOffered, invalidLimitText, limitAnswers, limitPrompt, refusedFacts } from "./limit-card.js";
 import { requirePlanOnResume } from "../plan-file.js";
 import { decisionFacts, Facts, invalid, showCard, type CardInput } from "../card.js";
@@ -80,7 +80,7 @@ function raise(run: RunFile, answer: string): RunFile["fuse"] | string {
 const HAND_FIX: readonly LimitReason[] = ["attempts", "blocked", "review-loop"];
 
 /** Q1: the human's answer joins the task's list; checks and review never write it. */
-function keepAnswer(t: RunTask, answer: string): void {
+function keepAnswer(t: CycleRecord, answer: string): void {
   t.humanAnswers = [...(t.humanAnswers ?? []), answer];
 }
 

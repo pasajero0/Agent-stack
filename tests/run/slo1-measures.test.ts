@@ -3,9 +3,9 @@ import { driverTargetDefaults } from "../../src/claude/gates.js";
 import { countRun } from "../../src/run/stats/count.js";
 import type { RunStats, ShownStatus } from "../../src/run/stats/collect.js";
 import { buildSlo } from "../../src/run/stats/slo.js";
-import type { GateRecord, Mode, RunFile, RunTask } from "../../src/run/types.js";
+import type { GateRecord, Mode, RunFile, CycleRecord } from "../../src/run/types.js";
 
-function task(id: string, attempts: number, commit: string | null): RunTask {
+function task(id: string, attempts: number, commit: string | null): CycleRecord {
   return { id, taskBase: null, attempts, blockingCount: null, lastFeedback: null, checks: [], notes: [], allowedChanges: [], pendingChanges: [], commit };
 }
 

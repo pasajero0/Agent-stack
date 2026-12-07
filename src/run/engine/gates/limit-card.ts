@@ -17,13 +17,13 @@ export interface LimitScope {
   titles?: boolean;
 }
 
-/** A plan task: story mode, and not Q1 or a fix task F<k>. */
-export function isPlanTask(scope: LimitScope | undefined): boolean {
+/** A sub-task: story mode, and not Q1 or a fix F<k>. */
+export function isSubtask(scope: LimitScope | undefined): boolean {
   return scope !== undefined && scope.mode === "story" && scope.task !== null && scope.task !== "Q1" && !/^F\d+$/.test(scope.task);
 }
 
 /** True when the card lists `d` and `e` (defer1 AC-7). */
-export const defersOffered = (reason: string, scope?: LimitScope): boolean => DEFER_REASONS.includes(reason) && isPlanTask(scope);
+export const defersOffered = (reason: string, scope?: LimitScope): boolean => DEFER_REASONS.includes(reason) && isSubtask(scope);
 
 export function limitPrompt(reason: string, routing: Routing, scope?: LimitScope): { text: string; answers: CardAnswer[] } {
   const r = parseRoute(routing.retry);

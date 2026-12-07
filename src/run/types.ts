@@ -67,7 +67,8 @@ export interface VerifyChange {
   at: string;
 }
 
-export interface RunTask {
+/** The record of one task cycle in the run file: a task, a sub-task or a fix. */
+export interface CycleRecord {
   id: string;
   /** Set when the human deferred the task (defer1). A 0.6.x run file has none. */
   deferred?: Deferred;
@@ -210,7 +211,7 @@ export interface RunFile {
   size: "task" | "story" | "epic" | null;
   branch: string;
   baseCommit: string | null;
-  tasks: RunTask[];
+  tasks: CycleRecord[];
   createdBranches: string[];
   gates: GateRecord[];
   answers: AnswerRecord[];

@@ -14,7 +14,7 @@ import { COMPLEXITIES, TIERS, type Routing } from "../../src/run/routing.js";
 import { runDir } from "../../src/run/store.js";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { DESC, FAKE, impl, lines, makeFakeExecutable, repo, review, text, type Json, type Repo } from "./engine-fixture.js";
-import { plan, toPlanApprove, type PlanTask } from "./engine-task-fixture.js";
+import { plan, toPlanApprove, type PlanSubtask } from "./engine-task-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -39,7 +39,7 @@ const call = (model: string, effort: string, o: Parameters<typeof impl>[0] = {})
 const newRepo = (o: { test?: string } = {}): Repo => repo({ ...o, extra: { routing: ROUTING } });
 
 /** Task mode up to the plan gate, then approve and run the scripted calls; returns the exit code. */
-async function taskRun(r: Repo, tasks: PlanTask[], rest: Json[], gate: string[] = ["a", "a"]): Promise<number> {
+async function taskRun(r: Repo, tasks: PlanSubtask[], rest: Json[], gate: string[] = ["a", "a"]): Promise<number> {
   // One script: the fake's call counter runs on across `r.script` calls.
   await toPlanApprove(r, [plan({ tasks }), ...rest]);
   return resumeRun({ ...r.opts({ gate }) });
@@ -47,7 +47,7 @@ async function taskRun(r: Repo, tasks: PlanTask[], rest: Json[], gate: string[] 
 
 const isImplement = (prompt: string): boolean => prompt.trimStart().startsWith("# Role: implement");
 
-const ONE = (o: Partial<PlanTask>): PlanTask[] => [
+const ONE = (o: Partial<PlanSubtask>): PlanSubtask[] => [
   { id: "T1", ac: ["AC-1", "AC-2"], tier: "S", complexity: "low", desc: "create the hello file", verify: "test -f hello.txt", ...o },
 ];
 
@@ -116,7 +116,7 @@ describe("implement route: the order of the rules", () => {
 describe("implement route in a run", () => {
   it("effort1 AC-2: a plan task uses the cell of its tier and complexity (S·low, M·high)", async () => {
     const r = newRepo();
-    const tasks: PlanTask[] = [
+    const tasks: PlanSubtask[] = [
       { id: "T1", ac: ["AC-1"], tier: "S", complexity: "low", desc: "create the hello file", verify: "test -f hello.txt" },
       { id: "T2", ac: ["AC-2"], tier: "M", complexity: "high", desc: "create the bye file", verify: "test -f bye.txt" },
     ];

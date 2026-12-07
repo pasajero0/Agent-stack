@@ -10,9 +10,9 @@ import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { verifyIds } from "../../src/run/engine/accept-card.js";
 import { newTask } from "../../src/run/engine/context.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import type { RunTask } from "../../src/run/types.js";
+import type { CycleRecord } from "../../src/run/types.js";
 import { DEAD_PID, impl, makeFakeExecutable, repo, sh, text, type Json, type Repo } from "./engine-fixture.js";
-import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, twoTasksDone, TWO_TASKS, type PlanTask } from "./engine-task-fixture.js";
+import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, twoTasksDone, TWO_TASKS, type PlanSubtask } from "./engine-task-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -24,9 +24,9 @@ const COPY_PATH = ".claude/tmp/B1/tasks.before-replan.json";
 const LIVE = process.pid;
 
 /** T1 and T2 of TWO_TASKS, then T3, which the BLOCKED call leaves open. */
-const THREE_TASKS: PlanTask[] = [...TWO_TASKS, { id: "T3", ac: ["AC-2"], desc: "make the bye wave", verify: "test -f wave.txt" }];
+const THREE_TASKS: PlanSubtask[] = [...TWO_TASKS, { id: "T3", ac: ["AC-2"], desc: "make the bye wave", verify: "test -f wave.txt" }];
 /** The new sub-task of a good replan: it covers the changed AC-2 and the added AC-3. */
-const T4: PlanTask = { id: "T4", ac: ["AC-2", "AC-3"], desc: "say bye in one line and wave", verify: "test -f wave.txt" };
+const T4: PlanSubtask = { id: "T4", ac: ["AC-2", "AC-3"], desc: "say bye in one line and wave", verify: "test -f wave.txt" };
 
 /** The spec with AC-2 reworded and AC-3 added: criteria added AC-3, changed AC-2. */
 const changedSpec = (): string =>
@@ -47,7 +47,7 @@ const DEFERRED = { reason: "needs the key", limitReason: "attempts" as const, at
  * implement:T3 finds the change, and the run waits at gate:spec-approve. `replans` are the plan calls after `p`.
  * `records` changes the run-file records before `p` (a deferred T2, a T1 not done).
  */
-async function toChanged(replans: Json[], records: (t: RunTask) => RunTask = (t) => t): Promise<Repo> {
+async function toChanged(replans: Json[], records: (t: CycleRecord) => CycleRecord = (t) => t): Promise<Repo> {
   const r = repo({ extra: { specFlow: "branch" } });
   git(r.dir, "switch", "-q", "-c", WORK);
   r.script([scout(), clarify(), spec(), plan({ tasks: THREE_TASKS }), ...twoTasksDone(), impl({ status: "BLOCKED", report: "the wave is unclear" }), ...replans]);
@@ -68,8 +68,8 @@ async function toChanged(replans: Json[], records: (t: RunTask) => RunTask = (t)
  */
 const answerP = async (r: Repo, pid = LIVE): Promise<number> => resumeRun({ ...r.opts({ gate: [`p ${REASON}`], pid }) });
 
-const deferT2 = (t: RunTask): RunTask => (t.id === "T2" ? { ...t, commit: null, deferred: DEFERRED } : t);
-const undoT1 = (t: RunTask): RunTask => (t.id === "T1" ? { ...t, commit: null } : t);
+const deferT2 = (t: CycleRecord): CycleRecord => (t.id === "T2" ? { ...t, commit: null, deferred: DEFERRED } : t);
+const undoT1 = (t: CycleRecord): CycleRecord => (t.id === "T1" ? { ...t, commit: null } : t);
 
 describe("replan1: the plan step while the replan marker is set (AC-4)", () => {
   it("replan1 AC-4: the plan role gets the done sub-tasks read-only, the deferred ids and the criteria change", async () => {
@@ -126,7 +126,7 @@ describe("replan1: the plan step while the replan marker is set (AC-4)", () => {
 });
 
 /** The first plan call breaks a check and the second is good: the problem goes to the second call. */
-const CASES: { name: string; bad: PlanTask[]; records?: (t: RunTask) => RunTask; problem: string }[] = [
+const CASES: { name: string; bad: PlanSubtask[]; records?: (t: CycleRecord) => CycleRecord; problem: string }[] = [
   { name: "a reused done id", bad: [{ ...T4, id: "T1" }], problem: "task T1 is done or deferred; use a new id" },
   { name: "a reused deferred id", bad: [{ ...T4, id: "T2" }], records: deferT2, problem: "task T2 is done or deferred; use a new id" },
   { name: "an id the spec lacks", bad: [{ ...T4, ac: ["AC-2", "AC-3", "AC-9"] }], problem: "task T4 covers AC-9, which the spec does not have" },
@@ -177,7 +177,7 @@ describe("replan1: a replan output that breaks a check is undone and run once mo
     return { r, calls: planPrompts(r).length };
   }
 
-  const newEntry = (t: PlanTask): Json => ({ id: t.id, ac: t.ac, tier: "S", complexity: "low", desc: t.desc, verify: t.verify, passes: false });
+  const newEntry = (t: PlanSubtask): Json => ({ id: t.id, ac: t.ac, tier: "S", complexity: "low", desc: t.desc, verify: t.verify, passes: false });
 
   it("replan1 AC-11: in replan a leftover tasks.json that passes the replan checks is kept", async () => {
     const { r, calls } = await leftover((old) => [...old.slice(0, 2), newEntry({ ...T4, desc: "the leftover T4" })], []);

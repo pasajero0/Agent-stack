@@ -10,12 +10,12 @@ import { statsJson, statsText } from "../../src/run/stats/format.js";
 import { buildNorm } from "../../src/run/stats/norm.js";
 import { buildSloReport, buildSplits } from "../../src/run/stats/slo.js";
 import { runTime } from "../../src/run/stats/time.js";
-import type { RunFile, RunTask, StepTime } from "../../src/run/types.js";
+import type { RunFile, CycleRecord, StepTime } from "../../src/run/types.js";
 
 const NOW = new Date("2026-01-01T02:00:00Z");
 const T = driverTargetDefaults();
 
-function task(id: string, commit: string | null): RunTask {
+function task(id: string, commit: string | null): CycleRecord {
   return { id, taskBase: null, attempts: 1, blockingCount: null, lastFeedback: null, checks: [], notes: [], allowedChanges: [], pendingChanges: [], commit };
 }
 

@@ -9,7 +9,7 @@ import {
   scout,
   mergeSpec,
   plan,
-  planTasks,
+  planSubtasks,
   spec,
   SPEC_BRANCH,
   TASK_DESC,
@@ -189,7 +189,7 @@ describe("task mode: plan and gate:plan-approve", () => {
     await toPlanApprove(r, [plan()]);
     expect(r.run().next).toBe("gate:plan-approve");
     const onDisk: unknown = JSON.parse(readFileSync(join(r.dir, TASKS_PATH), "utf8"));
-    expect(onDisk).toEqual({ stage: "B1", tasks: planTasks(TWO_TASKS) });
+    expect(onDisk).toEqual({ stage: "B1", tasks: planSubtasks(TWO_TASKS) });
     expect(r.logged()[3]?.prompt).toMatch(/do not write `?tasks\.json`?/i);
   });
 

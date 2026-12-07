@@ -82,7 +82,7 @@ export const spec = (
   },
 });
 
-export interface PlanTask {
+export interface PlanSubtask {
   id: string;
   ac: string[];
   tier?: "S" | "M" | "L";
@@ -94,8 +94,8 @@ export interface PlanTask {
 
 const COMPLEXITY = { S: "low", M: "medium", L: "high" } as const;
 
-/** The tasks as the plan role returns them: every task has a complexity, an L task a splitReason. */
-export const planTasks = (tasks: PlanTask[]): Json[] =>
+/** The sub-tasks as the plan role returns them: every sub-task has a complexity, an L sub-task a splitReason. */
+export const planSubtasks = (tasks: PlanSubtask[]): Json[] =>
   tasks.map((t) => {
     const tier = t.tier ?? "S";
     const splitReason = t.splitReason ?? (tier === "L" ? "one change, no seam" : undefined);
@@ -111,10 +111,10 @@ export const planTasks = (tasks: PlanTask[]): Json[] =>
     };
   });
 
-export const tasksJson = (tasks: PlanTask[]): string => JSON.stringify({ stage: STAGE, tasks: planTasks(tasks) });
+export const tasksJson = (tasks: PlanSubtask[]): string => JSON.stringify({ stage: STAGE, tasks: planSubtasks(tasks) });
 
 /** The default plan: T1 makes hello.txt (AC-1), T2 makes bye.txt (AC-2). */
-export const TWO_TASKS: PlanTask[] = [
+export const TWO_TASKS: PlanSubtask[] = [
   { id: "T1", ac: ["AC-1"], desc: "create the hello file", verify: "test -f hello.txt" },
   { id: "T2", ac: ["AC-2"], desc: "create the bye file", verify: "test -f bye.txt" },
 ];
@@ -124,9 +124,9 @@ export const TWO_TASKS: PlanTask[] = [
  * tasks with any value; `writes` are files the role changes (out of bounds); `denials` go to permission_denials.
  */
 export const plan = (
-  o: { tasks?: PlanTask[]; raw?: unknown; writes?: Record<string, string>; needs?: string[]; exec?: string; denials?: Json[] } = {}
+  o: { tasks?: PlanSubtask[]; raw?: unknown; writes?: Record<string, string>; needs?: string[]; exec?: string; denials?: Json[] } = {}
 ): Json => {
-  const output = { summary: "the plan", tasks: o.raw !== undefined ? o.raw : planTasks(o.tasks ?? TWO_TASKS), needsHumanDecision: o.needs ?? [] };
+  const output = { summary: "the plan", tasks: o.raw !== undefined ? o.raw : planSubtasks(o.tasks ?? TWO_TASKS), needsHumanDecision: o.needs ?? [] };
   return {
     expectRole: "plan",
     writes: o.writes ?? {},

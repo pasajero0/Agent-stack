@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { RunError } from "../errors.js";
 import { git, type GitResult } from "../git.js";
 import { runDir, writeRun } from "../store.js";
-import type { Deferred, RunTask } from "../types.js";
+import type { Deferred, CycleRecord } from "../types.js";
 import { invalid } from "./card.js";
 import { resumeHint, type Ctx } from "./context.js";
 import { recordGate } from "./gates/common.js";
@@ -124,7 +124,7 @@ export const aboveBase = (ctx: Ctx, base: string): boolean => git(ctx.projectDir
 const notAbove = (task: string, base: string): string => `HEAD is not above ${task}'s base ${short(base)}; move the branch back, then`;
 
 /** Steps 2 and 3, then the next task's implement or gate:accept. A failure exits 1; the deferral stays recorded. */
-function finishDefer(ctx: Ctx, t: RunTask, d: Deferred): StepEvent {
+function finishDefer(ctx: Ctx, t: CycleRecord, d: Deferred): StepEvent {
   const base = t.taskBase;
   if (base !== null) {
     if (!aboveBase(ctx, base)) throw new DeferFailed(`${notAbove(t.id, base)} ${resumeHint(ctx.run.id)}.`);
@@ -155,7 +155,7 @@ export function resumeDefer(ctx: Ctx): StepEvent | null {
  * `d <reason>` for the stopped plan task (the caller checked the reason and the scope). A refusal (AC-8) goes
  * through the gate's invalid answer: null at a terminal, nothing written or reset.
  */
-export function deferAnswer(ctx: Ctx, t: RunTask, answer: string): StepEvent | null {
+export function deferAnswer(ctx: Ctx, t: CycleRecord, answer: string): StepEvent | null {
   const limit = LIMITS.find((x) => x === ctx.run.limitReason);
   if (limit === undefined) throw new Error(`gate:limit (${String(ctx.run.limitReason)}) takes no d`);
   const parsed = parseDeferReason(answer);

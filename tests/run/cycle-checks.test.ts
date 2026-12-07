@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { DESC, impl, makeFakeExecutable, repo, review, text, type Json, type Repo } from "./engine-fixture.js";
-import { plan, toPlanApprove, type PlanTask } from "./engine-task-fixture.js";
+import { plan, toPlanApprove, type PlanSubtask } from "./engine-task-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -61,7 +61,7 @@ describe("cycle1 AC-1: the check items", () => {
   });
 
   it("cycle1 AC-1: a task-mode F1 with every task deferred has a skipped verify entry", async () => {
-    const TWO: PlanTask[] = [
+    const TWO: PlanSubtask[] = [
       { id: "T1", ac: ["AC-1"], desc: "make a", verify: "test -f a.txt" },
       { id: "T2", ac: ["AC-2"], desc: "make c", verify: "test -f c.txt" },
     ];

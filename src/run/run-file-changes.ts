@@ -3,9 +3,9 @@
  * `passedChanges`. `run-file.ts` calls it and passes its own check, so a bad field names the same field as before.
  * It lives here because `run-file.ts` is over the 300-line limit (ADR 0012).
  */
-import type { RunTask } from "./types.js";
+import type { CycleRecord } from "./types.js";
 
-type ChangeFields = Pick<RunTask, "allowedChanges" | "pendingChanges" | "listedChanges" | "passedChanges" | "conflictChanges">;
+type ChangeFields = Pick<CycleRecord, "allowedChanges" | "pendingChanges" | "listedChanges" | "passedChanges" | "conflictChanges">;
 
 /** `strings` is the check of `run-file.ts`: it throws `Malformed` with the field name. */
 export function changeFields(o: Record<string, unknown>, f: string, strings: (v: unknown, f: string) => string[]): ChangeFields {

@@ -11,7 +11,7 @@ import { conflictText, implementPrompt } from "../prompts-task.js";
 import type { ImplementOutput } from "../../schemas.js";
 import { parseImplement } from "../../schemas-parse.js";
 import { runDir } from "../../store.js";
-import type { Role, RunTask } from "../../types.js";
+import type { Role, CycleRecord } from "../../types.js";
 import { NetworkStop, roleCall } from "../call.js";
 import { Interrupted, resumeHint, type Ctx, type StepHandler, type TaskInfo } from "../context.js";
 import { driverCheck, requireAllowed } from "../driver-check.js";
@@ -31,7 +31,7 @@ export const NETWORK_FEEDBACK = "The previous call failed on the network or prox
  * Undoes a commit or a branch switch the role made (AC-43): soft-reset to taskBase, keeping the edits, and
  * return to the run's branch. The feedback for the failed attempt, or null when nothing was undone.
  */
-function undoGitSideEffects(ctx: Ctx, task: RunTask): string | null {
+function undoGitSideEffects(ctx: Ctx, task: CycleRecord): string | null {
   const dir = ctx.projectDir;
   const base = baseOf(task);
   const want = ctx.run.branch;
@@ -79,7 +79,7 @@ export const START_NOTE = "its verify passed before the task started";
  * the verify cannot show the task's work, e.g. a test file that is missing and skipped. It is a note, not a
  * stop: a docs-only task may well have `true`.
  */
-async function startCheck(ctx: Ctx, task: RunTask, info: TaskInfo): Promise<void> {
+async function startCheck(ctx: Ctx, task: CycleRecord, info: TaskInfo): Promise<void> {
   if (info.verify.trim() === "") return;
   const cmd = `.claude/bin/verify --dry ${task.id}`;
   const r = await driverCheck(ctx, cmd, `${task.id} verify`);

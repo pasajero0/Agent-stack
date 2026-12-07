@@ -7,12 +7,12 @@ import { allowedList, checkFailed } from "../allow-list.js";
 import { RunError } from "../errors.js";
 import { isRisky } from "../prompts.js";
 import { parseRoute, type Route, type Routing } from "../routing.js";
-import type { RunTask } from "../types.js";
+import type { CycleRecord } from "../types.js";
 import { resumeHint, type Ctx, type TaskInfo } from "./context.js";
-import { criteriaOf, type PlanTask } from "./plan-file.js";
+import { criteriaOf, type PlanSubtask } from "./plan-file.js";
 
 /** A plan task as implement, checks and review see it; risky for every tier (effort1 AC-4). */
-export function planTaskInfo(t: PlanTask, specMd: string): TaskInfo {
+export function planTaskInfo(t: PlanSubtask, specMd: string): TaskInfo {
   const criteria = criteriaOf(specMd, t.ac);
   const risky = [t.desc, ...criteria].some(isRisky);
   return { id: t.id, desc: t.desc, criteria, tier: t.tier, complexity: t.complexity, risky, fix: false, verify: t.verify, checkCmd: `.claude/bin/verify ${t.id}` };
@@ -34,7 +34,7 @@ export function effectiveList(ctx: Ctx): string[] {
  * the task cell (the run file's `cell`, else M·medium) in its task info; a fix task carries M·medium in story mode
  * and the task cell in task mode. A fix task and Q1 are never risky.
  */
-export function implementRoute(routing: Routing, info: TaskInfo, task: RunTask): Route {
+export function implementRoute(routing: Routing, info: TaskInfo, task: CycleRecord): Route {
   // Q1: a retry whose cause was not the model (counted in task.keptRoute) keeps the task's own route; so does the
   // first attempt of a fix task, since the human asked for the fix at gate:measure or gate:accept.
   const retry = task.attempts - (task.keptRoute ?? 0) > 1;

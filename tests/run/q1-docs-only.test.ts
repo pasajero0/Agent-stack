@@ -12,7 +12,7 @@ import { resumeRun } from "../../src/run/engine/index.js";
 import { parseTasks } from "../../src/run/engine/plan-file.js";
 import { reviewPrompt } from "../../src/run/engine/prompts-task.js";
 import { impl, makeFakeExecutable, repo, review, sh, text, type LoggedCall } from "./engine-fixture.js";
-import { plan, planTasks, toPlanApprove, type PlanTask } from "./engine-task-fixture.js";
+import { plan, planSubtasks, toPlanApprove, type PlanSubtask } from "./engine-task-fixture.js";
 
 const tmpDirs: string[] = [];
 
@@ -22,7 +22,7 @@ afterEach(() => {
   for (const d of tmpDirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-const TASKS: PlanTask[] = [
+const TASKS: PlanSubtask[] = [
   { id: "T1", ac: ["AC-1", "AC-2"], desc: "create the hello file", verify: "test -f hello.txt" },
   { id: "T2", ac: [], desc: "describe the hello file in the notes", verify: "grep -q hello NOTES.md" },
 ];
@@ -58,7 +58,7 @@ describe("Q1: a documents-only task has no criteria", () => {
   });
 
   it("Q1: the plan file accepts a task with an empty ac", () => {
-    const res = parseTasks(JSON.stringify({ stage: "B1", tasks: planTasks(TASKS) }));
+    const res = parseTasks(JSON.stringify({ stage: "B1", tasks: planSubtasks(TASKS) }));
     expect(typeof res === "string" ? res : "ok").toBe("ok");
   });
 

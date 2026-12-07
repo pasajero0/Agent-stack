@@ -6,7 +6,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import type { RunTask } from "../../src/run/types.js";
+import type { CycleRecord } from "../../src/run/types.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, tasksJson } from "./engine-task-fixture.js";
 
@@ -17,7 +17,7 @@ const WORK = "release/1.0";
 const REASON = "bye in one line";
 
 /** A run-file task record; `over` sets what a test is about. */
-const record = (id: string, over: Partial<RunTask> = {}): RunTask => ({
+const record = (id: string, over: Partial<CycleRecord> = {}): CycleRecord => ({
   id,
   taskBase: null,
   attempts: 0,

@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { isRecord } from "../../utils/is-record.js";
 import { criterionText } from "../prompts.js";
-import type { RunTask } from "../types.js";
+import type { CycleRecord } from "../types.js";
 import type { Ctx } from "./context.js";
 import { specAcIds, tasksPath } from "./plan-file.js";
 
@@ -56,7 +56,7 @@ function planIds(dir: string, stage: string): string[] {
 /** The plan sub-tasks of a changed spec: those not done and not deferred, and the deferred ones, in plan order. */
 function planState(ctx: Ctx, stage: string): { notDone: string[]; deferred: string[] } {
   const { tasks } = ctx.run;
-  const rec = (id: string): RunTask | undefined => tasks.find((t) => t.id === id);
+  const rec = (id: string): CycleRecord | undefined => tasks.find((t) => t.id === id);
   const plan = planIds(ctx.projectDir, stage);
   const ids = plan.length > 0 ? plan : tasks.filter((t) => !/^F\d+$/.test(t.id)).map((t) => t.id);
   return {

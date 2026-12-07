@@ -9,13 +9,13 @@ import { cleanupProjects } from "../hooks/fixture.js";
 import { resumeRun } from "../../src/run/engine/index.js";
 import { runDir } from "../../src/run/store.js";
 import { impl, lines, makeFakeExecutable, repo, review, text, type Json, type LoggedCall, type Repo } from "./engine-fixture.js";
-import { patchRun, plan, toPlanApprove, type PlanTask } from "./engine-task-fixture.js";
+import { patchRun, plan, toPlanApprove, type PlanSubtask } from "./engine-task-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
 
 /** One plan task T1 that makes src/hello.ts. */
-const ONE: PlanTask[] = [{ id: "T1", ac: ["AC-1", "AC-2"], desc: "create the hello file", verify: "test -f src/hello.ts" }];
+const ONE: PlanSubtask[] = [{ id: "T1", ac: ["AC-1", "AC-2"], desc: "create the hello file", verify: "test -f src/hello.ts" }];
 
 /** An implement call that writes `n` lines to src/hello.ts. */
 const srcLines = (n: number, o: Parameters<typeof impl>[0] = {}): Json => impl({ writes: { "src/hello.ts": lines(n) }, ...o });
@@ -34,7 +34,7 @@ const depthOf = (r: Repo): string | undefined => r.run().tasks.find((t) => t.id 
 
 describe("Q1: verifyProves is ignored for a task with no criteria", () => {
   /** T1 lists no criteria; T2 covers the spec's two. */
-  const NONE_THEN_ALL: PlanTask[] = [
+  const NONE_THEN_ALL: PlanSubtask[] = [
     { id: "T1", ac: [], desc: "create the hello file", verify: "test -f src/hello.ts" },
     { id: "T2", ac: ["AC-1", "AC-2"], desc: "create the two file", verify: "test -f src/two.ts" },
   ];

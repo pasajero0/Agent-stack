@@ -8,7 +8,7 @@ import { readPlan } from "../../src/run/engine/plan-file.js";
 import { loadRunConfig } from "../../src/run/config.js";
 import { RunError } from "../../src/run/errors.js";
 import { makeFakeExecutable, text, type Json, type Repo, repo } from "./engine-fixture.js";
-import { patchRun, plan, planTasks, STAGE, TASKS_PATH, toPlanApprove, TWO_TASKS, WORK_BRANCH, type PlanTask } from "./engine-task-fixture.js";
+import { patchRun, plan, planSubtasks, STAGE, TASKS_PATH, toPlanApprove, TWO_TASKS, WORK_BRANCH, type PlanSubtask } from "./engine-task-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -23,8 +23,8 @@ const longSplit = (task: string, id: string): string =>
   `${HEAD} task ${task}: splitReason must be at most 80 characters. Shorten it by hand, ${cancel(id)}`;
 
 /** The tasks.json text with each task changed by `edit` (e.g. a 0.4.7 plan: no complexity). */
-function planText(tasks: PlanTask[], edit: (t: Json) => Json): string {
-  return JSON.stringify({ stage: STAGE, tasks: planTasks(tasks).map(edit) });
+function planText(tasks: PlanSubtask[], edit: (t: Json) => Json): string {
+  return JSON.stringify({ stage: STAGE, tasks: planSubtasks(tasks).map(edit) });
 }
 
 const without =

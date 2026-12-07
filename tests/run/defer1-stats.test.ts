@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { statsRun } from "../../src/run/stats/run.js";
 import { countRun, sumCounts } from "../../src/run/stats/count.js";
-import type { Deferred, RunFile, RunTask } from "../../src/run/types.js";
+import type { Deferred, RunFile, CycleRecord } from "../../src/run/types.js";
 
 const NOW = new Date("2026-01-01T00:10:00Z");
 const A = "r-20261120-101500";
@@ -18,7 +18,7 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-function task(id: string, deferred?: Deferred): RunTask {
+function task(id: string, deferred?: Deferred): CycleRecord {
   return {
     id, taskBase: null, attempts: 1, blockingCount: null, lastFeedback: null, checks: [], notes: [],
     allowedChanges: [], pendingChanges: [], commit: null, ...(deferred ? { deferred } : {}),
@@ -27,7 +27,7 @@ function task(id: string, deferred?: Deferred): RunTask {
 
 const def = (limitReason: Deferred["limitReason"]): Deferred => ({ reason: "r", limitReason, at: "2026-01-01T00:00:00Z", patch: null });
 
-function run(id: string, tasks: RunTask[]): RunFile {
+function run(id: string, tasks: CycleRecord[]): RunFile {
   return {
     id, description: "d", mode: "story", specFlow: "merge", specApproved: null, status: "finished",
     next: "gate:accept", returnTo: null, limitReason: null, proposal: null, stage: null, stagePrefill: null,

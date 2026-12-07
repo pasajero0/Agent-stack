@@ -20,7 +20,7 @@ import {
   type RunFs,
 } from "../../src/run/store.js";
 import { RunError } from "../../src/run/errors.js";
-import type { RunFile, RunTask } from "../../src/run/types.js";
+import type { RunFile, CycleRecord } from "../../src/run/types.js";
 
 let dir: string;
 beforeEach(() => {
@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-const task = (over: Partial<RunTask> = {}): RunTask => ({
+const task = (over: Partial<CycleRecord> = {}): CycleRecord => ({
   id: "T1",
   taskBase: "abc123",
   attempts: 1,

@@ -11,12 +11,12 @@ import { join, relative } from "node:path";
 import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { writeRun } from "../store.js";
-import type { RunTask } from "../types.js";
+import type { CycleRecord } from "../types.js";
 import { invalid } from "./card.js";
 import { newTask, resumeHint, type Ctx } from "./context.js";
 import { aboveBase, CONTROL, diffEmpty, resetToBase, writePatch } from "./defer.js";
 import { recordGate } from "./gates/common.js";
-import { parsePlan, parseTasks, specAcIds, stageTmp, tasksPath, type PlanTask } from "./plan-file.js";
+import { parsePlan, parseTasks, specAcIds, stageTmp, tasksPath, type PlanSubtask } from "./plan-file.js";
 import { blobText, commitReason, MAX_REASON, rebaseOpenTask, recordedChange, specBlob } from "./spec-change.js";
 import { criteriaChange, criteriaLine, notDoneIds, type CriteriaChange } from "./spec-criteria.js";
 import { parseNext, type StepEvent } from "./transitions.js";
@@ -122,7 +122,7 @@ export function finishReplan(ctx: Ctx, stage: string): StepEvent {
 
 const isFix = (id: string): boolean => /^F\d+$/.test(id);
 /** Done (a commit) or deferred: the record stays as it is through a replan (replan1 Terms, m2). */
-const kept = (t: RunTask): boolean => t.deferred !== undefined || t.commit !== null;
+const kept = (t: CycleRecord): boolean => t.deferred !== undefined || t.commit !== null;
 
 /**
  * `a` at gate:plan-approve while the marker is set (replan1 AC-6, AC-14). `run.tasks` becomes the done and deferred
@@ -131,7 +131,7 @@ const kept = (t: RunTask): boolean => t.deferred !== undefined || t.commit !== n
  * done. The marker and the old plan copy go. From implement or gate:accept the run goes to the first new sub-task
  * (`replanned`, no base-check); from gate:plan-approve no plan was approved before, so base-check runs (`approve`).
  */
-export function approveReplan(ctx: Ctx, stage: string, tasks: PlanTask[]): StepEvent {
+export function approveReplan(ctx: Ctx, stage: string, tasks: PlanSubtask[]): StepEvent {
   const { run } = ctx;
   const marker = run.replan;
   if (marker === undefined) throw new Error("gate:plan-approve: no replan marker to approve");
@@ -212,7 +212,7 @@ export function replanPrompt(r: Replanning): { done: { id: string; ac: string[];
 }
 
 /** The tasks.json entry of a new sub-task, as the plan step writes it (`passes: false`). */
-export function newEntry(t: PlanTask): PlanEntry {
+export function newEntry(t: PlanSubtask): PlanEntry {
   return {
     id: t.id,
     ac: t.ac,
@@ -230,7 +230,7 @@ export function newEntry(t: PlanTask): PlanEntry {
  * AC-11): the rules of a fresh plan apart from coverage, no done or deferred id again, no id the spec lacks, every
  * added or changed id in a new sub-task, and the whole plan covers the spec.
  */
-export function checkReplan(r: Replanning, stage: string, specMd: string, tasks: unknown): { tasks: PlanTask[] } | { problems: string[] } {
+export function checkReplan(r: Replanning, stage: string, specMd: string, tasks: unknown): { tasks: PlanSubtask[] } | { problems: string[] } {
   const fresh = parseTasks(JSON.stringify({ stage, tasks }));
   if (typeof fresh === "string") return { problems: [fresh] };
   const kept = new Set([...r.done, ...r.deferred].map(entryId).concat(r.keptIds));
@@ -249,7 +249,7 @@ export function checkReplan(r: Replanning, stage: string, specMd: string, tasks:
 }
 
 /** tasks.json of a replan: the done entries unchanged, then the deferred ones, then the new sub-tasks (AC-4). */
-export const replanEntries = (r: Replanning, fresh: PlanTask[]): PlanEntry[] => [...r.done, ...r.deferred, ...fresh.map(newEntry)];
+export const replanEntries = (r: Replanning, fresh: PlanSubtask[]): PlanEntry[] => [...r.done, ...r.deferred, ...fresh.map(newEntry)];
 
 /**
  * True when a leftover tasks.json passes the replan checks: it starts with the done and deferred entries of the old

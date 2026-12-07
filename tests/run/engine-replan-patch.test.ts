@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import type { RunTask } from "../../src/run/types.js";
+import type { CycleRecord } from "../../src/run/types.js";
 import type { Next } from "../../src/run/types-steps.js";
 import { impl, makeFakeExecutable, repo, sh, text, type Json, type Repo } from "./engine-fixture.js";
 import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, twoTasksDone, TWO_TASKS } from "./engine-task-fixture.js";
@@ -33,7 +33,7 @@ const read = (r: Repo, path: string): string => readFileSync(join(r.dir, path), 
 const head = (r: Repo): string => sh(r.dir, "rev-parse", "HEAD");
 /** `git status --porcelain` (index and tree), `.claude/tmp/` left out; trimmed. */
 const status = (r: Repo): string => sh(r.dir, "status", "--porcelain", "--", ".", ":(exclude).claude/tmp");
-const task = (r: Repo, id: string): RunTask => {
+const task = (r: Repo, id: string): CycleRecord => {
   const t = r.run().tasks.find((x) => x.id === id);
   if (!t) throw new Error(`no ${id}`);
   return t;

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { makeFakeExecutable, repo, text, type Json, type Repo } from "./engine-fixture.js";
-import { clarify, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, twoTasksDone, TWO_TASKS, type PlanTask } from "./engine-task-fixture.js";
+import { clarify, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, twoTasksDone, TWO_TASKS, type PlanSubtask } from "./engine-task-fixture.js";
 import { impl } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -20,9 +20,9 @@ const COMMENT = "also say the wave twice";
 const COPY_PATH = ".claude/tmp/B1/tasks.before-replan.json";
 const LIVE = process.pid;
 
-const THREE_TASKS: PlanTask[] = [...TWO_TASKS, { id: "T3", ac: ["AC-2"], desc: "make the bye wave", verify: "test -f wave.txt" }];
-const T4: PlanTask = { id: "T4", ac: ["AC-2", "AC-3"], desc: "say bye in one line and wave", verify: "test -f wave.txt" };
-const T5: PlanTask = { id: "T5", ac: ["AC-2", "AC-3"], desc: "say bye in one line and wave twice", verify: "test -f wave.txt" };
+const THREE_TASKS: PlanSubtask[] = [...TWO_TASKS, { id: "T3", ac: ["AC-2"], desc: "make the bye wave", verify: "test -f wave.txt" }];
+const T4: PlanSubtask = { id: "T4", ac: ["AC-2", "AC-3"], desc: "say bye in one line and wave", verify: "test -f wave.txt" };
+const T5: PlanSubtask = { id: "T5", ac: ["AC-2", "AC-3"], desc: "say bye in one line and wave twice", verify: "test -f wave.txt" };
 
 const changedSpec = (): string =>
   specMd().replace("SHALL say bye too.", "SHALL say bye too, in one line.") + "- **AC-3:** WHEN the greeting ends, THE SYSTEM SHALL wave.\n";

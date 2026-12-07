@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
 import { resumeRun } from "../../src/run/engine/index.js";
 import { impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
-import { mergeSpec, plan, prompter, toPlanApprove, toSpecMerge, type PlanTask } from "./engine-task-fixture.js";
+import { mergeSpec, plan, prompter, toPlanApprove, toSpecMerge, type PlanSubtask } from "./engine-task-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -21,7 +21,7 @@ const RULE = "write every verify from these commands only; no $, no backslash";
 const NO_APPROVE = "This plan has refused verify commands: answer r (reject, then a comment) or c (cancel).";
 
 /** T1's verify is refused by a fixed refusal; T2's is on the default list. */
-const ONE_REFUSED: PlanTask[] = [
+const ONE_REFUSED: PlanSubtask[] = [
   { id: "T1", ac: ["AC-1"], desc: "create the hello file", verify: "npx foo" },
   { id: "T2", ac: ["AC-2"], desc: "create the bye file", verify: "test -f bye.txt" },
 ];
@@ -66,7 +66,7 @@ describe("allow1: gate:plan-approve with a refused verify", () => {
 
   it("allow1 AC-8: two refused tasks are both named with their own refusal", async () => {
     const r = repo();
-    const tasks: PlanTask[] = [
+    const tasks: PlanSubtask[] = [
       { id: "T1", ac: ["AC-1"], desc: "create the hello file", verify: "npx foo" },
       { id: "T2", ac: ["AC-2"], desc: "create the bye file", verify: "ls bye.txt" },
     ];
@@ -108,7 +108,7 @@ describe("allow1: gate:plan-approve with a refused verify", () => {
   it("allow1 AC-9: an entry added while the gate waits rebuilds the card; an a on the rebuilt card approves", async () => {
     const list = ["true", "test", ".claude/bin/verify", ".claude/bin/trace"];
     const r = repo({ run: { allowedCommands: list } });
-    const tasks: PlanTask[] = [
+    const tasks: PlanSubtask[] = [
       { id: "T1", ac: ["AC-1"], desc: "create the hello file", verify: "ls hello.txt" },
       { id: "T2", ac: ["AC-2"], desc: "create the bye file", verify: "test -f bye.txt" },
     ];

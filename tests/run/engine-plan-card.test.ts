@@ -9,7 +9,7 @@ import { cleanupProjects, git, patchGates } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { sha256 } from "../../src/run/engine/card.js";
 import { makeFakeExecutable, repo, text, type Json, type Repo } from "./engine-fixture.js";
-import { clarify, mergeSpec, plan, scout, spec, TASK_DESC, TASKS_PATH, type PlanTask } from "./engine-task-fixture.js";
+import { clarify, mergeSpec, plan, scout, spec, TASK_DESC, TASKS_PATH, type PlanSubtask } from "./engine-task-fixture.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());
@@ -27,7 +27,7 @@ const SIX_AC = [
   "",
 ].join("\n");
 
-const TASKS: PlanTask[] = [
+const TASKS: PlanSubtask[] = [
   { id: "T1", ac: ["AC-1", "AC-2", "AC-3"], tier: "M", complexity: "high", desc: "add the cache", verify: "test -f a.txt" },
   { id: "T2", ac: ["AC-4"], tier: "S", complexity: "low", desc: "check the token expiry", verify: "test -f b.txt" },
   { id: "T3", ac: ["AC-5", "AC-6"], tier: "L", complexity: "low", splitReason: "rename used\nby all\t modules\u0001x", desc: "rename getTotal", verify: "test -f c.txt" },

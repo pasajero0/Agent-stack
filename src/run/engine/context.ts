@@ -5,7 +5,7 @@
  */
 import type { Prompter } from "../gate.js";
 import type { Progress } from "./progress.js";
-import type { AnswerSource, Complexity, Next, RunFile, RunTask, Tier } from "../types.js";
+import type { AnswerSource, Complexity, Next, RunFile, CycleRecord, Tier } from "../types.js";
 import type { RunConfig } from "../types-modules.js";
 import type { StepEvent, StepKind } from "./transitions.js";
 import { commandName } from "./command.js";
@@ -86,7 +86,7 @@ export interface StartInput {
 
 export interface StartPlan {
   next: Next;
-  tasks: RunTask[];
+  tasks: CycleRecord[];
   /** A work branch the driver creates from HEAD right after the lock (task/<slug>); null for none. */
   newBranch: string | null;
   /** `--stage`: the stage id gate:answers proposes (story mode); the confirmed id is `run.stage`. */
@@ -115,11 +115,11 @@ export class Interrupted extends Error {
   }
 }
 
-export function newTask(id: string): RunTask {
+export function newTask(id: string): CycleRecord {
   return { id, taskBase: null, attempts: 0, blockingCount: null, lastFeedback: null, checks: [], notes: [], allowedChanges: [], pendingChanges: [], commit: null };
 }
 
-export function findTask(ctx: Ctx, id: string): RunTask {
+export function findTask(ctx: Ctx, id: string): CycleRecord {
   const t = ctx.run.tasks.find((x) => x.id === id);
   if (!t) throw new Error(`run ${ctx.run.id} has no task ${id}`);
   return t;
