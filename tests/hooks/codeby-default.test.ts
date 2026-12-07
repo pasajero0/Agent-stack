@@ -77,7 +77,7 @@ const codeEdits = (dir: string): Array<[string, unknown]> => [
 
 /** The Contract's refusal line for `path`, with `why` from its table. */
 const refusal = (path: string, why: string) =>
-  `Blocked by spec-gate (${path}): only the driver edits code here — ${why}. Run the work through the driver: /drive in this chat, or agent-stack run task "<goal>" (agent-stack run quick "<fix>" for a small fix). If the driver itself is broken, a human opens the emergency exit: set "codeBy": "anyone" in .claude/gates.json by hand.\n`;
+  `Blocked by spec-gate (${path}): only the driver edits code here — ${why}. Run the work through the driver: /drive in this chat, or agent-stack run story "<goal>" (agent-stack run task "<fix>" for a small fix). If the driver itself is broken, a human opens the emergency exit: set "codeBy": "anyone" in .claude/gates.json by hand.\n`;
 const NOT_SET = 'gates.json → codeBy is not set, so it is "driver"';
 const DRIVER = 'gates.json → codeBy is "driver"';
 const unknown = (v: string) => `gates.json → codeBy is "${v}", which is unknown, so it is read as "driver"`;

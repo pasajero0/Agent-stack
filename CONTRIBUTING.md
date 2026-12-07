@@ -71,7 +71,7 @@ A rename layer lowers `tests/docs/glossary-words.baseline.json`; the rename of A
 ## Evals
 
 `evals/` holds a regression task set for the driver; it is not shipped. Each `evals/tasks/<id>/` has a
-`task.json` (a quick-mode description, the expected outcome, the gate answers, a `check` command) and a tiny
+`task.json` (a task-mode description, the expected outcome, the gate answers, a `check` command) and a tiny
 `fixture/` repo. Spec: [docs/specs/evals1/SPEC.md](docs/specs/evals1/SPEC.md).
 
 ```text

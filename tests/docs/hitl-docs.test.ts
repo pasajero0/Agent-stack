@@ -7,7 +7,7 @@ const skill = (): string => read("templates/claude/skills/drive/SKILL.md").repla
 
 describe("Q1 HITL marker", () => {
   it("Q1 AC-1: the skill holds the one-line run status form", () => {
-    expect(skill()).toContain("<stage or quick> · <done>/<all> tasks · $<cost> · <step> · HITL: no");
+    expect(skill()).toContain("<stage or task> · <done>/<all> tasks · $<cost> · <step> · HITL: no");
   });
 
   it("Q1 AC-2: the skill holds the HITL: yes first-line form", () => {

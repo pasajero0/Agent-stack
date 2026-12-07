@@ -1,5 +1,5 @@
 ---
-description: Run a task through the pipeline driver (agent-stack run) from this chat — start the run, show each gate card to the human, pass their answer, report at the end — and do none of the work yourself. Use when the user asks to build, fix or change something in this repo, says "/drive" or "run it through the driver".
+description: Run a task or a story through the pipeline driver (agent-stack run) from this chat — start the run, show each gate card to the human, pass their answer, report at the end — and do none of the work yourself. Use when the user asks to build, fix or change something in this repo, says "/drive" or "run it through the driver".
 argument-hint: "<what to build or fix>"
 ---
 
@@ -28,7 +28,7 @@ their answer, and report. Spec: the driver spec, AC-68 to AC-76.
    `.claude/gates.json` makes it the default; do not edit `gates.json`.
 5. **Say in one fixed form whether the human is needed.** HITL means human in the loop. Two forms only, in the
    chat language (gate keys, commands, ids and glossary words stay as they are, in `language.terms`):
-   - A run status is one line: `<stage or quick> · <done>/<all> tasks · $<cost> · <step> · HITL: no`.
+   - A run status is one line: `<stage or task> · <done>/<all> tasks · $<cost> · <step> · HITL: no`.
    - When a decision or a manual step needs the human, the first line of the message is
      `**HITL: yes** — <one question the human can answer with a letter or yes/no>`.
    Nothing else in a message says whether the human is needed: no "you are not needed", no "nothing is

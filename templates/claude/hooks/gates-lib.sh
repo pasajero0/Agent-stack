@@ -193,7 +193,7 @@ spec_flow() {
 # active_stage → stage id taken from the current git branch, so the agent cannot quietly point the
 # gates at another stage: the last path segment of the branch must match gates.json → stagePattern
 # (capture group 1; default: letters+digits at the start — A0-ingest, feat/A0-ingest, spec/A0 → A0).
-# In spec flow branch (AC-89) the stage of the live task run that AGENT_STACK_RUN names on this branch comes
+# In spec flow branch (AC-89) the stage of the live story run that AGENT_STACK_RUN names on this branch comes
 # first: a work branch like v2-login would give v2.
 # Empty on a branch without a stage (main), on a detached HEAD, or outside git.
 active_stage() {

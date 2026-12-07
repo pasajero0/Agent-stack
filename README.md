@@ -49,8 +49,7 @@ A **sub-task** is one step of a story's plan: one commit. Times are work time wi
 the runs of this repo, 20/11–02/12/2026 (`docs/metrics/runs.csv`).
 
 `run task` runs a task and `run story` runs a story. `run quick` is removed: it says to use `run task` and exits 1.
-The plan file still calls its sub-tasks "tasks" (`tasks.json`)
-([docs/GLOSSARY.md](docs/GLOSSARY.md) → Size ladder).
+The words are in [docs/GLOSSARY.md](docs/GLOSSARY.md) → Size ladder.
 
 ```mermaid
 flowchart LR
@@ -94,7 +93,7 @@ CODEMAP.md                 # where things live — a stub to fill in (yours afte
 │   │                        #   rules: ask), foreign package managers; installs (also a bare
 │   │                        #   `pnpm install`: use --frozen-lockfile), download-and-run (npx, dlx, curl | sh)
 │   │                        #   and reading secrets: ask / deny
-│   ├── guard-file.sh        # protect the harness itself, generated files, lockfiles, tasks.json; confirm
+│   ├── guard-file.sh        # protect the harness itself, generated files, lockfiles, subtasks.json; confirm
 │   │                        #   editing .env; reading env files and keys: ask / deny
 │   ├── spec-gate.sh         # the spec leads the code: first spec merged, later changes committed first, then /plan;
 │   │                        #   a chat's code edit is refused (codeBy)
@@ -138,7 +137,7 @@ job of the driver, `agent-stack run` ([ADR 0001](docs/adr/0001-pipeline-driver.m
    Setup work with nothing to see — scaffold, tooling, CI — gets a **light spec** instead: a checklist, each
    item with the command that proves it; no review, not traced to tests.
 3. **`/plan <stage>`** on a branch named after the stage (`A0-ingest` — the gates read the stage from it):
-   `.claude/tmp/<stage>/tasks.json`, every criterion → a task with a `verify` command and a tier (S/M/L)
+   `.claude/tmp/<stage>/subtasks.json`, every criterion → a task with a `verify` command and a tier (S/M/L)
    that picks the implementer's model. Until it exists **spec-gate** keeps code closed: in the first trial
    `/plan` was never called, and nothing checked the "done".
    **Requirements change?** The spec changes first, in the same branch: a `docs(<stage>): spec — …` commit with a
@@ -175,7 +174,7 @@ Detected for node, python, go and rust (other stacks get empty defaults to fill 
 | `mode` | `interactive` (default: the model is told to confirm each diff; no hook holds that) or `autonomous` (installs denied, no push, commit per phase) |
 | `baseBranch` | where merged specs are read from (`origin/<base>` if present, else local) |
 | `specGate` | `strict` (no code without a merged spec) · `stage` (only on a stage branch) · `off` |
-| `stagePattern` | bash regex on the **branch name** (its last `/` segment); capture group 1 is the stage id, and the spec lives at `<specsDir>/<group 1>/SPEC.md`. Default `^([A-Za-z]+[0-9]+)([-_.]\|$)`: branch `feat/A0-ingest` → `docs/specs/A0/SPEC.md`. To name specs after features, `^f-([a-z0-9]+(-[a-z0-9]+)*)$`: branch `f-request-review` → `docs/specs/request-review/SPEC.md`, and `fix-typo` is no stage. Stage ids with `-` cannot appear in Python test function names, so name such tests with a string (`pytest.mark.parametrize` ids, a docstring) or keep `A0`-style ids. Task mode of the driver needs the default |
+| `stagePattern` | bash regex on the **branch name** (its last `/` segment); capture group 1 is the stage id, and the spec lives at `<specsDir>/<group 1>/SPEC.md`. Default `^([A-Za-z]+[0-9]+)([-_.]\|$)`: branch `feat/A0-ingest` → `docs/specs/A0/SPEC.md`. To name specs after features, `^f-([a-z0-9]+(-[a-z0-9]+)*)$`: branch `f-request-review` → `docs/specs/request-review/SPEC.md`, and `fix-typo` is no stage. Stage ids with `-` cannot appear in Python test function names, so name such tests with a string (`pytest.mark.parametrize` ids, a docstring) or keep `A0`-style ids. Story mode of the driver needs the default |
 | `openPaths` | paths editable without a spec; the list is in the `gates.json` seed |
 | `protectedGlobs` | generated files and lockfiles — never hand-edited |
 | `packageManager`, `forbiddenPackageManagers` | the one package manager, the blocked ones |
@@ -295,7 +294,7 @@ example `L·low`.
    - `specFlow: "branch"`: the spec is a commit on the work branch, and gate `spec-approve` asks you: `a`
      approves, `r <text>` returns it with your comment, `c` cancels. No merge request.
 4. *Plan* (Opus). With `specFlow: "merge"`, `--resume` first creates `<stage>-<slug>`. The role returns the tasks
-   and the driver writes `tasks.json`. **You decide** at gate `plan-approve`: approve, or reject with a comment
+   and the driver writes `subtasks.json`. **You decide** at gate `plan-approve`: approve, or reject with a comment
    (the plan is redone). The card shows each task's model, a risky mark and a time estimate. The model may run
    each task's `verify` command as written, so read the plan table. A new plan with a `verify` that cannot fail
    (`|| true`, `; exit 0`, `| tee` and the like) is not valid: the plan role is run again with the pattern. A
@@ -326,10 +325,10 @@ fixed it by hand: the checks run again and no attempt is counted. A check comman
 stops the run with the reason `refused-command`. When the spec
 or plan role asks you something instead of doing its job, gate `limit` (reason `decision`) shows the question:
 `r` and your answer re-run the role with it.
-If a plan task stops (attempts, BLOCKED or review loop) in a task run, two more answers let the run go on
+If a plan task stops (attempts, BLOCKED or review loop) in a story run, two more answers let the run go on
 without a cancel. `d <reason>` defers the task: the driver saves its work as a patch in the run folder, resets
 it, and starts the next task; gate `accept` lists the deferred tasks. `e <command>` replaces the task's verify:
-the driver writes it into `tasks.json` and runs the checks again, with no attempt counted.
+the driver writes it into `subtasks.json` and runs the checks again, with no attempt counted.
 
 **Tests are the contract.** If implement finds that an existing test or the task's `verify` contradicts a
 criterion, it leaves the test alone: gate `limit` (reason `test-conflict`) shows the test, the criterion and the
@@ -345,7 +344,7 @@ under its opening line (`include: [`); a comment or a blank line in between stop
 it as `test config change passed: …`.
 A new file in `setupFiles` or `globalSetup` still stops: that file runs before every test.
 
-Before gate `accept`, a task run with more than one task runs every
+Before gate `accept`, a story run with more than one task runs every
 task's verify once more and marks a red result.
 
 **Exit codes.** `0`: finished, cancelled or `--status`. `3`: waiting at the spec-merge gate, or at any gate
@@ -425,7 +424,7 @@ second run. That is why gate `accept` shows the line: read it as "something is u
 
 **Hooks stay on.** Claude is never started with `--bare`, `bypassPermissions` or `disableAllHooks`. One hook
 steps aside only for a live driver run on the run's own branch: spec-gate (its `codeBy` check in any mode, its
-spec and plan checks in quick mode).
+spec and plan checks in task mode).
 **Nothing is pushed or merged**: you push, and you merge the spec yourself.
 Each call is logged in `.claude/tmp/runs/<run id>/calls/` (argv, exit code, result; never the prompt).
 Ctrl-C stops the run with exit 1; the run and its lock stay, and `--resume` goes on from where it stopped.
@@ -436,11 +435,11 @@ claude.ai connectors (Gmail, Drive and so on), auto-memory and the git status sn
 vars. Besides privacy, this is the cost: the connectors alone added about 150k tokens to every turn.
 
 **Limits of this part.**
-- Experimental: 72 runs with the real `claude` on this repo from 20/11 to 02/12/2026 (53 quick, 19 task), plus the
-  evals above; the rest is tested with a fake `claude`. Of the last 20 task runs, 68 % finished and 11 % finished
+- Experimental: 72 runs with the real `claude` on this repo from 20/11 to 02/12/2026 (53 task, 19 story), plus the
+  evals above; the rest is tested with a fake `claude`. Of the last 20 story runs, 68 % finished and 11 % finished
   without a stop.
 - **`/plan` needs a person in a plain session.** Claude Code guards `.claude/` itself, even with an allow rule,
-  so writing `tasks.json` asks for approval. With no one to approve (a headless or autonomous session), `/plan`
+  so writing `subtasks.json` asks for approval. With no one to approve (a headless or autonomous session), `/plan`
   cannot write it; use `agent-stack run story`, where the driver writes the plan.
 - With a claude.ai login, Claude Code still puts the account email into the session context. No switch removes
   it short of `--bare`, which needs an API key and skips the hooks. It stays in the model's context; nothing
@@ -591,7 +590,7 @@ stays unused is a candidate for removal.
 
 | Part | First trial (chat, before the driver) | Now (driver and chat, this repo) |
 | --- | --- | --- |
-| `/plan` → `tasks.json` → `bin/verify` | no `tasks.json` written | the plan step follows `/plan` and writes `tasks.json` (23 plan calls); the driver runs `bin/verify` after each task and before accept |
+| `/plan` → `subtasks.json` → `bin/verify` | no `subtasks.json` written | the plan step follows `/plan` and writes `subtasks.json` (23 plan calls); the driver runs `bin/verify` after each task and before accept |
 | `spec-reviewer` subagent | called once (~47k tokens), result discarded | the spec step follows `/spec`, which runs it: 58 runs in the last 7 days |
 | `/grill` skill | never called | the clarify step asks the grill questions (at most 5 main and 10 minor); the driver loads the skill's `## Under the driver` section |
 | `evidence-gate` hook | ran 218 times, stopped nothing | ran 580 times, output once — removed in 0.6.0 |

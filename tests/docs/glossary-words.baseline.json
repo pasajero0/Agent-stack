@@ -1,6 +1,6 @@
 {
-  "quick": { "src": 4, "tests": 116, "templates": 8, "docs": 28, "root": 5 },
-  "tasks-json": { "src": 1, "tests": 94, "templates": 6, "docs": 5, "root": 9 },
+  "quick": { "src": 4, "tests": 112, "templates": 4, "docs": 0, "root": 1 },
+  "tasks-json": { "src": 1, "tests": 94, "templates": 6, "docs": 0, "root": 0 },
   "steps-quick": { "src": 0, "tests": 0, "templates": 0, "docs": 0, "root": 0 },
   "plan-run-task": { "src": 0, "tests": 0,"templates": 0, "docs": 0, "root": 0 }
 }

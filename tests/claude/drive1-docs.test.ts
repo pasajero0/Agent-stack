@@ -180,7 +180,7 @@ describe("drive1 docs", () => {
 
     const liveRun = entry(text, "Live run");
     expect(liveRun.replace(/\s+/g, " ")).toContain(
-      "spec-gate steps aside for a live run on its own branch: its `codeBy` check in any mode, its spec and plan checks in quick mode",
+      "spec-gate steps aside for a live run on its own branch: its `codeBy` check in any mode, its spec and plan checks in task mode",
     );
     expect(liveRun).not.toMatch(/evidence-gate|Two hooks/);
 
@@ -196,7 +196,7 @@ describe("drive1 docs", () => {
       [
         "- **`codeBy`** — `gates.json` → `codeBy`: who may edit code outside `openPaths`. spec-gate reads it.",
         "  **driver** (the default, also when the key is missing): only a driver call of a live run on this branch. A chat",
-        "  runs the work with `/drive`, also a small fix (`run quick`).",
+        "  runs the work with `/drive`, also a small fix (`run task`).",
         "  - **Emergency exit** — `\"codeBy\": \"anyone\"`: every chat may edit code again. Only a human sets it, by hand, when",
         "    the driver itself is broken.",
       ].join("\n"),

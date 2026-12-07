@@ -55,21 +55,18 @@ it here first.
   - **Task cycle** — the smallest unit of work: implement → checks → review → commit; a retry stays inside the
     cycle. One set of rules for a task and a sub-task, from `gates.json → run` (ADR-0014); the mode gives only the
     work. Not "task loop": "loop" is taken by the driver's step loop and the tuning loop.
-  - **Sub-task** — one step of a story's plan: one task cycle, with the `verify` command the plan wrote. Today:
-    a plan task `T1…` in `tasks.json`.
+  - **Sub-task** — one step of a story's plan: one task cycle, with the `verify` command the plan wrote. Ids
+    `subtask-1`, in `subtasks.json`.
   - **Task** — one change with no new contract; a bug fix is a task. Base check → one task cycle → measure →
-    ✋ accept. Today: `agent-stack run quick`, ids `task-1`, fix `fix-1`.
+    ✋ accept. Command: `agent-stack run task`, id `task-1`, fix `fix-1`.
   - **Story** — a feature: requirements (clarify, ✋ answers) → spec + critic → ✋ approve → plan split into
-    sub-tasks → ✋ approve → sub-tasks, each a task cycle → measure → ✋ accept. One branch. Today:
-    `agent-stack run story` (`run task` does the same for now, with a notice).
+    sub-tasks → ✋ approve → sub-tasks, each a task cycle → measure → ✋ accept. One branch. Command:
+    `agent-stack run story`.
   - **Epic** — work that does not fit one story; made of stories. Today: `run story` proposes a split into
     stories and stops.
   - **Run** — one execution of the driver for a task or a story. Today: id `r-<date>-<time>`.
 
-  The code is older than these words. Until the rename, the code says "task" for a sub-task (`tasks.json`,
-  `T1`) and for the story mode. Target commands (decided 03/12/2026): `run task` runs a task (today
-  `run quick`), `run story` runs a story. Step 1 (Q1): `run story` exists, and `run task` prints a notice.
-  ADR-0015 (06/12/2026): the rename goes everywhere in 0.6.10 — ids `task-1`, `subtask-1`, `fix-1`, plan file
+  ADR-0015 (06/12/2026): these words hold everywhere from 0.6.10 — ids `task-1`, `subtask-1`, `fix-1`, plan file
   `subtasks.json`; the old words are decoded in **Old names** below.
 - **Old names** — the words the code, run files and metrics used until 0.6.9 (ADR-0015). History (specs, past
   CHANGELOG sections, retros, the defect log, ADR texts, past metrics rows) keeps them:
@@ -107,7 +104,7 @@ it here first.
   id in their names.
 - **ADR** — a numbered architecture decision (`docs/adr/NNNN-*.md`): context, decision, rejected
   alternatives, consequences. Accepted when merged.
-- **Plan** — `.claude/tmp/<stage>/tasks.json`, written by `/plan`: every criterion covered by a sub-task, each
+- **Plan** — `.claude/tmp/<stage>/subtasks.json`, written by `/plan`: every criterion covered by a sub-task, each
   sub-task with a `verify` command and a tier. Written once; only `verify` and a replan change it (a replan
   rebuilds the sub-tasks not done).
 - **Tier** — a sub-task's S / M / L: how much work it is. With the complexity it picks the implementer's route;
@@ -121,8 +118,8 @@ it here first.
 - **Effort** — the level Claude Code thinks at, `claude --effort`: low, medium, high, xhigh or max.
 - **Route** — the model and the effort of one implement or scout call, written `model·effort` (`sonnet·low`).
   For implement the driver picks it from the routing: the retry route for a later attempt, then the risky route,
-  then the cell of tier × complexity. A fix task starts on its own cell (M·medium in task mode, the quick cell in
-  quick mode). The scout always uses `routing.scout`.
+  then the cell of tier × complexity. A fix task starts on its own cell (M·medium in story mode, the task's cell in
+  task mode). The scout always uses `routing.scout`.
 - **Kept route** — a later attempt whose cause was not the model's weakness keeps the route of the attempt before:
   an error during execution, an `r` answer at gate:limit (tests changed). A test-conflict answer and a refused
   command count no attempt, so the route stays too. A red check after DONE, a review block and BLOCKED move the
@@ -145,8 +142,8 @@ it here first.
   shows them in the `importCycles` row, limit 0. A runtime cycle (one import stays when the code runs) is red. A
   type-only cycle (closed only by `import type`) is reported, not red. If the check crashes or exits with an unknown
   code, health cannot run and exits 2. Without the `typescript` package or `src/` files, health shows no row.
-- **Measure gate** — `gate:measure`, before gate:accept in quick and task mode. The driver runs the full test
-  command, `.claude/bin/health` and, in task mode, `.claude/bin/trace <stage>` on the final tree. All green: the
+- **Measure gate** — `gate:measure`, before gate:accept in task and story mode. The driver runs the full test
+  command, `.claude/bin/health` and, in story mode, `.claude/bin/trace <stage>` on the final tree. All green: the
   run goes on to gate:accept with no stop. Any red: the driver still runs the other measurements, then shows one
   card that names every red measurement with its output tail. The run waits for `f <text>` (a fix task), `a <reason>`
   (accept; the run file keeps the reason) or `c` (cancel).
@@ -179,7 +176,7 @@ it here first.
   first line of a message that needs the human. In human on the loop, `HITL: yes` is an exception, not a switch
   of mode.
 - **Live run** — a run whose status is `running` and whose driver process is alive. spec-gate steps aside for
-  a live run on its own branch: its `codeBy` check in any mode, its spec and plan checks in quick mode.
+  a live run on its own branch: its `codeBy` check in any mode, its spec and plan checks in task mode.
 - **Driver call** — a Claude process the driver started, with `AGENT_STACK_RUN=<run id>` in its environment;
   its hooks inherit that variable.
 - **Run mark** — the variable `AGENT_STACK_OWNER` that the driver puts into the environment of every Claude call
@@ -202,15 +199,14 @@ it here first.
   waits at another gate, `--answer g` comes first, then the answer for that gate.
 - **Stop mark** — the file `.claude/tmp/runs/<run id>/STOP`, written by `run --stop`. A live driver that sees it
   stops the run as interrupted; `--resume` removes it and goes on.
-- **Mode** — the path a run takes: **quick** (a task: implement → checks → review → measure → accept), **task**
-  (a story: scout → clarify → spec → plan → per sub-task implement → checks → review → commit → measure →
+- **Mode** — the path a run takes: **task** (one change: implement → checks → review → measure → accept), **story**
+  (a feature: scout → clarify → spec → plan → per sub-task implement → checks → review → commit → measure →
   accept). Not built yet: **bug** (a failing test first), **refactor** (green before and after, tests untouched).
   - **Mode names** — the `names` field of the run file says which words `mode` uses. No field: the old words
-    (`quick`, `task`). `"jira"`: the size ladder words (`task` for one change, `story` for a feature). The hooks
+    (**Old names** above). `"jira"`: the size ladder words (`task` for one change, `story` for a feature). The hooks
     read both (names1); any other value matches no mode.
-- **Size** — clarify's verdict on the work, on the size ladder: **story** or **epic** (the run proposes a split
-  and stops). Until the rename clarify may also answer **task** (a full spec with one or two sub-tasks); that
-  answer goes away, because a task is a quick run.
+- **Size** — clarify's verdict on the work, on the size ladder: **task** (a full spec with one or two sub-tasks),
+  **story** or **epic** (the run proposes a split and stops).
 - **Gate** — a point where the run waits for the human: answers, spec merge or spec approval, plan approval,
   measure, acceptance, limit.
 - **Spec flow** — `gates.json` → `specFlow`: how a human approves a spec. **merge** (the default, for a team):
@@ -301,8 +297,8 @@ it here first.
 - **Role** — what one Claude call is asked to be: scout, clarify, spec, plan, implement or review. Each role has
   its own tools, model and output schema. Its rules come from the project's skill or agent, never from a copy
   in the driver (scout has none: its few rules are in the driver's prompt; clarify loads the grill skill). The role returns
-  data, and the driver writes the files it owns, such as `tasks.json`, `scout.md` and the commits.
-- **Scout** — the first step and role of a task run: one cheap read-only call (`routing.scout`) that lists the
+  data, and the driver writes the files it owns, such as `subtasks.json`, `scout.md` and the commits.
+- **Scout** — the first step and role of a story run: one cheap read-only call (`routing.scout`) that lists the
   files and line ranges that matter for the task, each with one line of why. The driver writes the list to the
   run folder as `scout.md` and gives it to clarify, spec and plan as their starting map. The scout is never
   re-run after a failed call: the run goes on without a map.
@@ -388,13 +384,13 @@ it here first.
   code), **cheat-guard** (no skipped tests or suppressed checks), **arch-guard** (no imports across layer boundaries).
 - **Guards** — the blocking hooks that hold single actions: **guard-bash** (no push, no foreign package
   manager, ask before download-and-run or reading secrets), **guard-file** (harness files, lockfiles,
-  generated files, `tasks.json`).
+  generated files, `subtasks.json`).
 - **`gates.json`** — the project's settings for the gates. Yours: `update` never rewrites it, so new keys
   get defaults in code. One exception: `routing` has no default in code, so `update` adds the block when it is
   missing, and adds a missing top-level key of it (such as `scout`). It never changes a value that is there.
 - **`codeBy`** — `gates.json` → `codeBy`: who may edit code outside `openPaths`. spec-gate reads it.
   **driver** (the default, also when the key is missing): only a driver call of a live run on this branch. A chat
-  runs the work with `/drive`, also a small fix (`run quick`).
+  runs the work with `/drive`, also a small fix (`run task`).
   - **Emergency exit** — `"codeBy": "anyone"`: every chat may edit code again. Only a human sets it, by hand, when
     the driver itself is broken.
 - **OS sandbox** — Claude Code's own sandbox for the Bash tool and its child processes: macOS Seatbelt, or
