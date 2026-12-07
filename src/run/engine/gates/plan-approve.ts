@@ -9,15 +9,14 @@ import { writeRun } from "../../store.js";
 import { A, decisionFacts, Facts, GateChanged, invalid, sha256, showCard, type CardInput } from "../card.js";
 import { Interrupted, newTask, resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { driverCheck } from "../driver-check.js";
-import { approvePlanOnly } from "../plan-commit.js";
 import { deletePlan, planPath, planSha256, readPlan, readSpec, type PlanSubtask } from "../plan-file.js";
-import { approveReplan } from "../replan.js";
 import { specChanged, toSpecApprove } from "../spec-change.js";
 import { allowFailed, effectiveList, implementRoute, planTaskInfo } from "../plan-helpers.js";
 import { stageOf } from "../spec-helpers.js";
 import { estimate, estimateText } from "../timing.js";
 import { transition, type StepEvent } from "../transitions.js";
 import { ask, comment, NO_INPUT, recordGate } from "./common.js";
+import { approvePlan } from "./plan-finish.js";
 
 /**
  * The plan as the card shows it: its tasks, the refusal of each refused verify by task id (`<reason>: <text>`), and
@@ -267,15 +266,7 @@ export const planApproveGate: StepHandler = async (ctx) => {
       invalid(ctx, NO_APPROVE);
       continue;
     }
-    // ADR 0016: in plan mode the approval ends the run with the commit of the spec and the plan.
-    if (s === "a" && run.mode === "plan") return approvePlanOnly(ctx, stage, view.tasks);
-    if (s === "a") {
-      recordGate(ctx, "gate:plan-approve", "approve");
-      // replan1 AC-6, AC-14: a replanned plan keeps the done and deferred records.
-      if (run.replan !== undefined) return approveReplan(ctx, stage, view.tasks);
-      run.tasks = view.tasks.map((t) => newTask(t.id));
-      return { type: "approve" };
-    }
+    if (s === "a") return approvePlan(ctx, stage, view.tasks);
     if (s === "c") {
       recordGate(ctx, "gate:plan-approve", "cancel");
       return { type: "cancel" };

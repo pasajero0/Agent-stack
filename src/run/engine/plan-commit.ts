@@ -8,12 +8,9 @@ import { RunError } from "../errors.js";
 import { baseRef, commitPaths, git, headSha, normaliseHeader, restorePaths, softReset } from "../git.js";
 import type { RunConfig } from "../types-modules.js";
 import { resumeHint, type Ctx } from "./context.js";
-import { recordGate } from "./gates/common.js";
-import { PLAN_FILE, planPath, type PlanSubtask } from "./plan-file.js";
-import { approveReplan } from "./replan.js";
-import { requireBranch, requireClean, under } from "./role-bounds.js";
+import { PLAN_FILE, planPath } from "./plan-file.js";
+import { under } from "./role-bounds.js";
 import { specInBounds } from "./spec-helpers.js";
-import type { StepEvent } from "./transitions.js";
 
 /** Where the approved plan is tracked: next to SPEC.md. */
 export const trackedPlanPath = (cfg: RunConfig, stage: string): string => `${cfg.specsDir}/${stage}/${PLAN_FILE}`;
@@ -50,7 +47,7 @@ function belowSpecCommits(ctx: Ctx, stage: string): string {
  * (spec flow merge) or pushed stays as it is, and the commit adds the plan only. A refused commit puts HEAD, the
  * index and the tree back.
  */
-function commitSpecAndPlan(ctx: Ctx, stage: string): void {
+export function commitSpecAndPlan(ctx: Ctx, stage: string): void {
   const { run, projectDir: dir } = ctx;
   const tracked = trackedPlanPath(ctx.cfg, stage);
   const header = planHeader(stage);
@@ -69,28 +66,4 @@ function commitSpecAndPlan(ctx: Ctx, stage: string): void {
     throw new RunError(`The commit of the spec and the plan was refused:\n${c.output.trim()}\nFix the cause, then ${resumeHint(run.id)}.`, 1);
   }
   run.baseCommit = below;
-}
-
-/**
- * `a` at gate:plan-approve in plan mode: the commit, then the run ends with no task. A refused commit takes the gate
- * record back, so the gate waits again.
- */
-export function approvePlanOnly(ctx: Ctx, stage: string, tasks: PlanSubtask[]): StepEvent {
-  const { run, projectDir: dir } = ctx;
-  requireBranch(ctx, run.branch);
-  requireClean(dir, "before the commit of the spec and the plan");
-  const decisions = run.humanDecisions;
-  recordGate(ctx, "gate:plan-approve", "approve");
-  try {
-    commitSpecAndPlan(ctx, stage);
-  } catch (e) {
-    run.gates.pop();
-    run.humanDecisions = decisions;
-    run.status = "waiting";
-    throw e;
-  }
-  // A replan before any sub-task: only its marker and old plan copy are left to remove.
-  if (run.replan !== undefined) approveReplan(ctx, stage, tasks);
-  run.tasks = [];
-  return { type: "plan-committed" };
 }
