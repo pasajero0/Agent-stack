@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 /**
  * Q1: guard for the rename by the glossary (ADR 0015). It counts the old words in the tracked files, per pattern and
  * per area, and compares with `glossary-words.baseline.json`. A rename layer lowers the baseline; the rename is done
- * when every count is 0.
+ * when every count is 0. A line that must name an old word is in the allow list below.
  */
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BASELINE_FILE = "tests/docs/glossary-words.baseline.json";
@@ -51,7 +51,48 @@ const withoutOldNames = (file: string, text: string): string => {
     .join("\n");
 };
 
-const countOldWords = (): Record<string, Record<Area, number>> => {
+/** A line that must name an old word. The guard does not count it. */
+type Allowed = { file: string; line: string; reason: string };
+
+const OLD_RUN_FILE = "reads the mode word of a legacy run file";
+const OLD_PLAN = "reads a plan written under the old name tasks.json";
+const REMOVED_COMMAND = "refuses the removed command by its name";
+
+const ALLOW: readonly Allowed[] = [
+  { file: "src/run/run-file.ts", line: "Old mode word → new mode word:", reason: OLD_RUN_FILE },
+  { file: "src/run/run-file.ts", line: "const OLD_MODES:", reason: OLD_RUN_FILE },
+  { file: "templates/claude/hooks/gates-lib.sh", line: '(quick, task). A run file with "names": "jira"', reason: OLD_RUN_FILE },
+  { file: "templates/claude/hooks/gates-lib.sh", line: '($m == "quick" and .mode == "task")', reason: OLD_RUN_FILE },
+  { file: "templates/claude/hooks/spec-gate.sh", line: "driver_run_on_branch quick && exit 0", reason: OLD_RUN_FILE },
+  { file: "src/run/engine/plan-file.ts", line: 'const OLD_PLAN_FILE = "tasks.json";', reason: OLD_PLAN },
+  { file: "templates/claude/hooks/gates-lib.sh", line: "subtasks.json, or the old tasks.json", reason: OLD_PLAN },
+  { file: "templates/claude/hooks/gates-lib.sh", line: '[ -f "$d/tasks.json" ]; then', reason: OLD_PLAN },
+  { file: "templates/claude/hooks/gates-lib.sh", line: `printf '%s' "$d/tasks.json"`, reason: OLD_PLAN },
+  { file: "templates/claude/hooks/guard-file.sh", line: ".claude/tmp/*/subtasks.json|.claude/tmp/*/tasks.json)", reason: OLD_PLAN },
+  { file: "templates/claude/hooks/guard-file.sh", line: 'for have in "$rel" "$dir/subtasks.json" "$dir/tasks.json"', reason: OLD_PLAN },
+  { file: "templates/claude/hooks/spec-gate.sh", line: 'old_plan=".claude/tmp/$stage/tasks.json"', reason: OLD_PLAN },
+  { file: "src/commands/run.ts", line: 'const QUICK_RENAMED = "run quick is renamed: use run task";', reason: REMOVED_COMMAND },
+  { file: "src/commands/run.ts", line: 'if (mode === "quick") {', reason: REMOVED_COMMAND },
+  { file: "README.md", line: "`run quick` is removed: it says to use `run task`", reason: REMOVED_COMMAND },
+];
+
+const hasOldWord = (line: string): boolean => Object.values(PATTERNS).some((re) => line.search(re) !== -1);
+
+/**
+ * The text of a file without its allowed lines. Adds each entry that excused a line to `used`: an entry whose line is
+ * gone, or no longer names an old word, stays out of `used` and is stale.
+ */
+const withoutAllowed = (file: string, text: string, allow: readonly Allowed[], used: Set<Allowed>): string =>
+  text
+    .split(/\r?\n/)
+    .filter((line) => {
+      const hits = allow.filter((a) => a.file === file && line.includes(a.line) && hasOldWord(line));
+      for (const a of hits) used.add(a);
+      return hits.length === 0;
+    })
+    .join("\n");
+
+const countOldWords = (used: Set<Allowed>): Record<string, Record<Area, number>> => {
   const counts: Record<string, Record<Area, number>> = {};
   for (const name of Object.keys(PATTERNS)) counts[name] = { src: 0, tests: 0, templates: 0, docs: 0, root: 0 };
   const files = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
@@ -66,7 +107,7 @@ const countOldWords = (): Record<string, Record<Area, number>> => {
     } catch {
       continue; // tracked but deleted in the working tree
     }
-    text = withoutOldNames(file, text);
+    text = withoutAllowed(file, withoutOldNames(file, text), ALLOW, used);
     for (const [name, re] of Object.entries(PATTERNS)) counts[name]![area] += text.match(re)?.length ?? 0;
   }
   return counts;
@@ -75,7 +116,7 @@ const countOldWords = (): Record<string, Record<Area, number>> => {
 describe("Q1 glossary words guard (ADR 0015)", () => {
   it("Q1: the old words count equals the baseline, per pattern and per area", () => {
     const baseline = JSON.parse(readFileSync(join(ROOT, BASELINE_FILE), "utf8")) as Record<string, Record<string, number>>;
-    const now = countOldWords();
+    const now = countOldWords(new Set());
     const problems: string[] = [];
     for (const [name, areas] of Object.entries(baseline)) {
       if (!(name in PATTERNS)) problems.push(`the baseline has the pattern key "${name}", which the test does not know`);
@@ -97,5 +138,34 @@ describe("Q1 glossary words guard (ADR 0015)", () => {
       }
     }
     expect(problems, problems.join("\n")).toEqual([]);
+  });
+
+  it("Q1: outside tests, every count is 0", () => {
+    const now = countOldWords(new Set());
+    for (const name of Object.keys(PATTERNS)) {
+      expect(now[name], name).toMatchObject({ src: 0, templates: 0, docs: 0, root: 0 });
+    }
+  });
+
+  it("Q1: every allow list entry has a reason and still matches a line with an old word", () => {
+    const used = new Set<Allowed>();
+    countOldWords(used);
+    expect(ALLOW.filter((a) => a.reason.trim() === "")).toEqual([]);
+    const stale = ALLOW.filter((a) => !used.has(a)).map((a) => `${a.file}: ${a.line}`);
+    expect(stale, `stale allow list entries, remove them:\n${stale.join("\n")}`).toEqual([]);
+  });
+
+  it("Q1: an allowed line is left out only in its own file, and only while it names an old word", () => {
+    const entry: Allowed = { file: "src/a.ts", line: "mode === OLD", reason: "reads old run files" };
+    const old = 'if (mode === OLD) return "quick";';
+    const used = new Set<Allowed>();
+
+    expect(withoutAllowed("src/a.ts", `${old}\r\nrun quick`, [entry], used)).toBe("run quick");
+    expect([...used]).toEqual([entry]);
+
+    used.clear();
+    expect(withoutAllowed("src/b.ts", old, [entry], used)).toBe(old);
+    expect(withoutAllowed("src/a.ts", "if (mode === OLD) return;", [entry], used)).toBe("if (mode === OLD) return;");
+    expect(used.size).toBe(0);
   });
 });

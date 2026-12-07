@@ -68,6 +68,10 @@ tool's exit and output when it fails, so a CI failure says why.
 
 A rename layer lowers `tests/docs/glossary-words.baseline.json`; the rename of ADR 0015 is done when every count is 0.
 
+Some lines must name an old word, for example code that reads a legacy file. A new old-word line needs an entry in
+the allow list of `tests/docs/glossary-words.test.ts`: the file, an exact part of the line, and the reason. The guard
+does not count that line. If an entry matches no old-word line any more, the test fails: remove the entry.
+
 ## Evals
 
 `evals/` holds a regression task set for the driver; it is not shipped. Each `evals/tasks/<id>/` has a
