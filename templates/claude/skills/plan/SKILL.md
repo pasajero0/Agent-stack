@@ -32,12 +32,12 @@ argument-hint: "<stage id, e.g. A0>"
    ```json
    { "stage": "$ARGUMENTS",
      "tasks": [
-       { "id": "T1", "ac": ["AC-1", "AC-2"], "desc": "tests and code for AC-1, AC-2",
+       { "id": "subtask-1", "ac": ["AC-1", "AC-2"], "desc": "tests and code for AC-1, AC-2",
          "tier": "S", "complexity": "low",
-         "verify": "<command that fails now and passes when T1 is done>", "passes": false },
-       { "id": "T2", "ac": ["AC-3"], "desc": "rename the config loader in every module",
+         "verify": "<command that fails now and passes when subtask-1 is done>", "passes": false },
+       { "id": "subtask-2", "ac": ["AC-3"], "desc": "rename the config loader in every module",
          "tier": "L", "complexity": "low", "splitReason": "rename used by all modules",
-         "verify": "<command that fails now and passes when T2 is done>", "passes": false } ] }
+         "verify": "<command that fails now and passes when subtask-2 is done>", "passes": false } ] }
    ```
 
    - **Every AC id appears in at least one task.** Every task lists its ACs.

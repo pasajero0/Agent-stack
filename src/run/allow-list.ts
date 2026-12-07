@@ -90,7 +90,7 @@ export function listSource(projectDir: string): "setting" | "default" {
 }
 
 /** The driver's own commands, checked at the start of a task run. */
-export const DRIVER_COMMANDS = [".claude/bin/verify T1", ".claude/bin/trace --terms x"] as const;
+export const DRIVER_COMMANDS = [".claude/bin/verify subtask-1", ".claude/bin/trace --terms x"] as const;
 
 /** `{file}` as the start check fills it (m8). */
 const withFile = (cmd: string): string => cmd.split("{file}").join("'./f'");

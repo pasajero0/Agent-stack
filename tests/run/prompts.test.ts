@@ -175,6 +175,11 @@ describe("role prompts", () => {
     expect(p).toMatch(/skip the precondition and step 1/);
   });
 
+  it("ADR 0015 D2: the plan role prompt names the subtask-N id form", () => {
+    const p = planPrompt(project("plan", "P"), { stage: "A1", title: "t" });
+    expect(p).toContain("Sub-task ids are subtask-1, subtask-2 and so on, in order.");
+  });
+
   it("v04 AC-17: the /plan skill says every task ends green, no test-only tasks, and a driver retry runs on the retry route", () => {
     const skill = readFileSync(new URL("../../templates/claude/skills/plan/SKILL.md", import.meta.url), "utf8");
     const flat = skill.replace(/\s+/g, " ");

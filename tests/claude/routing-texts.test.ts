@@ -107,7 +107,7 @@ describe("routing texts", () => {
 
   it("effort1 AC-22: the /drive skill shows the route in the start line", () => {
     const drive = read(join(T, "skills", "drive", "SKILL.md"));
-    expect(drive).toContain('"implement:T1 started (sonnet · low)"');
+    expect(drive).toContain('"implement:subtask-1 started (sonnet · low)"');
     expect(drive).toContain("its route");
     expect(drive).not.toContain("its model");
   });

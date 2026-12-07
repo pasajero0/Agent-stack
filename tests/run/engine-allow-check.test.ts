@@ -125,7 +125,8 @@ describe("allow1: a refused command at a check stops at gate:limit", () => {
   });
 
   it("allow1 AC-10: a final verify refused by the list stops at gate:measure", async () => {
-    const list = ["true", "test", ".claude/bin/verify T1", ".claude/bin/verify T2", ".claude/bin/verify --dry", ".claude/bin/trace"];
+    // `verify subtask-1` is the driver's own command at the start check; T1 and T2 are the plan's sub-tasks.
+    const list = ["true", "test", ".claude/bin/verify subtask-1", ".claude/bin/verify T1", ".claude/bin/verify T2", ".claude/bin/verify --dry", ".claude/bin/trace"];
     const r = repo({ run: { allowedCommands: list } });
     await toPlanApprove(r, [plan(), ...twoTasksDone()]);
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);

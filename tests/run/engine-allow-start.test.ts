@@ -77,7 +77,7 @@ describe("allow1: the start check", () => {
     const code = await startRun({ ...r.opts({ gate: ["", "", ""] }), mode: "story", description: TASK_DESC });
     expect(code).toBe(1);
     expect(text(r)).toBe(
-      `gates.json the driver's command is refused by the allow list (not on the list: .claude/bin/verify T1): .claude/bin/verify T1. ${ADD} Allowed: true · test · .claude/bin/trace`
+      `gates.json the driver's command is refused by the allow list (not on the list: .claude/bin/verify subtask-1): .claude/bin/verify subtask-1. ${ADD} Allowed: true · test · .claude/bin/trace`
     );
     noRun(r);
   });
