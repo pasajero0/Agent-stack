@@ -99,7 +99,7 @@ function loadLevels(o: Obj): { loadWarn: number; maxLoad: number; loadResume: nu
 }
 
 /**
- * A number of minutes where 0 has its own meaning: `run.awakeAtGateMin` (0: until the run ends) and
+ * A number of minutes where 0 has its own meaning: `run.awakeAtGateMin` (0: 12 hours at most) and
  * `run.checkSilentMin` (0: no silence limit).
  */
 function minutesOrZero(o: Obj, key: "awakeAtGateMin" | "checkSilentMin"): number {

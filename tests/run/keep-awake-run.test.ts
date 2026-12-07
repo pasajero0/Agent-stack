@@ -79,21 +79,19 @@ function writeStatus(dir: string, id: string, status: RunFile["status"]): void {
 }
 
 describe("Q1 keep awake: the command", () => {
-  it("Q1 keep AC-0: macOS runs caffeinate with no pid link: no end for a step, -t seconds at a gate", () => {
-    expect(detachedCommand("darwin", null)).toEqual({ cmd: "caffeinate", args: ["-i"] });
+  it("Q1 keep AC-0: macOS runs caffeinate -t seconds at a gate", () => {
     expect(detachedCommand("darwin", 20)).toEqual({ cmd: "caffeinate", args: ["-i", "-t", "1200"] });
   });
 
   it("Q1 keep AC-0: Linux runs systemd-inhibit holding sleep, with no pid link", () => {
-    const step = detachedCommand("linux", null);
-    expect(step?.cmd).toBe("systemd-inhibit");
-    expect(step?.args.slice(-2)).toEqual(["sleep", "infinity"]);
-    expect(detachedCommand("linux", 20)?.args.slice(-2)).toEqual(["sleep", "1200"]);
-    expect(step?.args.join(" ")).not.toContain("--pid");
+    const gate = detachedCommand("linux", 20);
+    expect(gate?.cmd).toBe("systemd-inhibit");
+    expect(gate?.args.slice(-2)).toEqual(["sleep", "1200"]);
+    expect(gate?.args.join(" ")).not.toContain("--pid");
   });
 
   it("Q1 keep AC-0: a platform with no tool gives null", () => {
-    expect(detachedCommand("win32", null)).toBeNull();
+    expect(detachedCommand("win32", 20)).toBeNull();
   });
 });
 
@@ -131,10 +129,10 @@ describe("Q1 keep awake: safe kill and the enabled flag", () => {
 });
 
 describe("Q1 keep awake: the whole run", () => {
-  it("Q1 keep AC-1: a step starts a process with no end and writes its pid to the run folder", () => {
+  it("Q1 keep AC-1: a step starts a process tied to the driver and writes its pid to the run folder", () => {
     const t = setup();
     makeAwake(t.dir, ID, 20, () => undefined, t.io).step();
-    expect(t.spawned).toEqual([["caffeinate", "-i"]]);
+    expect(t.spawned).toEqual([["caffeinate", "-i", "-w", String(process.pid)]]);
     expect(readFileSync(t.file, "utf-8").trim()).toBe("101");
   });
 
@@ -148,10 +146,10 @@ describe("Q1 keep awake: the whole run", () => {
     expect(readFileSync(t.file, "utf-8").trim()).toBe("102");
   });
 
-  it("Q1 keep AC-2: awakeAtGateMin 0 keeps the gate process until the run ends; Linux uses sleep", () => {
+  it("Q1 keep AC-2: awakeAtGateMin 0 caps the gate process at 12 hours; Linux uses sleep", () => {
     const t = setup("linux");
     makeAwake(t.dir, ID, 0, () => undefined, t.io).gate();
-    expect(t.spawned[0]!.slice(-2)).toEqual(["sleep", "infinity"]);
+    expect(t.spawned[0]!.slice(-2)).toEqual(["sleep", "43200"]);
     const u = setup("linux");
     makeAwake(u.dir, ID, 5, () => undefined, u.io).gate();
     expect(u.spawned[0]!.slice(-2)).toEqual(["sleep", "300"]);
@@ -162,7 +160,7 @@ describe("Q1 keep awake: the whole run", () => {
     makeAwake(t.dir, ID, 20, () => undefined, t.io).gate();
     makeAwake(t.dir, ID, 20, () => undefined, t.io).step();
     expect(t.killed).toEqual([101]);
-    expect(t.spawned[1]).toEqual(["caffeinate", "-i"]);
+    expect(t.spawned[1]).toEqual(["caffeinate", "-i", "-w", String(process.pid)]);
   });
 
   it("Q1 keep AC-4: when the run ends the process is stopped and the pid file removed", () => {

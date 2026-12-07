@@ -249,7 +249,7 @@
         "loadWarn": { "type": "number", "exclusiveMinimum": 0, "description": "The 1-minute load average above which the driver prints one warning line.", "default": 20 },
         "maxLoad": { "type": "number", "exclusiveMinimum": 0, "description": "The 1-minute load average above which the driver cleans up its own processes and waits before a step.", "default": 40 },
         "loadResume": { "type": "number", "exclusiveMinimum": 0, "description": "The driver waits until the 1-minute load average is below this, then goes on.", "default": 20 },
-        "awakeAtGateMin": { "type": "number", "minimum": 0, "description": "The minutes the machine stays awake while the driver waits at a gate; 0 means until the run ends.", "default": 20 },
+        "awakeAtGateMin": { "type": "number", "minimum": 0, "description": "The minutes the machine stays awake while the driver waits at a gate; 0 means 12 hours at most.", "default": 20 },
         "allowedCommands": {
           "type": "array",
           "items": { "type": "string" },

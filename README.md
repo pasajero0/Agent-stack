@@ -390,9 +390,11 @@ the settings that are missing without changing a value you set:
 ```
 
 `awakeAtGateMin` is how long the machine stays awake while the driver waits at a gate (default 20 minutes; 0 means
-until the run ends). During a step the machine stays awake with a separate process that does not end with the
-driver. At a gate the driver replaces it by one that ends after `awakeAtGateMin` minutes: `caffeinate -t` on macOS,
-`systemd-inhibit` with `sleep` on Linux. `--resume` replaces it again; a finished or cancelled run stops it.
+12 hours at most). During a step the machine stays awake with a separate process that ends with the driver:
+`caffeinate -w` on macOS, `systemd-inhibit` with `tail --pid` on Linux. At a gate the driver replaces it by one with a
+time limit: `caffeinate -t` on macOS, `systemd-inhibit` with `sleep` on Linux. `--resume` replaces it again; a
+finished or cancelled run stops it. If a keep-awake of a run that is not live may still run, `run --status` and the
+session-start hint name its pid and the line to stop it outside the sandbox.
 
 `maxTurns` limits the turns of one call and `stepTimeoutMin` its minutes. If an implement call reaches one, the
 attempt fails. Another role gets one more call, and then the run stops with exit 1. A role answer that does not

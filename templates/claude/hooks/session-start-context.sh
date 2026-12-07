@@ -105,6 +105,39 @@ if [ "$(gate_get '.specGate')" != "off" ] && repo_is_empty; then
   echo
 fi
 
+# Defect 131: a keep-awake left by a run that is not live (not waiting, and no live driver). Reads only.
+runs="$PROJECT_DIR/.claude/tmp/runs"
+left=""
+for f in "$runs"/r-*/awake.pid; do
+  [ -f "$f" ] || continue
+  id=$(basename "$(dirname "$f")")
+  status=$(jq -r '.status // empty' "$runs/$id/run.json" 2>/dev/null || true)
+  [ "$status" = "waiting" ] && continue
+  if [ "$status" = "running" ]; then
+    driver=$(jq -r --arg id "$id" 'select(.id == $id) | .pid // empty' "$runs/lock" 2>/dev/null || true)
+    case "$driver" in
+      ''|0*|*[!0-9]*) ;;
+      *) kill -0 "$driver" 2>/dev/null && continue ;;
+    esac
+  fi
+  while IFS= read -r pid || [ -n "$pid" ]; do
+    pid="${pid%$'\r'}"
+    case "$pid" in ''|0*|*[!0-9]*) continue ;; esac
+    # "Not permitted" means the process exists; any other failure means it is gone.
+    if ! err=$(LC_ALL=C; kill -0 "$pid" 2>&1); then
+      case "$err" in *"not permitted"*) ;; *) continue ;; esac
+    fi
+    # An empty answer: ps cannot check, so name the pid. Another program has the pid: the keep-awake is gone.
+    comm=$(ps -o comm= -p "$pid" 2>/dev/null || true)
+    case "${comm##*/}" in ''|caffeinate|systemd-inhibit) ;; *) continue ;; esac
+    left="$left
+⚠️ Leftover keep-awake of run $id (not live): pid $pid. Stop it outside the sandbox: kill $pid"
+  done <"$f"
+done
+if [ -n "$left" ]; then
+  printf '%s\n\n' "${left#?}"
+fi
+
 # A hook file that can never run: not registered in settings, or registered but not executable.
 broken=""
 for h in "$PROJECT_DIR"/.claude/hooks/*.sh; do

@@ -16,6 +16,10 @@ new and the old names, the 0.6.9 ones read only the old.
   (`tests/docs/glossary-words.test.ts`) counts the old words outside history and an allow list: it is 0.
 - **ADR 0016:** the driver is a planner, a runner and the task cycle; a story runs its sub-tasks one by one (the
   planner as its own command comes in 0.6.11).
+- **A keep-awake cannot outlive its run without a limit** (defect 131). During a step it ends with the driver; at a
+  gate it ends after `run.awakeAtGateMin` minutes, and `0` now means 12 hours, not "until the run ends". `awake.pid`
+  stays while the process may still live, and `run --status` and the session-start hint name such a leftover with
+  `kill PID`.
 - **A red check is rerun on its failing test files only**, not the whole command; the whole command again when the
   failing lines were cut or name no test file.
 - **gate:measure reuses a green `commands.test` of the same tree** — it never did when `.claude/` is in

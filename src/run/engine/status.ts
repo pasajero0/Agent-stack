@@ -7,11 +7,13 @@ import { costText } from "./gates/common.js";
 import type { EngineOptions } from "./drive.js";
 import type { ExitCode } from "./loop.js";
 import { times } from "./timing.js";
-import { sweepAwake } from "./keep-awake.js";
+import { leftoverAwake, sweepAwake } from "./keep-awake.js";
 
 /** The run for a program: AC-23's fields, the kept card while the run waits, the language (AC-69, AC-76). */
-function statusJson(dir: string, id: string | undefined): string {
-  const { language, warnings } = readLanguage(dir);
+function statusJson(dir: string, id: string | undefined, leftovers: string[]): string {
+  const read = readLanguage(dir);
+  const language = read.language;
+  const warnings = [...read.warnings, ...leftovers];
   if (!id) return JSON.stringify({ run: null, card: null, language, warnings: [...warnings, "no run in this repo"] });
   let run: RunFile;
   try {
@@ -35,12 +37,15 @@ export async function statusRun(o: EngineOptions & { id?: string; json?: boolean
   const dir = o.projectDir;
   const out = outOf(o);
   sweepAwake(dir, o.awakeIo?.kill);
+  // Defect 131: what the sweep could not stop, of any run.
+  const leftovers = leftoverAwake(dir);
   const lock = readLock(dir);
   const id = o.id ?? lock?.id ?? listRuns(dir).at(-1);
   if (o.json) {
-    out(statusJson(dir, id));
+    out(statusJson(dir, id, leftovers));
     return 0;
   }
+  for (const line of leftovers) out(line);
   if (!id) {
     out("No run in this repo.");
     return 0;

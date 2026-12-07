@@ -98,11 +98,11 @@ describe("Q1 load guard: the run wiring", () => {
     };
     const code = await startRun({ ...r.opts(), mode: "task", description: DESC, awakeIo });
     expect(code, text(r)).toBe(3);
-    expect(spawned).toEqual([["caffeinate", "-i"], ["caffeinate", "-i", "-t", "1200"]]);
+    expect(spawned).toEqual([["caffeinate", "-i", "-w", String(process.pid)], ["caffeinate", "-i", "-t", "1200"]]);
     expect(killed).toEqual([501]);
     const code2 = await resumeRun({ ...r.opts({ gate: ["a"] }), awakeIo });
     expect(code2, text(r)).toBe(0);
-    expect(spawned[2]).toEqual(["caffeinate", "-i"]);
+    expect(spawned[2]).toEqual(["caffeinate", "-i", "-w", String(process.pid)]);
     expect(killed).toEqual([501, 502, 503]);
   });
 
@@ -129,7 +129,7 @@ describe("Q1 load guard: the run wiring", () => {
     };
     await expect(startRun({ ...base, out, mode: "task", description: DESC, awakeIo })).rejects.toThrow("print broke");
     expect(r.run().status).toBe("waiting");
-    expect(spawned).toEqual([["caffeinate", "-i"], ["caffeinate", "-i", "-t", "1200"]]);
+    expect(spawned).toEqual([["caffeinate", "-i", "-w", String(process.pid)], ["caffeinate", "-i", "-t", "1200"]]);
     expect(killed).toEqual([601]);
   });
 });
