@@ -231,6 +231,7 @@ flowchart LR
 
 - The card names the criteria that were added, changed or removed (`AC-n` ids) and the sub-tasks not done yet.
 - `replan` keeps the commits of the done sub-tasks; the plan role writes the rest against the new spec.
+- The driver saves the open sub-task's unfinished work to `.claude/tmp/runs/<run id>/replan-<n>-<task>.patch`.
 - Measured by: stories cancelled and started again because of the spec (the goal is 0), and the time from the
   spec edit to the next sub-task.
 

@@ -2,6 +2,11 @@
 
 ## 0.6.11
 
+- **The replan patch is in the run folder** (replan2, defect 136): `.claude/tmp/runs/<run id>/replan-<n>-<task>.patch`.
+  Before, two runs of one stage could use the same file name. The driver kept the file already there, so the unfinished
+  work of the later run's sub-task could be lost. **Quality floor:** a replan saves that work as before; only the
+  folder of the patch changed.
+
 - **`run story --from-plan <stage>` runs the plan that `run plan` committed** (ADR 0016). It needs
   `docs/specs/<stage>/SPEC.md` and `subtasks.json` on HEAD, else it exits 1. It copies the plan to
   `.claude/tmp/<stage>/subtasks.json` and starts at base-check: no scout, clarify, spec or plan step, and no answers,
