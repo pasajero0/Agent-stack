@@ -5,7 +5,8 @@
  */
 import type { Prompter } from "../gate.js";
 import type { Progress } from "./progress.js";
-import type { AnswerSource, Complexity, Next, RunConfig, RunFile, RunTask, Tier } from "../types.js";
+import type { AnswerSource, Complexity, Next, RunFile, RunTask, Tier } from "../types.js";
+import type { RunConfig } from "../types-modules.js";
 import type { StepEvent, StepKind } from "./transitions.js";
 import { commandName } from "./command.js";
 import type { ProcessIo } from "../leftovers.js";

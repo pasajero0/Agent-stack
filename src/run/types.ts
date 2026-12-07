@@ -1,9 +1,9 @@
 /** Shared types of the pipeline driver (`agent-stack run`). Spec: docs/specs/v04/SPEC.md. */
 // Q1, F1: this file imports only the type files next to it; they never import it, so no import cycle closes here.
-// Types of other modules: `types-modules.ts`; `Next`: `types-steps.ts`; load guard: `types-load.ts`.
+// Types of other modules and `RunConfig`: `types-modules.ts`; `Next`: `types-steps.ts`; load guard: `types-load.ts`.
 import type { Next } from "./types-steps.js";
-import type { CleanupRecord, Routing, RunEnv, SpecFlow } from "./types-modules.js";
-import type { LoadSettings, LoadStop } from "./types-load.js";
+import type { CleanupRecord, Fuse, RunEnv, SpecFlow } from "./types-modules.js";
+import type { LoadStop } from "./types-load.js";
 import type { Measures } from "./types-measure.js";
 import type { Replan } from "./types-replan.js";
 
@@ -17,6 +17,7 @@ export type {
   CleanupRecord,
   CleanupWhen,
   Complexity,
+  Fuse,
   OwnSet,
   ProcEntry,
   Routing,
@@ -36,9 +37,6 @@ export type LimitReason = "attempts" | "blocked" | "review-loop" | "fuse" | "dec
 
 /** Roles the driver calls Claude in. */
 export type Role = "clarify" | "spec" | "plan" | "scout" | "implement" | "review";
-
-/** `{calls: n}`, `{usd: n}` or `"off"`. */
-export type Fuse = { calls: number } | { usd: number } | "off";
 
 export interface CheckResult {
   cmd: string;
@@ -265,38 +263,4 @@ export interface RunFile {
 export interface GreenRun {
   tree: string;
   cmd: string;
-}
-
-/** gates.json values the driver needs, with the `run` key's defaults filled in. */
-export interface RunConfig extends LoadSettings {
-  maxTurns: number;
-  fuse: Fuse;
-  stepTimeoutMin: number;
-  checkTimeoutMin: number;
-  /** Q1: minutes a check may print no new line before the driver stops it as hung and runs it once more; 0 is off (default 5). */
-  checkSilentMin: number;
-  /** Q1: minutes a call may print nothing, with no Bash tool open, before the driver stops it and starts it again. */
-  quietTimeoutMin: number;
-  quickReviewLines: number;
-  /** cycle1: the attempts one task may use, shared by every kind of failure (default 2). */
-  attempts: number;
-  /** Q1: minutes the machine stays awake while the driver waits at a gate; 0 means until the run ends (default 20). */
-  awakeAtGateMin: number;
-  /** cycle1: `run.reviewSkip`, the paths and line limit of a diff that needs no review; null when absent. */
-  reviewSkip: { paths: string[]; maxLines: number } | null;
-  /** `testFile`: a prefix that runs the test files given after it (e.g. `pnpm vitest run`); the implement role may use it. */
-  commands: { test: string; lint: string; testFile?: string; related?: string };
-  lintMatch: string[];
-  /** Test files (`gates.json → testGlobs`): their tests are frozen at a task's base (AC-66). */
-  testGlobs: string[];
-  specsDir: string;
-  adrDir: string;
-  baseBranch: string;
-  /** `gates.json → specFlow` (AC-83). */
-  specFlow: SpecFlow;
-  stagePattern: string;
-  /** The glossary file: the spec role may edit it, and `trace --terms` checks against it; "" for none (AC-8, AC-59). */
-  glossary: string;
-  /** `gates.json → routing`, checked when the run starts or resumes (effort1 AC-1). */
-  routing: Routing;
 }

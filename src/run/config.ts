@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_STAGE_PATTERN, driverTargetDefaults } from "../claude/gates.js";
 import { RunError } from "./errors.js";
-import type { Fuse, RunConfig } from "./types.js";
+import type { Fuse, RunConfig } from "./types-modules.js";
 import { commandName } from "./engine/command.js";
 import { DEFAULT_SPEC_FLOW, isSpecFlow, specFlowNames, type SpecFlow } from "./spec-flow.js";
 import { checkRouting, type Routing } from "./routing.js";

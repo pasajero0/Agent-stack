@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { isRecord } from "../utils/is-record.js";
 import { RunError } from "./errors.js";
 import { commandName } from "./engine/command.js";
-import type { Mode, RunConfig } from "./types.js";
+import type { Mode } from "./types.js";
+import type { RunConfig } from "./types-modules.js";
 
 export const ALLOWED_SCRIPT = ".claude/bin/allowed";
 export const ALLOWED_TIMEOUT_MS = 10_000;

@@ -9,7 +9,8 @@ import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { git } from "../git.js";
 import { criterionText } from "../prompts.js";
-import type { RunConfig, RunFile } from "../types.js";
+import type { RunFile } from "../types.js";
+import type { RunConfig } from "../types-modules.js";
 import { commandName } from "./command.js";
 import type { Complexity, Tier } from "./context.js";
 

@@ -10,7 +10,7 @@ import { baseRef, commitPaths, currentBranch, dirtyPaths, git, headSha, normalis
 import { specPrompt } from "../prompts.js";
 import { parseSpecOut } from "../schemas-parse.js";
 import { writeRun } from "../store.js";
-import type { RunConfig } from "../types.js";
+import type { RunConfig } from "../types-modules.js";
 import { judgeCall } from "./call.js";
 import { resumeHint, type Ctx, type StepHandler } from "./context.js";
 import { CommandRefused, driverCheck } from "./driver-check.js";
