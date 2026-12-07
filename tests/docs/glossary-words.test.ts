@@ -61,6 +61,7 @@ const REMOVED_MODE = "refuses the removed mode word";
 const REMOVED_FLAG = "refuses the removed health flag by its name (measure2 AC-14)";
 const HISTORY_TEXT = "pins a text of history (CHANGELOG, specs), which keeps the old words";
 const TEST_FILE_NAME = "names a test file that still has its old name";
+const OLD_SCOPE = "names the old commit scope, which commits made before ADR 0015 carry (defect 132)";
 
 const ALLOW: readonly Allowed[] = [
   { file: "src/run/run-file.ts", text: "Old mode word → new mode word: quick", reason: OLD_RUN_FILE },
@@ -79,6 +80,8 @@ const ALLOW: readonly Allowed[] = [
   { file: "src/commands/run.ts", text: 'const QUICK_RENAMED = "run quick is renamed: use run task";', reason: REMOVED_COMMAND },
   { file: "src/commands/run.ts", text: 'if (mode === "quick") {', reason: REMOVED_COMMAND },
   { file: "README.md", text: "`run quick` is removed: it says to use `run task`", reason: REMOVED_COMMAND },
+  { file: "CONTRIBUTING.md", text: "| `quick` | an old scope", reason: OLD_SCOPE },
+  { file: "tests/e2e/toolchain.test.ts", text: 'commitMsgHook("fix(quick):', reason: OLD_SCOPE },
 
   // Tests: a legacy run file (no names field), and the old word where another names value must not read it.
   { file: "tests/hooks/run-hooks.test.ts", text: 'const LEGACY_ONE_CHANGE = { mode: "quick", names: undefined };', reason: OLD_RUN_FILE },
