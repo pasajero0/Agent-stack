@@ -448,3 +448,4 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261207-133511,gate:accept,accept,2026-12-07T12:38:24.700Z,2026-12-07T12:38:30.492Z,6,no,chat,policy
 1,r-20261207-133853,gate:accept,reject,2026-12-07T13:02:04.358Z,2026-12-07T13:02:26.396Z,22,yes,chat,policy
 1,r-20261207-133853,gate:accept,accept,2026-12-07T13:17:46.509Z,2026-12-07T13:17:55.498Z,9,no,chat,policy
+1,r-20261207-141813,gate:accept,accept,2026-12-07T14:10:51.724Z,2026-12-07T14:11:06.003Z,14,no,chat,policy
