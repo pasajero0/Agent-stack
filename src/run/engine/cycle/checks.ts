@@ -5,14 +5,13 @@
 import { failingText, verifyFailing, verifyTail, type CheckRun } from "../../checks.js";
 import { headSha } from "../../git.js";
 import { parseImplement } from "../../schemas-parse.js";
-import { needsBuild } from "../../stale-build.js";
 import { Interrupted, type CheckItem, type Ctx, type StepHandler } from "../context.js";
 import { checkName, driverCheck } from "../driver-check.js";
 import { splitListed } from "../frozen.js";
 import { cutTarget } from "../progress.js";
 import { finishReplaceVerify } from "../replace-verify.js";
 import { changedTestFiles, failingTestFiles, noteGreen, testFileCommand, workTree } from "../test-files.js";
-import { baseOf, dropVerifyLock, lintItems, taskOf, taskRelatedCommand, timeoutWhy, toLimit } from "../task-core.js";
+import { baseOf, buildItems, dropVerifyLock,lintItems, taskOf, taskRelatedCommand, timeoutWhy, toLimit } from "../task-core.js";
 import { newChanges, newPassedChanges, pinnedTitles, testChangesText } from "../task-changes.js";
 import { taskNext, type StepEvent } from "../transitions.js";
 import type { CheckResult, CycleRecord, LimitReason } from "../../types.js";
@@ -184,10 +183,7 @@ export const checks: StepHandler = async (ctx, id) => {
   const info = ctx.mode.taskInfo(ctx, task.id);
   // cycle1 AC-1: the test files this task added or changed run first (Q1: a red new test shows at once), then the
   // task's checkCmd, then lint. Only the build of defect 122 comes before them.
-  const items: CheckItem[] = [];
-  // Defect 122: this package's tests start bin/cli.mjs, which loads dist/; an old dist/ would test old code. The
-  // running driver keeps the code it loaded.
-  if (needsBuild(ctx.projectDir)) items.push({ label: "build", cmd: "pnpm build" });
+  const items: CheckItem[] = buildItems(ctx);
   const fileCmd = testFileCommand(ctx.cfg.commands.testFile, changedTestFiles(ctx.projectDir, baseOf(task), ctx.cfg.testGlobs));
   if (fileCmd !== "") items.push({ label: "test-files", cmd: fileCmd });
   // The label tells whatOf and checkFeedback what the command is; an empty command is a verify in story mode.

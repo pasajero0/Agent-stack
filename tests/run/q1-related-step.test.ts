@@ -113,6 +113,25 @@ describe("Q1: the related check is its own step after the review", () => {
     expect(r.run().tasks[0]?.commit).toBeNull();
   });
 
+  it("Q1: a review that rejects a v hand fix counts the attempt, and the next implement ends the hand fix", async () => {
+    const r = stubbed();
+    r.script([
+      impl({ status: "BLOCKED" }),
+      review({ quality: "fail" }),
+      impl({ model: "opus", writes: { ...B, ".git/red-related": "" } }),
+      review(),
+    ]);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
+    expect(r.run()).toMatchObject({ limitReason: "blocked", tasks: [{ attempts: 1 }] });
+    write(r.dir, "src/a.ts", "export {};\n");
+    expect(await resumeRun({ ...r.opts({ gate: ["v"] }) }), text(r)).toBe(3);
+    expect(steps(r).slice(1)).toEqual(["checks:task-1", "review:task-1", "implement:task-1", "checks:task-1", "review:task-1", "related:task-1"]);
+    expect(r.run().tasks[0]?.attempts).toBe(2);
+    expect(r.run().handFix).toBeUndefined();
+    // With the hand fix still open, the red related check would stop as "blocked" again, not as a failed attempt.
+    expect(r.run()).toMatchObject({ next: "gate:limit", limitReason: "attempts" });
+  });
+
   it("Q1: the table sends checks and a passed review to the related step, and a green one to the commit", () => {
     const next = (from: `${"checks" | "review" | "related"}:task-1`, type: "related" | "commit") => transition(from, { type }, null).next;
     expect(next("checks:task-1", "related")).toBe("related:task-1");

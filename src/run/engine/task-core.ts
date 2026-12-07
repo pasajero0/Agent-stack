@@ -1,5 +1,5 @@
 /**
- * Helpers every task step shares: the task, its base, the limit gate, lint items and a check timeout (the failed
+ * Helpers every task step shares: the task, its base, the limit gate, build and lint items and a check timeout (the failed
  * attempt is in cycle/retry.ts). Spec: docs/specs/v04/SPEC.md, AC-19, AC-31, AC-33, AC-56, AC-60. Imports no step module (no cycle).
  */
 import { rmSync } from "node:fs";
@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { lintRuns, type CheckRun } from "../checks.js";
 import { RunError } from "../errors.js";
 import { taskDiffPaths } from "../git.js";
+import { needsBuild } from "../stale-build.js";
 import type { LimitReason, Next, CycleRecord } from "../types.js";
 import { findTask, resumeHint, type CheckItem, type Ctx } from "./context.js";
 import { changedFiles, relatedCommand } from "./test-files.js";
@@ -28,6 +29,14 @@ export function toLimit(ctx: Ctx, reason: LimitReason, returnTo: Next): StepEven
   ctx.run.limitReason = reason;
   ctx.run.returnTo = returnTo;
   return { type: reason === "fuse" ? "fuse" : "limit" };
+}
+
+/**
+ * Defect 122: the build that goes before the commands of a step, or nothing. This package's tests start bin/cli.mjs,
+ * which loads dist/; an old dist/ would test old code. The running driver keeps the code it loaded.
+ */
+export function buildItems(ctx: Ctx): CheckItem[] {
+  return needsBuild(ctx.projectDir) ? [{ label: "build", cmd: "pnpm build" }] : [];
 }
 
 /** Lint entries of the checks: per lint file, once without `{file}`, or one skipped entry when empty (AC-19, AC-56). */
