@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.6.11
+
 ## 0.6.10 — Jira words everywhere; the driver stops wasting check time
 
 **Upgrading from 0.6.9:** run `agent-stack update` after you upgrade. The driver now writes `subtasks.json`, task
