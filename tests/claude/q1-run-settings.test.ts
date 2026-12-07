@@ -14,7 +14,7 @@ const DEFAULTS = {
   fuse: { calls: 40 },
   stepTimeoutMin: 30,
   checkTimeoutMin: 15,
-  checkSilentMin: 5,
+  checkSilentMin: 0,
   quietTimeoutMin: 5,
   quickReviewLines: 120,
   attempts: 2,

@@ -70,9 +70,9 @@ describe("Q1 silent: run.checkSilentMin", () => {
     return loadRunConfig(dir).checkSilentMin;
   };
 
-  it("Q1 silent: the default is 5, 0 is accepted, a negative or non-number value refuses the run", () => {
-    expect(config({})).toBe(5);
-    expect(runSettingDefaults().checkSilentMin).toBe(5);
+  it("Q1 silent: the default is 0 (off), a number above 0 is accepted, a negative or non-number value refuses the run", () => {
+    expect(config({})).toBe(0);
+    expect(runSettingDefaults().checkSilentMin).toBe(0);
     expect(config({ checkSilentMin: 0 })).toBe(0);
     expect(config({ checkSilentMin: 0.5 })).toBe(0.5);
     for (const v of [-1, "5", null]) expect(() => config({ checkSilentMin: v })).toThrow(/run\.checkSilentMin/);
@@ -82,7 +82,12 @@ describe("Q1 silent: run.checkSilentMin", () => {
     const schema = JSON.parse(readFileSync(join(__dirname, "..", "..", "templates", "claude", "gates.schema.json"), "utf8")) as {
       properties: { run: { properties: Record<string, unknown> } };
     };
-    expect(schema.properties.run.properties["checkSilentMin"]).toMatchObject({ type: "number", minimum: 0, default: 5 });
+    expect(schema.properties.run.properties["checkSilentMin"]).toMatchObject({
+      type: "number",
+      minimum: 0,
+      default: 0,
+      description: expect.stringContaining("--reporter=verbose"),
+    });
   });
 });
 

@@ -342,7 +342,9 @@ it here first.
 - **Quiet stop** — the driver stopped a call because it printed nothing for `run.quietTimeoutMin`, with no Bash tool
   open, and started it again. The run file keeps each one in `quietStops`.
 - **Hung check** — a check command that printed no new output line for `run.checkSilentMin` minutes. The driver
-  stops it and runs it once more; if the second run is silent that long too, the check counts as timed out.
+  stops it and runs it once more; if the second run is silent that long too, the check counts as timed out. The
+  default is 0, which turns this off. The limit only works when every check command prints progress lines, for example
+  vitest with `--reporter=verbose`. Set it above 0 only then.
 - **Metrics tables** — the CSV files under `docs/metrics/` that `agent-stack metrics` writes: from the run records
   `runs.csv`, `steps.csv`, `stops.csv`, `gates.csv` and `calls.csv` (one row per run, step, limit stop, gate answer
   and call); from the repo `evals.csv` (eval results files), `defects.csv` (`docs/defects.md`) and `health.csv`

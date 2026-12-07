@@ -2,9 +2,10 @@
 
 ## 0.6.10
 
-- **A hung check is stopped early:** a check command that prints no new line for `run.checkSilentMin` minutes (default
-  5, `0` = off) is stopped and run once more. Before, it ran to `checkTimeoutMin`. A second silent run counts as timed
-  out. `checkTimeoutMin` stays the upper limit of each run.
+- **A hung check can be stopped early:** with `run.checkSilentMin` above 0, a check command that prints no new line for
+  that many minutes is stopped and run once more. A second silent run counts as timed out. `checkTimeoutMin` stays the
+  upper limit of each run. The default is `0` (off): the limit only works when every check command prints progress
+  lines, for example vitest with `--reporter=verbose`.
 - **The task checks stop at the first red check:** before, only a red run of the task's own test files or a timeout
   stopped them. Now any red check does. The driver shows each later command as `not run`, and the attempt fails with
   the feedback of the red check. A check that is green on its rerun counts as green.
