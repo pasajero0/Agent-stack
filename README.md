@@ -216,7 +216,7 @@ existing `$schema` stays as it is.
 
 | Group | Key | What it does |
 | --- | --- | --- |
-| project | `baseBranch` | The branch that merged specs are read from. |
+| project | `baseBranch` | The branch that merged specs are read from. It also gives the base of {base} in preflight. |
 | project | `packageManager` | The one package manager of the project. |
 | project | `forbiddenPackageManagers` | The package managers that guard-bash blocks. |
 | project | `language` | The language of the operator chat and of the terms. Both default to en. |
@@ -225,6 +225,7 @@ existing `$schema` stays as it is.
 | commands and checks | `testGlobs` | The case-globs of test files; trace looks for criteria there and the driver freezes these tests. |
 | commands and checks | `slo` | The code-health limits for the files a branch changed. null means report only. |
 | commands and checks | `health` | The project health metrics; each command prints one number and {files} is the changed code files. |
+| commands and checks | `preflight` | The checks before a push, for a preflight script of the project; the harness does not run them. |
 | commands and checks | `docsLayout` | The case-globs where Markdown files belong; health reports a changed .md outside them. Empty means no check. |
 | commands and checks | `layers` | The architecture boundaries: files in a layer may not add imports that match forbid. |
 | spec and stages | `specsDir` | The folder of the specs; each stage has <specsDir>/<stage>/SPEC.md. |

@@ -36,7 +36,7 @@ function files(dir: string): string[] {
   );
 }
 
-/** Keys the code reads, found in the code itself: src/run/config.ts, src/run/targets.ts and the hooks and bin scripts. */
+/** Keys the code reads, found in the code itself: src/run/config.ts, src/run/targets.ts, scripts/preflight.mjs and the hooks and bin scripts. */
 function readKeys(): { top: Set<string>; run: Set<string>; commands: Set<string> } {
   const top = new Set<string>();
   const run = new Set<string>();
@@ -46,6 +46,7 @@ function readKeys(): { top: Set<string>; run: Set<string>; commands: Set<string>
     (m[1] === "parsed" ? top : m[1] === "run" ? run : commands).add(m[2]!);
   }
   for (const m of config.matchAll(/\b(?:parsed|o)\["(\w+)"\]/g)) top.add(m[1]!);
+  for (const m of read("scripts/preflight.mjs").matchAll(/\b(?:parsed|config)\.(\w+)/g)) top.add(m[1]!);
   for (const f of files("templates/claude/hooks").concat(files("templates/claude/bin"))) {
     for (const m of read(f).matchAll(/gate_(?:get|list) ["']\.(\w+)/g)) top.add(m[1]!);
   }
@@ -124,6 +125,31 @@ describe("Q1 gates.json schema", () => {
     const { $schema: _ignored, ...without } = withRef;
     writeFileSync(join(dir, ".claude", "gates.json"), JSON.stringify(without));
     expect(a).toEqual(loadRunConfig(dir));
+  });
+
+  it("preflight1 AC-13: the schema describes preflight, and generate writes no preflight key", () => {
+    const preflight = schema.properties.preflight!;
+    expect(preflight).toMatchObject({
+      type: "array",
+      "x-group": "commands and checks",
+      items: {
+        type: "object",
+        required: ["name", "command"],
+        properties: {
+          name: { type: "string", minLength: 1 },
+          command: { type: "string", minLength: 1 },
+          scope: { enum: ["all", "release"], default: "all" },
+          slow: { type: "boolean", default: false },
+        },
+      },
+    });
+    expect((preflight as { items: Prop & Schema }).items.additionalProperties).not.toBe(false);
+    expect(preflight.description).toContain("the harness does not run");
+    expect(schema.properties.baseBranch!.description).toContain("the base of {base} in preflight");
+
+    const gatesFile = buildHarnessFiles(TS_PARAMS).find((f) => f.path === ".claude/gates.json")!;
+    expect(JSON.parse(gatesFile.content)).not.toHaveProperty("preflight");
+    expect(built).not.toHaveProperty("preflight");
   });
 
   it("Q1 AC-5: the README table of settings uses the schema descriptions", () => {

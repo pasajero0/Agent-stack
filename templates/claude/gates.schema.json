@@ -10,7 +10,7 @@
     },
     "baseBranch": {
       "type": "string",
-      "description": "The branch that merged specs are read from.",
+      "description": "The branch that merged specs are read from. It also gives the base of {base} in preflight.",
       "default": "main",
       "x-group": "project"
     },
@@ -85,6 +85,21 @@
           "name": { "type": "string", "description": "The metric name." },
           "command": { "type": "string", "description": "The command that prints one number." },
           "max": { "type": ["number", "null"], "description": "The highest allowed number. null means report only." }
+        }
+      },
+      "x-group": "commands and checks"
+    },
+    "preflight": {
+      "type": "array",
+      "description": "The checks before a push, for a preflight script of the project; the harness does not run them.",
+      "items": {
+        "type": "object",
+        "required": ["name", "command"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "description": "The item name; it must not repeat." },
+          "command": { "type": "string", "minLength": 1, "description": "The shell command; {branch}, {version} and {base} are placeholders." },
+          "scope": { "type": "string", "enum": ["all", "release"], "description": "all: every branch. release: only a release branch.", "default": "all" },
+          "slow": { "type": "boolean", "description": "A slow item; the script can skip it.", "default": false }
         }
       },
       "x-group": "commands and checks"
