@@ -240,9 +240,11 @@ it here first.
   driver's roles do. By default (`codeBy` `"driver"`) spec-gate holds this: code edits outside `openPaths` and outside a
   driver call are refused. It speaks `language.chat` (English by default) and keeps terms in `language.terms`.
 - **Related check** — the step that runs `commands.related` on the test files that import a changed source file
-  directly (a static import or require of its relative path, JS and TS only). It runs after the review passes or is
-  skipped, right before the commit. A red one fails the attempt; an attempt the review rejects runs none. No key or no
-  source file: no step. No test imports a changed file: the step runs no command and the progress log says why.
+  directly (a static import or require of its relative path). It runs after the review passes or is skipped, right
+  before the commit. A red one fails the attempt; an attempt the review rejects runs none. No key or no source file: no
+  step. No test imports a changed file: the step runs no command and the progress log says why. A changed file that is
+  not JS or TS, or path aliases (`compilerOptions.paths`): the command gets the changed source files instead, and the
+  progress log says so.
 - **Attempt** — one pass of implement → checks → review → related check for a task. Limited by `run.attempts` (default 2), the same
   in every mode; a later attempt runs on the retry route, unless its cause was not the model's weakness (kept route).
 - **Review skip** — `gates.json → run.reviewSkip` (`paths`, `maxLines`): the Owner's list of safe changes. Every task

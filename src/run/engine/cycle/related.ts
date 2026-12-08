@@ -5,24 +5,31 @@
  * related runs dropped are those on attempts the review rejects anyway.
  */
 import type { CheckItem, Ctx, StepHandler } from "../context.js";
-import { directImporters, relatedCommand } from "../related-files.js";
+import { cannotAnalyse, directImporters, relatedCommand } from "../related-files.js";
 import { buildItems, taskOf, taskRelatedSources } from "../task-core.js";
 import type { CycleRecord } from "../../types.js";
 import { failCheck, runCheckItems } from "./checks.js";
 
+function say(ctx: Ctx, line: string): void {
+  ctx.out(line);
+  ctx.progress.line(line);
+}
+
 /**
  * The command for the test files that import a changed source file directly. With no such test it is "", and the
- * progress log says why the check is skipped.
+ * progress log says why the check is skipped. When the imports cannot be analysed, the command is for the changed
+ * source files, and the log says why.
  */
 function commandFor(ctx: Ctx, task: CycleRecord): string {
   const sources = taskRelatedSources(ctx, task);
   if (sources.length === 0) return "";
-  const cmd = relatedCommand(ctx.cfg.commands.related, directImporters(ctx.projectDir, sources, ctx.cfg.testGlobs));
-  if (cmd === "") {
-    const line = `related check skipped: no test file imports a changed source file directly (${sources.join(", ")})`;
-    ctx.out(line);
-    ctx.progress.line(line);
+  const why = cannotAnalyse(ctx.projectDir, sources);
+  if (why !== null) {
+    say(ctx, `related check runs on the changed source files: ${why}`);
+    return relatedCommand(ctx.cfg.commands.related, sources);
   }
+  const cmd = relatedCommand(ctx.cfg.commands.related, directImporters(ctx.projectDir, sources, ctx.cfg.testGlobs));
+  if (cmd === "") say(ctx, `related check skipped: no test file imports a changed source file directly (${sources.join(", ")})`);
   return cmd;
 }
 

@@ -6,9 +6,11 @@
   `commands.related` is now those test files, not the changed source files. Before, a runner followed the module graph,
   and a core file pulled in almost every slow test. If no test imports a changed file directly, the driver skips the
   check and the progress log says why. Direct means a static import or require of a relative path in a JS or TS file.
-  **Quality floor:** this one is lower than before. A test that reaches a changed file only through another module no
-  longer runs per task; the full test run (CI) still runs it. For other languages, path aliases and package names the
-  driver finds no importer, so the check is skipped.
+  If a changed source file is not JS or TS, or a `tsconfig.json` or `jsconfig.json` sets `compilerOptions.paths`,
+  `{files}` stays the changed source files, and the progress log says so.
+  **Quality floor:** this one is lower than before in the JS and TS repos the driver can analyse. A test that reaches a
+  changed file only through another module, a package name or a dynamic import no longer runs per task; the full test
+  run (CI) still runs it.
 
 ## 0.6.11 — The planner as its own command; the related check runs once per task
 

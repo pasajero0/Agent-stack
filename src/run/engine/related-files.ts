@@ -1,8 +1,9 @@
 /**
  * Q1: what the related check runs. `commands.related` is given only the test files that import a changed source file
  * directly. Given the source files, a runner follows the module graph, and a core file then pulls in almost every slow
- * test (#133). Direct means a static import, re-export or require of a relative path in a JS or TS file. Path aliases,
- * package names, dynamic imports and other languages are not followed.
+ * test (#133). Direct means a static import, re-export or require of a relative path in a JS or TS file. Package names
+ * and dynamic imports are not followed. With another language or path aliases the command is given the changed source
+ * files instead (`cannotAnalyse`).
  */
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
@@ -44,15 +45,69 @@ function targets(from: string, spec: string): string[] {
   ];
 }
 
+/** The tracked and untracked files of the repository. */
+function repoFiles(dir: string): string[] {
+  const listed = git(dir, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
+  // A silent empty list would skip the check, so a git that fails stops the step.
+  if (!listed.ok) throw new RunError(`git ls-files failed: ${listed.stderr.trim()}`, 1);
+  return [...new Set(listed.stdout.split("\0"))];
+}
+
+/** A JSON string (kept), else what tsconfig allows on top of JSON: first comments, then trailing commas. */
+const COMMENT = /("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
+const TRAILING_COMMA = /("(?:\\.|[^"\\])*")|,(?=\s*[}\]])/g;
+
+interface TsConfig {
+  extends?: string | string[];
+  compilerOptions?: { paths?: unknown };
+}
+
+/**
+ * Why the config `file`, or one it extends by a relative path, may hold path aliases; null when it does not. A missing
+ * file holds none. A package name in `extends` is not followed.
+ */
+function aliasesIn(dir: string, file: string, seen: Set<string>): string | null {
+  if (seen.has(file)) return null;
+  seen.add(file);
+  let config: TsConfig | null;
+  try {
+    const body = readFileSync(join(dir, file), "utf8").replace(/^\uFEFF/, "");
+    config = JSON.parse(body.replace(COMMENT, "$1").replace(TRAILING_COMMA, "$1")) as TsConfig | null;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "ENOENT" ? null : `${file} cannot be read`;
+  }
+  if (config?.compilerOptions?.paths !== undefined) return `${file} sets compilerOptions.paths`;
+  for (const base of [config?.extends ?? []].flat()) {
+    if (!base.startsWith(".")) continue;
+    const path = posix.join(posix.dirname(file), base);
+    const why = aliasesIn(dir, path.endsWith(".json") ? path : `${path}.json`, seen);
+    if (why !== null) return why;
+  }
+  return null;
+}
+
+/**
+ * Why `directImporters` cannot be trusted for these `sources`; null when it can. It reads only relative imports in JS
+ * and TS, so another language or a path alias would hide an importer. Every tsconfig.json and jsconfig.json counts,
+ * also that of a package inside the repository.
+ */
+export function cannotAnalyse(dir: string, sources: string[]): string | null {
+  const other = sources.find((p) => !SCRIPT_FILE.test(p));
+  if (other !== undefined) return `${other} is not JavaScript or TypeScript`;
+  const seen = new Set<string>();
+  for (const file of repoFiles(dir).filter((p) => /(?:^|\/)[jt]sconfig\.json$/.test(p))) {
+    const why = aliasesIn(dir, file, seen);
+    if (why !== null) return why;
+  }
+  return null;
+}
+
 /**
  * The test files (tracked or untracked, under `testGlobs`) that import one of `sources` directly. A file that another
  * test file imports is a helper and is left out: a runner given a helper runs every test that imports it.
  */
 export function directImporters(dir: string, sources: string[], testGlobs: string[]): string[] {
-  const listed = git(dir, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
-  // A silent empty list would skip the check, so a git that fails stops the step.
-  if (!listed.ok) throw new RunError(`git ls-files failed: ${listed.stderr.trim()}`, 1);
-  const tests = [...new Set(listed.stdout.split("\0"))].filter((p) => SCRIPT_FILE.test(p) && isTestFile(testGlobs, p));
+  const tests = repoFiles(dir).filter((p) => SCRIPT_FILE.test(p) && isTestFile(testGlobs, p));
   const imports = tests.map((file) => {
     let body = "";
     try {

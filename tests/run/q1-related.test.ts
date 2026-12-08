@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { loadRunConfig } from "../../src/run/config.js";
-import { directImporters, relatedCommand, relatedSources } from "../../src/run/engine/related-files.js";
+import { cannotAnalyse, directImporters, relatedCommand, relatedSources } from "../../src/run/engine/related-files.js";
 import { startRun } from "../../src/run/engine/index.js";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
@@ -87,6 +87,55 @@ describe("Q1: directImporters", () => {
   });
 });
 
+describe("Q1: cannotAnalyse", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "q1-analyse-"));
+    git(dir, "init", "-q");
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  const ALIASES = '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }';
+
+  it("Q1: JS and TS files without path aliases can be analysed", () => {
+    write(dir, "tsconfig.json", '{ "compilerOptions": { "strict": true } }');
+    expect(cannotAnalyse(dir, ["src/a.ts", "src/b.tsx", "c.mjs", "d.cjs", "e.jsx"])).toBeNull();
+  });
+
+  it("Q1: a changed file in another language cannot be analysed", () => {
+    expect(cannotAnalyse(dir, ["src/a.ts", "tool.py"])).toBe("tool.py is not JavaScript or TypeScript");
+  });
+
+  it.each(["tsconfig.json", "jsconfig.json", "packages/web/tsconfig.json"])("Q1: compilerOptions.paths in %s cannot be analysed", (file) => {
+    write(dir, file, ALIASES);
+    expect(cannotAnalyse(dir, ["src/a.ts"])).toBe(`${file} sets compilerOptions.paths`);
+  });
+
+  it("Q1: comments and trailing commas are read; the word paths in a comment or a string does not count", () => {
+    write(dir, "tsconfig.json", '{\n  // "paths": {}\n  /* "paths" */\n  "include": ["src/**/*", "paths",],\n}\n');
+    expect(cannotAnalyse(dir, ["src/a.ts"])).toBeNull();
+    write(dir, "tsconfig.json", '{\r\n  "include": ["src/**/*"], // all\r\n  "compilerOptions": { "paths": { "@/*": ["./src/*"], }, },\r\n}\r\n');
+    expect(cannotAnalyse(dir, ["src/a.ts"])).toBe("tsconfig.json sets compilerOptions.paths");
+  });
+
+  it("Q1: paths from a config that tsconfig.json extends count", () => {
+    write(dir, "config/base.json", ALIASES);
+    write(dir, "config/mid.json", '{ "extends": "./base" }');
+    write(dir, "tsconfig.json", '{ "extends": ["@tsconfig/node20/tsconfig.json", "./config/mid.json"] }');
+    expect(cannotAnalyse(dir, ["src/a.ts"])).toBe("config/base.json sets compilerOptions.paths");
+  });
+
+  it("Q1: a config that cannot be parsed cannot be analysed", () => {
+    write(dir, "tsconfig.json", "{ nope");
+    expect(cannotAnalyse(dir, ["src/a.ts"])).toBe("tsconfig.json cannot be read");
+  });
+
+  it("Q1: configs that extend each other end", () => {
+    write(dir, "tsconfig.json", '{ "extends": "./other.json" }');
+    write(dir, "other.json", '{ "extends": "./tsconfig.json" }');
+    expect(cannotAnalyse(dir, ["src/a.ts"])).toBeNull();
+  });
+});
+
 describe("Q1: the config reads commands.related", () => {
   let dir: string;
   beforeEach(() => {
@@ -145,6 +194,25 @@ describe("Q1: the related check item", () => {
     expect(cmds(r)).toEqual(["bash .git/test.sh"]);
     expect(progress(r)).toContain("\trelated:task-1\trelated check skipped: no test file imports a changed source file directly (src/lonely.ts)");
     expect(r.run().tasks[0]?.commit).not.toBeNull();
+  });
+
+  it("Q1: a changed file in another language sends every changed source file to the command, and the progress log says so", async () => {
+    const r = stubbed(true);
+    r.script([impl({ writes: { "src/a.ts": "export {};\n", "tool.py": "x = 1\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
+    expect(cmds(r)).toEqual(["bash .git/test.sh", "bash .git/rel.sh './src/a.ts' './tool.py'"]);
+    expect(progress(r)).toContain("\trelated:task-1\trelated check runs on the changed source files: tool.py is not JavaScript or TypeScript");
+  });
+
+  it("Q1: with path aliases the command gets the changed source files, also when no test imports them", async () => {
+    const r = stubbed(true);
+    write(r.dir, "tsconfig.json", '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }');
+    git(r.dir, "add", "-A");
+    git(r.dir, "commit", "-q", "-m", "chore: aliases");
+    r.script([impl({ writes: { "src/lonely.ts": "export {};\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
+    expect(cmds(r)).toEqual(["bash .git/test.sh", "bash .git/rel.sh './src/lonely.ts'"]);
+    expect(progress(r)).toContain("\trelated:task-1\trelated check runs on the changed source files: tsconfig.json sets compilerOptions.paths");
   });
 
   it("Q1: with related set and only a doc changed, there is no item", async () => {
