@@ -4,8 +4,9 @@ CLI that deploys a **Claude Code** harness (hooks, gates, subagents, skills) ont
 manages MCP servers. Single-package ESM TypeScript CLI. Claude Code only — earlier multi-provider
 ideas live in git history, not in the code.
 
-Version: see `package.json`; themes by version: `CHANGELOG.md` (0.4.x = the driver, 0.5.x = security and isolation). The one plan (order of work, open decisions,
-backlog, security audit): `.claude/tmp/roadmap-plan.md`. Inputs it cites: `.claude/tmp/sources/`; done plans:
+Version: see `package.json`; themes by version: `CHANGELOG.md` (0.4.x = the driver, 0.5.x = security and isolation).
+The one plan (order of work, open decisions, backlog): `docs/roadmap.md`. Full old text, security audit included:
+`.claude/tmp/archive/roadmap-2026-12-08.md`. Inputs it cites: `.claude/tmp/sources/`; done plans:
 `.claude/tmp/plans-done.md`.
 
 ## Stack & tooling
