@@ -364,11 +364,26 @@ describe("preflight", () => {
     expect(ms).toBeLessThan(2000);
   });
 
-  it("is the package.json script preflight and CONTRIBUTING.md names it in the release order", () => {
+  it("AC-14: is the package.json script preflight, and the docs say its items come from gates.json", () => {
     const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { scripts: Record<string, string> };
     expect(pkg.scripts.preflight).toBe("node scripts/preflight.mjs");
     const doc = readFileSync(new URL("../../CONTRIBUTING.md", import.meta.url), "utf8");
     const order = doc.slice(doc.indexOf("**Release order**"), doc.indexOf("## Defects"));
     expect(order).toContain("pnpm preflight");
+    const step6 = order.slice(order.search(/^6\. /m));
+    for (const word of ["pnpm preflight", ".claude/gates.json", "{branch}", "{version}", "{base}", "scope", "--skip-slow"]) {
+      expect(step6).toContain(word);
+    }
+    expect(step6).not.toContain("pnpm test:slow");
+    expect(step6).not.toContain("docs/metrics/evals.csv");
+    const changelog = readFileSync(new URL("../../CHANGELOG.md", import.meta.url), "utf8");
+    const section = changelog.split(/^## /m).find((part) => part.startsWith("0.6.12")) ?? "";
+    expect(section.split(/\r?\n/).find((line) => line.includes("pnpm preflight"))).toContain("gates.json");
+  });
+
+  it("AC-15: CI still runs the release version check and commitlint itself", () => {
+    const ci = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
+    expect(ci).toMatch(/run: node scripts\/release-version-check\.mjs /);
+    expect(ci).toMatch(/run: pnpm exec commitlint /);
   });
 });

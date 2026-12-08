@@ -2,8 +2,8 @@
 
 ## 0.6.12 (unreleased)
 
-- **`pnpm preflight` before a push** (this repo only, not shipped). It runs the CI steps that can run locally and, on a
-  release branch, checks the changelog heading, the retro and the evals row. See CONTRIBUTING.md → Evals.
+- **`pnpm preflight` before a push** (this repo only, not shipped). Its items come from `gates.json`, key `preflight`.
+  An item can run on release branches only, or be marked slow. See CONTRIBUTING.md → Evals.
 - **A full check at the end of a story run.** The new optional key `commands.full` in `gates.json` runs once at
   `gate:measure`, after all sub-tasks. An earlier green check on the same tree never skips it. A task run does not run
   it. A red full check shows on the measure card like a red test command. Run `agent-stack update`, so the allow list

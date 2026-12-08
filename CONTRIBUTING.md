@@ -107,13 +107,12 @@ For a release, raise the version in `package.json` first, then run the evals: th
 5. Retro: `docs/retro/<version>.md`, before the merge. It answers four questions with numbers that name their
    source: the numbers (wall time, commits, runs, cost, red CI pushes, evals, run speed, `health`), what went well,
    what went badly, and what to improve and how each improvement is measured. Example: `docs/retro/0.6.8.md`.
-6. Before the push, run `pnpm preflight`. It runs the CI steps that can run on your machine: the release version
-   check for the current branch, typecheck, build, `pnpm test:fast`, `pnpm defects --check`, commitlint for every
-   commit from `main` to `HEAD`, and `pnpm test:slow`. On a `release/<version>` branch it also checks that
-   `CHANGELOG.md` has a heading for the version, `docs/retro/<version>.md` exists, and `docs/metrics/evals.csv` has
-   a row for the version. It runs every item, prints one line for each, and exits 1 if an item failed.
-   `pnpm preflight --skip-slow` leaves out the slow tests. It does not run `pnpm test:procs` or
-   `pnpm install --frozen-lockfile`, and it proves your OS and Node version only: CI still checks Linux.
+6. Before the push, run `pnpm preflight`. Its items come from `.claude/gates.json → preflight`: each has a `name`
+   and a `command`. A command may use three placeholders: `{branch}` (the current branch), `{version}` (from a
+   `release/<version>` branch) and `{base}` (the merge base of `HEAD` and `origin/<baseBranch>`, else
+   `baseBranch`). An item with `scope` `"release"` runs only on a `release/<version>` branch.
+   `pnpm preflight --skip-slow` leaves out the items marked `slow`. It runs every other item, prints the result of
+   each, and exits 1 if an item failed. It proves your OS and Node version only: CI still checks Linux.
 
 ## Defects
 
