@@ -19,6 +19,7 @@ interface Prop {
   enum?: string[];
   "x-group"?: string;
   properties?: Record<string, Prop>;
+  items?: Prop & { additionalProperties?: unknown };
 }
 interface Schema {
   additionalProperties?: unknown;
@@ -143,7 +144,7 @@ describe("Q1 gates.json schema", () => {
         },
       },
     });
-    expect((preflight as { items: Prop & Schema }).items.additionalProperties).not.toBe(false);
+    expect(preflight.items!.additionalProperties).not.toBe(false);
     expect(preflight.description).toContain("the harness does not run");
     expect(schema.properties.baseBranch!.description).toContain("the base of {base} in preflight");
 

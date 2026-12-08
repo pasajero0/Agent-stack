@@ -199,6 +199,7 @@ Detected for node, python, go and rust (other stacks get empty defaults to fill 
 | `glossary` | the glossary `trace` checks spec Terms against: each `- **Term**` in a spec's `## Terms` is a headword there or is marked `(local)`. Default `docs/GLOSSARY.md` when it exists; `""` turns the check off. Optional, not in the seed |
 | `slo` | code-health limits on changed files: `maxFileLines` (400), `newDependencies` (null = report only) |
 | `health` | project metrics: `[{"name": "complexity", "command": "… {files} …", "max": 0}]` — detected for ESLint and ruff |
+| `preflight` | checks before a push, for a preflight script of the project; the harness does not run them: `[{"name": "typecheck", "command": "pnpm typecheck"}]`. Optional per item: `scope` (`all` or `release`), `slow`. Optional, not in the seed |
 | `docsLayout` | where Markdown files belong; `health` lists a changed `.md` outside these globs (a hint, never a block). Root-level `*.md` always fits. Set for a monorepo (see below), empty otherwise |
 | `codeBy` | `"driver"` (default, in the seed): only a live `agent-stack run` call may edit code; a chat runs the work with `/drive`. `"anyone"` is the emergency exit: a human sets it to let the chat edit code |
 | `specFlow` | how a human approves a spec: `"merge"` (default, for a team: the spec branch is merged into the base branch) or `"branch"` (one person: spec, plan and code in the current branch; the driver's gate:spec-approve is the approval, a later spec change is approved again). Optional, not in the seed |
