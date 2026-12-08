@@ -178,7 +178,7 @@ The old plan is not in git yet: it is in Russian and names outside projects. It 
 | What | File |
 | --- | --- |
 | Full text of the old plan, frozen 08/12 (Russian): releases 0.4.3–0.6.12, security audit (V1–V17, 4.G1–4.G15, supply chain), know-how Н1–Н9, backlog with full text, invariants and decisions, critic design, factory notes | `.claude/tmp/archive/roadmap-2026-12-08.md` (local) |
-| Measures journal | `docs/metrics/measures-2026-11.md`; rows from 12/2026 in the old plan, «Журнал замеров» |
+| Measures journal | `docs/metrics/measures-2026-11.md`, `docs/metrics/measures-2026-12.md` |
 | Done plans and their commits | `.claude/tmp/plans-done.md` (local); plan files in `.claude/tmp/archive/plans/` |
 | Research inputs and repo registry | `.claude/tmp/sources/` (local; to `docs/research/` after outside names are removed) |
 | Plan before 20/11 | `.claude/tmp/archive/roadmap-2026-11-20.md` (local) |
