@@ -25,6 +25,7 @@
     "typecheck": "tsc --noEmit",
     "defects": "node scripts/defect-causes.mjs",
     "evals:check": "node scripts/evals-readme-check.mjs",
+    "preflight": "node scripts/preflight.mjs",
     "prepare": "husky || true",
     "prepublishOnly": "pnpm build && pnpm typecheck && pnpm test"
   },
