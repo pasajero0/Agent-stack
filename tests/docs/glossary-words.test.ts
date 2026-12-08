@@ -71,7 +71,7 @@ const ALLOW: readonly Allowed[] = [
   { file: "templates/claude/hooks/gates-lib.sh", text: "the hook word quick", reason: OLD_RUN_FILE },
   { file: "templates/claude/hooks/gates-lib.sh", text: '($m == "quick" and .mode == "task")', reason: OLD_RUN_FILE },
   { file: "templates/claude/hooks/spec-gate.sh", text: "driver_run_on_branch quick && exit 0", reason: OLD_RUN_FILE },
-  { file: "src/run/engine/plan-file.ts", text: 'const OLD_PLAN_FILE = "tasks.json";', reason: OLD_PLAN },
+  { file: "src/run/plan-path.ts", text: 'const OLD_PLAN_FILE = "tasks.json";', reason: OLD_PLAN },
   { file: "templates/claude/hooks/gates-lib.sh", text: "subtasks.json, or the old tasks.json", reason: OLD_PLAN },
   { file: "templates/claude/hooks/gates-lib.sh", text: '[ -f "$d/tasks.json" ]; then', reason: OLD_PLAN },
   { file: "templates/claude/hooks/gates-lib.sh", text: `printf '%s' "$d/tasks.json"`, reason: OLD_PLAN },
