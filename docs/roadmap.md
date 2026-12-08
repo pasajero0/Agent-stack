@@ -31,7 +31,7 @@ The Owner chose List 1 on 08/12. List 2 moves to 0.6.13.
 | --- | --- | --- | --- |
 | A | Evals baseline on 0.6.11: two runs on one commit (baseline and noise). Done: run 1 `629af6b`, run 2 `26501d8`; pass 1.00 both, cost and time differ under 1 % | 0.5 / $4 | 4 releases without a measure; the quality floor cannot be checked |
 | H | Time targets in `run --stats`: minutes per task and per story against a target | 1 / $2–3 | time is the main problem and has no target; it measures B |
-| B | Narrow related check for core files (#133); then `checkTimeoutMin` back to 15 | 3 / $5–10 | 43 % of the last story run; speeds up every later run |
+| B | Checks in tiers (#133, decided 08/12): B1 after each task only the slow tests that import a changed file; B2 the full set (fast + slow) once at the end of a story; a task run adds nothing; CI runs all before a release. After 2 weeks: count what the end check caught that B1 missed; near zero → full set only in CI. Then `checkTimeoutMin` back to 15 | 3 / $5–10 | since 05/12 tests take 74 % of driver work time (related 13–23 %); 08/12 H2 broke a slow test that no check ran |
 | D | Order in docs: this file (done 08/12), done plans to the archive (done 08/12); `sources/`, the journal of done plans and one-off chat files wait (outside names, language, the Owner says yes first) | 1–2 / $0 | the old plan had 1690 lines |
 | C | Evals for growth: 3–5 eval tasks from real failures, in story mode (next after A, H, B) | 3–4 / $10+ | shows whether a harness change helps |
 
