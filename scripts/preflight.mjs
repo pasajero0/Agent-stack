@@ -48,6 +48,37 @@ function evalsProblem(root, version) {
   return rows.some((row) => row[column] === version) ? null : `${file} has no row for ${version}`;
 }
 
+const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+const isText = (value) => typeof value === "string" && value !== "";
+
+/** The first problem of one preflight item, or null. `names` holds the names of the earlier items. */
+function itemProblem(item, names) {
+  if (!isObject(item)) return "not an object";
+  if (!isText(item.name)) return "name must be a non-empty string";
+  if (!isText(item.command)) return "command must be a non-empty string";
+  if (item.scope !== undefined && item.scope !== "all" && item.scope !== "release") return 'scope must be "all" or "release"';
+  if (item.slow !== undefined && typeof item.slow !== "boolean") return "slow must be true or false";
+  const earlier = names.indexOf(item.name);
+  return earlier < 0 ? null : `name repeats item ${earlier + 1}`;
+}
+
+/** Checks the parsed .claude/gates.json; returns null, or the line that names the first problem. */
+export function validateConfig(parsed) {
+  if (!isObject(parsed)) return "preflight: .claude/gates.json must be an object";
+  if (parsed.baseBranch !== undefined && !isText(parsed.baseBranch)) {
+    return "preflight: .claude/gates.json → baseBranch must be a non-empty string";
+  }
+  if (parsed.preflight === undefined) return null;
+  if (!Array.isArray(parsed.preflight)) return "preflight: .claude/gates.json → preflight must be a list";
+  const names = [];
+  for (const [index, item] of parsed.preflight.entries()) {
+    const problem = itemProblem(item, names);
+    if (problem) return `preflight: bad item ${index + 1} (${isText(item?.name) ? item.name : "no name"}): ${problem}`;
+    names.push(item.name);
+  }
+  return null;
+}
+
 /** Runs every item and returns the exit code. `run(cmd, args)` returns `{ status, output }`. */
 export function preflight({ root, argv, run, log }) {
   const unknown = argv.find((a) => a !== "--skip-slow" && a !== "--");

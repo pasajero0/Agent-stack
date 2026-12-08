@@ -1,12 +1,16 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 type Result = { status: number | null; output: string };
 type Options = { root: string; argv: string[]; run: (cmd: string, args: string[]) => Result; log: (line: string) => void };
 const scriptPath = "../../scripts/preflight.mjs";
-const { preflight } = (await import(scriptPath)) as { preflight: (options: Options) => number };
+const { preflight, validateConfig } = (await import(scriptPath)) as {
+  preflight: (options: Options) => number;
+  validateConfig: (parsed: unknown) => string | null;
+};
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -48,6 +52,131 @@ function check(options: { root?: string; branch?: string; argv?: string[]; fail?
 }
 
 const COMMITLINT = "pnpm exec commitlint --from main --to HEAD";
+
+describe("validateConfig", () => {
+  const good = { name: "a", command: "true" };
+  const items = (...list: unknown[]) => validateConfig({ preflight: list });
+
+  it("AC-9: accepts a good config, a missing or empty list and unknown fields", () => {
+    expect(validateConfig({})).toBeNull();
+    expect(validateConfig({ preflight: [] })).toBeNull();
+    expect(validateConfig({ baseBranch: "main", other: 1 })).toBeNull();
+    expect(items(good, { name: "b", command: "true", scope: "all", slow: false })).toBeNull();
+    expect(items({ ...good, scope: "release", slow: true, extra: 1 })).toBeNull();
+  });
+
+  // Each row is wrapped: it.each spreads an array row into arguments.
+  it.each([[null], [[]], ["x"]])("AC-9: rejects %j as not an object", (parsed) => {
+    expect(validateConfig(parsed)).toBe("preflight: .claude/gates.json must be an object");
+  });
+
+  it.each(["", 1, null])("AC-9: rejects baseBranch %j, before it looks at the list", (baseBranch) => {
+    expect(validateConfig({ baseBranch, preflight: "x" })).toBe(
+      "preflight: .claude/gates.json → baseBranch must be a non-empty string",
+    );
+  });
+
+  it.each([null, {}, "x"])("AC-9: rejects preflight %j as not a list", (preflight) => {
+    expect(validateConfig({ preflight })).toBe("preflight: .claude/gates.json → preflight must be a list");
+  });
+
+  it.each([[null], [[]], ["x"]])("AC-9: names item %j as not an object", (item) => {
+    expect(items(good, item)).toBe("preflight: bad item 2 (no name): not an object");
+  });
+
+  it.each([undefined, "", 1])("AC-9: rejects the name %j, before the command", (name) => {
+    expect(items({ name })).toBe("preflight: bad item 1 (no name): name must be a non-empty string");
+  });
+
+  it.each([undefined, "", 1])("AC-9: rejects the command %j, before the scope", (cmd) => {
+    expect(items({ name: "a", command: cmd, scope: "x" })).toBe(
+      "preflight: bad item 1 (a): command must be a non-empty string",
+    );
+  });
+
+  it("AC-9: rejects another scope, before slow", () => {
+    expect(items({ ...good, scope: "main", slow: 1 })).toBe('preflight: bad item 1 (a): scope must be "all" or "release"');
+  });
+
+  it("AC-9: rejects a slow that is not true or false, before a repeated name", () => {
+    expect(items(good, { ...good, slow: "yes" })).toBe("preflight: bad item 2 (a): slow must be true or false");
+  });
+
+  it("AC-9: names the later item and the earlier one for a repeated name", () => {
+    expect(items({ name: "b", command: "true" }, good, good)).toBe("preflight: bad item 3 (a): name repeats item 2");
+  });
+
+  it("AC-9: names only the first bad item", () => {
+    expect(items(good, { name: "b" }, null)).toBe("preflight: bad item 2 (b): command must be a non-empty string");
+  });
+
+});
+
+/**
+ * The AC-12 check for one repo root: the validation line, then one line per `node scripts/<file>` that does not
+ * exist. A missing gates.json or a missing `preflight` key gives no problem: CI has no .claude/ folder.
+ */
+function gatesProblems(root: string): string[] {
+  const file = join(root, ".claude/gates.json");
+  if (!existsSync(file)) return [];
+  const config = JSON.parse(readFileSync(file, "utf8")) as unknown;
+  if (typeof config !== "object" || config === null || !("preflight" in config)) return [];
+  const invalid = validateConfig(config);
+  if (invalid) return [invalid];
+  const list = (config as { preflight: { command: string }[] }).preflight;
+  const scripts = list.flatMap((item) => [...item.command.matchAll(/\bnode\s+(scripts\/[^\s;&|"')]+)/g)].map((m) => m[1]));
+  return scripts.filter((script) => !existsSync(join(root, script))).map((script) => `${script} does not exist`);
+}
+
+describe("gates.json preflight list (AC-12)", () => {
+  /** A repo root with `scripts/ok.mjs` and the given .claude/gates.json text (none for null). */
+  function gatesRepo(gates: unknown): string {
+    const root = mkdtempSync(join(tmpdir(), "preflight-gates-"));
+    dirs.push(root);
+    mkdirSync(join(root, "scripts"));
+    writeFileSync(join(root, "scripts/ok.mjs"), "");
+    if (gates !== null) {
+      mkdirSync(join(root, ".claude"));
+      writeFileSync(join(root, ".claude/gates.json"), JSON.stringify(gates));
+    }
+    return root;
+  }
+
+  it("AC-12: this repo's preflight list, if any, is valid and names existing scripts", () => {
+    expect(gatesProblems(fileURLToPath(new URL("../..", import.meta.url)))).toEqual([]);
+  });
+
+  it("AC-12: a missing gates.json passes with nothing to check", () => {
+    expect(gatesProblems(gatesRepo(null))).toEqual([]);
+  });
+
+  it("AC-12: a gates.json without the preflight key passes with nothing to check", () => {
+    expect(gatesProblems(gatesRepo({ baseBranch: "main" }))).toEqual([]);
+  });
+
+  it("AC-12: a valid list whose node scripts exist passes", () => {
+    const preflight = [
+      { name: "ok", command: "node scripts/ok.mjs {branch}" },
+      { name: "pnpm", command: "pnpm typecheck", scope: "release", slow: true },
+    ];
+    expect(gatesProblems(gatesRepo({ preflight }))).toEqual([]);
+  });
+
+  it("AC-12: a node script that does not exist fails and is named", () => {
+    const preflight = [
+      { name: "ok", command: "node scripts/ok.mjs" },
+      { name: "gone", command: "node scripts/gone.mjs changelog {version}" },
+    ];
+    expect(gatesProblems(gatesRepo({ preflight }))).toEqual(["scripts/gone.mjs does not exist"]);
+  });
+
+  it("AC-12: a list that fails the AC-9 validation fails with the AC-9 line", () => {
+    const preflight = [{ name: "ok", command: "node scripts/ok.mjs", scope: "main" }];
+    expect(gatesProblems(gatesRepo({ preflight }))).toEqual([
+      'preflight: bad item 1 (ok): scope must be "all" or "release"',
+    ]);
+  });
+});
 
 describe("preflight", () => {
   it("runs the CI steps in order and exits 0 when every item is ok", () => {
