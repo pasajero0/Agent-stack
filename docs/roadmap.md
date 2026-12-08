@@ -94,8 +94,11 @@ Not now: a second line of work on this machine. First: fast checks, a waiting lo
 9. Work email in git history (3 root commits, tag `v0.1.0`): rewrite or keep. Open since 19/11.
 10. Assurance levels (critical / standard / fast by how critical the code is): accept the draft ADR or not. First a
     measure: evals with review off, to see what review buys (`.claude/tmp/adr-assurance-levels-draft.md`).
-11. Task brief (no work without a plan; escalation to a story by rule): accept the draft ADR or not; it changes
-    ADR 0016 (`.claude/tmp/adr-task-brief-draft.md`). Release: after B, or 0.6.13.
+11. Task brief — the Owner chose 09/12: a small task gets a short plan written by opus (1–2 min); a story, or a
+    task the short plan or the result shows to be bigger, escalates to the full planner. A night run may use the full
+    planner at once (more cost, no Owner time). Measure behind it: the preflight task without a plan missed the main
+    requirement ($0.48); with the full planner it met all 15 criteria ($10.18, spec 3 rounds). Open: accept the ADR
+    draft (`.claude/tmp/adr-task-brief-draft.md`); release 0.6.13.
 
 ## Backlog (one line each; full text in the old plan, see the last section)
 
