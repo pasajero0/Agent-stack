@@ -117,6 +117,8 @@ Driver speed and stops:
 - Measure first, then decide: repeated denials (Н8), a Stop hook in the implementer (Н9), context budget (Н7).
 - Assurance levels: the route, review, checks and attempts follow how critical the code is (decision 10).
 - Task brief before every task: scout + short plan, no default size, escalation to a story (decision 11).
+- Preflight runner shipped in the harness with a default list (`.claude/bin/preflight`); today the key is in the schema and each project writes its own list (Owner 08/12).
+- A role that wants a file gone marks it `@deprecated delete:` and removes its imports, never BLOCKED; the accept card lists marked files; the operator checks them against plan and spec, the Owner says yes, `clean-deprecated` deletes in its own commit (Owner 09/12, #143). Planned next in 0.6.12.
 
 Evals:
 - Find what made evals cost +83 % from 0.6.7 to 0.6.11: a run with `--keep`, cost per role from `run.json`.
