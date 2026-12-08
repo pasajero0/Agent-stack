@@ -5,7 +5,7 @@
  * and dynamic imports are not followed. With another language or path aliases the command is given the changed source
  * files instead (`cannotAnalyse`).
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { dashSafe, shellQuote } from "../checks.js";
 import { RunError } from "../errors.js";
@@ -57,30 +57,37 @@ function repoFiles(dir: string): string[] {
 const COMMENT = /("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
 const TRAILING_COMMA = /("(?:\\.|[^"\\])*")|,(?=\s*[}\]])/g;
 
-interface TsConfig {
-  extends?: string | string[];
-  compilerOptions?: { paths?: unknown };
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** The config file a relative `extends` means: `<path>.json`, or `<path>/tsconfig.json` when there is no such file. */
+function extended(dir: string, path: string): string {
+  if (path.endsWith(".json")) return path;
+  return existsSync(join(dir, `${path}.json`)) ? `${path}.json` : posix.join(path, "tsconfig.json");
 }
 
 /**
  * Why the config `file`, or one it extends by a relative path, may hold path aliases; null when it does not. A missing
- * file holds none. A package name in `extends` is not followed.
+ * file holds none. A package name in `extends`, or an entry that is not a string, is not followed. It does not throw:
+ * a config that cannot be read, or has an unexpected shape, is a reason.
  */
 function aliasesIn(dir: string, file: string, seen: Set<string>): string | null {
   if (seen.has(file)) return null;
   seen.add(file);
-  let config: TsConfig | null;
+  let config: unknown;
   try {
     const body = readFileSync(join(dir, file), "utf8").replace(/^\uFEFF/, "");
-    config = JSON.parse(body.replace(COMMENT, "$1").replace(TRAILING_COMMA, "$1")) as TsConfig | null;
+    config = JSON.parse(body.replace(COMMENT, "$1").replace(TRAILING_COMMA, "$1"));
   } catch (e) {
     return (e as NodeJS.ErrnoException).code === "ENOENT" ? null : `${file} cannot be read`;
   }
-  if (config?.compilerOptions?.paths !== undefined) return `${file} sets compilerOptions.paths`;
-  for (const base of [config?.extends ?? []].flat()) {
-    if (!base.startsWith(".")) continue;
-    const path = posix.join(posix.dirname(file), base);
-    const why = aliasesIn(dir, path.endsWith(".json") ? path : `${path}.json`, seen);
+  const unexpected = `${file} has an unexpected shape`;
+  if (!isObject(config)) return unexpected;
+  const { compilerOptions = {}, extends: bases = [] } = config;
+  if (!isObject(compilerOptions) || !(typeof bases === "string" || Array.isArray(bases))) return unexpected;
+  if (compilerOptions.paths !== undefined) return `${file} sets compilerOptions.paths`;
+  for (const base of [bases].flat()) {
+    if (typeof base !== "string" || !base.startsWith(".")) continue;
+    const why = aliasesIn(dir, extended(dir, posix.join(posix.dirname(file), base)), seen);
     if (why !== null) return why;
   }
   return null;

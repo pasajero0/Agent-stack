@@ -129,6 +129,37 @@ describe("Q1: cannotAnalyse", () => {
     expect(cannotAnalyse(dir, ["src/a.ts"])).toBe("tsconfig.json cannot be read");
   });
 
+  it("Q1: an extends entry that is not a string is skipped, the other entries are followed", () => {
+    write(dir, "base.json", ALIASES);
+    write(dir, "tsconfig.json", '{ "extends": [5, null, {}, ["./x"], "./base.json"] }');
+    expect(cannotAnalyse(dir, ["src/a.ts"])).toBe("base.json sets compilerOptions.paths");
+    write(dir, "tsconfig.json", '{ "extends": [5, null] }');
+    expect(cannotAnalyse(dir, ["src/a.ts"])).toBeNull();
+  });
+
+  it.each(["null", "[]", "5", '"text"', '{ "compilerOptions": 5 }', '{ "compilerOptions": null }', '{ "compilerOptions": [] }', '{ "extends": 5 }', '{ "extends": {} }'])(
+    "Q1: a config of an unexpected shape cannot be analysed: %s",
+    (body) => {
+      write(dir, "tsconfig.json", body);
+      expect(cannotAnalyse(dir, ["src/a.ts"])).toBe("tsconfig.json has an unexpected shape");
+    }
+  );
+
+  it("Q1: a relative extends without .json means <path>/tsconfig.json when <path>.json does not exist", () => {
+    // Ignored, so the search does not find it by name: only extends leads to it.
+    write(dir, ".gitignore", "shared/\n");
+    write(dir, "shared/tsconfig.json", ALIASES);
+    write(dir, "app/tsconfig.json", '{ "extends": "../shared" }');
+    expect(cannotAnalyse(dir, ["src/a.ts"])).toBe("shared/tsconfig.json sets compilerOptions.paths");
+  });
+
+  it("Q1: <path>.json is read before <path>/tsconfig.json", () => {
+    write(dir, "base.json", ALIASES);
+    write(dir, "base/tsconfig.json", "{}");
+    write(dir, "tsconfig.json", '{ "extends": "./base" }');
+    expect(cannotAnalyse(dir, ["src/a.ts"])).toBe("base.json sets compilerOptions.paths");
+  });
+
   it("Q1: configs that extend each other end", () => {
     write(dir, "tsconfig.json", '{ "extends": "./other.json" }');
     write(dir, "other.json", '{ "extends": "./tsconfig.json" }');

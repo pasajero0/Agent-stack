@@ -7,7 +7,8 @@
   and a core file pulled in almost every slow test. If no test imports a changed file directly, the driver skips the
   check and the progress log says why. Direct means a static import or require of a relative path in a JS or TS file.
   If a changed source file is not JS or TS, or a `tsconfig.json` or `jsconfig.json` sets `compilerOptions.paths`,
-  `{files}` stays the changed source files, and the progress log says so.
+  `{files}` stays the changed source files, and the progress log says so. The same happens if such a config, or one it
+  extends by a relative path, cannot be read or has an unexpected shape.
   **Quality floor:** this one is lower than before in the JS and TS repos the driver can analyse. A test that reaches a
   changed file only through another module, a package name or a dynamic import no longer runs per task; the full test
   run (CI) still runs it.
