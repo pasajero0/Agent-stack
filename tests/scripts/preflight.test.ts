@@ -1,11 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 type Result = { status: number | null; output: string };
-type Options = { root: string; argv: string[]; run: (cmd: string, args: string[]) => Result; log: (line: string) => void };
+type Run = (cmd: string, args: string[]) => Result;
+type Options = { root: string; argv: string[]; run: Run; log: (line: string) => void };
 const scriptPath = "../../scripts/preflight.mjs";
 const { preflight, validateConfig } = (await import(scriptPath)) as {
   preflight: (options: Options) => number;
@@ -17,41 +19,72 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-/** A repo folder with all release items for 1.2.3; no git and no pnpm, the runner is fake. */
-function repo(files: Record<string, string | null> = {}): string {
+/** A temp repo root with the given .claude/gates.json (a string is written as is; undefined writes none). */
+function repo(gates?: unknown): string {
   const root = mkdtempSync(join(tmpdir(), "preflight-"));
   dirs.push(root);
-  mkdirSync(join(root, "docs/retro"), { recursive: true });
-  mkdirSync(join(root, "docs/metrics"), { recursive: true });
-  const all: Record<string, string | null> = {
-    "package.json": JSON.stringify({ version: "1.2.3" }),
-    "CHANGELOG.md": "# Changelog\n\n## 1.2.3 — A title\n\ntext\n",
-    "docs/retro/1.2.3.md": "retro\n",
-    "docs/metrics/evals.csv": "format,file,started_at,release,commit\n1,a.json,2026-01-01,1.2.3,abc\n",
-    ...files,
-  };
-  for (const [name, text] of Object.entries(all)) if (text !== null) writeFileSync(join(root, name), text);
+  mkdirSync(join(root, ".claude"));
+  if (gates !== undefined) {
+    writeFileSync(join(root, ".claude/gates.json"), typeof gates === "string" ? gates : JSON.stringify(gates));
+  }
   return root;
 }
 
-function check(options: { root?: string; branch?: string; argv?: string[]; fail?: Record<string, Result> } = {}) {
-  const calls: string[] = [];
+/** This repo's list from the spec Contract. */
+const LIST = [
+  { name: "release version", command: "node scripts/release-version-check.mjs {branch}" },
+  { name: "typecheck", command: "pnpm typecheck" },
+  { name: "build", command: "pnpm build" },
+  { name: "test:fast", command: "pnpm test:fast" },
+  { name: "defects --check", command: "pnpm defects --check" },
+  { name: "commitlint", command: "pnpm exec commitlint --from {base} --to HEAD" },
+  { name: "test:slow", command: "pnpm test:slow", slow: true },
+  { name: "CHANGELOG.md heading", command: "node scripts/release-items.mjs changelog {version}", scope: "release" },
+  { name: "retro", command: "node scripts/release-items.mjs retro {version}", scope: "release" },
+  { name: "evals row", command: "node scripts/release-items.mjs evals {version}", scope: "release" },
+];
+const SHA = "1a2b3c4d5e6f";
+const COMMITLINT = 'pnpm exec commitlint --from "$3" --to HEAD';
+
+type Fake = { gates?: unknown; root?: string; branch?: string | null; base?: string | null; argv?: string[]; fail?: Record<string, Result> };
+
+/** Runs preflight with a fake runner. A null branch or base makes that git call fail; `fail` is keyed by the sh command. */
+function check(o: Fake = {}) {
+  const calls: [string, string[]][] = [];
   const lines: string[] = [];
+  const branch = o.branch === undefined ? "release/1.2.3" : o.branch;
+  const base = o.base === undefined ? SHA : o.base;
+  const answer = (value: string | null): Result =>
+    value === null ? { status: 128, output: "fatal: not a git repository\n" } : { status: 0, output: `${value}\n` };
   const code = preflight({
-    root: options.root ?? repo(),
-    argv: options.argv ?? [],
+    root: o.root ?? repo(o.gates ?? { preflight: LIST }),
+    argv: o.argv ?? [],
     run: (cmd, args) => {
-      const line = [cmd, ...args].join(" ");
-      if (cmd === "git") return { status: 0, output: `${options.branch ?? "release/1.2.3"}\n` };
-      calls.push(line);
-      return options.fail?.[line] ?? { status: 0, output: "" };
+      calls.push([cmd, args]);
+      if (cmd === "git") return answer(args[0] === "rev-parse" ? branch : base);
+      return o.fail?.[args[1] ?? ""] ?? { status: 0, output: "" };
     },
     log: (line) => lines.push(line),
   });
-  return { code, calls, lines, text: lines.join("\n") };
+  const commands = calls.filter(([cmd]) => cmd === "sh").map(([, args]) => args[1]);
+  return { code, calls, commands, lines };
 }
 
-const COMMITLINT = "pnpm exec commitlint --from main --to HEAD";
+/** A runner that answers git with `branch` and runs everything else for real from `root`. */
+const realRun =
+  (root: string, branch: string): Run =>
+  (cmd, args) => {
+    if (cmd === "git") return { status: 0, output: `${branch}\n` };
+    const r = spawnSync(cmd, args, { cwd: root, encoding: "utf8" });
+    return { status: r.status, output: r.error ? r.error.message : `${r.stdout}\n${r.stderr}` };
+  };
+
+function realCheck(items: unknown[], branch: string) {
+  const root = repo({ preflight: items });
+  const lines: string[] = [];
+  const code = preflight({ root, argv: [], run: realRun(root, branch), log: (line) => lines.push(line) });
+  return { root, code, lines };
+}
 
 describe("validateConfig", () => {
   const good = { name: "a", command: "true" };
@@ -179,81 +212,156 @@ describe("gates.json preflight list (AC-12)", () => {
 });
 
 describe("preflight", () => {
-  it("runs the CI steps in order and exits 0 when every item is ok", () => {
+  const one = (...items: unknown[]) => ({ preflight: items });
+
+  it("AC-1: runs each item in list order with sh -c, two lines per item, and exits 0", () => {
     const r = check();
-    expect(r.calls).toEqual(["pnpm typecheck", "pnpm build", "pnpm test:fast", "pnpm defects --check", COMMITLINT, "pnpm test:slow"]);
-    expect(r.code).toBe(0);
-    expect(r.lines.slice(0, -1).every((l) => l.startsWith("ok "))).toBe(true);
-    expect(r.lines).toHaveLength(11); // 7 steps, 3 release items, the summary
+    expect(r.calls.filter(([cmd]) => cmd === "sh").every(([, a]) => a[0] === "-c" && a[2] === "sh")).toBe(true);
+    const release = ["changelog", "retro", "evals"].map((c) => `node scripts/release-items.mjs ${c} "$2"`);
+    const middle = ["pnpm typecheck", "pnpm build", "pnpm test:fast", "pnpm defects --check", COMMITLINT, "pnpm test:slow"];
+    expect(r.commands).toEqual(['node scripts/release-version-check.mjs "$1"', ...middle, ...release]);
+    expect(r.lines.slice(0, 4)).toEqual(["running release version", "ok      release version", "running typecheck", "ok      typecheck"]);
+    expect(r.lines).toHaveLength(21); // 10 items, two lines each, and the summary
     expect(r.lines.at(-1)).toBe("preflight: 10 ok, 0 failed");
-  });
-
-  it("--skip-slow does not run the slow tests and the summary says so", () => {
-    const r = check({ argv: ["--skip-slow"] });
-    expect(r.calls).not.toContain("pnpm test:slow");
     expect(r.code).toBe(0);
-    expect(r.lines.at(-1)).toBe("preflight: 9 ok, 0 failed; test:slow skipped (--skip-slow)");
   });
 
-  it("goes on after a failure, gives the reason on one line and exits 1", () => {
+  it("AC-2: goes on after a failure, gives the reason on one line and exits 1", () => {
+    const commitlint = "⧗   input: bad message\n✖   subject may not be empty [subject-empty]\n\n✖   found 1 problems\nⓘ   Get help: url\n";
     const r = check({
       fail: {
         "pnpm typecheck": { status: 2, output: "> tsc --noEmit\n\u001b[31msrc/a.ts(1,1): error TS2322: no\u001b[0m\nELIFECYCLE\n" },
-        "pnpm build": { status: null, output: "spawn pnpm ENOENT" },
+        "pnpm build": { status: null, output: "spawn sh ENOENT" },
+        [COMMITLINT]: { status: 1, output: commitlint },
       },
     });
-    expect(r.calls).toContain("pnpm test:slow");
-    expect(r.code).toBe(1);
+    expect(r.commands).toContain("pnpm test:slow");
     expect(r.lines).toContain("failed  typecheck: exit 2: src/a.ts(1,1): error TS2322: no");
-    expect(r.lines).toContain("failed  build: did not run: spawn pnpm ENOENT");
-    expect(r.lines.at(-1)).toBe("preflight: 8 ok, 2 failed");
-  });
-
-  it("names the bad commit and the broken rule when commitlint fails", () => {
-    const output = "⧗   input: bad message\n✖   subject may not be empty [subject-empty]\n\n✖   found 1 problems, 0 warnings\nⓘ   Get help: url\n";
-    const r = check({ fail: { [COMMITLINT]: { status: 1, output } } });
-    expect(r.text).toContain("failed  commitlint main..HEAD: exit 1: input: bad message; subject may not be empty [subject-empty]");
+    expect(r.lines).toContain("failed  build: did not run: spawn sh ENOENT");
+    expect(r.lines).toContain(
+      "failed  commitlint (base 1a2b3c4): exit 1: input: bad message; subject may not be empty [subject-empty]",
+    );
+    expect(r.lines.at(-1)).toBe("preflight: 7 ok, 3 failed");
     expect(r.code).toBe(1);
   });
 
-  it("fails the version check when package.json names another version", () => {
-    const r = check({ root: repo({ "package.json": JSON.stringify({ version: "1.2.2" }) }) });
-    expect(r.text).toMatch(/^failed {2}release version: .*1\.2\.3.*1\.2\.2/m);
+  it("AC-2: a missing program fails with exit 127 from sh, not did not run", () => {
+    const r = realCheck([{ name: "gone", command: "no-such-program-preflight" }, { name: "next", command: "true" }], "main");
+    expect(r.lines[1]).toMatch(/^failed {2}gone: exit 127: .*not found$/);
+    expect(r.lines.slice(2)).toEqual(["running next", "ok      next", "preflight: 1 ok, 1 failed"]);
     expect(r.code).toBe(1);
   });
 
-  it("fails each missing release item with its reason", () => {
-    const root = repo({
-      "CHANGELOG.md": "## 1.2.30 — other\n\nmentions 1.2.3\n",
-      "docs/retro/1.2.3.md": null,
-      "docs/metrics/evals.csv": "format,file,started_at,release,commit\r\n1,1.2.3.json,x,1.2.2,abc\r\n",
-    });
-    const r = check({ root });
-    expect(r.lines).toContain("failed  CHANGELOG.md heading: no heading for 1.2.3");
-    expect(r.lines).toContain("failed  retro: docs/retro/1.2.3.md does not exist");
-    expect(r.lines).toContain("failed  evals row: docs/metrics/evals.csv has no row for 1.2.3");
-    expect(r.code).toBe(1);
+  it("AC-11: a failed release check reads as one line through preflight", () => {
+    const script = fileURLToPath(new URL("../../scripts/release-items.mjs", import.meta.url));
+    const item = { name: "retro", command: `"${process.execPath}" "${script}" retro {version}`, scope: "release" };
+    const r = realCheck([item], "release/1.2.3");
+    expect(r.lines).toEqual(["running retro", "failed  retro: exit 1: docs/retro/1.2.3.md does not exist", "preflight: 0 ok, 1 failed"]);
   });
 
-  it("reports a missing file as a failed item, not as a crash", () => {
-    const r = check({ root: repo({ "CHANGELOG.md": null, "docs/metrics/evals.csv": null }) });
-    expect(r.text).toMatch(/^failed {2}CHANGELOG\.md heading: .*ENOENT/m);
-    expect(r.text).toMatch(/^failed {2}evals row: .*ENOENT/m);
-    expect(r.lines.at(-1)).toBe("preflight: 8 ok, 2 failed");
+  it("AC-3: passes a branch as an argument after sh, never in the command text", () => {
+    const r = check({ gates: one(LIST[0]), branch: "x;$(id)" });
+    expect(r.calls.at(-1)).toEqual(["sh", ["-c", 'node scripts/release-version-check.mjs "$1"', "sh", "x;$(id)", "", ""]]);
   });
 
-  it("does not check the release items on another branch", () => {
-    const r = check({ branch: "hotfix/1.2.3", root: repo({ "docs/retro/1.2.3.md": null }) });
-    expect(r.text).not.toContain("retro");
-    expect(r.lines.at(-1)).toBe("preflight: 7 ok, 0 failed");
+  it("AC-3: gives each placeholder its own parameter and leaves other words as written", () => {
+    const r = check({ gates: one({ name: "all", command: "echo {branch} {version} {base} {other}" }) });
+    expect(r.calls.at(-1)).toEqual(["sh", ["-c", 'echo "$1" "$2" "$3" {other}', "sh", "release/1.2.3", "1.2.3", SHA]]);
+  });
+
+  it.each(["printf %s {branch} > out", 'printf %s "{branch}" > out'])("AC-3: a real sh run of %s writes the branch exactly", (command) => {
+    const branch = `x;$(id)'"`;
+    const r = realCheck([{ name: "print", command }], branch);
+    expect(readFileSync(join(r.root, "out"), "utf8")).toBe(branch);
     expect(r.code).toBe(0);
   });
 
-  it("refuses an unknown option and runs nothing", () => {
+  it("AC-4: {version} off a release branch fails the item without running it", () => {
+    const r = check({ gates: one({ name: "v", command: "echo {version}" }), branch: "main" });
+    expect(r.commands).toEqual([]);
+    expect(r.lines).toEqual(["running v", "failed  v: {version} needs a release/<version> branch", "preflight: 0 ok, 1 failed"]);
+    expect(r.code).toBe(1);
+  });
+
+  it("AC-4: {branch} fails the item when git cannot name the branch", () => {
+    const r = check({ gates: one(LIST[0], { name: "t", command: "true" }), branch: null });
+    expect(r.commands).toEqual(["true"]);
+    expect(r.lines[1]).toBe("failed  release version: no branch name: fatal: not a git repository");
+    expect(r.code).toBe(1);
+  });
+
+  it("AC-5: takes {base} from git merge-base origin/<baseBranch> HEAD", () => {
+    const r = check({ gates: { baseBranch: "develop", preflight: [LIST[5]] } });
+    expect(r.calls).toContainEqual(["git", ["merge-base", "origin/develop", "HEAD"]]);
+    expect(r.calls.at(-1)).toEqual(["sh", ["-c", COMMITLINT, "sh", "", "", SHA]]);
+    expect(r.lines[1]).toBe("ok      commitlint (base 1a2b3c4)");
+  });
+
+  it("AC-5: falls back to baseBranch, main by default, when git merge-base fails", () => {
+    const r = check({ gates: one(LIST[5]), base: null });
+    expect(r.calls).toContainEqual(["git", ["merge-base", "origin/main", "HEAD"]]);
+    expect(r.calls.at(-1)).toEqual(["sh", ["-c", COMMITLINT, "sh", "", "", "main"]]);
+    expect(r.lines[1]).toBe("ok      commitlint (base main)");
+  });
+
+  it("AC-5: calls git merge-base only when an item that runs uses {base}", () => {
+    const r = check({ gates: one({ ...LIST[5], scope: "release" }), branch: "main" });
+    expect(r.calls.filter(([cmd, args]) => cmd === "git" && args[0] === "merge-base")).toEqual([]);
+  });
+
+  it.each(["hotfix/1.2.3", "release/1.2.3x", "HEAD", null])("AC-6: skips release items without a line on branch %j", (branch) => {
+    const r = check({ gates: one({ name: "a", command: "true" }, ...LIST.slice(7)), branch });
+    expect(r.lines).toEqual(["running a", "ok      a", "preflight: 1 ok, 0 failed; 3 skipped (not a release branch)"]);
+    expect(r.code).toBe(0);
+  });
+
+  it("AC-7: --skip-slow skips slow items without a line; the scope skip comes first", () => {
+    const slow = (name: string, scope = "all") => ({ name, command: `echo ${name}`, slow: true, scope });
+    const r = check({ gates: one({ name: "a", command: "true" }, slow("s1"), slow("s2"), slow("r", "release")), branch: "main", argv: ["--skip-slow"] });
+    expect(r.commands).toEqual(["true"]);
+    expect(r.lines.at(-1)).toBe("preflight: 1 ok, 0 failed; 1 skipped (not a release branch); skipped (--skip-slow): s1, s2");
+  });
+
+  it.each([undefined, {}, { preflight: [] }])("AC-8: gates.json %j has no items: one line, nothing runs, exit 0", (gates) => {
+    const r = check({ root: repo(gates) });
+    expect([r.code, r.lines, r.calls]).toEqual([0, ["preflight: no items in .claude/gates.json"], []]);
+  });
+
+  it("AC-9: refuses an unknown option and runs nothing", () => {
     const r = check({ argv: ["--skip-slwo"] });
-    expect(r.calls).toEqual([]);
-    expect(r.text).toContain("unknown option --skip-slwo");
-    expect(r.code).toBe(2);
+    expect([r.code, r.lines, r.calls]).toEqual([2, ["preflight: unknown option --skip-slwo", "usage: pnpm preflight [--skip-slow]"], []]);
+  });
+
+  it("AC-9: a gates.json that is not valid JSON or cannot be read exits 2", () => {
+    const bad = check({ root: repo("{ nope") });
+    expect(bad.lines).toEqual([expect.stringMatching(/^preflight: cannot read \.claude\/gates\.json: .*JSON/)]);
+    const root = repo();
+    mkdirSync(join(root, ".claude/gates.json")); // a folder: reading it fails with EISDIR on macOS and Linux
+    const unreadable = check({ root });
+    expect(unreadable.lines).toEqual([expect.stringMatching(/^preflight: cannot read \.claude\/gates\.json: EISDIR/)]);
+    expect([bad.code, unreadable.code, bad.calls.length + unreadable.calls.length]).toEqual([2, 2, 0]);
+  });
+
+  it.each([
+    ["[]", "preflight: .claude/gates.json must be an object"],
+    ['{"baseBranch": 5}', "preflight: .claude/gates.json → baseBranch must be a non-empty string"],
+    ['{"preflight": [{"name": "a"}]}', "preflight: bad item 1 (a): command must be a non-empty string"],
+  ])("AC-9: gates.json %s exits 2 with one line and runs nothing", (text, line) => {
+    const r = check({ root: repo(text) });
+    expect([r.code, r.lines, r.calls]).toEqual([2, [line], []]);
+  });
+
+  it("NFR: 10 items in under 2 s", () => {
+    const root = repo(one(...Array.from({ length: 10 }, (_, i) => ({ name: `t${i}`, command: "true" }))));
+    mkdirSync(join(root, "scripts"));
+    // realpath: Node resolves the main module's path, and macOS puts tmpdir under /var -> /private/var.
+    const script = join(realpathSync(root), "scripts/preflight.mjs");
+    copyFileSync(fileURLToPath(new URL(scriptPath, import.meta.url)), script);
+    const start = performance.now();
+    const r = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" });
+    const ms = performance.now() - start;
+    expect(r.stdout.trim().split(/\r?\n/).at(-1)).toBe("preflight: 10 ok, 0 failed");
+    expect(ms).toBeLessThan(2000);
   });
 
   it("is the package.json script preflight and CONTRIBUTING.md names it in the release order", () => {

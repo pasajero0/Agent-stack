@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// Preflight check before a push: the CI steps that can run here, and the release items (CONTRIBUTING.md).
+// Preflight check before a push: runs the items of .claude/gates.json → preflight (CONTRIBUTING.md).
 // Usage: pnpm preflight [--skip-slow]
-// It runs every item, prints one line per item (ok, or failed with the reason) and a summary.
-// Exit 1 if any item failed, 2 on an unknown option.
+// Each item runs as `sh -c <command>` from the repo root; {branch}, {version} and {base} reach it as "$1" "$2" "$3".
+// It prints `running <name>`, then ok or failed with the reason, and a summary.
+// Exit 1 if any item failed, 2 on an unknown option or a bad gates.json.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
-import { checkRelease } from "./release-version-check.mjs";
 
 /** The one line of a command's output that best says why it failed. */
 function reasonOf(output) {
@@ -27,25 +27,6 @@ function command(run, cmd, args) {
   const { status, output } = run(cmd, args);
   if (status === 0) return null;
   return `${status === null ? "did not run" : `exit ${status}`}: ${reasonOf(output)}`;
-}
-
-function changelogProblem(root, version) {
-  // The version must end there: 1.2.3 does not match the heading of 1.2.30.
-  const heading = new RegExp(`^## +${version.replaceAll(".", "\\.")}(?![\\w.-])`, "m");
-  return heading.test(readFileSync(join(root, "CHANGELOG.md"), "utf8")) ? null : `no heading for ${version}`;
-}
-
-function retroProblem(root, version) {
-  const file = `docs/retro/${version}.md`;
-  return existsSync(join(root, file)) ? null : `${file} does not exist`;
-}
-
-function evalsProblem(root, version) {
-  const file = "docs/metrics/evals.csv";
-  const [header, ...rows] = readFileSync(join(root, file), "utf8").split(/\r?\n/).map((l) => l.split(","));
-  const column = header.indexOf("release");
-  if (column < 0) return `${file} has no release column`;
-  return rows.some((row) => row[column] === version) ? null : `${file} has no row for ${version}`;
 }
 
 const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -79,7 +60,31 @@ export function validateConfig(parsed) {
   return null;
 }
 
-/** Runs every item and returns the exit code. `run(cmd, args)` returns `{ status, output }`. */
+const messageOf = (error) => (error instanceof Error ? error.message : String(error));
+
+/** `{ config }`: the parsed .claude/gates.json, `{}` when the file is missing; `{ error }` when it cannot be read or parsed. */
+function readConfig(root) {
+  let text;
+  try {
+    text = readFileSync(join(root, ".claude/gates.json"), "utf8");
+  } catch (error) {
+    return error?.code === "ENOENT" ? { config: {} } : { error: messageOf(error) };
+  }
+  try {
+    return { config: JSON.parse(text) };
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+}
+
+// Each placeholder becomes a quoted shell parameter; its value goes in as an argument, never into the text.
+const PLACEHOLDERS = [
+  ["{branch}", '"$1"'],
+  ["{version}", '"$2"'],
+  ["{base}", '"$3"'],
+];
+
+/** Runs the gates.json preflight items and returns the exit code. `run(cmd, args)` returns `{ status, output }`. */
 export function preflight({ root, argv, run, log }) {
   const unknown = argv.find((a) => a !== "--skip-slow" && a !== "--");
   if (unknown) {
@@ -89,45 +94,60 @@ export function preflight({ root, argv, run, log }) {
   }
   const skipSlow = argv.includes("--skip-slow");
 
-  const head = run("git", ["rev-parse", "--abbrev-ref", "HEAD"]);
-  const branch = head.status === 0 ? head.output.trim() : null;
-  const pnpm = (...args) => () => command(run, "pnpm", args);
-
-  const items = [
-    [
-      "release version",
-      () => (branch === null ? `no branch name: ${reasonOf(head.output)}` : checkRelease(branch, join(root, "package.json"))),
-    ],
-    ["typecheck", pnpm("typecheck")],
-    ["build", pnpm("build")],
-    ["test:fast", pnpm("test:fast")],
-    ["defects --check", pnpm("defects", "--check")],
-    ["commitlint main..HEAD", pnpm("exec", "commitlint", "--from", "main", "--to", "HEAD")],
-  ];
-  if (!skipSlow) items.push(["test:slow", pnpm("test:slow")]);
-
-  const version = /^release\/(\d+\.\d+\.\d+)$/.exec(branch ?? "")?.[1];
-  if (version) {
-    items.push(
-      ["CHANGELOG.md heading", () => changelogProblem(root, version)],
-      ["retro", () => retroProblem(root, version)],
-      ["evals row", () => evalsProblem(root, version)],
-    );
+  const { config, error } = readConfig(root);
+  if (error !== undefined) {
+    log(`preflight: cannot read .claude/gates.json: ${error}`);
+    return 2;
+  }
+  const invalid = validateConfig(config);
+  if (invalid) {
+    log(invalid);
+    return 2;
+  }
+  const list = config.preflight ?? [];
+  if (list.length === 0) {
+    log("preflight: no items in .claude/gates.json");
+    return 0;
   }
 
+  const head = run("git", ["rev-parse", "--abbrev-ref", "HEAD"]);
+  const branch = head.status === 0 ? head.output.trim() : null;
+  const version = /^release\/(\d+\.\d+\.\d+)$/.exec(branch ?? "")?.[1] ?? null;
+
+  const offRelease = list.filter((item) => item.scope === "release" && version === null);
+  const slowSkipped = list.filter((item) => !offRelease.includes(item) && skipSlow && item.slow === true);
+  const items = list.filter((item) => !offRelease.includes(item) && !slowSkipped.includes(item));
+
+  let base; // { value, label }, filled by the first item that uses {base}
+  const baseOf = () => {
+    if (base) return base;
+    const baseBranch = config.baseBranch ?? "main";
+    const found = run("git", ["merge-base", `origin/${baseBranch}`, "HEAD"]);
+    const sha = found.status === 0 ? found.output.trim() : "";
+    base = sha ? { value: sha, label: sha.slice(0, 7) } : { value: baseBranch, label: baseBranch };
+    return base;
+  };
+
   let failed = 0;
-  for (const [name, item] of items) {
+  for (const item of items) {
+    log(`running ${item.name}`);
+    const uses = (placeholder) => item.command.includes(placeholder);
+    const name = uses("{base}") ? `${item.name} (base ${baseOf().label})` : item.name;
     let problem;
-    try {
-      problem = item();
-    } catch (error) {
-      problem = error instanceof Error ? error.message : String(error);
+    if (uses("{branch}") && branch === null) problem = `no branch name: ${reasonOf(head.output)}`;
+    else if (uses("{version}") && version === null) problem = "{version} needs a release/<version> branch";
+    else {
+      const text = PLACEHOLDERS.reduce((cmd, [placeholder, param]) => cmd.replaceAll(placeholder, param), item.command);
+      const values = [uses("{branch}") ? branch : "", uses("{version}") ? version : "", uses("{base}") ? baseOf().value : ""];
+      problem = command(run, "sh", ["-c", text, "sh", ...values]);
     }
     if (problem) failed += 1;
     log(problem ? `failed  ${name}: ${problem}` : `ok      ${name}`);
   }
-  const skipped = skipSlow ? "; test:slow skipped (--skip-slow)" : "";
-  log(`preflight: ${items.length - failed} ok, ${failed} failed${skipped}`);
+  let summary = `preflight: ${items.length - failed} ok, ${failed} failed`;
+  if (offRelease.length > 0) summary += `; ${offRelease.length} skipped (not a release branch)`;
+  if (slowSkipped.length > 0) summary += `; skipped (--skip-slow): ${slowSkipped.map((item) => item.name).join(", ")}`;
+  log(summary);
   return failed > 0 ? 1 : 0;
 }
 
