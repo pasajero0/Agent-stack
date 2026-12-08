@@ -135,3 +135,6 @@ format,number,date,cause,class,guarded,release
 1,134,07/12,test-depends-on-machine,env,no,
 1,135,07/12,guard-runs-late,process,no,0.6.11
 1,136,07/12,file-name-not-unique-per-run,design,no,0.6.11
+1,137,07/12,driver-command-form,process,no,
+1,138,08/12,keep-awake-missing,process,no,
+1,139,08/12,generated-text-breaks-check,design,no,
