@@ -16,27 +16,27 @@ cost of each change is measured. Next goal: version 1.0, a stable tool that work
 - **Frozen content.** A new idea goes to the backlog. Only the Owner changes the order of releases.
 - **Versions by theme:** 0.4.x the driver, 0.5.x security and isolation, 0.6.x the driver, second round.
 
-## Current release: 0.6.12 (branch `release/0.6.12`, content OPEN)
+## Current release: 0.6.12 (branch `release/0.6.12`): speed and measures
 
 Start numbers (retro 0.6.11): work per task 20.3 min, first attempt 81 %, checks 72 % of work (goal under 50 %
 not met), 10 runs, $20.21. Evals on 0.6.11 (08/12, `629af6b`): 8 eval tasks × k 3, pass 1.00, $3.96, 575 s.
 On 0.6.7 (04/12) it was pass 0.88, $2.16, 395 s: quality up, cost +83 %, time +46 %. The cause of the cost is not
 measured (guess: review on every task since 0.6.9).
 
-Two candidate lists exist. The Owner has not chosen yet. Both are shown; nothing here decides.
+The Owner chose List 1 on 08/12. List 2 moves to 0.6.13.
 
-**List 1 — speed and measures (proposed in the chat of 08/12; the Owner said "ok" to H and started A):**
+**List 1 — speed and measures (0.6.12, the Owner 08/12):**
 
 | # | What it does | ≈ h / $ | Why |
 | --- | --- | --- | --- |
-| A | Evals baseline on 0.6.11: two runs on one commit (baseline and noise). Run 1 done (`629af6b`); run 2 waits for the Owner | 0.5 / $4 | 4 releases without a measure; the quality floor cannot be checked |
+| A | Evals baseline on 0.6.11: two runs on one commit (baseline and noise). Done: run 1 `629af6b`, run 2 `26501d8`; pass 1.00 both, cost and time differ under 1 % | 0.5 / $4 | 4 releases without a measure; the quality floor cannot be checked |
 | H | Time targets in `run --stats`: minutes per task and per story against a target | 1 / $2–3 | time is the main problem and has no target; it measures B |
 | B | Narrow related check for core files (#133); then `checkTimeoutMin` back to 15 | 3 / $5–10 | 43 % of the last story run; speeds up every later run |
 | D | Order in docs: this file (done 08/12), done plans to the archive (done 08/12); `sources/`, the journal of done plans and one-off chat files wait (outside names, language, the Owner says yes first) | 1–2 / $0 | the old plan had 1690 lines |
 | C | Evals for growth: 3–5 eval tasks from real failures, in story mode (next after A, H, B) | 3–4 / $10+ | shows whether a harness change helps |
 
-**List 2 — trust from outside (roadmap 07/12, outside review of `c548747`; cut line after item 5; the 08/12 handoff
-moves it one release later unless the Owner decides otherwise):**
+**List 2 — trust from outside (0.6.13, the Owner 08/12; roadmap 07/12, outside review of `c548747`; cut line
+after item 5):**
 
 | # | What it does | ≈ h |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ moves it one release later unless the Owner decides otherwise):**
 
 | Release | Theme | Content (candidates, not frozen) |
 | --- | --- | --- |
-| 0.6.13 | driver, second round | the 0.6.12 list that was not taken; the open defects below |
+| 0.6.13 | trust from outside | List 2 above; the open defects below |
 | after 0.6.x | first outside project (К1) | a small project on another stack: N tasks at night, a PR in the morning, cost, review minutes |
 | 0.7 | the factory (theme open, decision 7) | PR at the output (the driver writes the branch and PR text; the Owner pushes and merges); a task queue (5–10 tasks in the evening, one by one, one machine); evals for growth |
 | 0.8 | autonomy and cost | gates closed by rule without a human; a question to the phone, one-word answer (dark mode) |
@@ -80,8 +80,8 @@ Not now: a second line of work on this machine. First: fast checks, a waiting lo
 
 ## Open decisions (the Owner decides)
 
-1. Content of 0.6.12: List 1 (A, H, B, D), List 2 (trust from outside), or a mix.
-2. ADR 0017 (List 2, item 11): above the cut line or not.
+1. Content of 0.6.12 — decided 08/12: List 1; List 2 in 0.6.13.
+2. ADR 0017 (List 2, item 11, now 0.6.13): above the cut line or not.
 3. Time targets for H — decided 08/12: a measure in `run --stats` only, never a gate or a stop. The median work
    minutes per task over the last runs, apart for S / M / L, against a target; start at 20 min (near today's
    21.4 min). Against Goodhart's law: no prompt sees the target, and a faster step counts only if evals hold the
