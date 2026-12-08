@@ -94,6 +94,8 @@ Not now: a second line of work on this machine. First: fast checks, a waiting lo
 9. Work email in git history (3 root commits, tag `v0.1.0`): rewrite or keep. Open since 19/11.
 10. Assurance levels (critical / standard / fast by how critical the code is): accept the draft ADR or not. First a
     measure: evals with review off, to see what review buys (`.claude/tmp/adr-assurance-levels-draft.md`).
+11. Task brief (no work without a plan; escalation to a story by rule): accept the draft ADR or not; it changes
+    ADR 0016 (`.claude/tmp/adr-task-brief-draft.md`). Release: after B, or 0.6.13.
 
 ## Backlog (one line each; full text in the old plan, see the last section)
 
@@ -114,6 +116,7 @@ Driver speed and stops:
 - Critic judges stops low / high; a "never skip" list stays in code (Н1–Н5).
 - Measure first, then decide: repeated denials (Н8), a Stop hook in the implementer (Н9), context budget (Н7).
 - Assurance levels: the route, review, checks and attempts follow how critical the code is (decision 10).
+- Task brief before every task: scout + short plan, no default size, escalation to a story (decision 11).
 
 Evals:
 - Find what made evals cost +83 % from 0.6.7 to 0.6.11: a run with `--keep`, cost per role from `run.json`.

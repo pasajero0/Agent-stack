@@ -452,6 +452,10 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
 - **Quality floor** — the quality measures that must not drop while the driver is made faster: evals with
   traps, zero weakened tests, zero "done" on red, no growth in `health`, green CI. Each speed measure is read
   together with it (`docs/driver-tuning.md`).
+- **Task brief** — (proposed, not built) the short plan every task starts from: type (bug / change / refactor),
+  goal, current → expected behaviour, what must stay, impact (who uses what changes), size with no default, proof
+  by type, verify. Rule: no work without a plan entry. A brief that shows size L, a new contract, wide impact or a
+  critical file escalates the work to a story. Draft ADR: `.claude/tmp/adr-task-brief-draft.md`.
 - **Assurance level** — (proposed, not built) how strict the driver is with a piece of code, set by how critical
   that code is: **critical** (for example payments or sign-up), **standard**, **fast**. A level picks the route,
   the review, the scope of checks and the attempts. The rule behind it: quality costs time, so it is bought on
