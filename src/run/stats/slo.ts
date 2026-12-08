@@ -4,7 +4,8 @@ import type { Mode, Role } from "../types.js";
 import { CALL_ROLES } from "./calls.js";
 import { countRun, sumCounts } from "./count.js";
 import type { RunStats } from "./collect.js";
-import { buildNorm, type Norm } from "./norm.js";
+import { buildNorm, normRuns, type Norm } from "./norm.js";
+import { buildSizeMinutes, type SizeMinutes } from "./size-time.js";
 import { buildSplit } from "./split.js";
 
 export const WINDOW_SIZE = 20;
@@ -196,20 +197,26 @@ export function buildSlo(runs: RunStats[], targets: DriverTargets): Slo {
   return { task: block(runs, "task", targets), story: block(runs, "story", targets), plan: block(runs, "plan", targets) };
 }
 
-/** Everything the SLO output needs: the blocks, the split and rework per mode, the targets used. */
+/** What one mode needs from the run folders and plan files, beside its SLO block. */
+export type ModeSplit = ReturnType<typeof buildSplit> & { sizeMinutes: SizeMinutes };
+
+/** Everything the SLO output needs: the blocks, the split, rework and task times per mode, the targets used. */
 export interface SloReport {
   targets: DriverTargets;
   slo: Slo;
-  splits: Record<Mode, ReturnType<typeof buildSplit>>;
+  splits: Record<Mode, ModeSplit>;
 }
 
-/** The split and rework per mode; reads the `progress.log` of each window run with `steps`. */
+/**
+ * The split and rework per mode (reads the `progress.log` of each window run with `steps`), and the task times by
+ * size over the runs of the norm (reads the plan of each story among them).
+ */
 export function buildSplits(projectDir: string, runs: RunStats[]): SloReport["splits"] {
-  return {
-    task: buildSplit(projectDir, windowRuns(runs, "task")),
-    story: buildSplit(projectDir, windowRuns(runs, "story")),
-    plan: buildSplit(projectDir, windowRuns(runs, "plan")),
-  };
+  const of = (mode: Mode): ModeSplit => ({
+    ...buildSplit(projectDir, windowRuns(runs, mode)),
+    sizeMinutes: buildSizeMinutes(projectDir, normRuns(runs, mode)),
+  });
+  return { task: of("task"), story: of("story"), plan: of("plan") };
 }
 
 export function buildSloReport(runs: RunStats[], targets: DriverTargets, splits: SloReport["splits"]): SloReport {

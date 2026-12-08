@@ -206,7 +206,7 @@
     },
     "driverTargets": {
       "type": "object",
-      "description": "The targets of the driver: run --stats compares with shares 0 to 1, attempts and cost per task; work minutes per task by size are only read.",
+      "description": "The targets of the driver: run --stats compares with shares 0 to 1, attempts and cost per task; work minutes per task by size too, as a measure only.",
       "properties": {
         "firstPass": { "type": "number", "minimum": 0, "maximum": 1, "description": "The share of tasks that pass on the first attempt.", "default": 0.75 },
         "finished": { "type": "number", "minimum": 0, "maximum": 1, "description": "The share of runs that finish.", "default": 0.9 },

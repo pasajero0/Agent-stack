@@ -463,6 +463,11 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
   cost per committed task, with the band from the 25th to the 75th percentile as the noise band. `run --stats`
   shows it under each driver SLO block and says whether the newest run is inside, above or below the band; with
   fewer than 3 finished runs there is no norm yet. A speed target is read against the norm, not a fixed number.
+- **Time target** — the most work minutes a committed task of size S, M or L should take
+  (`gates.json → driverTargets.workMinPerTaskS`, `M`, `L`). The size is the sub-task's tier in the plan for a story
+  and the run's cell for a task; else it is unknown, which has no target. `run --stats` shows, under each norm, the
+  median over the same runs and says ok or above target. It is a measure only: it never stops a run, opens a gate
+  or reaches a prompt.
 - **Retro** — one page per release, `docs/retro/<version>.md`, written before the merge: the release numbers
   with their source, what went well, what went badly, and what to improve with how each improvement is
   measured. A required step of the release order (`CONTRIBUTING.md`).

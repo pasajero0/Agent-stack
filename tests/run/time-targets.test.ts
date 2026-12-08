@@ -59,9 +59,15 @@ describe("time targets", () => {
     }
   });
 
-  it("time targets: valid values do not change the run --stats output", async () => {
+  it("time targets: valid values reach only the targets of the time measure in run --stats", async () => {
     const set = project({ workMinPerTaskS: 1, workMinPerTaskM: 2, workMinPerTaskL: 3 });
     const unset = project();
-    for (const json of [false, true]) expect(await stats(set, json)).toEqual(await stats(unset, json));
+    expect(await stats(set, false)).toEqual(await stats(unset, false));
+    const json = async (dir: string): Promise<string> => (await stats(dir, true))[0] ?? "";
+    const targets = (s: string): string[] => s.match(/"targetMin":[0-9.]+/g) ?? [];
+    const rest = (s: string): string => s.replace(/"targetMin":[0-9.]+/g, "");
+    const [a, b] = [await json(set), await json(unset)];
+    expect(rest(a)).toBe(rest(b));
+    expect(targets(a).slice(0, 3)).toEqual(['"targetMin":1', '"targetMin":2', '"targetMin":3']);
   });
 });

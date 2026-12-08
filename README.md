@@ -204,7 +204,7 @@ Detected for node, python, go and rust (other stacks get empty defaults to fill 
 | `language` | the operator chat's language: `{ "chat": "ru", "terms": "en" }`; both default to `en`. Optional, not in the seed |
 | `sandbox` | `allowedDomains`: the domains Bash may reach inside the OS sandbox. `generate` seeds it from detection (the package manager's registry, plus `github.com` and `api.github.com` for GitHub); `update` reads it and writes it into `settings.json`. An empty list means Bash has no network. To add a domain, edit the list, then run `update` |
 | `run.allowedCommands` | the allow list: the commands the driver may run as checks (a task's verify, the test and lint commands). A command outside the list is refused and the run stops at gate:limit with the reason `refused-command`. To add one, put it in the list, for example `"run": { "allowedCommands": ["pnpm vitest run", "pnpm tsc --noEmit"] }`. Optional |
-| `driverTargets` | the targets `run --stats` compares the driver SLO with: shares 0 to 1, attempts and cost per task. Also `workMinPerTaskS`, `workMinPerTaskM`, `workMinPerTaskL`: work minutes per committed task by size (default 20), read but not shown yet. Optional, not in the seed |
+| `driverTargets` | the targets `run --stats` compares the driver SLO with: shares 0 to 1, attempts and cost per task. Also `workMinPerTaskS`, `workMinPerTaskM`, `workMinPerTaskL`: work minutes per committed task by size (default 20), shown by `run --stats` under each norm as ok or above target; a measure only. Optional, not in the seed |
 | `layers` | architecture boundaries, empty until an ADR sets them: `[{"name": "domain stays pure", "files": ["src/domain/*"], "forbid": ["infra/"], "adr": "docs/adr/0011-layers.md"}]`. While it is empty, arch-guard checks nothing |
 
 **The settings by group.** `generate` and `update` deploy `.claude/gates.schema.json` next to `gates.json`, and
@@ -241,7 +241,7 @@ existing `$schema` stays as it is.
 | protection | `cheatPatterns` | The patterns whose count must not grow in an edit, such as skipped tests. |
 | protection | `sandbox` | The network of the OS sandbox for Bash. |
 | models | `routing` | Which model and effort each task runs on, by size S, M, L (low, medium, high), and for retry, risky and scout. |
-| run | `driverTargets` | The targets of the driver: run --stats compares with shares 0 to 1, attempts and cost per task; work minutes per task by size are only read. |
+| run | `driverTargets` | The targets of the driver: run --stats compares with shares 0 to 1, attempts and cost per task; work minutes per task by size too, as a measure only. |
 | run | `run` | The settings of the driver (agent-stack run). |
 
 **Default doc layout for a monorepo** (workspaces — pnpm, npm/yarn, `go.work`, Cargo — or an `apps/` or

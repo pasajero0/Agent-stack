@@ -1,8 +1,9 @@
 /** The `slo` key of the `run --stats` JSON (slo1 AC-9). Pure. Apart from format.ts to keep each file under the line limit (ADR 0012). */
 import { CALL_ROLES } from "./calls.js";
-import { MEASURES, shownModes, WINDOW_SIZE, type MeasureName, type SloBlock, type SloMeasure, type SloReport } from "./slo.js";
+import { MEASURES, shownModes, WINDOW_SIZE, type MeasureName, type ModeSplit, type SloBlock, type SloMeasure, type SloReport } from "./slo.js";
 import { NORM_MIN_RUNS, type Norm, type NormMeasure } from "./norm.js";
-import { STEP_KINDS, type buildSplit } from "./split.js";
+import { SIZES, sizeTime } from "./size-time.js";
+import { STEP_KINDS } from "./split.js";
 
 const round2 = (x: number | null): number | null => (x === null ? null : Math.round(x * 100) / 100);
 const whole = (x: number | null): number | null => (x === null ? null : Math.round(x));
@@ -17,7 +18,15 @@ function measureJson(name: MeasureName, m: SloMeasure): Record<string, unknown> 
   };
 }
 
-function sloBlockJson(b: SloBlock, sp: ReturnType<typeof buildSplit>): Record<string, unknown> {
+function sizeTimeJson(sp: ModeSplit, targets: SloReport["targets"]): Record<string, unknown> {
+  const t = sizeTime(sp.sizeMinutes, targets);
+  return {
+    ...Object.fromEntries(SIZES.map((s) => [s, { ...t[s], medianMin: round2(t[s].medianMin) }])),
+    unknown: { ...t.unknown, medianMin: round2(t.unknown.medianMin) },
+  };
+}
+
+function sloBlockJson(b: SloBlock, sp: ModeSplit, targets: SloReport["targets"]): Record<string, unknown> {
   const t = b.throughput;
   const { split, rework } = sp;
   return {
@@ -47,6 +56,7 @@ function sloBlockJson(b: SloBlock, sp: ReturnType<typeof buildSplit>): Record<st
     rework: { workSec: whole(rework.workSec), workShare: round2(rework.workShare), costUsd: rework.costUsd, costShare: round2(rework.costShare) },
     budget: { spent: b.budget.spent, below: [...b.budget.below], basedOn: b.budget.basedOn },
     norm: normJson(b.norm),
+    sizeTime: sizeTimeJson(sp, targets),
   };
 }
 
@@ -67,8 +77,8 @@ function normJson(n: Norm): Record<string, unknown> {
 
 export function sloJson(r: SloReport): Record<string, unknown> {
   return {
-    // Only the targets of the measures; the time targets are not part of the output yet.
+    // Only the targets of the measures; a time target is in each mode's `sizeTime`.
     targets: Object.fromEntries(MEASURES.map((n) => [n, r.targets[n]])),
-    modes: Object.fromEntries(shownModes(r.slo).map((m) => [m, sloBlockJson(r.slo[m], r.splits[m])])),
+    modes: Object.fromEntries(shownModes(r.slo).map((m) => [m, sloBlockJson(r.slo[m], r.splits[m], r.targets)])),
   };
 }
