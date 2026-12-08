@@ -46,7 +46,7 @@
         },
         "related": {
           "type": "string",
-          "description": "A command that runs the tests related to the changed source files; {files} is the files, shell-quoted. The driver runs it after the review, right before the commit. Optional; empty by default."
+          "description": "A command that runs the tests related to the changed source files; {files} is the test files that import a changed file directly, shell-quoted (JS and TS only; with none, the check is skipped). The driver runs it after the review, right before the commit. Optional; empty by default."
         }
       },
       "x-group": "commands and checks"

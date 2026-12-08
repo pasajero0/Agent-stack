@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.12 (unreleased)
+
+- **The related check runs only the tests that import a changed file directly** (#133). `{files}` in
+  `commands.related` is now those test files, not the changed source files. Before, a runner followed the module graph,
+  and a core file pulled in almost every slow test. If no test imports a changed file directly, the driver skips the
+  check and the progress log says why. Direct means a static import or require of a relative path in a JS or TS file.
+  **Quality floor:** this one is lower than before. A test that reaches a changed file only through another module no
+  longer runs per task; the full test run (CI) still runs it. For other languages, path aliases and package names the
+  driver finds no importer, so the check is skipped.
+
 ## 0.6.11 — The planner as its own command; the related check runs once per task
 
 **Upgrading from 0.6.10:** run `agent-stack update` after you upgrade. 0.6.10 cannot read a run file of mode `plan`
