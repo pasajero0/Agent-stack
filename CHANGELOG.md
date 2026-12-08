@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.6.11
+## 0.6.11 — The planner as its own command; the related check runs once per task
+
+**Upgrading from 0.6.10:** run `agent-stack update` after you upgrade. 0.6.10 cannot read a run file of mode `plan`
+or resume a run stopped at `related:<task>`.
+
+- **`pnpm test:durations`** (`scripts/test-durations.mjs`, for this repo's development) lists the test files by
+  run time; `-- --top N` limits the list. The engine tests that drive whole runs take most of the slow group.
+- **Removed** `src/run/git-reads.ts` and its test: a cache of git answers inside a driver step saved 4 % and was
+  reverted (a stale read risk).
 
 - **The replan patch is in the run folder** (replan2, defect 136): `.claude/tmp/runs/<run id>/replan-<n>-<task>.patch`.
   Before, two runs of one stage could use the same file name. The driver kept the file already there, so the unfinished
