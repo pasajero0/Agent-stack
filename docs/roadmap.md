@@ -82,7 +82,10 @@ Not now: a second line of work on this machine. First: fast checks, a waiting lo
 
 1. Content of 0.6.12: List 1 (A, H, B, D), List 2 (trust from outside), or a mix.
 2. ADR 0017 (List 2, item 11): above the cut line or not.
-3. Time targets for H in `driverTargets` (proposal: task ≤ 15 min, story ≤ 60 min; aim 5 and 30).
+3. Time targets for H — decided 08/12: a measure in `run --stats` only, never a gate or a stop. The median work
+   minutes per task over the last runs, apart for S / M / L, against a target; start at 20 min (near today's
+   21.4 min). Against Goodhart's law: no prompt sees the target, and a faster step counts only if evals hold the
+   quality floor. The target moves down one step at a time.
 4. Unfinished work of a replanned or deferred sub-task: a WIP commit with the run id — hidden ref or branch (needs an ADR).
 5. Stable contract (List 2, item 8): the date after which old names are not read.
 6. Cleanup (List 2, item 7): remove or mark experimental, per part.
