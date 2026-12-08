@@ -157,6 +157,8 @@ it here first.
   run goes on to gate:accept with no stop. Any red: the driver still runs the other measurements, then shows one
   card that names every red measurement with its output tail. The run waits for `f <text>` (a fix task), `a <reason>`
   (accept; the run file keeps the reason) or `c` (cancel).
+- **Full check** — the optional command `commands.full`. In story mode, the measure gate runs it after all sub-tasks,
+  even if an earlier check was green on the same tree. A task run does not run it.
 
 ## Driver (ADR-0001)
 

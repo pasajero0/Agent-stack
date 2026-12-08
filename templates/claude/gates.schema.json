@@ -47,6 +47,10 @@
         "related": {
           "type": "string",
           "description": "A command that runs the tests related to the changed source files; {files} is the test files that import a changed file directly, shell-quoted (with none, the check is skipped). With a changed file that is not JS or TS, or with path aliases (compilerOptions.paths), {files} is the changed source files. The driver runs it after the review, right before the commit. Optional; empty by default."
+        },
+        "full": {
+          "type": "string",
+          "description": "The full check, for example all the fast and slow tests. The driver runs it at gate:measure of a story run, after all sub-tasks, even if an earlier check was green on the same tree. A task run does not run it. Optional; empty by default."
         }
       },
       "x-group": "commands and checks"

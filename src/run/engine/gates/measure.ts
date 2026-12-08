@@ -1,6 +1,7 @@
 /**
  * gate:measure (measure2): on the final tree the driver runs the mode's final check, then the measurements: the full
- * test command, `.claude/bin/health` and, in story mode, `.claude/bin/trace <stage>`. It judges them by exit code
+ * test command, `commands.full` (story mode, when set), `.claude/bin/health` and, in story mode,
+ * `.claude/bin/trace <stage>`. It judges them by exit code
  * (ADR-0001). All green or skipped: on to gate:accept with no stop. One or more red: one card with every red line and
  * its output tail. Spec: docs/specs/measure2/SPEC.md, AC-1, AC-2, AC-3, AC-6.
  */
@@ -20,7 +21,7 @@ import { timedOutError } from "../task-core.js";
 import { measureEntry } from "../timing.js";
 import { changedTestFiles, headTree, noteGreen, ranGreen, testFileCommand } from "../test-files.js";
 
-const LABEL: Record<MeasureName, string> = { tests: "Full tests", health: "Health", trace: "Trace" };
+const LABEL: Record<MeasureName, string> = { tests: "Full tests", full: "Full check", health: "Health", trace: "Trace" };
 
 /** Green, red, or skipped (an empty test command, m7). */
 export const isRed = (m: MeasureResult): boolean => !m.skipped && m.exit !== 0;
@@ -34,11 +35,12 @@ export function measureLine(m: MeasureResult): string {
 
 /** The measurement commands of the mode, in their order (Contract "Measurements"). */
 function commands(ctx: Ctx): { name: MeasureName; cmd: string; what: string }[] {
-  const out: { name: MeasureName; cmd: string; what: string }[] = [
-    { name: "tests", cmd: ctx.cfg.commands.test, what: "commands.test" },
-    { name: "health", cmd: ".claude/bin/health", what: "health" },
-  ];
-  if (ctx.run.mode === "story") out.push({ name: "trace", cmd: `.claude/bin/trace ${ctx.run.stage ?? ""}`.trim(), what: "trace" });
+  const story = ctx.run.mode === "story";
+  const full = ctx.cfg.commands.full;
+  const out: { name: MeasureName; cmd: string; what: string }[] = [{ name: "tests", cmd: ctx.cfg.commands.test, what: "commands.test" }];
+  if (story && full !== undefined) out.push({ name: "full", cmd: full, what: "commands.full" });
+  out.push({ name: "health", cmd: ".claude/bin/health", what: "health" });
+  if (story) out.push({ name: "trace", cmd: `.claude/bin/trace ${ctx.run.stage ?? ""}`.trim(), what: "trace" });
   return out;
 }
 
@@ -68,13 +70,13 @@ async function measure(ctx: Ctx, source: string, tree: string | null): Promise<M
   const f = await finalCheck(ctx);
   const results: MeasureResult[] = [];
   for (const c of commands(ctx)) {
-    const script = c.name === "tests" ? null : c.name;
+    const script = c.name === "health" || c.name === "trace" ? c.name : null;
     // measure2 AC-8 (m1): a harness script that is not there cannot be measured.
     if (script !== null && !existsSync(join(ctx.projectDir, ".claude", "bin", script))) {
       throw new RunError(`The harness has no .claude/bin/${script}: run agent-stack update, then commit .claude/.`, 1);
     }
     let r: CheckRun & { reused?: boolean };
-    if (script === null) {
+    if (c.name === "tests") {
       r = await testRun(ctx, c.cmd, c.what, tree);
       // Q1: every test file the run added or changed, once, with commands.testFile; a red one is the measurement.
       if (r.skipped || r.exit === 0) {
@@ -85,6 +87,7 @@ async function measure(ctx: Ctx, source: string, tree: string | null): Promise<M
         }
       }
     } else {
+      // health, trace and the full check always run: an earlier green on the same tree never skips them.
       r = await driverCheck(ctx, c.cmd, c.what, { measure: true });
       if (r.aborted) throw new Interrupted();
       if (r.timedOut) throw timedOutError(ctx, `gate:measure (${c.name})`, r);

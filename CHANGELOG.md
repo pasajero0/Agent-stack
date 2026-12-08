@@ -2,6 +2,10 @@
 
 ## 0.6.12 (unreleased)
 
+- **A full check at the end of a story run.** The new optional key `commands.full` in `gates.json` runs once at
+  `gate:measure`, after all sub-tasks. An earlier green check on the same tree never skips it. A task run does not run
+  it. A red full check shows on the measure card like a red test command. Run `agent-stack update`, so the allow list
+  and the schema know the key. An older version cannot read a run file that holds this measurement.
 - **The related check runs only the tests that import a changed file directly** (#133). `{files}` in
   `commands.related` is now those test files, not the changed source files. Before, a runner followed the module graph,
   and a core file pulled in almost every slow test. If no test imports a changed file directly, the driver skips the
