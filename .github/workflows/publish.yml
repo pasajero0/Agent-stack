@@ -76,7 +76,7 @@ jobs:
       # The checks above replace prepublishOnly; the tarball holds dist, bin, mcp and templates.
       - run: pnpm pack --pack-destination out
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package
           path: out/*.tgz
