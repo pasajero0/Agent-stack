@@ -1,0 +1,182 @@
+# Roadmap
+
+The one plan of agent-stack: where we are, what comes next, what is open. Detail and history live in the archive
+files (last section). Done work lives in `CHANGELOG.md` and `docs/retro/`. State: 2026-12-08, `main` = `90ea526`.
+
+## Goal
+
+agent-stack deploys a Claude Code harness and a driver (`agent-stack run`) that holds the pipeline order outside the
+model. Today it is a single-line software factory: a task goes in, a reviewed and checked change comes out, and the
+cost of each change is measured. Next goal: version 1.0, a stable tool that works on other people's projects.
+
+## Rules that decide the order
+
+- **Quality floor first.** Speed work never drops quality below the last good measure; else we go back to it.
+- **Measure, then build.** A new mechanism starts from a recorded miss or a measure; without a number it is a guess.
+- **Frozen content.** A new idea goes to the backlog. Only the Owner changes the order of releases.
+- **Versions by theme:** 0.4.x the driver, 0.5.x security and isolation, 0.6.x the driver, second round.
+
+## Current release: 0.6.12 (branch `release/0.6.12`, content OPEN)
+
+Start numbers (retro 0.6.11): work per task 20.3 min, first attempt 81 %, checks 72 % of work (goal under 50 %
+not met), 10 runs, $20.21. Evals on 0.6.11 (08/12, `629af6b`): 8 eval tasks × k 3, pass 1.00, $3.96, 575 s.
+On 0.6.7 (04/12) it was pass 0.88, $2.16, 395 s: quality up, cost +83 %, time +46 %. The cause of the cost is not
+measured (guess: review on every task since 0.6.9).
+
+Two candidate lists exist. The Owner has not chosen yet. Both are shown; nothing here decides.
+
+**List 1 — speed and measures (proposed in the chat of 08/12; the Owner said "ok" to H and started A):**
+
+| # | What it does | ≈ h / $ | Why |
+| --- | --- | --- | --- |
+| A | Evals baseline on 0.6.11: two runs on one commit (baseline and noise). Run 1 done (`629af6b`); run 2 waits for the Owner | 0.5 / $4 | 4 releases without a measure; the quality floor cannot be checked |
+| H | Time targets in `run --stats`: minutes per task and per story against a target | 1 / $2–3 | time is the main problem and has no target; it measures B |
+| B | Narrow related check for core files (#133); then `checkTimeoutMin` back to 15 | 3 / $5–10 | 43 % of the last story run; speeds up every later run |
+| D | Order in docs: this file (done 08/12), done plans to the archive (done 08/12); `sources/`, the journal of done plans and one-off chat files wait (outside names, language, the Owner says yes first) | 1–2 / $0 | the old plan had 1690 lines |
+| C | Evals for growth: 3–5 eval tasks from real failures, in story mode (next after A, H, B) | 3–4 / $10+ | shows whether a harness change helps |
+
+**List 2 — trust from outside (roadmap 07/12, outside review of `c548747`; cut line after item 5; the 08/12 handoff
+moves it one release later unless the Owner decides otherwise):**
+
+| # | What it does | ≈ h |
+| --- | --- | --- |
+| 1 | Publish fails when the evals line is old: same minor version, task count = `evals/tasks/` folders (К8) | 1 |
+| 2 | Three factory numbers in `run --stats` and README: share without a human, defects after merge, Owner minutes per change | 2–3 |
+| 3 | Tests do not depend on the machine: tests that spawn scripts clean `NODE_PATH` (К6) | 1 |
+| 4 | A test proves no run process is left after cancel, `kill -9` and a timeout | 2.5–3.5 |
+| 5 | README Limits checked against the code, line by line (К9) | 0.5 |
+| 6 | Each hook says what it does on its own failure: guards block, others pass; a test per guard (К9) | 2–3 |
+| 7 | Remove or mark experimental: `pattern-scout`, `/migration`, `stop-flag-reflect.sh` (К2) — Owner decides first | 1.5 |
+| 8 | Stable contract for 0.6.x: `gates.json`, run file, `subtasks.json` = version 1; a date when old names stop (К4) | not estimated |
+| 9 | First 10 minutes: smoke test in CI on Linux and macOS, clear errors without `jq`, `bubblewrap`, `claude` (К5) | 3–5 |
+| 10 | Outside review as a habit: after each large release a fresh model reads only code and README | 0.1 |
+| 11 | ADR 0017: agentic-patterns.com as a standing idea source; trust by pattern status (draft ready) | 0.2 |
+
+## Next releases
+
+| Release | Theme | Content (candidates, not frozen) |
+| --- | --- | --- |
+| 0.6.13 | driver, second round | the 0.6.12 list that was not taken; the open defects below |
+| after 0.6.x | first outside project (К1) | a small project on another stack: N tasks at night, a PR in the morning, cost, review minutes |
+| 0.7 | the factory (theme open, decision 7) | PR at the output (the driver writes the branch and PR text; the Owner pushes and merges); a task queue (5–10 tasks in the evening, one by one, one machine); evals for growth |
+| 0.8 | autonomy and cost | gates closed by rule without a human; a question to the phone, one-word answer (dark mode) |
+| 1.0 | stable tool | all nine criteria below |
+
+Not now: a second line of work on this machine. First: fast checks, a waiting load guard, a load measure (07/12).
+
+**Criteria for 1.0** (decision 26/11, extended 07/12):
+
+| # | Criterion | Ready when |
+| --- | --- | --- |
+| К1 | Runs on 2–3 real outside projects | on each: `init`, one story and one task to the end, no manual settings edits |
+| К2 | Unused parts removed (3.Z1) | nothing left that no driver step and no hook uses; list in CHANGELOG |
+| К3 | Security and sandbox | done in 0.5.4 (К3.1–К3.5); README Limits names what stays open |
+| К4 | Stable contract | `gates.json`, CLI flags, exit codes, run file frozen and tested; `update` from any 0.4–0.6 |
+| К5 | First 10 minutes | `init` → first run without editing `settings*.json`; each refusal says the next action |
+| К6 | Tests do not depend on the machine | cause `test-depends-on-machine` does not repeat for 2 releases |
+| К7 | Failure report, stage 1 | `agent-stack report` writes a file without code, paths or secrets; the human attaches it |
+| К8 | Evals belong to the released version | publish fails on an old evals file |
+| К9 | Hook on its own failure | a table per hook; guards block; Limits checked against code |
+
+## Open decisions (the Owner decides)
+
+1. Content of 0.6.12: List 1 (A, H, B, D), List 2 (trust from outside), or a mix.
+2. ADR 0017 (List 2, item 11): above the cut line or not.
+3. Time targets for H in `driverTargets` (proposal: task ≤ 15 min, story ≤ 60 min; aim 5 and 30).
+4. Unfinished work of a replanned or deferred sub-task: a WIP commit with the run id — hidden ref or branch (needs an ADR).
+5. Stable contract (List 2, item 8): the date after which old names are not read.
+6. Cleanup (List 2, item 7): remove or mark experimental, per part.
+7. Theme of 0.7: the old plan says "error path", the factory section says "PR and queue". One must win.
+8. Critic for stops: the same reviewer with one question, or a new role.
+9. Work email in git history (3 root commits, tag `v0.1.0`): rewrite or keep. Open since 19/11.
+10. Assurance levels (critical / standard / fast by how critical the code is): accept the draft ADR or not. First a
+    measure: evals with review off, to see what review buys (`.claude/tmp/adr-assurance-levels-draft.md`).
+
+## Backlog (one line each; full text in the old plan, see the last section)
+
+Driver speed and stops:
+- Measure harness waste: test reruns without an edit, repeated reads (0.6.10 item 7).
+- Review on sonnet against opus on eval traps; needs the review model in `gates.json` (0.6.10 item 3, 2.MR1).
+- Model per role in `routing`, full model ids accepted (2.MR1).
+- The plan step runs each sub-task verify as written before approval.
+- No retry with the same feedback: stop with a reason instead ("empty loop").
+- Short test output for the implementer: only failures, full output in a file.
+- Sub-task fields `where` and `constraints` in the plan.
+- Show background commands of the operator chat (0.6.10 item 10).
+- More environment failures do not count an attempt: exit 126/127, no token (network done in 0.6.3).
+- Exit codes 2 and 130 with a full run file (Н5, К4).
+- The run file as a tree of time spans (trace model); one source for the panel and `run --stats`.
+- Stop and resume with a stop mark: `run --stop`, cleanup on `--resume` (deferred part of `stop1`).
+- Who answers each gate as a setting in `gates.json` (run modes as configuration).
+- Critic judges stops low / high; a "never skip" list stays in code (Н1–Н5).
+- Measure first, then decide: repeated denials (Н8), a Stop hook in the implementer (Н9), context budget (Н7).
+- Assurance levels: the route, review, checks and attempts follow how critical the code is (decision 10).
+
+Evals:
+- Find what made evals cost +83 % from 0.6.7 to 0.6.11: a run with `--keep`, cost per role from `run.json`.
+- Evals cannot run inside the Claude Code sandbox: `ps` fails and the driver stops at gate:cleanup-off; the runner
+  should say so before the first try.
+- 19 141 leftover `agent-stack-eval-*` temp folders in the temp folder (582 MB with the rest, 08/12): find which
+  test leaves them.
+- Append the `evals.csv` row from the runner, not by hand.
+- Result file records Claude Code version, model, route and task-set hash (E4).
+- Noise threshold and a script that compares two result files (4.4).
+- Evals in CI on the tag, from npm, with attestation and a regression gate (E1, E2, E6, E7).
+- Baseline: the same eval tasks on plain Claude Code (E5).
+- Checks of hooks over the branch diff in CI (E8).
+- Reviewer eval with planted bugs (4.3, Н6).
+
+Spec and plan:
+- Spec lint without a model: EARS form, words without numbers, TBD (2.2).
+- Spec writing as its own pipeline (idea 30/11).
+- Living spec: stage criteria merge into one spec on accept (7.12).
+
+Security (0.5.x theme):
+- Driver checks run inside their own sandbox (no network, no home folder).
+- Block git hook bypass: `--no-verify`, `core.hooksPath`, `include.path`.
+- Close secret folders to the Read tool (`~/.ssh/config`, `~/.npmrc`, gh hosts); check what is open first.
+- Open findings: irreversible commands (V8), injection by tool output (V9), push bypass (V10), memory (V13), hook output (V14), MCP token in argv (V15), shared `/tmp` flag (V16).
+- Mechanisms only after a miss (4.G1–4.G15).
+- Supply chain: actions pinned by SHA and on Node 24, Scorecard, workflow linter, CodeQL, branch protection (supply chain S1–S4, S6).
+- Threat model document for the agent tool (supply chain S7).
+
+Harness, docs, reach:
+- Short README (~150 lines); Driving, Configuration, Limits, What it deploys move to their own `docs/` files; tests
+  that read README sections move with them (schemes-session plan item 11, 01/12; README grew 548 → 692 lines).
+- README "Drift — measured like a service": the code part is a quality gate, not an SLO; rename the SLI/SLO rows.
+- The session-start hook and `/migration` take every `.claude/tmp/*-plan.md` as an active plan; the old roadmap
+  matched, so `/migration` loaded 1690 lines. Decide where active plans live, then fix hook, skill and template.
+- Run panel in the harness: driver writes the data file (2.VZ1–2.VZ3).
+- `doctor` checks settings and the login token (1.5, 6.2, К5).
+- Code quality sensors, off by default; complexity via a linter (6.8; new dependency needs a yes).
+- AGENTS.md with a managed block (2.1); Claude Code plugin (6.5); LSP measure (1.8); OpenTelemetry (3.1).
+- Metrics from installs, with consent (after `agent-stack report`, К7).
+- Other models: first inside Claude Code, then other CLIs (only after 1.0 work on Claude).
+- Parallel tasks in worktrees (7.14; isolation 2.W1–2.W7), after the factory conditions.
+
+## Open defects (from `docs/defects.md`)
+
+| # | Defect |
+| --- | --- |
+| 125 | vitest hang; a silence limit exists, off by default |
+| 127 | a detector reads all lines instead of names |
+| 130 | a role cannot rename files; the human runs `git mv` |
+| 133 | related check on core files runs almost the whole slow group (partly measured) |
+| 134 | base check red under load: spawn-heavy engine tests hit time limits |
+| 137 | operator command form: an absolute path falls into the sandbox |
+| 138 | the Mac slept during operator tests: no keep-awake outside the driver |
+| 139 | `clean-deprecated` writes a commit body line over 100 characters |
+
+## Where the detail lives
+
+The old plan is not in git yet: it is in Russian and names outside projects. It is kept whole on the Owner's machine
+(`.claude/tmp/` is ignored by git). Splitting it into English files under `docs/` is a later step of D.
+
+| What | File |
+| --- | --- |
+| Full text of the old plan, frozen 08/12 (Russian): releases 0.4.3–0.6.12, security audit (V1–V17, 4.G1–4.G15, supply chain), know-how Н1–Н9, backlog with full text, invariants and decisions, critic design, factory notes | `.claude/tmp/archive/roadmap-2026-12-08.md` (local) |
+| Measures journal | `docs/metrics/measures-2026-11.md`; rows from 12/2026 in the old plan, «Журнал замеров» |
+| Done plans and their commits | `.claude/tmp/plans-done.md` (local); plan files in `.claude/tmp/archive/plans/` |
+| Research inputs and repo registry | `.claude/tmp/sources/` (local; to `docs/research/` after outside names are removed) |
+| Plan before 20/11 | `.claude/tmp/archive/roadmap-2026-11-20.md` (local) |
+| Released work | `CHANGELOG.md`, `docs/retro/` |

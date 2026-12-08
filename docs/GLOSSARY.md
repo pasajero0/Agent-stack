@@ -452,6 +452,11 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
 - **Quality floor** — the quality measures that must not drop while the driver is made faster: evals with
   traps, zero weakened tests, zero "done" on red, no growth in `health`, green CI. Each speed measure is read
   together with it (`docs/driver-tuning.md`).
+- **Assurance level** — (proposed, not built) how strict the driver is with a piece of code, set by how critical
+  that code is: **critical** (for example payments or sign-up), **standard**, **fast**. A level picks the route,
+  the review, the scope of checks and the attempts. The rule behind it: quality costs time, so it is bought on
+  purpose where the code is critical and saved where it is not. Each level states its target pass rate in evals.
+  Draft ADR: `.claude/tmp/adr-assurance-levels-draft.md`.
 - **Tuning loop** — one change to the driver, then a measure of speed and of the quality floor, compared with
   the baseline and its noise band; the next change goes to the current bottleneck (`docs/driver-tuning.md`).
 - **Norm** — the usual speed and cost of a mode: over its last 10 finished runs, the median of work minutes and of
