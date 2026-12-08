@@ -10,7 +10,7 @@ import { parseReview } from "../../schemas-parse.js";
 import { judgeCall } from "../call.js";
 import type { Ctx, StepHandler } from "../context.js";
 import { specPath } from "../plan-file.js";
-import { baseOf, taskOf, toLimit } from "../task-core.js";
+import { baseOf, taskOf, taskRelatedCommand, toLimit } from "../task-core.js";
 import { taskNext } from "../transitions.js";
 import { lastImplement, START_NOTE } from "./implement.js";
 import { failAttempt } from "./retry.js";
@@ -87,7 +87,8 @@ export const review: StepHandler = async (ctx, id) => {
   task.notes = [...task.notes.filter((n) => n.startsWith(START_NOTE)), ...reviewNotes(r.value)];
   // Only a plan task of a story (story mode with a stage) can list no criteria; a task-mode task keeps verifyProves.
   const hasCriteria = info.criteria.length > 0 || stageSpec(ctx) === null;
-  if (!isBlocking(r.value, hasCriteria)) return { type: "pass" };
+  // Q1: a passed review is followed by the related check when there is one to run, else by the commit.
+  if (!isBlocking(r.value, hasCriteria)) return { type: taskRelatedCommand(ctx, task) === "" ? "pass" : "related" };
   const count = blockingCount(r.value, hasCriteria);
   const previous = task.blockingCount;
   task.blockingCount = count;

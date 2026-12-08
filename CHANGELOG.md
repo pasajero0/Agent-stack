@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.6.11 — The planner as its own command; the related check runs once per task
+
+**Upgrading from 0.6.10:** run `agent-stack update` after you upgrade. 0.6.10 cannot read a run file of mode `plan`
+or resume a run stopped at `related:<task>`.
+
+- **`pnpm test:durations`** (`scripts/test-durations.mjs`, for this repo's development) lists the test files by
+  run time; `-- --top N` limits the list. The engine tests that drive whole runs take most of the slow group.
+- **Removed** `src/run/git-reads.ts` and its test: a cache of git answers inside a driver step saved 4 % and was
+  reverted (a stale read risk).
+
+- **The replan patch is in the run folder** (replan2, defect 136): `.claude/tmp/runs/<run id>/replan-<n>-<task>.patch`.
+  Before, two runs of one stage could use the same file name. The driver kept the file already there, so the unfinished
+  work of the later run's sub-task could be lost. **Quality floor:** a replan saves that work as before; only the
+  folder of the patch changed.
+
+- **`run story --from-plan <stage>` runs the plan that `run plan` committed** (ADR 0016). It needs
+  `docs/specs/<stage>/SPEC.md` and `subtasks.json` on HEAD, else it exits 1. It copies the plan to
+  `.claude/tmp/<stage>/subtasks.json` and starts at base-check: no scout, clarify, spec or plan step, and no answers,
+  spec or plan gate. In spec flow `branch` it works on the current branch; in `merge` it makes `<stage>-<title>` from
+  HEAD. The run file says `fromPlan`; the mode is `story`. `run story "<goal>"` is unchanged. **Quality floor:** the
+  sub-tasks run through the same task cycle, checks, review and related step as in a full story.
+
+- **`run plan "<goal>"` plans a story and writes no code** (ADR 0016). It runs scout, clarify, spec and plan with the
+  gates of a story run. On approval the driver writes the plan to `docs/specs/<stage>/subtasks.json`, commits it as
+  `docs(<stage>): spec and plan` and ends the run. In spec flow `branch` the run's spec commits, if not pushed, become
+  part of that one commit; in spec flow `merge` the spec is merged already, so the commit adds the plan only. The run
+  mode is `plan`, apart from `story` in `--status`, `--stats` and the metrics tables. `run story` is unchanged.
+  **Quality floor:** the spec and plan gates are those of a story run. Run `agent-stack update`: the hooks find the
+  stage of a plan run in spec flow `branch`. 0.6.10 cannot read a run file of mode `plan`.
+
+- **base-check reuses a green `commands.test` of an earlier run.** It runs nothing when one of the 20 most recent
+  runs recorded the same command green on the tree id of HEAD; its line names that run. Before, only the last finished
+  run's gate:measure counted. In every other case the command runs. **Quality floor:** a reused result is for the
+  identical tree and command, so nothing that could change the result is skipped. The tree id does not cover files
+  git ignores (such as installed dependencies) or the machine.
+- **`commands.related` runs after the review, right before the commit**, as its own step `related:<task>` in the
+  progress log and on the cards. The checks of an attempt are now the test files, `commands.test` and lint. A red
+  related check fails the attempt; the next one runs implement, checks, review and related again. **Quality floor:**
+  no change is committed without a green related check; the only related runs dropped are those on attempts the
+  review rejects anyway. A run stopped at `related:<task>` cannot be resumed by 0.6.10.
+
 ## 0.6.10 — Jira words everywhere; the driver stops wasting check time
 
 **Upgrading from 0.6.9:** run `agent-stack update` after you upgrade. The driver now writes `subtasks.json`, task

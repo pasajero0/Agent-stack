@@ -1,6 +1,6 @@
 /**
- * Q1: commands.related. The checks step adds one item after the task verify when the key is set and the task changed
- * source files; the command's {files} is the changed source files, shell-quoted.
+ * Q1: commands.related. The related step runs it after the review when the key is set and the task changed source
+ * files; the command's {files} is the changed source files, shell-quoted.
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

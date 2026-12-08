@@ -8,7 +8,8 @@ import type { ClarifyOutput } from "../schemas.js";
 import { parseClarify } from "../schemas-parse.js";
 import type { GateRecord, RunFile } from "../types.js";
 import { resumeHint, type Ctx } from "./context.js";
-import { requireClean } from "./role-bounds.js";
+import type { RunConfig } from "../types-modules.js";
+import { requireClean, under } from "./role-bounds.js";
 import { commandName } from "./command.js";
 
 /**
@@ -63,6 +64,14 @@ export function enterRunBranch(ctx: Ctx, name: string, from: string): "created" 
   createBranch(dir, name, from);
   run.createdBranches.push(name);
   return "created";
+}
+
+/**
+ * The spec role may change only `<specsDir>/<stage>/`, `<adrDir>/` and the glossary file (AC-8); all are
+ * normalised by loadRunConfig. The glossary is in bounds so a shared word lands in the spec's own commit.
+ */
+export function specInBounds(cfg: RunConfig, stage: string): (path: string) => boolean {
+  return (p) => under(p, `${cfg.specsDir}/${stage}`) || under(p, cfg.adrDir) || (cfg.glossary !== "" && p === cfg.glossary);
 }
 
 /** The newest gate:spec-approve record, if it is a reject (AC-87). */

@@ -54,14 +54,18 @@ function seconds(run: RunFile, indexes: readonly number[]): number {
 
 /**
  * True when the review answer of this call blocked. A sub-task without criteria is not blocked by `verifyProves`
- * alone, and the run file does not keep the criteria: then the commit entry right after the review tells it.
+ * alone, and the run file does not keep the criteria: then the related or commit entry right after the review tells it.
  */
 function blocked(path: string, next: string | undefined, id: string): boolean {
   const result = readRecord(path)?.["result"];
   const review = parseReview(isRecord(result) ? result["structured_output"] : undefined);
   if (typeof review === "string") return false;
-  return isBlocking(review, false) || (isBlocking(review, true) && next !== `commit:${id}`);
+  const passed = next === `related:${id}` || next === `commit:${id}`;
+  return isBlocking(review, false) || (isBlocking(review, true) && !passed);
 }
+
+/** A step that runs a task's checks: the checks step, or the related step after the review. */
+const isChecks = (step: string | undefined, id: string): boolean => step === `checks:${id}` || step === `related:${id}`;
 
 const add = (sum: number | null, v: number | null): number | null => (sum === null || v === null ? null : sum + v);
 
@@ -92,7 +96,7 @@ function callCells(run: RunFile, log: RunLog, indexes: readonly number[], id: st
   }
   const cell = (v: number | null): Cell => (v === null ? null : costCell(v));
   // A checks entry with no check line is from a driver that did not log its checks: the reruns are not known.
-  const checks = indexes.filter((i) => run.steps[i]?.step === `checks:${id}`);
+  const checks = indexes.filter((i) => isChecks(run.steps[i]?.step, id));
   const logged = checks.length === 0 || checks.some((i) => (log.links.checks[i] ?? 0) > 0);
   return [
     cell(add(add(cost.implement, cost.review), cost.other)),
@@ -122,7 +126,7 @@ function taskRow(run: RunFile, log: RunLog | null, t: CycleRecord): Cell[] {
     committed && t.attempts === 1 ? 1 : 0,
     committed ? 1 : 0,
     none ? null : seconds(run, indexes),
-    none ? null : seconds(run, indexes.filter((i) => steps[i]?.step === `checks:${t.id}`)),
+    none ? null : seconds(run, indexes.filter((i) => isChecks(steps[i]?.step, t.id))),
     ...(log === null || none ? NO_CALL_CELLS : callCells(run, log, indexes, t.id)),
   ];
 }

@@ -36,7 +36,7 @@ const log = (r: Repo): string[] => {
 };
 
 describe("Q1: the checks stop at the first red check", () => {
-  it("Q1: a red commands.test means the related check and lint are not run, and are shown as not run", async () => {
+  it("Q1: a red commands.test means lint is not run and is shown as not run; no related check runs", async () => {
     const r = stubbed();
     r.script([
       impl({ writes: { "src/a.ts": "export {};\n", ".git/red": "" } }),
@@ -47,8 +47,8 @@ describe("Q1: the checks stop at the first red check", () => {
     expect(r.run().next).toBe("gate:limit");
     // base-check, then per attempt the test command and its rerun; nothing else ran.
     expect(log(r), text(r)).toEqual(["test", "test", "test", "test", "test"]);
-    expect(r.out).toContain(`check 2/3: not run · ${RELATED}`);
-    expect(r.out).toContain(`check 3/3: not run · ${LINT}`);
+    expect(r.out).toContain(`check 2/2: not run · ${LINT}`);
+    expect(text(r)).not.toContain(RELATED);
     expect(r.run().tasks[0]?.checks.map((c) => c.cmd)).toEqual([TEST]);
     expect(r.logged()[1]?.prompt).toContain(`Check failed: \`${TEST}\` exited 1.`);
   });
@@ -57,8 +57,8 @@ describe("Q1: the checks stop at the first red check", () => {
     const r = stubbed();
     r.script([impl({ writes: { "src/a.ts": "export {};\n" } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
-    expect(log(r).slice(0, 4), text(r)).toEqual(["test", "test", "related", "lint"]);
-    expect(r.run().tasks[0]?.checks.map((c) => c.cmd)).toEqual([TEST, RELATED, LINT]);
+    expect(log(r).slice(0, 4), text(r)).toEqual(["test", "test", "lint", "related"]);
+    expect(r.run().tasks[0]?.checks.map((c) => c.cmd)).toEqual([TEST, LINT, RELATED]);
     expect(text(r)).not.toContain("not run ·");
   });
 
@@ -67,7 +67,7 @@ describe("Q1: the checks stop at the first red check", () => {
     r.script([impl({ writes: { "src/a.ts": "export {};\n", ".git/flaky": "" } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     expect(r.run().tasks[0]?.attempts).toBe(1);
-    expect(r.run().tasks[0]?.checks.map((c) => c.cmd)).toEqual([TEST, RELATED, LINT]);
+    expect(r.run().tasks[0]?.checks.map((c) => c.cmd)).toEqual([TEST, LINT, RELATED]);
     expect(text(r)).not.toContain("not run ·");
   });
 });

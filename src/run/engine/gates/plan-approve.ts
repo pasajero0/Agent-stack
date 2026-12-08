@@ -10,13 +10,13 @@ import { A, decisionFacts, Facts, GateChanged, invalid, sha256, showCard, type C
 import { Interrupted, newTask, resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { driverCheck } from "../driver-check.js";
 import { deletePlan, planPath, planSha256, readPlan, readSpec, type PlanSubtask } from "../plan-file.js";
-import { approveReplan } from "../replan.js";
 import { specChanged, toSpecApprove } from "../spec-change.js";
 import { allowFailed, effectiveList, implementRoute, planTaskInfo } from "../plan-helpers.js";
 import { stageOf } from "../spec-helpers.js";
 import { estimate, estimateText } from "../timing.js";
 import { transition, type StepEvent } from "../transitions.js";
 import { ask, comment, NO_INPUT, recordGate } from "./common.js";
+import { approvePlan } from "./plan-finish.js";
 
 /**
  * The plan as the card shows it: its tasks, the refusal of each refused verify by task id (`<reason>: <text>`), and
@@ -144,7 +144,8 @@ function planCard(ctx: Ctx, stage: string, view: PlanView, text: string, green: 
   f.add(`full task text: ${relative(ctx.projectDir, planPath(ctx.projectDir, stage))}`, `branch: ${ctx.run.branch}`);
   // AC-81: the work time this plan should take, from the earlier runs in this repo.
   const e = estimate(ctx.projectDir, ctx.run, tasks.length);
-  ctx.run.estimateSec = e?.sec ?? null;
+  // A plan run implements nothing: the card shows the estimate, but the run's own estimate stays empty (ADR 0016).
+  ctx.run.estimateSec = ctx.run.mode === "plan" ? null : (e?.sec ?? null);
   f.add(estimateText(e));
   f.whole(...decisionFacts(ctx));
   const reject = { ...A.reject, label: "reject (a comment follows; the plan is redone)" };
@@ -265,13 +266,7 @@ export const planApproveGate: StepHandler = async (ctx) => {
       invalid(ctx, NO_APPROVE);
       continue;
     }
-    if (s === "a") {
-      recordGate(ctx, "gate:plan-approve", "approve");
-      // replan1 AC-6, AC-14: a replanned plan keeps the done and deferred records.
-      if (run.replan !== undefined) return approveReplan(ctx, stage, view.tasks);
-      run.tasks = view.tasks.map((t) => newTask(t.id));
-      return { type: "approve" };
-    }
+    if (s === "a") return approvePlan(ctx, stage, view.tasks);
     if (s === "c") {
       recordGate(ctx, "gate:plan-approve", "cancel");
       return { type: "cancel" };

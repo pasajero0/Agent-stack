@@ -8,10 +8,11 @@ import { Interrupted, resumeHint, type StepHandler } from "./context.js";
 import { driverCheck } from "./driver-check.js";
 import { requireClean } from "./role-bounds.js";
 import { checks } from "./cycle/checks.js";
+import { related } from "./cycle/related.js";
 import { commit } from "./cycle/commit.js";
 import { implement } from "./cycle/implement.js";
 import { review } from "./cycle/review.js";
-import { headTree, lastGreen, noteGreen } from "./test-files.js";
+import { earlierGreenRun, headTree, noteGreen } from "./test-files.js";
 import { timedOutError } from "./task-core.js";
 import type { StepKind } from "./transitions.js";
 
@@ -21,11 +22,12 @@ import type { StepKind } from "./transitions.js";
  */
 const baseCheck: StepHandler = async (ctx) => {
   requireClean(ctx.projectDir, "before base-check");
-  // Q1: the last finished run found this very tree green at gate:measure with this very test command, so it does not run again.
+  // Q1: an earlier run saw this very test command green on this very tree, so it does not run again. Quality floor:
+  // a reused result is for the identical tree and command, so nothing that could change the result is skipped.
   const tree = headTree(ctx.projectDir);
-  const green = lastGreen(ctx.projectDir, ctx.run.id);
-  if (tree !== null && ctx.cfg.commands.test.trim() !== "" && green?.tree === tree && green.cmd === ctx.cfg.commands.test) {
-    const line = "base-check: skipped; gate:measure of the last finished run found this tree green";
+  const earlier = earlierGreenRun(ctx.projectDir, ctx.run.id, tree, ctx.cfg.commands.test);
+  if (earlier !== null) {
+    const line = `base-check: skipped; it reuses the green run of commands.test on this tree from run ${earlier}`;
     ctx.out(line);
     ctx.progress.line(line);
     noteGreen(ctx.run, tree, ctx.cfg.commands.test);
@@ -53,5 +55,6 @@ export const commonHandlers: Partial<Record<StepKind, StepHandler>> = {
   implement,
   checks,
   review,
+  related,
   commit,
 };

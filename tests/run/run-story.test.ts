@@ -51,14 +51,14 @@ describe("Q1 AC-1: run story runs a story", () => {
     const out: string[] = [];
     const code = await runCommand("task", DESC, { stage: "A0" }, { projectDir: r.dir, out: (l) => out.push(l) });
     expect(code).toBe(1);
-    expect(out).toEqual(["--stage applies to run story only."]);
+    expect(out).toEqual(["--stage applies to run plan and run story only."]);
   });
 
-  it("Q1 AC-1: an unknown mode names task and story only", async () => {
+  it("Q1 AC-1: an unknown mode names task, plan and story", async () => {
     const r = repo();
     const out: string[] = [];
     expect(await runCommand("fast", DESC, {}, { projectDir: r.dir, out: (l) => out.push(l) })).toBe(1);
-    expect(out).toEqual(['Unknown mode "fast": use task or story.']);
+    expect(out).toEqual(['Unknown mode "fast": use task, plan or story.']);
   });
 
   it("Q1 AC-1: run story refuses --cell", async () => {

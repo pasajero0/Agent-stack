@@ -84,10 +84,13 @@ export function replanChanged(ctx: Ctx, stage: string, file: string, answer: str
   return finishReplan(ctx, stage);
 }
 
-/** The replan patch: `.claude/tmp/<stage>/replan-<n>-<task>.patch`; `<n>` counts the `replan` records so far. */
-function replanPatchPath(ctx: Ctx, stage: string, task: string): string {
+/**
+ * The replan patch: `.claude/tmp/runs/<run id>/replan-<n>-<task>.patch`, relative to the project; `<n>` counts the
+ * `replan` records so far. The run folder keeps one run's patch apart from another's with the same `<n>` and task.
+ */
+function replanPatchPath(ctx: Ctx, task: string): string {
   const n = ctx.run.gates.filter((g) => g.gate === "gate:spec-approve" && g.decision === "replan").length;
-  return `${stageTmp(stage)}/replan-${n}-${task}.patch`;
+  return `.claude/tmp/runs/${ctx.run.id}/replan-${n}-${task}.patch`;
 }
 
 /**
@@ -106,7 +109,7 @@ export function finishReplan(ctx: Ctx, stage: string): StepEvent {
     // A reset below a done commit would move the branch: never lose a done commit (Constraints).
     if (!aboveBase(ctx, base)) throw new RunError(`HEAD is not above ${t.id}'s base ${base.slice(0, 7)}; move the branch back, then ${resumeHint(run.id)}.`, 1);
     // Step 4: a patch already there is kept (a resume after the write); an empty diff gives no file.
-    const rel = replanPatchPath(ctx, stage, t.id);
+    const rel = replanPatchPath(ctx, t.id);
     if (existsSync(join(ctx.projectDir, rel))) marker.patch = rel;
     else if (!diffEmpty(ctx, base)) {
       writePatch(ctx, base, rel);

@@ -13,7 +13,7 @@ import { toLimit } from "./task-core.js";
 import type { StepEvent, StepKind } from "./transitions.js";
 
 /** The steps before which the load pause may stop the run: each has a `limit` row in the transition table. */
-const PAUSED: readonly StepKind[] = ["base-check", "implement", "checks", "review", "commit", "spec", "plan"];
+const PAUSED: readonly StepKind[] = ["base-check", "implement", "checks", "review", "related", "commit", "spec", "plan"];
 
 const io = (ctx: Ctx): LoadIo => ctx.load ?? realLoad();
 

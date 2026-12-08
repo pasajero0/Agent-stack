@@ -142,3 +142,6 @@ format,run_id,task,reason,answer,time
 1,r-20261207-063419,task-1,test-conflict,allow,2026-12-07T05:48:10.875Z
 1,r-20261207-084856,task-1,test-conflict,allow,2026-12-07T07:54:24.057Z
 1,r-20261207-120522,task-1,test-conflict,allow,2026-12-07T11:10:32.662Z
+1,r-20261207-155339,fix-2,test-conflict,allow,2026-12-07T16:10:26.807Z
+1,r-20261207-173148,task-1,attempts,retry,2026-12-07T17:15:01.701Z
+1,r-20261207-192049,task-1,tests-changed,allow,2026-12-07T18:37:14.496Z

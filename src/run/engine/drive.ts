@@ -22,7 +22,8 @@ import { storyMode } from "./steps-story.js";
 import { taskMode } from "./steps-task.js";
 import { commandName } from "./command.js";
 
-const MODES: Record<Mode, ModeSteps | null> = { task: taskMode, story: storyMode };
+// ADR 0016: plan runs the story's planner steps; gate:plan-approve ends it, so it never reaches a task.
+const MODES: Record<Mode, ModeSteps | null> = { task: taskMode, story: storyMode, plan: storyMode };
 
 export interface EngineOptions {
   projectDir: string;

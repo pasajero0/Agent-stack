@@ -28,8 +28,8 @@ export type {
   Tier,
 } from "./types-modules.js";
 
-/** The size of a run: `task` is one change, `story` is a feature (ADR 0015). */
-export type Mode = "task" | "story";
+/** The path of a run: `task` is one change, `story` is a feature (ADR 0015), `plan` is a story's planner alone (ADR 0016). */
+export type Mode = "task" | "story" | "plan";
 
 export type RunStatus = "running" | "waiting" | "finished" | "cancelled";
 
@@ -238,6 +238,8 @@ export interface RunFile {
    * without the key (0.4.7) reads as null and stays without it.
    */
   cell?: string | null;
+  /** `run story --from-plan`: the run started at base-check from a committed plan (ADR 0016). Absent for any other run. */
+  fromPlan?: true;
   /** The command a gate:limit `refused-command` stop names (allow1); removed on retry or cancel. */
   refused?: { what: string; cmd: string; why: string };
   /** The numbers of a gate:limit `load` stop (Q1 load guard); removed on retry or cancel. */
@@ -258,9 +260,12 @@ export interface RunFile {
   measures?: Measures;
   /** Q1: the tree hash of HEAD when gate:measure found every measurement green on a clean tree. Optional. */
   greenTree?: string;
-  /** Q1: the test command that ran green on `greenTree`; base-check skips only when the command is still the same. */
+  /** Q1: the test command that ran green on `greenTree`. */
   greenTestCmd?: string;
-  /** Q1: the commands this run saw exit 0 on a clean tree, so gate:measure does not run them again there. Optional. */
+  /**
+   * Q1: the commands this run saw exit 0 on a clean tree, so gate:measure does not run them again there, and a later
+   * run's base-check does not run commands.test again there. Optional.
+   */
   greenRuns?: GreenRun[];
   /** The replan marker (replan1). Optional: a 0.6.x run file has none. */
   replan?: Replan;

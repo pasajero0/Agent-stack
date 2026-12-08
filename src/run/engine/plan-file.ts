@@ -8,6 +8,7 @@ import { basename, join } from "node:path";
 import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { git } from "../git.js";
+import { plansStory } from "../modes.js";
 import { isReservedId } from "../task-ids.js";
 import { criterionText } from "../prompts.js";
 import type { RunFile } from "../types.js";
@@ -201,7 +202,7 @@ export function readPlan(dir: string, cfg: RunConfig, stage: string, runId: stri
   return r;
 }
 
-/** Task-mode steps that run before or at plan: on resume there is no approved plan to check (effort1 AC-15). */
+/** Story-mode steps that run before or at plan: on resume there is no approved plan to check (effort1 AC-15). */
 const BEFORE_PLAN = new Set(["scout", "clarify", "gate:answers", "spec", "gate:spec-approve", "gate:spec-merge", "plan"]);
 
 /**
@@ -210,7 +211,7 @@ const BEFORE_PLAN = new Set(["scout", "clarify", "gate:answers", "spec", "gate:s
  * deletes an invalid one and plans again.
  */
 export function requirePlanOnResume(dir: string, cfg: RunConfig, run: RunFile): void {
-  if (run.mode !== "story" || run.stage === null || BEFORE_PLAN.has(run.next)) return;
+  if (!plansStory(run.mode) || run.stage === null || BEFORE_PLAN.has(run.next)) return;
   if (run.next === "gate:limit" && run.returnTo !== null && BEFORE_PLAN.has(run.returnTo)) return;
   if (!existsSync(planPath(dir, run.stage))) return;
   readPlan(dir, cfg, run.stage, run.id, run.specApproved);

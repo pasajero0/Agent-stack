@@ -1,5 +1,5 @@
 /**
- * Helpers every task step shares: the task, its base, the limit gate, lint items and a check timeout (the failed
+ * Helpers every task step shares: the task, its base, the limit gate, build and lint items and a check timeout (the failed
  * attempt is in cycle/retry.ts). Spec: docs/specs/v04/SPEC.md, AC-19, AC-31, AC-33, AC-56, AC-60. Imports no step module (no cycle).
  */
 import { rmSync } from "node:fs";
@@ -7,8 +7,10 @@ import { join } from "node:path";
 import { lintRuns, type CheckRun } from "../checks.js";
 import { RunError } from "../errors.js";
 import { taskDiffPaths } from "../git.js";
+import { needsBuild } from "../stale-build.js";
 import type { LimitReason, Next, CycleRecord } from "../types.js";
 import { findTask, resumeHint, type CheckItem, type Ctx } from "./context.js";
+import { changedFiles, relatedCommand } from "./test-files.js";
 import type { StepEvent } from "./transitions.js";
 
 /** The task of a task step; a `next` without one is an engine bug. */
@@ -29,12 +31,28 @@ export function toLimit(ctx: Ctx, reason: LimitReason, returnTo: Next): StepEven
   return { type: reason === "fuse" ? "fuse" : "limit" };
 }
 
+/**
+ * Defect 122: the build that goes before the commands of a step, or nothing. This package's tests start bin/cli.mjs,
+ * which loads dist/; an old dist/ would test old code. The running driver keeps the code it loaded.
+ */
+export function buildItems(ctx: Ctx): CheckItem[] {
+  return needsBuild(ctx.projectDir) ? [{ label: "build", cmd: "pnpm build" }] : [];
+}
+
 /** Lint entries of the checks: per lint file, once without `{file}`, or one skipped entry when empty (AC-19, AC-56). */
 export function lintItems(ctx: Ctx, task: CycleRecord): CheckItem[] {
   const lint = ctx.cfg.commands.lint;
   if (lint.trim() === "") return [{ label: "lint", cmd: "" }];
   const files = taskDiffPaths(ctx.projectDir, baseOf(task));
   return lintRuns(lint, files, ctx.cfg.lintMatch, ctx.projectDir).map((cmd) => ({ label: "lint", cmd }));
+}
+
+/**
+ * Q1: the `commands.related` command the task has to pass before its commit; "" when the key is not set or the task
+ * changed no source file.
+ */
+export function taskRelatedCommand(ctx: Ctx, task: CycleRecord): string {
+  return relatedCommand(ctx.cfg.commands.related, changedFiles(ctx.projectDir, baseOf(task)), ctx.cfg.testGlobs);
 }
 
 /**

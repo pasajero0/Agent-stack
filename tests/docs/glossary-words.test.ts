@@ -61,7 +61,8 @@ const REMOVED_MODE = "refuses the removed mode word";
 const REMOVED_FLAG = "refuses the removed health flag by its name (measure2 AC-14)";
 const HISTORY_TEXT = "pins a text of history (CHANGELOG, specs), which keeps the old words";
 const TEST_FILE_NAME = "names a test file that still has its old name";
-const OLD_SCOPE = "names the old commit scope, which commits made before ADR 0015 carry (defect 132)";
+const LEGACY_HOOK_WORD = "legacy hook word";
+const OLD_SCOPE ="names the old commit scope, which commits made before ADR 0015 carry (defect 132)";
 
 const ALLOW: readonly Allowed[] = [
   { file: "src/run/run-file.ts", text: "Old mode word → new mode word: quick", reason: OLD_RUN_FILE },
@@ -90,6 +91,7 @@ const ALLOW: readonly Allowed[] = [
   { file: "tests/hooks/run-hooks.test.ts", text: 'writeRun(dir, { mode: "quick", names: names as unknown });', reason: OLD_RUN_FILE },
   { file: "tests/hooks/run-hooks.test.ts", text: "gives no task bypass for quick or task", reason: OLD_RUN_FILE },
   { file: "tests/hooks/run-hooks.test.ts", text: 'for (const mode of ["quick", "task"]) {', reason: OLD_RUN_FILE },
+  { file: "tests/hooks/run-hooks.test.ts", text: "does not match the hook word quick: no task bypass", reason: LEGACY_HOOK_WORD },
   { file: "tests/run/cycle-attempts.test.ts", text: "a run file without names says quick for one change", reason: OLD_RUN_FILE },
   { file: "tests/run/cycle-attempts.test.ts", text: 'mode: "quick",', reason: OLD_RUN_FILE },
   { file: "tests/run/q1-limit-answers.test.ts", text: 'mode: "quick",', reason: OLD_RUN_FILE },

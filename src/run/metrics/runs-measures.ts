@@ -12,7 +12,7 @@ export const MEASURE_COLUMNS: readonly string[] = [
 ];
 
 // F1: `measure` is the time gate:measure spends running its measurements.
-const TEST_KINDS: readonly string[] = ["base-check", "checks", "measure"];
+const TEST_KINDS: readonly string[] = ["base-check", "checks", "related", "measure"];
 const MODEL_KINDS: readonly string[] = ["implement", "review", "spec", "plan", "scout", "clarify"];
 
 /** Insertions plus deletions of the run's task commits. A commit git cannot show adds nothing; binary files count 0. */

@@ -80,8 +80,26 @@ describe("replan1: gate:plan-approve after a replan (AC-5)", () => {
   it("replan1 AC-5: the card names the replan patch when there is one", async () => {
     const r = await toCard(deferT2, "wip.txt");
     const patch = r.run().replan?.patch ?? null;
-    expect(patch).toMatch(/replan-1-T3\.patch$/);
+    expect(patch).toMatch(/^\.claude\/tmp\/runs\/[^/]+\/replan-1-T3\.patch$/);
     expect(text(r)).toContain(`work of T3 saved in ${patch}`);
+  });
+
+  it("replan2 AC-2: the card line of the replan patch ends in the run folder path", async () => {
+    const r = await toCard(deferT2, "wip.txt");
+    const line = text(r).split(/\r?\n/).find((l) => l.includes("work of T3 saved in"));
+    expect(line?.trimEnd().endsWith(`.claude/tmp/runs/${r.run().id}/replan-1-T3.patch`), line).toBe(true);
+  });
+
+  it("replan2 AC-5: a 0.6.x run file with an old-name replan.patch loads, and the card names it as written", async () => {
+    const r = await toCard(deferT2, "wip.txt");
+    const marker = r.run().replan;
+    if (!marker) throw new Error("no replan marker");
+    const old = ".claude/tmp/B1/replan-1-T3.patch";
+    patchRun(r, { replan: { ...marker, patch: old } });
+    r.out.length = 0;
+    expect(await resumeRun({ ...r.opts({ pid: LIVE }) }), text(r)).toBe(3);
+    expect(r.run().replan?.patch).toBe(old);
+    expect(text(r)).toContain(`work of T3 saved in ${old}`);
   });
 
   it("replan1 AC-5: with no patch the card does not name one", async () => {

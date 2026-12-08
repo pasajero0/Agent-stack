@@ -1,6 +1,6 @@
 /** The `slo` key of the `run --stats` JSON (slo1 AC-9). Pure. Apart from format.ts to keep each file under the line limit (ADR 0012). */
 import { CALL_ROLES } from "./calls.js";
-import { MEASURES, WINDOW_SIZE, type MeasureName, type SloBlock, type SloMeasure, type SloReport } from "./slo.js";
+import { MEASURES, shownModes, WINDOW_SIZE, type MeasureName, type SloBlock, type SloMeasure, type SloReport } from "./slo.js";
 import { NORM_MIN_RUNS, type Norm, type NormMeasure } from "./norm.js";
 import { STEP_KINDS, type buildSplit } from "./split.js";
 
@@ -68,6 +68,6 @@ function normJson(n: Norm): Record<string, unknown> {
 export function sloJson(r: SloReport): Record<string, unknown> {
   return {
     targets: { ...r.targets },
-    modes: { task: sloBlockJson(r.slo.task, r.splits.task), story: sloBlockJson(r.slo.story, r.splits.story) },
+    modes: Object.fromEntries(shownModes(r.slo).map((m) => [m, sloBlockJson(r.slo[m], r.splits[m])])),
   };
 }

@@ -27,6 +27,10 @@ export function hasTaskCommit(t: RunFile["tasks"][number]): boolean {
 }
 
 export function finishedText(run: RunFile): string {
+  // An epic ends a plan run before it has a stage, with nothing committed.
+  if (run.mode === "plan" && run.stage !== null) {
+    return `Run ${run.id} finished on ${run.branch}: the spec and the plan are committed ("docs(${run.stage.toLowerCase()}): spec and plan"). Nothing was pushed: push and merge are yours.`;
+  }
   const n = run.tasks.filter(hasTaskCommit).length;
   const d = deferredIds(run);
   const left = d.length > 0 ? `; deferred: ${d.join(", ")}` : "";

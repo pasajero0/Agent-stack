@@ -49,6 +49,12 @@ A **sub-task** is one step of a story's plan: one commit. Times are work time wi
 the runs of this repo, 20/11–02/12/2026 (`docs/metrics/runs.csv`).
 
 `run task` runs a task and `run story` runs a story. `run quick` is removed: it says to use `run task` and exits 1.
+`run plan` plans a story and writes no code: it ends with a commit of the spec and the plan.
+`run story --from-plan <stage>` codes that committed plan later.
+
+The driver is made of three blocks: the **planner** (spec and plan), the **runner** (a list of tasks, one after
+another) and the **task cycle** (implement, checks, review, commit). Each command combines them
+([docs/architecture.md](docs/architecture.md)).
 The words are in [docs/GLOSSARY.md](docs/GLOSSARY.md) → Size ladder.
 
 ```mermaid
@@ -56,13 +62,19 @@ flowchart LR
   H["You"] --> O["Operator chat<br/>(/drive)"]
   O -->|"a task"| Q["Task run<br/>agent-stack run task"]
   O -->|"a story"| T["Story run<br/>agent-stack run story"]
+  O -->|"plan now, code later"| P["Plan run<br/>agent-stack run plan"]
+  P -->|"you merge the commit"| F["Story run<br/>run story --from-plan"]
   T -->|"an epic"| S["Proposed split<br/>into stories"]
 ```
 
 | Run | What runs | Gates |
 |---|---|---|
-| Task run | base check → implement → checks → review (big diffs) → commit → measure | measure, accept |
-| Story run | scout → questions → spec → plan → per sub-task: implement, checks, review, commit → measure | answers, spec, plan, measure, accept |
+| Task run | base check → implement → checks → review → related check → commit → measure | measure, accept |
+| Story run | scout → questions → spec → plan → base check → per sub-task: implement, checks, review, related check, commit → measure | answers, spec, plan, measure, accept |
+| Plan run | scout → questions → spec → plan → commit of the spec and the plan | answers, spec, plan |
+| Story run from a plan | base check → per sub-task: the same task cycle → measure | measure, accept |
+
+Gate `measure` stops only when a check is red.
 
 You can start the driver in your terminal and answer the gates there. Or you talk to an **operator chat**: Claude
 Code with the `/drive` skill. It starts the run, shows you each gate card, passes your answer and reports at the
@@ -249,7 +261,7 @@ The agent cannot edit `gates.json`, `settings*.json`, `hooks/` or `bin/` — gua
 | `agent-stack usage` | What the harness did in this project, read from Claude Code's session logs: hook blocks and context, Stop-hook runs, subagents, skills, commands, `bin/` runs, tokens by agent and model, and installed parts that never acted. `--days <n>`, `--logs <dir>`, `--json`; `--save` keeps the summary in `.claude/tmp/usage/<date>.json`, since Claude Code deletes old logs. How to read it: [docs/usage-analytics.md](docs/usage-analytics.md) |
 | `agent-stack detect` | Report project context + whether Claude Code is installed |
 | `agent-stack mcp install` / `list` | MCP servers from the catalog |
-| `agent-stack run` | Experimental pipeline driver: `task` / `story` modes, `--resume`, `--status`, `--cancel`, `--watch`, `--stats`. See [Driving the pipeline](#driving-the-pipeline-agent-stack-run-experimental) |
+| `agent-stack run` | Experimental pipeline driver: `task` / `plan` / `story` modes, `--resume`, `--status`, `--cancel`, `--watch`, `--stats`. See [Driving the pipeline](#driving-the-pipeline-agent-stack-run-experimental) |
 | `agent-stack metrics` | Write the eight metrics tables of the driver runs (runs, steps, stops, gates, calls, evals, defects, health) as CSV into `docs/metrics/`; `--out <dir>` for another folder. What each column means: [docs/metrics/README.md](docs/metrics/README.md) |
 | `agent-stack metrics archive <version>` | Pack the run records of a release into `docs/metrics/runs/` |
 
@@ -263,7 +275,9 @@ step it is given; the implement role may also run the test, lint and verify comm
 
 ```text
 agent-stack run task [--cell <cell>] "<description>"   a task: one change
+agent-stack run plan [--stage <id>] "<description>"    plan a story: a spec and a plan in one commit, no code
 agent-stack run story [--stage <id>] "<description>"   a story: a spec, a plan and its sub-tasks
+agent-stack run story --from-plan <stage>              run the committed plan of a stage: no planner step
 agent-stack run --resume [<run id>] [--answer <text>]… continue a waiting or interrupted run
 agent-stack run --status [<run id>] [--json]           print the run; change nothing
 agent-stack run --cancel [<run id>]                    cancel a waiting or interrupted run
@@ -273,13 +287,27 @@ agent-stack run --stats [--json]                       sum up every run of this 
 
 **A run refuses to start** when the working tree is not clean, HEAD is detached, the harness is older than
 0.6.0 or misses a file the driver needs (the `portability` skill, `bin/allowed`), a check command is not on the
-allow list, or (story mode) `gates.json` sets its own `stagePattern`. The message says what to do.
+allow list, or (story and plan mode) `gates.json` sets its own `stagePattern`. The message says what to do.
 
-**Task mode.** Creates `task/<slug>` from HEAD, runs your test command on it (it must pass), then the implement
-role, with up to 2 attempts. The driver runs the checks (the test command, plus lint on changed files). A diff above
-`smallReviewLines` is also reviewed. Then the driver commits (`<type>(task): <subject>`), runs gate `measure` and
-stops at the accept gate. `--cell <cell>` picks the routing cell for the implement role instead of M·medium, for
-example `L·low`.
+**Plan mode.** `run plan` runs steps 1 to 4 of story mode below, with the same gates. When you approve the plan, the
+driver writes it to `docs/specs/<stage>/subtasks.json`, next to `SPEC.md`, commits it as
+`docs(<stage>): spec and plan` and ends the run. It runs no base check, no sub-task and no measure. With
+`specFlow: "branch"` that one commit holds the spec and the plan; run `agent-stack update` first. With
+`specFlow: "merge"` you have already merged the spec, so the commit adds the plan only.
+
+**From a plan.** `agent-stack run story --from-plan <stage>` runs a plan that `run plan` committed. It needs
+`docs/specs/<stage>/SPEC.md` and `docs/specs/<stage>/subtasks.json` on HEAD. It copies the plan to
+`.claude/tmp/<stage>/subtasks.json` and goes on with steps 5 and 6 of story mode below: the same task cycle, checks
+and review. It runs no scout, clarify, spec or plan step and asks no `answers`, `spec` or `plan` gate. If you change
+the spec during the run, the gates for a changed spec work as in any story. With `specFlow: "branch"` it works on your
+current branch. With `specFlow: "merge"` it makes `<stage>-<title of the spec>` from HEAD, or stays on that branch.
+
+**Task mode.** With `specFlow: "merge"` it creates `task/<slug>` from HEAD; with `"branch"` it stays on your branch.
+It runs your test command (it must pass), then the implement role, with up to 2 attempts (`run.attempts`). The
+driver runs the checks (the changed test files if `commands.testFile` is set, the test command, lint on changed
+files). Then come the review (see step 5 of story mode) and the related check, if `commands.related` is set. The
+driver commits (`<type>(task): <subject>`), runs gate `measure` and stops at the accept gate. `--cell <cell>` picks
+the routing cell for the implement role instead of M·medium, for example `L·low`.
 
 **Story mode.**
 1. *Scout*: maps the places in the repository that the work touches. Clarify, spec and plan get the map.
@@ -300,10 +328,12 @@ example `L·low`.
    (`|| true`, `; exit 0`, `| tee` and the like) is not valid: the plan role is run again with the pattern. A
    `verify` outside the allow list cannot be approved, and the model cannot run one that holds `$(…)` or
    backticks.
-5. The driver runs your test command once, then per task: implement (up to 3 attempts), checks (the task's
-   `verify` plus lint), review on that task's diff, commit `<type>(<stage>): <subject>` (the scope in lower case:
-   `A1` → `feat(a1): …`). A red check or a blocking review goes back to implement with the feedback, up to the
-   attempt limit. The review runs on opus at both depths: a small review (a diff of at most
+5. The driver runs your test command once (or reuses an earlier green run on the same tree), then per task:
+   implement (up to 2 attempts, `run.attempts`), checks (the changed test files if `commands.testFile` is set, the
+   task's `verify`, lint), review on that task's diff, the related check if `commands.related` is set, and commit
+   `<type>(<stage>): <subject>` (the scope in lower case: `A1` → `feat(a1): …`). A red check or a blocking review goes
+   back to implement with the feedback, up to the attempt limit. Every task is reviewed unless `run.reviewSkip` covers
+   its change. The review runs on opus at both depths: a small review (a diff of at most
    `run.smallReviewLines`, 120 lines, with no never-skip file) and a full review. A review is judgment, so it gets
    the strongest model. The run file records the depth on the task (`reviewDepth`). The implement and review roles
    take their rules from `.claude/agents/implementer.md` and `.claude/agents/code-reviewer.md`, so a change to an
@@ -311,7 +341,7 @@ example `L·low`.
 6. Gate `measure` (below), then **you decide** at gate `accept`: accept (the run finishes) or reject with a
    comment, which adds a fix task.
 
-**Gate `measure`.** After the last commit, in both modes, the driver runs the full test command,
+**Gate `measure`.** After the last commit of a task or story run, the driver runs the full test command,
 `.claude/bin/health` and, in story mode, `.claude/bin/trace <stage>`. If all are green, the run goes on to gate
 `accept`. If one is red, the run stops: `f <text>` adds a fix task, `a <reason>` accepts with the reason, `c`
 cancels.

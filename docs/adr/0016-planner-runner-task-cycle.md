@@ -77,3 +77,15 @@
   `run story`, `--from-plan`. `steps-quick.ts` / `steps-task.ts` (after 0015: `steps-task.ts` / `steps-story.ts`)
   shrink to the blocks they use.
 - The glossary gets **Planner** and **Runner**; `docs/architecture.md` shows the three blocks.
+
+## Amendment 2026-12-07 (before the code)
+
+- **Where the approved plan lives** (the Owner, 2026-12-07): `.claude/` is git-ignored, so the plan in
+  `.claude/tmp/<stage>/subtasks.json` can never reach `main`. `run plan` writes the approved plan to
+  **`docs/specs/<stage>/subtasks.json`**, next to `SPEC.md`, and commits both; one PR reviews them together.
+  `run story --from-plan <stage>` copies it to `.claude/tmp/<stage>/subtasks.json`, the working copy where
+  `.claude/bin/verify` records `passes`.
+- **`run plan` is its own mode, `plan`** (operator, 2026-12-07): a plan-only run is far shorter than a story; as a
+  story it would bend the story norm in `run --stats` and the metrics tables.
+- **Order in 0.6.11:** `run plan`, then `--from-plan`, then docs, then a live run. The runner as one shared code
+  block waits until these show it is needed.

@@ -30,6 +30,8 @@ export interface RunOptions {
   /** `--watch`: the run live (AC-82). */
   watch?: string | boolean;
   stage?: string;
+  /** `--from-plan`, with run story only: the stage whose committed plan the run executes (ADR 0016). */
+  fromPlan?: string;
   /** `--answer`, repeatable: the input of the gate the run waits at (AC-70). */
   answer?: string[];
   /** `--stats`: counts over every run, read only (stats1). */
@@ -120,6 +122,15 @@ export async function runCommand(
     out(CELL_TASK_ONLY);
     return 1;
   }
+  const fromPlan = options.fromPlan;
+  if (fromPlan !== undefined && (mode !== "story" || actions > 0)) {
+    out("--from-plan applies to run story only.");
+    return 1;
+  }
+  if (fromPlan !== undefined && (description !== undefined || options.stage !== undefined)) {
+    out("--from-plan takes no description and no --stage: the plan names both.");
+    return 1;
+  }
   if (stats) return statsRun({ ...base, json: options.json === true });
   if (given(options.status)) return statusRun({ ...base, id: idOf(options.status), json: options.json === true });
   if (given(options.cancel)) return cancelRun({ ...base, id: idOf(options.cancel) });
@@ -132,7 +143,7 @@ export async function runCommand(
     );
   }
   if (mode === undefined) {
-    out(`Say what to run: ${commandName()} run task "<description>" or run story "<description>"; or --resume, --status, --cancel.`);
+    out(`Say what to run: ${commandName()} run task "<description>", run plan "<description>" or run story "<description>"; or --resume, --status, --cancel.`);
     return 1;
   }
   // ADR 0015: the old command word only says its new name; it starts no run.
@@ -140,15 +151,15 @@ export async function runCommand(
     out(QUICK_RENAMED);
     return 1;
   }
-  if (mode !== "task" && mode !== "story") {
-    out(`Unknown mode "${mode}": use task or story.`);
+  if (mode !== "task" && mode !== "story" && mode !== "plan") {
+    out(`Unknown mode "${mode}": use task, plan or story.`);
     return 1;
   }
-  if (options.stage !== undefined && mode !== "story") {
-    out("--stage applies to run story only.");
+  if (options.stage !== undefined && mode === "task") {
+    out("--stage applies to run plan and run story only.");
     return 1;
   }
-  if (cell !== undefined && mode === "story") {
+  if (cell !== undefined && mode !== "task") {
     out(CELL_TASK_ONLY);
     return 1;
   }
@@ -166,6 +177,7 @@ export async function runCommand(
       description: description ?? "",
       ...(options.stage ? { stage: options.stage } : {}),
       ...(cell !== undefined ? { cell } : {}),
+      ...(fromPlan !== undefined ? { fromPlan } : {}),
     })
   );
 }
