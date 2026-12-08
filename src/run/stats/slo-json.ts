@@ -67,7 +67,8 @@ function normJson(n: Norm): Record<string, unknown> {
 
 export function sloJson(r: SloReport): Record<string, unknown> {
   return {
-    targets: { ...r.targets },
+    // Only the targets of the measures; the time targets are not part of the output yet.
+    targets: Object.fromEntries(MEASURES.map((n) => [n, r.targets[n]])),
     modes: Object.fromEntries(shownModes(r.slo).map((m) => [m, sloBlockJson(r.slo[m], r.splits[m])])),
   };
 }

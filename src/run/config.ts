@@ -231,13 +231,16 @@ export function readSpecFlow(projectDir: string): SpecFlow {
 
 export type DriverTargets = ReturnType<typeof driverTargetDefaults>;
 
-/** The valid range of each target: shares 0..1, attempts >= 1, cost >= 0. */
+/** The valid range of each target: shares 0..1, attempts >= 1, cost >= 0, work minutes > 0. */
 const TARGET_RANGE: Record<keyof DriverTargets, (n: number) => boolean> = {
   firstPass: (n) => n >= 0 && n <= 1,
   finished: (n) => n >= 0 && n <= 1,
   noStop: (n) => n >= 0 && n <= 1,
   attemptsPerTask: (n) => n >= 1,
   costPerTask: (n) => n >= 0,
+  workMinPerTaskS: (n) => n > 0,
+  workMinPerTaskM: (n) => n > 0,
+  workMinPerTaskL: (n) => n > 0,
 };
 
 /**

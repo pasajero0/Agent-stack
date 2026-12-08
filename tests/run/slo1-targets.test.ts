@@ -18,7 +18,8 @@ function project(gates?: string): string {
   return dir;
 }
 
-const DEFAULTS = { firstPass: 0.75, finished: 0.9, noStop: 0.6, attemptsPerTask: 1.3, costPerTask: 2 };
+const TIME_DEFAULTS = { workMinPerTaskS: 20, workMinPerTaskM: 20, workMinPerTaskL: 20 };
+const DEFAULTS = { firstPass: 0.75, finished: 0.9, noStop: 0.6, attemptsPerTask: 1.3, costPerTask: 2, ...TIME_DEFAULTS };
 
 describe("slo1 targets", () => {
   it("slo1 AC-3: the defaults are the five values of D3", () => {
@@ -65,7 +66,7 @@ describe("slo1 targets", () => {
   it("slo1 AC-10: the range ends are valid", () => {
     const dir = project(JSON.stringify({ driverTargets: { firstPass: 0, finished: 1, noStop: 1, attemptsPerTask: 1, costPerTask: 0 } }));
     const r = readDriverTargets(dir);
-    expect(r.targets).toEqual({ firstPass: 0, finished: 1, noStop: 1, attemptsPerTask: 1, costPerTask: 0 });
+    expect(r.targets).toEqual({ firstPass: 0, finished: 1, noStop: 1, attemptsPerTask: 1, costPerTask: 0, ...TIME_DEFAULTS });
     expect(r.warnings).toEqual([]);
   });
 });

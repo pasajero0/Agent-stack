@@ -156,8 +156,21 @@ export function driverTargetDefaults(): {
   noStop: number;
   attemptsPerTask: number;
   costPerTask: number;
+  workMinPerTaskS: number;
+  workMinPerTaskM: number;
+  workMinPerTaskL: number;
 } {
-  return { firstPass: 0.75, finished: 0.9, noStop: 0.6, attemptsPerTask: 1.3, costPerTask: 2 };
+  return {
+    firstPass: 0.75,
+    finished: 0.9,
+    noStop: 0.6,
+    attemptsPerTask: 1.3,
+    costPerTask: 2,
+    // Work minutes per committed task, by task size.
+    workMinPerTaskS: 20,
+    workMinPerTaskM: 20,
+    workMinPerTaskL: 20,
+  };
 }
 
 /** Where gates.json points to its schema: the file `generate` and `update` deploy next to it (Q1). */
