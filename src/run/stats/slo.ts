@@ -1,5 +1,5 @@
 /** Pure SLO data for `run --stats`: window, five measures, verdicts, error budget (spec slo1, AC-1, AC-2, AC-8, AC-11, AC-13, AC-14). */
-import type { DriverTargets } from "../config.js";
+import type { DriverTargets } from "../targets.js";
 import type { Mode, Role } from "../types.js";
 import { CALL_ROLES } from "./calls.js";
 import { countRun, sumCounts } from "./count.js";

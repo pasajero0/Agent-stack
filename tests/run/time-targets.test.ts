@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { driverTargetDefaults } from "../../src/claude/gates.js";
-import { readDriverTargets } from "../../src/run/config.js";
+import { readDriverTargets } from "../../src/run/targets.js";
 import { statsRun } from "../../src/run/stats/run.js";
 
 const FIELDS = ["workMinPerTaskS", "workMinPerTaskM", "workMinPerTaskL"] as const;

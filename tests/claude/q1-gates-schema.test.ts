@@ -36,12 +36,12 @@ function files(dir: string): string[] {
   );
 }
 
-/** Keys the code reads, found in the code itself: src/run/config.ts and the hooks and bin scripts. */
+/** Keys the code reads, found in the code itself: src/run/config.ts, src/run/targets.ts and the hooks and bin scripts. */
 function readKeys(): { top: Set<string>; run: Set<string>; commands: Set<string> } {
   const top = new Set<string>();
   const run = new Set<string>();
   const commands = new Set<string>();
-  const config = read("src/run/config.ts");
+  const config = read("src/run/config.ts") + "\n" + read("src/run/targets.ts");
   for (const m of config.matchAll(/\((parsed|run|cmds),\s*"(\w+)"/g)) {
     (m[1] === "parsed" ? top : m[1] === "run" ? run : commands).add(m[2]!);
   }

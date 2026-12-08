@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { driverTargetDefaults } from "../../src/claude/gates.js";
-import { readDriverTargets } from "../../src/run/config.js";
+import { readDriverTargets } from "../../src/run/targets.js";
 
 const dirs: string[] = [];
 afterEach(() => {
