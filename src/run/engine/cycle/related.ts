@@ -5,7 +5,7 @@
  * related runs dropped are those on attempts the review rejects anyway.
  */
 import type { CheckItem, Ctx, StepHandler } from "../context.js";
-import { cannotAnalyse, directImporters, relatedCommand } from "../related-files.js";
+import { cannotAnalyse, directImporters, relatedCommand, SHELL_FILE } from "../related-files.js";
 import { buildItems, taskOf, taskRelatedSources } from "../task-core.js";
 import type { CycleRecord } from "../../types.js";
 import { failCheck, runCheckItems } from "./checks.js";
@@ -29,7 +29,8 @@ function commandFor(ctx: Ctx, task: CycleRecord): string {
     return relatedCommand(ctx.cfg.commands.related, sources);
   }
   const cmd = relatedCommand(ctx.cfg.commands.related, directImporters(ctx.projectDir, sources, ctx.cfg.testGlobs));
-  if (cmd === "") say(ctx, `related check skipped: no test file imports a changed source file directly (${sources.join(", ")})`);
+  const how = sources.some((p) => SHELL_FILE.test(p)) ? "imports or names a changed source file" : "imports a changed source file directly";
+  if (cmd === "") say(ctx, `related check skipped: no test file ${how} (${sources.join(", ")})`);
   return cmd;
 }
 

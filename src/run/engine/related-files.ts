@@ -2,7 +2,8 @@
  * Q1: what the related check runs. `commands.related` is given only the test files that import a changed source file
  * directly. Given the source files, a runner follows the module graph, and a core file then pulls in almost every slow
  * test (#133). Direct means a static import, re-export or require of a relative path in a JS or TS file. Package names
- * and dynamic imports are not followed. With another language or path aliases the command is given the changed source
+ * and dynamic imports are not followed. For a shell script (`.sh`) the related tests are the test files whose text
+ * contains its file name. With another language or path aliases the command is given the changed source
  * files instead (`cannotAnalyse`).
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -20,6 +21,9 @@ const CONFIG_FILE = /(?:^|\/)[^/]+\.config\.[^/.]+$/;
 
 /** The files whose imports are read. */
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
+
+/** A shell script: its related tests are the test files that name it, not those that import it. */
+export const SHELL_FILE = /\.sh$/;
 
 /** The relative path of `from "…"`, `import "…"` or `require("…")`; `import("…")` does not match. */
 const IMPORT = /(?:\bfrom\s*|\bimport\s*|\brequire\s*\(\s*)["'](\.\.?(?:\/[^"'\n]*)?)["']/g;
@@ -99,8 +103,10 @@ function aliasesIn(dir: string, file: string, seen: Set<string>): string | null 
  * also that of a package inside the repository.
  */
 export function cannotAnalyse(dir: string, sources: string[]): string | null {
-  const other = sources.find((p) => !SCRIPT_FILE.test(p));
+  const other = sources.find((p) => !SCRIPT_FILE.test(p) && !SHELL_FILE.test(p));
   if (other !== undefined) return `${other} is not JavaScript or TypeScript`;
+  // Path aliases hide only an import; a shell script is found by name.
+  if (!sources.some((p) => SCRIPT_FILE.test(p))) return null;
   const seen = new Set<string>();
   for (const file of repoFiles(dir).filter((p) => /(?:^|\/)[jt]sconfig\.json$/.test(p))) {
     const why = aliasesIn(dir, file, seen);
@@ -114,6 +120,28 @@ export function cannotAnalyse(dir: string, sources: string[]): string | null {
  * test file imports is a helper and is left out: a runner given a helper runs every test that imports it.
  */
 export function directImporters(dir: string, sources: string[], testGlobs: string[]): string[] {
+  const named = namingTests(dir, sources.filter((p) => SHELL_FILE.test(p)), testGlobs);
+  return [...new Set([...named, ...importersOf(dir, sources.filter((p) => !SHELL_FILE.test(p)), testGlobs)])].sort();
+}
+
+/** The test files whose text contains the file name of one of the shell `scripts`. */
+function namingTests(dir: string, scripts: string[], testGlobs: string[]): string[] {
+  if (scripts.length === 0) return [];
+  const names = scripts.map((p) => posix.basename(p));
+  return repoFiles(dir)
+    .filter((p) => p !== "" && isTestFile(testGlobs, p))
+    .filter((file) => {
+      try {
+        const body = readFileSync(join(dir, file), "utf8");
+        return names.some((n) => body.includes(n));
+      } catch {
+        return false; // deleted, still in the index
+      }
+    });
+}
+
+function importersOf(dir: string, sources: string[], testGlobs: string[]): string[] {
+  if (sources.length === 0) return [];
   const tests = repoFiles(dir).filter((p) => SCRIPT_FILE.test(p) && isTestFile(testGlobs, p));
   const imports = tests.map((file) => {
     let body = "";

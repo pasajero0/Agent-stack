@@ -87,6 +87,39 @@ describe("Q1: directImporters", () => {
   });
 });
 
+describe("Q1: a changed shell script", () => {
+  let dir: string;
+  const globs = ["tests/*"];
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "q1-shell-"));
+    git(dir, "init", "-q");
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("Q1 sh: a script named by one test gives only that test", () => {
+    write(dir, "tests/guard.test.ts", 'run("guard-bash.sh");\n');
+    write(dir, "tests/other.test.ts", 'run("other.sh");\n');
+    expect(cannotAnalyse(dir, ["hooks/guard-bash.sh"])).toBeNull();
+    expect(directImporters(dir, ["hooks/guard-bash.sh"], globs)).toEqual(["tests/guard.test.ts"]);
+  });
+
+  it("Q1 sh: a script named by no test gives no test", () => {
+    write(dir, "tests/other.test.ts", 'run("other.sh");\n');
+    expect(directImporters(dir, ["hooks/guard-bash.sh"], globs)).toEqual([]);
+  });
+
+  it("Q1 sh: a script and a TS file give both sets", () => {
+    write(dir, "tests/guard.test.ts", 'run("guard-bash.sh");\n');
+    write(dir, "tests/a.test.ts", 'import "../src/a.js";\n');
+    expect(cannotAnalyse(dir, ["hooks/guard-bash.sh", "src/a.ts"])).toBeNull();
+    expect(directImporters(dir, ["hooks/guard-bash.sh", "src/a.ts"], globs)).toEqual(["tests/a.test.ts", "tests/guard.test.ts"]);
+  });
+
+  it("Q1 sh: a py file next to a script keeps the fallback", () => {
+    expect(cannotAnalyse(dir, ["hooks/guard-bash.sh", "tool.py"])).toBe("tool.py is not JavaScript or TypeScript");
+  });
+});
+
 describe("Q1: cannotAnalyse", () => {
   let dir: string;
   beforeEach(() => {
@@ -225,6 +258,14 @@ describe("Q1: the related check item", () => {
     expect(cmds(r)).toEqual(["bash .git/test.sh"]);
     expect(progress(r)).toContain("\trelated:task-1\trelated check skipped: no test file imports a changed source file directly (src/lonely.ts)");
     expect(r.run().tasks[0]?.commit).not.toBeNull();
+  });
+
+  it("Q1 sh: a script no test names adds no test, and the progress log says why", async () => {
+    const r = stubbed(true);
+    r.script([impl({ writes: { "hooks/lonely.sh": "#!/bin/sh\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
+    expect(cmds(r)).toEqual(["bash .git/test.sh"]);
+    expect(progress(r)).toContain("\trelated:task-1\trelated check skipped: no test file imports or names a changed source file (hooks/lonely.sh)");
   });
 
   it("Q1: a changed file in another language sends every changed source file to the command, and the progress log says so", async () => {
