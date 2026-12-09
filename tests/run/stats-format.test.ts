@@ -115,12 +115,26 @@ describe("run stats format", () => {
   });
 
   it("stats1 AC-11: no runs folder prints 'no runs in this repo'", async () => {
-    expect(await text()).toEqual(["no runs in this repo"]);
+    // The Factory block is always printed (fix-1 AC-2), also with no runs.
+    expect(await text()).toEqual([
+      "no runs in this repo",
+      "Factory · no runs in the window",
+      "  share without a human: no data",
+      "  defects after merge (all releases): no data",
+      "  owner minutes per change: no data",
+    ]);
   });
 
   it("stats1 AC-11: every folder skipped prints 'no runs counted' and the skipped lines", async () => {
     putRun(A, "{oops");
-    expect(await text()).toEqual(["no runs counted", `skipped: ${A} — run.json is malformed: not JSON`]);
+    expect(await text()).toEqual([
+      "no runs counted",
+      "Factory · no runs in the window",
+      "  share without a human: no data",
+      "  defects after merge (all releases): no data",
+      "  owner minutes per change: no data",
+      `skipped: ${A} — run.json is malformed: not JSON`,
+    ]);
   });
 
   it("stats1 AC-11: --json with nothing counted gives the empty shape", async () => {

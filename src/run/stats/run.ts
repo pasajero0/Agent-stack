@@ -35,7 +35,7 @@ export async function statsRun(o: StatsOptions): Promise<0> {
     // The Factory block goes before the skipped and warning lines, which stay last.
     const tail = lines.findIndex((l) => l.startsWith("skipped: ") || l.startsWith("warning: "));
     const at = tail === -1 ? lines.length : tail;
-    for (const line of [...lines.slice(0, at), ...(stats.runs.length === 0 ? [] : factoryLines(factory)), ...lines.slice(at)]) out(line);
+    for (const line of [...lines.slice(0, at), ...factoryLines(factory),...lines.slice(at)]) out(line);
   }
   return 0;
 }

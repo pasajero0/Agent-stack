@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { DEFECTS_FORMAT, defectsTable } from "../../src/run/metrics/defects-table.js";
+import { defectsTable } from "../../src/run/metrics/defects-table.js";
 import { METRICS_FORMAT } from "../../src/run/metrics/csv.js";
 import { collectStats } from "../../src/run/stats/collect.js";
 import { buildFactory, factoryLines } from "../../src/run/stats/factory.js";
@@ -73,7 +73,36 @@ describe("Factory block", () => {
     putRun(run("r-20261201-100000"));
     const f = factory();
     expect(f.withoutHuman.share).toBeNull();
-    expect(factoryLines(f)[1]).toBe("  share without a human: no data");
+    // fix-1 AC-4: the known runs share still shows when the answers have no data.
+    expect(factoryLines(f)[1]).toBe("  share without a human: answers: no data · 100% of runs without a human answer (1/1)");
+  });
+
+  it("fix-1 AC-4: no runs at all -> both shares no data; the line says plain 'no data'", () => {
+    expect(factoryLines(factory())[1]).toBe("  share without a human: no data");
+  });
+
+  it("fix-1 AC-4: answers known, runs share unknown is formatted on its own", () => {
+    const f = factory();
+    const lines = factoryLines({ ...f, withoutHuman: { answers: 2, nonHuman: 1, share: 0.5 } });
+    expect(lines[1]).toBe("  share without a human: 50% of answers (1/2) · runs: no data");
+  });
+
+  it("fix-1 AC-3: defects line has one label, no double parentheses, releases sorted by version", () => {
+    putDefects(HEAD + drow(1, "yes", "0.10.0 `a`") + drow(2, "yes", "0.9.1 `b`") + drow(3, "yes", "open") + drow(4, "yes", "0.4.1 `c`"));
+    const line = factoryLines(factory())[2] ?? "";
+    expect(line).toBe("  defects after merge (all releases): 4 — 0.4.1 1 · 0.9.1 1 · 0.10.0 1 · no release 1");
+    expect(line).not.toMatch(/\).*\(/);
+  });
+
+  it("fix-1 AC-2: the Factory block prints with no runs, and --json carries the same fields", async () => {
+    const text: string[] = [];
+    await statsRun({ projectDir: dir, out: (l) => text.push(l), now: NOW });
+    expect(text.filter((l) => l.startsWith("Factory"))).toEqual(["Factory · no runs in the window"]);
+    expect(text).toContain("  owner minutes per change: no data");
+    const json: string[] = [];
+    await statsRun({ projectDir: dir, out: (l) => json.push(l), now: NOW, json: true });
+    const parsed = JSON.parse(json.join("")) as { factory: ReturnType<typeof buildFactory> };
+    expect(Object.keys(parsed.factory).sort()).toEqual(["escaped", "ownerMinPerChange", "runsWithoutHuman", "window", "withoutHuman"]);
   });
 
   it("factory AC-2: escaped defects per release, from the Escaped? column", () => {
@@ -82,22 +111,21 @@ describe("Factory block", () => {
     );
     const f = factory();
     expect(f.escaped).toEqual({ total: 4, byRelease: { "0.4.1": 2, "0.5.0": 1, "no release": 1 } });
-    expect(factoryLines(f).join("\n")).toContain("defects after merge: 4 (0.4.1 2 · 0.5.0 1 · no release 1)");
+    expect(factoryLines(f).join("\n")).toContain("defects after merge (all releases): 4 — 0.4.1 2 · 0.5.0 1 · no release 1");
   });
 
   it("factory AC-2: no defects file -> no data; a table with no escaped row -> 0", () => {
     expect(factory().escaped.total).toBeNull();
-    expect(factoryLines(factory()).join("\n")).toContain("defects after merge: no data");
+    expect(factoryLines(factory()).join("\n")).toContain("defects after merge (all releases): no data");
     putDefects(HEAD + drow(1, "no", "0.4.1 `a`"));
     expect(factory().escaped).toEqual({ total: 0, byRelease: {} });
   });
 
-  it("factory AC-2: defects.csv rows carry escaped yes/no after release, with the bumped format", () => {
+  it("factory AC-2: defects.csv rows carry escaped yes/no after release, at the common format", () => {
     putDefects(HEAD + drow(1, "yes (x)", "0.4.1 `a`") + drow(2, "no", "—"));
     const rows = defectsTable(dir).rows;
     expect(rows.map((r) => r.slice(-2))).toEqual([["0.4.1", "yes"], [null, "no"]]);
-    expect(rows[0]?.[0]).toBe(DEFECTS_FORMAT);
-    expect(DEFECTS_FORMAT).toBe(METRICS_FORMAT + 1);
+    expect(rows[0]?.[0]).toBe(METRICS_FORMAT);
   });
 
   it("factory AC-3: owner minutes = human wait / committed tasks; policy answers do not count", () => {

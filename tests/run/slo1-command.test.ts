@@ -260,8 +260,8 @@ describe("run --stats with the driver SLO", () => {
     // The Factory block (factory numbers) comes after the SLO blocks; the warning stays last.
     expect(l.slice(cost + 1 + TASK_BLOCK.length + STORY_BLOCK.length)).toEqual([
       "Factory · 3 runs (r-20261120-101500 to r-20261123-100000)",
-      "  share without a human: no data",
-      "  defects after merge: no data (all releases)",
+      "  share without a human: answers: no data · 100% of runs without a human answer (3/3)",
+      "  defects after merge (all releases): no data",
       "  owner minutes per change: 0.0 min (2 committed tasks)",
       `warning: ${RUN_WARNING}`,
     ]);

@@ -461,6 +461,13 @@ it here first.
 - **Seed files** — files `init` writes once and `update` leaves alone: `CLAUDE.md`, `CODEMAP.md`,
   `gates.json`, `settings.local.json`. One exception: `update` adds a missing `routing` block, or a missing top-level
   key of it, to `gates.json`.
+- **Factory numbers** — the three numbers of the `Factory` block of `run --stats`. They show how much the owner
+  works for the factory. With nothing to count, a number prints `no data`, never 0.
+  - **Share without a human** — the share of gate answers in the window whose ground is not human, and the share of
+    runs with no human-ground answer. An answer with no ground counts as human.
+  - **Defects after merge** — the defects in `docs/defects.md` whose `Escaped?` column starts with yes, counted per
+    release.
+  - **Owner minutes per change** — the waiting minutes of human-ground gate answers, divided by the committed tasks.
 
 ## Architecture
 

@@ -78,6 +78,18 @@ export function buildFactory(runs: readonly RunStats[], defects: readonly (reado
 }
 
 const NO_DATA = "no data";
+
+/** Release names by version, number by number (0.6.10 after 0.6.9); "no release" last. */
+function compareRelease(x: string, y: string): number {
+  if (x === NO_RELEASE || y === NO_RELEASE) return x === y ? 0 : x === NO_RELEASE ? 1 : -1;
+  const px = x.split(".").map((s) => Number.parseInt(s, 10) || 0);
+  const py = y.split(".").map((s) => Number.parseInt(s, 10) || 0);
+  for (let i = 0; i < Math.max(px.length, py.length); i++) {
+    const d = (px[i] ?? 0) - (py[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return x < y ? -1 : x > y ? 1 : 0;
+}
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
 
 /** The block lines: head, then one line per number. */
@@ -86,14 +98,16 @@ export function factoryLines(f: Factory): string[] {
   const head = w.runs === 0 ? "Factory · no runs in the window" : `Factory · ${w.runs} ${w.runs === 1 ? "run" : "runs"} (${w.from} to ${w.to})`;
   const a = f.withoutHuman;
   const r = f.runsWithoutHuman;
-  const share =
-    a.share === null || r.share === null
-      ? NO_DATA
-      : `${pct(a.share)} of answers (${a.nonHuman}/${a.answers}) · ${pct(r.share)} of runs without a human answer (${r.withoutHuman}/${r.runs})`;
+  // Each share is formatted on its own: a known runs share shows when the answers have no data, and the other way round.
+  const answersPart = a.share === null ? "answers: no data" : `${pct(a.share)} of answers (${a.nonHuman}/${a.answers})`;
+  const runsPart = r.share === null ? "runs: no data" : `${pct(r.share)} of runs without a human answer (${r.withoutHuman}/${r.runs})`;
+  const share = a.share === null && r.share === null ? NO_DATA : `${answersPart} · ${runsPart}`;
   const e = f.escaped;
-  const rel = Object.entries(e.byRelease).map(([k, n]) => `${k} ${n}`);
-  const escaped = e.total === null ? NO_DATA : `${e.total}${rel.length > 0 ? ` (${rel.join(" · ")})` : ""}`;
+  const rel = Object.entries(e.byRelease)
+    .sort(([x], [y]) => compareRelease(x, y))
+    .map(([k, n]) => `${k} ${n}`);
+  const escaped = e.total === null ? NO_DATA : `${e.total}${rel.length > 0 ? ` — ${rel.join(" · ")}` : ""}`;
   const o = f.ownerMinPerChange;
   const owner = o.minutes === null ? NO_DATA : `${o.minutes.toFixed(1)} min (${o.committed} committed ${o.committed === 1 ? "task" : "tasks"})`;
-  return [head, `  share without a human: ${share}`, `  defects after merge: ${escaped} (all releases)`, `  owner minutes per change: ${owner}`];
+  return [head, `  share without a human: ${share}`, `  defects after merge (all releases): ${escaped}`, `  owner minutes per change: ${owner}`];
 }

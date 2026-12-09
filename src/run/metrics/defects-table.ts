@@ -9,9 +9,6 @@ import { type Cell, METRICS_FORMAT } from "./csv.js";
 
 export const DEFECTS_COLUMNS: readonly string[] = ["format", "number", "date", "cause", "class", "guarded", "release", "escaped"];
 
-/** The format version of `defects.csv`: 2 since the `escaped` column (factory numbers); the other tables stay at `METRICS_FORMAT`. */
-export const DEFECTS_FORMAT = METRICS_FORMAT + 1;
-
 export interface DefectsTable {
   rows: Cell[][];
   skipped: string[];
@@ -73,7 +70,7 @@ export function defectsTable(projectDir: string): DefectsTable {
       n,
       order: i,
       row: [
-        DEFECTS_FORMAT,
+        METRICS_FORMAT,
         n,
         clean(cells[1] ?? ""),
         clean(cells[5] ?? ""),
