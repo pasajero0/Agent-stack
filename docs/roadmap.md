@@ -52,6 +52,15 @@ after item 5):**
 | 10 | Outside review as a habit: after each large release a fresh model reads only code and README | 0.1 |
 | 11 | ADR 0017: agentic-patterns.com as a standing idea source; trust by pattern status (draft ready) | 0.2 |
 
+**List 3 — check speed (0.6.13, the Owner 09/12, from the 0.6.12 retro; in this order; a task brief before each
+run):**
+
+| # | What it does | Now → want | Measure |
+| --- | --- | --- | --- |
+| 1 | The load valve also reaches `pnpm <script>` checks (#134 follow-up) | the valve adds `--maxWorkers=2` only after the word `vitest`; `commands.test` = `pnpm test:fast`, so it never applies here → it applies to a pnpm script too | base-check reds under load |
+| 2 | A cheap related check for a changed `.sh` file (#137 follow-up) | a non-JS file falls back to the whole module graph: 26 min for `guard-bash.sh` → run only the tests whose text names the file; none → skip with a reason in the progress log | related minutes when a `.sh` changes |
+| 3 | The full check runs once at the end of a story | after each fix task `gate:measure` runs the whole suite again: 25 of 38 min in `preflight1` → after a fix task only the related check and the tests that failed before; the whole suite once, before `gate:accept` | check minutes per story |
+
 ## Next releases
 
 | Release | Theme | Content (candidates, not frozen) |
