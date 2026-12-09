@@ -160,3 +160,8 @@ format,run_id,task,reason,answer,time
 1,r-20261209-061654,task-1,attempts,retry,2026-12-09T05:33:32.065Z
 1,r-20261209-171714,task-1,test-conflict,allow,2026-12-09T16:30:55.624Z
 1,r-20261209-175404,task-1,test-conflict,allow,2026-12-09T17:03:30.891Z
+1,r-20261209-181405,task-1,test-conflict,allow,2026-12-09T17:19:27.326Z
+1,r-20261209-181405,task-1,test-conflict,allow,2026-12-09T17:25:17.525Z
+1,r-20261209-181405,task-1,attempts,fixed,2026-12-09T17:28:54.267Z
+1,r-20261209-181405,fix-1,test-conflict,retry,2026-12-09T17:35:39.188Z
+1,r-20261209-181405,fix-1,test-conflict,allow,2026-12-09T17:36:21.622Z
