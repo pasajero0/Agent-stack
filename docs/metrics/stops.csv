@@ -156,3 +156,5 @@ format,run_id,task,reason,answer,time
 1,r-20261209-030613,subtask-9,attempts,defer,2026-12-09T04:07:22.664Z
 1,r-20261209-030613,subtask-10,test-conflict,cancel,2026-12-09T04:08:23.429Z
 1,r-20261209-052502,fix-1,tests-changed,allow,2026-12-09T04:30:43.323Z
+1,r-20261209-061654,task-1,tests-changed,allow,2026-12-09T05:26:14.641Z
+1,r-20261209-061654,task-1,attempts,retry,2026-12-09T05:33:32.065Z
