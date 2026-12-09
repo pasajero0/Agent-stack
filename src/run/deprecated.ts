@@ -100,3 +100,13 @@ export function stillImported(dir: string, marked: readonly Marked[]): Map<strin
   }
   return result;
 }
+
+/** The accept card's lines: one per marked file of the tree, with the files that still import it. */
+export function markedCardLines(dir: string): string[] {
+  const marked = markedFiles(dir);
+  const used = stillImported(dir, marked);
+  return marked.map((m) => {
+    const by = used.get(m.path);
+    return by === undefined ? markedLine(m) : `${markedLine(m)}; still imported by ${[...by].sort().join(", ")}`;
+  });
+}

@@ -2,7 +2,7 @@
  * gate:accept and its card. Spec: AC-21, AC-22, AC-25, AC-46, AC-56, AC-61, AC-68, AC-88; measure2 AC-2, AC-5, AC-9.
  */
 import { diffStat, dirtyPaths, headSha } from "../../git.js";
-import { markedFiles, markedLine } from "../../deprecated.js";
+import { markedCardLines } from "../../deprecated.js";
 import type { MeasureResult, Measures } from "../../types.js";
 import { measureLine } from "./measure.js";
 import { timeFacts } from "../timing.js";
@@ -67,8 +67,8 @@ function acceptCard(ctx: Ctx, final: Measures["final"], measured: readonly Measu
   // measure2 AC-5: the human accepted the red measurements at gate:measure; the reason stays on the card.
   const last = run.gates.at(-1);
   if (last?.gate === "gate:measure" && last.decision === "accept") f.whole(`Accepted at gate:measure: ${last.comment ?? ""}`);
-  // Q1: the implement role cannot delete a file; a file it marked is listed, with its reason, for the human.
-  f.whole(...markedFiles(ctx.projectDir).map(markedLine));
+  // Q1: the implement role cannot delete a file; a marked file is listed, with its reason and importers, for the human.
+  f.whole(...markedCardLines(ctx.projectDir));
   const skips = skipped(ctx);
   if (skips.length > 0) f.add(`Skipped: ${skips.join("; ")}`);
   f.whole(...decisionFacts(ctx));

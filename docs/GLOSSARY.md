@@ -309,7 +309,8 @@ it here first.
   opener such as `//` or `#` may come first). In a file that starts with `#!`, the marker is on the second line. The
   implement role cannot delete a file, so it marks one and goes on (its rule is in `.claude/agents/implementer.md`).
   A file that cannot hold a comment stays unmarked: the role names it in its report. The accept card lists every
-  marked file of the branch with its reason. Only `clean-deprecated` removes it.
+  marked file of the working tree with its reason and the files that still import it. Only `clean-deprecated`
+  removes it.
 - **`clean-deprecated`** — `agent-stack clean-deprecated`: lists the files marked for deletion in the working tree.
   With `--yes` it removes them in one commit `chore: remove deprecated files`; the commit body names each file and
   its reason, so `git revert` brings them back. It refuses on a dirty tree and when another file still imports a

@@ -58,6 +58,35 @@ describe("gate cards (AC-68, AC-69)", () => {
     expect(facts.filter((f) => f.startsWith("marked for deletion:")).length).toBe(1);
   });
 
+  it("Q1: gate:accept has no 'marked for deletion' line when no file is marked", async () => {
+    const r = repo();
+    await toPlanApprove(r, [plan(), ...twoTasksDone()]);
+    expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
+    const facts = r.run().card?.facts ?? [];
+    expect(facts.length).toBeGreaterThan(0);
+    expect(facts.filter((f) => f.includes("marked for deletion") || f.includes("still imported"))).toEqual([]);
+  });
+
+  it("Q1: gate:accept names the files that still import a marked file, on that file's line", async () => {
+    const r = repo();
+    const [t1, rev1, , rev2] = twoTasksDone();
+    const writes = {
+      "bye.txt": "bye\n",
+      "src/gone.ts": "// @deprecated delete: unused helper\nexport const x = 1;\n",
+      "src/user.ts": 'import { x } from "./gone.js";\nexport const y = x;\n',
+      "src/other.ts": 'export { x } from "./gone.js";\n',
+    };
+    await toPlanApprove(r, [plan(), t1, rev1, impl({ writes, subject: "Add the bye file" }), rev2]);
+    expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
+    const card = r.run().card;
+    const facts = card?.facts ?? [];
+    const line = "marked for deletion: src/gone.ts — unused helper; still imported by src/other.ts, src/user.ts";
+    expect(facts.filter((f) => f.startsWith("marked for deletion:"))).toEqual([line]);
+    // The line is never cut: the importer paths must stay whole.
+    expect(card?.keep).toContain(facts.indexOf(line));
+    expect(existsSync(join(r.dir, "src/gone.ts"))).toBe(true);
+  });
+
   it("v04 AC-77: a verify with command substitution is refused at the plan gate (allow1 AC-8); the plan stays valid", async () => {
     const r = repo();
     const tasks = [
