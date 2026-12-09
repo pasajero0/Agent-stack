@@ -36,6 +36,10 @@
   `agent-stack update`, so your repo gets the new agent file.
 - **The accept card names the files that still import a marked file.** The line of the marked file ends with
   `still imported by <files>`, so you see before a delete that `clean-deprecated --yes` will refuse it.
+- **`run --stats` shows work minutes per task size against a time target.** New optional keys in `gates.json →
+  driverTargets`: `workMinPerTaskS`, `workMinPerTaskM`, `workMinPerTaskL` (default 20 each). Under each norm the
+  line says ok or above target. It is a measure only: the driver never stops a task by time. Run `agent-stack update`,
+  so the schema knows the keys.
 - **`pnpm preflight` before a push** (this repo only, not shipped). Its items come from `gates.json`, key `preflight`.
   An item can run on release branches only, or be marked slow. See CONTRIBUTING.md → Evals.
 - **A full check at the end of a story run.** The new optional key `commands.full` in `gates.json` runs once at
