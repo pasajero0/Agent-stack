@@ -148,3 +148,4 @@ format,run_id,task,reason,answer,time
 1,r-20261209-000518,fix-1,test-conflict,allow,2026-12-08T23:20:35.488Z
 1,r-20261209-000518,fix-2,blocked,fixed,2026-12-08T23:32:37.026Z
 1,r-20261209-000518,fix-2,tests-changed,allow,2026-12-08T23:38:09.416Z
+1,r-20261209-012649,task-1,test-conflict,allow,2026-12-09T00:29:17.940Z
