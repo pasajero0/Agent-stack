@@ -247,8 +247,8 @@
           "description": "The limit of model calls or money for a run: {\"calls\": n}, {\"usd\": n} or \"off\".",
           "default": { "calls": 40 },
           "oneOf": [
-            { "type": "object", "properties": { "calls": { "type": "integer", "minimum": 1 } }, "required": ["calls"], "additionalProperties": false },
-            { "type": "object", "properties": { "usd": { "type": "number", "exclusiveMinimum": 0 } }, "required": ["usd"], "additionalProperties": false },
+            { "type": "object", "properties": { "calls": { "type": "integer", "minimum": 1, "description": "The most model calls of a run." } }, "required": ["calls"], "additionalProperties": false },
+            { "type": "object", "properties": { "usd": { "type": "number", "exclusiveMinimum": 0, "description": "The most money of a run, in USD." } }, "required": ["usd"], "additionalProperties": false },
             { "const": "off" }
           ]
         },
@@ -262,8 +262,8 @@
           "type": "object",
           "description": "The safe changes the driver commits with no review: every changed file matches a glob of paths (* crosses /) and the diff has at most maxLines lines. A never-skip file is always reviewed. Absent means every task is reviewed.",
           "properties": {
-            "paths": { "type": "array", "items": { "type": "string" } },
-            "maxLines": { "type": "integer", "minimum": 1 }
+            "paths": { "type": "array", "items": { "type": "string" }, "description": "The case-globs a small diff must stay inside to skip the review." },
+            "maxLines": { "type": "integer", "minimum": 1, "description": "The most changed lines for that skip." }
           },
           "required": ["paths", "maxLines"],
           "additionalProperties": false
