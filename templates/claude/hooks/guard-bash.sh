@@ -47,14 +47,37 @@ if printf '%s' "$cmd_unquoted" | grep -Eq "${CMD_START}${DRIVER}" &&
 fi
 
 # An absolute cli.mjs path (also ~ or $VAR) does not match the sandbox exclusion, so that driver runs inside
-# the sandbox too. A quoted path is kept as a placeholder first, because the quote cut would remove it.
+# the sandbox too. Only a path inside the project is refused: there the relative form works. A checkout outside
+# the project (agent-stack run on another repo) has no relative form, so it passes.
+# Before the quote cut, a quoted path loses its quotes, and its spaces become \002 so it stays one word.
+STX=$'\002'
 cmd_paths=$(printf '%s' "$cmd_trim" | tr '\n' '\001' |
-  sed -E "s#\"[/~\$][^\"]*bin/cli\.mjs\"#/quoted/bin/cli.mjs#g; s#'/[^']*bin/cli\.mjs'#/quoted/bin/cli.mjs#g; s/\"[^\"]*\"//g; s/'[^']*'//g" |
+  sed -E -e ':d' -e "s#\"([/~\$][^\" ]*) ([^\"]*bin/cli\.mjs)\"#\"\1${STX}\2\"#" -e 'td' \
+    -e ':s' -e "s#'(/[^' ]*) ([^']*bin/cli\.mjs)'#'\1${STX}\2'#" -e 'ts' \
+    -e "s#\"([/~\$][^\" ]*)\"/#\1/#g" \
+    -e "s#\"([/~\$][^\"]*bin/cli\.mjs)\"#\1#g" -e "s#'(/[^']*bin/cli\.mjs)'#\1#g" \
+    -e "s/\"[^\"]*\"//g" -e "s/'[^']*'//g" |
   tr '\001' ';')
 DRIVER_ABSOLUTE='(([^[:space:];&|]*/)?node[[:space:]]+)?[/~$][^[:space:];&|]*bin/cli\.mjs[[:space:]]+run([[:space:]]|$)'
-if printf '%s' "$cmd_paths" | grep -Eq "${CMD_START}${DRIVER_ABSOLUTE}" && ! driver_readonly "$cmd_paths"; then
-  echo "Blocked: an absolute cli.mjs path runs the driver inside the OS sandbox. Use the relative form: node bin/cli.mjs run ... (installed bin: agent-stack run ...)." >&2
-  exit 2
+# in_project <path word> — expands ~, $HOME, $PWD, $(pwd) and $CLAUDE_PROJECT_DIR; another variable is unknown
+# and does not count.
+in_project() {
+  local p=${1//$STX/ }
+  case "$p" in
+    '~/'* | '$HOME/'* | '${HOME}/'*) p="${HOME:-}/${p#*/}" ;;
+    '$PWD/'* | '${PWD}/'* | '$(pwd)/'* | '$CLAUDE_PROJECT_DIR/'* | '${CLAUDE_PROJECT_DIR}/'*) p="$PROJECT_DIR/${p#*/}" ;;
+  esac
+  case "$p" in /*) ;; *) return 1 ;; esac
+  case "$(rel_path "$p")" in /*) return 1 ;; esac
+}
+if ! driver_readonly "$cmd_paths"; then
+  while IFS= read -r path_word; do
+    if [ -n "$path_word" ] && in_project "$path_word"; then
+      echo "Blocked: an absolute cli.mjs path inside this project runs the driver inside the OS sandbox. Use the relative form: node bin/cli.mjs run ... (installed bin: agent-stack run ...)." >&2
+      exit 2
+    fi
+  done < <(printf '%s\n' "$cmd_paths" | grep -oE "${CMD_START}${DRIVER_ABSOLUTE}" |
+    grep -oE '[/~$][^[:space:];&|]*bin/cli\.mjs' || true)
 fi
 
 # Merging a PR/MR is the human's approval (a merged spec opens the spec-gate) — never the agent's.

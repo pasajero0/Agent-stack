@@ -72,6 +72,26 @@ describe("command name (AC-73)", () => {
     mkdirSync(project);
     expect(commandName(["node", cli], { PATH: "" }, project)).toBe(`node ${cli}`);
   });
+
+  it("defect 137: a CLI inside the project but not at <project>/bin/cli.mjs gets no relative form", () => {
+    const { cli } = layout();
+    const project = dirname(dirname(dirname(cli)));
+    expect(commandName(["node", cli], { PATH: "" }, project)).toBe(`node ${cli}`);
+  });
+
+  it.each([
+    "node_modules/agent-stack",
+    "node_modules/.pnpm/agent-stack@1.0.0/node_modules/agent-stack",
+  ])("defect 137: a dev dependency under %s prints agent-stack", (name) => {
+    const { cli } = layout(name);
+    const project = dirname(dirname(cli)).slice(0, -(name.length + 1));
+    expect(commandName(["node", cli], { PATH: "" }, project)).toBe("agent-stack");
+  });
+
+  it("defect 137: a CLI under node_modules outside the project prints agent-stack", () => {
+    const { cli, bin } = layout("lib/node_modules/agent-stack");
+    expect(commandName(["node", cli], { PATH: "" }, bin)).toBe("agent-stack");
+  });
 });
 
 describe("harness floor (AC-72)", () => {
