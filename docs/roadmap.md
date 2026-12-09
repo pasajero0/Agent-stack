@@ -52,6 +52,17 @@ after item 5):**
 | 10 | Outside review as a habit: after each large release a fresh model reads only code and README | 0.1 |
 | 11 | ADR 0017: agentic-patterns.com as a standing idea source; trust by pattern status (draft ready) | 0.2 |
 
+**List 4 — first in 0.6.13: one rule for all checks (the Owner 09/12, from the analysis of list 3):**
+
+| # | What it does | Now → want | Measure |
+| --- | --- | --- | --- |
+| 1 | `docs/architecture.md` section "Building blocks": brief, document, code, check, review, gate; the cycles (document, task, fix, story, release, night) as their assemblies | the map lives only in the chat → one page every rule refers to | — |
+| 2 | ADR "check ladder": three steps (task · end of a run · before push and CI), each check on one step; one journal of greens (extend `greenRuns`) keyed by command + tree without the files no test names or imports | five reuse rules with their own keys (`greenRuns`, `greenTree`, `fullGreenCommit`, the accept-card skip, `fullRed`) → one rule; closes #146 | checks share of work time (68 % → under 50 %) paired with defects after merge (must not grow) |
+| 3 | One driver story by the accepted ADR | — | as in 2 |
+| 4 | The drive skill: review → gate rule (blocking or a real gap → retry; warning → retry only if it changes behaviour; suggestion → log) | decided per note in the chat → one written rule | review rounds per task |
+
+No more single fixes of check reuse before item 2 (the Owner 09/12); the base check after a metrics commit waits for it.
+
 **List 3 — check speed (0.6.13, the Owner 09/12, from the 0.6.12 retro; in this order; a task brief before each
 run):**
 
