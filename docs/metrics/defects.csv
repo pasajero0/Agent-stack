@@ -142,3 +142,4 @@ format,number,date,cause,class,guarded,release
 1,141,08/12,release-step-not-enforced,process,no,
 1,142,08/12,plan-step-not-enforced,process,no,
 1,143,09/12,role-cannot-move-files,design,no,
+1,144,09/12,plan-compression-lost-item,process,no,
