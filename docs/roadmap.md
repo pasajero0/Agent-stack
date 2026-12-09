@@ -63,6 +63,8 @@ after item 5):**
 
 No more single fixes of check reuse before item 2 (the Owner 09/12); the base check after a metrics commit waits for it.
 Done 10/12: item 1 (`docs/architecture.md` → Building blocks and cycles; GLOSSARY: Building block, Cycle).
+Proposed 10/12, the Owner to accept: ADR 0019 (five layers, one module per building block, checks one layer) from
+`docs/audit-2026-12-10.md`; if accepted, 0.6.13 carries no new features, only its phases (plan `.claude/tmp/blocks-plan.md`).
 
 **List 3 — check speed (0.6.13, the Owner 09/12, from the 0.6.12 retro; in this order; a task brief before each
 run):**

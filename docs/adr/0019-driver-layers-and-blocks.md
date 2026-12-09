@@ -1,0 +1,104 @@
+# 0019. Driver in five layers; each building block is one module; checks are one layer
+
+- **Status:** Proposed — drafted 2026-12-10 from the audit `docs/audit-2026-12-10.md`; the Owner to accept.
+- **Raised by:** the Owner, 10/12: "a cycle is built once, tested once, then reused, not changed"; "one place that
+  regulates all checks"; "layers as in the textbook, with small deviations".
+- **Changes:** ADR 0011 (its driver rows are replaced by the layers below; its moves for 0.6.8 were never done);
+  ADR 0016 (Planner, Runner, Task cycle become folders of the flows layer).
+- **Applies to:** `src/run/`, the `layers` block of `.claude/gates.json`, the plan, spec-reviewer and review roles.
+
+## Context
+
+- Audit 10/12 at `79eb08d` (`docs/audit-2026-12-10.md`):
+  - 15 places run a check. They share one runner (`driverCheck`), but 8 keys decide "green already" and 4 rules
+    decide "run again". One key is dead. The same tree is tested twice in a story.
+  - Repeated shapes, 3 of them drifting: "committed task" (wrong `--stats` numbers), end of a run (a cancel at
+    gate:cleanup-off skips the metrics commit), the temp-index tree snapshot.
+  - 20 layer violations. ADR 0011 listed the moves for 0.6.8 (23 then); none was done. arch-guard blocks only a new
+    wrong import, so nothing forced the old ones out.
+  - `engine` ↔ `engine/gates` ↔ `engine/cycle` and `metrics` ↔ `stats` import each other both ways.
+- Root cause: no role is asked to reuse. The plan role, spec-reviewer and the review role have no rule "find the
+  block this change belongs to; a new copy of an existing shape needs a reason". Each task solved its problem in
+  place. The Owner never wrote that rule because to him it is obvious; the harness must hold it ("a flag, not
+  attention").
+- Time (run --stats 10/12, 20 runs): checks are 61 % of task-run work; the spec step is 25 % of story work.
+
+## Decision
+
+### 1. Five layers inside `src/run/`, one folder each
+
+A layer imports only layers below it. Blocks do not import each other.
+
+| Layer | Folder | Holds | May import |
+| --- | --- | --- | --- |
+| 1 Core | `src/run/core/` | types, run file and its validators, store, ids, errors, time, the one reader of `gates.json` and of the plan file | `src/utils/`, `src/shared/` |
+| 2 Adapters | `src/run/adapters/` | git, model call (`model/`, `claude.ts`), processes and cleanup, keep-awake, signals, sandbox, load source, progress writer | core |
+| 3 Blocks | `src/run/blocks/<block>/` | one module per building block: `check/`, `role/`, `gate/`, `commit/` | core, adapters |
+| 4 Flows | `src/run/flows/` | `planner/`, `runner/`, `task-cycle/`, the transition table, the loop; gate definitions | core, adapters, blocks |
+| 5 Reports | `src/run/reports/` | stats and metrics, over one run-folder reader | core |
+
+Under all of them: `src/utils/` and a new `src/shared/` (tool version, stage pattern, skip marks, routing
+defaults), so `src/claude/` and `src/run/` stop importing each other. Commands (`src/commands/`, `src/cli.ts`) are
+on top. Deviation from the textbook, on purpose: reports read the core directly, not through the flows.
+
+### 2. A block is a matryoshka: one shared body, differences as data
+
+Each block has one entry function, tested once. What differs per use is passed in as a definition, never copied.
+
+| Block | Shared body (one place) | Per-use definition |
+| --- | --- | --- |
+| `check` | allow list → load valve → run with time and silence limits → one rerun rule → cleanup → journal of greens → one result format | `{level, cmd, scope}` |
+| `role` | prompt load → model call with limits → parse with schema → bounds (git marks, undo) → failure count | `{role, prompt, schema, parser, bounds, onFail}` |
+| `gate` | show card → kept-source check (GateChanged) → read answer (word or letter) → cancel → record → resume | `{facts, source, answers: {word → handler}}` |
+| `commit` | stage the work tree → commit → note the task commit | message |
+
+A step in the flows layer is a composition: "role, then check, then gate". A new step adds a definition, not a body.
+
+### 3. Checks are one layer with one table: the check ladder
+
+One table in `blocks/check/ladder.ts` says which check runs at which level. No step decides it alone.
+
+| Level | Checks | When |
+| --- | --- | --- |
+| task | changed test files, the task's verify, lint, related (importers and namers) | each attempt |
+| end of run | verify of the ids not green on this tree, `commands.full`, health, trace (story) | gate:measure |
+| before push | `commands.full` only when the journal has no hit | release, CI |
+| base | `commands.test` only when the journal has no hit | run start |
+
+- **One journal of greens:** `greens[{tree, cmd}]`, read over recent runs. It replaces `greenRuns`, `greenTree`,
+  `fullGreenCommit`, `measures.source` and the fix-task skip.
+- **Hit rule:** the same command or a superset (`full` ⊇ `test`), on the same tree, or on a tree that differs only
+  in files no test imports or names. This closes #146.
+- The detail of the ladder is ADR "check ladder" (List 4, item 2); this ADR fixes only that it is one table in one
+  block.
+
+### 4. The harness holds the rule, not attention
+
+| Where | Rule |
+| --- | --- |
+| plan role | each task names the block it extends (`reuses` field); a new module next to a block of the same shape needs a reason |
+| spec-reviewer rubric | a spec that adds a second way to do what a block does is a warning |
+| review role | a new copy of a block's shape (gate loop, check skip rule, run end, tree snapshot) is blocking |
+| test (ratchet) | the layer scan reads all imports, not only new ones; the allowed count only goes down, then is 0 |
+| test (ratchet) | no `driverCheck` call outside `blocks/check/`; no `recordGate` outside `blocks/gate/` |
+| health | duplicate shapes (60-token clones) ≤ the last count |
+
+## Alternatives considered
+
+| Option | Why not |
+| --- | --- |
+| Keep folders, fix only the 20 imports | ADR 0011 tried exactly this; nothing kept it; the shapes stay copied |
+| Rewrite the driver | the driver builds itself; a rewrite has no green state between steps |
+| A graph tool (dependency-cruiser) | a new dependency; the scan script already exists (`import-cycles.mjs`, audit `layers.mjs`) |
+| Rules only in prompts | a prompt is attention; the ratchet tests make it a flag |
+
+## Consequences
+
+- Behaviour does not change during the moves: every step is green on the full test suite and on evals.
+- The `layers` block of `.claude/gates.json` is replaced (the Owner edits it; the exact block is in the plan).
+- About 140 files move. Old import paths break at once; tests move with their modules.
+- The order and the steps: `.claude/tmp/blocks-plan.md`.
+
+## Sources
+
+`docs/audit-2026-12-10.md`; ADR 0011, 0014, 0016; `run --stats` 10/12.
