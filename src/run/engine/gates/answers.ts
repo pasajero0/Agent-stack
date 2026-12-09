@@ -158,7 +158,8 @@ const isCancel = (s: string): boolean => s === "c" || s.toLowerCase() === "cance
 
 type Size = ClarifyOutput["size"];
 const SIZES: readonly Size[] = ["task", "story", "epic"];
-const sizeOf = (s: string): Size | undefined => SIZES.find((x) => x === s);
+/** The size words task, story, epic, in any case. */
+const sizeOf = (s: string): Size | undefined => SIZES.find((x) => x === s.toLowerCase());
 
 /** gate:answers: per question, then the size, then the stage id (AC-6, AC-7, AC-9, AC-48). */
 export const answersGate: StepHandler = async (ctx) => {

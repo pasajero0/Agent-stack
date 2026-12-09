@@ -305,6 +305,12 @@ it here first.
   or changes such a title, or an `expect` or `assert` call inside such a test, the driver stops at gate:limit with
   the reason `test-conflict`, and the human decides. Fixture data, comments and new assertions do not stop it. The
   file extension picks the language of the test file. In bats, a line with `[`, `run` or `assert` is an assertion.
+- **Answer word** — the name of a gate answer. Each gate answer has a word and a letter. The card shows the word
+  first, then the letter: `accept (a)`. One shared parser takes either; the word in any case, with its text after
+  it (`retry fix it` is `r fix it`). The words: `approve` (a), `accept` (a), `reject` (r), `retry` (r), `allow`
+  (a), `fix` (f), `limit` (f), `fixed` (v), `defer` (d), `edit` (e), `replan` (p), `restore` (r), `go-on` (g),
+  `cancel` (c). At the size prompt of gate:answers the words are `task`, `story`, `epic`. A card kept by an older
+  driver has no words: they come from the current card definition.
 - **Deferred task** — a plan task the human set aside at the limit gate (`d <reason>`). The driver saves its
   work as a patch in the run folder, resets the tree to the task's base, and goes on with the next task. A
   deferred task is not done: the accept card lists it with its reason, and the final check leaves it out.

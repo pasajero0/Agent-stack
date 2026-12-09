@@ -81,6 +81,12 @@ describe("grill1 minor input", () => {
     expect(r.run().answers?.[2]).toEqual({ question: MINOR[1]?.text, answer: "yes, by name", group: "minor", changed: true });
   });
 
+  it("words1 AC-4: the size words task, story, epic are taken in any case", async () => {
+    const r = await waiting({ size: "story", split: [{ id: "C1", goal: "part one" }] });
+    expect(await resumeRun({ ...r.opts(), answers: ["", "m1 no", "", "EPIC"] }), text(r)).toBe(0);
+    expect(r.run().size).toBe("epic");
+  });
+
   it("grill1 AC-21: with epic the minor prompt is read before the size and stored", async () => {
     const r = await waiting({ size: "epic", split: [{ id: "C1", goal: "part one" }] });
     expect(await resumeRun({ ...r.opts(), answers: ["", "m1 no", "", "epic"] }), text(r)).toBe(0);

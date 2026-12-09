@@ -350,8 +350,8 @@ the routing cell for the implement role instead of M·medium, for example `L·lo
    and 8 criteria for size `task`, 300 lines and 15 criteria for a story.
    - `specFlow: "merge"` (default): the spec goes on a new `spec/<stage>` branch; the driver commits it and stops
      with exit 3. **You decide** by reviewing and merging that branch into the base branch yourself.
-   - `specFlow: "branch"`: the spec is a commit on the work branch, and gate `spec-approve` asks you: `a`
-     approves, `r <text>` returns it with your comment, `c` cancels. No merge request.
+   - `specFlow: "branch"`: the spec is a commit on the work branch, and gate `spec-approve` asks you: `approve` (`a`)
+     approves, `reject <text>` (`r <text>`) returns it with your comment, `cancel` (`c`) cancels. No merge request.
 4. *Plan* (Opus). With `specFlow: "merge"`, `--resume` first creates `<stage>-<slug>`. The role returns the tasks
    and the driver writes `subtasks.json`. **You decide** at gate `plan-approve`: approve, or reject with a comment
    (the plan is redone). The card shows each task's model, a risky mark and a time estimate. The model may run
@@ -374,28 +374,29 @@ the routing cell for the implement role instead of M·medium, for example `L·lo
 
 **Gate `measure`.** After the last commit of a task or story run, the driver runs the full test command,
 `.claude/bin/health` and, in story mode, `.claude/bin/trace <stage>`. If all are green, the run goes on to gate
-`accept`. If one is red, the run stops: `f <text>` adds a fix task, `a <reason>` accepts with the reason, `c`
-cancels.
+`accept`. If one is red, the run stops: `fix <text>` (`f <text>`) adds a fix task, `accept <reason>` (`a <reason>`) accepts with the reason,
+`cancel` (`c`) cancels.
 
 **Gates.** Each gate prints one short card: a title, the facts, what is needed from you and the answers it
 takes. The run file keeps the card, and `--status --json` gives the same card to a program. At a terminal,
-answers are read from the prompt; `c` cancels at any gate except the spec merge, which reads no input (use
+answers are read from the prompt. Each answer has a word and a letter: the card shows the word first
+(`accept (a)`), and the gate takes either, the word in any case. `cancel` (`c`) cancels at any gate except the spec merge, which reads no input (use
 `--cancel` there). With no terminal the run is recorded as waiting and exits. A gate `limit` appears when attempts run out, a task is BLOCKED, the review
-loop does not improve, or the fuse is reached: `r` retries, `f <n>` raises the fuse, `c` cancels. `v` says you
+loop does not improve, or the fuse is reached: `retry` (`r`) retries, `limit <n>` (`f <n>`) raises the fuse, `cancel` (`c`) cancels. `fixed` (`v`) says you
 fixed it by hand: the checks run again and no attempt is counted. A check command that is not on the allow list
 stops the run with the reason `refused-command`. When the spec
 or plan role asks you something instead of doing its job, gate `limit` (reason `decision`) shows the question:
-`r` and your answer re-run the role with it.
+`retry` (`r`) and your answer re-run the role with it.
 If a plan task stops (attempts, BLOCKED or review loop) in a story run, two more answers let the run go on
-without a cancel. `d <reason>` defers the task: the driver saves its work as a patch in the run folder, resets
-it, and starts the next task; gate `accept` lists the deferred tasks. `e <command>` replaces the task's verify:
+without a cancel. `defer <reason>` (`d <reason>`) defers the task: the driver saves its work as a patch in the run folder, resets
+it, and starts the next task; gate `accept` lists the deferred tasks. `edit <command>` (`e <command>`) replaces the task's verify:
 the driver writes it into `subtasks.json` and runs the checks again, with no attempt counted.
 
 **Tests are the contract.** If implement finds that an existing test or the task's `verify` contradicts a
 criterion, it leaves the test alone: gate `limit` (reason `test-conflict`) shows the test, the criterion and the
-reason, and `r` with your answer retries without counting an attempt. If a task deletes or weakens a test that was
+reason, and `retry` (`r`) with your answer retries without counting an attempt. If a task deletes or weakens a test that was
 there at its start (fewer tests or assertions, more skip marks, a changed CI or test config), gate `limit` (reason
-`tests-changed`) lists the changes: `a` allows exactly those, `r` sends the task back, `c` cancels. The same gate
+`tests-changed`) lists the changes: `allow` (`a`) allows exactly those, `retry` (`r`) sends the task back, `cancel` (`c`) cancels. The same gate
 stops on a changed `package.json`: a changed script, a new or changed dependency, or a changed `jest`,
 `eslintConfig`, `mocha` or `ava` setting. A weaker
 assertion that keeps the count (`toBe(3)` → `toBeTruthy()`) is not seen. One change does not stop: a test runner
@@ -438,7 +439,7 @@ targets are `driverTargets` in `gates.json`. The operator chat passes `--by` (ch
 
 **Cleanup.** After each call and check the driver stops the processes that the call started and left behind. A
 check that runs long prints `still running · <n>s` every 30 seconds. If the driver cannot read the process list
-(inside a sandbox), it stops at gate `cleanup-off` at start and at each `--resume`: `g` goes on without cleanup, `c`
+(inside a sandbox), it stops at gate `cleanup-off` at start and at each `--resume`: `go-on` (`g`) goes on without cleanup, `cancel` (`c`)
 cancels. The run file records the run's environment (`run.json` → `env`).
 
 Hints print the command as you started it (`agent-stack run …`, or `node <path>/cli.mjs run …`).

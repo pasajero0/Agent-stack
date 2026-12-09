@@ -117,31 +117,47 @@ export function answer(v: unknown, f: string): AnswerRecord {
 
 const CARD_GATES: readonly CardGate[] = ["answers", "spec-merge", "spec-approve", "plan-approve", "limit", "measure", "accept", "cleanup-off"];
 
-function cardAnswer(v: unknown, f: string): CardAnswer {
+/** The words of the current card definitions, by letter: for a card kept by an older driver, which has no word. */
+const COMMON_WORDS: Readonly<Record<string, string>> = { a: "approve", r: "reject", c: "cancel" };
+const GATE_WORDS: Readonly<Partial<Record<CardGate, Readonly<Record<string, string>>>>> = {
+  accept: { a: "accept" },
+  measure: { f: "fix", a: "accept" },
+  "spec-approve": { p: "replan", r: "restore" },
+  "cleanup-off": { g: "go-on" },
+  limit: { a: "allow", r: "retry", f: "limit", v: "fixed", d: "defer", e: "edit" },
+};
+
+function cardAnswer(v: unknown, f: string, gateName: CardGate): CardAnswer {
   const o = obj(v, f);
   const follows = o.follows === null ? null : oneOf(["text", "number"] as const, o.follows, `${f}.follows`);
   const key = str(o.key, f);
-  // A card kept by an older driver has no word: the key stands for it.
-  return { key, word: o.word === undefined ? key : str(o.word, `${f}.word`), follows, label: str(o.label, f) };
+  // A card kept by an older driver has no word: the current card definition gives it, else the key stands for it.
+  const word = o.word === undefined ? (GATE_WORDS[gateName]?.[key] ?? COMMON_WORDS[key] ?? key) : str(o.word, `${f}.word`);
+  return { key, word, follows, label: str(o.label, f) };
 }
 
-function cardPrompt(v: unknown, f: string): CardPrompt {
+function cardPrompt(v: unknown, f: string, gateName: CardGate): CardPrompt {
   const o = obj(v, f);
-  return { text: str(o.text, f), default: strOrNull(o.default, `${f}.default`), answers: arr(o.answers, `${f}.answers`, cardAnswer) };
+  return {
+    text: str(o.text, f),
+    default: strOrNull(o.default, `${f}.default`),
+    answers: arr(o.answers, `${f}.answers`, (x, g) => cardAnswer(x, g, gateName)),
+  };
 }
 
 /** The kept gate card (AC-68); a run file from before it has none. */
 export function card(v: unknown, f: string): GateCard | null {
   if (v === undefined || v === null) return null;
   const o = obj(v, f);
+  const gateName = oneOf(CARD_GATES, o.gate, `${f}.gate`);
   return {
-    gate: oneOf(CARD_GATES, o.gate, `${f}.gate`),
+    gate: gateName,
     run: str(o.run, `${f}.run`),
     stage: strOrNull(o.stage, `${f}.stage`),
     title: str(o.title, `${f}.title`),
     facts: strings(o.facts, `${f}.facts`),
     keep: arr(o.keep, `${f}.keep`, (x) => count(x, `${f}.keep`)),
-    prompts: arr(o.prompts, `${f}.prompts`, cardPrompt),
+    prompts: arr(o.prompts, `${f}.prompts`, (x, g) => cardPrompt(x, g, gateName)),
     source: strOrNull(o.source, `${f}.source`),
     hint: str(o.hint, `${f}.hint`),
   };

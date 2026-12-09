@@ -83,7 +83,7 @@ describe("buildHarnessFiles", () => {
     expect(t).toContain("--status --json");
     expect(t).toContain("--resume <id> --answer");
     expect(t).toContain('Enter (accept the default) is `--answer ""`');
-    expect(t).toContain("say which key you sent");
+    expect(t).toContain("say which word you sent");
     expect(t).toContain("Do no step's work yourself");
     expect(t).toContain("Do not run `agent-stack update`");
     expect(t).toContain("Never merge, push or open a pull request yourself");
