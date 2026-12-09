@@ -422,6 +422,10 @@ it here first.
 - **Guards** — the blocking hooks that hold single actions: **guard-bash** (no push, no foreign package
   manager, ask before download-and-run or reading secrets), **guard-file** (harness files, lockfiles,
   generated files, `subtasks.json`).
+- **Helpers** — the hooks that never block: **post-edit-lint**, **session-start-context**, **stop-flag-reflect**.
+- **Fail closed / fail open** — what a hook does when it fails itself: jq is not on PATH, `gates.json` is broken,
+  the input is empty or broken, or an error inside. A gate or a guard fails closed: exit 2 and one line with the
+  cause and the fix. A helper fails open: exit 0 and one line. The table is in README, "When a hook fails itself".
 - **`gates.json`** — the project's settings for the gates. Yours: `update` never rewrites it, so new keys
   get defaults in code. One exception: `routing` has no default in code, so `update` adds the block when it is
   missing, and adds a missing top-level key of it (such as `scout`). It never changes a value that is there.

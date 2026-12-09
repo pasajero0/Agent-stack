@@ -130,6 +130,30 @@ CODEMAP.md                 # where things live — a stub to fill in (yours afte
 └── rules/                 # EMPTY by design — generate per repo with pattern-scout
 ```
 
+### When a hook fails itself
+
+A hook can fail itself: jq is not on PATH, `.claude/gates.json` is not JSON or cannot be read, the hook input is
+empty or not JSON, or the hook stops with an error inside. A gate or a guard then fails closed: it blocks. A helper
+fails open: it never blocks. Without this, a crashed guard (exit 1) would let the tool call through.
+
+| Hook | Kind | No jq on PATH | `gates.json` not JSON or unreadable | Input empty or not JSON | Error inside |
+|---|---|---|---|---|---|
+| `arch-guard.sh` | gate | blocks | blocks | blocks | blocks |
+| `cheat-guard.sh` | gate | blocks | blocks | blocks | blocks |
+| `spec-gate.sh` | gate | blocks | blocks | blocks | blocks |
+| `guard-bash.sh` | guard | blocks | blocks | blocks | blocks |
+| `guard-file.sh` | guard | blocks | blocks | blocks | blocks |
+| `post-edit-lint.sh` | helper | one line, no lint | one line, no lint | one line, no lint | one line |
+| `session-start-context.sh` | helper | one line, no context | one line, then the context | one line, no context | one line |
+| `stop-flag-reflect.sh` | helper | one line, no check | works (does not read it) | one line, no check | one line |
+
+- **blocks**: exit 2 and one line on stderr, `Blocked: <cause> … <fix>`. Claude Code shows it to the model.
+- **one line**: exit 0 and one line on stdout. session-start-context prints plain text (it becomes context); the
+  other two helpers print a JSON `systemMessage`, which the human sees.
+- A missing `gates.json` is not a failure: the gates stay open, as before.
+- The tests in `tests/hooks/hook-failure.test.ts` check each cell but one: post-edit-lint runs without `set -e`, so
+  no test makes it stop with an error inside. They do not check a missing `gates-lib.sh` either.
+
 ## The workflow
 
 Hooks enforce three points of it: no code before the spec is merged and the plan is written (**spec-gate**), no

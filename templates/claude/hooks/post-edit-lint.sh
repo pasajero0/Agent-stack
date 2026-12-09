@@ -5,8 +5,18 @@
 # file-state tracking consistent.
 set -uo pipefail
 . "$(dirname "$0")/gates-lib.sh"
+fail_open
 
-input=$(cat)
+# A helper: when it cannot lint, it says so in one line and never blocks (gates-lib, K9).
+if ! command -v jq >/dev/null 2>&1; then
+  cat >/dev/null
+  note "post-edit-lint: jq is not on PATH, so the edited file was not linted. Install jq."
+  exit 0
+fi
+read_input || { note "post-edit-lint: $INPUT_BROKEN, so the edited file was not linted."; exit 0; }
+gates_ok || { note "post-edit-lint: $GATES_BROKEN, so the edited file was not linted. $GATES_FIX"; exit 0; }
+
+input=$HOOK_INPUT
 path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // empty')
 [ -z "$path" ] && exit 0
 

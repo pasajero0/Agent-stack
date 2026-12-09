@@ -16,11 +16,14 @@
 # any mode; "anyone" is the emergency exit.
 set -euo pipefail
 . "$(dirname "$0")/gates-lib.sh"
+fail_closed
 require_jq
+require_gates
+require_input
 
 [ -f "$GATES_FILE" ] || exit 0 # harness without gates.json (older version): gate not configured
 
-path=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // empty')
+path=$(printf '%s' "$HOOK_INPUT" | jq -r '.tool_input.file_path // .tool_input.notebook_path // empty')
 [ -z "$path" ] && exit 0
 rel=$(rel_path "$path")
 case "$rel" in /*) exit 0 ;; esac # outside the project

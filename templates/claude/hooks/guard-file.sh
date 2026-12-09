@@ -3,9 +3,12 @@
 # files; Read|Grep: denies generated files, node_modules and coverage, and asks before reading a file that holds secrets.
 set -euo pipefail
 . "$(dirname "$0")/gates-lib.sh"
+fail_closed
 require_jq
+require_gates
+require_input
 
-input=$(cat)
+input=$HOOK_INPUT
 tool=$(printf '%s' "$input" | jq -r '.tool_name // empty')
 path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // .tool_input.notebook_path // .tool_input.path // empty')
 [ -z "$path" ] && exit 0

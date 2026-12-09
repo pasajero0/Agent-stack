@@ -2,9 +2,12 @@
 # PreToolUse(Bash) guard — enforces hard prohibitions. Blocklist: catches mistakes, not a determined bypass.
 set -euo pipefail
 . "$(dirname "$0")/gates-lib.sh"
+fail_closed
 require_jq
+require_gates
+require_input
 
-cmd=$(jq -r '.tool_input.command // empty')
+cmd=$(printf '%s' "$HOOK_INPUT" | jq -r '.tool_input.command // empty')
 [ -z "$cmd" ] && exit 0
 
 # git push — any form that still starts with git: global options (-C dir, --no-pager, -c k=v), env

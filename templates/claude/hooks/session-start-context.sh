@@ -9,7 +9,14 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 0
 fi
 
-input=$(cat)
+# A helper (gates-lib, K9): when it cannot do its job, one line and exit 0, never a block.
+. "$(dirname "$0")/gates-lib.sh"
+NOTE_PLAIN=1
+fail_open
+read_input || { note "session-start-context: $INPUT_BROKEN, so the session context was skipped."; exit 0; }
+gates_ok || note "$GATES_BROKEN: the harness guards will block every Bash command and file edit. $GATES_FIX"
+
+input=$HOOK_INPUT
 session_id=$(echo "$input" | jq -r '.session_id // "unknown"')
 cwd=$(echo "$input" | jq -r '.cwd // "."')
 src=$(echo "$input" | jq -r '.source // "startup"')
@@ -61,7 +68,6 @@ fi
 
 # Gate state — mode and active stage, on every source (survives compaction).
 # Spec hint: branch flow needs the spec committed on HEAD (v04 AC-89); merge flow reads the base ref.
-. "$(dirname "$0")/gates-lib.sh"
 if [ "$(gate_get '.mode')" = "autonomous" ]; then
   echo "🤖 Autonomous mode (.claude/gates.json): no diff confirmations; never install anything, never push;"
   echo "commit per phase; unresolved decisions go to NEEDS HUMAN DECISION in the report."

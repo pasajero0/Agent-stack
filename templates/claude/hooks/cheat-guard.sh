@@ -6,11 +6,14 @@
 # block cannot undo an edit. Docs and the harness itself are not checked.
 set -euo pipefail
 . "$(dirname "$0")/gates-lib.sh"
+fail_closed
 require_jq
+require_gates
+require_input
 
 [ "$(gate_get '.cheatGuard')" = "true" ] || exit 0
 
-input=$(cat)
+input=$HOOK_INPUT
 path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // empty')
 [ -z "$path" ] && exit 0
 rel=$(rel_path "$path")
