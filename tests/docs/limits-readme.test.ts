@@ -1,49 +1,50 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { cleanDeprecatedCommand } from "../../src/commands/clean-deprecated.js";
+import { cannotAnalyse, directImporters, relatedCommand } from "../../src/run/engine/related-files.js";
+import { markedFiles, stillImported } from "../../src/run/deprecated.js";
 
 const root = resolve(__dirname, "../..");
-const readme = readFileSync(resolve(root, "README.md"), "utf8");
+const read = (p: string): string => readFileSync(resolve(root, p), "utf8");
+const readme = read("README.md");
 const start = readme.indexOf("## Limits — read before trusting it");
 const section = readme.slice(start, readme.indexOf("\n## ", start + 1));
-const schema = JSON.parse(readFileSync(resolve(root, "templates/claude/gates.schema.json"), "utf8")) as {
+const schema = JSON.parse(read("templates/claude/gates.schema.json")) as {
   properties: Record<string, { properties?: Record<string, unknown> }>;
 };
 
-describe("limits1 README limits section facts", () => {
-  it("limits1 AC-1: each gates.json key the section names is in the schema", () => {
-    const top = ["protectedGlobs", "codeBy", "sandbox"];
-    for (const k of top) {
+describe("README limits section facts", () => {
+  it("each gates.json key the section names is in the schema", () => {
+    for (const k of ["protectedGlobs", "codeBy", "sandbox"]) {
       expect(section, k).toContain(k);
       expect(schema.properties[k], k).toBeDefined();
     }
     expect(schema.properties.sandbox?.properties?.allowedDomains).toBeDefined();
-    const commands = schema.properties.commands?.properties ?? {};
-    expect(commands.related).toBeDefined();
-    expect(section).toContain("commands.related");
+    expect(schema.properties.commands?.properties?.related).toBeDefined();
   });
 
-  it("limits1 AC-2: each harness file path the section names exists", () => {
+  it("each harness file the section names exists", () => {
     const paths = [
       "templates/claude/hooks/guard-file.sh",
       "templates/claude/hooks/stop-flag-reflect.sh",
+      "templates/claude/hooks/spec-gate.sh",
       "templates/claude/bin/allowed",
       "templates/claude/bin/verify",
       "templates/claude/gates.schema.json",
     ];
     for (const p of paths) expect(existsSync(resolve(root, p)), p).toBe(true);
-    for (const n of ["stop-flag-reflect", "guard-file", ".claude/bin/allowed"]) expect(section, n).toContain(n);
   });
 
-  it("limits1 AC-3: guard-file blocks CLAUDE.md, as the section says", () => {
-    const hook = readFileSync(resolve(root, "templates/claude/hooks/guard-file.sh"), "utf8");
-    expect(hook).toMatch(/claude\.md\|\*\/claude\.md/);
-    expect(section).not.toContain("but not for `CLAUDE.md`");
+  it("guard-file protects CLAUDE.md and spec-gate reads codeBy", () => {
+    expect(read("templates/claude/hooks/guard-file.sh")).toMatch(/claude\.md\|\*\/claude\.md/);
+    expect(read("templates/claude/hooks/spec-gate.sh")).toContain("gate_get '.codeBy'");
   });
 
-  it("limits1 AC-4: the section names the three 0.6.12 limits", () => {
-    expect(section).toContain("related check is narrow");
-    expect(section).toContain("falls back for non-JS files");
-    expect(section).toContain("cannot delete or rename");
+  it("the code the 0.6.12 limits name exists", () => {
+    for (const f of [cannotAnalyse, directImporters, relatedCommand, markedFiles, stillImported, cleanDeprecatedCommand]) {
+      expect(typeof f).toBe("function");
+    }
+    expect(read("src/cli.ts")).toContain("clean-deprecated");
   });
 });

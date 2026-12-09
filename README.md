@@ -623,8 +623,9 @@ vars. Besides privacy, this is the cost: the connectors alone added about 150k t
   - irreversible commands (`rm -rf`, `git reset --hard`) are left to Claude Code's own permission prompt;
   - tool results (web pages, MCP output) are not checked for injected instructions;
   - agent prompts and skills (they are under `.claude/`, which stays open) are editable without a prompt. CI
-    workflows and `package.json` scripts: with the default `codeBy: "driver"` spec-gate refuses a chat's Edit or
-    Write of them, but a write through Bash is not caught. A bare install or
+    workflows and `package.json` scripts: spec-gate has no rule for them. It treats every edit outside
+    `openPaths` as a code edit, and with the default `codeBy: "driver"` it refuses a chat's Edit or Write of any
+    such file, but a write through Bash is not caught. A bare install or
     update typed in Bash (`pnpm install`, `pnpm -C x install`, `pnpm up`, `yarn`) asks first; a package script
     that runs one (`"setup": "pnpm install"`) is not caught. Under `agent-stack run` a changed script, a new
     dependency or a changed `jest`/`eslintConfig` setting stops the run;
