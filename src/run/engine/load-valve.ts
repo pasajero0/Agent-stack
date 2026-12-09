@@ -3,12 +3,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../utils/is-record.js";
 
-const VITEST =/(^|[\s;&|(])vitest(?=\s|$)/;
+const VITEST = /(^|[\s;&|(])vitest(?=\s|$)/;
 const HAS_WORKERS = /--(?:max-?workers|pool-options\.\S*|no-file-parallelism)\b/i;
 
 const PNPM_SCRIPT = /^\s*pnpm\s+(?:run\s+)?([A-Za-z0-9_][\w:.-]*)((?:\s+[^\s;&|]+)*)\s*$/;
 const SCRIPT_VITEST = /^\s*vitest(?:\s|$)/;
-const SHELL_JOIN = /[;&|]/;
+const SHELL_JOIN = /[;&|\n\r]/;
 
 /** The script text of `name` in `<dir>/package.json`, or null when the file or the script is missing or unreadable. */
 function scriptText(dir: string, name: string): string | null {

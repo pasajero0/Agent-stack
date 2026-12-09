@@ -61,6 +61,11 @@ describe("Q1 load guard: the valve for package scripts", () => {
     for (const s of ["a", "b", "c"]) expect(valveCommand(`pnpm ${s}`, d)).toBe(`pnpm ${s}`);
   });
 
+  it("Q1 load AC-6: a script with a newline or carriage return is a compound script, unchanged", () => {
+    const d = repo({ a: "vitest run\ntsc", b: "vitest run\rtsc", c: "vitest run\r\ntsc" });
+    for (const s of ["a", "b", "c"]) expect(valveCommand(`pnpm ${s}`, d)).toBe(`pnpm ${s}`);
+  });
+
   it("Q1 load AC-6: a missing or unreadable package.json is unchanged", () => {
     expect(valveCommand("pnpm test:fast", repo(null))).toBe("pnpm test:fast");
     expect(valveCommand("pnpm test:fast", repo(null, "{ not json"))).toBe("pnpm test:fast");
