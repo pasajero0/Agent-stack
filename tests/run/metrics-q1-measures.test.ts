@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../child-env.js";
 import { collectStats } from "../../src/run/stats/collect.js";
 import { toCsv, type Cell } from "../../src/run/metrics/csv.js";
 import { RUNS_COLUMNS, runsRows } from "../../src/run/metrics/runs-table.js";

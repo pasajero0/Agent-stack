@@ -2,7 +2,7 @@
  * effort1: implement takes its model and effort from the routing in gates.json; the argv and the head line show them.
  * Spec: docs/specs/effort1/SPEC.md (AC-2, AC-3, AC-4, AC-5, AC-7, AC-13, AC-17, AC-18, AC-24).
  */
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../child-env.js";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

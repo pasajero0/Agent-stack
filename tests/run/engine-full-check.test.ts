@@ -3,7 +3,7 @@
  * skipped because an earlier check was green on the same tree. A task run does not run it.
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../child-env.js";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";

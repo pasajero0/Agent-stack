@@ -2,7 +2,7 @@
  * scout1: the scout role in the call layer — its argv, its output schema, and the fake claude's rules for it.
  * Spec: docs/specs/scout1/SPEC.md (AC-2, AC-24).
  */
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../child-env.js";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

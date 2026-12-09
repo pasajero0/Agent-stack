@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../child-env.js";
 import { join } from "node:path";
 import { cleanupProjects, deployHarness, write } from "./fixture.js";
 

@@ -1,5 +1,5 @@
 /** v04 end to end: the story and task paths through the CLI entry `runCommand`, with the fake claude. */
-import { execFileSync } from "node:child_process";
+import { execFileSync } from "../child-env.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

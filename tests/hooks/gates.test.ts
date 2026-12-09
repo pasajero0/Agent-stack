@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../child-env.js";
 import {
   cleanupProjects,
   deployHarness,

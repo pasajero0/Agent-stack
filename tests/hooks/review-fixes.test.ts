@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../child-env.js";
 import { bash, cleanupProjects, deployHarness, edit, git, patchGates, runHook, setMode, write } from "./fixture.js";
 
 afterAll(cleanupProjects);

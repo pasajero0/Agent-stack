@@ -1,5 +1,5 @@
 /** Try timeout (AC-14) and signals (AC-16): the eval runner stops the running child and leaves no orphan process. */
-import { spawn } from "node:child_process";
+import { spawn } from "../child-env.js";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";

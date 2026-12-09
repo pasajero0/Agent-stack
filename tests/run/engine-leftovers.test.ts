@@ -5,7 +5,8 @@
  * with `pnpm test:procs` (vitest project `procs`), and fail, not skip, where the list is closed.
  * Spec: docs/specs/watch1/SPEC.md, "Acceptance criteria" and "Constraints" (Tests).
  */
-import { spawn, type ChildProcess } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
+import { spawn } from "../child-env.js";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, appendFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

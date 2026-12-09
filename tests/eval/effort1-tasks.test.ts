@@ -1,5 +1,5 @@
 /** effort1 AC-25: the rename-many and auth-boundary eval tasks, their fixtures, and their fake scripts. */
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../child-env.js";
 import { cpSync, existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";

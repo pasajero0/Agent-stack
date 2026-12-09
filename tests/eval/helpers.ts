@@ -1,5 +1,5 @@
 /** Shared setup for the eval tests: run scripts/eval.mjs with the fake claude, a temp out dir and a temp script copy. */
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../child-env.js";
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
