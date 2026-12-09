@@ -1,7 +1,7 @@
 /**
- * Files marked for deletion (Q1): the first line starts with `@deprecated delete:` and a reason. The implement role
- * cannot delete a file, so it marks one; gate:accept lists the marked files and `agent-stack clean-deprecated`
- * removes them.
+ * Files marked for deletion (Q1): the first line (the second one after a `#!` line) starts with `@deprecated delete:`
+ * and a reason. The implement role cannot delete a file, so it marks one; gate:accept lists the marked files and
+ * `agent-stack clean-deprecated` removes them.
  */
 import { closeSync, openSync, readFileSync, readSync } from "node:fs";
 import { dirname, join, normalize, posix } from "node:path";
@@ -15,13 +15,18 @@ export interface Marked {
 /** An optional comment opener before the marker, so a source file can hold it as a comment. */
 const MARK = /^(?:\/\/+|\/\*+|#+|<!--|\*)?\s*@deprecated delete:\s*(.*?)\s*(?:\*\/|-->)?\s*$/;
 
-/** The reason when `firstLine` marks a file for deletion, else null. */
-export function markReason(firstLine: string): string | null {
-  const m = MARK.exec(firstLine.replace(/^\uFEFF/, ""));
+/**
+ * The reason when the start of a file marks it for deletion, else null. The marker is on the first line; when that
+ * line starts with `#!`, it is on the second one, because the `#!` line must stay first.
+ */
+export function markReason(head: string): string | null {
+  const [first = "", second = ""] = head.replace(/^\uFEFF/, "").split(/\r?\n/, 2);
+  const m = MARK.exec(first.startsWith("#!") ? second : first);
   return m === null ? null : (m[1] ?? "");
 }
 
-function firstLineOf(path: string): string | null {
+/** The first bytes of a file: enough for the lines that can hold the marker. */
+function headOf(path: string): string | null {
   let fd: number;
   try {
     fd = openSync(path, "r");
@@ -31,7 +36,7 @@ function firstLineOf(path: string): string | null {
   try {
     const buf = Buffer.alloc(512);
     const n = readSync(fd, buf, 0, buf.length, 0);
-    return buf.subarray(0, n).toString("utf8").split(/\r?\n/, 1)[0] ?? "";
+    return buf.subarray(0, n).toString("utf8");
   } catch {
     return null;
   } finally {
@@ -45,8 +50,8 @@ export function markedFiles(dir: string): Marked[] {
   if (!r.ok) return [];
   const out: Marked[] = [];
   for (const p of new Set(r.stdout.split("\0").filter((s) => s !== ""))) {
-    const line = firstLineOf(join(dir, p));
-    const reason = line === null ? null : markReason(line);
+    const head = headOf(join(dir, p));
+    const reason = head === null ? null : markReason(head);
     if (reason !== null) out.push({ path: p, reason });
   }
   return out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));

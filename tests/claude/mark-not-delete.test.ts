@@ -19,6 +19,15 @@ describe("defect 143: the implementer marks a file instead of deleting it", () =
     expect(text).toContain("Never report BLOCKED only because a file needs to be deleted");
   });
 
+  it("defect 143: implementer.md says where the marker goes in a file that starts with #!", () => {
+    expect(text).toContain("In a file that starts with `#!`, put the marker on the line after it");
+  });
+
+  it("defect 143: implementer.md says not to edit a file that cannot hold a comment, but to report it", () => {
+    expect(text).toContain("If a file cannot hold a comment (strict JSON), do not edit it");
+    expect(text).toContain("name it with its reason in the report");
+  });
+
   it("defect 143: the marker as the rule writes it is one clean-deprecated reads, bare or as a comment", () => {
     const marker = /`(@deprecated delete:) <reason>`/.exec(text)?.[1];
     expect(marker).toBeDefined();

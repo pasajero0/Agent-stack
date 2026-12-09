@@ -55,6 +55,23 @@ describe("deprecated marks", () => {
     expect(markedFiles(dir).map((m) => m.path)).toEqual(["old.txt", "src/gone.ts"]);
   });
 
+  it("defect 143: after a #! line, the marker on the second line marks the file (LF, CRLF, BOM)", () => {
+    expect(markReason("#!/usr/bin/env bash\n# @deprecated delete: old script")).toBe("old script");
+    expect(markReason("#!/usr/bin/env node\r\n// @deprecated delete: old bin\r\nrun();\r\n")).toBe("old bin");
+    expect(markReason("﻿#!/bin/sh\n# @deprecated delete: x\n")).toBe("x");
+  });
+
+  it("defect 143: after a #! line, only the second line can hold the marker", () => {
+    expect(markReason("#!/bin/sh")).toBeNull();
+    expect(markReason("#!/bin/sh\necho hi\n# @deprecated delete: late\n")).toBeNull();
+    expect(markReason("#!/bin/sh @deprecated delete: x\necho hi\n")).toBeNull();
+  });
+
+  it("defect 143: a marked script that starts with #! is listed with its reason", () => {
+    put("bin/old.sh", "#!/usr/bin/env bash\n# @deprecated delete: old script\necho hi\n");
+    expect(markedFiles(dir)).toContainEqual({ path: "bin/old.sh", reason: "old script" });
+  });
+
   it("Q1 AC-2: a relative import of a marked file is found, with or without the extension", () => {
     put("src/user.ts", 'import { x } from "./gone.js";\n');
     put("src/other.ts", 'import "./nothing.js";\n');
