@@ -21,7 +21,7 @@ import type { StepKind } from "./transitions.js";
 async function runBase(ctx: Ctx, note: CheckNote = {}): Promise<CheckRun> {
   const r = await driverCheck(ctx, ctx.cfg.commands.test, "commands.test", note);
   if (r.aborted) throw new Interrupted();
-  if (r.timedOut) throw timedOutError(ctx, "base-check", r);
+  if (r.timedOut) throw timedOutError(ctx, "base-check", r, note.rerun ? "The base check was rerun after timeouts." : "");
   // A flaky test can be green on the next run, so its name is kept now: in progress.log.
   for (const line of r.failing?.split("\n") ?? []) ctx.progress.line(line);
   return r;
@@ -51,7 +51,8 @@ const baseCheck: StepHandler = async (ctx) => {
     const line = "base-check: every failed test hit a time limit (Test timed out); it runs once more";
     ctx.out(line);
     ctx.progress.line(line);
-    await settleLoad(ctx);
+    const stop = await settleLoad(ctx);
+    if (stop !== null) return stop;
     r = await runBase(ctx, { rerun });
   }
   if (!r.skipped && r.exit !== 0) {

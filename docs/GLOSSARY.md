@@ -282,8 +282,9 @@ it here first.
   - **Valve**: when the check command is vitest, the driver adds `--maxWorkers=2`. `gates.json` stays as it is.
 - **Base check rerun** — when the base check is red and every failed test hit its time limit (vitest prints `Test
   timed out`), the driver runs it once more. First it waits, as in the load pause, until the load is below
-  `run.loadResume`. After 10 minutes it runs the check anyway. A second red stops the run, and the message names the
-  rerun. A red with any other failure stops at once. No attempt is counted.
+  `run.loadResume`. If the load stays high for 10 minutes, there is no rerun: the run stops at gate:limit with the
+  reason `load`. A second red, or a rerun past the check limit, stops the run, and the message names the rerun. A red
+  with any other failure stops at once. No attempt is counted.
 - **Keep awake** — the machine does not sleep during the whole run, gate waits included. Every keep-awake process ends
   by itself. During a step it ends with the driver (`caffeinate -i -w` on macOS, `systemd-inhibit` with `tail --pid` on
   Linux); its pid is in `awake.pid` in the run folder. At a gate the driver replaces it by one that ends after

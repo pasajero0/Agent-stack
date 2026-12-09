@@ -5,7 +5,8 @@
 - **A base check red only by test time limits runs once more** (#134). Before, a loaded machine could stop the run,
   also when the load was below `run.loadWarn`. Now, if every failed test hit its time limit (vitest prints `Test
   timed out`), the driver waits until the load is below `run.loadResume`, 10 minutes at most, and runs the check
-  again. A second red stops the run and says it was rerun. Any other failure stops the run at once.
+  again. If the load stays high, there is no rerun: the run stops at gate:limit (load). A second red, or a rerun past
+  the check limit, stops the run and says it was rerun. Any other failure stops the run at once.
 - **The driver no longer falls into the OS sandbox through an absolute path** (#137). The sandbox exclusion matches
   `node bin/cli.mjs`, but the card hint printed `node /abs/.../bin/cli.mjs`. Now every printed command says
   `node bin/cli.mjs` when the CLI file is `<project>/bin/cli.mjs`, and `agent-stack` when it is under

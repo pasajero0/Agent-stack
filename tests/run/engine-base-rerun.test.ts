@@ -33,10 +33,13 @@ const MIXED = report(2, timeout("slow one"), assertion("wrong"));
 // allow1: the check lives in a script file in .git/; its command is in the default allow list.
 const CMD = "bash .git/check.sh";
 
-/** Run N of the check prints `.git/outN` and is red; a run with no such file is green. Each run logs its arguments. */
-function checkRepo(outputs: string[], cmd = CMD): Repo {
-  const r = quickRepo({ test: cmd, run: { maxLoad: 40, loadResume: 20, loadWarn: 30 } });
-  write(r.dir, ".git/check.sh", 'echo "run $*" >> .git/runs\nn=$(wc -l < .git/runs | tr -d " ")\nif [ -f ".git/out$n" ]; then cat ".git/out$n"; exit 1; fi\n');
+/**
+ * Run N of the check prints `.git/outN` and is red; with `.git/hangN` it hangs; else it is green. Each run logs its
+ * arguments.
+ */
+function checkRepo(outputs: string[], cmd = CMD, run: Record<string, unknown> = {}): Repo {
+  const r = quickRepo({ test: cmd, run: { maxLoad: 40, loadResume: 20, loadWarn: 30, ...run } });
+  write(r.dir, ".git/check.sh", 'echo "run $*" >> .git/runs\nn=$(wc -l < .git/runs | tr -d " ")\nif [ -f ".git/hang$n" ]; then sleep 30; fi\nif [ -f ".git/out$n" ]; then cat ".git/out$n"; exit 1; fi\n');
   outputs.forEach((o, i) => write(r.dir, `.git/out${i + 1}`, `${o}\n`));
   r.script([impl({ writes: { "notes.txt": "n\n" } })]);
   return r;
@@ -85,12 +88,29 @@ describe("defect 134: one rerun of a base check red by test time limits only", (
     expect(text(r)).toContain("is below run.loadResume 20");
   });
 
-  it("defect 134: a load that stays high is waited for at most holdMs, then the base check runs once more", async () => {
-    const r = checkRepo([TIMEOUTS, TIMEOUTS]);
+  it("defect 134: a load that stays high for holdMs stops at gate:limit (load) without a rerun", async () => {
+    const r = checkRepo([TIMEOUTS]);
     const io = fakeLoad(25, null);
-    expect(await start(r, io), text(r)).toBe(1);
+    const code = await startRun({ ...r.opts(), mode: "task", description: DESC, load: io, awake: () => () => undefined });
+    expect(code, text(r)).toBe(3);
     expect(io.slept).toBe(4);
+    expect(runs(r).length).toBe(1);
+    const run = r.run();
+    expect(run.next).toBe("gate:limit");
+    expect(run.limitReason).toBe("load");
+    expect(run.returnTo).toBe("base-check");
+    expect(run.loadStop).toMatchObject({ load: 25, maxLoad: 40, loadResume: 20, waitedSec: 120 });
+    expect(text(r)).toContain("the base check is not rerun; the run stops at gate:limit (load)");
+    expect(r.logged().length).toBe(0);
+  });
+
+  it("defect 134: a rerun that runs past the check limit says the base check was rerun after timeouts", async () => {
+    const r = checkRepo([TIMEOUTS], CMD, { checkTimeoutMin: 0.05 });
+    write(r.dir, ".git/hang2", "");
+    expect(await start(r), text(r)).toBe(1);
     expect(runs(r).length).toBe(2);
+    expect(text(r)).toMatch(/timed out after 0\.05 min \(checkTimeoutMin\)\. The base check was rerun after timeouts\./);
+    expect(r.run().next).toBe("base-check");
   });
 
   it("defect 134: the rerun of a vitest command has the valve", async () => {

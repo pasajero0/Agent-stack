@@ -460,8 +460,9 @@ a test that the task itself made unstable can pass on the second run. That is wh
 read it as "something is unstable".
 The base check at the start is run again in one case only: it is red, and every failed test hit its time limit
 (vitest prints `Test timed out`). The driver waits until the load is below `run.loadResume`, 10 minutes at most,
-and runs it once more. If it is red again, the run stops, and the message says that it was rerun. Any other
-failure stops the run at once.
+and runs it once more. If the load stays high for 10 minutes, there is no rerun: the run stops at gate `limit`
+with the reason `load`. If the rerun is red again, or runs past the check limit, the run stops, and the message
+says that it was rerun. Any other failure stops the run at once.
 
 **Hooks stay on.** Claude is never started with `--bare`, `bypassPermissions` or `disableAllHooks`. One hook
 steps aside only for a live driver run on the run's own branch: spec-gate (its `codeBy` check in any mode, its
