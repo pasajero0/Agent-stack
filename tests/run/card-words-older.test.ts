@@ -30,6 +30,28 @@ describe("words1 older card", () => {
     expect(readAnswer("a", answers)).toEqual({ line: "a" });
   });
 
+  it("words1 AC-5: an older spec-approve card reads r by its prompt", () => {
+    const first = card(
+      old("spec-approve", [
+        { key: "a", follows: null, label: "approve" },
+        { key: "r", follows: "text", label: "reject" },
+        { key: "c", follows: null, label: "cancel" },
+      ]),
+      "card",
+    );
+    expect(first?.prompts[0]?.answers.map((a) => a.word)).toEqual(["approve", "reject", "cancel"]);
+    const again = card(
+      old("spec-approve", [
+        { key: "a", follows: "text", label: "approve" },
+        { key: "p", follows: "text", label: "replan" },
+        { key: "r", follows: null, label: "restore" },
+        { key: "c", follows: null, label: "cancel" },
+      ]),
+      "card",
+    );
+    expect(again?.prompts[0]?.answers.map((a) => a.word)).toEqual(["approve", "replan", "restore", "cancel"]);
+  });
+
   it("words1 AC-5: a word kept in the card is not replaced, and an unknown letter stands for itself", () => {
     const c = card(old("limit", [{ key: "r", word: "again", follows: null, label: "x" }, { key: "z", follows: null, label: "y" }]), "card");
     expect(c?.prompts[0]?.answers.map((a) => a.word)).toEqual(["again", "z"]);

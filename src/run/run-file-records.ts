@@ -122,26 +122,41 @@ const COMMON_WORDS: Readonly<Record<string, string>> = { a: "approve", r: "rejec
 const GATE_WORDS: Readonly<Partial<Record<CardGate, Readonly<Record<string, string>>>>> = {
   accept: { a: "accept" },
   measure: { f: "fix", a: "accept" },
-  "spec-approve": { p: "replan", r: "restore" },
   "cleanup-off": { g: "go-on" },
   limit: { a: "allow", r: "retry", f: "limit", v: "fixed", d: "defer", e: "edit" },
 };
 
-function cardAnswer(v: unknown, f: string, gateName: CardGate): CardAnswer {
+/**
+ * The word of an older answer by gate, prompt and letter. At spec-approve the same `r` is `reject` in the first
+ * prompt and `restore` in the `again` prompt (the one that also offers `p`); `p` is `replan` there only.
+ * A letter that cannot be told apart gets no word (the key stands for it, and the letter keeps working).
+ */
+function olderWord(gateName: CardGate, key: string, keys: readonly string[]): string {
+  if (gateName === "spec-approve") {
+    const again = keys.includes("p");
+    if (key === "r") return again ? "restore" : "reject";
+    if (key === "p") return again ? "replan" : key;
+  }
+  return GATE_WORDS[gateName]?.[key] ?? COMMON_WORDS[key] ?? key;
+}
+
+function cardAnswer(v: unknown, f: string, gateName: CardGate, keys: readonly string[]): CardAnswer {
   const o = obj(v, f);
   const follows = o.follows === null ? null : oneOf(["text", "number"] as const, o.follows, `${f}.follows`);
   const key = str(o.key, f);
   // A card kept by an older driver has no word: the current card definition gives it, else the key stands for it.
-  const word = o.word === undefined ? (GATE_WORDS[gateName]?.[key] ?? COMMON_WORDS[key] ?? key) : str(o.word, `${f}.word`);
+  const word = o.word === undefined ? olderWord(gateName, key, keys) : str(o.word, `${f}.word`);
   return { key, word, follows, label: str(o.label, f) };
 }
 
 function cardPrompt(v: unknown, f: string, gateName: CardGate): CardPrompt {
   const o = obj(v, f);
+  const raw = arr(o.answers, `${f}.answers`, (x) => x);
+  const keys = raw.map((x) => (typeof (x as { key?: unknown })?.key === "string" ? (x as { key: string }).key : ""));
   return {
     text: str(o.text, f),
     default: strOrNull(o.default, `${f}.default`),
-    answers: arr(o.answers, `${f}.answers`, (x, g) => cardAnswer(x, g, gateName)),
+    answers: arr(o.answers, `${f}.answers`, (x, g) => cardAnswer(x, g, gateName, keys)),
   };
 }
 
