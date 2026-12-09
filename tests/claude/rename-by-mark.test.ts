@@ -21,6 +21,11 @@ describe("defect 130: the implementer renames a file without git mv", () => {
     expect(agent).toContain("Never leave an empty stub");
   });
 
+  it("defect 130: implementer.md says to name a renamed executable script in the report", () => {
+    expect(agent).toContain("A renamed executable script loses its executable bit, because you cannot run `chmod`");
+    expect(agent).toContain("name it in your report, so the human restores the bit");
+  });
+
   it("defect 130: the rename marker as the rule writes it is one clean-deprecated reads", () => {
     const marker = /`(@deprecated delete: renamed to) <new path>`/.exec(agent)?.[1];
     expect(marker).toBeDefined();

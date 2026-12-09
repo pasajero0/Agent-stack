@@ -307,15 +307,14 @@ it here first.
   sub-tasks not done. Done sub-tasks keep their commits; deferred ones stay deferred. The new plan goes to
   gate:plan-approve, then to the first new sub-task. If the change came at gate:plan-approve (no plan was approved
   before), approval goes to base-check, as for a first plan.
-- **Marked for deletion** — a file whose first line starts with `@deprecated delete:` and a reason (a comment
-  opener such as `//` or `#` may come first). In a file that starts with `#!`, the marker is on the second line. The
-  implement role cannot delete a file, so it marks one and goes on (its rule is in `.claude/agents/implementer.md`).
-  A file that cannot hold a comment stays unmarked: the role names it in its report. To rename or move a file, the
-  role writes the full content at the new path, updates every reference, and marks the old file
-  `@deprecated delete: renamed to <new path>`. The old file keeps its content, never an empty stub. The accept card
-  lists every
-  marked file of the working tree with its reason and the files that still import it. Only `clean-deprecated`
-  removes it.
+- **Marked for deletion** — a file whose first line starts with `@deprecated delete:` and a reason (a comment opener such as `//` or `#` may come first).
+  In a file that starts with `#!`, the marker is on the second line.
+  The implement role cannot delete a file, so it marks one and goes on (its rule is in `.claude/agents/implementer.md`).
+  A file that cannot hold a comment stays unmarked: the role names it in its report.
+  To rename or move a file, the role writes the full content at the new path, updates every reference, and marks the old file `@deprecated delete: renamed to <new path>`.
+  The old file keeps its content, never an empty stub.
+  The accept card lists every marked file of the working tree with its reason and the files that still import it.
+  Only `clean-deprecated` removes it.
 - **`clean-deprecated`** — `agent-stack clean-deprecated`: lists the files marked for deletion in the working tree.
   With `--yes` it removes them in one commit `chore: remove deprecated files`; the commit body names each file and
   its reason, so `git revert` brings them back. It refuses on a dirty tree and when another file still imports a

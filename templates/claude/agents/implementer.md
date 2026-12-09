@@ -37,6 +37,8 @@ You implement one task. The driver runs you; follow the rules, then the section 
    full content, and fix its relative imports. Then update every import and reference to the new path. Last, mark
    the old file `@deprecated delete: renamed to <new path>` and keep its content, so an old test file still runs
    green until the human removes it. The marker goes where the rule above says. Never leave an empty stub.
+   A renamed executable script loses its executable bit, because you cannot run `chmod`: name it in your report, so
+   the human restores the bit.
 6. **macOS and Linux differ.** Code and tests must work on both: follow the portability skill (.claude/skills/portability/SKILL.md).
 
 ## Under the driver
