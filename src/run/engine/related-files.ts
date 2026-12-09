@@ -127,34 +127,39 @@ export function directImporters(dir: string, sources: string[], testGlobs: strin
 /** The test files whose text contains the file name of one of the shell `scripts`. */
 function namingTests(dir: string, scripts: string[], testGlobs: string[]): string[] {
   if (scripts.length === 0) return [];
-  const names = scripts.map((p) => posix.basename(p));
-  return repoFiles(dir)
-    .filter((p) => p !== "" && isTestFile(testGlobs, p))
-    .filter((file) => {
-      try {
-        const body = readFileSync(join(dir, file), "utf8");
-        return names.some((n) => body.includes(n));
-      } catch {
-        return false; // deleted, still in the index
-      }
-    });
+  const patterns = scripts.map((p) => {
+    const name = posix.basename(p).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // A boundary on both sides: bash.sh is not inside guard-bash.sh.
+    return new RegExp(`(?<![\\w.-])${name}(?![\\w-])`);
+  });
+  return testFilesWithImports(dir, testGlobs)
+    .filter((t) => patterns.some((re) => re.test(t.body)))
+    .map((t) => t.file)
+    .sort();
 }
 
-function importersOf(dir: string, sources: string[], testGlobs: string[]): string[] {
-  if (sources.length === 0) return [];
+type TestFile = { file: string; body: string; targets: string[] };
+
+/** The JS and TS test files under `testGlobs`, helpers left out: a runner given a helper runs every test that imports it. */
+function testFilesWithImports(dir: string, testGlobs: string[]): TestFile[] {
   const tests = repoFiles(dir).filter((p) => SCRIPT_FILE.test(p) && isTestFile(testGlobs, p));
-  const imports = tests.map((file) => {
+  const all = tests.map((file) => {
     let body = "";
     try {
       body = readFileSync(join(dir, file), "utf8");
     } catch {
       // deleted, still in the index
     }
-    return { file, targets: [...body.matchAll(IMPORT)].flatMap((m) => targets(file, m[1] ?? "")) };
+    return { file, body, targets: [...body.matchAll(IMPORT)].flatMap((m) => targets(file, m[1] ?? "")) };
   });
-  const helpers = new Set(imports.flatMap((t) => t.targets.filter((p) => p !== t.file)));
+  const helpers = new Set(all.flatMap((t) => t.targets.filter((p) => p !== t.file)));
+  return all.filter((t) => !helpers.has(t.file));
+}
+
+function importersOf(dir: string, sources: string[], testGlobs: string[]): string[] {
+  if (sources.length === 0) return [];
   const wanted = new Set(sources);
-  return imports.filter((t) => !helpers.has(t.file) && t.targets.some((p) => wanted.has(p))).map((t) => t.file).sort();
+  return testFilesWithImports(dir, testGlobs).filter((t) => t.targets.some((p) => wanted.has(p))).map((t) => t.file).sort();
 }
 
 /** `commands.related` with `{files}` replaced by the quoted files; "" when there is no related command or no file. */

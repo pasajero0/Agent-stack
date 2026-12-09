@@ -115,6 +115,19 @@ describe("Q1: a changed shell script", () => {
     expect(directImporters(dir, ["hooks/guard-bash.sh", "src/a.ts"], globs)).toEqual(["tests/a.test.ts", "tests/guard.test.ts"]);
   });
 
+  it("Q1 sh: a helper or a non-test file that names the script is never passed on", () => {
+    write(dir, "tests/guard.test.ts", 'import "./helper.js";\n');
+    write(dir, "tests/helper.ts", 'export const s = "guard-bash.sh";\n');
+    write(dir, "tests/notes.md", "guard-bash.sh\n");
+    expect(directImporters(dir, ["hooks/guard-bash.sh"], globs)).toEqual([]);
+  });
+
+  it("Q1 sh: the script name matches only at a boundary", () => {
+    write(dir, "tests/long.test.ts", 'run("guard-bash.sh");\n');
+    expect(directImporters(dir, ["hooks/bash.sh"], globs)).toEqual([]);
+    expect(directImporters(dir, ["hooks/guard-bash.sh"], globs)).toEqual(["tests/long.test.ts"]);
+  });
+
   it("Q1 sh: a py file next to a script keeps the fallback", () => {
     expect(cannotAnalyse(dir, ["hooks/guard-bash.sh", "tool.py"])).toBe("tool.py is not JavaScript or TypeScript");
   });
