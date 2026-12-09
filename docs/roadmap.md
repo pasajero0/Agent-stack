@@ -56,10 +56,10 @@ after item 5):**
 
 | Release | Theme | Content (candidates, not frozen) |
 | --- | --- | --- |
-| 0.6.13 | trust from outside | List 2 above; the open defects below |
+| 0.6.13 | trust from outside — the last 0.6.x (Owner 09/12) | List 2 above; proposed from the architecture review, the Owner to confirm: a claude version check, `commands.build` in place of the hard-coded build, docs refresh |
+| 0.7.x | code quality (Owner 09/12) | evals growth to 40–50 tasks, short plan by opus (decision 11), assurance levels, cost per role, the layer debt (ADR 0011) |
+| 0.8.x | the factory (Owner 09/12) | PR at the output, a task queue, night runs as the usual mode |
 | after 0.6.x | first outside project (К1) | a small project on another stack: N tasks at night, a PR in the morning, cost, review minutes |
-| 0.7 | the factory (theme open, decision 7) | PR at the output (the driver writes the branch and PR text; the Owner pushes and merges); a task queue (5–10 tasks in the evening, one by one, one machine); evals for growth |
-| 0.8 | autonomy and cost | gates closed by rule without a human; a question to the phone, one-word answer (dark mode) |
 | 1.0 | stable tool | all nine criteria below |
 
 Not now: a second line of work on this machine. First: fast checks, a waiting load guard, a load measure (07/12).
@@ -89,7 +89,7 @@ Not now: a second line of work on this machine. First: fast checks, a waiting lo
 4. Unfinished work of a replanned or deferred sub-task: a WIP commit with the run id — hidden ref or branch (needs an ADR).
 5. Stable contract (List 2, item 8): the date after which old names are not read.
 6. Cleanup (List 2, item 7): remove or mark experimental, per part.
-7. Theme of 0.7: the old plan says "error path", the factory section says "PR and queue". One must win.
+7. Theme of 0.7 — decided 09/12: 0.7 code quality, 0.8 the factory (gates closed by rule and one-word phone answers go with 0.8).
 8. Critic for stops: the same reviewer with one question, or a new role.
 9. Work email in git history (3 root commits, tag `v0.1.0`): rewrite or keep. Open since 19/11.
 10. Assurance levels (critical / standard / fast by how critical the code is): accept the draft ADR or not. First a
