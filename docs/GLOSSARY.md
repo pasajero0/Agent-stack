@@ -293,9 +293,10 @@ it here first.
   lists it in `testChanges` with the test (`file:test name`) and the reason. The driver does not stop for it: a
   listed test covers a deleted or replaced test file, and fewer tests or assertions, in its whole file. A listed
   change never covers a skip or focus mark, a check config or a package manifest. The review always runs when
-  a task has a listed change, and checks each one; the accept card shows them. One exception: if a listed test
-  names an acceptance criterion id such as AC-3 in its title, the test pins a spec decision. The driver then
-  stops at gate:limit with the reason `test-conflict`, and the human decides.
+  a task has a listed change, and checks each one; the accept card shows them. One exception: a test that names an
+  acceptance criterion id such as AC-3 in its title pins a spec decision. If the diff of a listed test file removes
+  or changes such a title, or an `expect` or `assert` call inside such a test, the driver stops at gate:limit with
+  the reason `test-conflict`, and the human decides. Fixture data, comments and new assertions do not stop it.
 - **Deferred task** — a plan task the human set aside at the limit gate (`d <reason>`). The driver saves its
   work as a patch in the run folder, resets the tree to the task's base, and goes on with the next task. A
   deferred task is not done: the accept card lists it with its reason, and the final check leaves it out.

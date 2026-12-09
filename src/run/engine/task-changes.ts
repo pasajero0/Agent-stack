@@ -16,15 +16,16 @@ export function newChanges(dir: string, task: CycleRecord, testGlobs: string[]):
 }
 
 /**
- * Q1: the removed or changed titles that name an AC id, in the diff since the task base of each listed test file.
- * The driver reads the diff, not the text the implementer listed.
+ * Q1: the titles that name an AC id of the tests whose title or assertion changed, in the diff since the task base of
+ * each listed test file. The driver reads the diff, not the text the implementer listed.
  */
 export function pinnedTitles(dir: string, task: CycleRecord, listed: ListedChange[]): string[] {
   if (task.taskBase === null) return [];
   const files = new Set(listed.map((l) => named(l.test.trim().split(":")[0] ?? "")).filter((f) => f !== ""));
   const out: string[] = [];
   for (const f of files) {
-    const r = git(dir, ["diff", "--no-renames", task.taskBase, "--", f]);
+    // Defect 127: the whole file as context, so a changed assertion is seen inside its test.
+    const r = git(dir, ["diff", "--no-renames", "-U1000000", task.taskBase, "--", f]);
     if (r.ok) out.push(...removedAcTitles(r.stdout).map((t) => `${f}: ${t}`));
   }
   // Q1: a title the human allowed at gate:limit (answer a) stays allowed for the task's later attempts.

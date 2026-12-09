@@ -12,20 +12,7 @@ export interface ListedChange {
   reason: string;
 }
 
-/**
- * Q1: the removed or changed test titles in a unified diff that name an acceptance criterion id (AC-3, AC_3); such a
- * test pins a spec decision. It reads the diff of the test file, not the text the implementer listed.
- */
-export function removedAcTitles(diff: string): string[] {
-  const lines = diff.split(/\r?\n/);
-  // A line that comes back with the same text, only moved in its indentation, is no change of the title.
-  const added = new Set(lines.filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1).trim()));
-  return lines
-    .filter((l) => l.startsWith("-") && !l.startsWith("---"))
-    .map((l) => l.slice(1).trim())
-    .filter((l) => !added.has(l))
-    .filter((l) => /\b(?:it|test|describe|def)\b/.test(l) && /(?:^|[^A-Za-z0-9])AC[-_]\d+(?![0-9])/.test(l));
-}
+export { removedAcTitles } from "./ac-titles.js";
 
 /** The fields every implement output has. */
 export interface ImplementBase {
