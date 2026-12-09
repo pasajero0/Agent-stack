@@ -7,7 +7,10 @@ import { join } from "node:path";
 import { clean } from "../stats/format.js";
 import { type Cell, METRICS_FORMAT } from "./csv.js";
 
-export const DEFECTS_COLUMNS: readonly string[] = ["format", "number", "date", "cause", "class", "guarded", "release"];
+export const DEFECTS_COLUMNS: readonly string[] = ["format", "number", "date", "cause", "class", "guarded", "release", "escaped"];
+
+/** The format version of `defects.csv`: 2 since the `escaped` column (factory numbers); the other tables stay at `METRICS_FORMAT`. */
+export const DEFECTS_FORMAT = METRICS_FORMAT + 1;
 
 export interface DefectsTable {
   rows: Cell[][];
@@ -70,13 +73,14 @@ export function defectsTable(projectDir: string): DefectsTable {
       n,
       order: i,
       row: [
-        METRICS_FORMAT,
+        DEFECTS_FORMAT,
         n,
         clean(cells[1] ?? ""),
         clean(cells[5] ?? ""),
         clean(cls),
         /^yes/.test(cells[8] ?? "") ? "yes" : "no",
         releaseOf(cells[7] ?? ""),
+        /^yes/.test(cells[6] ?? "") ? "yes" : "no",
       ],
     });
   }

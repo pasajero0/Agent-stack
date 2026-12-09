@@ -430,6 +430,11 @@ shows in Claude Code in a terminal; the VS Code extension does not show a custom
 To see how the driver has worked over time, run `agent-stack run --stats`: one line per run (status, tasks passed
 on the first attempt, attempts per task, rejects at gates, limit stops, calls, work and waiting time, cost), then
 the totals with call outcomes by role and permission denials. `--json` gives the same numbers for a program.
+A `Factory` block adds three numbers (`no data` when there is nothing to count):
+
+- **Share without a human:** the share of gate answers in the window whose ground is not human, and the share of runs with no human-ground answer.
+- **Defects after merge:** the defects in `docs/defects.md` whose `Escaped?` starts with yes, per release.
+- **Owner minutes per change:** the waiting minutes of human-ground answers, divided by the committed tasks.
 Spec: [docs/specs/stats1/SPEC.md](docs/specs/stats1/SPEC.md).
 
 **Driver SLO.** `run --stats` also compares the last 20 runs of each mode with targets: five measures, such as

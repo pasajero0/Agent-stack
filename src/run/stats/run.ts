@@ -1,7 +1,9 @@
 /** `run --stats`: the entry point; reads every run folder and prints the report. Outside the step machine (ADR 0011, rule 4). */
 import { outOf } from "../../utils/out-of.js";
 import { readDriverTargets } from "../targets.js";
+import { defectsTable } from "../metrics/defects-table.js";
 import { collectStats } from "./collect.js";
+import { buildFactory, factoryLines } from "./factory.js";
 import { statsJson, statsText } from "./format.js";
 import { buildSloReport, buildSplits } from "./slo.js";
 
@@ -26,7 +28,14 @@ export async function statsRun(o: StatsOptions): Promise<0> {
   const { targets, warnings } = readDriverTargets(o.projectDir);
   const stats = { ...collected, warnings: [...warnings, ...collected.warnings] };
   const report = buildSloReport(stats.runs, targets, splits);
-  if (o.json) out(JSON.stringify(statsJson(stats, report)));
-  else for (const line of statsText(stats, report)) out(line);
+  const factory = buildFactory(stats.runs, defectsTable(o.projectDir).rows);
+  if (o.json) out(JSON.stringify({ ...statsJson(stats, report), factory }));
+  else {
+    const lines = statsText(stats, report);
+    // The Factory block goes before the skipped and warning lines, which stay last.
+    const tail = lines.findIndex((l) => l.startsWith("skipped: ") || l.startsWith("warning: "));
+    const at = tail === -1 ? lines.length : tail;
+    for (const line of [...lines.slice(0, at), ...(stats.runs.length === 0 ? [] : factoryLines(factory)), ...lines.slice(at)]) out(line);
+  }
   return 0;
 }

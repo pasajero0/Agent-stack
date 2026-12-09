@@ -89,6 +89,11 @@ describe("slo1 format", () => {
       "  error budget: spent — first pass, attempts per task below target; new features wait · based on 1 run",
       "  norm: no norm yet (1 finished run, need 3)",
       "  time per committed task: S — (target ≤ 20 min) · M — (target ≤ 20 min) · L — (target ≤ 20 min) · unknown 12.5 min (2 tasks)",
+      // The Factory block (factory numbers) follows the SLO blocks.
+      "Factory · 1 run (r-20261120-101500 to r-20261120-101500)",
+      "  share without a human: no data",
+      "  defects after merge: no data (all releases)",
+      "  owner minutes per change: 0.0 min (2 committed tasks)",
     ]);
   });
 
