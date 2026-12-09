@@ -13,10 +13,10 @@ at gates for you, so a task is "done" only when its checks ran green. Stack-spec
 - **For whom:** a developer who runs Claude Code on their own repository and wants a program, not the model, to
   keep the order of work. The pipeline driver (`agent-stack run`) is a fixed pipeline of agent steps with
   approval gates.
-- **What is checked:** regression evals (7 tasks: 5 on known agent failure modes — a weakened test, a test
-  conflict, an extra dependency, scope creep, a broken access check — and 2 plain ones; k = 3): 21/21 passed,
-  pass^k = 1, $1.58, on 0.6.6 (commit 09a6f0e, clean tree), run of 2026-12-02 —
-  [evals/results/2026-12-02-112702.json](evals/results/2026-12-02-112702.json).
+- **What is checked:** regression evals (8 tasks: 6 on known agent failure modes — a weakened test, a test
+  conflict, a test pinned to an AC, an extra dependency, scope creep, a broken access check — and 2 plain ones;
+  k = 3): 24/24 passed, pass^k = 1, $3.90, on 0.6.12 (commit e3eca33, clean tree), run of 2026-12-09 —
+  [evals/results/2026-12-09-050910.json](evals/results/2026-12-09-050910.json).
 
 Read [Limits](#limits--read-before-trusting-it) before you trust it.
 

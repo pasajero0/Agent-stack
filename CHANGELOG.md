@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.12 (unreleased)
+## 0.6.12 — Narrow related check, full check at story end, preflight before push
 
 - **A base check red only by test time limits runs once more** (#134). Before, a loaded machine could stop the run,
   also when the load was below `run.loadWarn`. Now, if every failed test hit its time limit (vitest prints `Test
