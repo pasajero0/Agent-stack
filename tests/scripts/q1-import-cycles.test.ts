@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -7,6 +7,7 @@ import { spawnSync } from "../child-env.js";
 const REPO = resolve(__dirname, "../..");
 const SCRIPT = join(REPO, "templates/claude/bin/import-cycles.mjs");
 const dirs: string[] = [];
+afterEach(() => vi.unstubAllEnvs());
 afterAll(() => {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
 });
@@ -64,7 +65,6 @@ describe("Q1 import cycles", () => {
     vi.stubEnv("NODE_PATH", "/bogus/node_path");
     const dir = project({ "src/a.ts": 'import { b } from "./b.js";\nexport const a = b;\n', "src/b.ts": 'import { a } from "./a.js";\nexport const b = () => a;\n' });
     expect(run(dir)).toEqual({ code: 1, out: ["red: src/a.ts src/b.ts"] });
-    vi.unstubAllEnvs();
   });
 
   it("Q1 AC-5: this repository's src has no import cycle", () => {

@@ -3,7 +3,7 @@
  * so a NODE_PATH, a global typescript or other variables of the developer's shell must not reach it.
  *
  * Tests import `spawnSync`, `execFileSync` and `spawn` from here, not from "node:child_process"
- * (tests/child-env-guard.test.ts fails otherwise).
+ * (tests/child-env.test.ts fails otherwise).
  */
 import * as cp from "node:child_process";
 
