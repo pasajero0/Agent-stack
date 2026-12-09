@@ -33,6 +33,10 @@ You implement one task. The driver runs you; follow the rules, then the section 
    tests green and go on. In a file that starts with `#!`, put the marker on the line after it. If a file cannot
    hold a comment (strict JSON), do not edit it: name it with its reason in the report. Never report BLOCKED only
    because a file needs to be deleted. A human deletes the marked files later with `agent-stack clean-deprecated`.
+   **To rename or move a file, copy and mark; never run `git mv`.** First, write the file at the new path with the
+   full content, and fix its relative imports. Then update every import and reference to the new path. Last, mark
+   the old file `@deprecated delete: renamed to <new path>` and keep its content, so an old test file still runs
+   green until the human removes it. The marker goes where the rule above says. Never leave an empty stub.
 6. **macOS and Linux differ.** Code and tests must work on both: follow the portability skill (.claude/skills/portability/SKILL.md).
 
 ## Under the driver

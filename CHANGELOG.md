@@ -25,6 +25,10 @@
   `clean-deprecated` reads it there. A file that cannot hold a comment (strict JSON) is only named in the report.
   Only a human deletes, with `agent-stack clean-deprecated`. Run `agent-stack update`, so your repo gets the new
   agent file.
+- **The implementer can rename a file without you** (#130). It writes the full content at the new path, updates every
+  import and reference, and marks the old file `@deprecated delete: renamed to <new path>`. The old file keeps its
+  content, so an old test file still runs green until you run `agent-stack clean-deprecated`. Run
+  `agent-stack update`, so your repo gets the new agent file.
 - **The accept card names the files that still import a marked file.** The line of the marked file ends with
   `still imported by <files>`, so you see before a delete that `clean-deprecated --yes` will refuse it.
 - **`pnpm preflight` before a push** (this repo only, not shipped). Its items come from `gates.json`, key `preflight`.
