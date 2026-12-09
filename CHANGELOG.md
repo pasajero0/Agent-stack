@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.6.13 (unreleased)
+
 ## 0.6.12 — Narrow related check, full check at story end, preflight before push
 
 - **A base check red only by test time limits runs once more** (#134). Before, a loaded machine could stop the run,
