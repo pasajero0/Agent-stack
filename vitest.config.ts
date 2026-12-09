@@ -41,7 +41,8 @@ const SLOW = [
  * watch1: the real-process tests use the real process list and real children. They run only with `pnpm test:procs`,
  * so a closed process list (a sandbox) does not make `pnpm test` red.
  */
-const PROCS = ["tests/run/engine-leftovers.test.ts"];
+// List 2 item 4: engine-run-ends ends real runs by --cancel, kill -9 of the driver and the check timeout.
+const PROCS = ["tests/run/engine-leftovers.test.ts", "tests/run/engine-run-ends.test.ts"];
 
 export default defineConfig({
   test: {

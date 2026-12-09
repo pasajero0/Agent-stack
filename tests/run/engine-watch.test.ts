@@ -715,6 +715,74 @@ describe("watch1 AC-7: the first signal ends a check as aborted", () => {
   });
 });
 
+describe("list2-4: the first signal reads the process list into each live watch before the group kill", () => {
+  const CHILD = 4_000_200;
+  const WORKER = 4_000_201;
+  const GRANDCHILD = 4_000_202;
+  /** An entry with no visible run mark (on macOS a process that sets its title hides its environment from ps). */
+  const unmarkedEntry = (pid: number, ppid: number): ProcEntry => ({
+    pid,
+    ppid,
+    pgid: pid,
+    zombie: false,
+    ageSec: 1,
+    name: "node",
+    owner: null,
+    start: "Tue Nov 3 04:05:06 2026",
+  });
+
+  /** A live watch whose readings so far saw nothing; the next `read()` shows the check's process, its worker and the grandchild. */
+  async function liveWatch(r: Repo, io: FakeIo): Promise<{ watch: ProcessWatch; remove: () => boolean }> {
+    const watch = startWatch(io, ownSet(CHILD, `${r.run().id}:${process.pid}`), () => undefined);
+    await watch.stop();
+    const remove = registerWatch({ run: r.run(), projectDir: r.dir, io, watch, child: CHILD });
+    io.read.mockImplementation(() => [unmarkedEntry(CHILD, process.pid), unmarkedEntry(WORKER, CHILD), unmarkedEntry(GRANDCHILD, WORKER)]);
+    return { watch, remove };
+  }
+
+  async function firstSignal(): Promise<void> {
+    await alone(["SIGTERM"], async () => {
+      const s = abortOnSignals();
+      try {
+        process.emit("SIGTERM", "SIGTERM");
+        expect(s.signal.aborted).toBe(true);
+      } finally {
+        s.dispose();
+      }
+    });
+  }
+
+  it("list2-4 signal: a worker with no visible mark whose parent the group kill ends joins the set by the parent rule", async () => {
+    const r = await stoppedRun();
+    const io = fakeIo(null);
+    const { watch, remove } = await liveWatch(r, io);
+    try {
+      expect(watch.set.members()).toEqual([]);
+      await firstSignal();
+    } finally {
+      remove();
+    }
+    expect(io.read).toHaveBeenCalledTimes(1);
+    expect(watch.set.members().map((m) => m.pid).sort((a, b) => a - b)).toEqual([CHILD, WORKER, GRANDCHILD]);
+    // The first signal still kills nothing itself: the engine's cleanup does.
+    expect(io.kill).not.toHaveBeenCalled();
+  });
+
+  it("list2-4 signal: a live watch whose io is in the cleanup-off state gets no reading", async () => {
+    const r = await stoppedRun();
+    const io = fakeIo(null);
+    const { watch, remove } = await liveWatch(r, io);
+    turnCleanupOff(io, PS_TIMEOUT);
+    try {
+      await firstSignal();
+    } finally {
+      remove();
+    }
+    expect(io.read).not.toHaveBeenCalled();
+    expect(watch.set.members()).toEqual([]);
+  });
+});
+
 describe("watch1 AC-16: no spawn, no watch (check half)", () => {
   it("watch1 AC-16: an empty commands.test at base-check starts no watch and makes no reading", async () => {
     const r = repo({ test: "" });

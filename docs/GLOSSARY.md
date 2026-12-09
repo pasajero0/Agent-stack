@@ -205,6 +205,8 @@ it here first.
   title, or has parent PID 1.
 - **Cleanup** — what the driver does after the group kill when a call or a check ends, also when the driver ends
   while one runs: it reads the process list and kills every leftover process. It never kills by name or folder.
+  A driver killed with SIGKILL (`kill -9`) cannot clean up. So `--resume` of its run, before the first step, kills
+  every process with this run's mark token and a dead driver pid, and their children (when `resume`).
   When the process list cannot be read (a closed sandbox), cleanup is off. Then the driver stops at
   gate:cleanup-off at the start of the run and at each resume, before the first step. The gate names the reason.
   `g` goes on without cleanup, and the driver records it in `run.json` `gates`; `c` cancels the run. If the run

@@ -374,6 +374,19 @@ export function ownerValue(inherited: string | undefined, runId: string, pid: nu
 /** Which tokens a scan looks for: one exact token, or a test on each token (at `--resume`). */
 export type TokenMatch = string | ((token: string) => boolean);
 
+/**
+ * stop1 AC-5: the tokens of a driver of run `runId` killed with SIGKILL: `<runId>:<P>` where P is not `self` and
+ * `alive(P)` is false. Their processes are leftover processes; the next `--resume` kills them.
+ */
+export function deadDriverToken(runId: string, self: number, alive: (pid: number) => boolean): (token: string) => boolean {
+  const prefix = `${runId}:`;
+  return (token) => {
+    if (!token.startsWith(prefix) || !MARK_TOKEN.test(token)) return false;
+    const pid = Number(token.slice(prefix.length));
+    return pid !== self && !alive(pid);
+  };
+}
+
 export type { CleanupRecord, CleanupWhen };
 
 /** What one cleanup did: the counted entries (in pid order), how many of them could not be killed, a read error. */

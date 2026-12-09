@@ -1,14 +1,20 @@
-/** The watch of one spawned child (a Claude call or a check) and the cleanup after it (watch1). */
+/**
+ * The watch of one spawned child (a Claude call or a check) and the cleanup after it (watch1); the cleanup of the
+ * leftover processes of a driver killed with SIGKILL, at `--resume` (stop1 AC-5).
+ */
 import {
   cleanup,
   cleanupLine,
   cleanupOffLine,
   cleanupOn,
   cleanupRecord,
+  deadDriverToken,
   turnCleanupOff,
+  type CleanupResult,
   type CleanupWhen,
 } from "../leftovers.js";
-import { ownSet, startWatch, type ProcessWatch } from "../process-watch.js";
+import { deadDriverSet, ownSet, startWatch, type ProcessWatch } from "../process-watch.js";
+import { pidAlive } from "../store.js";
 import type { Ctx } from "./context.js";
 import { registerWatch } from "./signals.js";
 
@@ -52,7 +58,11 @@ export async function cleanUpChild(ctx: Ctx, w: ChildWatch | null, when: Cleanup
   if (!w.remove()) return;
   // AC-15: after a watch reading error no further reading goes through this io.
   if (!cleanupOn(ctx.processes)) return;
-  const result = cleanup(ctx.processes, w.watch.set, when, w.child);
+  report(ctx, cleanup(ctx.processes, w.watch.set, when, w.child));
+}
+
+/** A cleanup that counts: its record in `run.cleanups`, its line in the output and `progress.log`. An error turns cleanup off. */
+function report(ctx: Ctx, result: CleanupResult): void {
   const record = cleanupRecord(result, ctx.run.next);
   if (record !== null) {
     (ctx.run.cleanups ??= []).push(record);
@@ -61,4 +71,15 @@ export async function cleanUpChild(ctx: Ctx, w: ChildWatch | null, when: Cleanup
     ctx.progress.line(line);
   }
   if (result.error !== null) cleanupOffAfterError(ctx, result.error);
+}
+
+/**
+ * stop1 AC-5: at `--resume`, after the mark check and before the first step, when cleanup is on. A driver of this run
+ * killed with SIGKILL could not clean up; its calls and checks left leftover processes with its token
+ * `<run id>:<dead pid>`. This kills them and their children, with when `resume`, and writes nothing itself: the
+ * caller writes the run.
+ */
+export function cleanUpDeadDriver(ctx: Ctx): void {
+  if (!cleanupOn(ctx.processes)) return;
+  report(ctx, cleanup(ctx.processes, deadDriverSet(deadDriverToken(ctx.run.id, process.pid, pidAlive)), "resume"));
 }

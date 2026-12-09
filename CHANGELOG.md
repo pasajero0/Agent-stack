@@ -2,6 +2,16 @@
 
 ## 0.6.13 (unreleased)
 
+- **`run --resume` kills what a driver killed with `kill -9` left behind** (stop1 AC-5). Such a driver cannot clean
+  up, so the processes of its check or call stay alive. Now `--resume` of that run finds every process with the run's
+  mark and a dead driver pid, and kills it and its children before the first step. It prints
+  `Cleanup after <step> (resume): …` and adds a cleanup record with when `resume`. A process of another run, or of a
+  live driver, stays. A new real-process test (`pnpm test:procs`) ends a run by `--cancel`, by `kill -9` of the
+  driver and by the check timeout, and checks that no process of the run is left.
+- **Ctrl-C no longer leaves a check's detached worker alive** (list 2 item 4). The group kill ended the check's
+  process before the watch saw the worker it started in its own session. On macOS a process that sets its title
+  hides its run mark, so cleanup could not find that worker. Now the first signal reads the process list into each
+  live watch before the group kill, so the worker and its children join by their parent.
 - **Every hook has a known behaviour when it fails itself** (K9). A gate or a guard blocks (exit 2, one line with the
   cause and the fix) when jq is not on PATH, `gates.json` is not readable JSON, the hook input is empty or broken,
   `gates-lib.sh` is missing, or the hook stops with an error inside. A helper exits 0 with one line and never blocks.

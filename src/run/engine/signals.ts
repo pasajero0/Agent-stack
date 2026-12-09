@@ -61,16 +61,40 @@ function cleanUpLiveWatches(): void {
 }
 
 /**
+ * List 2 item 4: one reading of each io into the sets of its live watches, before the first signal kills the groups.
+ * The group kill ends the check's process; a process it started in its own session then has parent 1. If its run
+ * mark is not visible (on macOS a process that sets its title hides its environment from `ps`), only the parent
+ * rule finds it, and only while its parent lives. The watch reads every 2 s, so a signal inside that gap would
+ * leave it. Errors are ignored: the engine's cleanup reads again and reports a reading error.
+ */
+function readLiveWatches(): void {
+  const lists = new Map<ProcessIo, ReturnType<ProcessIo["read"]> | null>();
+  for (const w of liveWatches) {
+    try {
+      if (cleanupIsOff(w.io)) continue;
+      if (!lists.has(w.io)) lists.set(w.io, w.io.read());
+      const list = lists.get(w.io);
+      if (list !== undefined && list !== null && !("error" in list)) w.watch.set.add(list);
+    } catch {
+      lists.set(w.io, null);
+    }
+  }
+}
+
+/**
  * SIGINT/SIGTERM/SIGHUP abort the returned signal: the current call is killed, the run file written, exit 1
  * (AC-51). A second signal exits at once. Defect 49: every signal, an uncaught exception or unhandled rejection,
  * and process 'exit' also kill the live child groups (`killLiveGroups`), so no check or call outlives the driver.
  * watch1 AC-7: the first signal leaves the live watches to the engine, whose call or check ends as aborted and cleans
- * up with when `call` or `check`. AC-8: an uncaught error and process 'exit' then clean up each live watch.
+ * up with when `call` or `check`. Before that, it reads the process list into each live watch (`readLiveWatches`).
+ * AC-8: an uncaught error and process 'exit' then clean up each live watch.
  */
 export function abortOnSignals(): { signal: AbortSignal; dispose: () => void } {
   const ac = new AbortController();
   const on = (): void => {
     if (ac.signal.aborted) process.exit(1);
+    // Before the abort: the abort kills the check's group at once (runCheck), and the group kill ends parents.
+    readLiveWatches();
     ac.abort();
     killLiveGroups();
   };

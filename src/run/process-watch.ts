@@ -15,6 +15,19 @@ export type { OwnSet };
  * no start time never joins. Entries stay for the life of the set.
  */
 export function ownSet(child: number, ownToken: string): OwnSet {
+  return processSet((e) => (e.pid === child && e.ppid === process.pid) || (e.owner !== null && e.owner.split(",").includes(ownToken)));
+}
+
+/**
+ * stop1 AC-5: the process set of a driver killed with SIGKILL. An entry joins when one `,` token of its run mark holds
+ * `match` (`deadDriverToken`), then by the parent rule, as in `ownSet`.
+ */
+export function deadDriverSet(match: (token: string) => boolean): OwnSet {
+  return processSet((e) => e.owner !== null && e.owner.split(",").some(match));
+}
+
+/** A process set: an entry joins by `direct`, then by the parent rule until no entry joins. */
+function processSet(direct: (e: ProcEntry) => boolean): OwnSet {
   const entries = new Map<string, { pid: number; start: string }>();
   const has = (e: ProcEntry): boolean => e.start !== null && entries.has(procKey(e.pid, e.start));
 
@@ -31,9 +44,7 @@ export function ownSet(child: number, ownToken: string): OwnSet {
       );
       const rest: (ProcEntry & { start: string })[] = [];
       for (const e of open) {
-        const byChild = e.pid === child && e.ppid === process.pid;
-        const byMark = e.owner !== null && e.owner.split(",").includes(ownToken);
-        if (byChild || byMark) join(e);
+        if (direct(e)) join(e);
         else rest.push(e);
       }
       const byPid = new Map(list.map((e) => [e.pid, e]));

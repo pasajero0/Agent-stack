@@ -15,6 +15,7 @@ import { parseNext } from "./transitions.js";
 import { requirePlanOnResume, specPath } from "./plan-file.js";
 import { commandName, requireHarness } from "./command.js";
 import { sweepAwake } from "./keep-awake.js";
+import { cleanUpDeadDriver } from "./child-watch.js";
 import { drive, guard, lockRefusal, modeSteps, refuseDirty, type EngineOptions } from "./drive.js";
 
 /**
@@ -89,6 +90,6 @@ export function resumeRun(o: EngineOptions & { id?: string }): Promise<ExitCode>
       }
       run.status = "running";
       writeRun(dir, run);
-    });
+    }, cleanUpDeadDriver);
   });
 }

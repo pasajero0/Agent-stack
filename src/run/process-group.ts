@@ -18,7 +18,8 @@
  * daemon or a tool that calls setsid).
  *
  * Still not covered: the known limit (a process with no visible mark whose parent started it and ended inside
- * one 2-second gap), and a driver killed with SIGKILL, which cannot clean up, so its children stay.
+ * one 2-second gap). A driver killed with SIGKILL cannot clean up, so its children stay until the next `--resume`
+ * of the run kills them (stop1 AC-5, `cleanUpDeadDriver` in engine/child-watch.ts).
  */
 export function killGroup(pid: number | undefined, killChild?: () => void): void {
   if (pid === undefined || !Number.isInteger(pid) || pid <= 1 || pid === process.pid) {

@@ -124,8 +124,18 @@ async function markCheckAtStart(ctx: Ctx): Promise<string | null | typeof CANCEL
   return reason;
 }
 
-/** Builds the context, runs the loop and closes the prompter whatever happens. */
-export async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode: ModeSteps, before?: (ctx: Ctx) => void): Promise<ExitCode> {
+/**
+ * Builds the context, runs the loop and closes the prompter whatever happens. `before` runs before the mark check;
+ * `afterMark` runs after it, only when cleanup is on, before the first step; the run is written after it.
+ */
+export async function drive(
+  o: EngineOptions,
+  cfg: RunConfig,
+  run: RunFile,
+  mode: ModeSteps,
+  before?: (ctx: Ctx) => void,
+  afterMark?: (ctx: Ctx) => void
+): Promise<ExitCode> {
   const env = o.env ?? {};
   const answering = o.answers !== undefined && o.answers.length > 0;
   // AC-70: `--answer` wins over AGENT_STACK_GATE_INPUT and the terminal.
@@ -166,6 +176,10 @@ export async function drive(o: EngineOptions, cfg: RunConfig, run: RunFile, mode
       const outcome = await cleanupOffGate(ctx, off);
       code = outcome === "wait" ? 3 : outcome === "cancel" ? 0 : await runLoop(ctx);
     } else {
+      if (afterMark !== undefined) {
+        afterMark(ctx);
+        writeRun(ctx.projectDir, ctx.run);
+      }
       code = await runLoop(ctx);
     }
     if (code === 3 && run.status === "waiting") awake.gate();
