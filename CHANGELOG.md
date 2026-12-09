@@ -2,6 +2,27 @@
 
 ## 0.6.13 (unreleased)
 
+- **Gate answers as words** (#99). Every gate answer has a word and a letter: `accept (a)`, `reject (r) <text>`,
+  `retry (r) <text>`, `allow (a)`, `defer (d) <reason>`, `fixed (v)`, `cancel (c)` and so on. Before, one letter meant
+  different things at different gates (`r` was reject, retry or restore). The driver takes the word in any case or the
+  letter; the card and the waiting line show the word first. A word the gate does not take is refused, and the message
+  lists the words it takes. Every letter works as before. The drive skill and README speak words. Run
+  `agent-stack update`, so your repo gets the new skill.
+- **The load valve reaches a check started through a package script.** Under high load the driver gives a vitest check
+  two workers. Before, it looked for the word `vitest` in the command, so `pnpm test:fast` never got it. Now
+  `pnpm <script>` or `pnpm run <script>` gets `--maxWorkers=2` when that script in `package.json` is one vitest
+  command. A script that is not vitest, or that joins commands (`&&`, `;`, `|`, a new line), is left as it is.
+- **A changed shell script runs only the tests that name it** (#137 follow-up). Before, a changed `.sh` file made the
+  related check follow the whole module graph: 26 minutes for `guard-bash.sh`. Now the related tests of a `.sh` file
+  are the test files whose text names it (`guard-bash.sh`, not inside a longer name). If no test names it, the progress
+  log says so. Other languages keep the old fallback.
+- **The full check of a story does not rerun after a docs-only fix.** If the last `commands.full` in the run was
+  green and the fix tasks since then changed only `.md`, `.txt` or `.rst` files outside the test folders, gate:measure
+  reuses that green and names its commit. The command must be the same, because `gates.json` can be outside git. In
+  one story this saves 11.5 minutes.
+- **A red full check is retried on its red test files first.** After a fix task, gate:measure first runs the test
+  files the red full check named. If one is still red, the measurement is red and the whole suite does not run. If all
+  are green, the full check runs as before.
 - **`run --resume` kills what a driver killed with `kill -9` left behind** (stop1 AC-5). Such a driver cannot clean
   up, so the processes of its check or call stay alive. Now `--resume` of that run finds every process with the run's
   mark and a dead driver pid, and kills it and its children before the first step. It prints
