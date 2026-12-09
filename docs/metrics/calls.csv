@@ -1182,3 +1182,9 @@ format,run_id,call_no,role,step_no,step,model,effort,outcome,turns,duration_ms,c
 1,r-20261209-160934,2,review,4,review:task-1,opus,,ok,7,21191,0.229735,8,2163,68089,21483,0
 1,r-20261209-160934,3,implement,10,implement:fix-1,sonnet,medium,ok,11,61945,0.127619,16,3900,148004,18318,0
 1,r-20261209-160934,4,review,12,review:fix-1,opus,,ok,4,11677,0.156460,4,1274,19262,15780,0
+1,r-20261209-162304,1,implement,2,implement:task-1,sonnet,medium,ok,46,197203,0.459208,40,14643,848027,56853,0
+1,r-20261209-162304,2,review,4,review:task-1,opus,,ok,5,15179,0.187729,6,1527,45737,18351,0
+1,r-20261209-162304,3,implement,10,implement:fix-1,sonnet,medium,ok,20,132109,0.184257,16,5127,205901,27962,0
+1,r-20261209-162304,4,review,12,review:fix-1,opus,,ok,7,22930,0.217075,10,2365,86196,18950,0
+1,r-20261209-162304,5,implement,18,implement:fix-2,sonnet,medium,ok,16,96950,0.130060,22,3171,224120,18844,0
+1,r-20261209-162304,6,review,20,review:fix-2,opus,,ok,5,10498,0.134278,6,1064,35319,13137,0
