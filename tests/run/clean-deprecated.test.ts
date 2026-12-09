@@ -127,22 +127,43 @@ describe("agent-stack clean-deprecated", () => {
     writeFileSync(join(dir, ".git/hooks/commit-msg"), `#!/bin/sh\nexec "${process.execPath}" -e '${check}' "$1"\n`, { mode: 0o755 });
   };
 
-  it("defect 139: a 104-character reason is wrapped at spaces, onto lines indented by two spaces", async () => {
-    const reason = `${"word ".repeat(20)}last`;
-    expect(reason).toHaveLength(104);
-    put("long.txt", `@deprecated delete: ${reason}\n`);
-    commitAll("chore: long");
+  it.each(["long.txt", "z-long.txt"])(
+    "defect 139: a 104-character reason is wrapped at spaces, onto lines indented by two spaces (%s)",
+    async (name) => {
+      const reason = `${"word ".repeat(20)}last`;
+      expect(reason).toHaveLength(104);
+      put(name, `@deprecated delete: ${reason}\n`);
+      commitAll("chore: long");
+      limitBodyLines();
+      expect(await run(true), lines.join("\n")).toBe(0);
+      const body = sh("log", "-1", "--format=%b").split("\n");
+      expect(Math.max(...body.map((l) => l.length))).toBeLessThanOrEqual(100);
+      const start = body.findIndex((l) => l.startsWith(`- ${name}: `));
+      const end = body.findIndex((l, i) => i > start && l.startsWith("- "));
+      const entry = body.slice(start, end === -1 ? body.length : end);
+      expect(entry.length).toBeGreaterThan(1);
+      expect(entry.slice(1).every((l) => /^ {2}\S/.test(l))).toBe(true);
+      expect(entry.map((l) => l.trim()).join(" ")).toBe(`- ${name}: ${reason}`);
+      expect(body.filter((l) => l.startsWith("- "))).toHaveLength(3);
+    },
+  );
+
+  it("defect 139: only the reason is wrapped; a path with a tab and two spaces is kept as is", async () => {
+    const name = `a\ttab  two ${"p".repeat(70)}.txt`;
+    put(name, "@deprecated delete: replaced by keep.txt\n");
+    commitAll("chore: odd name");
     limitBodyLines();
     expect(await run(true), lines.join("\n")).toBe(0);
-    const body = sh("log", "-1", "--format=%b").split("\n");
-    expect(Math.max(...body.map((l) => l.length))).toBeLessThanOrEqual(100);
-    const start = body.findIndex((l) => l.startsWith("- long.txt: "));
-    const end = body.findIndex((l, i) => i > start && l.startsWith("- "));
-    const entry = body.slice(start, end);
-    expect(entry.length).toBeGreaterThan(1);
-    expect(entry.slice(1).every((l) => /^ {2}\S/.test(l))).toBe(true);
-    expect(entry.map((l) => l.trim()).join(" ")).toBe(`- long.txt: ${reason}`);
-    expect(body.filter((l) => l.startsWith("- "))).toHaveLength(3);
+    expect(sh("log", "-1", "--format=%b")).toContain(`- ${name}: replaced by\n  keep.txt`);
+  });
+
+  it("defect 139: if no reason word fits after the path, the reason starts on the next line", async () => {
+    const name = `${"p".repeat(90)}.txt`;
+    put(name, "@deprecated delete: replaced by keep.txt\n");
+    commitAll("chore: long name");
+    limitBodyLines();
+    expect(await run(true), lines.join("\n")).toBe(0);
+    expect(sh("log", "-1", "--format=%b")).toContain(`- ${name}:\n  replaced by keep.txt`);
   });
 
   it("defect 139: a single word longer than the limit is cut with an ellipsis", async () => {
