@@ -74,16 +74,24 @@ describe("the full check after a fix task", () => {
   });
 
   it("full-reuse AC-5: commands.full changed after the green, then a docs-only fix: commands.full runs again", async () => {
-    const r = project();
+    const r = repo({ test: TEST_CMD, run: { allowedCommands: LIST } });
+    // gates.json is outside git here, so a changed commands.full is not in any change since the green commit.
+    write(r.dir, ".gitignore", "/.claude/\n");
+    git(r.dir, "rm", "-r", "-q", "--cached", ".claude");
+    write(r.dir, ".git/test.sh", "exit 0\n");
+    write(r.dir, ".git/full.sh", `echo full >> ${LOG}\nexit 0\n`);
+    patchGates(r.dir, { commands: { test: TEST_CMD, lint: "", full: FULL_CMD } });
+    git(r.dir, "add", "-A");
+    git(r.dir, "commit", "-q", "-m", "chore: ignore .claude");
+    expect(git(r.dir, "ls-files", ".claude").trim()).toBe("");
     await toPlanApprove(r, [plan(), ...twoTasksDone(), impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
     expect(fullRuns(r)).toBe(1);
-    // gates.json can be outside git, so the change is not in any commit.
     const other = "bash .git/full2.sh";
     write(r.dir, ".git/full2.sh", `echo full >> ${LOG}\nexit 0\n`);
     patchGates(r.dir, { commands: { test: TEST_CMD, lint: "", full: other } });
     expect(await resumeRun({ ...r.opts({ gate: ["r fix it"] }) }), text(r)).toBe(3);
-    expect(fullRuns(r), text(r)).toBeGreaterThan(1);
+    expect(fullRuns(r), text(r)).toBe(2);
     expect(fullResult(r)?.cmd).toBe(other);
     expect(fullResult(r)?.reused).toBeUndefined();
   });
