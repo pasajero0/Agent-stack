@@ -14,6 +14,8 @@ export interface MeasureResult {
   tail: string;
   /** Q1: true when the run did not run the command again but reused the green result of the last check on the same tree. */
   reused?: boolean;
+  /** The commit the reused full check ran green on (a document-only change since then). */
+  reusedFrom?: string;
 }
 
 /** The final check and the measurements of one measure source (measure2 Contract "Run file"). */

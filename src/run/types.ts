@@ -267,6 +267,8 @@ export interface RunFile {
    * run's base-check does not run commands.test again there. Optional.
    */
   greenRuns?: GreenRun[];
+  /** The commit `commands.full` last ran green on in this run (clean tree); absent after a red full check. Optional. */
+  fullGreenCommit?: string;
   /** The replan marker (replan1). Optional: a 0.6.x run file has none. */
   replan?: Replan;
 }

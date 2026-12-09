@@ -19,7 +19,7 @@ import { ask, comment, NO_INPUT, recordGate } from "./common.js";
 import { acceptSource, finalCheck, newFixTask } from "./final-check.js";
 import { timedOutError } from "../task-core.js";
 import { measureEntry } from "../timing.js";
-import { changedTestFiles, headTree, noteGreen, ranGreen, testFileCommand } from "../test-files.js";
+import { changedSince, changedTestFiles, headTree, noteGreen, onlyDocuments, ranGreen, testFileCommand } from "../test-files.js";
 
 const LABEL: Record<MeasureName, string> = { tests: "Full tests", full: "Full check", health: "Health", trace: "Trace" };
 
@@ -29,6 +29,7 @@ export const isRed = (m: MeasureResult): boolean => !m.skipped && m.exit !== 0;
 /** One measurement as a card line (Contract): `Full tests: pnpm test → 0 green`. */
 export function measureLine(m: MeasureResult): string {
   if (m.skipped) return `${LABEL[m.name]}: skipped (commands.test is empty)`;
+  if (m.reused === true && m.reusedFrom !== undefined) return `${LABEL[m.name]}: ${m.cmd} → ${m.exit ?? "?"} green, reused the earlier green from commit ${m.reusedFrom.slice(0, 7)}`;
   if (m.reused === true) return `${LABEL[m.name]}: ${m.cmd} → ${m.exit ?? "?"} green, from the last check`;
   return `${LABEL[m.name]}: ${m.cmd} → ${m.exit ?? "?"} ${isRed(m) ? "RED" : "green"}`;
 }
@@ -75,7 +76,7 @@ async function measure(ctx: Ctx, source: string, tree: string | null): Promise<M
     if (script !== null && !existsSync(join(ctx.projectDir, ".claude", "bin", script))) {
       throw new RunError(`The harness has no .claude/bin/${script}: run agent-stack update, then commit .claude/.`, 1);
     }
-    let r: CheckRun & { reused?: boolean };
+    let r: CheckRun & { reused?: boolean; reusedFrom?: string };
     if (c.name === "tests") {
       r = await testRun(ctx, c.cmd, c.what, tree);
       // Q1: every test file the run added or changed, once, with commands.testFile; a red one is the measurement.
@@ -87,10 +88,24 @@ async function measure(ctx: Ctx, source: string, tree: string | null): Promise<M
         }
       }
     } else {
-      // health, trace and the full check always run: an earlier green on the same tree never skips them.
-      r = await driverCheck(ctx, c.cmd, c.what, { measure: true });
-      if (r.aborted) throw new Interrupted();
-      if (r.timedOut) throw timedOutError(ctx, `gate:measure (${c.name})`, r);
+      // health and trace always run. The full check is reused only when the last one of this run was green and the
+      // clean tree changed since its commit in documents only.
+      const from = c.name === "full" && tree !== null ? ctx.run.fullGreenCommit : undefined;
+      const since = from === undefined ? null : changedSince(ctx.projectDir, from);
+      if (from !== undefined && since !== null && onlyDocuments(since, ctx.cfg.testGlobs)) {
+        const line = `gate:measure: ${c.what} skipped; it ran green on ${from.slice(0, 7)} and only documents changed since`;
+        ctx.out(line);
+        ctx.progress.line(line);
+        r = { cmd: c.cmd, exit: 0, skipped: false, tail: "", reused: true, reusedFrom: from };
+      } else {
+        r = await driverCheck(ctx, c.cmd, c.what, { measure: true });
+        if (r.aborted) throw new Interrupted();
+        if (r.timedOut) throw timedOutError(ctx, `gate:measure (${c.name})`, r);
+        if (c.name === "full") {
+          if (!r.skipped && r.exit === 0 && tree !== null) ctx.run.fullGreenCommit = source;
+          else delete ctx.run.fullGreenCommit;
+        }
+      }
     }
     // measure2 AC-8: exit 2 of health or trace means "cannot run", not red (m6: a test command's 2 is red).
     if (script !== null && !r.skipped && r.exit === 2) {
@@ -98,7 +113,7 @@ async function measure(ctx: Ctx, source: string, tree: string | null): Promise<M
     }
     // Only a red measurement keeps its tail: the card shows it, and a green output stays out of the run file.
     const red = !r.skipped && r.exit !== 0;
-    results.push({ name: c.name, cmd: r.cmd.trim() === "" ? c.cmd : r.cmd, exit: r.skipped ? null : r.exit, skipped: r.skipped, tail: red ? r.tail : "", ...(r.reused === true ? { reused: true } : {}) });
+    results.push({ name: c.name, cmd: r.cmd.trim() === "" ? c.cmd : r.cmd, exit: r.skipped ? null : r.exit, skipped: r.skipped, tail: red ? r.tail : "", ...(r.reused === true ? { reused: true } : {}), ...(r.reusedFrom !== undefined ? { reusedFrom: r.reusedFrom } : {}) });
   }
   return { source, final: f === null ? null : { cmd: f.cmd, exit: f.exit, tail: f.tail }, results };
 }

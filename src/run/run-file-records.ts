@@ -172,6 +172,7 @@ export function measuresOf(v: unknown): Measures {
         skipped: bool(r.skipped, g),
         tail: str(r.tail, g),
         ...(r.reused === true ? { reused: true } : {}),
+        ...(typeof r.reusedFrom === "string" && r.reusedFrom !== "" ? { reusedFrom: r.reusedFrom } : {}),
       };
     }),
   };
