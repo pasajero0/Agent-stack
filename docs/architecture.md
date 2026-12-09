@@ -103,6 +103,44 @@ keeps its plan in the working copy only.
   `codeBy: "anyone"` for one fix commit, then set it back (ADR 0004).
 - Merging branches and token spend are the human's. Preparing a worktree is manual today.
 
+### Building blocks and cycles
+
+Source: the Owner 09/12/2026 (List 4 in `docs/roadmap.md`); the code named in each row. This is a map, not a
+decision: a rule about one block refers to its row here. Each block has one description and is used in every cycle.
+
+| # | Building block | In → out | Who does it | Done when |
+| --- | --- | --- | --- | --- |
+| 1 | **Task brief** | an idea → type, goal, now → want, what must stay, size, verify | the Owner in the chat today; by ADR 0018 a short plan by opus | every field is filled |
+| 2 | **Document** | a brief → a spec, an ADR or a plan | a writer role (spec, plan) | the reviewer leaves no critical finding |
+| 3 | **Code** | a brief or a plan task → a commit with tests | implementer (`src/run/engine/cycle/`) | the task's verify is green |
+| 4 | **Check** | a state of the code → green or red | the driver (base check, related check, measure) | judged by exit code |
+| 5 | **Review** | a diff → findings: blocking, warning, suggestion | the review role | findings by severity |
+| 6 | **Gate** | a gate card → a decision (an answer word: accept, retry, fix, defer, cancel, …) | the operator chat or the Owner | the answer is in the gate record |
+
+A **cycle** is an assembly of building blocks. No cycle has its own copy of a block.
+
+| Cycle | Assembly | Works today |
+| --- | --- | --- |
+| Document | 1 → 2 → 5 → 6 → commit | yes: spec, plan; an ADR by hand |
+| Task | 1 → 3 → 4 → 5 → 6 | yes (`run task`) |
+| Fix | the task cycle; review or a gate writes the brief | yes, as a fix task (`fix-1`); no separate cycle |
+| Story | Document (spec) → Document (plan) → N × Task → 4 (end of the story) → 6 | yes (`run story`) |
+| Release | N × (Task or Story) → Document (CHANGELOG, README, retro) → 4 (before push) → evals → the Owner: push, merge, tag | partly by hand |
+| Night | a queue of tasks and stories; the operator chat closes the gates; the Owner's steps come in one list at the end | yes, by the run mode rule |
+
+**Known duplication (09/12):**
+
+- **Check (4).** Five rules decide when a green check need not run again, each with its own key: `greenRuns`
+  (`src/run/engine/test-files.ts`), `greenTree` / `greenTestCmd`, `fullGreenCommit` / `fullGreenCmd`, the
+  accept-card skip after a fix task (`src/run/engine/accept-card.ts`) and `fullRed` (`src/run/types.ts`). Each
+  was a separate fix (#118, #133, the load valve, the `.sh` related check, the full check reuse). Defect #146 came
+  from one of them. Fix: one ADR "check ladder" with one journal of greens (List 4, item 2).
+- **Review → Gate (5 → 6).** The operator chat decides each finding anew. Fix: one written rule in the drive skill
+  (List 4, item 4).
+- **Task brief (1).** The Owner and the chat write it by hand until ADR 0018 is built.
+- **Document in a release.** The chat edits CHANGELOG, README and the backlog outside the document cycle, so they get
+  no review. Defect #144 (an item lost in a plan compression) came from this.
+
 ## 2. One story: `run story`
 
 Source: the transition table `src/run/engine/transitions.ts`. The code picks the next step from this table, never

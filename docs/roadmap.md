@@ -62,6 +62,7 @@ after item 5):**
 | 4 | The drive skill: review → gate rule (blocking or a real gap → retry; warning → retry only if it changes behaviour; suggestion → log) | decided per note in the chat → one written rule | review rounds per task |
 
 No more single fixes of check reuse before item 2 (the Owner 09/12); the base check after a metrics commit waits for it.
+Done 10/12: item 1 (`docs/architecture.md` → Building blocks and cycles; GLOSSARY: Building block, Cycle).
 
 **List 3 — check speed (0.6.13, the Owner 09/12, from the 0.6.12 retro; in this order; a task brief before each
 run):**

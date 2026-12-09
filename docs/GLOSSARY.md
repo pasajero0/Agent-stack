@@ -492,6 +492,10 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
   goal, current → expected behaviour, what must stay, impact (who uses what changes), size with no default, proof
   by type, verify. Rule: no work without a plan entry. A brief that shows size L, a new contract, wide impact or a
   critical file escalates the work to a story. Draft ADR: `.claude/tmp/adr-task-brief-draft.md`.
+- **Building block** — one of the six parts every piece of work is made of: task brief, document, code, check,
+  review, gate. Each has one description, used by every cycle (`docs/architecture.md` → Building blocks and cycles).
+- **Cycle** — an assembly of building blocks for one kind of work: document, task, fix, story, release, night. A
+  cycle adds no own copy of a block. Not the **Task cycle** alone: that is the task's assembly inside the driver.
 - **Assurance level** — (proposed, not built) how strict the driver is with a piece of code, set by how critical
   that code is: **critical** (for example payments or sign-up), **standard**, **fast**. A level picks the route,
   the review, the scope of checks and the attempts. The rule behind it: quality costs time, so it is bought on
