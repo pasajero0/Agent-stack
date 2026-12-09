@@ -50,6 +50,41 @@ describe("evals-readme-check", () => {
     expect(e[0]).toContain("abcdef0");
   });
 
+  function release(opts: { pkg: string; tasks: number; folders: number; agentStack: string }): string {
+    const readme = fixture({ agentStack: opts.agentStack, readmeVersion: opts.agentStack });
+    const root = join(readme, "..");
+    writeFileSync(join(root, "package.json"), JSON.stringify({ version: opts.pkg }));
+    writeFileSync(
+      join(root, "evals", "results", "r.json"),
+      JSON.stringify({
+        agentStack: opts.agentStack,
+        commit: COMMIT,
+        dirty: false,
+        tasks: Array.from({ length: opts.tasks }, (_, i) => ({ id: `t${i}` })),
+      }),
+    );
+    for (let i = 0; i < opts.folders; i++) mkdirSync(join(root, "evals", "tasks", `t${i}`), { recursive: true });
+    return readme;
+  }
+
+  it("K8 AC-1: a result from another major.minor than package.json is reported", () => {
+    const e = checkReadme(release({ pkg: "0.6.13", agentStack: "0.5.4", tasks: 8, folders: 8 })) as string[];
+    expect(e).toHaveLength(1);
+    expect(e[0]).toContain("0.5.4");
+    expect(e[0]).toContain("0.6.13");
+  });
+
+  it("K8 AC-2: a task count that differs from the folders in evals/tasks is reported", () => {
+    const e = checkReadme(release({ pkg: "0.6.13", agentStack: "0.6.12", tasks: 7, folders: 8 })) as string[];
+    expect(e).toHaveLength(1);
+    expect(e[0]).toContain("7");
+    expect(e[0]).toContain("8");
+  });
+
+  it("K8 AC-3: a result of the same major.minor and matching task count passes", () => {
+    expect(checkReadme(release({ pkg: "0.6.13", agentStack: "0.6.12", tasks: 8, folders: 8 }))).toEqual([]);
+  });
+
   it("Q1 AC-5: a README with no result link is reported", () => {
     const root = join(dir, "nolink");
     mkdirSync(root);
