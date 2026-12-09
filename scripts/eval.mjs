@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { checkTasks, parseArgs, pickTasks } from "./eval/checks.mjs";
+import { checkProcessList, checkTasks, parseArgs, pickTasks } from "./eval/checks.mjs";
 import { handleSignals } from "./eval/child.mjs";
 import { plural, refuse } from "./eval/common.mjs";
 import { repoState, report, taskResult, tryLine } from "./eval/report.mjs";
@@ -53,6 +53,7 @@ if (opts.yes) {
   if (answer !== "y" && answer !== "yes") refuse("not started");
 }
 
+checkProcessList();
 handleSignals(opts.keep);
 
 // The try loop: eval tasks in order of id, their tries one after another, 1 to k.

@@ -2,6 +2,9 @@
 
 ## 0.6.12 (unreleased)
 
+- **The eval runner does not start where it cannot read the process list** (this repo only, not shipped). Before the
+  first try it runs the driver's cleanup probe. If the probe fails, it prints one line and exits 1: run the evals
+  outside the sandbox. A try that stops at gate:cleanup-off now names that gate and its reason.
 - **`clean-deprecated --yes` keeps each commit body line within 100 characters** (#139), so commitlint accepts a long
   reason. The command wraps the reason at spaces, onto lines indented by two spaces, and keeps the file path as is. It
   cuts a reason word that is too long for one line and ends it with `…`.
