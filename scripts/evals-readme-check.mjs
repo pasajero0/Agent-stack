@@ -39,7 +39,9 @@ export function checkReadme(readmePath) {
   // The result must belong to the package being published and cover every eval task folder.
   const root = dirname(readmePath);
   const pkgPath = resolve(root, "package.json");
-  if (existsSync(pkgPath)) {
+  if (!existsSync(pkgPath)) {
+    errors.push("evals:check: package.json is missing next to the README");
+  } else {
     const minor = (v) => String(v ?? "").split(".").slice(0, 2).join(".");
     try {
       const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
@@ -51,7 +53,9 @@ export function checkReadme(readmePath) {
     }
   }
   const tasksDir = resolve(root, "evals", "tasks");
-  if (existsSync(tasksDir)) {
+  if (!existsSync(tasksDir)) {
+    errors.push("evals:check: evals/tasks/ is missing next to the README");
+  } else {
     const folders = readdirSync(tasksDir, { withFileTypes: true }).filter((d) => d.isDirectory()).length;
     const count = Array.isArray(result.tasks) ? result.tasks.length : result.tasks;
     if (count !== folders) {

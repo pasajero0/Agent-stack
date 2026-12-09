@@ -102,7 +102,9 @@ For a release, raise the version in `package.json` first, then run the evals: th
 3. Second commit: the result file and the README eval line. The line names the version and the short commit
    (first 7 characters) of the first commit.
 4. Run `pnpm evals:check`. It exits 1, with one line per problem, if the README version is not the file's
-   `agentStack`, the file has `dirty: true`, or the README does not name the short commit. The publish workflow
+   `agentStack`, the file has `dirty: true`, the README does not name the short commit, the file's `agentStack` has
+   another major.minor than `package.json`, or its task count differs from the number of folders in `evals/tasks/`.
+   It also exits 1 if `package.json` or `evals/tasks/` is missing next to the README. The publish workflow
    runs it before `pnpm pack`. `pnpm test` does not run it: the README changes only at release.
 5. Retro: `docs/retro/<version>.md`, before the merge. It answers four questions with numbers that name their
    source: the numbers (wall time, commits, runs, cost, red CI pushes, evals, run speed, `health`), what went well,
