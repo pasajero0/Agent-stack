@@ -512,3 +512,4 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261209-030613,gate:limit,allow,2026-12-09T03:53:12.409Z,2026-12-09T03:53:26.267Z,14,yes,chat,policy
 1,r-20261209-030613,gate:limit,defer,2026-12-09T04:07:22.664Z,2026-12-09T04:07:44.953Z,22,yes,chat,policy
 1,r-20261209-030613,gate:limit,cancel,2026-12-09T04:08:23.429Z,2026-12-09T04:08:35.608Z,12,no,chat,policy
+1,r-20261209-052115,gate:accept,accept,2026-12-09T04:24:34.076Z,2026-12-09T04:24:44.239Z,10,no,chat,policy
