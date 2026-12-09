@@ -62,6 +62,9 @@ run):**
 | 3 | The full check runs once at the end of a story | after each fix task `gate:measure` runs the whole suite again: 25 of 38 min in `preflight1` → after a fix task only the related check and the tests that failed before; the whole suite once, before `gate:accept` | check minutes per story |
 | 4 | Gate answers as full words (#99, Owner 01/12; lost in the plan compression, #144) | one-letter keys mean different things at different gates (`a`, `r`, `c`, `d`, `e`, `f`, `g`, `v`) → each gate also takes a word (`accept`, `retry`, `cancel`, `defer`, `edit`, …); the letter stays a short form; the card shows `accept (a)`; the skill and the chat speak words. Before brief1 resumes, so `gate:brief` gets words from the start | a test per gate: the word and the letter give one record in `run.json → gates` |
 
+Done 09/12 on `release/0.6.13`: 1 `5b2ecac` `e69f98d`; 2 `335ef5c` `6f8f3b7`; 3 `6981dac` `79103ed` `dc874db` `9d3b4ba`;
+4 `a5d6ba6` `28b8cb6` `245a147`. List 2 item 2 (factory numbers): `671f2ae` `98383eb`.
+
 ## Next releases
 
 | Release | Theme | Content (candidates, not frozen) |
