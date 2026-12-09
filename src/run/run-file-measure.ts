@@ -13,7 +13,7 @@ export interface MeasureChecks {
   measures: (v: unknown) => Measures;
 }
 
-type MeasureFields = Pick<RunFile, "measures" | "greenTree" | "greenTestCmd" | "greenRuns" | "fullGreenCommit">;
+type MeasureFields = Pick<RunFile, "measures" | "greenTree" | "greenTestCmd" | "greenRuns" | "fullGreenCommit" | "fullGreenCmd">;
 
 export function measureFields(o: Record<string, unknown>, c: MeasureChecks): MeasureFields {
   return {
@@ -24,6 +24,7 @@ export function measureFields(o: Record<string, unknown>, c: MeasureChecks): Mea
     ...(o.greenTestCmd === undefined ? {} : { greenTestCmd: nonEmpty(o.greenTestCmd, "greenTestCmd", c) }),
     ...(o.greenRuns === undefined ? {} : { greenRuns: greenRuns(o.greenRuns, c) }),
     ...(o.fullGreenCommit === undefined ? {} : { fullGreenCommit: c.gitId(o.fullGreenCommit, "fullGreenCommit") }),
+    ...(o.fullGreenCmd === undefined ? {} : { fullGreenCmd: nonEmpty(o.fullGreenCmd, "fullGreenCmd", c) }),
   };
 }
 

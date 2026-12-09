@@ -17,7 +17,7 @@ afterEach(() => cleanupProjects());
 
 const TEST_CMD = "bash .git/test.sh";
 const FULL_CMD = "bash .git/full.sh";
-const LIST = ["true", "test", "grep", ".claude/bin/verify", ".claude/bin/trace", ".claude/bin/health", TEST_CMD, FULL_CMD];
+const LIST = ["true", "test", "grep", ".claude/bin/verify", ".claude/bin/trace", ".claude/bin/health", TEST_CMD, FULL_CMD, "bash .git/full2.sh"];
 const LOG = ".git/full.log";
 
 function project(): Repo {
@@ -72,6 +72,21 @@ describe("the full check after a fix task", () => {
     expect(fullRuns(r), text(r)).toBe(2);
     expect(fullResult(r)?.reused).toBeUndefined();
   });
+
+  it("full-reuse AC-5: commands.full changed after the green, then a docs-only fix: commands.full runs again", async () => {
+    const r = project();
+    await toPlanApprove(r, [plan(), ...twoTasksDone(), impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
+    expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
+    expect(fullRuns(r)).toBe(1);
+    // gates.json can be outside git, so the change is not in any commit.
+    const other = "bash .git/full2.sh";
+    write(r.dir, ".git/full2.sh", `echo full >> ${LOG}\nexit 0\n`);
+    patchGates(r.dir, { commands: { test: TEST_CMD, lint: "", full: other } });
+    expect(await resumeRun({ ...r.opts({ gate: ["r fix it"] }) }), text(r)).toBe(3);
+    expect(fullRuns(r), text(r)).toBeGreaterThan(1);
+    expect(fullResult(r)?.cmd).toBe(other);
+    expect(fullResult(r)?.reused).toBeUndefined();
+  });
 });
 
 describe("onlyDocuments", () => {
@@ -83,5 +98,6 @@ describe("onlyDocuments", () => {
     expect(onlyDocuments(["package.json"], [])).toBe(false);
     expect(onlyDocuments(["pnpm-lock.yaml"], [])).toBe(false);
     expect(onlyDocuments(["tests/old.test.ts"], ["tests/*"])).toBe(false);
+    expect(onlyDocuments(["tests/old.md"], ["tests/*"])).toBe(false);
   });
 });

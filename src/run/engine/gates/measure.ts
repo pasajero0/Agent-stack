@@ -90,7 +90,9 @@ async function measure(ctx: Ctx, source: string, tree: string | null): Promise<M
     } else {
       // health and trace always run. The full check is reused only when the last one of this run was green and the
       // clean tree changed since its commit in documents only.
-      const from = c.name === "full" && tree !== null ? ctx.run.fullGreenCommit : undefined;
+      // The command is stored with the commit: gates.json can be outside git, so a changed commands.full is not
+      // seen in the change, and only the same command may reuse the green.
+      const from = c.name === "full" && tree !== null && ctx.run.fullGreenCmd === c.cmd ? ctx.run.fullGreenCommit : undefined;
       const since = from === undefined ? null : changedSince(ctx.projectDir, from);
       if (from !== undefined && since !== null && onlyDocuments(since, ctx.cfg.testGlobs)) {
         const line = `gate:measure: ${c.what} skipped; it ran green on ${from.slice(0, 7)} and only documents changed since`;
@@ -102,8 +104,13 @@ async function measure(ctx: Ctx, source: string, tree: string | null): Promise<M
         if (r.aborted) throw new Interrupted();
         if (r.timedOut) throw timedOutError(ctx, `gate:measure (${c.name})`, r);
         if (c.name === "full") {
-          if (!r.skipped && r.exit === 0 && tree !== null) ctx.run.fullGreenCommit = source;
-          else delete ctx.run.fullGreenCommit;
+          if (!r.skipped && r.exit === 0 && tree !== null) {
+            ctx.run.fullGreenCommit = source;
+            ctx.run.fullGreenCmd = c.cmd;
+          } else {
+            delete ctx.run.fullGreenCommit;
+            delete ctx.run.fullGreenCmd;
+          }
         }
       }
     }
