@@ -551,8 +551,8 @@ vars. Besides privacy, this is the cost: the connectors alone added about 150k t
     `sandbox.network.allowManagedDomainsOnly`, and it works in managed settings only.
   - **Harness files Bash cannot write:** `.claude/gates.json`, `.claude/bin/` and `CLAUDE.md`.
     `sandbox.filesystem.denyWrite` in `.claude/settings.json` stops a script run through Bash. guard-file stops
-    the Edit and Write tools for `.claude/gates.json` and `.claude/bin/`, but not for `CLAUDE.md`: the model can
-    change `CLAUDE.md` with Edit or Write (known gap). The Claude Code documentation confirms denyWrite for
+    the Edit and Write tools for `.claude/gates.json`, `.claude/bin/` and `CLAUDE.md` (and for `.claude/hooks/`,
+    `.claude/settings.json` and `.claude/settings.local.json`). The Claude Code documentation confirms denyWrite for
     folders. On Linux a path that does not
     exist yet may have no effect. Checked by a live probe on 27/11/2026 (macOS, Claude Code 2.1.332, after
     `update`): Bash in the sandbox got EPERM when it opened `.claude/gates.json`, `.claude/bin/verify` and
@@ -601,6 +601,17 @@ vars. Besides privacy, this is the cost: the connectors alone added about 150k t
 - `verify` runs commands from an agent-written plan. Each command must be on the allow list (`.claude/bin/allowed`,
   filled from `run.allowedCommands` and the commands in `gates.json`), and `verify` refuses commands guard-bash
   would block. Review the plan table before implementation starts.
+- **The related check is narrow.** `commands.related` gets only the test files that import a changed file directly
+  (a static import or require of a relative path in a JS or TS file). A test that reaches a changed file only
+  through another module, a package name or a dynamic import does not run per task; only the full test run (CI)
+  runs it. If no test imports a changed file directly, the driver skips the check.
+- **The related check falls back for non-JS files.** If a changed source file is not JS or TS, or a
+  `tsconfig.json` or `jsconfig.json` sets `compilerOptions.paths` (or cannot be read), `{files}` is the changed
+  source files, as before, and the progress log says so.
+- **A role cannot delete or rename a file.** The implementer marks it `@deprecated delete: <reason>`, removes its
+  imports and goes on; for a rename it writes the new file and marks the old one, which keeps its content (an old
+  test file still runs). A file that cannot hold a comment (strict JSON) is only named in the report. Only a human
+  deletes, with `agent-stack clean-deprecated`, which refuses a marked file that is still imported.
 - **`usage` reads Claude Code's internal log format**, which can change between versions; lines it does not
   recognise are skipped. Logs are kept for `cleanupPeriodDays` (30 by default). It shows what was used, not
   whether it helped.
