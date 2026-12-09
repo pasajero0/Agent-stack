@@ -60,6 +60,7 @@ run):**
 | 1 | The load valve also reaches `pnpm <script>` checks (#134 follow-up) | the valve adds `--maxWorkers=2` only after the word `vitest`; `commands.test` = `pnpm test:fast`, so it never applies here → it applies to a pnpm script too | base-check reds under load |
 | 2 | A cheap related check for a changed `.sh` file (#137 follow-up) | a non-JS file falls back to the whole module graph: 26 min for `guard-bash.sh` → run only the tests whose text names the file; none → skip with a reason in the progress log | related minutes when a `.sh` changes |
 | 3 | The full check runs once at the end of a story | after each fix task `gate:measure` runs the whole suite again: 25 of 38 min in `preflight1` → after a fix task only the related check and the tests that failed before; the whole suite once, before `gate:accept` | check minutes per story |
+| 4 | Gate answers as full words (#99, Owner 01/12; lost in the plan compression, #144) | one-letter keys mean different things at different gates (`a`, `r`, `c`, `d`, `e`, `f`, `g`, `v`) → each gate also takes a word (`accept`, `retry`, `cancel`, `defer`, `edit`, …); the letter stays a short form; the card shows `accept (a)`; the skill and the chat speak words. Before brief1 resumes, so `gate:brief` gets words from the start | a test per gate: the word and the letter give one record in `run.json → gates` |
 
 ## Next releases
 
