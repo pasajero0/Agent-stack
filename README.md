@@ -151,8 +151,12 @@ fails open: it never blocks. Without this, a crashed guard (exit 1) would let th
 - **one line**: exit 0 and one line on stdout. session-start-context prints plain text (it becomes context); the
   other two helpers print a JSON `systemMessage`, which the human sees.
 - A missing `gates.json` is not a failure: the gates stay open, as before.
+- A broken `gates.json` blocks every Bash command and every edit, so only a human can fix the file.
+- If `.claude/hooks/gates-lib.sh` is missing or not readable, a gate or a guard blocks and names the file. A human
+  restores it with `agent-stack update`.
 - The tests in `tests/hooks/hook-failure.test.ts` check each cell but one: post-edit-lint runs without `set -e`, so
-  no test makes it stop with an error inside. They do not check a missing `gates-lib.sh` either.
+  no test makes it stop with an error inside. They check a missing `gates-lib.sh` for the gates and guards only, not
+  for the helpers.
 
 ## The workflow
 

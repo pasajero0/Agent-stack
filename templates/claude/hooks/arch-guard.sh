@@ -6,7 +6,13 @@
 # block unrelated work, new ones do. Boundaries are architecture decisions: an ADR records them and the
 # human edits the rule. Language-agnostic by design — it reads import lines, not syntax trees.
 set -euo pipefail
-. "$(dirname "$0")/gates-lib.sh"
+# Without gates-lib.sh the source below would crash (exit 1) and let the call through (K9): block instead.
+lib="$(dirname "$0")/gates-lib.sh"
+[ -f "$lib" ] && [ -r "$lib" ] || {
+  echo "Blocked: $lib is missing or not readable, so ${0##*/} cannot check this call. A human restores it with: agent-stack update." >&2
+  exit 2
+}
+. "$lib"
 fail_closed
 require_jq
 require_gates

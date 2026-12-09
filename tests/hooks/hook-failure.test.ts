@@ -121,6 +121,20 @@ describe("K9: a guard that cannot do its job blocks", () => {
     expectGuardBlocks(r, hook, `${hook} stopped with exit 5`);
   });
 
+  it.each(GUARDS)("K9: %s blocks and names the file when gates-lib.sh is missing", (hook) => {
+    const dir = deployHarness();
+    rmSync(join(dir, ".claude/hooks/gates-lib.sh"));
+    expectGuardBlocks(run(dir, hook, inputFor(dir, hook)), hook, "gates-lib.sh is missing or not readable", "agent-stack update");
+  });
+
+  it.each(GUARDS)("K9: %s blocks and names the file when gates-lib.sh cannot be read (a folder)", (hook) => {
+    const dir = deployHarness();
+    const lib = join(dir, ".claude/hooks/gates-lib.sh");
+    rmSync(lib);
+    mkdirSync(lib);
+    expectGuardBlocks(run(dir, hook, inputFor(dir, hook)), hook, "gates-lib.sh is missing or not readable");
+  });
+
   it("K9: a guard still allows a normal call (the checks do not block everything)", () => {
     const dir = deployHarness();
     patchGates(dir, { codeBy: "anyone", specGate: "off" });

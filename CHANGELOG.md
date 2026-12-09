@@ -2,6 +2,14 @@
 
 ## 0.6.13 (unreleased)
 
+- **Every hook has a known behaviour when it fails itself** (K9). A gate or a guard blocks (exit 2, one line with the
+  cause and the fix) when jq is not on PATH, `gates.json` is not readable JSON, the hook input is empty or broken,
+  `gates-lib.sh` is missing, or the hook stops with an error inside. A helper exits 0 with one line and never blocks.
+  README, "When a hook fails itself", has the table.
+- **A broken `gates.json` now blocks every Bash command and every edit.** Before, the guards read it as "no config"
+  and let everything through. Only a human can fix the file: the agent cannot edit it. Check it with
+  `jq . .claude/gates.json`. Run `agent-stack update`, so your repo gets the new hooks.
+
 ## 0.6.12 — Narrow related check, full check at story end, preflight before push
 
 - **A base check red only by test time limits runs once more** (#134). Before, a loaded machine could stop the run,
