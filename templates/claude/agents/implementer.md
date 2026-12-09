@@ -28,6 +28,10 @@ You implement one task. The driver runs you; follow the rules, then the section 
    order that change, do not change it: stop and report TEST_CONFLICT with the test (`file:test name`, or the
    verify command), the criterion (its AC id) and the reason. The human decides.
 5. Do not start other tasks, refactor unrelated code, install anything or push.
+   **Never delete a file; mark it.** If the task needs a file gone, add `@deprecated delete: <reason>` as its
+   first line (in a comment, where the file type has comments), remove every import or require of it, keep the
+   tests green and go on. Never report BLOCKED only because a file needs to be deleted. A human deletes the marked
+   files later with `agent-stack clean-deprecated`.
 6. **macOS and Linux differ.** Code and tests must work on both: follow the portability skill (.claude/skills/portability/SKILL.md).
 
 ## Under the driver

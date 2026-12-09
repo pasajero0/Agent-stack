@@ -2,6 +2,9 @@
 
 ## 0.6.12 (unreleased)
 
+- **The implementer no longer stops to delete a file** (#143). It marks the file `@deprecated delete: <reason>`, removes
+  its imports and goes on. Only a human deletes, with `agent-stack clean-deprecated`. Run `agent-stack update`, so your
+  repo gets the new agent file.
 - **`pnpm preflight` before a push** (this repo only, not shipped). Its items come from `gates.json`, key `preflight`.
   An item can run on release branches only, or be marked slow. See CONTRIBUTING.md → Evals.
 - **A full check at the end of a story run.** The new optional key `commands.full` in `gates.json` runs once at
