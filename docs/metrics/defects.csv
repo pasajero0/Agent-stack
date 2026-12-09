@@ -144,3 +144,6 @@ format,number,date,cause,class,guarded,release,escaped
 1,143,09/12,role-cannot-move-files,design,no,,no
 1,144,09/12,plan-compression-lost-item,process,no,,no
 1,145,09/12,implementer-joins-commands,design,no,,no
+1,146,09/12,reuse-key-ignores-readers,design,no,,no
+1,147,10/12,decision-without-ratchet,process,no,,no
+1,148,10/12,rule-in-two-places,dup,no,,yes
