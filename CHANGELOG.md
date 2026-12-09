@@ -2,6 +2,11 @@
 
 ## 0.6.13 (unreleased)
 
+- **`run --stats` shows three factory numbers** (list 2 item 2). A `Factory` block: the share of gate answers and of
+  runs without a human answer (from `ground` in `gates.csv`), defects found after merge per release (the `Escaped?`
+  column of `docs/defects.md`, now also the `escaped` column of `defects.csv`), and Owner minutes per committed task
+  (waiting time at gates a human answered). `--json` carries the same fields. With no data a number says `no data`.
+  On this repo, 09/12: 53 % of answers and 62 % of runs without a human; 13 defects after merge; 4.9 min per task.
 - **Gate answers as words** (#99). Every gate answer has a word and a letter: `accept (a)`, `reject (r) <text>`,
   `retry (r) <text>`, `allow (a)`, `defer (d) <reason>`, `fixed (v)`, `cancel (c)` and so on. Before, one letter meant
   different things at different gates (`r` was reject, retry or restore). The driver takes the word in any case or the
