@@ -4,7 +4,8 @@
  * The process watch fills the set while the call or check runs.
  */
 
-import { procKey, protectedPids, type ProcessIo } from "./leftovers.js";
+import { procKey, protectedPids } from "./leftovers.js";
+import type { ProcessIo } from "./proc-list.js";
 import type { OwnSet, ProcEntry } from "./types.js";
 
 export type { OwnSet };

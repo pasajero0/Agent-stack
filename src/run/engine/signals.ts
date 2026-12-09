@@ -1,6 +1,7 @@
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanup, cleanupIsOff, cleanupLine, cleanupRecord, type ProcessIo } from "../leftovers.js";
+import { cleanup, cleanupIsOff, cleanupLine, cleanupRecord } from "../leftovers.js";
+import type { ProcessIo } from "../proc-list.js";
 import { killLiveGroups } from "../process-group.js";
 import type { ProcessWatch } from "../process-watch.js";
 import { runDir, writeRun } from "../store.js";
