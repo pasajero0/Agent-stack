@@ -4,7 +4,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
-import { basename, delimiter, isAbsolute, join } from "node:path";
+import { basename, delimiter, isAbsolute, join, sep } from "node:path";
 import { toolVersion } from "../../claude/harness.js";
 import { RunError } from "../errors.js";
 
@@ -47,15 +47,24 @@ const shellWord = (p: string): string => (/^[A-Za-z0-9_./~+-]+$/.test(p) ? p : `
 let cached: string | null = null;
 
 /**
- * The command name (AC-73): `agent-stack` when the one on PATH is the running cli.mjs (symlinks followed) or
- * prints the same version (a pnpm shim); otherwise `node <the running cli.mjs>`. Found once per process. When the
- * driver does not run from cli.mjs (tests, an import), it is `agent-stack`.
+ * The command name (AC-73): `node bin/cli.mjs` when the running cli.mjs is `<project>/bin/cli.mjs` (defect 137:
+ * the sandbox exclusion matches only this form). `agent-stack` for a cli.mjs under node_modules (an installed
+ * package), or when the one on PATH is the running cli.mjs (symlinks followed) or prints the same version (a pnpm
+ * shim); otherwise `node <the running cli.mjs>`. Found once per process. When the driver does not run from cli.mjs
+ * (tests, an import), it is `agent-stack`.
  */
-export function commandName(argv: readonly string[] = process.argv, env: NodeJS.ProcessEnv = process.env): string {
+export function commandName(
+  argv: readonly string[] = process.argv,
+  env: NodeJS.ProcessEnv = process.env,
+  projectDir: string = process.cwd()
+): string {
   if (cached !== null && argv === process.argv) return cached;
   const script = argv[1] ? real(argv[1]) : null;
   let name = "agent-stack";
-  if (script !== null && basename(script) === "cli.mjs") {
+  const cli = script !== null && basename(script) === "cli.mjs";
+  if (cli && real(join(projectDir, "bin", "cli.mjs")) === script) {
+    name = "node bin/cli.mjs";
+  } else if (cli && !script.split(sep).includes("node_modules")) {
     const found = onPath(env);
     let same = found !== null && real(found) === script;
     if (!same && found !== null) {

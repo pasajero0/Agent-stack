@@ -154,7 +154,7 @@ export function stepTime(v: unknown, f: string): StepTime {
   return step;
 }
 
-const MEASURE_NAMES: readonly MeasureName[] = ["tests", "health", "trace"];
+const MEASURE_NAMES: readonly MeasureName[] = ["tests", "full", "health", "trace"];
 
 export function measuresOf(v: unknown): Measures {
   const f = "measures";

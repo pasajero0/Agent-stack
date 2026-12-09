@@ -15,7 +15,7 @@ afterEach(() => cleanupProjects());
 
 const LOG = ".git/checks.log";
 const TEST = "bash .git/test.sh";
-const RELATED = "bash .git/rel.sh './src/a.ts'";
+const RELATED = "bash .git/rel.sh './tests/a.test.ts'";
 const LINT = "bash .git/lint.sh";
 const LIST = ["true", TEST, "bash .git/rel.sh", LINT, ".claude/bin/health", ".claude/bin/trace"];
 
@@ -26,6 +26,8 @@ function stubbed(make: typeof repo = repo): Repo {
   write(r.dir, ".git/test.sh", `echo test >> ${LOG}\n`);
   write(r.dir, ".git/rel.sh", `echo related >> ${LOG}\nif [ -f .git/red-related ]; then echo related-boom; exit 1; fi\n`);
   write(r.dir, ".git/lint.sh", `echo lint >> ${LOG}\n`);
+  // The related check runs only for a test that imports a changed file.
+  write(r.dir, "tests/a.test.ts", 'import "../src/a.js";\n');
   git(r.dir, "add", "-A");
   git(r.dir, "commit", "-q", "--allow-empty", "-m", "chore: gates");
   return r;

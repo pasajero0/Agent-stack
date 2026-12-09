@@ -24,7 +24,7 @@ export interface Norm {
 }
 
 /** Linear interpolation between closest ranks; `sorted` is ascending and not empty. */
-function quantile(sorted: number[], q: number): number {
+export function quantile(sorted: number[], q: number): number {
   const pos = (sorted.length - 1) * q;
   const lo = Math.floor(pos);
   const hi = Math.ceil(pos);
@@ -45,11 +45,16 @@ function committed(r: RunStats): number {
   return r.run.tasks.filter((t) => t.commit !== null).length;
 }
 
-export function buildNorm(runs: RunStats[], mode: Mode): Norm {
-  const w = runs
+/** The runs of the norm: the last 10 finished runs of the mode, by run id. */
+export function normRuns(runs: RunStats[], mode: Mode): RunStats[] {
+  return runs
     .filter((r) => r.run.mode === mode && r.status === "finished")
     .sort((a, b) => (a.run.id < b.run.id ? -1 : a.run.id > b.run.id ? 1 : 0))
     .slice(-NORM_RUNS);
+}
+
+export function buildNorm(runs: RunStats[], mode: Mode): Norm {
+  const w = normRuns(runs, mode);
   if (w.length < NORM_MIN_RUNS) return { runs: w.length, workMinPerTask: null, costPerTask: null };
   const work = w.map((r) => {
     const n = committed(r);

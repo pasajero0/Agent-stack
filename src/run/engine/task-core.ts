@@ -10,7 +10,8 @@ import { taskDiffPaths } from "../git.js";
 import { needsBuild } from "../stale-build.js";
 import type { LimitReason, Next, CycleRecord } from "../types.js";
 import { findTask, resumeHint, type CheckItem, type Ctx } from "./context.js";
-import { changedFiles, relatedCommand } from "./test-files.js";
+import { relatedSources } from "./related-files.js";
+import { changedFiles } from "./test-files.js";
 import type { StepEvent } from "./transitions.js";
 
 /** The task of a task step; a `next` without one is an engine bug. */
@@ -48,11 +49,12 @@ export function lintItems(ctx: Ctx, task: CycleRecord): CheckItem[] {
 }
 
 /**
- * Q1: the `commands.related` command the task has to pass before its commit; "" when the key is not set or the task
- * changed no source file.
+ * Q1: the changed source files that send the task to the related step before its commit; none when
+ * `commands.related` is not set or the task changed no source file.
  */
-export function taskRelatedCommand(ctx: Ctx, task: CycleRecord): string {
-  return relatedCommand(ctx.cfg.commands.related, changedFiles(ctx.projectDir, baseOf(task)), ctx.cfg.testGlobs);
+export function taskRelatedSources(ctx: Ctx, task: CycleRecord): string[] {
+  if ((ctx.cfg.commands.related?.trim() ?? "") === "") return [];
+  return relatedSources(changedFiles(ctx.projectDir, baseOf(task)), ctx.cfg.testGlobs);
 }
 
 /**
@@ -77,11 +79,11 @@ export function timeoutWhy(ctx: Ctx, r: CheckRun): { text: string; key: "checkTi
  * A check that ran past `checkTimeoutMin` (AC-60): exit 1 with `next` kept and no attempt counted. A hang is the
  * environment's (a package manager waiting on the network), not the code's, so it does not go back to implement.
  */
-export function timedOutError(ctx: Ctx, step: string, r: CheckRun): RunError {
+export function timedOutError(ctx: Ctx, step: string, r: CheckRun, note = ""): RunError {
   dropVerifyLock(ctx, r);
   const why = timeoutWhy(ctx, r);
   return new RunError(
-    `${step}: \`${r.cmd}\` ${why.text}. No attempt was counted. Fix what hangs, or raise run.${why.key} in gates.json, then ${resumeHint(ctx.run.id)} runs the checks again.\n${r.tail}`,
+    `${step}: \`${r.cmd}\` ${why.text}.${note === "" ? "" : ` ${note}`} No attempt was counted. Fix what hangs, or raise run.${why.key} in gates.json, then ${resumeHint(ctx.run.id)} runs the checks again.\n${r.tail}`,
     1
   );
 }

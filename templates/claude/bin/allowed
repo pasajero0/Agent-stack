@@ -412,9 +412,9 @@ if [ $setting -eq 1 ]; then
     k=$((k + 1))
   done
 else
-  # The default: each part of commands.test, .lint, .testFile as its words up to the first word with a quote,
+  # The default: each part of commands.test, .lint, .testFile, .full as its words up to the first word with a quote,
   # redirects left out; then item 2.
-  cfg=$(jq -r '.commands | [.test, .lint, .testFile][] | "c:" + (if type == "string" then gsub("\n"; "\t") else "" end)' \
+  cfg=$(jq -r '.commands | [.test, .lint, .testFile, .full][]| "c:" + (if type == "string" then gsub("\n"; "\t") else "" end)' \
     "$GATES" 2>/dev/null) || cfg=""
   file_arg="'./f'"
   while IFS= read -r line; do

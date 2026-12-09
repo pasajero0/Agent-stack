@@ -88,13 +88,14 @@ describe("slo1 format", () => {
       "  rework: 20% of work time (5:00) · — of cost",
       "  error budget: spent — first pass, attempts per task below target; new features wait · based on 1 run",
       "  norm: no norm yet (1 finished run, need 3)",
+      "  time per committed task: S — (target ≤ 20 min) · M — (target ≤ 20 min) · L — (target ≤ 20 min) · unknown 12.5 min (2 tasks)",
     ]);
   });
 
   it("slo1 AC-11: nothing to count shows — with no verdict; no steps gives — for every time measure (AC-12)", async () => {
     putRun(B, run(B, { mode: "task" }));
     const l = from(await text(), "driver SLO · task · 1 run (fewer than 20)");
-    expect(l.slice(0, 14)).toEqual([
+    expect(l.slice(0, 15)).toEqual([
       "driver SLO · task · 1 run (fewer than 20)",
       "  first pass — · target ≥ 75%",
       "  finished 100% (1/1) · target ≥ 90% · ok",
@@ -108,6 +109,7 @@ describe("slo1 format", () => {
       "  rework: — of work time · — of cost",
       "  error budget: ok — every measure meets its target · based on 1 run",
       "  norm: no norm yet (1 finished run, need 3)",
+      "  time per committed task: S — (target ≤ 20 min) · M — (target ≤ 20 min) · L — (target ≤ 20 min) · unknown —",
       "driver SLO · story · no runs in the window",
     ]);
   });

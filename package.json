@@ -1,6 +1,6 @@
 {
   "name": "@pasajero_0/agent-stack",
-  "version": "0.6.11",
+  "version": "0.6.12",
   "description": "CLI that deploys a Claude Code harness (hooks, subagents, skills, guards) onto your repo and manages MCP servers",
   "type": "module",
   "main": "./dist/index.js",
@@ -25,6 +25,7 @@
     "typecheck": "tsc --noEmit",
     "defects": "node scripts/defect-causes.mjs",
     "evals:check": "node scripts/evals-readme-check.mjs",
+    "preflight": "node scripts/preflight.mjs",
     "prepare": "husky || true",
     "prepublishOnly": "pnpm build && pnpm typecheck && pnpm test"
   },

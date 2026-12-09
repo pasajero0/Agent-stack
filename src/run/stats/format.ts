@@ -4,9 +4,10 @@ import type { Mode, Role } from "../types.js";
 import { CALL_KINDS, CALL_ROLES, callTotal, type RoleCalls } from "./calls.js";
 import { SHOWN_STATUSES, type RunStats, type Stats } from "./collect.js";
 import { DEFER_REASONS, STOP_REASONS } from "./count.js";
-import { MEASURES, shownModes, WINDOW_SIZE, type MeasureName, type SloBlock, type SloMeasure, type SloReport } from "./slo.js";
+import { MEASURES, shownModes, WINDOW_SIZE, type MeasureName, type ModeSplit, type SloBlock, type SloMeasure, type SloReport } from "./slo.js";
 import { sloJson } from "./slo-json.js";
 import { NORM_MIN_RUNS, type NormMeasure } from "./norm.js";
+import { SIZES, sizeTime, type SizeValue } from "./size-time.js";
 import { STEP_KINDS, type buildSplit } from "./split.js";
 
 const DASH = "—";
@@ -178,11 +179,26 @@ function normLine(b: SloBlock): string {
   return `norm (last ${plural(n.runs, "finished run", "finished runs")}): ${part("work per committed task", n.workMinPerTask, min)} · ${part("cost per committed task", n.costPerTask, (x) => `$${x.toFixed(2)}`)}`;
 }
 
+const sizeMin = (v: SizeValue): string => (v.medianMin === null ? DASH : `${v.medianMin.toFixed(1)} min`);
+
+function sizeTimeLine(sp: ModeSplit, targets: SloReport["targets"]): string {
+  const t = sizeTime(sp.sizeMinutes, targets);
+  const sized = SIZES.map((s) => {
+    const v = t[s];
+    const target = `target ≤ ${v.targetMin} min`;
+    const inside = v.verdict === null ? target : `${plural(v.tasks, "task", "tasks")}, ${target}, ${v.verdict}`;
+    return `${s} ${sizeMin(v)} (${inside})`;
+  });
+  const u = t.unknown;
+  const unknown = `unknown ${sizeMin(u)}${u.tasks > 0 ? ` (${plural(u.tasks, "task", "tasks")})` : ""}`;
+  return `time per committed task: ${[...sized, unknown].join(" · ")}`;
+}
+
 /** One SLO block (AC-1, AC-8, AC-11, AC-12, AC-14). */
-function sloLines(mode: Mode, b: SloBlock, sp: ReturnType<typeof buildSplit>): string[] {
+function sloLines(mode: Mode, b: SloBlock, sp: ModeSplit, targets: SloReport["targets"]): string[] {
   if (b.runs === 0) return [`driver SLO · ${mode} · no runs in the window`];
   const head = `driver SLO · ${mode} · ${b.runs < WINDOW_SIZE ? `${plural(b.runs, "run", "runs")} (fewer than ${WINDOW_SIZE})` : plural(b.runs, "run", "runs")}`;
-  const body = [...MEASURES.map((n) => measureLine(n, b.measures[n])), ...roleLines(b), throughputLine(b), ...splitLines(b, sp), budgetLine(b), normLine(b)];
+  const body = [...MEASURES.map((n) => measureLine(n, b.measures[n])), ...roleLines(b), throughputLine(b), ...splitLines(b, sp), budgetLine(b), normLine(b), sizeTimeLine(sp, targets)];
   return [head, ...body.map((l) => `  ${l}`)];
 }
 
@@ -190,7 +206,7 @@ function sloLines(mode: Mode, b: SloBlock, sp: ReturnType<typeof buildSplit>): s
 export function statsText(s: Stats, report: SloReport): string[] {
   const tail = [...s.skipped.map((k) => clean(`skipped: ${k.id} — ${k.reason}`)), ...s.warnings.map((w) => clean(`warning: ${w}`))];
   if (s.runs.length === 0) return [s.folders === 0 ? "no runs in this repo" : "no runs counted", ...tail];
-  const blocks = shownModes(report.slo).flatMap((m) => sloLines(m, report.slo[m], report.splits[m]).map(clean));
+  const blocks = shownModes(report.slo).flatMap((m) => sloLines(m, report.slo[m], report.splits[m], report.targets).map(clean));
   return [...table([HEAD, ...s.runs.map(runRow)]), ...totalsLines(s), ...blocks, ...tail];
 }
 

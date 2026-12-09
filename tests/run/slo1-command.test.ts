@@ -178,6 +178,7 @@ const TASK_BLOCK = [
   "  rework: 0% of work time (0:00) · 0% of cost ($0.00)",
   "  error budget: ok — every measure meets its target · based on 1 run",
   "  norm: no norm yet (1 finished run, need 3)",
+  "  time per committed task: S — (target ≤ 20 min) · M — (target ≤ 20 min) · L — (target ≤ 20 min) · unknown 6.0 min (1 task)",
 ];
 
 const STORY_BLOCK = [
@@ -194,6 +195,7 @@ const STORY_BLOCK = [
   "  rework: 23% of work time (5:00) · 0% of cost ($0.00)",
   "  error budget: spent — first pass, finished, attempts per task below target; new features wait · based on 2 runs",
   "  norm: no norm yet (1 finished run, need 3)",
+  "  time per committed task: S — (target ≤ 20 min) · M — (target ≤ 20 min) · L — (target ≤ 20 min) · unknown 7.0 min (1 task)",
 ];
 
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
@@ -241,6 +243,8 @@ function linesFromJson(mode: string, m: Record<string, any>, t: Record<string, n
       : `  error budget: ok — every measure meets its target${based}`,
     // The fixtures hold fewer than 3 finished runs per mode.
     `  norm: no norm yet (${m["norm"].runs} finished ${m["norm"].runs === 1 ? "run" : "runs"}, need 3)`,
+    // The fixtures have no plan and no cell, so every committed task has an unknown size.
+    `  time per committed task: ${["S", "M", "L"].map((s) => `${s} — (target ≤ ${m["sizeTime"][s].targetMin} min)`).join(" · ")} · unknown ${m["sizeTime"].unknown.medianMin.toFixed(1)} min (${m["sizeTime"].unknown.tasks} ${m["sizeTime"].unknown.tasks === 1 ? "task" : "tasks"})`,
   ];
 }
 

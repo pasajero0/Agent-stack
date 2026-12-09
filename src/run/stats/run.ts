@@ -1,6 +1,6 @@
 /** `run --stats`: the entry point; reads every run folder and prints the report. Outside the step machine (ADR 0011, rule 4). */
 import { outOf } from "../../utils/out-of.js";
-import { readDriverTargets } from "../config.js";
+import { readDriverTargets } from "../targets.js";
 import { collectStats } from "./collect.js";
 import { statsJson, statsText } from "./format.js";
 import { buildSloReport, buildSplits } from "./slo.js";

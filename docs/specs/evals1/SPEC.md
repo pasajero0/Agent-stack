@@ -178,6 +178,9 @@ driver command. The rows are checked in order; the first that fits wins:
 
 A run file the eval runner cannot read or parse counts as "no run folder" for this table.
 
+One case is checked before the two exit-3 rows: exit 3, `waiting`, and `card.gate` = `cleanup-off`. The outcome is
+`error`, with `error` = `gate:cleanup-off: the driver cannot read the process list (<cleanupOff>)`.
+
 **Text output** (stdout). The AC-2 line, then one line per try as it ends, then the header line, one line per eval
 task, the totals line, and the `results:` line. Column widths are free; the fields, their order and the words are
 fixed:
@@ -478,6 +481,12 @@ git --no-optional-locks status --porcelain        # the same before and after
 ```
 
 ## Changes
+
+- 2026-12-09 — AC-1, AC-12, Contract (Outcome): after the start question and before the first try, the eval runner
+  runs the driver's cleanup probe. If the probe fails, the runner prints `The process list cannot be read (<reason>),
+  so the driver would stop at gate:cleanup-off: run the evals outside the sandbox.` and exits 1, with no try and no
+  results file. A try that stops at gate:cleanup-off records that reason, not `unexpected driver state`. Why: on
+  08/12, 24 of 24 tries in a sandbox stopped at that gate.
 
 - 2026-11-30 — Contract (`expect`): the reasons after `gate:limit ` now include `refused-command`. Why: allow1
   adds that limit reason.

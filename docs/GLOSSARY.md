@@ -157,6 +157,8 @@ it here first.
   run goes on to gate:accept with no stop. Any red: the driver still runs the other measurements, then shows one
   card that names every red measurement with its output tail. The run waits for `f <text>` (a fix task), `a <reason>`
   (accept; the run file keeps the reason) or `c` (cancel).
+- **Full check** — the optional command `commands.full`. In story mode, the measure gate runs it after all sub-tasks,
+  even if an earlier check was green on the same tree. A task run does not run it.
 
 ## Driver (ADR-0001)
 
@@ -239,9 +241,12 @@ it here first.
   card, passes the human's answer with `--answer`, and reports at the end. It does no step's work itself; the
   driver's roles do. By default (`codeBy` `"driver"`) spec-gate holds this: code edits outside `openPaths` and outside a
   driver call are refused. It speaks `language.chat` (English by default) and keeps terms in `language.terms`.
-- **Related check** — the step that runs `commands.related`, the tests related to the changed source files. It runs
-  after the review passes or is skipped, right before the commit. A red one fails the attempt. The driver commits no
-  change without a green related check; an attempt the review rejects runs none. No key or no source file: no step.
+- **Related check** — the step that runs `commands.related` on the test files that import a changed source file
+  directly (a static import or require of its relative path). It runs after the review passes or is skipped, right
+  before the commit. A red one fails the attempt; an attempt the review rejects runs none. No key or no source file: no
+  step. No test imports a changed file: the step runs no command and the progress log says why. A changed file that is
+  not JS or TS, path aliases (`compilerOptions.paths`), or a tsconfig that cannot be read or has an unexpected shape:
+  the command gets the changed source files instead, and the progress log says so.
 - **Attempt** — one pass of implement → checks → review → related check for a task. Limited by `run.attempts` (default 2), the same
   in every mode; a later attempt runs on the retry route, unless its cause was not the model's weakness (kept route).
 - **Review skip** — `gates.json → run.reviewSkip` (`paths`, `maxLines`): the Owner's list of safe changes. Every task
@@ -275,6 +280,11 @@ it here first.
     stops at gate:limit with the reason `load`. Not the **fuse**: the fuse limits calls or cost, the load pause
     limits the machine's load.
   - **Valve**: when the check command is vitest, the driver adds `--maxWorkers=2`. `gates.json` stays as it is.
+- **Base check rerun** — when the base check is red and every failed test hit its time limit (vitest prints `Test
+  timed out`), the driver runs it once more. First it waits, as in the load pause, until the load is below
+  `run.loadResume`. If the load stays high for 10 minutes, there is no rerun: the run stops at gate:limit with the
+  reason `load`. A second red, or a rerun past the check limit, stops the run, and the message names the rerun. A red
+  with any other failure stops at once. No attempt is counted.
 - **Keep awake** — the machine does not sleep during the whole run, gate waits included. Every keep-awake process ends
   by itself. During a step it ends with the driver (`caffeinate -i -w` on macOS, `systemd-inhibit` with `tail --pid` on
   Linux); its pid is in `awake.pid` in the run folder. At a gate the driver replaces it by one that ends after
@@ -288,9 +298,11 @@ it here first.
   lists it in `testChanges` with the test (`file:test name`) and the reason. The driver does not stop for it: a
   listed test covers a deleted or replaced test file, and fewer tests or assertions, in its whole file. A listed
   change never covers a skip or focus mark, a check config or a package manifest. The review always runs when
-  a task has a listed change, and checks each one; the accept card shows them. One exception: if a listed test
-  names an acceptance criterion id such as AC-3 in its title, the test pins a spec decision. The driver then
-  stops at gate:limit with the reason `test-conflict`, and the human decides.
+  a task has a listed change, and checks each one; the accept card shows them. One exception: a test that names an
+  acceptance criterion id such as AC-3 in its title pins a spec decision. If the diff of a listed test file removes
+  or changes such a title, or an `expect` or `assert` call inside such a test, the driver stops at gate:limit with
+  the reason `test-conflict`, and the human decides. Fixture data, comments and new assertions do not stop it. The
+  file extension picks the language of the test file. In bats, a line with `[`, `run` or `assert` is an assertion.
 - **Deferred task** — a plan task the human set aside at the limit gate (`d <reason>`). The driver saves its
   work as a patch in the run folder, resets the tree to the task's base, and goes on with the next task. A
   deferred task is not done: the accept card lists it with its reason, and the final check leaves it out.
@@ -300,9 +312,14 @@ it here first.
   sub-tasks not done. Done sub-tasks keep their commits; deferred ones stay deferred. The new plan goes to
   gate:plan-approve, then to the first new sub-task. If the change came at gate:plan-approve (no plan was approved
   before), approval goes to base-check, as for a first plan.
-- **Marked for deletion** — a file whose first line starts with `@deprecated delete:` and a reason (a comment
-  opener such as `//` or `#` may come first). The implement role cannot delete a file, so it marks one. The accept
-  card lists every marked file of the branch with its reason. Only `clean-deprecated` removes it.
+- **Marked for deletion** — a file whose first line starts with `@deprecated delete:` and a reason (a comment opener such as `//` or `#` may come first).
+  In a file that starts with `#!`, the marker is on the second line.
+  The implement role cannot delete a file, so it marks one and goes on (its rule is in `.claude/agents/implementer.md`).
+  A file that cannot hold a comment stays unmarked: the role names it in its report.
+  To rename or move a file, the role writes the full content at the new path, updates every reference, and marks the old file `@deprecated delete: renamed to <new path>`.
+  The old file keeps its content, never an empty stub.
+  The accept card lists every marked file of the working tree with its reason and the files that still import it.
+  Only `clean-deprecated` removes it.
 - **`clean-deprecated`** — `agent-stack clean-deprecated`: lists the files marked for deletion in the working tree.
   With `--yes` it removes them in one commit `chore: remove deprecated files`; the commit body names each file and
   its reason, so `git revert` brings them back. It refuses on a dirty tree and when another file still imports a
@@ -452,12 +469,26 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
 - **Quality floor** — the quality measures that must not drop while the driver is made faster: evals with
   traps, zero weakened tests, zero "done" on red, no growth in `health`, green CI. Each speed measure is read
   together with it (`docs/driver-tuning.md`).
+- **Task brief** — (proposed, not built) the short plan every task starts from: type (bug / change / refactor),
+  goal, current → expected behaviour, what must stay, impact (who uses what changes), size with no default, proof
+  by type, verify. Rule: no work without a plan entry. A brief that shows size L, a new contract, wide impact or a
+  critical file escalates the work to a story. Draft ADR: `.claude/tmp/adr-task-brief-draft.md`.
+- **Assurance level** — (proposed, not built) how strict the driver is with a piece of code, set by how critical
+  that code is: **critical** (for example payments or sign-up), **standard**, **fast**. A level picks the route,
+  the review, the scope of checks and the attempts. The rule behind it: quality costs time, so it is bought on
+  purpose where the code is critical and saved where it is not. Each level states its target pass rate in evals.
+  Draft ADR: `.claude/tmp/adr-assurance-levels-draft.md`.
 - **Tuning loop** — one change to the driver, then a measure of speed and of the quality floor, compared with
   the baseline and its noise band; the next change goes to the current bottleneck (`docs/driver-tuning.md`).
 - **Norm** — the usual speed and cost of a mode: over its last 10 finished runs, the median of work minutes and of
   cost per committed task, with the band from the 25th to the 75th percentile as the noise band. `run --stats`
   shows it under each driver SLO block and says whether the newest run is inside, above or below the band; with
   fewer than 3 finished runs there is no norm yet. A speed target is read against the norm, not a fixed number.
+- **Time target** — the most work minutes a committed task of size S, M or L should take
+  (`gates.json → driverTargets.workMinPerTaskS`, `M`, `L`). The size is the sub-task's tier in the plan for a story
+  and the run's cell for a task; else it is unknown, which has no target. `run --stats` shows, under each norm, the
+  median over the same runs and says ok or above target. It is a measure only: it never stops a run, opens a gate
+  or reaches a prompt.
 - **Retro** — one page per release, `docs/retro/<version>.md`, written before the merge: the release numbers
   with their source, what went well, what went badly, and what to improve with how each improvement is
   measured. A required step of the release order (`CONTRIBUTING.md`).

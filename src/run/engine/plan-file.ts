@@ -9,6 +9,7 @@ import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { git } from "../git.js";
 import { plansStory } from "../modes.js";
+import { newPlanPath, OLD_PLAN_FILE, PLAN_FILE, planPath, stageTmp } from "../plan-path.js";
 import { isReservedId } from "../task-ids.js";
 import { criterionText } from "../prompts.js";
 import type { RunFile } from "../types.js";
@@ -28,19 +29,7 @@ export interface PlanSubtask {
   verify: string;
 }
 
-export const stageTmp = (stage: string): string => `.claude/tmp/${stage}`;
-/** The name of a story's plan file in the stage's tmp folder. */
-export const PLAN_FILE = "subtasks.json";
-/** The name until 0.6.9 (ADR 0015): read when the stage has no PLAN_FILE, and never renamed. */
-const OLD_PLAN_FILE = "tasks.json";
-/** Where a new plan is written. */
-export const newPlanPath = (dir: string, stage: string): string => join(dir, stageTmp(stage), PLAN_FILE);
-/** The stage's plan on disk: PLAN_FILE, else the old file; with neither, the path of PLAN_FILE. */
-export function planPath(dir: string, stage: string): string {
-  const file = newPlanPath(dir, stage);
-  const old = join(dir, stageTmp(stage), OLD_PLAN_FILE);
-  return !existsSync(file) && existsSync(old) ? old : file;
-}
+export { newPlanPath, PLAN_FILE, planPath, stageTmp };
 /** The file name a text for the human or a role uses: that of planPath; with no stage, PLAN_FILE. */
 export const planName = (dir: string, stage: string | null): string => (stage === null ? PLAN_FILE : basename(planPath(dir, stage)));
 /** Removes both plan files, so an old one never comes back in place of a deleted plan. */

@@ -66,6 +66,10 @@ function readOutcome(dir, r) {
   if (folders.length > 1) return error("more than one run folder");
   if (run === null) return error("no run file");
   if (r.code === 0 && (run.status === "finished" || run.status === "cancelled")) return { ...base, outcome: run.status };
+  // The card names this gate, `next` does not. It is an error, so no answer of the eval task is sent to it.
+  if (r.code === 3 && run.status === "waiting" && run.card?.gate === "cleanup-off") {
+    return error(`gate:cleanup-off: the driver cannot read the process list (${run.cleanupOff ?? "no reason given"})`);
+  }
   if (r.code === 3 && run.status === "waiting" && typeof run.next === "string") {
     if (run.next === "gate:limit") return { ...base, outcome: `gate:limit ${run.limitReason ?? "unknown"}` };
     if (run.next.startsWith("gate:")) return { ...base, outcome: run.next };

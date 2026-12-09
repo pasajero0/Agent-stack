@@ -1,5 +1,62 @@
 # Changelog
 
+## 0.6.12 — Narrow related check, full check at story end, preflight before push
+
+- **A base check red only by test time limits runs once more** (#134). Before, a loaded machine could stop the run,
+  also when the load was below `run.loadWarn`. Now, if every failed test hit its time limit (vitest prints `Test
+  timed out`), the driver waits until the load is below `run.loadResume`, 10 minutes at most, and runs the check
+  again. If the load stays high, there is no rerun: the run stops at gate:limit (load). A second red, or a rerun past
+  the check limit, stops the run and says it was rerun. Any other failure stops the run at once.
+- **The driver no longer falls into the OS sandbox through an absolute path** (#137). The sandbox exclusion matches
+  `node bin/cli.mjs`, but the card hint printed `node /abs/.../bin/cli.mjs`. Now every printed command says
+  `node bin/cli.mjs` when the CLI file is `<project>/bin/cli.mjs`, and `agent-stack` when it is under
+  `node_modules`. `guard-bash` refuses a driver start with an absolute `bin/cli.mjs` path inside the project. A path
+  outside the project passes, as do `--status`, `--stats` and `--watch`. Run `agent-stack update`, so your repo gets
+  the new hook.
+- **Fewer false `test-conflict` stops** (#127). Before, a changed line with an AC id and a word such as `test` could
+  stop the run, also in fixture data or a comment. Now the driver stops only for a test whose title names the AC id:
+  its title line changed or went away, or an `expect` or `assert` call inside it did. The card still lists the title.
+  If you answer `a`, later changes to the assertions of that test do not stop the task again. The file extension
+  picks the language (JS, Python, bats, Ruby), so a Python fixture in a JS test does not hide its checks. In bats,
+  a line with `[`, `run` or `assert` inside the test is an assertion.
+- **The eval runner does not start where it cannot read the process list** (this repo only, not shipped). Before the
+  first try it runs the driver's cleanup probe. If the probe fails, it prints one line and exits 1: run the evals
+  outside the sandbox. A try that stops at gate:cleanup-off now names that gate and its reason.
+- **`clean-deprecated --yes` keeps each commit body line within 100 characters** (#139), so commitlint accepts a long
+  reason. The command wraps the reason at spaces, onto lines indented by two spaces, and keeps the file path as is. It
+  cuts a reason word that is too long for one line and ends it with `…`.
+- **The implementer no longer stops to delete a file** (#143). It marks the file `@deprecated delete: <reason>`, removes
+  its imports and goes on. In a script that starts with `#!`, the marker goes on the second line, and
+  `clean-deprecated` reads it there. A file that cannot hold a comment (strict JSON) is only named in the report.
+  Only a human deletes, with `agent-stack clean-deprecated`. Run `agent-stack update`, so your repo gets the new
+  agent file.
+- **The implementer can rename a file without you** (#130). It writes the full content at the new path, updates every
+  import and reference, and marks the old file `@deprecated delete: renamed to <new path>`. The old file keeps its
+  content, so an old test file still runs green until you run `agent-stack clean-deprecated`. Run
+  `agent-stack update`, so your repo gets the new agent file.
+- **The accept card names the files that still import a marked file.** The line of the marked file ends with
+  `still imported by <files>`, so you see before a delete that `clean-deprecated --yes` will refuse it.
+- **`run --stats` shows work minutes per task size against a time target.** New optional keys in `gates.json →
+  driverTargets`: `workMinPerTaskS`, `workMinPerTaskM`, `workMinPerTaskL` (default 20 each). Under each norm the
+  line says ok or above target. It is a measure only: the driver never stops a task by time. Run `agent-stack update`,
+  so the schema knows the keys.
+- **`pnpm preflight` before a push** (this repo only, not shipped). Its items come from `gates.json`, key `preflight`.
+  An item can run on release branches only, or be marked slow. See CONTRIBUTING.md → Evals.
+- **A full check at the end of a story run.** The new optional key `commands.full` in `gates.json` runs once at
+  `gate:measure`, after all sub-tasks. An earlier green check on the same tree never skips it. A task run does not run
+  it. A red full check shows on the measure card like a red test command. Run `agent-stack update`, so the allow list
+  and the schema know the key. An older version cannot read a run file that holds this measurement.
+- **The related check runs only the tests that import a changed file directly** (#133). `{files}` in
+  `commands.related` is now those test files, not the changed source files. Before, a runner followed the module graph,
+  and a core file pulled in almost every slow test. If no test imports a changed file directly, the driver skips the
+  check and the progress log says why. Direct means a static import or require of a relative path in a JS or TS file.
+  If a changed source file is not JS or TS, or a `tsconfig.json` or `jsconfig.json` sets `compilerOptions.paths`,
+  `{files}` stays the changed source files, and the progress log says so. The same happens if such a config, or one it
+  extends by a relative path, cannot be read or has an unexpected shape.
+  **Quality floor:** this one is lower than before in the JS and TS repos the driver can analyse. A test that reaches a
+  changed file only through another module, a package name or a dynamic import no longer runs per task; the full test
+  run (CI) still runs it.
+
 ## 0.6.11 — The planner as its own command; the related check runs once per task
 
 **Upgrading from 0.6.10:** run `agent-stack update` after you upgrade. 0.6.10 cannot read a run file of mode `plan`

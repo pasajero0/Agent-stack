@@ -1,0 +1,72 @@
+{
+  "stage": "preflight1",
+  "tasks": [
+    {
+      "id": "subtask-1",
+      "ac": [
+        "AC-10",
+        "AC-11"
+      ],
+      "tier": "S",
+      "complexity": "low",
+      "desc": "Write tests/scripts/release-items.test.ts first (test names carry AC-10 / AC-11), see them fail, then add scripts/release-items.mjs: `node scripts/release-items.mjs <changelog|retro|evals> <X.Y.Z>` run from the repo root (cwd). Move the logic of changelogProblem, retroProblem and evalsProblem from scripts/preflight.mjs:32-49 with today's reason texts: changelog heading regex `^## +<version>(?![\\w.-])` (1.2.30 does not match 1.2.3), retro file exists, evals.csv row in the release column (CRLF works), 'has no release column'. Exit 0 pass, 1 with one reason line, 2 with `usage: node scripts/release-items.mjs <changelog|retro|evals> <X.Y.Z>` on a bad subcommand or version. A missing CHANGELOG.md or evals.csv gives a reason with ENOENT, no stack trace. Tests run the script with spawnSync in a temp dir. Do not touch scripts/preflight.mjs yet. File stays under 300 lines.",
+      "verify": "test -f tests/scripts/release-items.test.ts && test -f scripts/release-items.mjs && pnpm vitest run tests/scripts/release-items.test.ts",
+      "passes": false
+    },
+    {
+      "id": "subtask-2",
+      "ac": [
+        "AC-9",
+        "AC-12"
+      ],
+      "tier": "M",
+      "complexity": "medium",
+      "desc": "Expand step: add the export `validateConfig(parsed)` to scripts/preflight.mjs beside the current code; it returns null or the AC-9 line. Check order: object (`preflight: .claude/gates.json must be an object` for null, [], \"x\") → baseBranch non-empty string when present → preflight missing or [] gives null → preflight is a list → each item in order, first problem only: not an object, name must be a non-empty string, command must be a non-empty string, scope must be \"all\" or \"release\", slow must be true or false, name repeats item <m>. Format `preflight: bad item <n> (<name|no name>): <problem>`. Unknown item fields are ignored. Tests first in tests/scripts/preflight.test.ts, named with AC-9, one per text. Add the AC-12 test: if this repo's .claude/gates.json has a preflight key, validateConfig accepts it and each `node scripts/<file>` in its commands names an existing file; a missing file or key passes. preflight() itself is unchanged in this task; the old tests stay green.",
+      "verify": "grep -q validateConfig scripts/preflight.mjs && grep -q AC-12 tests/scripts/preflight.test.ts && pnpm vitest run tests/scripts/preflight.test.ts",
+      "passes": false
+    },
+    {
+      "id": "subtask-3",
+      "ac": [
+        "AC-1",
+        "AC-2",
+        "AC-3",
+        "AC-4",
+        "AC-5",
+        "AC-6",
+        "AC-7",
+        "AC-8",
+        "AC-9"
+      ],
+      "tier": "L",
+      "complexity": "high",
+      "splitReason": "swapping the code list for the data list is one step; old tests change with it",
+      "desc": "Contract step: preflight({root, argv, run, log}) reads <root>/.claude/gates.json and runs its preflight list; remove the hard-coded items and the release functions (now commands calling scripts/release-items.mjs). Check order per spec Contract: options → read/parse (missing file = no items, exit 0; unreadable or bad JSON = `preflight: cannot read .claude/gates.json: <message>`, exit 2) → validateConfig → `preflight: no items in .claude/gates.json` for missing or []. Branch from `git rev-parse --abbrev-ref HEAD`; release branch = whole name matches release/X.Y.Z. Skip order: scope release off a release branch (no line, counted as `; <n> skipped (not a release branch)`), then slow with --skip-slow (`; skipped (--skip-slow): a, b`). Placeholders {branch} {version} {base} become \"$1\" \"$2\" \"$3\"; call run(\"sh\", [\"-c\", cmd, \"sh\", branch, version, base]) with \"\" for unused; a value is never pasted into the text. Missing value: `running <name>` then `failed  <name>: {version} needs a release/<version> branch` or `no branch name: <reason>`, not run. {base}: `git merge-base origin/<baseBranch> HEAD` only when a non-skipped item uses it; fallback baseBranch (default main); ok/failed line gets ` (base <7 chars|baseBranch>)`. Output: `running <name>` before each item, keep reasonOf and the `ok      ` / `failed  ` formats; summary `preflight: <ok> ok, <failed> failed` plus skip parts; exit 0/1/2. Rewrite the old tests in tests/scripts/preflight.test.ts with a gates.json fixture, names with AC ids: AC-3 fake-run case with branch `x;$(id)` and a real sh run writing `x;$(id)'\"` to a file (bare and \"{branch}\"); AC-2 commitlint reason and exit 127 from sh; AC-11 line through preflight. Add the test `NFR: 10 items in under 2 s` (temp repo, real spawnSync, 10 `true` items). Keep the package.json preflight script test. File stays under 300 lines.",
+      "verify": "grep -q \"NFR: 10 items in under 2 s\" tests/scripts/preflight.test.ts && pnpm vitest run tests/scripts/preflight.test.ts && pnpm typecheck",
+      "passes": false
+    },
+    {
+      "id": "subtask-4",
+      "ac": [
+        "AC-13"
+      ],
+      "tier": "M",
+      "complexity": "medium",
+      "desc": "Add `preflight` to templates/claude/gates.schema.json: type array, items object with required name and command (non-empty strings), scope enum all/release default all, slow boolean default false, additional item properties allowed, x-group \"commands and checks\", description containing `the harness does not run`. Extend the baseBranch description: it also gives the base of {base} in preflight. Add a README settings-table row for preflight with the exact description and update the baseBranch row (Q1 AC-5). In tests/claude/q1-gates-schema.test.ts: readKeys also scans scripts/preflight.mjs for the key it reads (no bare exception for preflight), and add a `preflight1 AC-13` test: the schema shape above, the description text, and buildHarnessFiles/buildGatesConfig output has no preflight key. Do not change src/.",
+      "verify": "grep -q \"preflight1 AC-13\" tests/claude/q1-gates-schema.test.ts && pnpm vitest run tests/claude/q1-gates-schema.test.ts",
+      "passes": false
+    },
+    {
+      "id": "subtask-5",
+      "ac": [
+        "AC-14",
+        "AC-15"
+      ],
+      "tier": "S",
+      "complexity": "low",
+      "desc": "Rewrite CONTRIBUTING.md release order step 6: items come from .claude/gates.json → preflight; name {branch}, {version}, {base}, scope and --skip-slow; no longer list the built-in items (no `pnpm test:slow`, no `docs/metrics/evals.csv` in step 6). Change the CHANGELOG.md 0.6.12 `pnpm preflight` line to say the items come from gates.json. In tests/scripts/preflight.test.ts give the existing CONTRIBUTING test the id AC-14 and extend it as the spec says (step 6 words, CHANGELOG ## 0.6.12 line names gates.json). Add an AC-15 test: .github/workflows/ci.yml still runs release-version-check.mjs and commitlint. Do not edit ci.yml.",
+      "verify": "grep -q AC-15 tests/scripts/preflight.test.ts && pnpm vitest run tests/scripts/preflight.test.ts",
+      "passes": false
+    }
+  ]
+}

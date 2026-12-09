@@ -56,23 +56,6 @@ export function failingTestFiles(dir: string, failing: string | undefined, testG
   return found;
 }
 
-/** Q1: the code files `commands.related` is given; a document or a config file has no related test. */
-const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|swift|php|cs|sh)$/;
-
-/** Q1: a config file (`vitest.config.ts`): a test runner reruns every test when it changes, so it is not related. */
-const CONFIG_FILE = /(?:^|\/)[^/]+\.config\.[^/.]+$/;
-
-/**
- * Q1: `commands.related` with `{files}` replaced by the quoted source files among `changed` (a test file is left
- * out); "" when there is no related command or no source file.
- */
-export function relatedCommand(related: string | undefined, changed: string[], testGlobs: string[]): string {
-  const cmd = related?.trim() ?? "";
-  const files = changed.filter((p) => SOURCE_FILE.test(p) && !CONFIG_FILE.test(p) && !isTestFile(testGlobs, p));
-  if (cmd === "" || files.length === 0) return "";
-  return cmd.split("{files}").join(files.map((f) => shellQuote(dashSafe(f))).join(" "));
-}
-
 /** Q1: the files changed since `base` (tracked or untracked) that still exist as files. */
 export function changedFiles(dir: string, base: string | null): string[] {
   if (base === null) return [];

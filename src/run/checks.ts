@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { RunError } from "./errors.js";
 import { trackGroup } from "./process-group.js";
+import { onlyTestTimeouts } from "./test-timeouts.js";
 import type { CheckResult } from "./types.js";
 
 const TAIL_LINES = 50;
@@ -47,6 +48,8 @@ export interface CheckRun extends CheckResult {
   tail: string;
   /** Defect 60: the lines that name failing tests, from the whole output; set only for a red check. */
   failing?: string;
+  /** Defect 134: set for a red check whose every failed test hit its test time limit. */
+  timeoutsOnly?: boolean;
   /** Set when the signal stopped the check: the step is interrupted, not red. */
   aborted?: boolean;
   /** Set when the check ran past its limit: the environment's fault, not a red check (AC-60). */
@@ -122,8 +125,10 @@ export function runCheck(
               ? { timedOut: true, silent: true }
               : {};
       // Defect 60: only a red check keeps failing lines; a timed-out or aborted check is unchanged.
-      const failing = stopped === null && exit !== 0 ? failingLines(text) : "";
-      resolve({ cmd, exit, skipped: false, tail: lastLines(text), ...flag, ...(failing ? { failing } : {}) });
+      const red = stopped === null && exit !== 0;
+      const failing = red ? failingLines(text) : "";
+      const timeouts = red && onlyTestTimeouts(text) ? { timeoutsOnly: true } : {};
+      resolve({ cmd, exit, skipped: false, tail: lastLines(text), ...flag, ...(failing ? { failing } : {}), ...timeouts });
     };
     child.on("error", (e) => finish(1, e.message));
     child.on("close", (code) => {

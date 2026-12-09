@@ -1,4 +1,6 @@
-// The checks before any try (AC-1, AC-8, AC-9, AC-22): the flags, the picked eval tasks and their task.json.
+// The checks before any try (AC-1, AC-8, AC-9, AC-22): the flags, the picked eval tasks, their task.json and
+// the process list.
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { ID_PATTERN, refuse } from "./common.mjs";
@@ -127,6 +129,70 @@ export function pickTasks(tasksDir, ids) {
   picked.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   if (picked.length === 0) refuse(`no eval tasks in ${tasksDir}`);
   return picked;
+}
+
+const PS_ARGS = ["-A", "-ww", "-E", "-o", "pid=,ppid=,pgid=,state=,etime=,lstart=,command="];
+const NOT_VISIBLE = "the driver's child is not visible in the process list";
+
+/** `ps` shows the child `pid` of this process: null, else the reason. */
+function psReason(ps, pid) {
+  const r = spawnSync(ps, PS_ARGS, {
+    encoding: "utf8",
+    timeout: 10_000,
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, LC_ALL: "C" },
+  });
+  if (r.error?.code === "ENOENT") return "ps not found";
+  if (r.error || r.status !== 0) {
+    const line = (r.stderr ?? "").split("\n")[0].trim().slice(0, 120);
+    return `ps failed: ${line || r.error?.code || `exit ${r.status}`}`;
+  }
+  const seen = r.stdout.split("\n").some((l) => {
+    const [child, parent] = l.trim().split(/\s+/);
+    return child === String(pid) && parent === String(process.pid);
+  });
+  return seen ? null : NOT_VISIBLE;
+}
+
+/** Linux: the driver reads the list from /proc, not from `ps`. */
+function procReason(pid) {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    const ppid = stat.slice(stat.lastIndexOf(")") + 1).trim().split(/\s+/)[1];
+    return ppid === String(process.pid) ? null : NOT_VISIBLE;
+  } catch {
+    return "/proc cannot be read";
+  }
+}
+
+/**
+ * The driver's cleanup probe (`markCheck` in src/run/leftovers.ts; keep the two in step): start a test child and
+ * find it in the process list. AGENT_STACK_EVAL_PS is the test seam: that program is run as `ps` on every platform.
+ */
+function processListReason(platform = process.platform, ps = process.env.AGENT_STACK_EVAL_PS) {
+  if (platform !== "darwin" && platform !== "linux") return `platform ${platform} is not supported`;
+  const child = spawn("/bin/sleep", ["30"], { stdio: "ignore" });
+  child.on("error", () => {});
+  try {
+    if (child.pid === undefined) return "sleep could not start";
+    if (platform === "linux" && !ps) return procReason(child.pid);
+    return psReason(ps || "/bin/ps", child.pid);
+  } finally {
+    child.kill("SIGKILL");
+  }
+}
+
+/**
+ * Refuses when the driver could not clean up processes: every try would stop at gate:cleanup-off.
+ * AGENT_STACK_EVAL_PROCESS_PROBE=0 skips the probe: the tests set it (vitest.config.ts), so a stub driver and the
+ * fake claude do not depend on the process list of the machine.
+ */
+export function checkProcessList() {
+  if (process.env.AGENT_STACK_EVAL_PROCESS_PROBE === "0") return;
+  const reason = processListReason();
+  if (reason !== null) {
+    refuse(`The process list cannot be read (${reason}), so the driver would stop at gate:cleanup-off: run the evals outside the sandbox.`);
+  }
 }
 
 /** Refuses with every problem of every picked eval task, one line each. */

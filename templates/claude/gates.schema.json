@@ -10,7 +10,7 @@
     },
     "baseBranch": {
       "type": "string",
-      "description": "The branch that merged specs are read from.",
+      "description": "The branch that merged specs are read from. It also gives the base of {base} in preflight.",
       "default": "main",
       "x-group": "project"
     },
@@ -46,7 +46,11 @@
         },
         "related": {
           "type": "string",
-          "description": "A command that runs the tests related to the changed source files; {files} is the files, shell-quoted. The driver runs it after the review, right before the commit. Optional; empty by default."
+          "description": "A command that runs the tests related to the changed source files; {files} is the test files that import a changed file directly, shell-quoted (with none, the check is skipped). With a changed file that is not JS or TS, or with path aliases (compilerOptions.paths), {files} is the changed source files. The driver runs it after the review, right before the commit. Optional; empty by default."
+        },
+        "full": {
+          "type": "string",
+          "description": "The full check, for example all the fast and slow tests. The driver runs it at gate:measure of a story run, after all sub-tasks, even if an earlier check was green on the same tree. A task run does not run it. Optional; empty by default."
         }
       },
       "x-group": "commands and checks"
@@ -81,6 +85,21 @@
           "name": { "type": "string", "description": "The metric name." },
           "command": { "type": "string", "description": "The command that prints one number." },
           "max": { "type": ["number", "null"], "description": "The highest allowed number. null means report only." }
+        }
+      },
+      "x-group": "commands and checks"
+    },
+    "preflight": {
+      "type": "array",
+      "description": "The checks before a push, for a preflight script of the project; the harness does not run them.",
+      "items": {
+        "type": "object",
+        "required": ["name", "command"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "description": "The item name; it must not repeat." },
+          "command": { "type": "string", "minLength": 1, "description": "The shell command; {branch}, {version} and {base} are placeholders." },
+          "scope": { "type": "string", "enum": ["all", "release"], "description": "all: every branch. release: only a release branch.", "default": "all" },
+          "slow": { "type": "boolean", "description": "A slow item; the script can skip it.", "default": false }
         }
       },
       "x-group": "commands and checks"
@@ -206,13 +225,16 @@
     },
     "driverTargets": {
       "type": "object",
-      "description": "The targets of the driver that run --stats compares with: shares 0 to 1, attempts and cost per task.",
+      "description": "The targets of the driver: run --stats compares with shares 0 to 1, attempts and cost per task; work minutes per task by size too, as a measure only.",
       "properties": {
         "firstPass": { "type": "number", "minimum": 0, "maximum": 1, "description": "The share of tasks that pass on the first attempt.", "default": 0.75 },
         "finished": { "type": "number", "minimum": 0, "maximum": 1, "description": "The share of runs that finish.", "default": 0.9 },
         "noStop": { "type": "number", "minimum": 0, "maximum": 1, "description": "The share of runs that never stop for a human.", "default": 0.6 },
         "attemptsPerTask": { "type": "number", "minimum": 1, "description": "The most attempts per task, on average.", "default": 1.3 },
-        "costPerTask": { "type": "number", "minimum": 0, "description": "The most cost per task, in USD, on average.", "default": 2 }
+        "costPerTask": { "type": "number", "minimum": 0, "description": "The most cost per task, in USD, on average.", "default": 2 },
+        "workMinPerTaskS": { "type": "number", "exclusiveMinimum": 0, "description": "The most work minutes per committed task of size S.", "default": 20 },
+        "workMinPerTaskM": { "type": "number", "exclusiveMinimum": 0, "description": "The most work minutes per committed task of size M.", "default": 20 },
+        "workMinPerTaskL": { "type": "number", "exclusiveMinimum": 0, "description": "The most work minutes per committed task of size L.", "default": 20 }
       },
       "x-group": "run"
     },
@@ -225,8 +247,8 @@
           "description": "The limit of model calls or money for a run: {\"calls\": n}, {\"usd\": n} or \"off\".",
           "default": { "calls": 40 },
           "oneOf": [
-            { "type": "object", "properties": { "calls": { "type": "integer", "minimum": 1 } }, "required": ["calls"], "additionalProperties": false },
-            { "type": "object", "properties": { "usd": { "type": "number", "exclusiveMinimum": 0 } }, "required": ["usd"], "additionalProperties": false },
+            { "type": "object", "properties": { "calls": { "type": "integer", "minimum": 1, "description": "The most model calls of a run." } }, "required": ["calls"], "additionalProperties": false },
+            { "type": "object", "properties": { "usd": { "type": "number", "exclusiveMinimum": 0, "description": "The most money of a run, in USD." } }, "required": ["usd"], "additionalProperties": false },
             { "const": "off" }
           ]
         },
@@ -240,8 +262,8 @@
           "type": "object",
           "description": "The safe changes the driver commits with no review: every changed file matches a glob of paths (* crosses /) and the diff has at most maxLines lines. A never-skip file is always reviewed. Absent means every task is reviewed.",
           "properties": {
-            "paths": { "type": "array", "items": { "type": "string" } },
-            "maxLines": { "type": "integer", "minimum": 1 }
+            "paths": { "type": "array", "items": { "type": "string" }, "description": "The case-globs a small diff must stay inside to skip the review." },
+            "maxLines": { "type": "integer", "minimum": 1, "description": "The most changed lines for that skip." }
           },
           "required": ["paths", "maxLines"],
           "additionalProperties": false

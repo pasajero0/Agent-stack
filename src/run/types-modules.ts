@@ -28,7 +28,7 @@ export interface RunConfig extends LoadSettings {
   /** cycle1: `run.reviewSkip`, the paths and line limit of a diff that needs no review; null when absent. */
   reviewSkip: { paths: string[]; maxLines: number } | null;
   /** `testFile`: a prefix that runs the test files given after it (e.g. `pnpm vitest run`); the implement role may use it. */
-  commands: { test: string; lint: string; testFile?: string; related?: string };
+  commands: { test: string; lint: string; testFile?: string; related?: string; full?: string };
   lintMatch: string[];
   /** Test files (`gates.json → testGlobs`): their tests are frozen at a task's base (AC-66). */
   testGlobs: string[];

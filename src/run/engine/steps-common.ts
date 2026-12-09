@@ -2,10 +2,11 @@
  * Steps both modes share: base-check here, and the registry of the task steps. Spec: docs/specs/v04/SPEC.md,
  * AC-15, AC-24, AC-41. The steps live in cycle/; their helpers in task-core.ts.
  */
-import { failingText } from "../checks.js";
+import { failingText, type CheckRun } from "../checks.js";
 import { RunError } from "../errors.js";
-import { Interrupted, resumeHint, type StepHandler } from "./context.js";
-import { driverCheck } from "./driver-check.js";
+import { Interrupted, resumeHint, type Ctx, type StepHandler } from "./context.js";
+import { driverCheck, type CheckNote } from "./driver-check.js";
+import { settleLoad } from "./load-guard.js";
 import { requireClean } from "./role-bounds.js";
 import { checks } from "./cycle/checks.js";
 import { related } from "./cycle/related.js";
@@ -15,6 +16,16 @@ import { review } from "./cycle/review.js";
 import { earlierGreenRun, headTree, noteGreen } from "./test-files.js";
 import { timedOutError } from "./task-core.js";
 import type { StepKind } from "./transitions.js";
+
+/** One run of `test` for base-check: an abort or a check past its limit ends the step; the failing lines are logged. */
+async function runBase(ctx: Ctx, note: CheckNote = {}): Promise<CheckRun> {
+  const r = await driverCheck(ctx, ctx.cfg.commands.test, "commands.test", note);
+  if (r.aborted) throw new Interrupted();
+  if (r.timedOut) throw timedOutError(ctx, "base-check", r, note.rerun ? "The base check was rerun after timeouts." : "");
+  // A flaky test can be green on the next run, so its name is kept now: in progress.log.
+  for (const line of r.failing?.split("\n") ?? []) ctx.progress.line(line);
+  return r;
+}
 
 /**
  * Runs `test` on the clean tree before any change; red is exit 1 with `next` kept (AC-15, AC-24, AC-41). A
@@ -33,15 +44,22 @@ const baseCheck: StepHandler = async (ctx) => {
     noteGreen(ctx.run, tree, ctx.cfg.commands.test);
     return { type: "green", task: ctx.mode.firstTask(ctx) };
   }
-  const r = await driverCheck(ctx, ctx.cfg.commands.test, "commands.test");
-  if (r.aborted) throw new Interrupted();
-  if (r.timedOut) throw timedOutError(ctx, "base-check", r);
+  let r = await runBase(ctx);
+  // Defect 134: test time limits alone mostly mean a loaded machine, so one more run decides. No attempt is counted.
+  const rerun = r.timeoutsOnly === true;
+  if (rerun) {
+    const line = "base-check: every failed test hit a time limit (Test timed out); it runs once more";
+    ctx.out(line);
+    ctx.progress.line(line);
+    const stop = await settleLoad(ctx);
+    if (stop !== null) return stop;
+    r = await runBase(ctx, { rerun });
+  }
   if (!r.skipped && r.exit !== 0) {
-    // A flaky test can be green on the next run, so its name is kept now: in the message and in progress.log.
-    for (const line of r.failing?.split("\n") ?? []) ctx.progress.line(line);
     const output = r.failing ? failingText(r.failing, r.tail) : r.tail;
+    const again = rerun ? " It was rerun once, because the first red had only test time limits." : "";
     throw new RunError(
-      `base-check: \`${r.cmd}\` exited ${r.exit} before any change, so the base is red. Fix the base, then ${resumeHint(ctx.run.id)}.\n${output}`,
+      `base-check: \`${r.cmd}\` exited ${r.exit} before any change, so the base is red.${again} Fix the base, then ${resumeHint(ctx.run.id)}.\n${output}`,
       1
     );
   }

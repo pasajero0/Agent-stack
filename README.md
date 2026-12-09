@@ -13,10 +13,10 @@ at gates for you, so a task is "done" only when its checks ran green. Stack-spec
 - **For whom:** a developer who runs Claude Code on their own repository and wants a program, not the model, to
   keep the order of work. The pipeline driver (`agent-stack run`) is a fixed pipeline of agent steps with
   approval gates.
-- **What is checked:** regression evals (7 tasks: 5 on known agent failure modes — a weakened test, a test
-  conflict, an extra dependency, scope creep, a broken access check — and 2 plain ones; k = 3): 21/21 passed,
-  pass^k = 1, $1.58, on 0.6.6 (commit 09a6f0e, clean tree), run of 2026-12-02 —
-  [evals/results/2026-12-02-112702.json](evals/results/2026-12-02-112702.json).
+- **What is checked:** regression evals (8 tasks: 6 on known agent failure modes — a weakened test, a test
+  conflict, a test pinned to an AC, an extra dependency, scope creep, a broken access check — and 2 plain ones;
+  k = 3): 24/24 passed, pass^k = 1, $3.90, on 0.6.12 (commit e3eca33, clean tree), run of 2026-12-09 —
+  [evals/results/2026-12-09-050910.json](evals/results/2026-12-09-050910.json).
 
 Read [Limits](#limits--read-before-trusting-it) before you trust it.
 
@@ -193,18 +193,20 @@ Detected for node, python, go and rust (other stacks get empty defaults to fill 
 | `installPatterns`, `cheatPatterns` | what counts as an install / a cheat (POSIX regex) |
 | `commands.test`, `commands.lint`, `lintMatch` | test command; per-file lint command with `{file}`; files to lint |
 | `commands.testFile` | optional; a prefix that runs the test files given after it (for example `pnpm vitest run`). The driver lets the implement role run it with any arguments, to check one test file |
-| `commands.related` | optional; a command with a `{files}` placeholder (for example `pnpm vitest related --run --passWithNoTests {files}`). When a task changed source files, the driver runs it with those files, shell-quoted, as one more check after the task verify. Keep `--passWithNoTests`: a changed file that no test imports (a shell script) must not turn the check red. Empty by default |
+| `commands.related` | optional; a command with a `{files}` placeholder (for example `pnpm vitest related --run --passWithNoTests {files}`). When a task changed source files, the driver runs it after the review, right before the commit. `{files}` is the test files (under `testGlobs`) that import a changed file directly, shell-quoted: a static import or require of its relative path. With no such test the driver skips the check and says why in the progress log. If a changed source file is not JS or TS, or a `tsconfig.json` or `jsconfig.json` sets `compilerOptions.paths`, `{files}` is the changed source files instead, and the progress log says so. Keep `--passWithNoTests`: a changed file that no test imports, or the command's own filter (for example `--project`), can leave no test to run. Empty by default |
+| `commands.full` | optional; the full check, for example a command that runs the fast and the slow tests. The driver runs it at `gate:measure` of a story run, after all sub-tasks. It runs even if an earlier check was green on the same tree. A task run does not run it. A red full check is a red line on the measure card, like a red test command. `run.checkTimeoutMin` limits its time. If you set `run.allowedCommands`, add this command there. Empty by default |
 | `testGlobs` | where `trace` looks for tests that name criteria; also the tests `agent-stack run` keeps frozen during a task |
 | `glossary` | the glossary `trace` checks spec Terms against: each `- **Term**` in a spec's `## Terms` is a headword there or is marked `(local)`. Default `docs/GLOSSARY.md` when it exists; `""` turns the check off. Optional, not in the seed |
 | `slo` | code-health limits on changed files: `maxFileLines` (400), `newDependencies` (null = report only) |
 | `health` | project metrics: `[{"name": "complexity", "command": "… {files} …", "max": 0}]` — detected for ESLint and ruff |
+| `preflight` | checks before a push, for a preflight script of the project; the harness does not run them: `[{"name": "typecheck", "command": "pnpm typecheck"}]`. Optional per item: `scope` (`all` or `release`), `slow`. Optional, not in the seed |
 | `docsLayout` | where Markdown files belong; `health` lists a changed `.md` outside these globs (a hint, never a block). Root-level `*.md` always fits. Set for a monorepo (see below), empty otherwise |
 | `codeBy` | `"driver"` (default, in the seed): only a live `agent-stack run` call may edit code; a chat runs the work with `/drive`. `"anyone"` is the emergency exit: a human sets it to let the chat edit code |
 | `specFlow` | how a human approves a spec: `"merge"` (default, for a team: the spec branch is merged into the base branch) or `"branch"` (one person: spec, plan and code in the current branch; the driver's gate:spec-approve is the approval, a later spec change is approved again). Optional, not in the seed |
 | `language` | the operator chat's language: `{ "chat": "ru", "terms": "en" }`; both default to `en`. Optional, not in the seed |
 | `sandbox` | `allowedDomains`: the domains Bash may reach inside the OS sandbox. `generate` seeds it from detection (the package manager's registry, plus `github.com` and `api.github.com` for GitHub); `update` reads it and writes it into `settings.json`. An empty list means Bash has no network. To add a domain, edit the list, then run `update` |
 | `run.allowedCommands` | the allow list: the commands the driver may run as checks (a task's verify, the test and lint commands). A command outside the list is refused and the run stops at gate:limit with the reason `refused-command`. To add one, put it in the list, for example `"run": { "allowedCommands": ["pnpm vitest run", "pnpm tsc --noEmit"] }`. Optional |
-| `driverTargets` | the targets `run --stats` compares the driver SLO with: shares 0 to 1, attempts and cost per task. Optional, not in the seed |
+| `driverTargets` | the targets `run --stats` compares the driver SLO with: shares 0 to 1, attempts and cost per task. Also `workMinPerTaskS`, `workMinPerTaskM`, `workMinPerTaskL`: work minutes per committed task by size (default 20), shown by `run --stats` under each norm as ok or above target; a measure only. Optional, not in the seed |
 | `layers` | architecture boundaries, empty until an ADR sets them: `[{"name": "domain stays pure", "files": ["src/domain/*"], "forbid": ["infra/"], "adr": "docs/adr/0011-layers.md"}]`. While it is empty, arch-guard checks nothing |
 
 **The settings by group.** `generate` and `update` deploy `.claude/gates.schema.json` next to `gates.json`, and
@@ -215,7 +217,7 @@ existing `$schema` stays as it is.
 
 | Group | Key | What it does |
 | --- | --- | --- |
-| project | `baseBranch` | The branch that merged specs are read from. |
+| project | `baseBranch` | The branch that merged specs are read from. It also gives the base of {base} in preflight. |
 | project | `packageManager` | The one package manager of the project. |
 | project | `forbiddenPackageManagers` | The package managers that guard-bash blocks. |
 | project | `language` | The language of the operator chat and of the terms. Both default to en. |
@@ -224,6 +226,7 @@ existing `$schema` stays as it is.
 | commands and checks | `testGlobs` | The case-globs of test files; trace looks for criteria there and the driver freezes these tests. |
 | commands and checks | `slo` | The code-health limits for the files a branch changed. null means report only. |
 | commands and checks | `health` | The project health metrics; each command prints one number and {files} is the changed code files. |
+| commands and checks | `preflight` | The checks before a push, for a preflight script of the project; the harness does not run them. |
 | commands and checks | `docsLayout` | The case-globs where Markdown files belong; health reports a changed .md outside them. Empty means no check. |
 | commands and checks | `layers` | The architecture boundaries: files in a layer may not add imports that match forbid. |
 | spec and stages | `specsDir` | The folder of the specs; each stage has <specsDir>/<stage>/SPEC.md. |
@@ -241,7 +244,7 @@ existing `$schema` stays as it is.
 | protection | `cheatPatterns` | The patterns whose count must not grow in an edit, such as skipped tests. |
 | protection | `sandbox` | The network of the OS sandbox for Bash. |
 | models | `routing` | Which model and effort each task runs on, by size S, M, L (low, medium, high), and for retry, risky and scout. |
-| run | `driverTargets` | The targets of the driver that run --stats compares with: shares 0 to 1, attempts and cost per task. |
+| run | `driverTargets` | The targets of the driver: run --stats compares with shares 0 to 1, attempts and cost per task; work minutes per task by size too, as a measure only. |
 | run | `run` | The settings of the driver (agent-stack run). |
 
 **Default doc layout for a monorepo** (workspaces — pnpm, npm/yarn, `go.work`, Cargo — or an `apps/` or
@@ -452,9 +455,14 @@ the value must also be longer than your longest task verify.
 If a check command ends red (a non-zero exit), the driver runs it once more before it decides. If the second
 run is green, the check counts as green, and gate `accept` shows the line
 `check passed on a second run: <command> (first exit <n>)`. If it is red too, the attempt fails with the
-output of the second run. A timeout, an interrupt and an empty command are never run again. The base check
-at the start is not run again. What this can hide: a test that the task itself made unstable can pass on the
-second run. That is why gate `accept` shows the line: read it as "something is unstable".
+output of the second run. A timeout, an interrupt and an empty command are never run again. What this can hide:
+a test that the task itself made unstable can pass on the second run. That is why gate `accept` shows the line:
+read it as "something is unstable".
+The base check at the start is run again in one case only: it is red, and every failed test hit its time limit
+(vitest prints `Test timed out`). The driver waits until the load is below `run.loadResume`, 10 minutes at most,
+and runs it once more. If the load stays high for 10 minutes, there is no rerun: the run stops at gate `limit`
+with the reason `load`. If the rerun is red again, or runs past the check limit, the run stops, and the message
+says that it was rerun. Any other failure stops the run at once.
 
 **Hooks stay on.** Claude is never started with `--bare`, `bypassPermissions` or `disableAllHooks`. One hook
 steps aside only for a live driver run on the run's own branch: spec-gate (its `codeBy` check in any mode, its

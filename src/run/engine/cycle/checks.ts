@@ -11,7 +11,7 @@ import { splitListed } from "../frozen.js";
 import { cutTarget } from "../progress.js";
 import { finishReplaceVerify } from "../replace-verify.js";
 import { changedTestFiles, failingTestFiles, noteGreen, testFileCommand, workTree } from "../test-files.js";
-import { baseOf, buildItems, dropVerifyLock,lintItems, taskOf, taskRelatedCommand, timeoutWhy, toLimit } from "../task-core.js";
+import { baseOf, buildItems, dropVerifyLock,lintItems, taskOf, taskRelatedSources, timeoutWhy, toLimit } from "../task-core.js";
 import { newChanges, newPassedChanges, pinnedTitles, testChangesText } from "../task-changes.js";
 import { taskNext, type StepEvent } from "../transitions.js";
 import type { CheckResult, CycleRecord, LimitReason } from "../../types.js";
@@ -201,7 +201,7 @@ export const checks: StepHandler = async (ctx, id) => {
     if (head !== task.leftHead) task.handCommit = head;
     task.leftHead = head;
   }
-  const related = taskRelatedCommand(ctx, task) !== "";
+  const related = taskRelatedSources(ctx, task).length > 0;
   // Q1: `v` covers the related check too, so the answer stays in the run until that step has run.
   if (red.length > 0 || !related) delete ctx.run.handFix;
   if (red.length > 0) return failCheck(ctx, task, red, handFix);

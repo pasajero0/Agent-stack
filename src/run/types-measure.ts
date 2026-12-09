@@ -2,7 +2,7 @@
 // F1: this file imports nothing. `types.ts` imports and re-exports it; it imports neither, so no cycle.
 
 /** One measurement before gate:accept (measure2). */
-export type MeasureName = "tests" | "health" | "trace";
+export type MeasureName = "tests" | "full" | "health" | "trace";
 
 /** What one measurement gave; `exit` is null and `skipped` true for an empty command (m7). */
 export interface MeasureResult {

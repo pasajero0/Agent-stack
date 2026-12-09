@@ -51,7 +51,8 @@ export default defineConfig({
     maxWorkers: process.env.CI ? undefined : 4,
     // The tests must not depend on the machine: no probe for an outer OS sandbox, no token file (defect #57).
     // Q1: and no real keep-awake process (a detached caffeinate would outlive the test).
-    env: { AGENT_STACK_OUTER_SANDBOX: "0", AGENT_STACK_KEEP_AWAKE: "0" },
+    // evals1: and no probe of the process list before the first eval try (tests/eval/cleanup-off.test.ts turns it on).
+    env: { AGENT_STACK_OUTER_SANDBOX: "0", AGENT_STACK_KEEP_AWAKE: "0", AGENT_STACK_EVAL_PROCESS_PROBE: "0" },
     projects: [
       {
         extends: true,
