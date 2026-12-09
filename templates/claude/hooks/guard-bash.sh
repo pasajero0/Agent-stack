@@ -34,12 +34,26 @@ while [ "${cmd_trim%$'\n'}" != "$cmd_trim" ]; do cmd_trim=${cmd_trim%$'\n'}; don
 cmd_unquoted=$(printf '%s' "$cmd_trim" | tr '\n' '\001' | sed -E "s/\"[^\"]*\"//g; s/'[^']*'//g" | tr '\001' ';')
 # Read-only forms start no run (--status, --stats, --watch): they may be piped. --resume starts one.
 DRIVER_READONLY='[[:space:]]--(status|stats|watch)([[:space:]=]|$|[;&|<>])'
+driver_readonly() {
+  printf '%s' "$1" | grep -Eq "${DRIVER_READONLY}" &&
+    ! printf '%s' "$1" | grep -Eq '[[:space:]]--resume([[:space:]=]|$|[;&|<>])'
+}
 if printf '%s' "$cmd_unquoted" | grep -Eq "${CMD_START}${DRIVER}" &&
-  ! { printf '%s' "$cmd_unquoted" | grep -Eq "${DRIVER_READONLY}" &&
-      ! printf '%s' "$cmd_unquoted" | grep -Eq '[[:space:]]--resume([[:space:]=]|$|[;&|<>])'; } &&
+  ! driver_readonly "$cmd_unquoted" &&
   { printf '%s' "$cmd_unquoted" | grep -Eq "${DRIVER}.*[|;&<>]" ||
     printf '%s' "$cmd_unquoted" | grep -Eq "[|;&][[:space:]]*${DRIVER}"; }; then
   echo "Blocked: the driver is joined with |, &&, ;, a redirect or & — such a command runs inside the OS sandbox, where the driver cannot see its processes. Run the driver as the bare command: agent-stack run <stage> ..." >&2
+  exit 2
+fi
+
+# An absolute cli.mjs path (also ~ or $VAR) does not match the sandbox exclusion, so that driver runs inside
+# the sandbox too. A quoted path is kept as a placeholder first, because the quote cut would remove it.
+cmd_paths=$(printf '%s' "$cmd_trim" | tr '\n' '\001' |
+  sed -E "s#\"[/~\$][^\"]*bin/cli\.mjs\"#/quoted/bin/cli.mjs#g; s#'/[^']*bin/cli\.mjs'#/quoted/bin/cli.mjs#g; s/\"[^\"]*\"//g; s/'[^']*'//g" |
+  tr '\001' ';')
+DRIVER_ABSOLUTE='(([^[:space:];&|]*/)?node[[:space:]]+)?[/~$][^[:space:];&|]*bin/cli\.mjs[[:space:]]+run([[:space:]]|$)'
+if printf '%s' "$cmd_paths" | grep -Eq "${CMD_START}${DRIVER_ABSOLUTE}" && ! driver_readonly "$cmd_paths"; then
+  echo "Blocked: an absolute cli.mjs path runs the driver inside the OS sandbox. Use the relative form: node bin/cli.mjs run ... (installed bin: agent-stack run ...)." >&2
   exit 2
 fi
 

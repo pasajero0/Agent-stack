@@ -141,7 +141,8 @@ word for this spec only is marked `(local)`.
   (AC-69). Fields are in the Contract ("Gate card").
 - **Operator chat**: a Claude Code chat that runs the driver for the human with `--answer` and `--status --json`,
   and does no step's work itself (AC-70, AC-71, AC-75).
-- **Command name** (local): how a hint names the driver: `agent-stack` when an `agent-stack` is found on `PATH`
+- **Command name** (local): how a hint names the driver. If the running `cli.mjs` is inside the project directory,
+  it is `node <relative path>` (defect 137). Otherwise it is `agent-stack` when an `agent-stack` is found on `PATH`
   and either is the same file as the running `cli.mjs` (symlinks followed) or prints the same version for
   `agent-stack --version` (a pnpm global install is a shell shim, not a symlink); otherwise `node "<the running
   cli.mjs path>"`. It is found once per process. A hint adds the subcommand: `<command name> run --resume <id>`,

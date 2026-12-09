@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { toolVersion } from "../../src/claude/harness.js";
 import { commandName, HARNESS_FLOOR, requireHarness } from "../../src/run/engine/command.js";
 
@@ -49,6 +49,28 @@ describe("command name (AC-73)", () => {
 
   it("v04 AC-73: agent-stack when the driver does not run from cli.mjs (tests, an import)", () => {
     expect(commandName(["node", "/x/vitest.mjs"], { PATH: "" })).toBe("agent-stack");
+  });
+
+  it("defect 137: node bin/cli.mjs when the CLI file is inside the project directory", () => {
+    const { cli } = layout();
+    const project = dirname(dirname(cli));
+    expect(commandName(["node", cli], { PATH: "" }, project)).toBe("node bin/cli.mjs");
+  });
+
+  it("defect 137: the relative form wins over an agent-stack on PATH, and follows a symlinked project", () => {
+    const { cli, bin } = layout();
+    symlinkSync(cli, join(bin, "agent-stack"));
+    chmodSync(cli, 0o755);
+    const link = join(dirname(bin), "link");
+    symlinkSync(dirname(dirname(cli)), link);
+    expect(commandName(["node", cli], { PATH: bin }, link)).toBe("node bin/cli.mjs");
+  });
+
+  it("defect 137: a CLI in a sibling folder whose name starts like the project's is not inside it", () => {
+    const { cli } = layout("pkg-other");
+    const project = join(dirname(dirname(dirname(cli))), "pkg");
+    mkdirSync(project);
+    expect(commandName(["node", cli], { PATH: "" }, project)).toBe(`node ${cli}`);
   });
 });
 

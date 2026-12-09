@@ -4,7 +4,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
-import { basename, delimiter, isAbsolute, join } from "node:path";
+import { basename, delimiter, isAbsolute, join, relative, sep } from "node:path";
 import { toolVersion } from "../../claude/harness.js";
 import { RunError } from "../errors.js";
 
@@ -46,16 +46,33 @@ const shellWord = (p: string): string => (/^[A-Za-z0-9_./~+-]+$/.test(p) ? p : `
 
 let cached: string | null = null;
 
+/** `file` relative to `dir` when it is inside `dir` (symlinks followed), or null. */
+function inside(dir: string, file: string): string | null {
+  const root = real(dir);
+  if (root === null) return null;
+  const rel = relative(root, file);
+  return rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel) ? null : rel;
+}
+
 /**
- * The command name (AC-73): `agent-stack` when the one on PATH is the running cli.mjs (symlinks followed) or
- * prints the same version (a pnpm shim); otherwise `node <the running cli.mjs>`. Found once per process. When the
- * driver does not run from cli.mjs (tests, an import), it is `agent-stack`.
+ * The command name (AC-73): `node <relative path>` when the running cli.mjs is inside the project directory
+ * (defect 137: the sandbox exclusion matches only the relative form). Else `agent-stack` when the one on PATH is
+ * the running cli.mjs (symlinks followed) or prints the same version (a pnpm shim); otherwise `node <the running
+ * cli.mjs>`. Found once per process. When the driver does not run from cli.mjs (tests, an import), it is
+ * `agent-stack`.
  */
-export function commandName(argv: readonly string[] = process.argv, env: NodeJS.ProcessEnv = process.env): string {
+export function commandName(
+  argv: readonly string[] = process.argv,
+  env: NodeJS.ProcessEnv = process.env,
+  projectDir: string = process.cwd()
+): string {
   if (cached !== null && argv === process.argv) return cached;
   const script = argv[1] ? real(argv[1]) : null;
   let name = "agent-stack";
-  if (script !== null && basename(script) === "cli.mjs") {
+  const local = script !== null && basename(script) === "cli.mjs" ? inside(projectDir, script) : null;
+  if (local !== null) {
+    name = `node ${shellWord(local)}`;
+  } else if (script !== null && basename(script) === "cli.mjs") {
     const found = onPath(env);
     let same = found !== null && real(found) === script;
     if (!same && found !== null) {

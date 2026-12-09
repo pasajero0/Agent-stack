@@ -2,6 +2,11 @@
 
 ## 0.6.12 (unreleased)
 
+- **The driver no longer falls into the OS sandbox through an absolute path** (#137). The sandbox exclusion matches
+  `node bin/cli.mjs`, but the card hint printed `node /abs/.../bin/cli.mjs`. Now every printed command uses the
+  relative form when the CLI file is inside the project directory. `guard-bash` refuses a driver start with an
+  absolute `bin/cli.mjs` path; `--status`, `--stats` and `--watch` still pass. Run `agent-stack update`, so your repo
+  gets the new hook.
 - **Fewer false `test-conflict` stops** (#127). Before, a changed line with an AC id and a word such as `test` could
   stop the run, also in fixture data or a comment. Now the driver stops only for a test whose title names the AC id:
   its title line changed or went away, or an `expect` or `assert` call inside it did. The card still lists the title.
