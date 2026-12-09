@@ -296,7 +296,8 @@ it here first.
   a task has a listed change, and checks each one; the accept card shows them. One exception: a test that names an
   acceptance criterion id such as AC-3 in its title pins a spec decision. If the diff of a listed test file removes
   or changes such a title, or an `expect` or `assert` call inside such a test, the driver stops at gate:limit with
-  the reason `test-conflict`, and the human decides. Fixture data, comments and new assertions do not stop it.
+  the reason `test-conflict`, and the human decides. Fixture data, comments and new assertions do not stop it. The
+  file extension picks the language of the test file. In bats, a line with `[`, `run` or `assert` is an assertion.
 - **Deferred task** — a plan task the human set aside at the limit gate (`d <reason>`). The driver saves its
   work as a patch in the run folder, resets the tree to the task's base, and goes on with the next task. A
   deferred task is not done: the accept card lists it with its reason, and the final check leaves it out.

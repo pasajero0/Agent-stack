@@ -26,7 +26,7 @@ export function pinnedTitles(dir: string, task: CycleRecord, listed: ListedChang
   for (const f of files) {
     // Defect 127: the whole file as context, so a changed assertion is seen inside its test.
     const r = git(dir, ["diff", "--no-renames", "-U1000000", task.taskBase, "--", f]);
-    if (r.ok) out.push(...removedAcTitles(r.stdout).map((t) => `${f}: ${t}`));
+    if (r.ok) out.push(...removedAcTitles(r.stdout, f).map((t) => `${f}: ${t}`));
   }
   // Q1: a title the human allowed at gate:limit (answer a) stays allowed for the task's later attempts.
   return out.filter((t) => !task.allowedChanges.includes(t));

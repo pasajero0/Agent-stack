@@ -5,7 +5,9 @@
 - **Fewer false `test-conflict` stops** (#127). Before, a changed line with an AC id and a word such as `test` could
   stop the run, also in fixture data or a comment. Now the driver stops only for a test whose title names the AC id:
   its title line changed or went away, or an `expect` or `assert` call inside it did. The card still lists the title.
-  If you answer `a`, later changes to the assertions of that test do not stop the task again.
+  If you answer `a`, later changes to the assertions of that test do not stop the task again. The file extension
+  picks the language (JS, Python, bats, Ruby), so a Python fixture in a JS test does not hide its checks. In bats,
+  a line with `[`, `run` or `assert` inside the test is an assertion.
 - **The eval runner does not start where it cannot read the process list** (this repo only, not shipped). Before the
   first try it runs the driver's cleanup probe. If the probe fails, it prints one line and exits 1: run the evals
   outside the sandbox. A try that stops at gate:cleanup-off now names that gate and its reason.

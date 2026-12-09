@@ -1,8 +1,25 @@
 /**
  * Q1, defect 127: the tests of a diff that pin an acceptance criterion and were changed. A test pins a criterion if
  * its title names an AC id (AC-3, AC_3). A change is a removed or changed title line, or a removed or changed expect
- * or assert call inside such a test. Fixture data and comments are not a change.
+ * or assert call inside such a test. Fixture data and comments are not a change. The file extension picks the
+ * language, never the text, so a fixture in another language does not change how the file is read.
  */
+
+import { extname } from "node:path";
+
+type Language = "js" | "py" | "bats" | "ruby";
+
+const EXTENSIONS: Record<string, Language> = {
+  ".ts": "js",
+  ".js": "js",
+  ".mjs": "js",
+  ".cjs": "js",
+  ".tsx": "js",
+  ".jsx": "js",
+  ".py": "py",
+  ".bats": "bats",
+  ".rb": "ruby",
+};
 
 const AC_ID = /(?:^|[^A-Za-z0-9])AC[-_]\d+(?![0-9])/;
 const JS_TEST = /(?<![\w$.])(?:it|test|describe)((?:\s*\.\s*\w+)*)\s*(?=[(`])/g;
@@ -13,6 +30,12 @@ const JS_ASSERT = /(?<![\w$.])(?:expect|assert\w*)(?:\s*\.\s*\w+)*\s*\(/g;
 const BARE_TEST = /^(?:@test|it|test|describe)\s+["']/;
 const PY_DEF = /^\s*(?:async\s+)?def\s+\w+\s*\(/;
 const PY_ASSERT = /^(?:assert\b|self\.assert\w*\s*\(|(?:with\s+)?pytest\.raises\b)/;
+const BATS_TEST = /^@test\s+["']/;
+/** A bats assertion: a `[` or `[[` test command, `run`, or an assert helper. */
+const BATS_ASSERT = /(?:^|[\s;&|!(])\[\[?(?=\s)|(?<![\w$./-])(?:run|assert\w*)(?![\w=-])/;
+const RUBY_TEST = /^(?:(?:RSpec\.)?(?:it|test|describe)(?:\s*\(\s*|\s+)["']|def\s+test_\w+)/;
+const RUBY_ASSERT = /(?<![\w$.:@])(?:expect|assert\w*)(?![\w:])|^(?:end|\})\s*\.\s*(?:to|not_to|to_not)\b/;
+const HEREDOC = /(?<!<)<<[-~]?\s*\\?["']?([A-Za-z_]\w*)/;
 
 /** One test whose title names an AC id: its title line and the expect and assert calls of its body. */
 interface PinnedTest {
@@ -36,7 +59,14 @@ function literalEnd(src: string, from: number, end: string, multiline: boolean):
  * Two copies of the source with the same length and lines: `bare` has the comments blanked; `code` also has the
  * insides of strings and regexes blanked, so only real brackets and names are left.
  */
-function mask(src: string, python: boolean): { code: string; bare: string } {
+function mask(src: string, language: Language | undefined): { code: string; bare: string } {
+  const python = language === "py";
+  /** `#` starts a comment; in bats and Ruby only at the start of a word, so `$#` is none. */
+  const hash = python || language === "bats" || language === "ruby";
+  const comment = (at: number): boolean =>
+    hash
+      ? src[at] === "#" && (python || /^[\s;]?$/.test(src[at - 1] ?? ""))
+      : src.startsWith("//", at) || src.startsWith("/*", at);
   const code = src.split("");
   const bare = src.split("");
   const blank = (chars: string[], from: number, to: number): void => {
@@ -57,8 +87,8 @@ function mask(src: string, python: boolean): { code: string; bare: string } {
   let i = 0;
   while (i < src.length) {
     const c = src[i] ?? "";
-    if (python ? c === "#" : src.startsWith("//", i) || src.startsWith("/*", i)) {
-      const block = src[i + 1] === "*" && !python;
+    if (comment(i)) {
+      const block = !hash && src[i + 1] === "*";
       const found = src.indexOf(block ? "*/" : "\n", i + 2);
       const end = found < 0 ? src.length : found + (block ? 2 : 0);
       blank(code, i, end);
@@ -67,7 +97,7 @@ function mask(src: string, python: boolean): { code: string; bare: string } {
       continue;
     }
     const triple = python && (src.startsWith('"""', i) || src.startsWith("'''", i));
-    const regex = !python && c === "/" && /^$|[(,=:[!&|?{};+\-*%~^}>]/.test(last);
+    const regex = !hash && c === "/" && /^$|[(,=:[!&|?{};+\-*%~^}>]/.test(last);
     if (c === '"' || c === "'" || regex) {
       const quote = triple ? c.repeat(3) : c;
       const end = literalEnd(src, i + quote.length, quote, triple);
@@ -78,7 +108,7 @@ function mask(src: string, python: boolean): { code: string; bare: string } {
         continue;
       }
     }
-    if (c === "`" && !python) {
+    if (c === "`" && !hash) {
       i = template(i + 1);
       last = "a";
       continue;
@@ -154,34 +184,71 @@ function jsTests(code: string, bare: string): PinnedTest[] {
   return out;
 }
 
-/** The pinned tests that are read line by line: a Python `def` (body by indentation), and bats and Ruby titles. */
-function lineTests(code: string, bare: string): PinnedTest[] {
+const indent = (l: string): number => l.length - l.trimStart().length;
+
+/** The last line of the assertion that starts at line `from`. */
+function assertEnd(lines: string[], from: number, language: Language | undefined): number {
+  let end = from;
+  const text = (at: number): string => (lines[at] ?? "").trim();
+  if (language === "bats") {
+    while (text(end).endsWith("\\") && end + 1 < lines.length) end++;
+    return end;
+  }
+  const ruby = language === "ruby";
+  for (let d = depth(text(end)); end + 1 < lines.length; d += depth(text(++end))) {
+    if (d <= 0 && !(ruby && (/[\\,.]$/.test(text(end)) || text(end + 1).startsWith(".")))) break;
+  }
+  return end;
+}
+
+/** The assertions of the body of the test whose title is at line `at`. */
+function bodyAsserts(lines: string[], shown: string[], at: number, language: Language | undefined): string[] {
+  const bats = language === "bats";
+  const assert = bats ? BATS_ASSERT : language === "ruby" ? RUBY_ASSERT : PY_ASSERT;
+  const base = indent(lines[at] ?? "");
+  const asserts: string[] = [];
+  for (let j = at + 1; j < lines.length; j++) {
+    const text = (lines[j] ?? "").trim();
+    const outer = text !== "" && indent(lines[j] ?? "") <= base;
+    // A bats body ends at its closing brace, so it need not be indented; the others end by indentation.
+    if (bats ? (outer && text.startsWith("}")) || BATS_TEST.test(text) : outer && !/^[)\]"']/.test(text)) break;
+    const end = assert.test(text) ? assertEnd(lines, j, language) : j;
+    if (assert.test(text)) asserts.push(squash(shown.slice(j, end + 1).join("\n")));
+    j = end;
+    // The text of a bats heredoc is data: it holds no assertion and does not end the body.
+    const word = bats && text.includes("<<") ? HEREDOC.exec(shown[j] ?? "")?.[1] : undefined;
+    const close = word === undefined ? -1 : shown.findIndex((l, k) => k > j && l.trim() === word);
+    if (close > 0) j = close;
+  }
+  return asserts;
+}
+
+/** The pinned tests that are read line by line: Python, bats and Ruby. */
+function lineTests(code: string, bare: string, language: Language | undefined): PinnedTest[] {
   const lines = code.split("\n");
   const shown = bare.split("\n");
-  const indent = (l: string): number => l.length - l.trimStart().length;
+  const isTitle = (line: string): boolean => {
+    if (language === "py") return PY_DEF.test(line);
+    if (language === "bats") return BATS_TEST.test(line.trim());
+    if (language === "ruby") return RUBY_TEST.test(line.trim());
+    return PY_DEF.test(line) || BARE_TEST.test(line.trim());
+  };
   return lines.flatMap((line, i) => {
     const title = (shown[i] ?? "").trim();
-    const def = PY_DEF.test(line);
-    if (!(def || BARE_TEST.test(line.trim())) || !AC_ID.test(title)) return [];
-    const asserts: string[] = [];
-    for (let j = i + 1; def && j < lines.length; j++) {
-      const text = (lines[j] ?? "").trim();
-      if (text !== "" && indent(lines[j] ?? "") <= indent(line) && !/^[)\]"']/.test(text)) break;
-      if (!PY_ASSERT.test(text)) continue;
-      let end = j;
-      for (let d = depth(text); d > 0 && end + 1 < lines.length; ) d += depth(lines[++end] ?? "");
-      asserts.push(squash(shown.slice(j, end + 1).join("\n")));
-      j = end;
-    }
-    return [{ title, asserts }];
+    if (!isTitle(line) || !AC_ID.test(title)) return [];
+    // With no known language, only a `def` has a body that can be read.
+    const body = language !== undefined || PY_DEF.test(line);
+    return [{ title, asserts: body ? bodyAsserts(lines, shown, i, language) : [] }];
   });
 }
 
-function pinnedTests(lines: string[]): PinnedTest[] {
-  const src = lines.join("\n");
-  const python = lines.some((l) => PY_DEF.test(l) && /:\s*(?:#.*)?$/.test(l));
-  const { code, bare } = mask(src, python);
-  return [...(python ? [] : jsTests(code, bare)), ...lineTests(code, bare)];
+/** A file with an unknown extension is masked as JS and searched for both kinds of title. */
+function pinnedTests(lines: string[], language: Language | undefined): PinnedTest[] {
+  const { code, bare } = mask(lines.join("\n"), language);
+  return [
+    ...(language === undefined || language === "js" ? jsTests(code, bare) : []),
+    ...(language === "js" ? [] : lineTests(code, bare, language)),
+  ];
 }
 
 /** For each title: how many tests carry it, and their assertions. */
@@ -199,12 +266,13 @@ function byTitle(tests: PinnedTest[]): Map<string, { count: number; asserts: str
  * the diff only as far as the diff shows it, so the caller asks git for the whole file as context. It compares the
  * old and the new side by title, so a test that only moved or was indented again is no change; a new assertion is none.
  */
-export function removedAcTitles(diff: string): string[] {
+export function removedAcTitles(diff: string, file = ""): string[] {
+  const language = EXTENSIONS[extname(file).toLowerCase()];
   const lines = diff.split(/\r?\n/);
   const side = (mark: "-" | "+"): string[] =>
     lines.filter((l) => (l.startsWith(mark) && !l.startsWith(mark.repeat(3))) || l.startsWith(" ")).map((l) => l.slice(1));
-  const after = byTitle(pinnedTests(side("+")));
-  return [...byTitle(pinnedTests(side("-")))]
+  const after = byTitle(pinnedTests(side("+"), language));
+  return [...byTitle(pinnedTests(side("-"), language))]
     .filter(([title, before]) => {
       const now = after.get(title);
       if (!now || now.count < before.count) return true;

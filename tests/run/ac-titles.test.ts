@@ -58,4 +58,47 @@ describe("defect 127: only a title or an assertion tied to a criterion is a chan
     expect(removedAcTitles(diff(` ${def}`, "     # it's counted", "-    assert count() == 1", "+    assert count() == 2"))).toEqual([def]);
     expect(removedAcTitles(diff(` ${def}`, "     assert count() == 1", " def test_other():", "-    assert count() == 1", "+    assert count() == 2"))).toEqual([]);
   });
+
+  it("defect 127: a JS file with a python fixture still has its AC titles and assertions checked", () => {
+    const fixture = [" const py = `", " def test_x():", "     assert 1", " `;"];
+    for (const ext of ["ts", "js", "mjs", "cjs", "tsx", "jsx"]) {
+      const file = `tests/t.test.${ext}`;
+      expect(removedAcTitles(diff(...fixture, ` ${TITLE}`, "-  expect(n).toBe(1);", "+  expect(n).toBe(2);", " });"), file)).toEqual([TITLE]);
+      expect(removedAcTitles(diff(...fixture, `-${TITLE}`, '+it("AC-3: sums", () => {', " });"), file)).toEqual([TITLE]);
+    }
+  });
+
+  it("defect 127: the file extension picks python, not the text", () => {
+    const def = "def test_AC_3_counts(";
+    const lines = [` ${def}`, "     a,", " ):", "-    assert a // 2 == 1", "+    assert a // 2 == 2"];
+    expect(removedAcTitles(diff(...lines), "tests/test_t.py")).toEqual([def]);
+  });
+
+  it("defect 127: a changed assertion in a bats AC test flags its title", () => {
+    const title = '@test "AC-3: counts" {';
+    const change = (from: string, to: string): string[] =>
+      removedAcTitles(diff(` ${title}`, '   ls "$dir"/*', "   cat <<EOF", " }", " EOF", `-${from}`, `+${to}`, " }"), "tests/t.bats");
+    expect(change('  [ "$status" -eq 0 ]', '  [ "$status" -eq 1 ]')).toEqual([title]);
+    expect(change('  [[ "$output" == *a* ]]', '  [[ "$output" == *b* ]]')).toEqual([title]);
+    expect(change("  run count a", "  run count b")).toEqual([title]);
+    expect(change('  assert_output "1"', '  assert_output "2"')).toEqual([title]);
+    expect(change('  local row="run AC-3 [ old ]"', '  local row="run AC-3 [ new ]"')).toEqual([]);
+    expect(change("  # [ 1 -eq 1 ]", "  # [ 1 -eq 2 ]")).toEqual([]);
+    expect(removedAcTitles(diff(` ${title}`, "   true", " }", ' @test "other" {', "-  [ 1 -eq 1 ]", "+  [ 1 -eq 2 ]", " }"), "tests/t.bats")).toEqual([]);
+  });
+
+  it("defect 127: a changed assertion in a Ruby AC test flags its title", () => {
+    const title = 'it "AC-3: counts" do';
+    const change = (from: string, to: string): string[] =>
+      removedAcTitles(diff(` ${title}`, "   n = count", `-${from}`, `+${to}`, " end"), "spec/t_spec.rb");
+    expect(change("  expect(n).to eq(1)", "  expect(n).to eq(2)")).toEqual([title]);
+    expect(change("  assert_equal 1, n", "  assert_equal 2, n")).toEqual([title]);
+    expect(change('  row = "expect AC-3 old"', '  row = "expect AC-3 new"')).toEqual([]);
+    expect(removedAcTitles(diff(` ${title}`, "   expect(n)", "-    .to eq(1)", "+    .to eq(2)", " end"), "spec/t_spec.rb")).toEqual([title]);
+    expect(removedAcTitles(diff(` ${title}`, "   expect do", "     count", "-  end.to raise_error(A)", "+  end.to raise_error(B)", " end"), "spec/t_spec.rb")).toEqual([title]);
+    expect(removedAcTitles(diff(` ${title}`, " end", ' it "other" do', "-  expect(1).to eq(1)", "+  expect(1).to eq(2)", " end"), "spec/t_spec.rb")).toEqual([]);
+    for (const head of ['RSpec.describe("AC-3: group") do', "def test_AC_3_counts"]) {
+      expect(removedAcTitles(diff(`-${head}`, " end"), "spec/t_spec.rb")).toEqual([head]);
+    }
+  });
 });
