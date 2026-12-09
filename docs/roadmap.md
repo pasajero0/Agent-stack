@@ -80,7 +80,7 @@ Not now: a second line of work on this machine. First: fast checks, a waiting lo
 | --- | --- | --- |
 | К1 | Runs on 2–3 real outside projects | on each: `init`, one story and one task to the end, no manual settings edits |
 | К2 | Unused parts removed (3.Z1) | nothing left that no driver step and no hook uses; list in CHANGELOG |
-| К3 | Security and sandbox | done in 0.5.4 (К3.1–К3.5); README Limits names what stays open |
+| К3 | Security and sandbox | К3.1–К3.4 done in 0.5.4; К3.5 (one check on Linux) open: CI installs the Linux sandbox tools, but Linux is not checked (0.5.4 CHANGELOG); README Limits names what stays open |
 | К4 | Stable contract | `gates.json`, CLI flags, exit codes, run file frozen and tested; `update` from any 0.4–0.6 |
 | К5 | First 10 minutes | `init` → first run without editing `settings*.json`; each refusal says the next action |
 | К6 | Tests do not depend on the machine | cause `test-depends-on-machine` does not repeat for 2 releases |
@@ -111,6 +111,8 @@ Not now: a second line of work on this machine. First: fast checks, a waiting lo
     draft (`.claude/tmp/adr-task-brief-draft.md`); release 0.6.13.
 
 ## Backlog (one line each; full text in the old plan, see the last section)
+
+Items lost in the 08/12 compression and not yet sorted: `docs/backlog.md` (#144).
 
 Driver speed and stops:
 - Measure harness waste: test reruns without an edit, repeated reads (0.6.10 item 7).
@@ -179,14 +181,10 @@ Harness, docs, reach:
 
 | # | Defect |
 | --- | --- |
-| 125 | vitest hang; a silence limit exists, off by default |
-| 127 | a detector reads all lines instead of names |
-| 130 | a role cannot rename files; the human runs `git mv` |
-| 133 | related check on core files runs almost the whole slow group (partly measured) |
-| 134 | base check red under load: spawn-heavy engine tests hit time limits |
-| 137 | operator command form: an absolute path falls into the sandbox |
-| 138 | the Mac slept during operator tests: no keep-awake outside the driver |
-| 139 | `clean-deprecated` writes a commit body line over 100 characters |
+| 43 | a 3 s time limit fails a fast test on a loaded machine (with #50) |
+| 50 | tests with hard time limits (3–20 s) fail on a loaded machine; the driver counts them as red |
+| 125 | vitest hang; the silence limit is on since 09/12 (`run.checkSilentMin: 5`), not yet seen working live |
+| 144 | backlog items lost in the plan compression; kept in `docs/backlog.md` until sorted |
 
 ## Where the detail lives
 
