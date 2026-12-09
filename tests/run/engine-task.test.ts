@@ -217,7 +217,7 @@ describe("task run: attempts, review and the fuse", () => {
     expect(out).toContain("━━ Stopped: test-conflict ━━");
     expect(out).toContain("tests/readme.test.ts:has the line");
     expect(out).toContain("the test wants broken");
-    expect(out).toMatch(/r <text> — retry with your answer for the implementer/);
+    expect(out).toMatch(/retry \(r\) <text> — retry with your answer for the implementer/);
     // The attempt's edits are kept for the retry.
     expect(readFileSync(join(r.dir, "README.md"), "utf8")).toBe("# demo\nhalf\n");
 
@@ -254,7 +254,7 @@ describe("task run: attempts, review and the fuse", () => {
     expect(run.limitReason).toBe("tests-changed");
     expect(run.returnTo).toBe("checks:task-1");
     expect(text(r)).toContain("deleted test file tests/readme.test.ts");
-    expect(text(r)).toMatch(/a — allow exactly these/);
+    expect(text(r)).toMatch(/allow \(a\) — allow exactly these/);
 
     const code = await resumeRun({ ...r.opts({ gate: ["a", "a"] }) });
     expect(code, text(r)).toBe(0);

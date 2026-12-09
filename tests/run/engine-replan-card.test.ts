@@ -77,7 +77,7 @@ describe("replan1: the changed-spec card (AC-1)", () => {
     expect(f).toContain("after p: the plan role rebuilds the sub-tasks not done; then gate:plan-approve");
     expect(f.indexOf("after a: back to gate:plan-approve with the same plan")).toBeLessThan(f.indexOf("after p: the plan role rebuilds the sub-tasks not done; then gate:plan-approve"));
     expect(r.run().card?.prompts[0]?.answers.map((a) => a.key)).toEqual(["a", "p", "r", "c"]);
-    expect(r.run().card?.prompts[0]?.answers[1]).toEqual({ key: "p", follows: "text", label: "approve, then rebuild the sub-tasks not done against the new spec" });
+    expect(r.run().card?.prompts[0]?.answers[1]).toEqual({ key: "p", word: "replan", follows: "text", label: "approve, then rebuild the sub-tasks not done against the new spec" });
   });
 
   it("replan1 AC-1: a criterion that changes only in whitespace is not listed as changed", async () => {

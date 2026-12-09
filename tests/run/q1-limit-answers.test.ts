@@ -99,7 +99,7 @@ describe("Q1: the human's answers at gate:limit", () => {
     }
     const r = repo({ test: "test ! -f bad.txt" });
     await toAttemptsStop(r);
-    expect(text(r)).toMatch(/v — I fixed it by hand/);
+    expect(text(r)).toMatch(/fixed \(v\) — I fixed it by hand/);
   });
 
   it("v04 AC-93: v after a hand commit goes on to the commit and gate:accept with no implement call and no attempt counted", async () => {

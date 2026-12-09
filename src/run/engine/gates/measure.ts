@@ -12,7 +12,7 @@ import { RunError } from "../../errors.js";
 import { git, headSha } from "../../git.js";
 import { isFixId } from "../../task-ids.js";
 import type { MeasureName, MeasureResult, Measures } from "../../types.js";
-import { A, Facts, GateChanged, invalid, showCard, type CardInput } from "../card.js";
+import { A, Facts, GateChanged, invalid, readLine, showCard, type CardInput } from "../card.js";
 import { Interrupted, resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { driverCheck } from "../driver-check.js";
 import { ask, comment, NO_INPUT, recordGate } from "./common.js";
@@ -169,8 +169,8 @@ function measureCard(ctx: Ctx, m: Measures): CardInput {
         text: "the measurements failed",
         default: null,
         answers: [
-          { key: "f", follows: "text", label: "fix (a text follows; it becomes a fix task)" },
-          { key: "a", follows: "text", label: "accept (a reason follows)" },
+          { key: "f", word: "fix", follows: "text", label: "fix (a text follows; it becomes a fix task)" },
+          { key: "a", word: "accept", follows: "text", label: "accept (a reason follows)" },
           A.cancel,
         ],
       },
@@ -270,7 +270,8 @@ export const measureGate: StepHandler = async (ctx) => {
   for (;;) {
     const a = await ask(ctx, "measure> ");
     if (a === null) return NO_INPUT;
-    const s = a.trim();
+    const s = readLine(ctx, a.trim());
+    if (s === null) continue;
     if (s === "c") {
       recordGate(ctx, "gate:measure", "cancel");
       return { type: "cancel" };

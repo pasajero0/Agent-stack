@@ -120,7 +120,9 @@ const CARD_GATES: readonly CardGate[] = ["answers", "spec-merge", "spec-approve"
 function cardAnswer(v: unknown, f: string): CardAnswer {
   const o = obj(v, f);
   const follows = o.follows === null ? null : oneOf(["text", "number"] as const, o.follows, `${f}.follows`);
-  return { key: str(o.key, f), follows, label: str(o.label, f) };
+  const key = str(o.key, f);
+  // A card kept by an older driver has no word: the key stands for it.
+  return { key, word: o.word === undefined ? key : str(o.word, `${f}.word`), follows, label: str(o.label, f) };
 }
 
 function cardPrompt(v: unknown, f: string): CardPrompt {

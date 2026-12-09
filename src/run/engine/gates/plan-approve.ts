@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { checkAllowed } from "../../allow-list.js";
 import { writeRun } from "../../store.js";
-import { A, decisionFacts, Facts, GateChanged, invalid, sha256, showCard, type CardInput } from "../card.js";
+import { A, decisionFacts, Facts, GateChanged, invalid, readLine, sha256, showCard, type CardInput } from "../card.js";
 import { Interrupted, newTask, resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { driverCheck } from "../driver-check.js";
 import { deletePlan, planPath, planSha256, readPlan, readSpec, type PlanSubtask } from "../plan-file.js";
@@ -254,7 +254,8 @@ export const planApproveGate: StepHandler = async (ctx) => {
   for (;;) {
     const a = await ask(ctx, "plan> ");
     if (a === null) return NO_INPUT;
-    const s = a.trim();
+    const s = readLine(ctx, a.trim());
+    if (s === null) continue;
     if ((s === "a" || s === "r" || s.startsWith("r ")) && specChanged(ctx)) return toSpecApprove(ctx);
     if ((s === "a" || s === "r" || s.startsWith("r ")) && run.card?.source !== planSource(ctx, stage)) {
       // The plan (or, with a refused verify, the allow list) changed while the gate waited: show the new card first (AC-68, allow1 AC-9).

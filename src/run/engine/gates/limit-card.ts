@@ -34,38 +34,38 @@ export function limitPrompt(reason: string, routing: Routing, scope?: LimitScope
   const attempt = r ? `a new attempt, ${r.model} · ${r.effort}` : "a new attempt";
   switch (reason) {
     case "fuse":
-      return { text: "raise the fuse for this run (in its own unit, above what is used), or cancel", answers: [{ key: "f", follows: "number", label: "new limit" }, A.cancel] };
+      return { text: "raise the fuse for this run (in its own unit, above what is used), or cancel", answers: [{ key: "f", word: "limit", follows: "number", label: "new limit" }, A.cancel] };
     case "decision":
-      return { text: "answer the role's questions", answers: [{ key: "r", follows: "text", label: "retry with your answer (the role gets it)" }, A.cancel] };
+      return { text: "answer the role's questions", answers: [{ key: "r", word: "retry", follows: "text", label: "retry with your answer (the role gets it)" }, A.cancel] };
     case "tests-changed":
       return {
         text: "allow these test changes, or send the task back",
         // Q1: a changed test is not the model's weakness, so this attempt keeps the route of the attempt before.
-        answers: [{ key: "a", follows: null, label: "allow exactly these (the checks run next)" }, { key: "r", follows: "text", label: "retry with a comment (a new attempt on the same route)" }, A.cancel],
+        answers: [{ key: "a", word: "allow", follows: null, label: "allow exactly these (the checks run next)" }, { key: "r", word: "retry", follows: "text", label: "retry with a comment (a new attempt on the same route)" }, A.cancel],
       };
     case "test-conflict":
       return {
         text: "fix the test or the spec by hand if needed, then answer the implementer",
         answers: [
-          ...(scope?.titles === true ? [{ key: "a", follows: "text" as const, label: "allow exactly the test titles listed above, with a reason (the checks run next; no attempt is counted)" }] : []),
-          { key: "r", follows: "text", label: "retry with your answer for the implementer (no attempt is counted)" },
+          ...(scope?.titles === true ? [{ key: "a", word: "allow", follows: "text" as const, label: "allow exactly the test titles listed above, with a reason (the checks run next; no attempt is counted)" }] : []),
+          { key: "r", word: "retry", follows: "text", label: "retry with your answer for the implementer (no attempt is counted)" },
           A.cancel,
         ],
       };
     case "refused-command":
       return {
         text: "change the command or the allow list by hand, then retry; or cancel",
-        answers: [{ key: "r", follows: null, label: `retry (gates.json and ${scope?.plan ?? PLAN_FILE} are read again; no attempt is counted)` }, A.cancel],
+        answers: [{ key: "r", word: "retry", follows: null, label: `retry (gates.json and ${scope?.plan ?? PLAN_FILE} are read again; no attempt is counted)` }, A.cancel],
       };
     case "network":
       return {
         text: "check the network or proxy, then retry; or cancel",
-        answers: [{ key: "r", follows: null, label: "retry (the same call again; no attempt is counted)" }, A.cancel],
+        answers: [{ key: "r", word: "retry", follows: null, label: "retry (the same call again; no attempt is counted)" }, A.cancel],
       };
     case "load":
       return {
         text: "stop what else loads the machine, then retry; or cancel",
-        answers: [{ key: "r", follows: null, label: "retry (the load is read again; no attempt is counted)" }, A.cancel],
+        answers: [{ key: "r", word: "retry", follows: null, label: "retry (the load is read again; no attempt is counted)" }, A.cancel],
       };
     case "attempts":
     case "blocked":
@@ -73,19 +73,19 @@ export function limitPrompt(reason: string, routing: Routing, scope?: LimitScope
       return {
         text: "retry (r may be followed by a comment for the implementer), say you fixed the task by hand, or cancel",
         answers: [
-          { key: "r", follows: null, label: `retry (${attempt})` },
-          { key: "v", follows: null, label: "I fixed it by hand (the checks run again; no attempt is counted)" },
+          { key: "r", word: "retry", follows: null, label: `retry (${attempt})` },
+          { key: "v", word: "fixed", follows: null, label: "I fixed it by hand (the checks run again; no attempt is counted)" },
           ...(defersOffered(reason, scope)
             ? [
-                { key: "d", follows: "text" as const, label: "defer this task (its work is saved as a patch and reset; the next task starts)" },
-                { key: "e", follows: "text" as const, label: "replace this task's verify (the checks run again; no attempt is counted)" },
+                { key: "d", word: "defer", follows: "text" as const, label: "defer this task (its work is saved as a patch and reset; the next task starts)" },
+                { key: "e", word: "edit", follows: "text" as const, label: "replace this task's verify (the checks run again; no attempt is counted)" },
               ]
             : []),
           A.cancel,
         ],
       };
     default:
-      return { text: "retry or cancel", answers: [{ key: "r", follows: null, label: `retry (${attempt})` }, A.cancel] };
+      return { text: "retry or cancel", answers: [{ key: "r", word: "retry", follows: null, label: `retry (${attempt})` }, A.cancel] };
   }
 }
 

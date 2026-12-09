@@ -6,7 +6,8 @@
 import { RunError } from "../../errors.js";
 import { nonePrompter } from "../../gate.js";
 import { releaseLock, writeRun } from "../../store.js";
-import { A, cardText, Facts, GateChanged, invalid, showCard } from "../card.js";
+import type { CardAnswer } from "../../types.js";
+import { A, cardText, Facts, GateChanged, invalid, readAnswer, readLine, showCard } from "../card.js";
 import { commandName } from "../command.js";
 import { resumeHint, type Ctx } from "../context.js";
 import { answerSourceOf, ask, recordGate } from "./common.js";
@@ -14,7 +15,8 @@ import { cancelledText } from "../end-texts.js";
 
 export type CleanupOffOutcome = "go-on" | "cancel" | "wait";
 
-const KEYS = "g (go on without cleanup) | c (cancel)";
+export const GO_ON: CardAnswer ={ key: "g", word: "go-on", follows: null, label: "go on without cleanup" };
+const KEYS = "go-on (g) | cancel (c)";
 
 /**
  * F1: under `--answer` a run that waits at another gate keeps that gate's card. The first answer must be `g`
@@ -24,7 +26,8 @@ async function goOnFirst(ctx: Ctx, reason: string): Promise<CleanupOffOutcome> {
   const { run } = ctx;
   const at = run.card === null ? run.next : `gate:${run.card.gate}`;
   const first = await ask(ctx, "cleanup-off> ");
-  if (first?.trim() !== "g") {
+  const firstLine = first === null ? null : readAnswer(first.trim(), [GO_ON]);
+  if (firstLine === null || "refused" in firstLine || firstLine.line !== "g") {
     run.status = "waiting";
     writeRun(ctx.projectDir, run);
     throw new RunError(
@@ -62,7 +65,7 @@ export async function cleanupOffGate(ctx: Ctx, reason: string): Promise<CleanupO
     title: "Cleanup is off",
     facts: f.list,
     keep: f.keep,
-    prompts: [{ text: "go on without cleanup", default: null, answers: [{ key: "g", follows: null, label: "go on without cleanup" }, A.cancel] }],
+    prompts: [{ text: "go on without cleanup", default: null, answers: [GO_ON, A.cancel] }],
     hint: resumeHint(run.id),
   };
   try {
@@ -76,7 +79,8 @@ export async function cleanupOffGate(ctx: Ctx, reason: string): Promise<CleanupO
         ctx.out(`Waiting at gate:cleanup-off for your answer (${KEYS}): ${resumeHint(run.id)} --answer <answer>`);
         return "wait";
       }
-      const s = a.trim();
+      const s = readLine(ctx, a.trim());
+      if (s === null) continue;
       if (s === "g") {
         // The decisions belong to the gate the run waited at before; its card shows them again.
         const decisions = run.humanDecisions;

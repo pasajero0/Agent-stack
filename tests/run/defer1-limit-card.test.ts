@@ -71,8 +71,8 @@ describe("defer1: d and e on the gate:limit card", () => {
 /** A verify longer than the card's cut length (100 chars), so the test sees that it is kept whole. */
 const LONG_VERIFY = `test -f hello.txt && test -n "${"x".repeat(120)}"`;
 const PLAN: PlanSubtask[] = [{ id: "T1", ac: ["AC-1"], desc: "create the hello file", verify: LONG_VERIFY }, TWO_TASKS[1] as PlanSubtask];
-const D_LABEL = "d <text> — defer this task (its work is saved as a patch and reset; the next task starts)";
-const E_LABEL = "e <text> — replace this task's verify (the checks run again; no attempt is counted)";
+const D_LABEL = "defer (d) <text> — defer this task (its work is saved as a patch and reset; the next task starts)";
+const E_LABEL = "edit (e) <text> — replace this task's verify (the checks run again; no attempt is counted)";
 const NEW_INVALID = "Answer r (retry, text may follow), v (fixed by hand), d <reason> (defer), e <command> (new verify) or c (cancel).";
 const OLD_INVALID = "Answer r (retry, text may follow), v (fixed by hand) or c (cancel).";
 const REFUSED = "The gate keeps waiting; nothing was applied.";

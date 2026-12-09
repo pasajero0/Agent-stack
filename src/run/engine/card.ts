@@ -18,7 +18,36 @@ function shownFact(fact: string, keep: boolean): string {
   return `${fact.slice(0, CUT - 1)}…`;
 }
 
-const answerText = (a: CardAnswer): string => `${a.key}${a.follows === null ? "" : ` <${a.follows}>`} — ${a.label}`;
+/** An answer as the card and the waiting line name it: the word first, then the letter: `accept (a)`. */
+export const answerName = (a: CardAnswer): string => (a.word === undefined || a.word === a.key ? a.key : `${a.word} (${a.key})`);
+
+const answerText = (a: CardAnswer): string => `${answerName(a)}${a.follows === null ? "" : ` <${a.follows}>`} — ${a.label}`;
+
+/**
+ * The one parser of a gate line: the answer's word (any case) or its letter, then the text. Returns the line in
+ * its letter form (`retry fix it` → `r fix it`), so a gate reads a word as it reads the letter. A word the card
+ * does not list is refused with the words it takes.
+ */
+export function readAnswer(line: string, answers: readonly CardAnswer[]): { line: string } | { refused: string } {
+  const m = /^(\S+)(?:\s+([\s\S]*))?$/.exec(line);
+  const tok = m?.[1];
+  if (tok === undefined) return { line };
+  const lower = tok.toLowerCase();
+  const hit = answers.find((a) => a.word === lower && a.word !== a.key);
+  if (hit !== undefined) return { line: m?.[2] === undefined || m[2] === "" ? hit.key : `${hit.key} ${m[2]}` };
+  if (answers.some((a) => a.key === tok) || !/^[A-Za-z][A-Za-z-]+$/.test(tok)) return { line };
+  return { refused: `"${tok}" is not an answer at this gate. It takes: ${answers.map(answerName).join(", ")}.` };
+}
+
+/** The gate's line through the parser, using the answers of the kept card; null when refused (the gate asked again or threw). */
+export function readLine(ctx: Ctx, line: string): string | null {
+  const r = readAnswer(line, ctx.run.card?.prompts[0]?.answers ?? []);
+  if ("refused" in r) {
+    invalid(ctx, r.refused);
+    return null;
+  }
+  return r.line;
+}
 
 /** The card as the terminal shows it (AC-68). */
 export function cardText(card: GateCard): string {
@@ -92,9 +121,9 @@ export class Facts {
 }
 
 export const A = {
-  approve: { key: "a", follows: null, label: "approve" },
-  reject: { key: "r", follows: "text", label: "reject (a comment follows)" },
-  cancel: { key: "c", follows: null, label: "cancel" },
+  approve: { key: "a", word: "approve", follows: null, label: "approve" },
+  reject: { key: "r", word: "reject", follows: "text", label: "reject (a comment follows)" },
+  cancel: { key: "c", word: "cancel", follows: null, label: "cancel" },
 } as const satisfies Record<string, CardAnswer>;
 
 /**

@@ -14,7 +14,8 @@ import { realProcesses, type ProcessIo } from "../proc-list.js";
 import type { AnswerSource, Mode, RunFile } from "../types.js";
 import type { RunConfig } from "../types-modules.js";
 import { resumeHint, type Ctx, type ModeSteps } from "./context.js";
-import { cleanupOffGate } from "./gates/cleanup-off.js";
+import { cleanupOffGate, GO_ON } from "./gates/cleanup-off.js";
+import { A, readAnswer } from "./card.js";
 import { runLoop, type ExitCode } from "./loop.js";
 import { Progress } from "./progress.js";
 import { makeAwake, realAwakeIo, sweepAwake, type Awake, type AwakeIo } from "./keep-awake.js";
@@ -88,7 +89,10 @@ async function markCheckAtStart(ctx: Ctx): Promise<string | null | typeof CANCEL
     const stale = ctx.run.card?.gate === "cleanup-off";
     if (stale && ctx.answering) {
       const left = ctx.prompter.left?.() ?? [];
-      const first = left[0]?.trim();
+      // The gate's words count as its letters: `cancel` as `c`, `go-on` as `g`.
+      const raw = left[0]?.trim();
+      const read = raw === undefined ? undefined : readAnswer(raw, [GO_ON, A.cancel]);
+      const first = read === undefined || "refused" in read ? raw : read.line;
       if (first === "c") {
         // Q1: `c` still cancels the run, though the gate is gone.
         await ask(ctx, "cleanup-off> ");

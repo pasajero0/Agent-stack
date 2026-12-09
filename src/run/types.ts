@@ -148,6 +148,8 @@ export interface AnswerRecord {
 /** One answer a gate prompt takes (AC-68, Contract "Gate card"). */
 export interface CardAnswer {
   key: string;
+  /** The full word for the key, lower case, one per answer: `accept` for `a` (the shared parser takes either). */
+  word: string;
   /** What comes after the key: null for the key alone. */
   follows: "text" | "number" | null;
   label: string;

@@ -61,10 +61,10 @@ describe("defer1: approve a changed spec with a <reason> (AC-4)", () => {
     expect(facts(r)).toContain("+- **AC-2:** WHEN the greeting is read, THE SYSTEM SHALL say bye too, in one line.");
     expect(facts(r)).toContain("-- **AC-2:** WHEN the greeting is read, THE SYSTEM SHALL say bye too.");
     expect(card?.prompts[0]?.answers).toEqual([
-      { key: "a", follows: "text", label: "approve; the driver writes the ## Changes entry and commits the spec" },
-      { key: "p", follows: "text", label: "approve, then rebuild the sub-tasks not done against the new spec" },
-      { key: "r", follows: null, label: "restore the approved spec" },
-      { key: "c", follows: null, label: "cancel" },
+      { key: "a", word: "approve", follows: "text", label: "approve; the driver writes the ## Changes entry and commits the spec" },
+      { key: "p", word: "replan", follows: "text", label: "approve, then rebuild the sub-tasks not done against the new spec" },
+      { key: "r", word: "restore", follows: null, label: "restore the approved spec" },
+      { key: "c", word: "cancel", follows: null, label: "cancel" },
     ]);
     expect(card?.source).toBe(sh(r.dir, "hash-object", SPEC_PATH));
     expect(card?.source).not.toBe(sh(r.dir, "rev-parse", `HEAD:${SPEC_PATH}`));

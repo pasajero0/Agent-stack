@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { RunError } from "../../errors.js";
 import { headSha } from "../../git.js";
-import { A, decisionFacts, Facts, GateChanged, invalid, showCard } from "../card.js";
+import { A, decisionFacts, Facts, GateChanged, invalid, readLine, showCard } from "../card.js";
 import { resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { criteriaOf, readSpec, specAcIds, specPath, stageTmp } from "../plan-file.js";
 import { approveChanged, blobText, changeFacts, isReasonAnswer, isRestoreAnswer, restoreChanged, section, specBlob, specChanged, treeBlob } from "../spec-change.js";
@@ -83,9 +83,9 @@ function specApproveCard(ctx: Ctx, stage: string, file: string, blob: string, ag
             text: "approve the changed spec",
             default: null,
             answers: [
-              { key: "a", follows: "text", label: "approve; the driver writes the ## Changes entry and commits the spec" },
-              { key: "p", follows: "text", label: "approve, then rebuild the sub-tasks not done against the new spec" },
-              { key: "r", follows: null, label: "restore the approved spec" },
+              { key: "a", word: "approve", follows: "text", label: "approve; the driver writes the ## Changes entry and commits the spec" },
+              { key: "p", word: "replan", follows: "text", label: "approve, then rebuild the sub-tasks not done against the new spec" },
+              { key: "r", word: "restore", follows: null, label: "restore the approved spec" },
               A.cancel,
             ],
           }
@@ -129,7 +129,8 @@ export const specApproveGate: StepHandler = async (ctx) => {
   for (;;) {
     const a = await ask(ctx, "spec> ");
     if (a === null) return NO_INPUT;
-    const s = a.trim();
+    const s = readLine(ctx, a.trim());
+    if (s === null) continue;
     const deciding = s === "a" || (again && (isReasonAnswer(s) || isRestoreAnswer(s) || isReplanAnswer(s))) || (!again && (s === "r" || s.startsWith("r ")));
     if (deciding && treeBlob(dir, file) !== blob) {
       // The spec changed while the gate waited: show the new one before any decision (AC-68).

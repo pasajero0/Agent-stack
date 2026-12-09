@@ -8,7 +8,7 @@ import { readSpecFlow } from "../config.js";
 import { requireSameFlow } from "../spec-flow.js";
 import { releaseLock, writeRun } from "../store.js";
 import type { RunFile } from "../types.js";
-import { GateChanged } from "./card.js";
+import { answerName, GateChanged } from "./card.js";
 import { closeStep, openStep } from "./timing.js";
 import { cancelHint, Interrupted, resumeHint, type Ctx, type StepHandler } from "./context.js";
 import { CommandRefused } from "./driver-check.js";
@@ -30,7 +30,7 @@ export type ExitCode = 0 | 1 | 3;
  */
 function waitingLine(run: RunFile): string {
   const answers = run.card?.prompts[0]?.answers ?? [];
-  const keys = answers.map((a) => `${a.key}${a.follows === null ? "" : ` <${a.follows}>`}`).join(" | ");
+  const keys = answers.map((a) => `${answerName(a)}${a.follows === null ? "" : ` <${a.follows}>`}`).join(" | ");
   // AC-16 (grill1): a minor prompt that starts the input lists its keys, as a lone first prompt does.
   const minorFirst = answers.some((a) => /^m[1-9][0-9]*$/.test(a.key));
   return keys === "" || ((run.card?.prompts.length ?? 0) > 1 && !minorFirst)

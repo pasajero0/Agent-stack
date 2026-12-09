@@ -31,7 +31,7 @@ describe("gate cards (AC-68, AC-69)", () => {
     const t = text(r);
     expect(t).toMatch(/━━ Plan B1: 2 task\(s\)/);
     expect(t).toContain("Needed from you: approve the plan");
-    expect(t).toContain("a — approve · r <text> — reject");
+    expect(t).toContain("approve (a) — approve · reject (r) <text> — reject");
   });
 
   it("v04 AC-68: gate:accept starts with a summary, then time and cost; a skipped command is named once; the waiting line names the keys", async () => {
@@ -44,7 +44,7 @@ describe("gate cards (AC-68, AC-69)", () => {
     expect(facts.findIndex((f) => f.startsWith("Usage:"))).toBeLessThan(facts.findIndex((f) => f.startsWith("Diff from")));
     expect(facts).toContain("branch: B1-add-a-greeting");
     expect(facts.filter((f) => f.includes("(empty lint command)")).length).toBeLessThanOrEqual(1);
-    expect(text(r)).toMatch(/Waiting at gate:accept for your answer \(a \| r <text> \| c\): agent-stack run --resume r-\S+ --answer <answer>/);
+    expect(text(r)).toMatch(/Waiting at gate:accept for your answer \(accept \(a\) \| reject \(r\) <text> \| cancel \(c\)\): agent-stack run --resume r-\S+ --answer <answer>/);
   });
 
   it("Q1 AC-1: gate:accept lists a file marked '@deprecated delete:' with its reason", async () => {
@@ -173,7 +173,7 @@ describe("--answer (AC-70)", () => {
     const r = repo();
     await toPlanApprove(r, [plan()]);
     expect(await resumeRun({ ...r.opts(), answers: ["yes"] })).toBe(1);
-    expect(text(r)).toContain("Answer a (approve)");
+    expect(text(r)).toContain("It takes: approve (a), reject (r), cancel (c).");
     expect(r.run().status).toBe("waiting");
     expect(r.run().next).toBe("gate:plan-approve");
   });

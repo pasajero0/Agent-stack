@@ -6,7 +6,7 @@ import { markedCardLines } from "../../deprecated.js";
 import type { MeasureResult, Measures } from "../../types.js";
 import { measureLine } from "./measure.js";
 import { timeFacts } from "../timing.js";
-import { A, cardText, decisionFacts, Facts, GateChanged, invalid, showCard, type CardInput } from "../card.js";
+import { A, cardText, decisionFacts, Facts, GateChanged, invalid, readLine, showCard, type CardInput } from "../card.js";
 import { resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { acceptSource, newFixTask } from "./final-check.js";
 import { specChanged, toSpecApprove } from "../spec-change.js";
@@ -77,7 +77,7 @@ function acceptCard(ctx: Ctx, final: Measures["final"], measured: readonly Measu
     title: `Accept: ${run.mode === "story" ? (run.stage ?? "story") : "task"} · ${taskCount(run)}`,
     facts: f.list,
     keep: f.keep,
-    prompts: [{ text: "accept the result", default: null, answers: [{ ...A.approve, label: "accept" }, { ...A.reject, label: "reject (a comment follows; it becomes a fix task)" }, A.cancel] }],
+    prompts: [{ text: "accept the result", default: null, answers: [{ ...A.approve, word: "accept", label: "accept" }, { ...A.reject, label: "reject (a comment follows; it becomes a fix task)" }, A.cancel] }],
     source: acceptSource(ctx.projectDir),
     hint: resumeHint(run.id),
   };
@@ -113,7 +113,8 @@ export const acceptGate: StepHandler = async (ctx) => {
   for (;;) {
     const a = await ask(ctx, "accept> ");
     if (a === null) return NO_INPUT;
-    const s = a.trim();
+    const s = readLine(ctx, a.trim());
+    if (s === null) continue;
     if (s === "a" || s === "r" || s.startsWith("r ")) {
       if (specChanged(ctx)) return toSpecApprove(ctx);
       // AC-68: the human decides on what the card showed; a moved source measures again, then rebuilds the card.

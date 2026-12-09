@@ -39,9 +39,9 @@ describe("grill1 answers card", () => {
       text: "minor answers: m<n> and your answer on one line changes one, repeat for more; Enter keeps the other recommendations",
       default: "",
       answers: [
-        { key: "m1", follows: "text", label: "change minor answer 1 (same line)" },
-        { key: "m2", follows: "text", label: "change minor answer 2 (same line)" },
-        { key: "c", follows: null, label: "cancel" },
+        { key: "m1", word: "m1", follows: "text", label: "change minor answer 1 (same line)" },
+        { key: "m2", word: "m2", follows: "text", label: "change minor answer 2 (same line)" },
+        { key: "c", word: "cancel", follows: null, label: "cancel" },
       ],
     });
   });
@@ -66,7 +66,7 @@ describe("grill1 answers card", () => {
     const card = r.run().card;
     expect(card?.prompts[0]?.answers.map((a) => a.key)).toEqual(["m1", "m2", "c"]);
     expect(card?.prompts.map((p) => p.text)[1]).toBe("size");
-    expect(text(r)).toContain("for your answer (m1 <text> | m2 <text> | c)");
+    expect(text(r)).toContain("for your answer (m1 <text> | m2 <text> | cancel (c))");
   });
 
   it("grill1 AC-17: no minor and no bigger gives the card and prompts of today", async () => {

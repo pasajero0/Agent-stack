@@ -100,7 +100,7 @@ function answersCard(ctx: Ctx, p: ClarifyOutput, stageId: string): CardInput {
             text: "minor answers: m<n> and your answer on one line changes one, repeat for more; Enter keeps the other recommendations",
             default: "",
             answers: [
-              ...p.minor.map((_, i) => ({ key: `m${i + 1}`, follows: "text" as const, label: `change minor answer ${i + 1} (same line)` })),
+              ...p.minor.map((_, i) => ({ key: `m${i + 1}`, word: `m${i + 1}`, follows: "text" as const, label: `change minor answer ${i + 1} (same line)` })),
               A.cancel,
             ],
           },
@@ -113,7 +113,7 @@ function answersCard(ctx: Ctx, p: ClarifyOutput, stageId: string): CardInput {
     prompts: [
       ...p.questions.map((q) => ({ text: q.text, default: q.recommended, answers: cancel })),
       ...minorPrompt,
-      { text: "size", default: p.size, answers: [...SIZES.map((x) => ({ key: x, follows: null, label: x })), A.cancel] },
+      { text: "size", default: p.size, answers: [...SIZES.map((x) => ({ key: x, word: x, follows: null, label: x })), A.cancel] },
       // AC-9: with epic this prompt is not read, so its answer would be an extra one (AC-70).
       { text: "stage id (read only for task or story)", default: stageId, answers: cancel },
     ],
@@ -153,6 +153,9 @@ function writeSplit(ctx: Ctx, p: ClarifyOutput): void {
   if (dropped.length > 0) ctx.out(`  (${dropped.length} part(s) with an invalid id dropped; see split.md)`);
 }
 
+/** `c` or the word `cancel` (any case) cancels at every prompt of this gate. */
+const isCancel = (s: string): boolean => s === "c" || s.toLowerCase() === "cancel";
+
 type Size = ClarifyOutput["size"];
 const SIZES: readonly Size[] = ["task", "story", "epic"];
 const sizeOf = (s: string): Size | undefined => SIZES.find((x) => x === s);
@@ -182,7 +185,7 @@ export const answersGate: StepHandler = async (ctx) => {
     const a = await ask(ctx, `answer ${i + 1} (Enter = recommended, or type your own)> `);
     if (a === null) return NO_INPUT;
     const s = a.trim();
-    if (s === "c") return cancel();
+    if (isCancel(s)) return cancel();
     answers.push({ question: q.text, answer: s === "" ? q.recommended : s });
   }
   if (p.minor.length > 0) {
@@ -194,7 +197,7 @@ export const answersGate: StepHandler = async (ctx) => {
       if (a === null) return NO_INPUT;
       const s = a.trim();
       if (s === "") break;
-      if (s === "c") return cancel();
+      if (isCancel(s)) return cancel();
       const m = /^m([1-9][0-9]*)[ \t]+(.+)$/.exec(s);
       if (m?.[1] !== undefined && m[2] !== undefined) {
         const n = Number(m[1]);
@@ -220,7 +223,7 @@ export const answersGate: StepHandler = async (ctx) => {
     const a = await ask(ctx, "size> ");
     if (a === null) return NO_INPUT;
     const s = a.trim();
-    if (s === "c") return cancel();
+    if (isCancel(s)) return cancel();
     const picked = s === "" ? size : sizeOf(s);
     if (picked !== undefined) {
       size = picked;
@@ -241,7 +244,7 @@ export const answersGate: StepHandler = async (ctx) => {
     const a = await ask(ctx, "stage> ");
     if (a === null) return NO_INPUT;
     const s = a.trim();
-    if (s === "c") return cancel();
+    if (isCancel(s)) return cancel();
     if (s === "") break;
     const why = stageIdProblem(ctx, s);
     if (why === null) {

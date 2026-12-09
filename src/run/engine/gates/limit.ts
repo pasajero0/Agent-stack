@@ -8,7 +8,7 @@ import { RunError } from "../../errors.js";
 import type { LimitReason, RunFile, CycleRecord } from "../../types.js";
 import { defersOffered, invalidLimitText, limitAnswers, limitPrompt, refusedFacts } from "./limit-card.js";
 import { planName, requirePlanOnResume } from "../plan-file.js";
-import { decisionFacts, Facts, invalid, showCard, type CardInput } from "../card.js";
+import { decisionFacts, Facts, invalid, readLine, showCard, type CardInput } from "../card.js";
 import { resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { parseNext, taskNext, type StepEvent } from "../transitions.js";
 import { deferAnswer, isDeferAnswer, resumeDefer } from "../defer.js";
@@ -94,7 +94,8 @@ export const limitGate: StepHandler = async (ctx) => {
   for (;;) {
     const a = await ask(ctx, "limit> ");
     if (a === null) return NO_INPUT;
-    const s = a.trim();
+    const s = readLine(ctx, a.trim());
+    if (s === null) continue;
     if (s === "c") {
       recordGate(ctx, "gate:limit", "cancel", null, { reason: run.limitReason ?? undefined });
       return { type: "cancel" };

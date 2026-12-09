@@ -54,7 +54,7 @@ describe("Q1: the answer a at gate:limit test-conflict", () => {
     const r = setup(body("Q1 AC-3: a", 2), body("Q1: a", 1), true);
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     expect(r.run().limitReason).toBe("test-conflict");
-    expect(text(r)).toContain("a <text> — allow exactly the test titles listed above");
+    expect(text(r)).toContain("allow (a) <text> — allow exactly the test titles listed above");
     const attempts = r.run().tasks[0]?.attempts;
     const code = await resumeRun({ ...r.opts({ gate: ["a the new spec replaces it", "a"] }) });
     expect(code, text(r)).toBe(0);
@@ -84,7 +84,7 @@ describe("Q1: the answer a at gate:limit test-conflict", () => {
     ]);
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     expect(r.run().tasks[0]?.conflictChanges?.join("\n")).toContain("Q1 AC-3: a");
-    expect(text(r)).toContain("a <text> — allow exactly the test titles listed above");
+    expect(text(r)).toContain("allow (a) <text> — allow exactly the test titles listed above");
     await resumeRun({ ...r.opts({ gate: ["r try another way"] }) });
     const run = r.run();
     expect(run.limitReason).toBe("test-conflict");
