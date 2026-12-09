@@ -38,3 +38,5 @@ A later change to an accepted ADR goes into its `## Amendments` with a date.
 | [0014](0014-one-task-cycle.md) | One task cycle with one set of rules for a task and a sub-task | Accepted |
 | [0015](0015-jira-words-everywhere.md) | Jira words for the sizes of work, in all code, files, keys and docs | Accepted |
 | [0016](0016-planner-runner-task-cycle.md) | The driver is a planner, a runner and the task cycle; a story runs its sub-tasks one by one | Accepted |
+| [0017](0017-agentic-patterns-source.md) | agentic-patterns.com is a standing source of ideas; trust follows each pattern's status | Accepted |
+| [0018](0018-task-brief.md) | No work without a plan: every task starts from a short plan by opus; escalation to the full Planner by rule | Accepted |
