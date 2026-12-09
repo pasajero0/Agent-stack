@@ -48,7 +48,7 @@ async function runWatched(ctx: Ctx, cmd: string, env: Record<string, string>): P
   let watched: ChildWatch | null = null;
   try {
     const r = await runCheck(
-      valveCommand(cmd),
+      valveCommand(cmd, ctx.projectDir),
       ctx.projectDir,
       checkTimeoutMin * 60_000,
       ctx.signal,
