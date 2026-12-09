@@ -271,6 +271,8 @@ export interface RunFile {
   fullGreenCommit?: string;
   /** The `commands.full` command that ran green on `fullGreenCommit`; reuse needs the same command now. Optional. */
   fullGreenCmd?: string;
+  /** The red test files named in the output of the last red `commands.full` of this run, with its command. Optional. */
+  fullRed?: { cmd: string; files: string[] };
   /** The replan marker (replan1). Optional: a 0.6.x run file has none. */
   replan?: Replan;
 }

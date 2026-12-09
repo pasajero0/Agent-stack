@@ -13,7 +13,7 @@ export interface MeasureChecks {
   measures: (v: unknown) => Measures;
 }
 
-type MeasureFields = Pick<RunFile, "measures" | "greenTree" | "greenTestCmd" | "greenRuns" | "fullGreenCommit" | "fullGreenCmd">;
+type MeasureFields = Pick<RunFile, "measures" | "greenTree" | "greenTestCmd" | "greenRuns" | "fullGreenCommit" | "fullGreenCmd" | "fullRed">;
 
 export function measureFields(o: Record<string, unknown>, c: MeasureChecks): MeasureFields {
   return {
@@ -25,7 +25,13 @@ export function measureFields(o: Record<string, unknown>, c: MeasureChecks): Mea
     ...(o.greenRuns === undefined ? {} : { greenRuns: greenRuns(o.greenRuns, c) }),
     ...(o.fullGreenCommit === undefined ? {} : { fullGreenCommit: c.gitId(o.fullGreenCommit, "fullGreenCommit") }),
     ...(o.fullGreenCmd === undefined ? {} : { fullGreenCmd: nonEmpty(o.fullGreenCmd, "fullGreenCmd", c) }),
+    ...(o.fullRed === undefined ? {} : { fullRed: fullRed(o.fullRed, c) }),
   };
+}
+
+function fullRed(v: unknown, c: MeasureChecks): { cmd: string; files: string[] } {
+  if (!isRecord(v) || !Array.isArray(v.files) || !v.files.every((f) => typeof f === "string" && f !== "")) return c.bad("fullRed");
+  return { cmd: nonEmpty(v.cmd, "fullRed.cmd", c), files: v.files as string[] };
 }
 
 function nonEmpty(v: unknown, field: string, c: MeasureChecks): string {

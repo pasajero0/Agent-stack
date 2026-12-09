@@ -19,7 +19,7 @@ import { ask, comment, NO_INPUT, recordGate } from "./common.js";
 import { acceptSource, finalCheck, newFixTask } from "./final-check.js";
 import { timedOutError } from "../task-core.js";
 import { measureEntry } from "../timing.js";
-import { changedSince, changedTestFiles, headTree, noteGreen, onlyDocuments, ranGreen, testFileCommand } from "../test-files.js";
+import { changedSince, changedTestFiles, failingTestFiles, headTree, noteGreen, onlyDocuments, ranGreen, testFileCommand } from "../test-files.js";
 
 const LABEL: Record<MeasureName, string> = { tests: "Full tests", full: "Full check", health: "Health", trace: "Trace" };
 
@@ -100,9 +100,34 @@ async function measure(ctx: Ctx, source: string, tree: string | null): Promise<M
         ctx.progress.line(line);
         r = { cmd: c.cmd, exit: 0, skipped: false, tail: "", reused: true, reusedFrom: from };
       } else {
-        r = await driverCheck(ctx, c.cmd, c.what, { measure: true });
-        if (r.aborted) throw new Interrupted();
-        if (r.timedOut) throw timedOutError(ctx, `gate:measure (${c.name})`, r);
+        // After a red full check of this run that named red test files, those files run first (same command only).
+        let narrow: CheckRun | null = null;
+        const red = ctx.run.fullRed;
+        if (c.name === "full" && red !== undefined && red.cmd === c.cmd) {
+          const fileCmd = testFileCommand(ctx.cfg.commands.testFile, red.files);
+          if (fileCmd !== "") {
+            const fr = await driverCheck(ctx, fileCmd, "commands.testFile", { measure: true });
+            if (fr.aborted) throw new Interrupted();
+            if (fr.timedOut) throw timedOutError(ctx, "gate:measure (full)", fr);
+            if (!fr.skipped && fr.exit !== 0) {
+              narrow = fr;
+              const again = failingTestFiles(ctx.projectDir, fr.failing, ctx.cfg.testGlobs);
+              if (again.length > 0) ctx.run.fullRed = { cmd: c.cmd, files: again };
+            }
+          }
+        }
+        if (narrow !== null) {
+          r = narrow;
+        } else {
+          r = await driverCheck(ctx, c.cmd, c.what, { measure: true });
+          if (r.aborted) throw new Interrupted();
+          if (r.timedOut) throw timedOutError(ctx, `gate:measure (${c.name})`, r);
+          if (c.name === "full") {
+            const files = !r.skipped && r.exit !== 0 ? failingTestFiles(ctx.projectDir, r.failing, ctx.cfg.testGlobs) : [];
+            if (files.length > 0) ctx.run.fullRed = { cmd: c.cmd, files };
+            else delete ctx.run.fullRed;
+          }
+        }
         if (c.name === "full") {
           if (!r.skipped && r.exit === 0 && tree !== null) {
             ctx.run.fullGreenCommit = source;
