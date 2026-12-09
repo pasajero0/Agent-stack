@@ -1,6 +1,7 @@
 # 0019. Driver in five layers; each building block is one module; checks are one layer
 
-- **Status:** Proposed — drafted 2026-12-10 from the audit `docs/audit-2026-12-10.md`; the Owner to accept.
+- **Status:** Accepted — the Owner in the chat, 2026-12-10 ("I agree with the recommended": ratchets, a code map
+  built from the code, an audit as a release step). Drafted from the audit `docs/audit-2026-12-10.md`.
 - **Raised by:** the Owner, 10/12: "a cycle is built once, tested once, then reused, not changed"; "one place that
   regulates all checks"; "layers as in the textbook, with small deviations".
 - **Changes:** ADR 0011 (its driver rows are replaced by the layers below; its moves for 0.6.8 were never done);
@@ -82,6 +83,10 @@ One table in `blocks/check/ladder.ts` says which check runs at which level. No s
 | test (ratchet) | the layer scan reads all imports, not only new ones; the allowed count only goes down, then is 0 |
 | test (ratchet) | no `driverCheck` call outside `blocks/check/`; no `recordGate` outside `blocks/gate/` |
 | health | duplicate shapes (60-token clones) ≤ the last count |
+| code map | `CODEMAP.md` is written by a script from the code (layers, blocks, each block's entry and its users, folder edges), not by hand; a test fails when the file differs from what the script writes. Roles read the map instead of auditing the code |
+| release step | before each release a scripted audit runs (layer scan, clone count, check places, map freshness) and its report goes to `docs/audit/<version>.md`; a number that grew stops the release |
+
+Principle behind all rows: GLOSSARY → Ideas → **Used twice → one block**.
 
 ## Alternatives considered
 
