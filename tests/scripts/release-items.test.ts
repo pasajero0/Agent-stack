@@ -33,36 +33,36 @@ describe("release-items", () => {
     expect(run("changelog", "1.2.3")).toEqual({ status: 0, lines: [] });
   });
 
-  it.each(["## 1.2.30", "## 1.2.3-rc1", "## 1x2x3", "### 1.2.3"])("preflight1 AC-11:changelog fails on %s", (heading) => {
+  it.each(["## 1.2.30", "## 1.2.3-rc1", "## 1x2x3", "### 1.2.3"])("preflight1 AC-11: changelog fails on %s", (heading) => {
     put("CHANGELOG.md", `# Changelog\n\n${heading}\n`);
     expect(run("changelog", "1.2.3")).toEqual({ status: 1, lines: ["no heading for 1.2.3"] });
   });
 
-  it("preflight1 AC-10:retro passes when the file exists", () => {
+  it("preflight1 AC-10: retro passes when the file exists", () => {
     put("docs/retro/1.2.3.md", "# Retro\n");
     expect(run("retro", "1.2.3")).toEqual({ status: 0, lines: [] });
   });
 
-  it("preflight1 AC-11:retro fails when the file is missing", () => {
+  it("preflight1 AC-11: retro fails when the file is missing", () => {
     expect(run("retro", "1.2.3")).toEqual({ status: 1, lines: ["docs/retro/1.2.3.md does not exist"] });
   });
 
-  it.each(["\n", "\r\n"])("preflight1 AC-10:evals passes with a row in the release column (%j)", (eol) => {
+  it.each(["\n", "\r\n"])("preflight1 AC-10: evals passes with a row in the release column (%j)", (eol) => {
     put("docs/metrics/evals.csv", ["id,release", "a,1.2.3", ""].join(eol));
     expect(run("evals", "1.2.3")).toEqual({ status: 0, lines: [] });
   });
 
-  it("preflight1 AC-11:evals fails without a row for the version", () => {
+  it("preflight1 AC-11: evals fails without a row for the version", () => {
     put("docs/metrics/evals.csv", "release,note\n1.2.30,1.2.3\n");
     expect(run("evals", "1.2.3")).toEqual({ status: 1, lines: ["docs/metrics/evals.csv has no row for 1.2.3"] });
   });
 
-  it("preflight1 AC-11:evals fails without a release column", () => {
+  it("preflight1 AC-11: evals fails without a release column", () => {
     put("docs/metrics/evals.csv", "id,version\na,1.2.3\n");
     expect(run("evals", "1.2.3")).toEqual({ status: 1, lines: ["docs/metrics/evals.csv has no release column"] });
   });
 
-  it.each(["changelog", "evals"])("preflight1 AC-11:%s with a missing file gives one ENOENT line", (name) => {
+  it.each(["changelog", "evals"])("preflight1 AC-11: %s with a missing file gives one ENOENT line", (name) => {
     const r = run(name, "1.2.3");
     expect(r.status).toBe(1);
     expect(r.lines).toHaveLength(1);
@@ -77,7 +77,7 @@ describe("release-items", () => {
     [["retro", "1.2"]],
     [["retro", "v1.2.3"]],
     [["retro", "1.2.3", "extra"]],
-  ])("preflight1 AC-11:prints the usage and exits 2 on %j", (args) => {
+  ])("preflight1 AC-11: prints the usage and exits 2 on %j", (args) => {
     expect(run(...args)).toEqual({ status: 2, lines: [usage] });
   });
 });

@@ -244,7 +244,7 @@ function linesFromJson(mode: string, m: Record<string, any>, t: Record<string, n
     // The fixtures hold fewer than 3 finished runs per mode.
     `  norm: no norm yet (${m["norm"].runs} finished ${m["norm"].runs === 1 ? "run" : "runs"}, need 3)`,
     // The fixtures have no plan and no cell, so every committed task has an unknown size.
-    `  time per committed task: ${["S", "M", "L"].map((s) => `${s} — (target ≤ ${m["sizeTime"][s].targetMin} min)`).join(" · ")} · unknown ${m["sizeTime"].unknown.medianMin.toFixed(1)} min (${m["sizeTime"].unknown.tasks} task)`,
+    `  time per committed task: ${["S", "M", "L"].map((s) => `${s} — (target ≤ ${m["sizeTime"][s].targetMin} min)`).join(" · ")} · unknown ${m["sizeTime"].unknown.medianMin.toFixed(1)} min (${m["sizeTime"].unknown.tasks} ${m["sizeTime"].unknown.tasks === 1 ? "task" : "tasks"})`,
   ];
 }
 

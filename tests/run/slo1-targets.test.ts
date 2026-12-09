@@ -22,7 +22,7 @@ const TIME_DEFAULTS = { workMinPerTaskS: 20, workMinPerTaskM: 20, workMinPerTask
 const DEFAULTS = { firstPass: 0.75, finished: 0.9, noStop: 0.6, attemptsPerTask: 1.3, costPerTask: 2, ...TIME_DEFAULTS };
 
 describe("slo1 targets", () => {
-  it("slo1 AC-3: the defaults are the five values of D3", () => {
+  it("slo1 AC-3: the defaults are the five values of D3 plus the time targets", () => {
     expect(driverTargetDefaults()).toEqual(DEFAULTS);
     expect(driverTargetDefaults()).not.toBe(driverTargetDefaults());
   });
