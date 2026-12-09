@@ -2,6 +2,9 @@
 
 ## 0.6.12 (unreleased)
 
+- **`clean-deprecated --yes` keeps each commit body line within 100 characters** (#139), so commitlint accepts a long
+  reason. The command wraps the entry at spaces, onto lines indented by two spaces. It cuts a word that is too long for
+  one line and ends it with `…`.
 - **The implementer no longer stops to delete a file** (#143). It marks the file `@deprecated delete: <reason>`, removes
   its imports and goes on. In a script that starts with `#!`, the marker goes on the second line, and
   `clean-deprecated` reads it there. A file that cannot hold a comment (strict JSON) is only named in the report.

@@ -121,6 +121,39 @@ describe("agent-stack clean-deprecated", () => {
     expect(existsSync(join(dir, "old.txt"))).toBe(false);
   });
 
+  /** Refuses a body line over 100 characters, as commitlint's body-max-line-length does. */
+  const limitBodyLines = () => {
+    const check = 'process.exit(require("fs").readFileSync(process.argv[1], "utf8").split("\\n").some((l) => l.length > 100) ? 1 : 0)';
+    writeFileSync(join(dir, ".git/hooks/commit-msg"), `#!/bin/sh\nexec "${process.execPath}" -e '${check}' "$1"\n`, { mode: 0o755 });
+  };
+
+  it("defect 139: a 104-character reason is wrapped at spaces, onto lines indented by two spaces", async () => {
+    const reason = `${"word ".repeat(20)}last`;
+    expect(reason).toHaveLength(104);
+    put("long.txt", `@deprecated delete: ${reason}\n`);
+    commitAll("chore: long");
+    limitBodyLines();
+    expect(await run(true), lines.join("\n")).toBe(0);
+    const body = sh("log", "-1", "--format=%b").split("\n");
+    expect(Math.max(...body.map((l) => l.length))).toBeLessThanOrEqual(100);
+    const start = body.findIndex((l) => l.startsWith("- long.txt: "));
+    const end = body.findIndex((l, i) => i > start && l.startsWith("- "));
+    const entry = body.slice(start, end);
+    expect(entry.length).toBeGreaterThan(1);
+    expect(entry.slice(1).every((l) => /^ {2}\S/.test(l))).toBe(true);
+    expect(entry.map((l) => l.trim()).join(" ")).toBe(`- long.txt: ${reason}`);
+    expect(body.filter((l) => l.startsWith("- "))).toHaveLength(3);
+  });
+
+  it("defect 139: a single word longer than the limit is cut with an ellipsis", async () => {
+    put("long.txt", `@deprecated delete: see ${"x".repeat(150)} now\n`);
+    commitAll("chore: long");
+    limitBodyLines();
+    expect(await run(true), lines.join("\n")).toBe(0);
+    const body = sh("log", "-1", "--format=%b");
+    expect(body).toContain(`- long.txt: see\n  ${"x".repeat(97)}…\n  now`);
+  });
+
   it("Q1 AC-2: it refuses on a dirty tree and removes nothing", async () => {
     put("keep.txt", "changed\n");
     expect(await run(true)).toBe(1);

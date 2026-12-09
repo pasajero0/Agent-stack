@@ -20,6 +20,31 @@ export interface CleanIo {
 
 export const CLEAN_HEADER = "chore: remove deprecated files";
 
+/** commitlint's body-max-line-length. */
+const BODY_LINE_MAX = 100;
+const INDENT = "  ";
+
+/**
+ * One body entry, wrapped at spaces to lines of at most BODY_LINE_MAX; following lines are indented. A word that
+ * does not fit on a line of its own is cut with an ellipsis.
+ */
+function bodyEntry(text: string): string {
+  const room = BODY_LINE_MAX - INDENT.length;
+  const cut = (word: string): string => (word.length > room ? `${word.slice(0, room - 1)}…` : word);
+  const [first = "", ...rest] = text.split(/\s+/);
+  const lines: string[] = [];
+  let line = `- ${cut(first)}`;
+  for (const word of rest) {
+    if (line.length + 1 + word.length <= BODY_LINE_MAX) {
+      line += ` ${word}`;
+    } else {
+      lines.push(line);
+      line = `${INDENT}${cut(word)}`;
+    }
+  }
+  return [...lines, line].join("\n");
+}
+
 export async function cleanDeprecatedCommand(options: CleanOptions, io: CleanIo = {}): Promise<0 | 1> {
   const dir = io.projectDir ?? process.cwd();
   const out = outOf(io);
@@ -49,7 +74,7 @@ export async function cleanDeprecatedCommand(options: CleanOptions, io: CleanIo 
     out(`refused: git rm failed: ${(rm.stderr || rm.stdout).trim()}`);
     return 1;
   }
-  const body = marked.map((m) => `- ${m.path}: ${m.reason === "" ? "no reason given" : m.reason}`).join("\n");
+  const body = marked.map((m) => bodyEntry(`${m.path}: ${m.reason === "" ? "no reason given" : m.reason}`)).join("\n");
   const header = options.message !== undefined && options.message.trim() !== "" ? options.message.trim() : CLEAN_HEADER;
   const c = commitPaths(dir, paths, header, body);
   if (!c.ok) {
