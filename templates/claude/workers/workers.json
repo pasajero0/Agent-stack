@@ -27,7 +27,7 @@
       "file": "mattpocock/codebase-design/SKILL.md",
       "repo": "github.com/mattpocock/skills",
       "commit": "1fffdf0c54d934d4cde43044cdf7477ec5284dfd",
-      "source": "skills/engineering/codebase-design/SKILL.md",
+      "source": "skills/codebase-design/SKILL.md",
       "blobSha": "3f63c8146dd2604b419c929e9876b90c30d410e9",
       "license": "mattpocock/LICENSE",
       "usedBy": ["implement role", "review role"],
@@ -38,7 +38,7 @@
       "file": "mattpocock/codebase-design/DEEPENING.md",
       "repo": "github.com/mattpocock/skills",
       "commit": "1fffdf0c54d934d4cde43044cdf7477ec5284dfd",
-      "source": "skills/engineering/codebase-design/DEEPENING.md",
+      "source": "skills/codebase-design/DEEPENING.md",
       "blobSha": "cd94075cfd754d147555c5d747a16431ed4c7dd8",
       "license": "mattpocock/LICENSE",
       "usedBy": ["implement role", "review role"],
@@ -49,7 +49,7 @@
       "file": "mattpocock/codebase-design/DESIGN-IT-TWICE.md",
       "repo": "github.com/mattpocock/skills",
       "commit": "1fffdf0c54d934d4cde43044cdf7477ec5284dfd",
-      "source": "skills/engineering/codebase-design/DESIGN-IT-TWICE.md",
+      "source": "skills/codebase-design/DESIGN-IT-TWICE.md",
       "blobSha": "aebdc9f8c05b40d7832de38e2fd8380e1e5507ac",
       "license": "mattpocock/LICENSE",
       "usedBy": [],
@@ -60,7 +60,7 @@
       "file": "mattpocock/improve-codebase-architecture/SKILL.md",
       "repo": "github.com/mattpocock/skills",
       "commit": "1fffdf0c54d934d4cde43044cdf7477ec5284dfd",
-      "source": "skills/engineering/improve-codebase-architecture/SKILL.md",
+      "source": "skills/improve-codebase-architecture/SKILL.md",
       "blobSha": "db3607813c0ed43f546253376f7389a091f39ca7",
       "license": "mattpocock/LICENSE",
       "usedBy": ["release audit"],
@@ -77,11 +77,17 @@
       "file": "mattpocock/improve-codebase-architecture/HTML-REPORT.md",
       "repo": "github.com/mattpocock/skills",
       "commit": "1fffdf0c54d934d4cde43044cdf7477ec5284dfd",
-      "source": "skills/engineering/improve-codebase-architecture/HTML-REPORT.md",
+      "source": "skills/improve-codebase-architecture/HTML-REPORT.md",
       "blobSha": "e39e8255b8797cf8257d014fb6658fb533f3a399",
       "license": "mattpocock/LICENSE",
-      "usedBy": [],
-      "notes": ["not used by the driver: the contract forbids HTML"]
+      "usedBy": ["release audit"],
+      "notes": [
+        "markdown to docs/audit only",
+        "no HTML",
+        "no open command",
+        "no GLOSSARY edits",
+        "no subagents"
+      ]
     }
   ]
 }
