@@ -67,6 +67,19 @@ describe("workers: hired outside workers", () => {
     expect(w.commit).toMatch(/^[0-9a-f]{40}$/);
   });
 
+  it.each(workers.filter((w) => w.repo.endsWith("/mattpocock/skills")).map((w) => [w.file, w] as const))(
+    "workers source: %s starts with skills/engineering/",
+    (_file, w) => {
+      expect(w.source.startsWith("skills/engineering/")).toBe(true);
+    },
+  );
+
+  it("workers: HTML-REPORT.md is not used by the driver", () => {
+    const w = workers.find((x) => x.file.endsWith("HTML-REPORT.md"));
+    expect(w?.usedBy).toEqual([]);
+    expect(w?.notes).toEqual(["not used by the driver: the contract forbids HTML"]);
+  });
+
   it("workers: the two agents/openai.yaml files are not hired", () => {
     expect(existsSync(join(workersDir, "mattpocock", "codebase-design", "agents"))).toBe(false);
     expect(existsSync(join(workersDir, "mattpocock", "improve-codebase-architecture", "agents"))).toBe(false);
