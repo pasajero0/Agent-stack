@@ -44,29 +44,19 @@ const REVIEW_CONTRACT =
   "check Duplicated Code against the blocks in the Blocks section of CODEMAP.md, not only inside the diff; " +
   "do not report what arch-scan counts (layer violations, clone pairs, dead exports, duplicate rule lists, blocks without a test): the tests enforce them";
 
-/** One worker section after the design words: the worker path, the section name and the contract (none: short title). */
-interface WorkerEntry {
-  path: string;
-  name: string;
-  contract?: string;
+/** The tdd sections of the implement prompt: the method, then its two parts (hire1 AC-3). */
+function tddParts(projectDir: string): WorkerPart[] {
+  return [
+    workerSection(projectDir, TDD, workerTitle("Test method", TDD, TDD_CONTRACT)),
+    workerSection(projectDir, TDD_TESTS, workerTitle("Test examples", TDD_TESTS)),
+    workerSection(projectDir, TDD_MOCKING, workerTitle("Mocking", TDD_MOCKING)),
+  ];
 }
 
-/** The one ordered list of the implement role (hire1 AC-3): the prompt sections and the missing-worker log come from it. */
-const IMPLEMENT_ENTRIES: readonly WorkerEntry[] = [
-  { path: TDD, name: "Test method", contract: TDD_CONTRACT },
-  { path: TDD_TESTS, name: "Test examples" },
-  { path: TDD_MOCKING, name: "Mocking" },
-];
-/** The one ordered list of the review role (hire1 AC-7). */
-const REVIEW_ENTRIES: readonly WorkerEntry[] = [{ path: REVIEW_WORKER, name: "Review method", contract: REVIEW_CONTRACT }];
-
-const entryParts = (projectDir: string, entries: readonly WorkerEntry[]): WorkerPart[] =>
-  entries.map((e) => workerSection(projectDir, e.path, workerTitle(e.name, e.path, e.contract)));
-
-/** The worker paths implement needs, for the missing-worker log; derived from the entry list (hire1 AC-3). */
-export const IMPLEMENT_WORKERS: readonly string[] = [DESIGN_WORKER, ...IMPLEMENT_ENTRIES.map((e) => e.path)];
-/** The worker paths review needs, for the missing-worker log; derived from the entry list (hire1 AC-7). */
-export const REVIEW_WORKERS: readonly string[] = [DESIGN_WORKER, ...REVIEW_ENTRIES.map((e) => e.path)];
+/** The worker paths implement needs, for the missing-worker log (hire1 AC-3). */
+export const IMPLEMENT_WORKERS = [DESIGN_WORKER, TDD, TDD_TESTS, TDD_MOCKING];
+/** The worker paths review needs, for the missing-worker log (hire1 AC-7). */
+export const REVIEW_WORKERS = [DESIGN_WORKER, REVIEW_WORKER];
 
 export function implementPrompt(
   projectDir: string,
@@ -85,7 +75,7 @@ export function implementPrompt(
     generate?: string[];
   }
 ): BuiltPrompt {
-  const design = designLines(projectDir, entryParts(projectDir, IMPLEMENT_ENTRIES));
+  const design = designLines(projectDir, tddParts(projectDir));
   // checks1 Contract: the agent loads first, so a missing agent still gives its own error.
   const agent = loadAgent(projectDir, "implementer", { re: /^## Under the driver[ \t]*$/m, what: '"## Under the driver" section' });
   const plan = p.planName ?? PLAN_FILE;
@@ -148,7 +138,7 @@ export function reviewPrompt(
   projectDir: string,
   p: { taskId: string; taskDesc: string; criteria: string[]; diff: string; report: string; verify: string; verifyChanges?: { from: string; to: string }[]; listedChanges?: string[]; humanAnswers?: string[] }
 ): BuiltPrompt {
-  const design = designLines(projectDir, entryParts(projectDir, REVIEW_ENTRIES));
+  const design = designLines(projectDir, [workerSection(projectDir, REVIEW_WORKER, workerTitle("Review method", REVIEW_WORKER, REVIEW_CONTRACT))]);
   const answers = p.humanAnswers ?? [];
   // checks1 Contract: the agent loads first, so a missing agent still gives its own error.
   const agent = loadAgent(projectDir, "code-reviewer", { re: /Task review/, what: '"Task review" item' });
