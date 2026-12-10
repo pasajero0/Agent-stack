@@ -148,3 +148,4 @@ format,number,date,cause,class,guarded,release,escaped
 1,147,10/12,decision-without-ratchet,process,no,,no
 1,148,10/12,rule-in-two-places,dup,no,,yes
 1,149,10/12,check-command-too-long,design,no,,no
+1,150,10/12,check-scope-too-wide,design,no,,no
