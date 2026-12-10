@@ -7,9 +7,9 @@ import { join } from "node:path";
 import { runDir } from "../store.js";
 
 /** Q1 AC-78: the quiet time after which a running check or call writes `still running`, and the gap between those lines. */
-export const HEARTBEAT_MS = 30_000;
+const HEARTBEAT_MS = 30_000;
 
-export interface Now {
+interface Now {
   step: string;
   since: string;
   last: string;

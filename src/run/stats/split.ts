@@ -8,15 +8,15 @@ import type { RunFile } from "../types.js";
 import type { RunStats } from "./collect.js";
 
 export const STEP_KINDS = ["spec", "plan", "implement", "checks", "base-check", "review", "other"] as const;
-export type SplitKind = (typeof STEP_KINDS)[number];
+type SplitKind = (typeof STEP_KINDS)[number];
 
-export interface SplitKindValue {
+interface SplitKindValue {
   workSec: number;
   /** Null when every window run has an unknown split. */
   costUsd: number | null;
 }
 
-export interface SloSplit {
+interface SloSplit {
   byKind: Record<SplitKind, SplitKindValue>;
   /** Known cost of calls on a gate entry or with no link; null when every window run is unknown. */
   notLinkedCostUsd: number | null;
@@ -25,7 +25,7 @@ export interface SloSplit {
   runsUnknownSplit: number;
 }
 
-export interface SloRework {
+interface SloRework {
   workSec: number;
   /** Share of the work time of runs with steps; null when nothing to divide. */
   workShare: number | null;
@@ -37,7 +37,7 @@ export interface SloRework {
 const TASK_STEP = /^(implement|checks|review|related|commit):(.+)$/;
 
 /** The step kind of a step id; null for a gate entry (m9). */
-export function stepKind(step: string): SplitKind | null {
+function stepKind(step: string): SplitKind | null {
   if (step.startsWith("gate:")) return null;
   const name = step.split(":")[0] as string;
   // The related step is check time, so the split stays comparable with runs that had it inside the checks.

@@ -6,7 +6,7 @@ import { classify, statsKind } from "../model/result.js";
 import { validateOutput } from "../schemas.js";
 import type { Role, RunFile } from "../types.js";
 
-export type CallKind = "ok" | "schema" | "max-turns" | "exec-error" | "budget" | "infra" | "killed" | "unreadable";
+type CallKind = "ok" | "schema" | "max-turns" | "exec-error" | "budget" | "infra" | "killed" | "unreadable";
 
 /** The outcome order everywhere (AC-5). */
 export const CALL_KINDS: readonly CallKind[] = ["ok", "schema", "max-turns", "exec-error", "budget", "infra", "killed", "unreadable"];

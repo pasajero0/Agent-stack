@@ -36,7 +36,7 @@ export interface RunCount {
 }
 
 /** Spec changes of a run (replan1 AC-8). */
-export interface SpecChangeCount {
+interface SpecChangeCount {
   /** gate:spec-approve records after the run's first `approve` record. */
   records: number;
   /** 1 when the run is cancelled and has a record, else 0. */
@@ -45,7 +45,7 @@ export interface SpecChangeCount {
   toNextSubTaskSec: number[];
 }
 
-export function specChangeCount(run: RunFile): SpecChangeCount {
+function specChangeCount(run: RunFile): SpecChangeCount {
   const first = run.gates.findIndex((g) => g.gate === "gate:spec-approve" && g.decision === "approve");
   const records = first < 0 ? 0 : run.gates.slice(first + 1).filter((g) => g.gate === "gate:spec-approve").length;
   const steps = run.steps ?? [];
@@ -66,7 +66,7 @@ export function specChangeCount(run: RunFile): SpecChangeCount {
 export const DEFER_REASONS = DEFER_LIMITS;
 
 /** Tasks the human deferred at gate:limit (defer1 AC-6). */
-export interface DeferredCount {
+interface DeferredCount {
   total: number;
   byReason: Record<(typeof DEFER_REASONS)[number], number>;
 }

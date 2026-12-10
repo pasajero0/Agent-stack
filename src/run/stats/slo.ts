@@ -22,7 +22,7 @@ const DIRECTION: Record<MeasureName, ">=" | "<="> = {
   costPerTask: "<=",
 };
 
-export type Verdict = "ok" | "below";
+type Verdict = "ok" | "below";
 
 export interface SloMeasure {
   /** The exact value (not rounded); null when `of` is 0. */
@@ -38,7 +38,7 @@ export interface SloMeasure {
   costUnknownCalls?: number;
 }
 
-export interface SloBudget {
+interface SloBudget {
   below: MeasureName[];
   /** null with 0 window runs. */
   spent: boolean | null;
@@ -46,7 +46,7 @@ export interface SloBudget {
 }
 
 /** One role over the window call files (AC-4). */
-export interface SloRole {
+interface SloRole {
   calls: number;
   ok: number;
   /** ok / calls; null at 0 calls. */
@@ -56,7 +56,7 @@ export interface SloRole {
 }
 
 /** Throughput over the window runs with `steps` (AC-5, AC-12). */
-export interface SloThroughput {
+interface SloThroughput {
   /** Committed tasks of the runs with steps. */
   committed: number;
   workSec: number;
@@ -81,7 +81,7 @@ export interface SloBlock {
   norm: Norm;
 }
 
-export interface Slo {
+interface Slo {
   task: SloBlock;
   story: SloBlock;
   plan: SloBlock;

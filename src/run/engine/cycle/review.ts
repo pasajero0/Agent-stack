@@ -28,7 +28,7 @@ export function stageSpec(ctx: Ctx): string | null {
 }
 
 /** The task diff as text: tracked changes against the base, then each untracked file in full; `spec` is left out. */
-export function taskDiffText(dir: string, base: string, spec: string | null = null): string {
+function taskDiffText(dir: string, base: string, spec: string | null = null): string {
   const tracked = git(dir, ["diff", "--no-renames", base, "--", ".", ":(exclude).claude/tmp", ...(spec === null ? [] : [`:(exclude)${spec}`])]).stdout;
   const untracked = git(dir, ["ls-files", "--others", "--exclude-standard", "-z"])
     .stdout.split("\0")

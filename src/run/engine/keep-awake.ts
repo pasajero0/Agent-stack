@@ -75,7 +75,7 @@ export interface AwakeIo {
 const realSpawn: Spawner = (cmd, args) => spawn(cmd, args, { stdio: "ignore", detached: true });
 
 /** The command name of `pid` (`ps -o comm= -p pid`, works on macOS and Linux), or null when `ps` does not give it. */
-export type CommandOf = (pid: number) => string | null;
+type CommandOf = (pid: number) => string | null;
 
 const realCommandOf: CommandOf = (pid) => {
   try {
@@ -98,7 +98,7 @@ export function isAwakeProcess(pid: number, commandOf: CommandOf = realCommandOf
 }
 
 /** `process.kill`; a negative pid is a process group, signal 0 only asks. A test passes a fake. */
-export type Signal = (pid: number, signal: NodeJS.Signals | 0) => void;
+type Signal = (pid: number, signal: NodeJS.Signals | 0) => void;
 
 const realSignal: Signal = (pid, signal) => {
   process.kill(pid, signal);

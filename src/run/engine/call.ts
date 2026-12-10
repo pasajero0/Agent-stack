@@ -29,9 +29,9 @@ export class NetworkStop extends RunError {
 }
 
 /** Why a scout call gave no output (scout1 AC-10): its ending, as the no-map line names it. */
-export type NoOutputReason = "infra" | "schema" | "max-turns" | "timeout" | "exec-error";
+type NoOutputReason = "infra" | "schema" | "max-turns" | "timeout" | "exec-error";
 
-export type OneCallResult<T> =
+type OneCallResult<T> =
   | { kind: "ok"; value: T }
   | { kind: "fuse"; midCall: boolean }
   | { kind: "none"; reason: NoOutputReason };

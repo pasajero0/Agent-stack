@@ -104,7 +104,7 @@ export function checksAbsent(verify: string): boolean {
 const NO_APPROVE = "This plan has refused verify commands: answer r (reject, then a comment) or c (cancel).";
 
 /** `AC-1,3,5`: the ids with the `AC-` prefix written once (AC-68). */
-export function criteriaText(ids: string[]): string {
+function criteriaText(ids: string[]): string {
   return ids.map((id, i) => (i === 0 ? id : id.replace(/^AC-/, ""))).join(",");
 }
 

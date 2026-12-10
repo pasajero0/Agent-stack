@@ -10,11 +10,11 @@ import type { SpecOutput } from "../types.js";
 import { stageTmp } from "./plan-file.js";
 
 /** The most full passes the spec step makes. */
-export const MAX_FULL_PASSES = 3;
+const MAX_FULL_PASSES = 3;
 
-export type Severity = "critical" | "warning" | "suggestion";
+type Severity = "critical" | "warning" | "suggestion";
 
-export interface SpecFinding {
+interface SpecFinding {
   severity: Severity;
   open: boolean;
   section: string;
@@ -22,7 +22,7 @@ export interface SpecFinding {
   text: string;
 }
 
-export interface SpecFindings {
+interface SpecFindings {
   passes: number;
   findings: SpecFinding[];
 }
@@ -48,7 +48,7 @@ export function readFindings(projectDir: string, stage: string): SpecFindings | 
 }
 
 /** The review files of the spec role in the stage folder; an earlier spec attempt must not reach the card. */
-export const REVIEW_FILES = ["spec-findings.md", "spec-excerpts.md"] as const;
+const REVIEW_FILES = ["spec-findings.md", "spec-excerpts.md"] as const;
 
 /** Removes the review files of an earlier spec attempt; the driver calls it before each spec role call. */
 export function clearReviewFiles(projectDir: string, stage: string): void {

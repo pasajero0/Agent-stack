@@ -11,7 +11,7 @@ import { sweepAwake, type Killer } from "./keep-awake.js";
 import { clock, times } from "../time.js";
 
 /** Lines of progress.log shown under the step in progress. */
-export const TAIL = 5;
+const TAIL = 5;
 
 /** The last lines of progress.log for `step`, without the step's own start line. */
 function stepLines(dir: string, step: string): string[] {
@@ -48,7 +48,7 @@ export function watchView(projectDir: string, id: string, now: Date = new Date()
   return lines.join("\n");
 }
 
-export interface WatchOptions {
+interface WatchOptions {
   projectDir: string;
   id?: string;
   out?: (line: string) => void;

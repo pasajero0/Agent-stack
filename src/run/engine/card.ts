@@ -9,7 +9,7 @@ import { ask, NO_INPUT } from "./gates/common.js";
 import type { StepEvent } from "./transitions.js";
 
 /** The longest one-line fact the terminal prints, `…` included (AC-68). */
-export const CUT = 100;
+const CUT = 100;
 
 /** One sha256 for every source: the plan hash of AC-14 and the card source of AC-68 are the same. */
 export { planSha256 as sha256 } from "./plan-file.js";

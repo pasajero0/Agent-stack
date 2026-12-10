@@ -15,7 +15,7 @@ import { deletePlan, newPlanPath, parsePlan, specPath } from "./plan-file.js";
 import { oldPlanPath } from "./replan.js";
 import { specBlob } from "./spec-change.js";
 
-export interface FromPlan {
+interface FromPlan {
   start: StartPlan;
   /** The run file fields the planner would have filled, and the record that the run came from a plan. */
   fields: Pick<RunFile, "description" | "stage" | "specApproved" | "proposal" | "fromPlan">;

@@ -30,7 +30,7 @@ export interface KeptEntry {
   why: string;
 }
 
-export interface CheckedEntries {
+interface CheckedEntries {
   /** The kept entries, in the order of the output (at most 30). */
   kept: KeptEntry[];
   /** Every other item: failed a check, a duplicate, after the 30th kept entry, or after the 100th item. */
@@ -38,9 +38,9 @@ export interface CheckedEntries {
 }
 
 /** Only the first 100 items are checked; later items are dropped entries without a check. */
-export const MAX_CHECKED = 100;
+const MAX_CHECKED = 100;
 /** Only the first 30 kept entries stay. */
-export const MAX_KEPT = 30;
+const MAX_KEPT = 30;
 const MAX_PATH_CODE_POINTS = 300;
 
 /** Unsafe characters (local term of scout1): control, line-separator and bidi characters, as code point ranges. */
@@ -54,7 +54,7 @@ const UNSAFE_RANGES: readonly (readonly [number, number])[] = [
 ];
 const hex = (n: number): string => `\\u{${n.toString(16)}}`;
 /** Matches one unsafe character (built from UNSAFE_RANGES, so the source holds no raw control character). */
-export const UNSAFE = new RegExp(`[${UNSAFE_RANGES.map(([a, b]) => `${hex(a)}-${hex(b)}`).join("")}]`, "u");
+const UNSAFE = new RegExp(`[${UNSAFE_RANGES.map(([a, b]) => `${hex(a)}-${hex(b)}`).join("")}]`, "u");
 const RANGE = /^([1-9][0-9]{0,6})(?:-([1-9][0-9]{0,6}))?$/;
 
 /** Step 3: absolute (`/` or `\` first) or a `..` segment. */

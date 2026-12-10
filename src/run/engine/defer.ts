@@ -40,7 +40,7 @@ export class DeferFailed extends RunError {
 export const isDeferAnswer = (s: string): boolean => /^d(\s|$)/.test(s);
 
 /** The reason after `d`, or the Contract's refusal text. */
-export function parseDeferReason(s: string): { reason: string } | { refusal: string } {
+function parseDeferReason(s: string): { reason: string } | { refusal: string } {
   const reason = s.slice(1).trim();
   if (reason === "") return { refusal: "Answer d and the reason for deferring the task." };
   if (reason.length > MAX_REASON || CONTROL.test(reason)) return { refusal: "The reason must be one line of at most 200 characters." };

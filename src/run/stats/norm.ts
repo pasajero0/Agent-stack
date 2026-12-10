@@ -3,10 +3,10 @@ import { hasTaskCommit } from "../task-ids.js";
 import type { Mode } from "../types.js";
 import type { RunStats } from "./collect.js";
 
-export const NORM_RUNS = 10;
+const NORM_RUNS = 10;
 export const NORM_MIN_RUNS = 3;
 
-export type NormPlace = "inside" | "above" | "below";
+type NormPlace = "inside" | "above" | "below";
 
 export interface NormMeasure {
   median: number;

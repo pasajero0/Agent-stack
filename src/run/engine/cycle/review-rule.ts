@@ -13,7 +13,7 @@ import { isCheckConfig } from "../frozen-config.js";
  * The never-skip list of CI files and dependency manifests (Contract); check configs come from isCheckConfig.
  * A pattern with `/` matches the whole path, any other the file name in any folder.
  */
-export const NEVER_SKIP: readonly string[] = [
+const NEVER_SKIP: readonly string[] = [
   // CI files
   ".github/*",
   ".gitlab-ci.yml",
@@ -53,7 +53,7 @@ const EXEC_MODE = "100755";
 
 export type ReviewRuleConfig = Pick<RunConfig, "reviewSkip" | "smallReviewLines">;
 
-export interface ReviewPlan {
+interface ReviewPlan {
   review: boolean;
   depth: "small" | "full";
 }
@@ -70,7 +70,7 @@ function execPaths(out: string): string[] {
  * The paths with git mode 100755 at `base` or in the index: two git calls, whatever the number of files.
  * A failed call gives no paths.
  */
-export function gitExecutables(dir: string, base: string): Set<string> {
+function gitExecutables(dir: string, base: string): Set<string> {
   const atBase = git(dir, ["ls-tree", "-r", "-z", base]);
   const now = git(dir, ["ls-files", "-s", "-z"]);
   return new Set([...(atBase.ok ? execPaths(atBase.stdout) : []), ...(now.ok ? execPaths(now.stdout) : [])]);
@@ -97,7 +97,7 @@ function executableOnDisk(full: string): boolean {
  * A never-skip file (Contract): a CI file, a check config, a dependency manifest, or an executable file (a git mode
  * 100755 in `gitExec`, a name ending `.sh`, an execute bit in the work tree, or a first line starting `#!`).
  */
-export function isNeverSkip(dir: string, path: string, gitExec: ReadonlySet<string>): boolean {
+function isNeverSkip(dir: string, path: string, gitExec: ReadonlySet<string>): boolean {
   if (NEVER_SKIP.some((g) => globMatch(g, g.includes("/") ? path : basename(path)))) return true;
   if (isCheckConfig(path)) return true;
   if (gitExec.has(path) || path.endsWith(".sh")) return true;

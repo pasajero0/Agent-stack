@@ -13,7 +13,7 @@ import { resumeHint, type Ctx } from "../context.js";
 import { answerSourceOf, ask, recordGate } from "./common.js";
 import { endRun } from "../end-run.js";
 
-export type CleanupOffOutcome = "go-on" | "cancel" | "wait";
+type CleanupOffOutcome = "go-on" | "cancel" | "wait";
 
 export const GO_ON: CardAnswer ={ key: "g", word: "go-on", follows: null, label: "go on without cleanup" };
 const KEYS = "go-on (g) | cancel (c)";

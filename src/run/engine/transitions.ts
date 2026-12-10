@@ -25,13 +25,13 @@ export type StepKind =
   | "commit";
 
 /** The steps of the task cycle; their `next` carries a task id. */
-export type TaskStep = "implement" | "checks" | "review" | "related" | "commit";
+type TaskStep = "implement" | "checks" | "review" | "related" | "commit";
 
 /** `next` values that carry no task id. */
-export type FixedStep = Exclude<StepKind, TaskStep>;
+type FixedStep = Exclude<StepKind, TaskStep>;
 
 /** What a step handler reports. Task-mode events (T9) are added here with their rows below. */
-export type EventType =
+type EventType =
   | "green" // base-check: test exits 0; `task` is the first task
   | "done" // implement: DONE
   | "retry" // a failed attempt with attempts left
@@ -100,7 +100,7 @@ const GATES: readonly StepKind[] = ["gate:answers", "gate:spec-merge", "gate:spe
 /** Steps that make a Claude call, so the fuse can stop them. */
 const CALL_STEPS: readonly StepKind[] = ["scout", "clarify", "spec", "plan", "implement", "review"];
 
-export const TABLE: readonly Row[] = [
+const TABLE: readonly Row[] = [
   // ---- task mode, and the story-mode rows shared with it ----
   { from: ["base-check"], event: "green", to: "implement:<event>", ac: "AC-15, AC-24" },
   { from: ["implement"], event: "done", to: "checks:<same>", ac: "AC-16, AC-19" },
@@ -194,7 +194,7 @@ export function taskNext(kind: TaskStep, task: string): Next {
   }
 }
 
-export interface Transition {
+interface Transition {
   next: Next;
   status: RunStatus;
 }

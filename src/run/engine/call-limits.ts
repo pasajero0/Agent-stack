@@ -29,8 +29,8 @@ function budgetLeft(run: RunFile): number | null {
 }
 
 /** Q1: the scout's own caps; it never waits longer, or runs more turns, than the shared limits allow. */
-export const SCOUT_TIMEOUT_MIN = 3;
-export const SCOUT_MAX_TURNS = 20;
+const SCOUT_TIMEOUT_MIN = 3;
+const SCOUT_MAX_TURNS = 20;
 
 /** The timeout and the turn limit of one call: the scout gets min(shared, its cap); other roles keep the shared limits. */
 export function callLimits(cfg: { maxTurns: number; stepTimeoutMin: number }, role: Role): { timeoutMs: number; maxTurns: number } {

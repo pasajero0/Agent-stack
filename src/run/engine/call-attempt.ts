@@ -14,7 +14,7 @@ import { cleanUpChild, watchChild, type ChildWatch } from "./child-watch.js";
 import { Interrupted, type Ctx } from "./context.js";
 
 /** What a call settles to: a `quiet` outcome never leaves `callOnce`. */
-export type SettledOutcome = Exclude<CallOutcome, { kind: "quiet" }>;
+type SettledOutcome = Exclude<CallOutcome, { kind: "quiet" }>;
 
 /**
  * One call of `target.role`, or null when the fuse is reached before it (AC-35): the call count and the run file

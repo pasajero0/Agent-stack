@@ -7,7 +7,7 @@ import { buildFactory, factoryLines } from "./factory.js";
 import { statsJson, statsText } from "./format.js";
 import { buildSloReport, buildSplits } from "./slo.js";
 
-export interface StatsOptions {
+interface StatsOptions {
   projectDir: string;
   /** Where the report goes; console.log by default. */
   out?: (line: string) => void;

@@ -15,7 +15,7 @@ export const deferredIds = (run: RunFile): string[] => run.tasks.filter((t) => t
 export const verifyIds = (run: RunFile): string[] => planSubtasks(run).filter((t) => t.deferred === undefined).map((t) => t.id);
 
 /** True when the plan has tasks and every one is deferred. */
-export const everyTaskDeferred = (run: RunFile): boolean => {
+const everyTaskDeferred = (run: RunFile): boolean => {
   const plan = planSubtasks(run);
   return plan.length > 0 && plan.every((t) => t.deferred !== undefined);
 };

@@ -9,7 +9,7 @@ import { hasTaskCommit } from "../task-ids.js";
 import type { RunStats } from "./collect.js";
 import { windowRuns } from "./slo.js";
 
-export interface Factory {
+interface Factory {
   /** The runs the gate numbers cover: the window of each mode (the SLO window), joined. */
   window: { runs: number; from: string | null; to: string | null };
   /** Gate answers of the window whose ground is not human; share null with no answers. */

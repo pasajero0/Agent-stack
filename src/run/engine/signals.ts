@@ -12,7 +12,7 @@ import type { RunFile } from "../types.js";
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 
 /** A live watch (watch1): a process watch the engine started whose call or check is not cleaned up yet. */
-export interface LiveWatch {
+interface LiveWatch {
   run: RunFile;
   projectDir: string;
   io: ProcessIo;

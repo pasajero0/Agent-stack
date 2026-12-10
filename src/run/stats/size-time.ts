@@ -25,12 +25,12 @@ export interface SizeValue {
   medianMin: number | null;
 }
 
-export interface SizeTarget extends SizeValue {
+interface SizeTarget extends SizeValue {
   targetMin: number;
   verdict: "ok" | "above target" | null;
 }
 
-export type SizeTime = Record<Tier, SizeTarget> & { unknown: SizeValue };
+type SizeTime = Record<Tier, SizeTarget> & { unknown: SizeValue };
 
 /** The tier of each sub-task in the stage's plan on disk; empty when there is no readable plan. */
 function planTiers(projectDir: string, stage: string | null): Map<string, Tier> {

@@ -14,7 +14,7 @@ import { PLAN_FILE } from "../plan-file.js";
 const DEFER_REASONS: readonly string[] = DEFER_LIMITS;
 
 /** What decides `d` and `e`: the run's mode and the stopped task's id (defer1 AC-7). */
-export interface LimitScope {
+interface LimitScope {
   mode: Mode;
   task: string | null;
   /** Q1: the card of a test-conflict lists changed test titles, so `a <reason>` is offered. */
@@ -24,7 +24,7 @@ export interface LimitScope {
 }
 
 /** A sub-task: story mode, and not an id of the driver (task-1 or a fix). */
-export function isSubtask(scope: LimitScope | undefined): boolean {
+function isSubtask(scope: LimitScope | undefined): boolean {
   return scope !== undefined && scope.mode === "story" && scope.task !== null && !isReservedId(scope.task);
 }
 

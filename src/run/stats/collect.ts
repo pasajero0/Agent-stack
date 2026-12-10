@@ -20,13 +20,13 @@ export interface RunStats {
   time: RunTime;
 }
 
-export interface Skipped {
+interface Skipped {
   /** The folder name as it is, also when it is not a run id. */
   id: string;
   reason: string;
 }
 
-export interface CallTotals {
+interface CallTotals {
   roles: Record<Role, RoleCalls>;
   missing: number;
 }
