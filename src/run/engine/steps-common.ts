@@ -36,9 +36,12 @@ const baseCheck: StepHandler = async (ctx) => {
   // Q1: an earlier run saw this very test command green on this very tree, so it does not run again. Quality floor:
   // a reused result is for the identical tree and command, so nothing that could change the result is skipped.
   const tree = headTree(ctx.projectDir);
-  const earlier = earlierGreenRun(ctx.projectDir, ctx.run.id, tree, ctx.cfg.commands.test);
+  const reason: { generatedOnly?: boolean } = {};
+  const earlier = earlierGreenRun(ctx.projectDir, ctx.run.id, tree, ctx.cfg.commands.test, reason);
   if (earlier !== null) {
-    const line = `base-check: skipped; it reuses the green run of commands.test on this tree from run ${earlier}`;
+    const line = reason.generatedOnly
+      ? `base-check: skipped; it reuses the green run of commands.test from run ${earlier}: only generated metrics tables changed`
+      : `base-check: skipped; it reuses the green run of commands.test on this tree from run ${earlier}`;
     ctx.out(line);
     ctx.progress.line(line);
     noteGreen(ctx.run, tree, ctx.cfg.commands.test);

@@ -167,11 +167,63 @@ const GREEN_LOOKBACK = 20;
  * is for the identical tree and command, so nothing that could change the result is skipped. The tree id does not
  * cover files git ignores or the machine.
  */
-export function earlierGreenRun(dir: string, exceptId: string, tree: string | null, cmd: string): string | null {
+export function earlierGreenRun(
+  dir: string,
+  exceptId: string,
+  tree: string | null,
+  cmd: string,
+  reason?: { generatedOnly?: boolean }
+): string | null {
+  const found = earlierGreen(dir, exceptId, tree, cmd);
+  if (reason !== undefined && found !== null) reason.generatedOnly = found.generatedOnly;
+  return found?.id ?? null;
+}
+
+/**
+ * Files the driver writes from run files and commits itself. Tests read metrics tables only from temp folders
+ * (scripts/arch/tests.mjs counts a test that reads the repo's own table), so a change here cannot change a test result.
+ */
+const GENERATED_DATA = ["docs/metrics/*.csv"];
+
+/** True when `path` matches one pattern of `GENERATED_DATA` (`*` stands for one folder-free name part). */
+function isGeneratedData(path: string): boolean {
+  return GENERATED_DATA.some((g) => new RegExp(`^${g.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join("[^/]*")}$`).test(path));
+}
+
+/**
+ * Like `earlierGreenRun`, with the reason. `generatedOnly` is true when no green is on this exact tree, so the newest
+ * green of the command in the recent runs is taken, and every file that differs between its tree and `tree` is
+ * generated data (GENERATED_DATA).
+ */
+function earlierGreen(
+  dir: string,
+  exceptId: string,
+  tree: string | null,
+  cmd: string
+): { id: string; generatedOnly: boolean } | null {
   if (tree === null || cmd.trim() === "") return null;
   const recent = listRuns(dir).filter((id) => id !== exceptId).slice(-GREEN_LOOKBACK).reverse();
-  return recent.find((id) => {
-    const run = readRun(dir, id);
-    return run !== null && ranGreen(run, tree, cmd, dir);
-  }) ?? null;
+  const runs = recent.map((id) => ({ id, run: readRun(dir, id) }));
+  const exact = runs.find((r) => r.run !== null && ranGreen(r.run, tree, cmd, dir));
+  if (exact !== undefined) return { id: exact.id, generatedOnly: false };
+  for (const { id, run } of runs) {
+    const greenTree = newestGreenTree(dir, run, cmd);
+    if (greenTree === null) continue;
+    return onlyGeneratedDiffer(dir, greenTree, tree) ? { id, generatedOnly: true } : null;
+  }
+  return null;
+}
+
+/** The tree of the newest green of `cmd` (or of a command that covers it) in `run`: the last noted; null when none. */
+function newestGreenTree(dir: string, run: ReturnType<typeof readRun>, cmd: string): string | null {
+  const green = (run?.greenRuns ?? []).filter((g) => g.cmd === cmd || coveredBy(dir, cmd, g.cmd));
+  return green[green.length - 1]?.tree ?? null;
+}
+
+/** True when at least one file differs between the trees `from` and `to`, and every differing file is GENERATED_DATA. */
+function onlyGeneratedDiffer(dir: string, from: string, to: string): boolean {
+  const d = git(dir, ["diff", "--name-only", "--no-renames", "-z", from, to]);
+  if (!d.ok) return false;
+  const files = d.stdout.split("\0").filter((p) => p !== "");
+  return files.length > 0 && files.every(isGeneratedData);
 }

@@ -17,14 +17,25 @@ export const readsOwnClaude = (src) => FROM_ROOT.test(src) || LITERAL.test(src);
 /** True when the text makes a temp folder and has no rmSync or rm call. */
 export const leaksTemp = (src) => MKTEMP.test(src) && !REMOVE.test(src);
 
-/** `{ claude: [file], tmp: [file] }`: sorted test files under tests/ of the repo at `root`. */
+// join(ROOT, "docs/metrics/runs.csv"), join(ROOT, "docs", "metrics", ...): a metrics path built from the repo root.
+// The driver reuses a green base-check across a commit that changes only docs/metrics/*.csv (GENERATED_DATA in
+// src/run/engine/test-files.ts); that is true only while no test reads the repo's own tables.
+const METRICS_FROM_ROOT = new RegExp(`\\b(?:join|resolve)\\(\\s*(?:${ROOT_NAMES})\\s*,[^)]*["'\`]docs["'\`]?\\s*,?\\s*["'\`]?/?metrics\\b|\\b(?:join|resolve)\\(\\s*(?:${ROOT_NAMES})\\s*,[^)]*["'\`]docs/metrics\\b`);
+const METRICS_LITERAL = /\b(?:readFileSync|readdirSync|existsSync|statSync|readFile)\(\s*["'`]docs\/metrics\//;
+
+/** True when the text reads a docs/metrics/ path built from the repo root (not from a temp folder). */
+export const readsOwnMetrics = (src) => METRICS_FROM_ROOT.test(src) || METRICS_LITERAL.test(src);
+
+/** `{ claude: [file], tmp: [file], metrics: [file] }`: sorted test files under tests/ of the repo at `root`. */
 export function scanTests(root = ".") {
   const claude = [];
   const tmp = [];
+  const metrics = [];
   for (const f of tsFiles(root, "tests")) {
     const src = fs.readFileSync(path.join(root, f), "utf8");
     if (readsOwnClaude(src)) claude.push(f);
     if (leaksTemp(src)) tmp.push(f);
+    if (readsOwnMetrics(src)) metrics.push(f);
   }
-  return { claude, tmp };
+  return { claude, tmp, metrics };
 }

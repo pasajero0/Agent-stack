@@ -286,6 +286,15 @@ describe("arch-scan tests rule", () => {
     expect(found.tmp).toEqual(file.testsLeakTemp);
   });
 
+  it("gen1 AC-4: a test file that reads docs/metrics/runs.csv from the repo root is counted, one that reads it from a temp folder is not", async () => {
+    const read = (base: string): string =>
+      `import { readFileSync } from "node:fs";\nreadFileSync(${J}(${base}, "docs/metrics/runs.csv"), "utf8");\n`;
+    put("tests/a.test.ts", read("ROOT"));
+    put("tests/b.test.ts", read("tmp"));
+    const found = (await load())(root) as Found & { metrics: string[] };
+    expect(found.metrics).toEqual(["tests/a.test.ts"]);
+  });
+
   it("tests1 AC-4: pnpm arch-scan prints both counts", () => {
     put("tests/a.test.ts", 'const d = mkdtempSync(join(tmpdir(), "x-"));\n');
     const r = spawnSync(process.execPath, [fileURLToPath(scriptUrl), root], { encoding: "utf8" });

@@ -5,6 +5,7 @@
   "testsReadClaude": [
     "tests/eval/report.test.ts"
   ],
+  "testsReadMetrics": [],
   "testsLeakTemp": [
     "tests/detect/harness-params.test.ts",
     "tests/eval/helpers.ts",

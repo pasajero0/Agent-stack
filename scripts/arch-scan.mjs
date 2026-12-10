@@ -65,6 +65,7 @@ function main() {
   for (const [label, list, known] of [
     ["test files that read the repo's own .claude/", found.claude, file.testsReadClaude ?? []],
     ["test files that make a temp folder and never remove it", found.tmp, file.testsLeakTemp ?? []],
+    ["test files that read the repo's own docs/metrics/", found.metrics, file.testsReadMetrics ?? []],
   ]) {
     console.log(`${label}: ${list.length} (baseline ${known.length})`);
     const fixed = known.filter((f) => !list.includes(f));
