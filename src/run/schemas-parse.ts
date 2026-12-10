@@ -1,5 +1,6 @@
 /** Typed parsing of role outputs: each `parse*` validates with `validateOutput` (schemas.ts), then returns the typed value or the mismatch text. */
 import { COMMIT_TYPES, type CommitType } from "./role-schemas.js";
+import { SIZES } from "./lists.js";
 import { listedField, type ImplementBase } from "./listed-changes.js";
 import { isRecord } from "../utils/is-record.js";
 import {
@@ -25,7 +26,7 @@ function oneLine(s: string): string {
 }
 
 function sizeOf(v: unknown): ClarifyOutput["size"] | null {
-  return v === "task" || v === "story" || v === "epic" ? v : null;
+  return SIZES.find((s) => s === v) ?? null;
 }
 
 function commitTypeOf(v: unknown): CommitType | null {

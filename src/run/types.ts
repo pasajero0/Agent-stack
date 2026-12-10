@@ -1,6 +1,7 @@
 /** Shared types of the pipeline driver (`agent-stack run`). Spec: docs/specs/v04/SPEC.md. */
 // Q1, F1: this file imports only the type files next to it; they never import it, so no import cycle closes here.
 // Types of other modules and `RunConfig`: `types-modules.ts`; `Next`: `types-steps.ts`; load guard: `types-load.ts`.
+import type { DeferLimit, Size } from "./lists.js";
 import type { Next } from "./types-steps.js";
 import type { CleanupRecord, Fuse, RunEnv, SpecFlow } from "./types-modules.js";
 import type { LoadStop } from "./types-load.js";
@@ -53,7 +54,7 @@ export type DeferDecision = "defer" | "replace-verify" | "restore";
 export interface Deferred {
   /** 1–200 chars. */
   reason: string;
-  limitReason: "attempts" | "blocked" | "review-loop";
+  limitReason: DeferLimit;
   /** ISO time. */
   at: string;
   /** The saved work as a patch, or null. */
@@ -216,7 +217,7 @@ export interface RunFile {
   stage: string | null;
   /** `--stage`: the stage id gate:answers proposes, or null. */
   stagePrefill: string | null;
-  size: "task" | "story" | "epic" | null;
+  size: Size | null;
   branch: string;
   baseCommit: string | null;
   tasks: CycleRecord[];
