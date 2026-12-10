@@ -24,7 +24,7 @@
     "tests/run/strip-frontmatter.test.ts",
     "tests/run/workers-prompts.test.ts"
   ],
-  "dead": 106,
+  "dead": 104,
   "deadEntries": [
     {"file":"src/claude/gates.ts","name":"CHEAT_PATTERNS"},
     {"file":"src/claude/gates.ts","name":"CodeBy"},
@@ -113,8 +113,6 @@
     {"file":"src/run/process-group.ts","name":"TrackedGroup"},
     {"file":"src/run/process-group.ts","name":"killGroup"},
     {"file":"src/run/process-group.ts","name":"liveGroups"},
-    {"file":"src/run/routing.ts","name":"Complexity"},
-    {"file":"src/run/routing.ts","name":"Tier"},
     {"file":"src/run/run-file-fields.ts","name":"Obj"},
     {"file":"src/run/run-file-measure.ts","name":"MeasureChecks"},
     {"file":"src/run/stats/collect.ts","name":"ShownStatus"},

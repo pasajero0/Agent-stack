@@ -34,12 +34,33 @@ export function runtimeImports(src) {
   return out.filter((s) => s.startsWith("."));
 }
 
-/** The names of the arch rule modules in `<root>/scripts/arch/`, sorted, as a Markdown list. */
+/** The module names a script imports from the folder `prefix` (`./arch/` or `./`), as a Set. */
+function importsFrom(file, prefix) {
+  if (!fs.existsSync(file)) return new Set();
+  const re = new RegExp(`from\\s+["']${prefix.replace(/[./]/g, "\\$&")}([\\w-]+)\\.mjs["']`, "g");
+  return new Set([...fs.readFileSync(file, "utf8").matchAll(re)].map((m) => m[1]));
+}
+
+/**
+ * The modules in `<root>/scripts/arch/`, sorted, grouped by who imports them (read from the code): the rule modules
+ * (`arch-scan.mjs` imports them), the shared code (another arch module imports it), the audit modules
+ * (only `audit-release.mjs` imports them), and the rest.
+ */
 function archModules(root) {
   const dir = path.join(root, "scripts", "arch");
   if (!fs.existsSync(dir)) return "";
   const names = fs.readdirSync(dir).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4)).sort(cmp);
-  return names.map((n) => `\`${n}\``).join(", ");
+  const shared = new Set(names.flatMap((n) => [...importsFrom(path.join(dir, `${n}.mjs`), "./")]));
+  const scan = importsFrom(path.join(root, "scripts", "arch-scan.mjs"), "./arch/");
+  const audit = importsFrom(path.join(root, "scripts", "audit-release.mjs"), "./arch/");
+  const group = (keep) => names.filter(keep).map((n) => `\`${n}\``).join(", ");
+  const parts = [
+    ["one module per rule", group((n) => scan.has(n) && !shared.has(n))],
+    ["shared code", group((n) => shared.has(n))],
+    ["the module of the release audit (`audit-release.mjs` only)", group((n) => audit.has(n) && !scan.has(n) && !shared.has(n))],
+    ["not imported", group((n) => !scan.has(n) && !shared.has(n) && !audit.has(n))],
+  ];
+  return parts.filter(([, list]) => list).map(([what, list]) => `${what}: ${list}`).join("; ");
 }
 
 const nonSrc = (root) => [
@@ -47,7 +68,7 @@ const nonSrc = (root) => [
   "| --- | --- |",
   "| `templates/claude/` | The deployed harness: `hooks/`, `bin/` (`verify`, `trace`, `health`, `allowed`), `agents/`, `skills/`, `commands/`, `rules/`, `_normative.md` (CLAUDE.md sections). |",
   "| `evals/` | Regression task set for the driver (not shipped): `tasks/<id>/`, results in `results/`. The runner is `scripts/eval.mjs`. |",
-  `| \`scripts/\` | Repo tools run by \`pnpm\`: \`arch-scan.mjs\` (one module per rule in \`arch/\`: ${archModules(root)}), \`codemap.mjs\`, \`eval.mjs\`, \`preflight.mjs\` and others. |`,
+  `| \`scripts/\` | Repo tools run by \`pnpm\`: \`arch-scan.mjs\` (in \`arch/\`: ${archModules(root)}), \`codemap.mjs\`, \`eval.mjs\`, \`preflight.mjs\` and others. |`,
   "| `tests/` | vitest, mirroring `src/`: `hooks/` runs the shell hooks in temp repos, `e2e/` runs `generate` end to end. |",
   "| `docs/` | `GLOSSARY.md`, `roadmap.md`, `adr/`, `specs/`. |",
 ];

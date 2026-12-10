@@ -22,7 +22,7 @@ import { coveredBy, headTree } from "../test-files.js";
 const LABEL: Record<MeasureName, string> = { tests: "Full tests", full: "Full check", health: "Health", trace: "Trace" };
 
 /** Green, red, or skipped (an empty test command, m7). */
-const isRed =(m: MeasureResult): boolean => !m.skipped && m.exit !== 0;
+const isRed = (m: MeasureResult): boolean => !m.skipped && m.exit !== 0;
 
 /** One measurement as a card line (Contract): `Full tests: pnpm test → 0 green`. */
 export function measureLine(m: MeasureResult): string {

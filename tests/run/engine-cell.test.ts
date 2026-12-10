@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { runCommand, type RunOptions } from "../../src/commands/run.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import type { Routing } from "../../src/run/routing.js";
+import type { Routing } from "../../src/run/types.js";
 import { runDir } from "../../src/run/store.js";
 import { cleanupProjects, write } from "../hooks/fixture.js";
 import { DEAD_PID, DESC, impl, makeFakeExecutable, quietProcesses, repo, sh, text, type Json, type Repo } from "./engine-fixture.js";

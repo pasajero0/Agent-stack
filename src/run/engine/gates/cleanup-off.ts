@@ -15,7 +15,7 @@ import { endRun } from "../end-run.js";
 
 type CleanupOffOutcome = "go-on" | "cancel" | "wait";
 
-export const GO_ON: CardAnswer ={ key: "g", word: "go-on", follows: null, label: "go on without cleanup" };
+export const GO_ON: CardAnswer = { key: "g", word: "go-on", follows: null, label: "go on without cleanup" };
 const KEYS = "go-on (g) | cancel (c)";
 
 /**

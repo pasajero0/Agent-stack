@@ -367,6 +367,6 @@ Files allowed to call `recordGate`:
 | --- | --- |
 | `templates/claude/` | The deployed harness: `hooks/`, `bin/` (`verify`, `trace`, `health`, `allowed`), `agents/`, `skills/`, `commands/`, `rules/`, `_normative.md` (CLAUDE.md sections). |
 | `evals/` | Regression task set for the driver (not shipped): `tasks/<id>/`, results in `results/`. The runner is `scripts/eval.mjs`. |
-| `scripts/` | Repo tools run by `pnpm`: `arch-scan.mjs` (one module per rule in `arch/`: `clones`, `core`, `dead`, `dup-lists`, `entry`, `headers`, `layers`, `tests`), `codemap.mjs`, `eval.mjs`, `preflight.mjs` and others. |
+| `scripts/` | Repo tools run by `pnpm`: `arch-scan.mjs` (in `arch/`: one module per rule: `clones`, `dead`, `entry`, `headers`, `layers`, `tests`; shared code: `core`; the module of the release audit (`audit-release.mjs` only): `dup-lists`), `codemap.mjs`, `eval.mjs`, `preflight.mjs` and others. |
 | `tests/` | vitest, mirroring `src/`: `hooks/` runs the shell hooks in temp repos, `e2e/` runs `generate` end to end. |
 | `docs/` | `GLOSSARY.md`, `roadmap.md`, `adr/`, `specs/`. |

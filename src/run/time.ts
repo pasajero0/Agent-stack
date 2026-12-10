@@ -4,7 +4,7 @@
  */
 import type { RunFile, StepTime } from "./types.js";
 
-export const isGate =(step: StepTime["step"]): boolean => step.startsWith("gate:");
+export const isGate = (step: StepTime["step"]): boolean => step.startsWith("gate:");
 
 /** Seconds between two ISO times; an open entry (`end` null) counts to `now`. */
 export const seconds = (start: string, end: string | null, now: Date): number =>

@@ -18,7 +18,7 @@ export { isTestFile };
 const TESTS = /(?<![.\w])(?:it|test)(?:\.\w+)*\s*\(|\bdef\s+test_|\bfunc\s+Test|#\[test\]/g;
 const ASSERTIONS = /\bexpect\s*\(|\b(?:debug_)?assert(?:_\w+|\.\w+|[A-Z]\w*)?!?\s*[\s(]|\bt\.(?:Errorf?|Fatalf?)\s*\(/g;
 // The skip marks are one list, shared with cheat-guard (skip-marks.ts).
-const SKIPS =SKIPS_REGEX;
+const SKIPS = SKIPS_REGEX;
 
 const count = (text: string, re: RegExp): number => (text.match(re) ?? []).length;
 

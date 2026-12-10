@@ -6,7 +6,7 @@ import { runSettingDefaults } from "../../src/claude/gates.js";
 import { loadRunConfig } from "../../src/run/config.js";
 import { limitPrompt } from "../../src/run/engine/gates/limit-card.js";
 import { RunError } from "../../src/run/errors.js";
-import type { Routing } from "../../src/run/routing.js";
+import type { Routing } from "../../src/run/types.js";
 import { readFileSync } from "node:fs";
 
 const routingDefaults = (): Routing => JSON.parse(readFileSync(join(__dirname, "..", "..", "templates", "claude", "_routing.json"), "utf8")) as Routing;

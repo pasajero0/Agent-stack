@@ -41,7 +41,7 @@ export interface RunCalls {
 export const callTotal = (c: Pick<RunCalls, "roles" | "missing">): number =>
   CALL_ROLES.reduce((s, role) => s + c.roles[role].calls, 0) + c.missing;
 
-export const emptyRole =(): RoleCalls => ({
+export const emptyRole = (): RoleCalls => ({
   calls: 0,
   outcomes: { ok: 0, schema: 0, "max-turns": 0, "exec-error": 0, budget: 0, infra: 0, killed: 0, unreadable: 0 },
   denials: 0,

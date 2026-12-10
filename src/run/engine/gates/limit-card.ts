@@ -3,7 +3,7 @@
  * after tests-changed, where it keeps the route of the attempt before (Q1).
  */
 import { DEFER_LIMITS } from "../../lists.js";
-import type { Routing } from "../../routing.js";
+import type { Routing } from "../../types.js";
 import { parseRoute } from "../../../shared/routing-check.js";
 import { isReservedId } from "../../task-ids.js";
 import type { CardAnswer, Mode, RunFile } from "../../types.js";

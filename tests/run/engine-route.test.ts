@@ -10,7 +10,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { newTask, type TaskInfo } from "../../src/run/engine/context.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { implementRoute } from "../../src/run/engine/plan-helpers.js";
-import type { Routing } from "../../src/run/routing.js";
+import type { Routing } from "../../src/run/types.js";
 import { COMPLEXITIES, TIERS } from "../../src/shared/routing-check.js";
 import { runDir } from "../../src/run/store.js";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";

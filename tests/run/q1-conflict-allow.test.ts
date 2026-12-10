@@ -5,7 +5,7 @@ import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { limitAnswers } from "../../src/run/engine/gates/limit.js";
 import { removedAcTitles } from "../../src/run/listed-changes.js";
-import type { Routing } from "../../src/run/routing.js";
+import type { Routing } from "../../src/run/types.js";
 import { DESC, impl, makeFakeExecutable, repo, review, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
