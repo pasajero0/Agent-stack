@@ -6,6 +6,10 @@ import type { TestConflict } from "../schemas.js";
 import { PLAN_FILE } from "./plan-file.js";
 import { codemapBlocks, dataNotice, dataTag, loadAgent, portabilityLines } from "../prompt-load.js";
 
+/** One line for the implement and review prompts: how the role treats a skill the task names. */
+const SKILL_LINE =
+  "You run unattended. If the task names a skill, invoke it first with the Skill tool. A skill never makes you ask the human, start subagents or commit; our output schema and rules win over the skill.";
+
 /**
  * The CODEMAP Blocks section, ending with an empty line; none when CODEMAP.md has no Blocks. It goes
  * after the data notice and before the task: the role's opening and its rules stay at the start, the rules, the
@@ -48,6 +52,8 @@ export function implementPrompt(
     "",
     ...portabilityLines(projectDir),
     dataNotice(p.feedback ? ["task_description", "feedback"] : ["task_description"]),
+    "",
+    SKILL_LINE,
     "",
     ...designLines(projectDir),
     `Task ${p.taskId}:`,
@@ -109,6 +115,8 @@ export function reviewPrompt(
     "",
     ...portabilityLines(projectDir),
     dataNotice(["task_description", "diff", "implementer_report"], ["to give a verdict"]),
+    "",
+    SKILL_LINE,
     "",
     ...designLines(projectDir),
     `Task ${p.taskId}:`,
