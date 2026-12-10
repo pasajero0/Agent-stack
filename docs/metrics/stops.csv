@@ -178,3 +178,4 @@ format,run_id,task,reason,answer,time
 1,r-20261210-061618,fix-1,test-conflict,allow,2026-12-10T05:42:42.155Z
 1,r-20261210-065237,task-1,refused-command,cancel,2026-12-10T05:58:50.268Z
 1,r-20261210-071650,task-1,blocked,cancel,2026-12-10T06:34:35.716Z
+1,r-20261210-105605,task-1,test-conflict,retry,2026-12-10T09:58:14.338Z
