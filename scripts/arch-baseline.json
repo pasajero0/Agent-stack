@@ -113,8 +113,6 @@
     {"file":"src/run/engine/plan-file.ts","name":"NEVER_FAILS_NAMES"},
     {"file":"src/run/engine/progress.ts","name":"HEARTBEAT_MS"},
     {"file":"src/run/engine/progress.ts","name":"Now"},
-    {"file":"src/run/engine/progress.ts","name":"TARGET_MAX"},
-    {"file":"src/run/engine/progress.ts","name":"toolLine"},
     {"file":"src/run/engine/replace-verify.ts","name":"writeTaskVerify"},
     {"file":"src/run/engine/signals.ts","name":"LiveWatch"},
     {"file":"src/run/engine/spec-findings.ts","name":"MAX_FULL_PASSES"},
@@ -204,6 +202,8 @@
     {"file":"src/run/stats/split.ts","name":"stepKind"},
     {"file":"src/run/store.ts","name":"LockedRunState"},
     {"file":"src/run/store.ts","name":"RunFs"},
+    {"file":"src/run/stream-lines.ts","name":"TARGET_MAX"},
+    {"file":"src/run/stream-lines.ts","name":"toolLine"},
     {"file":"src/run/test-permissions.ts","name":"TestFileCommands"},
     {"file":"src/run/test-permissions.ts","name":"testFilePatterns"},
     {"file":"src/run/types.ts","name":"DeferDecision"},
@@ -218,10 +218,5 @@
     {"file":"src/usage/snapshot.ts","name":"UsageSnapshot"},
     {"file":"src/usage/snapshot.ts","name":"snapshotPath"}
   ],
-  "entries": [
-    { "file": "src/claude/harness.ts", "import": "import { checkRouting } from \"../run/routing.js\";" },
-    { "file": "src/run/claude.ts", "import": "import { lineSplitter, toolLines } from \"./engine/progress.js\";" },
-    { "file": "src/run/schemas.ts", "import": "import { cleanFindingText } from \"./engine/spec-findings.js\";" },
-    { "file": "src/run/metrics/runs-table.ts", "import": "import { hasTaskCommit } from \"../engine/end-texts.js\";" }
-  ]
+  "entries": []
 }

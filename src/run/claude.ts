@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { execa } from "execa";
-import { lineSplitter, toolLines } from "./engine/progress.js";
+import { lineSplitter, toolLines } from "./stream-lines.js";
 import { BASH_STAYS_IN_PROJECT, buildArgs, callScope, PROJECT_ONLY_ENV } from "./model/args.js";
 import { classify, LOOP_REPEATS, parseResult, statsKind, trackBash, trackRepeat, type RepeatState } from "./model/result.js";
 import type { CallIo, CallOutcome, CallSpec } from "./model/types.js";

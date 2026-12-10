@@ -6,7 +6,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { startRun } from "../../src/run/engine/index.js";
-import { checkRouting } from "../../src/run/routing.js";
+import { checkRouting } from "../../src/shared/routing-check.js";
 import { readLock } from "../../src/run/store.js";
 import { DESC, makeFakeExecutable, repo, sh, text, type Json, type Repo } from "./engine-fixture.js";
 

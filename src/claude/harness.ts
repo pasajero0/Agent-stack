@@ -8,7 +8,7 @@ import type { HarnessParams } from "../detect/harness-params.js";
 import { detectHarnessParams } from "../detect/harness-params.js";
 import { buildGatesConfig } from "./gates.js";
 import { log } from "../utils/logger.js";
-import { checkRouting } from "../run/routing.js";
+import { checkRouting } from "../shared/routing-check.js";
 import { HOOKS_BLOCK } from "./hooks-block.js";
 import { MANIFEST, manifestContent, sha256, tracked } from "./update-plan.js";
 import { buildSandboxBlock, detectedDomains, detectedWritePaths, generatedSandbox } from "./sandbox.js";

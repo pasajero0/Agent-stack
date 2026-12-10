@@ -1,6 +1,6 @@
 /** Hand-written validation of role outputs, and their types. Parsing into typed values is in schemas-parse.ts. Spec: docs/specs/v04/SPEC.md, "Role outputs". The JSON schemas are in role-schemas.ts. */
 import { COMMIT_TYPES } from "./role-schemas.js";
-import { cleanFindingText } from "./engine/spec-findings.js";
+import { cleanFindingText } from "./finding-text.js";
 import type { ImplementBase } from "./listed-changes.js";
 import type { Role, SpecOutput, SpecReviewFinding } from "./types.js";
 import { isRecord } from "../utils/is-record.js";

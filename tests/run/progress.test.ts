@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { parseResult } from "../../src/run/model/result.js";
 import { startRun } from "../../src/run/engine/index.js";
-import { lineSplitter, toolLine, toolLines } from "../../src/run/engine/progress.js";
+import { lineSplitter, toolLine, toolLines } from "../../src/run/stream-lines.js";
 import { runDir } from "../../src/run/store.js";
 import { impl, makeFakeExecutable, repo, text } from "./engine-fixture.js";
 

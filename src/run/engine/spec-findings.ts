@@ -5,6 +5,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { cleanFindingText } from "../finding-text.js";
 import type { SpecOutput } from "../types.js";
 import { stageTmp } from "./plan-file.js";
 
@@ -24,14 +25,6 @@ export interface SpecFinding {
 export interface SpecFindings {
   passes: number;
   findings: SpecFinding[];
-}
-
-/** The m1 cleaning of a finding text: drop control characters (keep tab, LF, VT, FF, CR), fold each whitespace run to one space, trim. */
-export function cleanFindingText(s: string): string {
-  return s
-    .replace(/[\u0000-\u0008\u000E-\u001F\u007F-\u009F]/gu, "")
-    .replace(/\s+/gu, " ")
-    .trim();
 }
 
 const LINE = /^- (critical|warning|suggestion) \| (open|closed) \| ([^|]*)\| ([^|]*)\| (.*)$/;

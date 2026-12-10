@@ -22,9 +22,6 @@ export function cancelledText(projectDir: string, run: RunFile): string {
   ].join("\n");
 }
 
-/** Re-exported for importers of this file. The rule is in task-ids.ts. */
-export { hasTaskCommit };
-
 export function finishedText(run: RunFile): string {
   // An epic ends a plan run before it has a stage, with nothing committed.
   if (run.mode === "plan" && run.stage !== null) {

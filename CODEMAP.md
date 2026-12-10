@@ -80,6 +80,7 @@ Layer: driver core uses only the shared kernel
 - `deprecated.ts` — Files marked for deletion (Q1): the first line (the second one after a `#!` line) starts with `@deprecated delete:` and a reason.
 - `env.ts` — The machine and tool versions a run started with, for `run.json` `env`.
 - `errors.ts` — A refusal or error the driver reports to the user; `exitCode` is the process exit code.
+- `finding-text.ts` — The m1 cleaning of a spec finding text.
 - `gate.ts` — The prompters that ask the human at a gate, from the terminal or from a file.
 - `git-index.ts` — A temporary git index of the pipeline driver: one work-tree snapshot that leaves the real index untouched.
 - `git.ts` — Git helpers of the pipeline driver.
@@ -107,6 +108,7 @@ Layer: driver core uses only the shared kernel
 - `spec-flow.ts` — Spec flow (0.4.6, AC-83): how a human approves a spec.
 - `stale-build.ts` — Q1: `agent-stack run` from this package's own repository, with a build older than the source.
 - `store.ts` — Reads and writes the run state files on disk, with a lock so two writers do not collide.
+- `stream-lines.ts` — Pure parsers of a claude stream: whole lines out of chunks, and one line per tool a role starts.
 - `targets.ts` — Reads the driver targets (size and time limits) from the repository config, with defaults.
 - `task-ids.ts` — The ids the driver gives its own tasks (ADR 0015, D2): `task-1` and the fixes `fix-<k>`.
 - `test-permissions.ts` — Q1: the implement role's Bash permission for `commands.testFile`: test file paths only, never a folder.
@@ -254,6 +256,7 @@ Layer: reports read run files only
 
 Layer: shared kernel takes only helpers
 
+- `routing-check.ts` — The check of the routing block of `.claude/gates.json`, one copy for the installer and the driver.
 - `skip-marks.ts` — Skip marks: the one list of ways a test is skipped or focused (0.4.5, one source of truth).
 - `stage-pattern.ts` — The default stage pattern: the shared kernel's one copy, read by the gates config and by the driver.
 - `tool-version.ts` — agent-stack's own version (package.json): the shared kernel's one reader, used by the installer and the driver.
@@ -282,8 +285,7 @@ Layer: helpers take nothing
 - src → src/commands: 10
 - src → src/shared: 1
 - src/claude → src/detect: 1
-- src/claude → src/run: 1
-- src/claude → src/shared: 3
+- src/claude → src/shared: 4
 - src/claude → src/utils: 11
 - src/commands → src/claude: 9
 - src/commands → src/detect: 3
@@ -298,23 +300,21 @@ Layer: helpers take nothing
 - src/detect → src/utils: 1
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1
-- src/run → src/run/engine: 2
 - src/run → src/run/model: 2
-- src/run → src/shared: 3
+- src/run → src/shared: 5
 - src/run → src/utils: 12
-- src/run/engine → src/run: 149
+- src/run/engine → src/run: 151
 - src/run/engine → src/run/engine/cycle: 6
 - src/run/engine → src/run/engine/gates: 21
 - src/run/engine → src/run/model: 1
 - src/run/engine → src/shared: 2
-- src/run/engine → src/utils: 12
-- src/run/engine/cycle → src/run: 16
-- src/run/engine/cycle → src/run/engine: 31
+- src/run/engine → src/utils: 11
+- src/run/engine/cycle → src/run: 17
+- src/run/engine/cycle → src/run/engine: 30
 - src/run/engine/cycle → src/utils: 1
 - src/run/engine/gates → src/run: 30
 - src/run/engine/gates → src/run/engine: 57
-- src/run/metrics → src/run: 12
-- src/run/metrics → src/run/engine: 1
+- src/run/metrics → src/run: 13
 - src/run/metrics → src/run/stats: 10
 - src/run/metrics → src/utils: 7
 - src/run/model → src/run: 1
@@ -323,6 +323,7 @@ Layer: helpers take nothing
 - src/run/stats → src/run/metrics: 5
 - src/run/stats → src/run/model: 1
 - src/run/stats → src/utils: 3
+- src/shared → src/utils: 1
 - src/usage → src/utils: 2
 
 ## Blocks
@@ -350,7 +351,7 @@ Files allowed to call `recordGate`:
 - `src/run/engine/replan.ts`
 - `src/run/engine/spec-change.ts`
 
-- layer violations: 4
+- layer violations: 0
 - one-entry violations: 0
 - clone pairs in src/run: 36
 - files without a header: 0
