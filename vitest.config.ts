@@ -30,6 +30,8 @@ const SLOW = [
   "tests/run/claude-abort.test.ts",
   "tests/eval/**/*.test.ts",
   "tests/scripts/defect-causes-cli.test.ts",
+  // blocks plan step 3: move-layers builds git repos in temp folders and spawns node and git.
+  "tests/scripts/move-layers.test.ts",
   "tests/claude/sandbox-update.test.ts",
   "tests/claude/sandbox-merge.test.ts",
   "tests/claude/sandbox-lists.test.ts",
