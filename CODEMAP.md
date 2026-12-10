@@ -361,7 +361,7 @@ Files allowed to call `recordGate`:
 - clone pairs in src/run: 36
 - files without a header: 0
 - duplicate rule list pairs: 27
-- blocks without a test that names them: 5
+- blocks without a test that names them: 4
 
 ## Other folders
 

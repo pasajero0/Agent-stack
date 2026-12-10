@@ -29,7 +29,7 @@
     "src/run/run-file.ts | src/run/stats/slo.ts | plan, story, task",
     "src/run/stats/factory.ts | src/run/stats/slo.ts | plan, story, task"
   ],
-  "blocksWithoutTest": ["DEFER_LIMITS", "SIZES", "answerLoop", "hasTaskCommit", "isTaskDone"],
+  "blocksWithoutTest": ["DEFER_LIMITS", "SIZES", "hasTaskCommit", "isTaskDone"],
   "complexOver10": 100,
   "headerless": 0,
   "testsReadClaude": [
