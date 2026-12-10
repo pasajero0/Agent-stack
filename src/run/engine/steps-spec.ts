@@ -9,6 +9,7 @@ import { RunError } from "../errors.js";
 import { baseRef, commitPaths, currentBranch, dirtyPaths, git, headSha, normaliseHeader, restorePaths } from "../git.js";
 import { specPrompt } from "../prompts.js";
 import { parseSpecOut } from "../schemas-parse.js";
+import type { SpecOutput as SpecOut } from "../schemas.js";
 import { writeRun } from "../store.js";
 import { judgeCall } from "./call.js";
 import { resumeHint, type Ctx, type StepHandler } from "./context.js";
@@ -18,8 +19,7 @@ import { specApproveGate } from "./gates/spec-approve.js";
 import { specMergeGate } from "./gates/spec-merge.js";
 import { specPath, stageTmp } from "./plan-file.js";
 import type { StepEvent } from "./transitions.js";
-import { boundsFeedback, checkRole, guardRole, requireBranch, requireClean, undoGit, undoOutside, withFeedback, type RoleMark } from "./role-bounds.js";
-import { toLimit } from "./task-core.js";
+import { boundedRole, requireBranch, requireClean, undoOutside, withFeedback, type RoleMark } from "./role-bounds.js";
 import { clearReviewFiles, writeReviewFiles } from "./spec-findings.js";
 import { enterRunBranch, lastSpecReject, proposalOf, specBudget, specInBounds, stageOf } from "./spec-helpers.js";
 import { readMapLines, scoutMapPath } from "./steps-scout.js";
@@ -66,66 +66,54 @@ const specStep: StepHandler = async (ctx) => {
   const file = specPath(cfg, stage);
   const base = specPrompt(dir, { stage, title, description: run.description, answers: run.answers, map: readMapLines(scoutMapPath(ctx)), budget: specBudget(run.size), stageFolder: stageTmp(stage) });
   const human = humanFeedback(run);
-  let feedback: string | null = null;
-  let last: string[] = [];
-  for (let round = 0; round < 2; round++) {
-    // AC-32: the denials of a call that is undone are dropped.
-    const kept = run.humanDecisions.length;
+  return boundedRole<SpecOut>(ctx, {
+    role: "spec",
+    mark,
+    inBounds,
     // F1: the findings and excerpts of an earlier spec attempt must not reach the spec-approve card.
-    clearReviewFiles(dir, stage);
-    const r = await guardRole(ctx, mark, () => judgeCall(ctx, "spec", (fb) => withFeedback(base, [human, feedback, fb]), parseSpecOut));
-    if (r.kind === "fuse") {
-      undoGit(ctx, mark);
-      return toLimit(ctx, "fuse", "spec");
-    }
-    const { problems, outside } = checkRole(ctx, mark, inBounds);
-    const missing = !existsSync(join(dir, file));
-    if (missing) problems.push(`${file} does not exist; write the spec there`);
-    else {
-      let terms: string | null;
-      try {
-        terms = await termsProblem(ctx, stage);
-      } catch (e) {
-        // allow1 AC-10: a refused trace stops at gate:limit; a retry runs the spec step again on a tree it accepts.
-        if (e instanceof CommandRefused) undoOutside(ctx, mark, outside);
-        throw e;
+    before: () => clearReviewFiles(dir, stage),
+    call: (fb) => judgeCall(ctx, "spec", (f) => withFeedback(base, [human, fb, f]), parseSpecOut),
+    decisions: (v) => v.needsHumanDecision,
+    check: async (_v, found) => {
+      const missing = !existsSync(join(dir, file));
+      if (missing) found.problems.push(`${file} does not exist; write the spec there`);
+      else {
+        let terms: string | null;
+        try {
+          terms = await termsProblem(ctx, stage);
+        } catch (e) {
+          // allow1 AC-10: a refused trace stops at gate:limit; a retry runs the spec step again on a tree it accepts.
+          if (e instanceof CommandRefused) undoOutside(ctx, mark, found.outside);
+          throw e;
+        }
+        if (terms !== null) found.problems.push(terms);
       }
-      if (terms !== null) problems.push(terms);
-    }
-    if (problems.length === 0) {
+      return { asks: missing };
+    },
+    accept: (value, kept) => {
       const paths = dirtyPaths(dir).filter(inBounds);
       // AC-87: a re-run after a reject that left SPEC.md as it was commits nothing (a glossary or ADR edit
       // alone is undone); the card says so.
       if (branchFlow && rejectedAt !== undefined && !paths.includes(file)) {
         restorePaths(dir, "HEAD", paths);
-        writeReviewFiles(dir, stage, r.value);
-        run.humanDecisions.push(...r.value.needsHumanDecision);
+        writeReviewFiles(dir, stage, value);
+        run.humanDecisions.push(...value.needsHumanDecision);
         return done;
       }
       // review1 AC-2, AC-3: the accepted answer's review files go to the stage folder, which is not in bounds,
       // so the commit never holds them.
-      writeReviewFiles(dir, stage, r.value);
+      writeReviewFiles(dir, stage, value);
       const c = commitPaths(dir, paths, header);
       if (!c.ok) {
         // AC-32: a resume re-runs the spec role, so this call's items would be shown twice.
         run.humanDecisions.length = kept;
         throw new RunError(`The spec commit was refused:\n${c.output.trim()}\nFix the cause and commit ${file} on ${name} as "${header}", then ${resumeHint(run.id)}.`, 1);
       }
-      run.humanDecisions.push(...r.value.needsHumanDecision);
+      run.humanDecisions.push(...value.needsHumanDecision);
       return done;
-    }
-    undoOutside(ctx, mark, outside);
-    if (missing && r.value.needsHumanDecision.length > 0) {
-      // AC-57: the role asks instead of writing the spec; a blind re-run would ask again.
-      run.humanDecisions.push(...r.value.needsHumanDecision);
-      return toLimit(ctx, "decision", "spec");
-    }
-    run.humanDecisions.length = kept;
-    last = problems;
-    feedback = boundsFeedback("spec", problems);
-    ctx.out(`spec: ${problems.join("; ")}.${round === 0 ? " Undone; running spec once more." : ""}`);
-  }
-  throw new RunError(`The spec role broke its bounds twice (${last.join("; ")}). The run stays at spec; ${resumeHint(run.id)} tries again.`, 1);
+    },
+    finalText: (last) => `The spec role broke its bounds twice (${last.join("; ")}). The run stays at spec; ${resumeHint(run.id)} tries again.`,
+  });
 };
 
 export const specHandlers = { spec: specStep, "gate:spec-merge": specMergeGate, "gate:spec-approve": specApproveGate };

@@ -5,7 +5,10 @@
  */
 import { RunError } from "../errors.js";
 import { currentBranch, dirtyPaths, git, headSha, restorePaths, softReset } from "../git.js";
+import type { RoleResult } from "./call.js";
 import { resumeHint, type Ctx } from "./context.js";
+import { toLimit } from "./task-core.js";
+import type { StepEvent } from "./transitions.js";
 
 /** Where the role started: HEAD and the branch. */
 export interface RoleMark {
@@ -29,7 +32,7 @@ export function requireClean(dir: string, when: string, allowed: (path: string) 
  * Undoes a branch switch and a commit by the role (the edits stay): back to `mark.branch`, soft reset to
  * `mark.head`. Returns what it undid, as feedback for the role. Also used alone after a mid-call fuse.
  */
-export function undoGit(ctx: Ctx, mark: RoleMark): string[] {
+function undoGit(ctx: Ctx, mark: RoleMark): string[] {
   const dir = ctx.projectDir;
   const problems: string[] = [];
   const branch = currentBranch(dir);
@@ -56,7 +59,7 @@ export function undoGit(ctx: Ctx, mark: RoleMark): string[] {
  * Checks what the role did against `mark`. A branch switch and a commit are undone at once (the edits stay),
  * so the out-of-bounds paths can be read on the run's branch. Returns the violations and those paths.
  */
-export function checkRole(ctx: Ctx, mark: RoleMark, inBounds: (path: string) => boolean): { problems: string[]; outside: string[] } {
+function checkRole(ctx: Ctx, mark: RoleMark, inBounds: (path: string) => boolean): { problems: string[]; outside: string[] } {
   const problems = undoGit(ctx, mark);
   const outside = dirtyPaths(ctx.projectDir).filter((p) => !inBounds(p));
   if (outside.length > 0) problems.push(`you changed paths outside your bounds: ${outside.join(", ")}`);
@@ -68,7 +71,7 @@ export function checkRole(ctx: Ctx, mark: RoleMark, inBounds: (path: string) => 
  * early ending twice, SIGINT) still has its commit and branch switch undone, keeping the edits; an undo that
  * fails is printed and the call's own error is kept.
  */
-export async function guardRole<T>(ctx: Ctx, mark: RoleMark, call: () => Promise<T>): Promise<T> {
+async function guardRole<T>(ctx: Ctx, mark: RoleMark, call: () => Promise<T>): Promise<T> {
   try {
     return await call();
   } catch (e) {
@@ -99,6 +102,64 @@ export function withFeedback(prompt: string, parts: (string | null)[]): string {
   return extra.length > 0 ? `${prompt}\n\n${extra.join("\n\n")}` : prompt;
 }
 
-export function boundsFeedback(role: string, problems: string[]): string {
+/** What differs between the spec and the plan role in `boundedRole`. */
+interface RoleDef<T> {
+  /** The role name in feedback, output lines and the limit. */
+  role: "spec" | "plan";
+  mark: RoleMark;
+  /** The paths the role may change. */
+  inBounds: (path: string) => boolean;
+  /** Runs before each call (inside the round, before `kept` is used). */
+  before?: () => void;
+  /** The call; `feedback` is the program's feedback of the last failed round, or null. */
+  call: (feedback: string | null) => Promise<Exclude<RoleResult<T>, { kind: "failed" }>>;
+  /** Adds the problems of the role's output to `found.problems`; `asks` is true when the role asks instead of delivering. */
+  check: (value: T, found: { problems: string[]; outside: string[] }) => Promise<{ asks: boolean }>;
+  /** The needsHumanDecision items of an output, kept or dropped with the round. */
+  decisions: (value: T) => string[];
+  /** The output passed the checks: what to do, and the event to return. `kept` is the count of decisions before the call. */
+  accept: (value: T, kept: number) => StepEvent;
+  /** After a failed round, before the retry: undoes what the role left, beyond the out-of-bounds paths. */
+  afterFail?: () => void;
+  /** The error text when both rounds failed. */
+  finalText: (last: string[]) => string;
+}
+
+/**
+ * One bounded role: two rounds. A fuse undoes git and goes to the limit; a violation is undone and the role runs
+ * once more with feedback; a role that asks instead goes to the limit; two failed rounds throw (AC-32, AC-40, AC-57).
+ */
+export async function boundedRole<T>(ctx: Ctx, def: RoleDef<T>): Promise<StepEvent> {
+  const { run } = ctx;
+  let feedback: string | null = null;
+  let last: string[] = [];
+  for (let round = 0; round < 2; round++) {
+    // AC-32: the denials of a call that is undone are dropped.
+    const kept = run.humanDecisions.length;
+    def.before?.();
+    const r = await guardRole(ctx, def.mark, () => def.call(feedback));
+    if (r.kind === "fuse") {
+      undoGit(ctx, def.mark);
+      return toLimit(ctx, "fuse", def.role);
+    }
+    const found = checkRole(ctx, def.mark, def.inBounds);
+    const { asks } = await def.check(r.value, found);
+    if (found.problems.length === 0) return def.accept(r.value, kept);
+    undoOutside(ctx, def.mark, found.outside);
+    def.afterFail?.();
+    if (asks && def.decisions(r.value).length > 0) {
+      // AC-57: the role asks instead of delivering; a blind re-run would ask again.
+      run.humanDecisions.push(...def.decisions(r.value));
+      return toLimit(ctx, "decision", def.role);
+    }
+    run.humanDecisions.length = kept;
+    last = found.problems;
+    feedback = boundsFeedback(def.role, found.problems);
+    ctx.out(`${def.role}: ${found.problems.join("; ")}.${round === 0 ? ` Undone; running ${def.role} once more.` : ""}`);
+  }
+  throw new RunError(def.finalText(last), 1);
+}
+
+function boundsFeedback(role: string, problems: string[]): string {
   return `FROM THE PROGRAM: the previous ${role} call broke its bounds, and the program undid it:\n${problems.map((p) => `- ${p}`).join("\n")}`;
 }

@@ -1,5 +1,5 @@
 {
-  "clones": 37,
+  "clones": 36,
   "complexOver10": 100,
   "headerless": 0,
   "testsReadClaude": [
@@ -24,7 +24,7 @@
     "tests/run/strip-frontmatter.test.ts",
     "tests/run/workers-prompts.test.ts"
   ],
-  "dead": 192,
+  "dead": 191,
   "deadEntries": [
     {"file":"src/claude/gates.ts","name":"CHEAT_PATTERNS"},
     {"file":"src/claude/gates.ts","name":"CodeBy"},
@@ -77,7 +77,6 @@
     {"file":"src/run/engine/call-limits.ts","name":"SCOUT_TIMEOUT_MIN"},
     {"file":"src/run/engine/call.ts","name":"NoOutputReason"},
     {"file":"src/run/engine/call.ts","name":"OneCallResult"},
-    {"file":"src/run/engine/call.ts","name":"RoleResult"},
     {"file":"src/run/engine/card.ts","name":"CUT"},
     {"file":"src/run/engine/command.ts","name":"HARNESS_FLOOR"},
     {"file":"src/run/engine/cycle/checks.ts","name":"needsRerun"},

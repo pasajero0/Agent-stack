@@ -8,6 +8,7 @@ import { RunError } from "../errors.js";
 import { headSha } from "../git.js";
 import { planPrompt } from "../prompts.js";
 import { parsePlanOut } from "../schemas-parse.js";
+import type { PlanOutput } from "../schemas.js";
 import type { GateRecord, RunFile } from "../types.js";
 import { judgeCall } from "./call.js";
 import { resumeHint, type Ctx, type StepHandler } from "./context.js";
@@ -16,7 +17,7 @@ import { planApproveGate } from "./gates/plan-approve.js";
 import { deletePlan, newPlanPath, parsePlan, planPath, planSha256, readSpec } from "./plan-file.js";
 import { effectiveList } from "./plan-helpers.js";
 import { checkReplan, leftoverPasses, newEntry, replanEntries, replanning, replanPrompt, type PlanEntry, type Replanning } from "./replan.js";
-import { boundsFeedback, checkRole, guardRole, requireBranch, requireClean, undoGit, undoOutside, withFeedback, type RoleMark } from "./role-bounds.js";
+import { boundedRole, requireBranch, requireClean, withFeedback, type RoleMark } from "./role-bounds.js";
 import { PLANNER_WORKER, logMissingWorkers, plannerSection } from "./prompt-load.js";
 import { lastCallOutput } from "./cycle/implement.js";
 import { toLimit } from "./task-core.js";
@@ -109,38 +110,31 @@ const planStep: StepHandler = async (ctx) => {
     planner: plannerSection(dir),
   });
   const human = humanFeedback(run);
-  let feedback: string | null = null;
-  let last: string[] = [];
-  for (let round = 0; round < 2; round++) {
-    // AC-32: the denials of a call that is undone are dropped.
-    const kept = run.humanDecisions.length;
-    const r = await guardRole(ctx, mark, () => judgeCall(ctx, "plan", (fb) => withFeedback(base, [human, feedback, fb]), parsePlanOut));
-    if (r.kind === "fuse") {
-      undoGit(ctx, mark);
-      return toLimit(ctx, "fuse", "plan");
-    }
-    const { problems, outside } = checkRole(ctx, mark, () => false);
-    const plan = checkOutput(stage, specMd, replan, r.value.tasks);
-    // The role returns `tasks` and never sees the file, so the error names its output (it was told not to write).
-    if ("problems" in plan) problems.push(...plan.problems.map((p) => p.replace("the plan needs a non-empty tasks array", "your tasks output must be a non-empty array")));
-    if (problems.length === 0 && "entries" in plan) {
-      writePlan(newPlanPath(dir, stage), stage, plan.entries);
-      run.humanDecisions.push(...r.value.needsHumanDecision);
+  let entries: PlanEntry[] = [];
+  return boundedRole<PlanOutput>(ctx, {
+    role: "plan",
+    mark,
+    inBounds: () => false,
+    call: (fb) => judgeCall(ctx, "plan", (f) => withFeedback(base, [human, fb, f]), parsePlanOut),
+    decisions: (v) => v.needsHumanDecision,
+    check: async (value, found) => {
+      const plan = checkOutput(stage, specMd, replan, value.tasks);
+      // The role returns `tasks` and never sees the file, so the error names its output (it was told not to write).
+      if ("problems" in plan) {
+        found.problems.push(...plan.problems.map((p) => p.replace("the plan needs a non-empty tasks array", "your tasks output must be a non-empty array")));
+        return { asks: true };
+      }
+      entries = plan.entries;
+      return { asks: false };
+    },
+    accept: (value) => {
+      writePlan(newPlanPath(dir, stage), stage, entries);
+      run.humanDecisions.push(...value.needsHumanDecision);
       return { type: "planned" };
-    }
-    undoOutside(ctx, mark, outside);
-    deletePlan(dir, stage);
-    if ("problems" in plan && r.value.needsHumanDecision.length > 0) {
-      // AC-57: the role asks instead of planning; a blind re-run would ask again.
-      run.humanDecisions.push(...r.value.needsHumanDecision);
-      return toLimit(ctx, "decision", "plan");
-    }
-    run.humanDecisions.length = kept;
-    last = problems;
-    feedback = boundsFeedback("plan", problems);
-    ctx.out(`plan: ${problems.join("; ")}.${round === 0 ? " Undone; running plan once more." : ""}`);
-  }
-  throw new RunError(`The plan role failed twice (${last.join("; ")}). The run stays at plan; ${resumeHint(run.id)} tries again.`, 1);
+    },
+    afterFail: () => deletePlan(dir, stage),
+    finalText: (last) => `The plan role failed twice (${last.join("; ")}). The run stays at plan; ${resumeHint(run.id)} tries again.`,
+  });
 };
 
 export const planHandlers = { plan: planStep, "gate:plan-approve": planApproveGate };
