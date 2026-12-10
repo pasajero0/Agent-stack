@@ -163,9 +163,10 @@ const GREEN_LOOKBACK = 20;
 
 /**
  * Q1: the id of the newest run (other than `exceptId`, among the GREEN_LOOKBACK most recent) whose `greenRuns` says
- * `cmd` exited 0 on the tree `tree`, or null. The status of that run does not matter. Quality floor: a reused result
- * is for the identical tree and command, so nothing that could change the result is skipped. The tree id does not
- * cover files git ignores or the machine.
+ * `cmd` exited 0 on the tree `tree`, or null. The status of that run does not matter. Quality floor: a green is reused
+ * for the identical tree, or for a tree that differs only in GENERATED_DATA files (docs/metrics/*.csv), and for the
+ * same command; so nothing that could change the result is skipped. The tree id does not cover files git ignores or
+ * the machine.
  */
 export function earlierGreenRun(
   dir: string,

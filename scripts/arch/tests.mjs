@@ -1,4 +1,4 @@
-// Machine-independence rule for tests. Counts test files that read the repo's own .claude/ folder, and test files that make temp folders and never remove them.
+// Machine-independence rule for tests. Counts test files that read the repo's own .claude/ folder, test files that make temp folders and never remove them, and test files that read the repo's own docs/metrics/*.csv.
 import fs from "node:fs";
 import path from "node:path";
 import { tsFiles } from "./core.mjs";

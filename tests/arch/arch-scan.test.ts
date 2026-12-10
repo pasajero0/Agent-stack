@@ -144,6 +144,14 @@ describe("arch-scan", () => {
     ]);
   });
 
+  it("T1 AC-1: an allowed file that no longer names its guarded function is a violation", () => {
+    put("src/run/engine/steps-spec.ts", "export const a = 1;\n");
+    const found = scan(root);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ rule: "one entry: driverCheck", file: "src/run/engine/steps-spec.ts" });
+    expect(found[0].import).toBe("allowed file no longer calls driverCheck: remove it from the list");
+  });
+
   it("ADR0019 AC-7: a type-only import of a guarded function is not a call", () => {
     put(
       "src/run/engine/t.ts",

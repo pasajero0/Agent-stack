@@ -34,7 +34,8 @@ async function runBase(ctx: Ctx, note: CheckNote = {}): Promise<CheckRun> {
 const baseCheck: StepHandler = async (ctx) => {
   requireClean(ctx.projectDir, "before base-check");
   // Q1: an earlier run saw this very test command green on this very tree, so it does not run again. Quality floor:
-  // a reused result is for the identical tree and command, so nothing that could change the result is skipped.
+  // a green is reused for the identical tree, or for a tree that differs only in GENERATED_DATA files
+  // (docs/metrics/*.csv), and for the same command, so nothing that could change the result is skipped.
   const tree = headTree(ctx.projectDir);
   const reason: { generatedOnly?: boolean } = {};
   const earlier = earlierGreenRun(ctx.projectDir, ctx.run.id, tree, ctx.cfg.commands.test, reason);

@@ -51,14 +51,25 @@ export function scanEntries(root, files) {
   for (const g of ENTRY_GUARDS) {
     const word = new RegExp(`(^|[^A-Za-z0-9_$])${g.fn}([^A-Za-z0-9_$]|$)`);
     for (const file of files) {
-      if (g.allowed.includes(file)) continue;
+      const allowed = g.allowed.includes(file);
       const lines = fs.readFileSync(path.join(root, file), "utf8").split(/\r?\n/);
+      let names = false;
       lines.forEach((ln, i) => {
         const t = ln.trim();
         if (isCommentLine(t)) return;
         if (!word.test(ln) || inTypeStatement(lines, i)) return;
-        out.push({ rule: `${ENTRY_RULE}: ${g.fn}`, file, line: i + 1, import: t });
+        names = true;
+        if (!allowed) out.push({ rule: `${ENTRY_RULE}: ${g.fn}`, file, line: i + 1, import: t });
       });
+      // The allowed lists only shrink: an allowed file that no longer names the function must leave the list.
+      if (allowed && !names) {
+        out.push({
+          rule: `${ENTRY_RULE}: ${g.fn}`,
+          file,
+          line: 1,
+          import: `allowed file no longer calls ${g.fn}: remove it from the list`,
+        });
+      }
     }
   }
   return out;
