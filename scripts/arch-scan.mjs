@@ -165,7 +165,12 @@ const CLONE_KEYWORDS = new Set(
     " ",
   ),
 );
+// A window seen in more than CLONE_MAX_PLACES places keeps its first places only: it still gives pairs, so it counts.
 const CLONE_MAX_PLACES = 50;
+// Files that are data tables: their rows look alike by design, so the clone count skips them.
+export const DATA_FILES = [
+  { file: "src/run/engine/transitions.ts", reason: "the step transition table: one row per step, rows share one shape" },
+];
 const TOKEN_RE =
   /(\/\*[\s\S]*?\*\/|\/\/[^\n]*)|(\n)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|([A-Za-z_$][\w$]*)|(\d+(?:\.\d+)?)|(\S)/g;
 
@@ -198,6 +203,7 @@ export function scanClones(root = ".") {
   const toks = {};
   const index = new Map();
   for (const f of files) {
+    if (DATA_FILES.some((d) => d.file === f)) continue;
     const t = tokenize(fs.readFileSync(path.join(root, f), "utf8"));
     toks[f] = t;
     for (let i = 0; i + CLONE_MIN <= t.length; i++) {
@@ -210,7 +216,7 @@ export function scanClones(root = ".") {
       else if (places.length < CLONE_MAX_PLACES) places.push([f, i]);
     }
   }
-  const pairs = [];
+  const raw = [];
   for (const places of index.values()) {
     for (let a = 0; a < places.length; a++) {
       for (let b = a + 1; b < places.length; b++) {
@@ -221,14 +227,40 @@ export function scanClones(root = ".") {
         if (ia > 0 && ib > 0 && toks[fa][ia - 1][0] === toks[fb][ib - 1][0]) continue;
         let n = CLONE_MIN;
         while (toks[fa][ia + n] && toks[fb][ib + n] && toks[fa][ia + n][0] === toks[fb][ib + n][0]) n++;
-        pairs.push({
-          n,
-          a: `${fa}:${toks[fa][ia][1]}-${toks[fa][ia + n - 1][1]}`,
-          b: `${fb}:${toks[fb][ib][1]}-${toks[fb][ib + n - 1][1]}`,
-        });
+        raw.push({ fa, fb, sa: ia, ea: ia + n, sb: ib, eb: ib + n });
       }
     }
   }
+  // Windows that overlap in both places are one region pair (union-find), so a table row or a shifted copy counts once.
+  const parent = raw.map((_, i) => i);
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const overlap = (s1, e1, s2, e2) => s1 < e2 && s2 < e1;
+  for (let i = 0; i < raw.length; i++) {
+    for (let j = i + 1; j < raw.length; j++) {
+      const x = raw[i];
+      const y = raw[j];
+      if (x.fa === y.fa && x.fb === y.fb && overlap(x.sa, x.ea, y.sa, y.ea) && overlap(x.sb, x.eb, y.sb, y.eb)) {
+        parent[find(j)] = find(i);
+      }
+    }
+  }
+  const regions = new Map();
+  raw.forEach((r, i) => {
+    const k = find(i);
+    const g = regions.get(k);
+    if (!g) regions.set(k, { ...r });
+    else {
+      g.sa = Math.min(g.sa, r.sa);
+      g.ea = Math.max(g.ea, r.ea);
+      g.sb = Math.min(g.sb, r.sb);
+      g.eb = Math.max(g.eb, r.eb);
+    }
+  });
+  const pairs = [...regions.values()].map((g) => ({
+    n: Math.max(g.ea - g.sa, g.eb - g.sb),
+    a: `${g.fa}:${toks[g.fa][g.sa][1]}-${toks[g.fa][g.ea - 1][1]}`,
+    b: `${g.fb}:${toks[g.fb][g.sb][1]}-${toks[g.fb][g.eb - 1][1]}`,
+  }));
   pairs.sort((x, y) => y.n - x.n);
   return { count: pairs.length, pairs };
 }

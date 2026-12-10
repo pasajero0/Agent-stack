@@ -1,5 +1,5 @@
 {
-  "clones": 125,
+  "clones": 43,
   "entries": [
     { "file": "src/claude/gates.ts", "import": "import { SKIP_MARKS } from \"../run/engine/skip-marks.js\";" },
     { "file": "src/claude/harness.ts", "import": "import { checkRouting } from \"../run/routing.js\";" },
