@@ -1,7 +1,6 @@
 /** Prompt builders for the driver's planning roles (scout, clarify, spec, plan). Spec: docs/specs/v04/SPEC.md, "Role prompts". */
 import type { AnswerRecord } from "./types.js";
-import { loadSkill, loadSkillRules, mapSection } from "./prompt-load.js";
-import type { BuiltPrompt, WorkerPart } from "./prompt-load.js";
+import { PLANNER_WORKER, loadSkill, loadSkillRules, mapSection, sectionWorkers } from "./prompt-load.js";
 
 /** The scout prompt (scout1 Contract, AC-3): the only role whose rules live in the prompt; there is no scout skill. */
 export function scoutPrompt(p: { description: string }): string {
@@ -119,9 +118,9 @@ export function planPrompt(
     /** replan1 AC-4: the done sub-tasks, the deferred ids and the `criteria:` line of the change. */
     replan?: { done: readonly { id: string; ac: readonly string[]; desc: string; verify: string }[]; deferred: readonly string[]; criteria: string };
     /** ADR 0019: the planning method section of the hired planner (`plannerSection`), placed after the skill. */
-    planner?: WorkerPart;
+    planner?: readonly string[];
   }
-): BuiltPrompt {
+): { text: string; workers: string[] } {
   const skill = loadSkill(projectDir, "plan", `${p.stage} ${p.title}`);
   const lines = [
     "# Role: plan",
@@ -159,13 +158,13 @@ export function planPrompt(
   if (p.comment) lines.push("", "The human rejected the previous plan. Their comment:", p.comment);
   if (p.refused && p.refused.length > 0) lines.push(`Refused by the allow list: ${p.refused.join("; ")}`);
   lines.push(...mapSection(p.map), "", "The /plan skill follows.", "", skill);
-  lines.push(...(p.planner?.lines ?? []));
+  lines.push(...(p.planner ?? []));
   // Q1: after the skill, so the map stays right before the skill (as the spec prompt keeps its review block last).
   lines.push(
     "",
     "A task that only changes documents (Markdown, comments, no behaviour) lists no acceptance criteria: leave its `ac` empty. Its verify checks the text, for example with grep."
   );
-  return { text: lines.join("\n"), workers: p.planner?.workers ?? [] };
+  return { text: lines.join("\n"), workers: sectionWorkers(PLANNER_WORKER, p.planner ?? []) };
 }
 
 /** The criterion line `- **AC-n:**` and its continuation lines, up to the next criterion or heading. Empty if absent. */

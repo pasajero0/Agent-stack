@@ -11,7 +11,7 @@ function bodyOf(text: string): string {
   const file = join(dir, ".claude", "workers", "w.md");
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, text);
-  const section = workerSection(dir, "w.md", "T").lines;
+  const section = workerSection(dir, "w.md", "T");
   expect(section.slice(0, 3)).toEqual(["", "T:", ""]);
   return section[3]!;
 }

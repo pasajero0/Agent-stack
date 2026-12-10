@@ -71,29 +71,19 @@ export function logMissingWorkers(projectDir: string, log: { line(text: string):
   for (const path of paths) if (loadWorker(projectDir, path) === null) log.line(workerMissingLine(path));
 }
 
-/** A worker section and the worker path it carries: `workers` is `[path]` when the worker is installed, else empty. */
-export interface WorkerPart {
-  lines: string[];
-  workers: string[];
-}
-
-/**
- * A prompt section for a worker: an empty line, the title, an empty line, the body; one line when not installed.
- * It also tells whether the worker was found (hire1 AC-9), so no caller guesses it from the line count.
- */
-export function workerSection(projectDir: string, path: string, title: string): WorkerPart {
+/** A prompt section for a worker: an empty line, the title, an empty line, the body; one line when not installed. */
+export function workerSection(projectDir: string, path: string, title: string): string[] {
   const body = loadWorker(projectDir, path);
-  return body === null ? { lines: ["", workerMissingLine(path)], workers: [] } : { lines: ["", `${title}:`, "", body], workers: [path] };
+  return body === null ? ["", workerMissingLine(path)] : ["", `${title}:`, "", body];
 }
 
-/** A built prompt and the worker paths (relative to .claude/workers) its sections carry, in prompt order (hire1 AC-9). */
-export interface BuiltPrompt {
-  text: string;
-  workers: string[];
+/** The path when a `workerSection` result carries the worker body, else nothing: the missing form is one line. */
+export function sectionWorkers(path: string, section: readonly string[]): string[] {
+  return section.length > 2 ? [path] : [];
 }
 
 /** The plan prompt's section of the hired planner, which goes after the /plan skill (ADR 0019). */
-export function plannerSection(projectDir: string): WorkerPart {
+export function plannerSection(projectDir: string): string[] {
   return workerSection(projectDir, PLANNER_WORKER, "Planning method (hired worker ecc/planner.md; our output format and rules above win)");
 }
 

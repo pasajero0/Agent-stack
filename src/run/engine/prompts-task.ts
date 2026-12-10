@@ -4,8 +4,7 @@ import { allowedCommandLines } from "../model/args.js";
 import { reviewChangeLines } from "../listed-changes.js";
 import type { TestConflict } from "../schemas.js";
 import { PLAN_FILE } from "./plan-file.js";
-import { DESIGN_WORKER, codemapBlocks, dataNotice, dataTag, loadAgent, portabilityLines, workerSection } from "../prompt-load.js";
-import type { BuiltPrompt } from "../prompt-load.js";
+import { DESIGN_WORKER, codemapBlocks, dataNotice, dataTag, loadAgent, portabilityLines, sectionWorkers, workerSection } from "../prompt-load.js";
 
 /**
  * The design words of the hired worker and the CODEMAP Blocks section (ADR 0019), ending with an empty line. They go
@@ -14,8 +13,14 @@ import type { BuiltPrompt } from "../prompt-load.js";
  * stay at the end of the prompt.
  */
 function designLines(projectDir: string): { lines: string[]; workers: string[] } {
-  const part = workerSection(projectDir, DESIGN_WORKER, "Design words (hired worker mattpocock/codebase-design/SKILL.md)");
-  return { lines: [...part.lines, ...codemapBlocks(projectDir), ""].slice(1), workers: part.workers };
+  const section = workerSection(projectDir, DESIGN_WORKER, "Design words (hired worker mattpocock/codebase-design/SKILL.md)");
+  return { lines: [...section, ...codemapBlocks(projectDir), ""].slice(1), workers: sectionWorkers(DESIGN_WORKER, section) };
+}
+
+/** A built prompt and the worker paths (relative to .claude/workers) its sections carry, in prompt order (hire1 AC-9). */
+interface BuiltPrompt {
+  text: string;
+  workers: string[];
 }
 
 export function implementPrompt(
