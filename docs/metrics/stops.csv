@@ -176,3 +176,4 @@ format,run_id,task,reason,answer,time
 1,r-20261210-061618,task-1,test-conflict,allow,2026-12-10T05:21:07.368Z
 1,r-20261210-061618,task-1,test-conflict,allow,2026-12-10T05:31:21.623Z
 1,r-20261210-061618,fix-1,test-conflict,allow,2026-12-10T05:42:42.155Z
+1,r-20261210-065237,task-1,refused-command,cancel,2026-12-10T05:58:50.268Z
