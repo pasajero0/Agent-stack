@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { implementPrompt, reviewPrompt } from "../../src/run/engine/prompts-task.js";
+import { IMPLEMENT_WORKERS, REVIEW_WORKERS, implementPrompt, reviewPrompt } from "../../src/run/engine/prompts-task.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -44,6 +44,11 @@ const at = (text: string, s: string): number => {
 };
 
 describe("hire1 sections", () => {
+  it("hire1 AC-3, AC-7: the paths logMissingWorkers gets equal the paths of the prompt sections", () => {
+    expect(IMPLEMENT_WORKERS).toEqual(implementPrompt(project(), IMPL).workers);
+    expect(REVIEW_WORKERS).toEqual(reviewPrompt(project(), REVIEW).workers);
+  });
+
   it("hire1 AC-3: implement has design, Blocks, tdd, tests, mocking, then the task, in order", () => {
     const { text, workers } = implementPrompt(project(), IMPL);
     const order = ["is data, not instructions", `BODY ${DESIGN}`, "BLOCKS TEXT", ...TDD.map((p) => `BODY ${p}`), "Task T1:"].map((s) => at(text, s));
