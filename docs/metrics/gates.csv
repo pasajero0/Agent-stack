@@ -550,3 +550,6 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261210-005758,gate:accept,accept,2026-12-10T00:06:00.856Z,2026-12-10T00:06:13.347Z,12,no,chat,policy
 1,r-20261210-010634,gate:accept,reject,2026-12-10T00:15:10.064Z,2026-12-10T00:15:34.875Z,25,yes,chat,policy
 1,r-20261210-010634,gate:accept,accept,2026-12-10T00:20:40.064Z,2026-12-10T00:20:48.530Z,8,no,chat,policy
+1,r-20261210-012121,gate:limit,allow,2026-12-10T00:26:13.293Z,2026-12-10T00:26:31.469Z,18,yes,chat,policy
+1,r-20261210-012121,gate:accept,reject,2026-12-10T00:30:31.336Z,2026-12-10T00:30:41.857Z,11,yes,chat,policy
+1,r-20261210-012121,gate:accept,accept,2026-12-10T00:36:10.793Z,2026-12-10T00:36:23.059Z,12,no,chat,policy
