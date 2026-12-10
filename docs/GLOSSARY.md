@@ -43,9 +43,7 @@ it here first.
 - **Foundation never waits.** An item that stops rot (structure, reuse, one source of truth, a ratchet, decision
   tracking) goes into the current release plan, never into the backlog. Recorded miss: the layer moves of ADR 0011
   (planned for 0.6.8, not done by 0.6.13, #147) and the patterns skill approved 01/12 sat in the backlog.
-- **Hire workers, build the line.** Skills and agents may come from outside repositories, copied unchanged, pinned
-  by commit and kept with their license; the factory owns the pipeline, the contracts (input, output, schema) and
-  the code checks around them.
+- **Install skills, build the line.** Outside skills are installed the normal way into `.claude/skills/` (any skill the user wants); the factory owns the pipeline: which task uses which skill (the planner), the contracts and the code checks around them. Replaces "Hire workers" (Owner 10/12 evening).
 - **One source of rules.** A rule lives in one place: a skill or an agent. The driver's steps load them and add
   only data and bounds, so a fix to an agent reaches the driver too. Recorded miss: the driver's own review
   text missed the agent's later fixes.
@@ -506,11 +504,8 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
 - **Code map** — `CODEMAP.md`, written by `pnpm codemap` from the code: folders and their layer, each file with its
   header line, folder imports, the blocks and the ratchet counts. Never edited by hand; a test fails when it is stale.
   Roles read it instead of reading the code to find a block.
-- **Hired worker** — a skill or agent file from an outside repository, copied unchanged into
-  `templates/claude/workers/`, pinned by commit and git blob hash in `workers.json`, with its license. A role loads
-  it as method text; the factory's contract (output schema, rules) wins. A test fails when a worker file changes.
-  One of our skills uses a worker by a link line to its file, not by a copy; workers never go into `.claude/skills/`
-  (ADR 0019 §4).
+- **Hired worker** — (retired 10/12) an outside skill copied into `templates/claude/workers/` and pinned by hash. Replaced by **Installed skill**.
+- **Installed skill** — a skill in `.claude/skills/` that the user installed (for example `npx skills add mattpocock/skills --skill=tdd`). The planner names, per task, the installed skills it uses; driver roles call them with the `Skill` tool; the progress log shows each call (ADR 0019 §4).
 - **Release audit** — `pnpm audit:release`: the ratchet counts, the complexity count and the code map freshness
   against their baselines, written to `docs/audit/<version>.md`; exit 1 when a count grew or the map is stale.
 - **Quality floor** — the quality measures that must not drop while the driver is made faster: evals with
