@@ -152,23 +152,111 @@ function layers() {
 
 export const keyOf = (v) => `${v.file}\u0000${v.import}`;
 
+/** The baseline file: `{ entries: [{file, import}], clones: number }`. */
 export function readBaseline(file) {
   return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+
+// Clone ratchet (ADR 0019). A clone pair is two places in src/run/**/*.ts with the same CLONE_MIN tokens.
+// Tokens: no comments; identifiers -> I, strings -> S, numbers -> N; keywords and punctuation stay.
+export const CLONE_MIN = 60;
+const CLONE_KEYWORDS = new Set(
+  "const let if else return for of in await async function throw new try catch continue break typeof null undefined true false export import from type interface switch case default while".split(
+    " ",
+  ),
+);
+const CLONE_MAX_PLACES = 50;
+const TOKEN_RE =
+  /(\/\*[\s\S]*?\*\/|\/\/[^\n]*)|(\n)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|([A-Za-z_$][\w$]*)|(\d+(?:\.\d+)?)|(\S)/g;
+
+/** Returns [[token, line]] of one source text. */
+export function tokenize(src) {
+  const out = [];
+  let line = 1;
+  const nl = (s) => (s.match(/\n/g) || []).length;
+  for (const m of src.matchAll(TOKEN_RE)) {
+    if (m[1] !== undefined) line += nl(m[1]);
+    else if (m[2] !== undefined) line++;
+    else if (m[3] !== undefined) {
+      out.push(["S", line]);
+      line += nl(m[3]);
+    } else if (m[4] !== undefined) out.push([CLONE_KEYWORDS.has(m[4]) ? m[4] : "I", line]);
+    else if (m[5] !== undefined) out.push(["N", line]);
+    else out.push([m[6], line]);
+  }
+  return out;
+}
+
+/** Returns {count, pairs}; pairs are [{n, a, b}] longest first, a and b as "file:first-last". */
+export function scanClones(root = ".") {
+  const dir = path.join(root, "src", "run");
+  if (!fs.existsSync(dir)) return { count: 0, pairs: [] };
+  const files = walk(dir)
+    .filter((f) => f.endsWith(".ts"))
+    .map((f) => path.relative(root, f).split(path.sep).join("/"))
+    .sort();
+  const toks = {};
+  const index = new Map();
+  for (const f of files) {
+    const t = tokenize(fs.readFileSync(path.join(root, f), "utf8"));
+    toks[f] = t;
+    for (let i = 0; i + CLONE_MIN <= t.length; i++) {
+      const key = t
+        .slice(i, i + CLONE_MIN)
+        .map((x) => x[0])
+        .join(" ");
+      const places = index.get(key);
+      if (!places) index.set(key, [[f, i]]);
+      else if (places.length < CLONE_MAX_PLACES) places.push([f, i]);
+    }
+  }
+  const pairs = [];
+  for (const places of index.values()) {
+    for (let a = 0; a < places.length; a++) {
+      for (let b = a + 1; b < places.length; b++) {
+        const [fa, ia] = places[a];
+        const [fb, ib] = places[b];
+        if (fa === fb && Math.abs(ia - ib) < CLONE_MIN) continue;
+        // A pair whose previous tokens also match is the continuation of an earlier pair: counted there.
+        if (ia > 0 && ib > 0 && toks[fa][ia - 1][0] === toks[fb][ib - 1][0]) continue;
+        let n = CLONE_MIN;
+        while (toks[fa][ia + n] && toks[fb][ib + n] && toks[fa][ia + n][0] === toks[fb][ib + n][0]) n++;
+        pairs.push({
+          n,
+          a: `${fa}:${toks[fa][ia][1]}-${toks[fa][ia + n - 1][1]}`,
+          b: `${fb}:${toks[fb][ib][1]}-${toks[fb][ib + n - 1][1]}`,
+        });
+      }
+    }
+  }
+  pairs.sort((x, y) => y.n - x.n);
+  return { count: pairs.length, pairs };
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 function main() {
   const root = path.resolve(here, "..");
-  const baseline = new Set(readBaseline(path.join(here, "arch-baseline.json")).map(keyOf));
+  const file = readBaseline(path.join(here, "arch-baseline.json"));
+  const baseline = new Set(file.entries.map(keyOf));
   const found = scan(root);
   let fresh = 0;
   for (const v of found) {
     console.log(`${v.rule} | ${v.file}:${v.line} | ${v.import}`);
     if (!baseline.has(keyOf(v))) fresh++;
   }
+  const clones = scanClones(root);
+  console.log(`clone pairs of ${CLONE_MIN}+ tokens in src/run: ${clones.count} (baseline ${file.clones})`);
+  for (const p of clones.pairs.slice(0, 5)) console.log(`  ${p.n} tokens: ${p.a}  ${p.b}`);
+  if (clones.count < file.clones) {
+    console.log(`arch-scan: lower "clones" in scripts/arch-baseline.json to ${clones.count}`);
+  }
   if (fresh > 0) {
     console.error(`arch-scan: ${fresh} violation(s) not in scripts/arch-baseline.json`);
+    process.exit(1);
+  }
+  if (clones.count > file.clones) {
+    console.error(`arch-scan: ${clones.count} clone pairs, baseline allows ${file.clones}`);
     process.exit(1);
   }
 }

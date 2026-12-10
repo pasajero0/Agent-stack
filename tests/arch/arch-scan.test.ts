@@ -17,11 +17,38 @@ interface Entry {
 
 const repo = fileURLToPath(new URL("../..", import.meta.url));
 const scriptUrl = new URL("../../scripts/arch-scan.mjs", import.meta.url).href;
-const { scan, keyOf } = (await import(scriptUrl)) as {
+const { scan, keyOf, scanClones } = (await import(scriptUrl)) as {
   scan: (root?: string) => Violation[];
   keyOf: (v: Entry) => string;
+  scanClones: (root?: string) => { count: number; pairs: { n: number; a: string; b: string }[] };
 };
-const baseline = JSON.parse(readFileSync(join(repo, "scripts/arch-baseline.json"), "utf8")) as Entry[];
+const baselineFile = JSON.parse(readFileSync(join(repo, "scripts/arch-baseline.json"), "utf8")) as {
+  entries: Entry[];
+  clones: number;
+};
+const baseline = baselineFile.entries;
+
+const LONG_FN = (names: string[]): string => {
+  const [f, a, b, c, d, e, g] = names;
+  return `function ${f}(${a}, ${b}) {
+  const ${c} = ${a} + ${b};
+  if (${c} > 10) { return "big"; }
+  for (const ${d} of ${a}) { ${b}.push(${d} * 2); }
+  while (${b}.length > 3) { ${b}.pop(); }
+  try { await ${g}(${c}); } catch (${e}) { throw new Error("x"); }
+  return typeof ${c} === "string" ? ${c} : null;
+}
+`;
+};
+const SHORT_FN = (names: string[]): string => {
+  const [f, a, b, c, d] = names;
+  return `function ${f}(${a}, ${b}) {
+  const ${c} = ${a} + ${b};
+  if (${c} > 10) { return "big"; }
+  for (const ${d} of ${a}) { ${b}.push(${d} * 2); }
+}
+`;
+};
 
 let root: string;
 beforeEach(() => {
@@ -89,5 +116,30 @@ describe("arch-scan", () => {
     expect(scan(root)).toEqual([]);
     put("src/run/engine/u.ts", `import type { X } from "./x.js";\nfunction f() {\n  recordGate(ctx, "g", "d");\n}\n`);
     expect(scan(root).map((v) => [v.file, v.line])).toEqual([["src/run/engine/u.ts", 3]]);
+  });
+
+  it("ADR0019 AC-8: the repo clone count equals the baseline; if lower, lower the baseline", () => {
+    const { count } = scanClones(repo);
+    if (count < baselineFile.clones) {
+      throw new Error(`lower "clones" in scripts/arch-baseline.json to ${count}`);
+    }
+    expect(count).toBe(baselineFile.clones);
+  });
+
+  it("ADR0019 AC-9: a copied function gives one pair, also with other identifiers", () => {
+    put("src/run/a.ts", LONG_FN(["f", "a", "b", "c", "d", "e", "g"]));
+    put("src/run/b.ts", LONG_FN(["alpha", "x", "y", "z", "w", "err", "load"]));
+    const { count, pairs } = scanClones(root);
+    expect(count).toBe(1);
+    expect(pairs[0].n).toBeGreaterThanOrEqual(70);
+    expect(pairs[0].a).toContain("src/run/a.ts");
+  });
+
+  it("ADR0019 AC-10: a short copy does not count, and a comment or other file place does not matter", () => {
+    put("src/run/a.ts", `// one\n${SHORT_FN(["f", "a", "b", "c", "d"])}`);
+    put("src/run/b.ts", SHORT_FN(["g", "p", "q", "r", "s"]));
+    put("src/other/c.ts", LONG_FN(["f", "a", "b", "c", "d", "e", "g"]));
+    put("src/other/d.ts", LONG_FN(["f", "a", "b", "c", "d", "e", "g"]));
+    expect(scanClones(root).count).toBe(0);
   });
 });
