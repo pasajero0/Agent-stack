@@ -130,9 +130,10 @@ A **cycle** is an assembly of building blocks. No cycle has its own copy of a bl
 
 **Known duplication (09/12):**
 
-- **Check (4).** Five rules decide when a green check need not run again, each with its own key: `greenRuns`
-  (`src/run/engine/test-files.ts`), `greenTree` / `greenTestCmd`, `fullGreenCommit` / `fullGreenCmd`, the
-  accept-card skip after a fix task (`src/run/engine/accept-card.ts`) and `fullRed` (`src/run/types.ts`). Each
+- **Check (4).** Four rules decide when a green check need not run again, each with its own key: `greenRuns`
+  (`src/run/engine/test-files.ts`), `fullGreenCommit` / `fullGreenCmd`, the accept-card skip after a fix task
+  (`src/run/engine/accept-card.ts`) and `fullRed` (`src/run/types.ts`). `greenTree` / `greenTestCmd` are no longer
+  written (0.6.14). One entry runs every check: `runCheckStep` (`src/run/engine/driver-check.ts`). Each
   was a separate fix (#118, #133, the load valve, the `.sh` related check, the full check reuse). Defect #146 came
   from one of them. Fix: one ADR "check ladder" with one journal of greens (List 4, item 2).
 - **Review → Gate (5 → 6).** The operator chat decides each finding anew. Fix: one written rule in the drive skill
