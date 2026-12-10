@@ -46,7 +46,7 @@ describe("task run: the path", () => {
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     const code = await startRun({ ...r.opts({ gate: ["x", "a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
-    expect(text(r)).toContain("Answer accept (a), reject (r) or cancel (c).");
+    expect(text(r)).toContain("Answer accept (a), reject (r) <comment> or cancel (c).");
   });
 
   it("v04 AC-25: a diff above smallReviewLines is reviewed before the commit; review notes are kept", async () => {

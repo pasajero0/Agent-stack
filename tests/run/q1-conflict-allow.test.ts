@@ -72,6 +72,23 @@ describe("Q1: the answer a at gate:limit test-conflict", () => {
     expect(r.run().tasks[0]?.allowedChanges).toEqual([]);
   });
 
+  it("Q1: an unknown answer under --answer prints the extra line and the card's words, and records nothing", async () => {
+    const r = setup(body("Q1 AC-3: a", 2), body("Q1: a", 1), false);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
+    expect(r.run().limitReason).toBe("test-conflict");
+    const before = r.run();
+    r.out.length = 0;
+    expect(await resumeRun({ ...r.opts(), answers: ["x"] })).toBe(1);
+    const out = text(r);
+    expect(out).toContain("Answer allow (a) <reason>, retry (r) <text> or cancel (c).");
+    expect(out).toContain("allow takes a reason after it: allow <reason>.");
+    expect(out).toContain("The gate keeps waiting; nothing was applied.");
+    const run = r.run();
+    expect(run.next).toBe("gate:limit");
+    expect(run.gates).toEqual(before.gates);
+    expect(run.tasks[0]?.allowedChanges).toEqual([]);
+  });
+
   it("Q1: after a pinned stop and r, an implementer TEST_CONFLICT card offers no a", async () => {
     const r = repo();
     write(r.dir, "tests/readme.test.ts", body("Q1 AC-3: a", 2));

@@ -238,7 +238,7 @@ describe("gate words: at a gate", () => {
     await toPlanApprove(r, [plan()]);
     r.out.length = 0;
     expect(await resumeRun({ ...r.opts(), answers: ["x"] }), text(r)).toBe(1);
-    expect(text(r)).toContain("Answer approve (a), reject (r) or cancel (c).");
+    expect(text(r)).toContain("Answer approve (a), reject (r) <comment> or cancel (c).");
     expect(r.run().next).toBe("gate:plan-approve");
   });
 
@@ -246,7 +246,7 @@ describe("gate words: at a gate", () => {
     const r = await toFirstApproval();
     r.out.length = 0;
     expect(await resumeRun({ ...r.opts(), answers: ["x"] }), text(r)).toBe(1);
-    expect(text(r)).toContain("Answer approve (a), reject (r) or cancel (c).");
+    expect(text(r)).toContain("Answer approve (a), reject (r) <comment> or cancel (c).");
     expect(r.run().next).toBe("gate:spec-approve");
   });
 

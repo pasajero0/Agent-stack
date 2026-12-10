@@ -47,7 +47,7 @@ describe("defer1: d and e on the gate:limit card", () => {
     expect(limitAnswers("attempts", ROUTING).map((a) => a.key)).toEqual(["r", "v", "c"]);
   });
 
-  it("defer1 AC-8: the invalid-answer text names d and e where they apply, and stays as today elsewhere", () => {
+  it("defer1 AC-8: the answer words of the card name d and e where they apply, and stay as today elsewhere", () => {
     const scope = { mode: "story" as const, task: "T2" };
     const names = (reason: string, s: { mode: "story" | "task"; task: string }): string[] => limitAnswers(reason, ROUTING, s).map(answerName);
     expect(names("attempts", scope)).toEqual(["retry (r)", "fixed (v)", "defer (d)", "edit (e)", "cancel (c)"]);
@@ -75,9 +75,9 @@ const LONG_VERIFY = `test -f hello.txt && test -n "${"x".repeat(120)}"`;
 const PLAN: PlanSubtask[] = [{ id: "T1", ac: ["AC-1"], desc: "create the hello file", verify: LONG_VERIFY }, TWO_TASKS[1] as PlanSubtask];
 const D_LABEL = "defer (d) <text> — defer this task (its work is saved as a patch and reset; the next task starts)";
 const E_LABEL = "edit (e) <text> — replace this task's verify (the checks run again; no attempt is counted)";
-const NEW_INVALID = "Answer retry (r), fixed (v), defer (d), edit (e) or cancel (c).";
+const NEW_INVALID = "Answer retry (r), fixed (v), defer (d) <text>, edit (e) <text> or cancel (c).";
 const OLD_INVALID = "Answer retry (r), fixed (v) or cancel (c).";
-const CONFLICT_INVALID = "Answer retry (r) or cancel (c).";
+const CONFLICT_INVALID = "Answer retry (r) <text> or cancel (c).";
 const REFUSED = "The gate keeps waiting; nothing was applied.";
 
 /** A story run whose plan task T1 reports BLOCKED: it stops at gate:limit (blocked) before T1's implement. */

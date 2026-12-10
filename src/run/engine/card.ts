@@ -140,9 +140,16 @@ export function invalid(ctx: Ctx, why: string): void {
   ctx.out(why);
 }
 
+/** An answer with what must follow it: `<number>`, or `<reason>` / `<comment>` / `<command>` when the label names it, else `<text>`. */
+function answerWithFollow(a: CardAnswer): string {
+  if (a.follows === null) return answerName(a);
+  const word = a.follows === "number" ? "number" : (/\b(reason|comment|command)\b/.exec(a.label)?.[1] ?? "text");
+  return `${answerName(a)} <${word}>`;
+}
+
 /** The invalid text of a gate, built from its answers with the words the card shows: `Answer accept (a), reject (r) or cancel (c).` */
 function answersText(answers: readonly CardAnswer[]): string {
-  const names = answers.map(answerName);
+  const names = answers.map(answerWithFollow);
   const last = names.pop();
   if (last === undefined) return "Answer one of the answers on the card.";
   return `Answer ${names.length === 0 ? last : `${names.join(", ")} or ${last}`}.`;

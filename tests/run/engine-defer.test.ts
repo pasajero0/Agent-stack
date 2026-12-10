@@ -174,7 +174,7 @@ describe("defer1: refused d answers", () => {
     await toPlanApprove(r, [plan(), impl({ status: "TEST_CONFLICT", conflict, writes: T1_WORK })]);
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
     expect(r.run()).toMatchObject({ next: "gate:limit", limitReason: "test-conflict" });
-    await expectDeferRefused(r, "d too hard", "Answer retry (r) or cancel (c).");
+    await expectDeferRefused(r, "d too hard", "Answer retry (r) <text> or cancel (c).");
   });
 
   it("defer1 AC-8: d for a fix task F<k> is refused with today's text", async () => {

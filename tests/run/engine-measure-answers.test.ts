@@ -168,7 +168,7 @@ describe("measure2: the answers at gate:measure", () => {
     const r = await stopped();
     const before = r.run().gates.length;
     expect(await resumeRun({ ...r.opts({ gate: ["x"] }) }), text(r)).toBe(3);
-    expect(text(r)).toContain("Answer fix (f), accept (a) or cancel (c).");
+    expect(text(r)).toContain("Answer fix (f) <text>, accept (a) <reason> or cancel (c).");
     expect(r.run().gates.length).toBe(before);
   });
 });
