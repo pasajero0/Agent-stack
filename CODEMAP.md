@@ -195,6 +195,7 @@ Layer: —
 - `final-check.ts` — What gate:accept and gate:measure share: the final check, the source they decide on, and the fix task of a reject.
 - `limit-card.ts` — The gate:limit card's prompt text and answers; a new attempt names the retry route (effort1 AC-11, AC-20), except after tests-changed, where it keeps the route of the attempt before (Q1).
 - `limit.ts` — gate:limit and its card.
+- `measure-tests.ts` — gate:measure, running one measurement: the test command (with its changed test files), the tests line covered by `commands.full`, the full check (reused, narrowed to the red files, or whole), health and trace.
 - `measure.ts` — gate:measure (measure2): on the final tree the driver runs the mode's final check, then the measurements: the full test command, `commands.full` (story mode, when set), `.claude/bin/health` and, in story mode, `.claude/bin/trace <stage>`.
 - `plan-approve.ts` — gate:plan-approve and its card.
 - `plan-finish.ts` — `a` at gate:plan-approve: what the approval does in each mode.
@@ -297,7 +298,7 @@ Layer: helpers take nothing
 - src/run/engine/cycle → src/run/engine: 33
 - src/run/engine/cycle → src/utils: 1
 - src/run/engine/gates → src/run: 28
-- src/run/engine/gates → src/run/engine: 56
+- src/run/engine/gates → src/run/engine: 57
 - src/run/metrics → src/run: 9
 - src/run/metrics → src/run/engine: 4
 - src/run/metrics → src/run/stats: 10

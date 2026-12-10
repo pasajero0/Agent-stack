@@ -7,18 +7,17 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { CheckRun } from "../../checks.js";
 import { RunError } from "../../errors.js";
 import { git, headSha } from "../../git.js";
 import { hasTaskCommit, isFixId } from "../../task-ids.js";
 import type { MeasureName, MeasureResult, Measures } from "../../types.js";
 import { A, Facts, GateChanged, invalid, readLine, showCard, type CardInput } from "../card.js";
 import { resumeHint, type Ctx, type StepHandler } from "../context.js";
-import { runCheckStep } from "../driver-check.js";
 import { ask, comment, NO_INPUT, recordGate } from "./common.js";
 import { acceptSource, finalCheck, newFixTask } from "./final-check.js";
+import { runMeasurement, type MeasureCmd } from "./measure-tests.js";
 import { measureEntry } from "../timing.js";
-import { changedSince, changedTestFiles, coveredBy, failingTestFiles, headTree, noteGreen, onlyDocuments, ranGreen, testFileCommand } from "../test-files.js";
+import { coveredBy, headTree } from "../test-files.js";
 
 const LABEL: Record<MeasureName, string> = { tests: "Full tests", full: "Full check", health: "Health", trace: "Trace" };
 
@@ -41,10 +40,10 @@ function greenNote(m: MeasureResult): string {
 }
 
 /** The measurement commands of the mode, in their order (Contract "Measurements"). */
-function commands(ctx: Ctx): { name: MeasureName; cmd: string; what: string; coveredBy?: string }[] {
+function commands(ctx: Ctx): MeasureCmd[] {
   const story = ctx.run.mode === "story";
   const full = ctx.cfg.commands.full;
-  const out: { name: MeasureName; cmd: string; what: string; coveredBy?: string }[] = [];
+  const out: MeasureCmd[] = [];
   const test = { name: "tests" as const, cmd: ctx.cfg.commands.test, what: "commands.test" };
   if (story && full !== undefined && coveredBy(ctx.projectDir, test.cmd, full)) {
     // ADR 0019 §3: commands.full runs commands.test, so only commands.full runs; the tests line is made from its result.
@@ -56,22 +55,6 @@ function commands(ctx: Ctx): { name: MeasureName; cmd: string; what: string; cov
   out.push({ name: "health", cmd: ".claude/bin/health", what: "health" });
   if (story) out.push({ name: "trace", cmd: `.claude/bin/trace ${ctx.run.stage ?? ""}`.trim(), what: "trace" });
   return out;
-}
-
-/**
- * One test command of gate:measure. Q1: a command this run already saw green on this clean tree (`tree`) does not
- * run again; one line says so, and its earlier exit 0 is the measurement.
- */
-async function testRun(ctx: Ctx, cmd: string, what: string, tree: string | null): Promise<CheckRun & { reused?: boolean }> {
-  if (cmd.trim() !== "" && ranGreen(ctx.run, tree, cmd, ctx.projectDir)) {
-    const line = `gate:measure: ${what} skipped; it already ran green on this tree in this run`;
-    ctx.out(line);
-    ctx.progress.line(line);
-    return { cmd, exit: 0, skipped: false, tail: "", reused: true };
-  }
-  const r = await runCheckStep(ctx, cmd, what, { note: { measure: true }, onTimeout: { throw: "gate:measure (tests)" } });
-  if (!r.skipped && r.exit === 0) noteGreen(ctx.run, tree, cmd);
-  return r;
 }
 
 /**
@@ -87,87 +70,15 @@ async function measure(ctx: Ctx, source: string, tree: string | null): Promise<M
     if (script !== null && !existsSync(join(ctx.projectDir, ".claude", "bin", script))) {
       throw new RunError(`The harness has no .claude/bin/${script}: run agent-stack update, then commit .claude/.`, 1);
     }
-    let r: CheckRun & { reused?: boolean; reusedFrom?: string };
-    if (c.coveredBy !== undefined) {
-      // The covering commands.full ran just before. Green: the tests are green on the same tree. Red: its line shows.
-      // No commands.testFile run here: commands.full ran commands.test, which runs every test file, changed ones too.
-      const fr = results.find((x) => x.name === "full");
-      if (fr === undefined || fr.skipped || fr.exit !== 0) continue;
-      noteGreen(ctx.run, tree, c.cmd);
-      results.push({ name: "tests", cmd: c.cmd, exit: 0, skipped: false, tail: "", coveredBy: c.coveredBy });
-      continue;
-    } else if (c.name === "tests") {
-      r = await testRun(ctx, c.cmd, c.what, tree);
-      // Q1: every test file the run added or changed, once, with commands.testFile; a red one is the measurement.
-      if (r.skipped || r.exit === 0) {
-        const fileCmd = testFileCommand(ctx.cfg.commands.testFile, changedTestFiles(ctx.projectDir, ctx.run.baseCommit, ctx.cfg.testGlobs));
-        if (fileCmd !== "") {
-          const fr = await testRun(ctx, fileCmd, "commands.testFile", tree);
-          if (!fr.skipped && (r.skipped || fr.exit !== 0)) r = fr;
-        }
-      }
-    } else {
-      // health and trace always run. The full check is reused only when the last one of this run was green and the
-      // clean tree changed since its commit in documents only.
-      // The command is stored with the commit: gates.json can be outside git, so a changed commands.full is not
-      // seen in the change, and only the same command may reuse the green.
-      const from = c.name === "full" && tree !== null && ctx.run.fullGreenCmd === c.cmd ? ctx.run.fullGreenCommit : undefined;
-      const since = from === undefined ? null : changedSince(ctx.projectDir, from);
-      if (from !== undefined && since !== null && onlyDocuments(since, ctx.cfg.testGlobs)) {
-        const line = `gate:measure: ${c.what} skipped; it ran green on ${from.slice(0, 7)} and only documents changed since`;
-        ctx.out(line);
-        ctx.progress.line(line);
-        r = { cmd: c.cmd, exit: 0, skipped: false, tail: "", reused: true, reusedFrom: from };
-      } else {
-        // After a red full check of this run that named red test files, those files run first (same command only).
-        let narrow: CheckRun | null = null;
-        const red = ctx.run.fullRed;
-        if (c.name === "full" && red !== undefined && red.cmd === c.cmd) {
-          const fileCmd = testFileCommand(ctx.cfg.commands.testFile, red.files);
-          if (fileCmd !== "") {
-            const fr = await runCheckStep(ctx, fileCmd, "commands.testFile", {
-              note: { measure: true },
-              onTimeout: { throw: "gate:measure (full)" },
-            });
-            if (!fr.skipped && fr.exit !== 0) {
-              narrow = fr;
-              const again = failingTestFiles(ctx.projectDir, fr.failing, ctx.cfg.testGlobs);
-              if (again.length > 0) ctx.run.fullRed = { cmd: c.cmd, files: again };
-            }
-          }
-        }
-        if (narrow !== null) {
-          r = narrow;
-        } else {
-          r = await runCheckStep(ctx, c.cmd, c.what, {
-            note: { measure: true },
-            onTimeout: { throw: `gate:measure (${c.name})` },
-          });
-          if (c.name === "full") {
-            const files = !r.skipped && r.exit !== 0 ? failingTestFiles(ctx.projectDir, r.failing, ctx.cfg.testGlobs) : [];
-            if (files.length > 0) ctx.run.fullRed = { cmd: c.cmd, files };
-            else delete ctx.run.fullRed;
-          }
-        }
-        if (c.name === "full") {
-          if (!r.skipped && r.exit === 0 && tree !== null) {
-            ctx.run.fullGreenCommit = source;
-            ctx.run.fullGreenCmd = c.cmd;
-            noteGreen(ctx.run, tree, c.cmd);
-          } else {
-            delete ctx.run.fullGreenCommit;
-            delete ctx.run.fullGreenCmd;
-          }
-        }
-      }
-    }
+    const r = await runMeasurement(ctx, c, source, tree, results);
+    if (r === null) continue;
     // measure2 AC-8: exit 2 of health or trace means "cannot run", not red (m6: a test command's 2 is red).
     if (script !== null && !r.skipped && r.exit === 2) {
       throw new RunError(`gate:measure: \`${c.cmd}\` exited 2 (.claude/bin/${script} could not run). Fix it, then ${resumeHint(ctx.run.id)} runs the measurements again.\n${r.tail}`, 1);
     }
     // Only a red measurement keeps its tail: the card shows it, and a green output stays out of the run file.
     const red = !r.skipped && r.exit !== 0;
-    results.push({ name: c.name, cmd: r.cmd.trim() === "" ? c.cmd : r.cmd, exit: r.skipped ? null : r.exit, skipped: r.skipped, tail: red ? r.tail : "", ...(r.reused === true ? { reused: true } : {}), ...(r.reusedFrom !== undefined ? { reusedFrom: r.reusedFrom } : {}) });
+    results.push({ name: c.name, cmd: r.cmd.trim() === "" ? c.cmd : r.cmd, exit: r.skipped ? null : r.exit, skipped: r.skipped, tail: red ? r.tail : "", ...(r.coveredBy !== undefined ? { coveredBy: r.coveredBy } : {}), ...(r.reused === true ? { reused: true } : {}), ...(r.reusedFrom !== undefined ? { reusedFrom: r.reusedFrom } : {}) });
   }
   return { source, final: f === null ? null : { cmd: f.cmd, exit: f.exit, tail: f.tail }, results };
 }
