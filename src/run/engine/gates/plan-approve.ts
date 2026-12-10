@@ -176,7 +176,7 @@ function keptLines(ctx: Ctx, tasks: PlanSubtask[]): Map<string, string> {
     const rec = ctx.run.tasks.find((x) => x.id === t.id);
     if (rec === undefined) continue;
     if (rec.deferred !== undefined) lines.set(t.id, `${t.id} deferred (kept)`);
-    else if (isTaskDone(rec) && rec.commit !== null) lines.set(t.id, `${t.id} done (${rec.commit === "empty" ? "empty" : rec.commit.slice(0, 7)})`);
+    else if (isTaskDone(rec)) lines.set(t.id, `${t.id} done (${rec.commit === "empty" ? "empty" : rec.commit.slice(0, 7)})`);
   }
   return lines;
 }

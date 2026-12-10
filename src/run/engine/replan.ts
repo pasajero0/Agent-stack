@@ -198,7 +198,10 @@ export function replanning(ctx: Ctx, stage: string): Replanning | null {
   const entries = oldEntries(dir, stage);
   const after = run.specApproved === null ? "" : blobText(dir, run.specApproved);
   return {
-    done: entries.filter((e) => rec(e)?.deferred === undefined && (rec(e)?.commit ?? null) !== null),
+    done: entries.filter((e) => {
+      const r = rec(e);
+      return r !== undefined && r.deferred === undefined && isTaskDone(r);
+    }),
     deferred: entries.filter((e) => rec(e)?.deferred !== undefined),
     keptIds: run.tasks.filter(kept).map((t) => t.id),
     change: criteriaChange(blobText(dir, marker.before), after),

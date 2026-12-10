@@ -4,6 +4,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { deadKey, finish, keyOf, printViolations, readBaseline, tsFiles } from "./arch/core.mjs";
+import { countHeaderless } from "./codemap.mjs";
 import { CLONE_MIN, DATA_FILES, scanClones, tokenize } from "./arch/clones.mjs";
 import { DEAD_ENTRY_FILES, scanDead } from "./arch/dead.mjs";
 import { ENTRY_GUARDS, ENTRY_RULE, scanEntries } from "./arch/entry.mjs";
@@ -35,7 +36,7 @@ export function scan(root = ".") {
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 function main() {
-  const root = path.resolve(here, "..");
+  const root = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(here, "..");
   const file = readBaseline(path.join(here, "arch-baseline.json"));
   let fresh = printViolations(scan(root), file.entries);
   const clones = scanClones(root);
@@ -53,6 +54,12 @@ function main() {
   }
   for (const d of freshDead) console.error(`new dead export: ${d.file} ${d.name}`);
   fresh += freshDead.length;
+  const headerless = countHeaderless(root);
+  console.log(`files without a header in src: ${headerless} (baseline ${file.headerless ?? 0})`);
+  if (headerless > (file.headerless ?? 0)) {
+    console.error(`arch-scan: ${headerless} files without a header, baseline allows ${file.headerless ?? 0}`);
+    fresh += headerless - (file.headerless ?? 0);
+  }
   finish(fresh, clones.count, file.clones);
 }
 

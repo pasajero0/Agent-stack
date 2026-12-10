@@ -45,7 +45,7 @@ export function countHeaderless(root = ".") {
     .filter((f) => docLine(fs.readFileSync(f, "utf8")) === "").length;
 }
 
-const STATEMENT =/^(?:import|export)\s+(type\s+)?(?:[^;"'`]*?\bfrom\s*|(?=["']))["']([^"']+)["']/gm;
+const STATEMENT = /^(?:import|export)\s+(type\s+)?(?:[^;"'`]*?\bfrom\s*|(?=["']))["']([^"']+)["']/gm;
 const DYNAMIC = /\bimport\(\s*["']([^"']+)["']\s*\)/g;
 
 /** The relative runtime import specifiers of a source text (type-only imports are left out). */

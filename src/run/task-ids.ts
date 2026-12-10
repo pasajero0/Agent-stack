@@ -24,7 +24,7 @@ export function hasTaskCommit<T extends { commit: string | null }>(t: T): t is T
 }
 
 /** A task is done when it has any commit value, "empty" too; hasTaskCommit does not count "empty". */
-export const isTaskDone = (t: { commit: string | null }): boolean => t.commit !== null;
+export const isTaskDone = (t: { commit: string | null }): t is { commit: string } => t.commit !== null;
 
 /** True for an id that is the driver's: a plan sub-task cannot have it. */
 export const isReservedId = (id: string): boolean => id === TASK_ID || id === OLD_TASK_ID || isFixId(id);

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { spawnSync } from "../child-env.js";
 
 interface Violation {
   rule: string;
@@ -75,7 +76,7 @@ function put(file: string, text: string): void {
 }
 
 describe("arch-scan headers", () => {
-  it("ADR0019 AC-15: a .ts file without a header is counted, one with a header is not", () => {
+  it("ADR0019 AC-19: a .ts file without a header is counted, one with a header is not", () => {
     put("src/a.ts", 'import fs from "node:fs";\nexport const a = fs;\n');
     expect(countHeaderless(root)).toBe(1);
     put("src/b.ts", '/** Holds b. */\nimport fs from "node:fs";\nexport const b = fs;\n');
@@ -84,9 +85,16 @@ describe("arch-scan headers", () => {
     expect(countHeaderless(root)).toBe(0);
   });
 
-  it("ADR0019 AC-15: the repo has no file without a header; the baseline says so", () => {
+  it("ADR0019 AC-20: the repo has no file without a header; the baseline says so", () => {
     expect(baselineFile.headerless).toBe(0);
     expect(countHeaderless(repo)).toBe(baselineFile.headerless);
+  });
+
+  it("ADR0019 AC-21: pnpm arch-scan reports a headerless file in a folder and fails", () => {
+    put("src/a.ts", "export const a = 1;\n");
+    const r = spawnSync(process.execPath, [fileURLToPath(scriptUrl), root], { encoding: "utf8" });
+    expect(r.stdout).toContain("files without a header in src: 1");
+    expect(r.status).toBe(1);
   });
 });
 
