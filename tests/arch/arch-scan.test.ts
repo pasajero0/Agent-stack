@@ -65,4 +65,29 @@ describe("arch-scan", () => {
     const found = scan(root);
     expect(found.map((v) => v.line)).toEqual([6]);
   });
+
+  it("ADR0019 AC-5: the repo has no entry violation", () => {
+    expect(scan(repo).filter((v) => v.rule.startsWith("one entry"))).toEqual([]);
+  });
+
+  it("ADR0019 AC-6: a new file calling driverCheck is found, an allowed file is not", () => {
+    const call = `import { driverCheck } from "./driver-check.js";\nawait driverCheck(ctx, "x", "y");\n`;
+    put("src/run/engine/new-step.ts", call);
+    put("src/run/engine/steps-common.ts", call);
+    const found = scan(root);
+    expect(found.map((v) => [v.rule, v.file, v.line])).toEqual([
+      ["one entry: driverCheck", "src/run/engine/new-step.ts", 1],
+      ["one entry: driverCheck", "src/run/engine/new-step.ts", 2],
+    ]);
+  });
+
+  it("ADR0019 AC-7: a type-only import of a guarded function is not a call", () => {
+    put(
+      "src/run/engine/t.ts",
+      `import type { recordGate } from "./gates/common.js";\nimport type {\n  driverCheck,\n} from "./driver-check.js";\nexport type { recordGate as R } from "./gates/common.js";\n`,
+    );
+    expect(scan(root)).toEqual([]);
+    put("src/run/engine/u.ts", `import type { X } from "./x.js";\nfunction f() {\n  recordGate(ctx, "g", "d");\n}\n`);
+    expect(scan(root).map((v) => [v.file, v.line])).toEqual([["src/run/engine/u.ts", 3]]);
+  });
 });
