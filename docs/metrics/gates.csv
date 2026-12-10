@@ -617,3 +617,7 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261210-155030,gate:limit,allow,2026-12-10T14:56:11.756Z,2026-12-10T14:56:34.045Z,22,yes,chat,policy
 1,r-20261210-155030,gate:accept,accept,2026-12-10T15:06:06.364Z,2026-12-10T15:06:17.725Z,11,no,chat,policy
 1,r-20261210-160655,gate:answers,epic,2026-12-10T15:09:37.848Z,2026-12-10T15:13:31.596Z,234,no,chat,human
+1,r-20261210-161405,gate:answers,confirm,2026-12-10T15:16:12.197Z,2026-12-10T15:16:24.782Z,13,no,chat,policy
+1,r-20261210-161405,gate:spec-approve,reject,2026-12-10T15:30:38.774Z,2026-12-10T16:02:03.021Z,1884,yes,chat,human
+1,r-20261210-161405,gate:spec-approve,approve,2026-12-10T16:11:02.624Z,2026-12-10T16:12:55.383Z,113,no,chat,human
+1,r-20261210-161405,gate:plan-approve,approve,2026-12-10T16:14:27.104Z,2026-12-10T16:18:30.549Z,243,no,chat,human
