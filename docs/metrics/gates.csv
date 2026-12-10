@@ -642,3 +642,4 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261210-234449,gate:limit,allow,2026-12-10T22:45:07.877Z,2026-12-10T22:45:14.725Z,7,yes,chat,policy
 1,r-20261210-234449,gate:accept,accept,2026-12-10T22:49:50.830Z,2026-12-10T22:49:57.583Z,7,no,chat,policy
 1,r-20261210-235723,gate:accept,accept,2026-12-10T23:06:56.484Z,2026-12-10T23:07:05.933Z,9,no,chat,policy
+1,r-20261211-000730,gate:accept,accept,2026-12-10T23:20:05.261Z,2026-12-10T23:23:52.693Z,227,no,chat,policy
