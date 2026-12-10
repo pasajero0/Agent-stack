@@ -611,3 +611,4 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261210-130857,gate:accept,accept,2026-12-10T12:26:13.063Z,2026-12-10T12:26:22.028Z,9,no,chat,policy
 1,r-20261210-132640,gate:accept,accept,2026-12-10T12:36:16.035Z,2026-12-10T12:36:37.861Z,22,no,chat,policy
 1,r-20261210-133658,gate:accept,accept,2026-12-10T12:47:55.475Z,2026-12-10T12:48:06.586Z,11,no,chat,policy
+1,r-20261210-134827,gate:cleanup-off,cancel,,2026-12-10T12:48:46.115Z,,,chat,policy
