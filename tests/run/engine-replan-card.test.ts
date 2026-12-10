@@ -109,8 +109,6 @@ describe("replan1: the texts of a, r and c after a change (AC-9)", () => {
     await editAndShow(r, specMd().replace("SHALL say bye too.", "SHALL say bye twice."));
     r.out.length = 0;
     expect(await resumeRun({ ...r.opts(), answers: ["x"] })).toBe(1);
-    expect(text(r)).toContain(
-      "Answer a <reason> (approve, same plan), p <reason> (approve and rebuild the sub-tasks not done), r (restore the approved spec) or c (cancel)."
-    );
+    expect(text(r)).toContain("Answer approve (a), replan (p), restore (r) or cancel (c).");
   });
 });

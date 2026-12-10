@@ -23,7 +23,7 @@ const GOOD = "test -f hello.txt";
 const REFUSED = "The gate keeps waiting; nothing was applied.";
 const EMPTY = "Answer e and the new verify command.";
 const BAD = "The verify must be one line of at most 500 characters.";
-const OLD_INVALID = "Answer r (retry, text may follow), v (fixed by hand) or c (cancel).";
+const OLD_INVALID = "Answer retry (r), fixed (v) or cancel (c).";
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 const T2_DONE = (): Json[] => [impl({ writes: { "bye.txt": "bye\n" }, subject: "Add the bye file" }), review()];

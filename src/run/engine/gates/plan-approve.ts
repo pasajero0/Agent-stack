@@ -7,7 +7,7 @@ import { relative } from "node:path";
 import { checkAllowed } from "../../allow-list.js";
 import { writeRun } from "../../store.js";
 import { isTaskDone } from "../../task-ids.js";
-import { A, decisionFacts, Facts, GateChanged, invalid, readLine, sha256, showCard, type CardInput } from "../card.js";
+import { A, answerLoop, cardAnswers, decisionFacts, Facts, GateChanged, invalid, sha256, showCard, type CardInput } from "../card.js";
 import { newTask, resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { runCheckStep } from "../driver-check.js";
 import { deletePlan, planPath, planSha256, readPlan, readSpec, type PlanSubtask } from "../plan-file.js";
@@ -16,7 +16,7 @@ import { allowFailed, effectiveList, implementRoute, planTaskInfo } from "../pla
 import { stageOf } from "../spec-helpers.js";
 import { estimate, estimateText } from "../timing.js";
 import { transition, type StepEvent } from "../transitions.js";
-import { ask, comment, NO_INPUT, recordGate } from "./common.js";
+import { comment, NO_INPUT, recordGate } from "./common.js";
 import { approvePlan } from "./plan-finish.js";
 
 /**
@@ -251,21 +251,17 @@ export const planApproveGate: StepHandler = async (ctx) => {
   // AC-88: the plan is approved only against the approved spec.
   if (specChanged(ctx)) return toSpecApprove(ctx);
   let view = await planShown(ctx, stage);
-  for (;;) {
-    const a = await ask(ctx, "plan> ");
-    if (a === null) return NO_INPUT;
-    const s = readLine(ctx, a.trim());
-    if (s === null) continue;
+  return answerLoop(ctx, "plan> ", () => cardAnswers(ctx), async (s) => {
     if ((s === "a" || s === "r" || s.startsWith("r ")) && specChanged(ctx)) return toSpecApprove(ctx);
     if ((s === "a" || s === "r" || s.startsWith("r ")) && run.card?.source !== planSource(ctx, stage)) {
       // The plan (or, with a refused verify, the allow list) changed while the gate waited: show the new card first (AC-68, allow1 AC-9).
       view = await planShown(ctx, stage);
-      continue;
+      return "again";
     }
     if (s === "a" && view.refused.size > 0) {
       // allow1 AC-9: a refused verify is never approved; under --answer this is an invalid answer.
       invalid(ctx, NO_APPROVE);
-      continue;
+      return "again";
     }
     if (s === "a") return approvePlan(ctx, stage, view.tasks);
     if (s === "c") {
@@ -289,6 +285,6 @@ export const planApproveGate: StepHandler = async (ctx) => {
       deletePlan(dir, stage);
       return reject;
     }
-    invalid(ctx, view.refused.size > 0 ? "Answer r (reject, then a comment) or c (cancel)." : "Answer a (approve), r (reject, then a comment) or c (cancel).");
-  }
+    return "invalid";
+  });
 };

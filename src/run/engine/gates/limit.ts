@@ -6,14 +6,14 @@ import { allowedList, checkFailed, listSource } from "../../allow-list.js";
 import { loadRunConfig } from "../../config.js";
 import { RunError } from "../../errors.js";
 import type { LimitReason, RunFile, CycleRecord } from "../../types.js";
-import { defersOffered, invalidLimitText, limitAnswers, limitPrompt, refusedFacts } from "./limit-card.js";
+import { defersOffered, limitAnswers, limitPrompt, refusedFacts } from "./limit-card.js";
 import { planName, requirePlanOnResume } from "../plan-file.js";
-import { decisionFacts, Facts, invalid, readLine, showCard, type CardInput } from "../card.js";
+import { answerLoop, cardAnswers, decisionFacts, Facts, invalid, showCard, type CardInput } from "../card.js";
 import { resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { parseNext, taskNext, type StepEvent } from "../transitions.js";
 import { deferAnswer, isDeferAnswer, resumeDefer } from "../defer.js";
 import { isReplaceAnswer, replaceVerifyAnswer } from "../replace-verify.js";
-import { ask, comment, costText, NO_INPUT, recordGate } from "./common.js";
+import { comment, costText, NO_INPUT, recordGate } from "./common.js";
 
 export { limitAnswers };
 
@@ -91,11 +91,7 @@ export const limitGate: StepHandler = async (ctx) => {
   if (deferred !== null) return deferred;
   showCard(ctx, limitCard(ctx));
   const { run } = ctx;
-  for (;;) {
-    const a = await ask(ctx, "limit> ");
-    if (a === null) return NO_INPUT;
-    const s = readLine(ctx, a.trim());
-    if (s === null) continue;
+  return answerLoop(ctx, "limit> ", () => cardAnswers(ctx), async (s) => {
     if (s === "c") {
       recordGate(ctx, "gate:limit", "cancel", null, { reason: run.limitReason ?? undefined });
       return { type: "cancel" };
@@ -104,7 +100,7 @@ export const limitGate: StepHandler = async (ctx) => {
       const f = raise(run, s);
       if (typeof f === "string") {
         invalid(ctx, f);
-        continue;
+        return "again";
       }
       run.fuse = f;
       recordGate(ctx, "gate:limit", "raise", s.slice(1).trim(), { reason: "fuse" });
@@ -144,10 +140,7 @@ export const limitGate: StepHandler = async (ctx) => {
       return { type: "resume" };
     }
     if (run.limitReason === "refused-command") {
-      if (s !== "r") {
-        invalid(ctx, "Answer r (retry) or c (cancel).");
-        continue;
-      }
+      if (s !== "r") return "invalid";
       // allow1 AC-11: gates.json and the plan file are read again, so the human's hand fix counts; a file that cannot be
       // read exits 1 here with next kept. No attempt is counted; the loop removes `refused`.
       ctx.cfg = loadRunConfig(ctx.projectDir);
@@ -157,18 +150,13 @@ export const limitGate: StepHandler = async (ctx) => {
     }
     if (run.limitReason === "network" || run.limitReason === "load") {
       // Q1: the same call again (load: the same step, the load read again); no attempt is counted.
-      if (s !== "r") {
-        invalid(ctx, "Answer r (retry) or c (cancel).");
-        continue;
-      }
+      if (s !== "r") return "invalid";
       recordGate(ctx, "gate:limit", "retry", null, { reason: run.limitReason });
       return { type: "resume" };
     }
     if (run.limitReason === "tests-changed") {
       const ev = await testsChangedAnswer(ctx, s);
-      if (ev !== null) return ev;
-      invalid(ctx, "Answer a (allow), r (retry, then a comment) or c (cancel).");
-      continue;
+      return ev ?? "invalid";
     }
     const task = run.returnTo ? parseNext(run.returnTo).task : null;
     const t = run.tasks.find((x) => x.id === task);
@@ -193,18 +181,16 @@ export const limitGate: StepHandler = async (ctx) => {
     }
     if (isDeferAnswer(s) && t && run.limitReason !== null && defersOffered(run.limitReason, { mode: run.mode, task })) {
       // defer1 AC-1, AC-8: a refusal returns null at a terminal and asks again.
-      const ev = deferAnswer(ctx, t, s);
-      if (ev !== null) return ev;
-      continue;
+      return deferAnswer(ctx, t, s) ?? "again";
     }
     if (isReplaceAnswer(s) && t && run.limitReason !== null && defersOffered(run.limitReason, { mode: run.mode, task })) {
       // defer1 AC-3, AC-9: a refusal returns null at a terminal and asks again; a failed allow list check exits 1.
-      const ev = replaceVerifyAnswer(ctx, t, s);
-      if (ev !== null) return ev;
-      continue;
+      return replaceVerifyAnswer(ctx, t, s) ?? "again";
     }
-    invalid(ctx, invalidLimitText(run.limitReason, { mode: run.mode, task, titles: run.limitReason === "test-conflict" && (t?.conflictChanges?.length ?? 0) > 0 }));
-  }
+    // The loop prints the card's words; with test titles listed, it also says that `allow` takes a reason.
+    if (run.limitReason === "test-conflict" && (t?.conflictChanges?.length ?? 0) > 0) return { invalid: "allow takes a reason after it: allow <reason>." };
+    return "invalid";
+  });
 };
 
 /**

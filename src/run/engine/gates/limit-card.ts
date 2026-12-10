@@ -91,14 +91,6 @@ export function limitPrompt(reason: string, routing: Routing, scope?: LimitScope
 
 export const limitAnswers = (reason: string, routing: Routing, scope?: LimitScope): CardAnswer[] => limitPrompt(reason, routing, scope).answers;
 
-/** The text for an answer the gate:limit card does not list (Q1, defer1 AC-8). */
-export function invalidLimitText(reason: string | null, scope?: LimitScope): string {
-  if (reason === "test-conflict" && scope?.titles === true) return "Answer a and a reason, r and your answer, or c (cancel).";
-  if (reason === "decision" || reason === "test-conflict") return "Answer r and your answer, or c (cancel).";
-  if (reason !== null && defersOffered(reason, scope)) return "Answer r (retry, text may follow), v (fixed by hand), d <reason> (defer), e <command> (new verify) or c (cancel).";
-  return "Answer r (retry, text may follow), v (fixed by hand) or c (cancel).";
-}
-
 /**
  * allow1 AC-10: the facts of a `refused-command` stop: the refused command, why, the effective list with its source
  * (the setting in gates.json, or the default), and what the human does.

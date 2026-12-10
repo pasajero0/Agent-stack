@@ -209,7 +209,7 @@ describe("replan1: p that cannot be taken (AC-10)", () => {
     for (const answer of ["p", `p ${REASON}`]) {
       r.out.length = 0;
       expect(await resumeRun({ ...r.opts(), answers: [answer] })).toBe(1);
-      expect(text(r)).toContain("Answer a (approve), r (reject, then a comment) or c (cancel).");
+      expect(text(r)).toContain("Answer approve (a), reject (r) or cancel (c).");
       const run = r.run();
       expect(run.next).toBe("gate:spec-approve");
       expect(run.specApproved).toBeNull();

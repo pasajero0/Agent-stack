@@ -262,7 +262,7 @@ describe("defer1: a that cannot be taken (AC-11)", () => {
     const head = sh(r.dir, "rev-parse", "HEAD");
     r.out.length = 0;
     expect(await resumeRun({ ...r.opts(), answers: ["a looks good"] })).toBe(1);
-    expect(text(r)).toContain("Answer a (approve), r (reject, then a comment) or c (cancel).");
+    expect(text(r)).toContain("Answer approve (a), reject (r) or cancel (c).");
     expect(r.run().next).toBe("gate:spec-approve");
     expect(r.run().specApproved).toBeNull();
     expect(sh(r.dir, "rev-parse", "HEAD")).toBe(head);

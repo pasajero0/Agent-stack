@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { RunError } from "../../errors.js";
 import { headSha } from "../../git.js";
-import { A, decisionFacts, Facts, GateChanged, invalid, readLine, showCard } from "../card.js";
+import { A, answerLoop, cardAnswers, decisionFacts, Facts, GateChanged, showCard } from "../card.js";
 import { resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { criteriaOf, readSpec, specAcIds, specPath, stageTmp } from "../plan-file.js";
 import { approveChanged, blobText, changeFacts, isReasonAnswer, isRestoreAnswer, restoreChanged, section, specBlob, specChanged, treeBlob } from "../spec-change.js";
@@ -14,7 +14,7 @@ import { criteriaChange, criteriaLine, replanTaskLines } from "../spec-criteria.
 import { findingsFacts, readFindings } from "../spec-findings.js";
 import { finishReplan, isReplanAnswer, replanChanged } from "../replan.js";
 import { lastSpecReject, overBudgetReason, specBudget, stageOf } from "../spec-helpers.js";
-import { ask, comment, NO_INPUT, recordGate } from "./common.js";
+import { comment, NO_INPUT, recordGate } from "./common.js";
 
 /** The first paragraph of a section, as one line. */
 const firstParagraph = (lines: string[]): string => {
@@ -126,28 +126,20 @@ export const specApproveGate: StepHandler = async (ctx) => {
     return blob;
   };
   let blob = shown();
-  for (;;) {
-    const a = await ask(ctx, "spec> ");
-    if (a === null) return NO_INPUT;
-    const s = readLine(ctx, a.trim());
-    if (s === null) continue;
+  return answerLoop(ctx, "spec> ", () => cardAnswers(ctx), async (s) => {
     const deciding = s === "a" || (again && (isReasonAnswer(s) || isRestoreAnswer(s) || isReplanAnswer(s))) || (!again && (s === "r" || s.startsWith("r ")));
     if (deciding && treeBlob(dir, file) !== blob) {
       // The spec changed while the gate waited: show the new one before any decision (AC-68).
       blob = shown();
-      continue;
+      return "again";
     }
     if (again && (s === "a" || isReasonAnswer(s))) {
       // defer1 AC-4, AC-11: a refusal asks again at a terminal and changes no file.
-      const ev = approveChanged(ctx, stage, file, s);
-      if (ev !== null) return ev;
-      continue;
+      return approveChanged(ctx, stage, file, s) ?? "again";
     }
     if (again && isReplanAnswer(s)) {
       // replan1 AC-2, AC-10: approve as a does, then replan; a refusal asks again at a terminal and changes nothing.
-      const ev = replanChanged(ctx, stage, file, s);
-      if (ev !== null) return ev;
-      continue;
+      return replanChanged(ctx, stage, file, s) ?? "again";
     }
     // defer1 AC-5: the approved spec back into the file; a refused commit exits 1 (AC-11).
     if (again && isRestoreAnswer(s)) return restoreChanged(ctx, stage, file, s);
@@ -167,11 +159,6 @@ export const specApproveGate: StepHandler = async (ctx) => {
       recordGate(ctx, "gate:spec-approve", "reject", c, { head: headSha(dir) });
       return { type: "reject" };
     }
-    invalid(
-      ctx,
-      again
-        ? "Answer a <reason> (approve, same plan), p <reason> (approve and rebuild the sub-tasks not done), r (restore the approved spec) or c (cancel)."
-        : "Answer a (approve), r (reject, then a comment) or c (cancel)."
-    );
-  }
+    return "invalid";
+  });
 };

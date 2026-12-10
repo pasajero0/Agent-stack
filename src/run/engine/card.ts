@@ -41,9 +41,12 @@ export function readAnswer(line: string, answers: readonly CardAnswer[]): { line
   return { refused: `"${tok}" is not an answer at this gate. It takes: ${answers.map(answerName).join(", ")}.` };
 }
 
+/** The answers of the kept card's first prompt: what the gate takes now (the card may be rebuilt while it waits). */
+export const cardAnswers = (ctx: Ctx): readonly CardAnswer[] => ctx.run.card?.prompts[0]?.answers ?? [];
+
 /** The gate's line through the parser, using the answers of the kept card; null when refused (the gate asked again or threw). */
-export function readLine(ctx: Ctx, line: string): string | null {
-  const r = readAnswer(line, ctx.run.card?.prompts[0]?.answers ?? []);
+function readLine(ctx: Ctx, line: string): string | null {
+  const r = readAnswer(line, cardAnswers(ctx));
   if ("refused" in r) {
     invalid(ctx, r.refused);
     return null;
@@ -147,14 +150,16 @@ function answersText(answers: readonly CardAnswer[]): string {
 
 /**
  * The one answer loop of a gate: ask, read the line through the card's words, give it to `handle`. `handle` returns
- * the gate's event, 'again' (it said why itself; ask again) or 'invalid' (print the answers text, ask again).
+ * the gate's event, 'again' (it said why itself; ask again), 'invalid' (print the answers text, ask again) or
+ * `{ invalid: more }` (the answers text, then a line that says more than the list). `answersOf` may be a function:
+ * a gate that rebuilds its card while it waits names the answers of the card shown now.
  * No input gives the no-input event.
  */
 export async function answerLoop(
   ctx: Ctx,
   prompt: string,
-  answers: readonly CardAnswer[],
-  handle: (s: string) => Promise<StepEvent | "again" | "invalid">
+  answersOf: readonly CardAnswer[] | (() => readonly CardAnswer[]),
+  handle: (s: string) => Promise<StepEvent | "again" | "invalid" | { invalid: string }>
 ): Promise<StepEvent> {
   for (;;) {
     const a = await ask(ctx, prompt);
@@ -163,8 +168,9 @@ export async function answerLoop(
     if (s === null) continue;
     const r = await handle(s);
     if (r === "again") continue;
-    if (r === "invalid") {
-      invalid(ctx, answersText(answers));
+    if (r === "invalid" || "invalid" in r) {
+      const text = answersText(typeof answersOf === "function" ? answersOf() : answersOf);
+      invalid(ctx, r === "invalid" ? text : `${text} ${r.invalid}`);
       continue;
     }
     return r;

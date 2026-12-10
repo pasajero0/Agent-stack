@@ -232,4 +232,32 @@ describe("gate words: at a gate", () => {
     expect(r.run().gates).toHaveLength(before);
     expect(r.run().next).toBe("gate:plan-approve");
   });
+
+  it("gate-words: an unknown answer at gate:plan-approve prints the card's words", async () => {
+    const r = repo();
+    await toPlanApprove(r, [plan()]);
+    r.out.length = 0;
+    expect(await resumeRun({ ...r.opts(), answers: ["x"] }), text(r)).toBe(1);
+    expect(text(r)).toContain("Answer approve (a), reject (r) or cancel (c).");
+    expect(r.run().next).toBe("gate:plan-approve");
+  });
+
+  it("gate-words: an unknown answer at gate:spec-approve prints the card's words", async () => {
+    const r = await toFirstApproval();
+    r.out.length = 0;
+    expect(await resumeRun({ ...r.opts(), answers: ["x"] }), text(r)).toBe(1);
+    expect(text(r)).toContain("Answer approve (a), reject (r) or cancel (c).");
+    expect(r.run().next).toBe("gate:spec-approve");
+  });
+
+  it("gate-words: an unknown answer at gate:limit prints the card's words", async () => {
+    const r = repo({ test: "test ! -f bad.txt" });
+    r.script([impl({ writes: { "bad.txt": "x\n" } }), impl({ writes: { "bad.txt": "y\n" }, model: "opus" })]);
+    expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(3);
+    expect(r.run()).toMatchObject({ next: "gate:limit", limitReason: "attempts" });
+    r.out.length = 0;
+    expect(await resumeRun({ ...r.opts(), answers: ["x"] }), text(r)).toBe(1);
+    expect(text(r)).toContain("Answer retry (r), fixed (v) or cancel (c).");
+    expect(r.run().next).toBe("gate:limit");
+  });
 });
