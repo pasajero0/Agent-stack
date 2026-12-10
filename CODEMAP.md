@@ -69,7 +69,7 @@ Layer: installer does not use the driver
 
 ### src/run/adapters/claude
 
-Layer: —
+Layer: driver adapters import core and adapters
 
 - `args.ts` — The arguments of one Claude call: the scope, the child's env, and the argv (without the binary).
 - `claude.ts` — Starting Claude Code for one role and classifying how the call ended.
@@ -80,7 +80,7 @@ Layer: —
 
 ### src/run/adapters/env
 
-Layer: —
+Layer: driver adapters import core and adapters
 
 - `deprecated.ts` — Files marked for deletion (Q1): the first line (the second one after a `#!` line) starts with `@deprecated delete:` and a reason.
 - `env.ts` — The machine and tool versions a run started with, for `run.json` `env`.
@@ -89,14 +89,14 @@ Layer: —
 
 ### src/run/adapters/git
 
-Layer: —
+Layer: driver adapters import core and adapters
 
 - `git-index.ts` — A temporary git index of the pipeline driver: one work-tree snapshot that leaves the real index untouched.
 - `git.ts` — Git helpers of the pipeline driver.
 
 ### src/run/adapters/load
 
-Layer: —
+Layer: driver adapters import core and adapters
 
 - `load-guard.ts` — The load guard of the driver (Q1), in layers: (1) the sensor reads the 1-minute load average before each step and once a minute while a check runs, and writes it to progress.log and the step's entry; (2) the light prints one warning line above `run.loadWarn`; (3) the load pause, before a step above `run.maxLoad`, cleans up the run's own processes and waits until the load is below `run.loadResume`, and after `holdMs` stops at gate:limit `load`.
 - `load-source.ts` — The load source of the driver (Q1 load guard): the 1-minute load average, the waits and the timings of the load pause.
@@ -104,7 +104,7 @@ Layer: —
 
 ### src/run/adapters/process
 
-Layer: —
+Layer: driver adapters import core and adapters
 
 - `child-watch.ts` — The watch of one spawned child (a Claude call or a check) and the cleanup after it (watch1); the cleanup of the leftover processes of a driver killed with SIGKILL, at `--resume` (stop1 AC-5).
 - `keep-awake.ts` — Keep awake (Q1 load guard): while a run is live the machine does not sleep.
@@ -117,7 +117,7 @@ Layer: —
 
 ### src/run/adapters/prompts
 
-Layer: —
+Layer: driver adapters import core and adapters
 
 - `prompt-load.ts` — What the prompt builders share: loading the project's skills and agents, and wrapping data.
 - `prompts-task.ts` — Prompt builders for the task roles: implement and review.
@@ -125,7 +125,7 @@ Layer: —
 
 ### src/run/adapters/run
 
-Layer: —
+Layer: driver adapters import core and adapters
 
 - `context.ts` — What every step handler gets, and the interface a mode implements.
 - `gate.ts` — The prompters that ask the human at a gate, from the terminal or from a file.
@@ -134,7 +134,7 @@ Layer: —
 
 ### src/run/blocks/check
 
-Layer: —
+Layer: driver blocks import core, adapters and their own block
 
 - `checks.ts` — Runs the check commands of a task (test, lint, typecheck) as child processes and reads their result.
 - `driver-check.ts` — A check the driver runs: the allow list before it, the watch around it, the lines about it (allow1, watch1, Q1).
@@ -149,14 +149,14 @@ Layer: —
 
 ### src/run/blocks/gate
 
-Layer: —
+Layer: driver blocks import core, adapters and their own block
 
 - `card.ts` — Gate cards: built once per gate, kept in the run file, printed for a person and given to a program as JSON.
 - `common.ts` — What every gate uses: the prompter wait, the gate record, the comment after `r`, the human's feedback and the cost line.
 
 ### src/run/blocks/role
 
-Layer: —
+Layer: driver blocks import core, adapters and their own block
 
 - `call-attempt.ts` — One call as the engine runs it: the fuse check, the run file and the head and end lines, the network wait and restart (Q1), and the restart of a quiet call (Q1).
 - `call-limits.ts` — What one role call is given: the target, the fuse (AC-35), the limits and the call spec.
@@ -165,7 +165,7 @@ Layer: —
 
 ### src/run/core/config
 
-Layer: —
+Layer: driver core imports core only
 
 - `allow-list.ts` — The driver's side of the allow list (allow1, ADR-0002): it calls `.claude/bin/allowed`, the one matcher, with spawnSync (no shell, a 10 s limit).
 - `command.ts` — How hints name the driver, and the harness floor.
@@ -180,7 +180,7 @@ Layer: —
 
 ### src/run/core/rules
 
-Layer: —
+Layer: driver core imports core only
 
 - `ac-titles.ts` — Q1, defect 127: the tests of a diff that pin an acceptance criterion and were changed.
 - `errors.ts` — A refusal or error the driver reports to the user; `exitCode` is the process exit code.
@@ -196,7 +196,7 @@ Layer: —
 
 ### src/run/core/run-file
 
-Layer: —
+Layer: driver core imports core only
 
 - `run-file-changes.ts` — Run file validation for a task's test change lists: `allowedChanges`, `pendingChanges`, `listedChanges` and `passedChanges`.
 - `run-file-fields.ts` — The field checks the run file validation is built from: each returns the typed value or throws `Malformed` with the field name.
@@ -208,7 +208,7 @@ Layer: —
 
 ### src/run/core/types
 
-Layer: —
+Layer: driver core imports core only
 
 - `types-load.ts` — Load guard types of the driver (`agent-stack run`).
 - `types-measure.ts` — Measurement types of the driver (`agent-stack run`).
@@ -219,7 +219,7 @@ Layer: —
 
 ### src/run/flows/gates
 
-Layer: —
+Layer: driver flows import core, adapters, blocks and flows
 
 - `accept.ts` — gate:accept and its card.
 - `answers.ts` — gate:answers (stage id, epic split) and the stage-id helpers it and the clarify step share.
@@ -236,7 +236,7 @@ Layer: —
 
 ### src/run/flows/planner
 
-Layer: —
+Layer: driver flows import core, adapters, blocks and flows
 
 - `from-plan.ts` — `run story --from-plan <stage>` (ADR 0016): the runner over the approved plan.
 - `plan-commit.ts` — The end of a `run plan` (ADR 0016, amendment 2026-12-07): the approved plan goes next to the spec, in git, and one commit `docs(<stage>): spec and plan` holds both.
@@ -253,7 +253,7 @@ Layer: —
 
 ### src/run/flows/runner
 
-Layer: —
+Layer: driver flows import core, adapters, blocks and flows
 
 - `cancel.ts` — `run --cancel`: mark a run cancelled and free the lock; branches and commits stay.
 - `drive.ts` — What start, resume and cancel share: the options, the error guard, the mode lookup, the tree and lock checks, and `drive` (build the context, run the loop).
@@ -268,7 +268,7 @@ Layer: —
 
 ### src/run/flows/task-cycle
 
-Layer: —
+Layer: driver flows import core, adapters, blocks and flows
 
 - `accept-card.ts` — What gate:accept says about deferred tasks (defer1 AC-2): which ids the final check runs, and the card lines; and each task's test change lines.
 - `checks.ts` — The checks step.
@@ -286,7 +286,7 @@ Layer: —
 
 ### src/run/reports/metrics
 
-Layer: —
+Layer: driver reports import core and reports
 
 - `archive.ts` — `agent-stack metrics archive <version>` (spec metrics1, AC-5, AC-9, AC-10, AC-14): packs the new run folders of `.claude/tmp/runs/` into `docs/metrics/runs/runs-<version>.tgz`.
 - `calls-table.ts` — The `calls.csv` table (spec metrics2, AC-5, AC-12, AC-15).
@@ -304,7 +304,7 @@ Layer: —
 
 ### src/run/reports/stats
 
-Layer: —
+Layer: driver reports import core and reports
 
 - `calls.ts` — Per-run call outcomes for `run --stats` (spec stats1, AC-5, AC-10, AC-15, AC-19).
 - `collect.ts` — Collect every run folder for `run --stats` (spec stats1, AC-2, AC-9, AC-12, AC-18, AC-20).
@@ -516,7 +516,7 @@ Files allowed to call `recordGate`:
 - `src/run/flows/task-cycle/defer.ts`
 - `src/run/flows/task-cycle/replace-verify.ts`
 
-- layer violations: 0
+- layer violations: 5
 - one-entry violations: 0
 - clone pairs in src/run: 36
 - files without a header: 0
