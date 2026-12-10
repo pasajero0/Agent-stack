@@ -9,6 +9,7 @@ import { entrySeconds, stepTask } from "../metrics/steps-table.js";
 import { planPath } from "../plan-path.js";
 import { parseCell } from "../routing.js";
 import type { DriverTargets } from "../targets.js";
+import { hasTaskCommit } from "../task-ids.js";
 import type { RunFile, Tier } from "../types.js";
 import type { RunStats } from "./collect.js";
 import { quantile } from "./norm.js";
@@ -67,7 +68,7 @@ export function buildSizeMinutes(projectDir: string, window: readonly RunStats[]
   for (const { run } of window) {
     const size = sizeOf(projectDir, run);
     for (const t of run.tasks) {
-      if (t.commit === null) continue;
+      if (!hasTaskCommit(t)) continue;
       const entries = (run.steps ?? []).filter((s) => stepTask(s.step) === t.id);
       if (entries.length === 0) continue;
       out[size(t.id)].push(entries.reduce((sum, s) => sum + (entrySeconds(run, s) ?? 0), 0) / 60);

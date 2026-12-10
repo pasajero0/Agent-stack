@@ -10,7 +10,7 @@ import { join } from "node:path";
 import type { CheckRun } from "../../checks.js";
 import { RunError } from "../../errors.js";
 import { git, headSha } from "../../git.js";
-import { isFixId } from "../../task-ids.js";
+import { hasTaskCommit, isFixId } from "../../task-ids.js";
 import type { MeasureName, MeasureResult, Measures } from "../../types.js";
 import { A, Facts, GateChanged, invalid, readLine, showCard, type CardInput } from "../card.js";
 import { Interrupted, resumeHint, type Ctx, type StepHandler } from "../context.js";
@@ -198,7 +198,7 @@ function onlyFixCommits(ctx: Ctx, from: string, to: string): boolean {
   if (from.includes("+") || to.includes("+")) return false;
   const dir = ctx.projectDir;
   if (!git(dir, ["merge-base", "--is-ancestor", from, to]).ok) return false;
-  const fixes = new Set(ctx.run.tasks.filter((t) => isFixId(t.id) && t.commit !== null && t.commit !== "empty").map((t) => t.commit));
+  const fixes = new Set(ctx.run.tasks.filter((t) => isFixId(t.id) && hasTaskCommit(t)).map((t) => t.commit));
   const between = git(dir, ["rev-list", `${from}..${to}`]);
   if (!between.ok) return false;
   const shas = between.stdout.split(/\r?\n/).map((s) => s.trim()).filter((s) => s !== "");

@@ -8,6 +8,7 @@ import { basename, join } from "node:path";
 import { RunError } from "../errors.js";
 import { commitPaths, git, headSha, normaliseHeader } from "../git.js";
 import { plansStory } from "../modes.js";
+import { isTaskDone } from "../task-ids.js";
 import { invalid } from "./card.js";
 import { resumeHint } from "./context.js";
 import type { Ctx } from "./context.js";
@@ -165,7 +166,7 @@ export function commitReason(ctx: Ctx, stage: string, file: string, reason: stri
 export function rebaseOpenTask(ctx: Ctx): void {
   const head = headSha(ctx.projectDir);
   for (const t of ctx.run.tasks) {
-    if (t.taskBase === null || t.commit !== null || t.deferred !== undefined) continue;
+    if (t.taskBase === null || isTaskDone(t) || t.deferred !== undefined) continue;
     t.taskBase = head;
     // The human approved at this HEAD, so the next attempt does not take it for a move outside the run.
     t.leftHead = head;

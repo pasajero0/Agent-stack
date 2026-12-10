@@ -7,7 +7,7 @@ import { relative } from "node:path";
 import { RunError } from "../errors.js";
 import { clarifyPrompt } from "../prompts.js";
 import { parseClarify } from "../schemas-parse.js";
-import { isFixId } from "../task-ids.js";
+import { isFixId, isTaskDone } from "../task-ids.js";
 import { judgeCall } from "./call.js";
 import { deferredIds, verifyIds } from "./accept-card.js";
 import { resumeHint, type ModeSteps, type StepHandler } from "./context.js";
@@ -74,7 +74,7 @@ export const storyMode: ModeSteps = {
     if (isFixId(id)) return null;
     const plan = ctx.run.tasks.filter((t) => !isFixId(t.id));
     const i = plan.findIndex((t) => t.id === id);
-    const fix = ctx.run.tasks.find((t) => isFixId(t.id) && t.commit === null && t.deferred === undefined);
+    const fix = ctx.run.tasks.find((t) => isFixId(t.id) && !isTaskDone(t) && t.deferred === undefined);
     return plan[i + 1]?.id ?? fix?.id ?? null;
   },
 

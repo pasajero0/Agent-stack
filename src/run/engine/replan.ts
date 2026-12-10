@@ -11,7 +11,7 @@ import { join, relative } from "node:path";
 import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { writeRun } from "../store.js";
-import { isFixId } from "../task-ids.js";
+import { isFixId, isTaskDone } from "../task-ids.js";
 import type { CycleRecord } from "../types.js";
 import { invalid } from "./card.js";
 import { newTask, resumeHint, type Ctx } from "./context.js";
@@ -78,7 +78,7 @@ export function replanChanged(ctx: Ctx, stage: string, file: string, answer: str
   // Step 2: the marker; one already there keeps its from and before (AC-14).
   const from = run.replan?.from ?? run.returnTo;
   if (from === null) throw new Error("gate:spec-approve: a changed spec with no returnTo");
-  const open = run.tasks.find((t) => t.taskBase !== null && t.commit === null && t.deferred === undefined);
+  const open = run.tasks.find((t) => t.taskBase !== null && !isTaskDone(t) && t.deferred === undefined);
   run.replan = { from, before: run.replan?.before ?? approved, at: new Date().toISOString(), task: open?.id ?? null, patch: null, finished: false };
   writeRun(dir, run);
   return finishReplan(ctx, stage);
@@ -125,7 +125,7 @@ export function finishReplan(ctx: Ctx, stage: string): StepEvent {
 }
 
 /** Done (a commit) or deferred: the record stays as it is through a replan (replan1 Terms, m2). */
-const kept = (t: CycleRecord): boolean => t.deferred !== undefined || t.commit !== null;
+const kept = (t: CycleRecord): boolean => t.deferred !== undefined || isTaskDone(t);
 
 /**
  * `a` at gate:plan-approve while the marker is set (replan1 AC-6, AC-14). `run.tasks` becomes the done and deferred
@@ -200,7 +200,7 @@ export function replanning(ctx: Ctx, stage: string): Replanning | null {
   return {
     done: entries.filter((e) => rec(e)?.deferred === undefined && (rec(e)?.commit ?? null) !== null),
     deferred: entries.filter((e) => rec(e)?.deferred !== undefined),
-    keptIds: run.tasks.filter((t) => t.deferred !== undefined || t.commit !== null).map((t) => t.id),
+    keptIds: run.tasks.filter(kept).map((t) => t.id),
     change: criteriaChange(blobText(dir, marker.before), after),
   };
 }

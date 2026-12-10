@@ -1,4 +1,5 @@
 /** Pure per-run counts for `run --stats` (spec stats1, AC-3, AC-4, AC-13, AC-14, AC-23). */
+import { hasTaskCommit } from "../task-ids.js";
 import type { GateRecord, LimitReason, RunFile } from "../types.js";
 
 export type StopReason = LimitReason | "unknown";
@@ -121,7 +122,7 @@ export function limitStops(run: RunFile): LimitStop[] {
 
 export function countRun(run: RunFile): RunCount {
   const started = run.tasks.filter((t) => t.attempts >= 1);
-  const firstPass = started.filter((t) => t.commit !== null && t.attempts === 1).length;
+  const firstPass = started.filter((t) => hasTaskCommit(t) && t.attempts === 1).length;
   const iterations = started.reduce((s, t) => s + t.attempts, 0);
 
   const rejected = { specApprove: 0, planApprove: 0, accept: 0 };

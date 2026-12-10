@@ -3,6 +3,7 @@
  */
 import { diffStat, dirtyPaths, headSha } from "../../git.js";
 import { markedCardLines } from "../../deprecated.js";
+import { hasTaskCommit } from "../../task-ids.js";
 import type { MeasureResult, Measures } from "../../types.js";
 import { measureLine } from "./measure.js";
 import { timeFacts } from "../timing.js";
@@ -33,7 +34,7 @@ function acceptCard(ctx: Ctx, final: Measures["final"], measured: readonly Measu
   const { run } = ctx;
   const f = new Facts();
   // AC-68: the summary first, then the time and the cost, then the details.
-  const commits = run.tasks.filter((t) => t.commit !== null && t.commit !== "empty").length;
+  const commits = run.tasks.filter(hasTaskCommit).length;
   const red = run.tasks.reduce((n, t) => n + t.checks.filter((c) => !c.skipped && c.exit !== 0).length, 0);
   const finalText = final === null ? "" : ` · final check ${final.exit === 0 ? "green" : "RED"}`;
   f.add(`${run.tasks.length} task(s) · ${commits} commit(s) · checks ${red === 0 ? "green" : `${red} red`}${finalText}`);

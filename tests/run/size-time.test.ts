@@ -72,6 +72,12 @@ async function sizeTime(mode: string): Promise<unknown> {
 }
 
 describe("size time", () => {
+  it("fix-1 AC-2: size time does not count an empty commit", async () => {
+    putPlan("st", { A: "S", B: "S" });
+    putRun(1, [{ id: "A", min: 4 }, { id: "B", min: 30, commit: "empty" }]);
+    expect(await sizeTime("story")).toMatchObject({ S: { tasks: 1, medianMin: 4 } });
+  });
+
   it("size time: a story takes the size from the plan tier; median, target and verdict per size", async () => {
     putPlan("st", { A: "S", B: "S", C: "S", D: "L" });
     putRun(1, [{ id: "A", min: 4 }, { id: "B", min: 6 }, { id: "C", min: 30 }, { id: "D", min: 25 }]);

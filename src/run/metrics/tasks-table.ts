@@ -9,7 +9,7 @@ import { parseReview } from "../schemas-parse.js";
 import type { CountedCall } from "../stats/calls.js";
 import type { RunStats } from "../stats/collect.js";
 import { runDir } from "../store.js";
-import { isFixId, isReservedId } from "../task-ids.js";
+import { hasTaskCommit, isFixId, isReservedId } from "../task-ids.js";
 import type { CycleRecord, RunFile } from "../types.js";
 import { flagValue, readRecord } from "./calls-table.js";
 import { type Cell, costCell, METRICS_FORMAT } from "./csv.js";
@@ -115,7 +115,7 @@ const NO_CALL_CELLS: readonly Cell[] = [null, null, null, null, null, null, null
 function taskRow(run: RunFile, log: RunLog | null, t: CycleRecord): Cell[] {
   const steps = run.steps ?? [];
   const indexes = steps.flatMap((s, i) => (stepTask(s.step) === t.id ? [i] : []));
-  const committed = t.commit !== null && t.commit !== "empty"; // as `commits` of runs.csv counts
+  const committed = hasTaskCommit(t);
   const none = steps.length === 0;
   return [
     METRICS_FORMAT,

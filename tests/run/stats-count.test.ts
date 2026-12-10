@@ -44,6 +44,11 @@ function run(over: Partial<RunFile> = {}): RunFile {
 }
 
 describe("run stats count", () => {
+  it("fix-1 AC-1: firstPass does not count an empty commit", () => {
+    const c = countRun(run({ tasks: [task("T1", 1, "abc"), task("T2", 1, "empty")] }));
+    expect(c.firstPass).toBe(1);
+  });
+
   it("stats1 AC-3: counts started tasks, first pass, share and iterations", () => {
     const c = countRun(
       run({ tasks: [task("T1", 1, "abc"), task("T2", 3, "def"), task("T3", 1, null), task("T4", 0, null)] })

@@ -288,7 +288,7 @@ Layer: helpers take nothing
 - src/run → src/run/model: 2
 - src/run → src/utils: 12
 - src/run/engine → src/claude: 2
-- src/run/engine → src/run: 131
+- src/run/engine → src/run: 132
 - src/run/engine → src/run/engine/cycle: 6
 - src/run/engine → src/run/engine/gates: 20
 - src/run/engine → src/run/model: 1
@@ -296,15 +296,15 @@ Layer: helpers take nothing
 - src/run/engine/cycle → src/run: 13
 - src/run/engine/cycle → src/run/engine: 33
 - src/run/engine/cycle → src/utils: 1
-- src/run/engine/gates → src/run: 26
+- src/run/engine/gates → src/run: 28
 - src/run/engine/gates → src/run/engine: 58
-- src/run/metrics → src/run: 8
+- src/run/metrics → src/run: 9
 - src/run/metrics → src/run/engine: 4
 - src/run/metrics → src/run/stats: 10
 - src/run/metrics → src/utils: 7
 - src/run/model → src/run: 1
 - src/run/model → src/utils: 1
-- src/run/stats → src/run: 11
+- src/run/stats → src/run: 13
 - src/run/stats → src/run/engine: 3
 - src/run/stats → src/run/metrics: 5
 - src/run/stats → src/run/model: 1

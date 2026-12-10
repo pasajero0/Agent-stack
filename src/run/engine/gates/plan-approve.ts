@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { checkAllowed } from "../../allow-list.js";
 import { writeRun } from "../../store.js";
+import { isTaskDone } from "../../task-ids.js";
 import { A, decisionFacts, Facts, GateChanged, invalid, readLine, sha256, showCard, type CardInput } from "../card.js";
 import { Interrupted, newTask, resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { driverCheck } from "../driver-check.js";
@@ -175,7 +176,7 @@ function keptLines(ctx: Ctx, tasks: PlanSubtask[]): Map<string, string> {
     const rec = ctx.run.tasks.find((x) => x.id === t.id);
     if (rec === undefined) continue;
     if (rec.deferred !== undefined) lines.set(t.id, `${t.id} deferred (kept)`);
-    else if (rec.commit !== null) lines.set(t.id, `${t.id} done (${rec.commit === "empty" ? "empty" : rec.commit.slice(0, 7)})`);
+    else if (isTaskDone(rec) && rec.commit !== null) lines.set(t.id, `${t.id} done (${rec.commit === "empty" ? "empty" : rec.commit.slice(0, 7)})`);
   }
   return lines;
 }

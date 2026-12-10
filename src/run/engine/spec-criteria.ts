@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { isRecord } from "../../utils/is-record.js";
 import { criterionText } from "../prompts.js";
-import { isFixId } from "../task-ids.js";
+import { isFixId, isTaskDone } from "../task-ids.js";
 import type { CycleRecord } from "../types.js";
 import type { Ctx } from "./context.js";
 import { planPath, specAcIds } from "./plan-file.js";
@@ -76,7 +76,7 @@ export const notDoneIds = (ctx: Ctx, stage: string): string[] => planState(ctx, 
 export function replanTaskLines(ctx: Ctx, stage: string): string[] {
   const { tasks } = ctx.run;
   const { notDone, deferred } = planState(ctx, stage);
-  const fixes = tasks.filter((t) => isFixId(t.id) && t.commit === null && t.deferred === undefined).map((t) => t.id);
+  const fixes = tasks.filter((t) => isFixId(t.id) && !isTaskDone(t) && t.deferred === undefined).map((t) => t.id);
   return [
     `not done: ${notDone.length > 0 ? notDone.join(", ") : "none"}`,
     ...(deferred.length > 0 ? [`deferred (kept): ${deferred.join(", ")}`] : []),

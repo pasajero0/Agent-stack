@@ -11,7 +11,7 @@ import { short } from "./gates/common.js";
 /** The branches and commits a cancelled run keeps (AC-28). */
 export function cancelledText(projectDir: string, run: RunFile): string {
   const commits = run.tasks.flatMap((t) => {
-    if (t.commit === null || t.commit === "empty") return [];
+    if (!hasTaskCommit(t)) return [];
     const subject = git(projectDir, ["log", "-1", "--format=%s", t.commit]).stdout.trim();
     return [`  ${short(t.commit)} ${subject}`];
   });
@@ -22,7 +22,7 @@ export function cancelledText(projectDir: string, run: RunFile): string {
   ].join("\n");
 }
 
-/** The spec commit is not a task's, so it never counts (metrics2 D3). Defined in task-ids.ts. */
+/** Re-exported for importers of this file. The rule is in task-ids.ts. */
 export { hasTaskCommit };
 
 export function finishedText(run: RunFile): string {

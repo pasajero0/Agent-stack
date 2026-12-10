@@ -19,9 +19,12 @@ export const isFixId = (id: string): boolean => FIX_ID.test(id);
 export const fixNumber = (id: string): number => Number(FIX_ID.exec(id)?.[1] ?? NaN);
 
 /** A task commit is a sha: not null, not "empty" (an empty diff). The one rule for a committed task (ADR 0019). */
-export function hasTaskCommit(t: { commit: string | null }): boolean {
+export function hasTaskCommit<T extends { commit: string | null }>(t: T): t is T & { commit: string } {
   return t.commit !== null && t.commit !== "empty";
 }
+
+/** A task is done when it has any commit value, "empty" too; hasTaskCommit does not count "empty". */
+export const isTaskDone = (t: { commit: string | null }): boolean => t.commit !== null;
 
 /** True for an id that is the driver's: a plan sub-task cannot have it. */
 export const isReservedId = (id: string): boolean => id === TASK_ID || id === OLD_TASK_ID || isFixId(id);

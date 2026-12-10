@@ -1,5 +1,6 @@
 /** The measure columns of `runs.csv` (task Q1). Values come from the run file and git only. */
 import { git, numstatLines } from "../git.js";
+import { hasTaskCommit } from "../task-ids.js";
 import type { RunFile } from "../types.js";
 import type { Cell } from "./csv.js";
 
@@ -19,7 +20,7 @@ const MODEL_KINDS: readonly string[] = ["implement", "review", "spec", "plan", "
 export function changedLines(projectDir: string, run: RunFile): number {
   let total = 0;
   for (const t of run.tasks) {
-    if (t.commit === null || t.commit === "empty") continue;
+    if (!hasTaskCommit(t)) continue;
     const r = git(projectDir, ["show", "--numstat", "--format=", "--no-renames", t.commit]);
     if (r.ok) total += numstatLines(r.stdout);
   }
