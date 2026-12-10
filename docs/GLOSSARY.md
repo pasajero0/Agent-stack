@@ -40,6 +40,12 @@ it here first.
   the shared body inside, the differences around it). The plan role names the block a task extends; review
   blocks a new copy of a block's shape; ratchet tests keep the count of copies and layer violations from growing
   (ADR 0019). Recorded miss: `rule-in-two-places`, 10 defects (#8 to #148).
+- **Foundation never waits.** An item that stops rot (structure, reuse, one source of truth, a ratchet, decision
+  tracking) goes into the current release plan, never into the backlog. Recorded miss: the layer moves of ADR 0011
+  (planned for 0.6.8, not done by 0.6.13, #147) and the patterns skill approved 01/12 sat in the backlog.
+- **Hire workers, build the line.** Skills and agents may come from outside repositories, copied unchanged, pinned
+  by commit and kept with their license; the factory owns the pipeline, the contracts (input, output, schema) and
+  the code checks around them.
 - **One source of rules.** A rule lives in one place: a skill or an agent. The driver's steps load them and add
   only data and bounds, so a fix to an agent reaches the driver too. Recorded miss: the driver's own review
   text missed the agent's later fixes.
