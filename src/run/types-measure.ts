@@ -16,6 +16,8 @@ export interface MeasureResult {
   reused?: boolean;
   /** The commit the reused full check ran green on (a document-only change since then). */
   reusedFrom?: string;
+  /** The command that ran this one (commands.full covering commands.test); this measurement did not run on its own. */
+  coveredBy?: string;
 }
 
 /** The final check and the measurements of one measure source (measure2 Contract "Run file"). */

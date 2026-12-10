@@ -206,6 +206,7 @@ export function measuresOf(v: unknown): Measures {
         tail: str(r.tail, g),
         ...(r.reused === true ? { reused: true } : {}),
         ...(typeof r.reusedFrom === "string" && r.reusedFrom !== "" ? { reusedFrom: r.reusedFrom } : {}),
+        ...(typeof r.coveredBy === "string" && r.coveredBy !== "" ? { coveredBy: r.coveredBy } : {}),
       };
     }),
   };

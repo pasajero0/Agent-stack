@@ -18,7 +18,7 @@ import { runCheckStep } from "../driver-check.js";
 import { ask, comment, NO_INPUT, recordGate } from "./common.js";
 import { acceptSource, finalCheck, newFixTask } from "./final-check.js";
 import { measureEntry } from "../timing.js";
-import { changedSince, changedTestFiles, failingTestFiles, headTree, noteGreen, onlyDocuments, ranGreen, testFileCommand } from "../test-files.js";
+import { changedSince, changedTestFiles, coveredBy, failingTestFiles, headTree, noteGreen, onlyDocuments, ranGreen, testFileCommand } from "../test-files.js";
 
 const LABEL: Record<MeasureName, string> = { tests: "Full tests", full: "Full check", health: "Health", trace: "Trace" };
 
@@ -28,17 +28,31 @@ export const isRed = (m: MeasureResult): boolean => !m.skipped && m.exit !== 0;
 /** One measurement as a card line (Contract): `Full tests: pnpm test → 0 green`. */
 export function measureLine(m: MeasureResult): string {
   if (m.skipped) return `${LABEL[m.name]}: skipped (commands.test is empty)`;
-  if (m.reused === true && m.reusedFrom !== undefined) return `${LABEL[m.name]}: ${m.cmd} → ${m.exit ?? "?"} green, reused the earlier green from commit ${m.reusedFrom.slice(0, 7)}`;
-  if (m.reused === true) return `${LABEL[m.name]}: ${m.cmd} → ${m.exit ?? "?"} green, from the last check`;
+  const note = greenNote(m);
+  if (note !== "") return `${LABEL[m.name]}: ${m.cmd} → ${m.exit ?? "?"} green${note}`;
   return `${LABEL[m.name]}: ${m.cmd} → ${m.exit ?? "?"} ${isRed(m) ? "RED" : "green"}`;
 }
 
+/** The note after "green" when the measurement did not run on its own (covered or reused), or "" when it ran. */
+function greenNote(m: MeasureResult): string {
+  if (m.coveredBy !== undefined) return `, covered by commands.full (${m.coveredBy})`;
+  if (m.reused !== true) return "";
+  return m.reusedFrom !== undefined ? `, reused the earlier green from commit ${m.reusedFrom.slice(0, 7)}` : ", from the last check";
+}
+
 /** The measurement commands of the mode, in their order (Contract "Measurements"). */
-function commands(ctx: Ctx): { name: MeasureName; cmd: string; what: string }[] {
+function commands(ctx: Ctx): { name: MeasureName; cmd: string; what: string; coveredBy?: string }[] {
   const story = ctx.run.mode === "story";
   const full = ctx.cfg.commands.full;
-  const out: { name: MeasureName; cmd: string; what: string }[] = [{ name: "tests", cmd: ctx.cfg.commands.test, what: "commands.test" }];
-  if (story && full !== undefined) out.push({ name: "full", cmd: full, what: "commands.full" });
+  const out: { name: MeasureName; cmd: string; what: string; coveredBy?: string }[] = [];
+  const test = { name: "tests" as const, cmd: ctx.cfg.commands.test, what: "commands.test" };
+  if (story && full !== undefined && coveredBy(ctx.projectDir, test.cmd, full)) {
+    // ADR 0019 §3: commands.full runs commands.test, so only commands.full runs; the tests line is made from its result.
+    out.push({ name: "full", cmd: full, what: "commands.full" }, { ...test, coveredBy: full });
+  } else {
+    out.push(test);
+    if (story && full !== undefined) out.push({ name: "full", cmd: full, what: "commands.full" });
+  }
   out.push({ name: "health", cmd: ".claude/bin/health", what: "health" });
   if (story) out.push({ name: "trace", cmd: `.claude/bin/trace ${ctx.run.stage ?? ""}`.trim(), what: "trace" });
   return out;
@@ -49,7 +63,7 @@ function commands(ctx: Ctx): { name: MeasureName; cmd: string; what: string }[] 
  * run again; one line says so, and its earlier exit 0 is the measurement.
  */
 async function testRun(ctx: Ctx, cmd: string, what: string, tree: string | null): Promise<CheckRun & { reused?: boolean }> {
-  if (cmd.trim() !== "" && ranGreen(ctx.run, tree, cmd)) {
+  if (cmd.trim() !== "" && ranGreen(ctx.run, tree, cmd, ctx.projectDir)) {
     const line = `gate:measure: ${what} skipped; it already ran green on this tree in this run`;
     ctx.out(line);
     ctx.progress.line(line);
@@ -74,7 +88,15 @@ async function measure(ctx: Ctx, source: string, tree: string | null): Promise<M
       throw new RunError(`The harness has no .claude/bin/${script}: run agent-stack update, then commit .claude/.`, 1);
     }
     let r: CheckRun & { reused?: boolean; reusedFrom?: string };
-    if (c.name === "tests") {
+    if (c.coveredBy !== undefined) {
+      // The covering commands.full ran just before. Green: the tests are green on the same tree. Red: its line shows.
+      // No commands.testFile run here: commands.full ran commands.test, which runs every test file, changed ones too.
+      const fr = results.find((x) => x.name === "full");
+      if (fr === undefined || fr.skipped || fr.exit !== 0) continue;
+      noteGreen(ctx.run, tree, c.cmd);
+      results.push({ name: "tests", cmd: c.cmd, exit: 0, skipped: false, tail: "", coveredBy: c.coveredBy });
+      continue;
+    } else if (c.name === "tests") {
       r = await testRun(ctx, c.cmd, c.what, tree);
       // Q1: every test file the run added or changed, once, with commands.testFile; a red one is the measurement.
       if (r.skipped || r.exit === 0) {
@@ -131,6 +153,7 @@ async function measure(ctx: Ctx, source: string, tree: string | null): Promise<M
           if (!r.skipped && r.exit === 0 && tree !== null) {
             ctx.run.fullGreenCommit = source;
             ctx.run.fullGreenCmd = c.cmd;
+            noteGreen(ctx.run, tree, c.cmd);
           } else {
             delete ctx.run.fullGreenCommit;
             delete ctx.run.fullGreenCmd;

@@ -4,7 +4,7 @@
  * that an earlier run already saw green is not tested again.
  */
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { dashSafe, failingCut, shellQuote } from "../checks.js";
@@ -98,9 +98,45 @@ export function noteGreen(run: RunFile, tree: string | null, cmd: string): void 
   run.greenRuns = [...(run.greenRuns ?? []), { tree, cmd }];
 }
 
-/** Q1: true when this run already saw `cmd` exit 0 on the clean tree `tree`. */
-export function ranGreen(run: RunFile, tree: string | null, cmd: string): boolean {
-  return tree !== null && (run.greenRuns ?? []).some((g) => g.tree === tree && g.cmd === cmd);
+/**
+ * True when running `other` also runs `cmd`: it is the same command, or `pnpm <script>` / `pnpm run <script>` whose
+ * package.json script, split on ' && ', has `cmd` as one of its parts. A script with another shell operator (`;`, `|`,
+ * a single `&`, a backtick, a new line), a missing package.json or a missing script gives no cover.
+ */
+export function coveredBy(projectDir: string, cmd: string, other: string): boolean {
+  const want = cmd.trim();
+  if (want === "") return false;
+  if (want === other.trim()) return true;
+  const m = /^pnpm (?:run )?([\w:.-]+)$/.exec(other.trim());
+  if (m === null) return false;
+  const script = packageScript(projectDir, m[1] ?? "");
+  if (script === null) return false;
+  const parts = script.split(" && ").map((p) => p.trim());
+  if (parts.some((p) => p === "" || /[;|&`\n]/.test(p))) return false;
+  return parts.includes(want);
+}
+
+/** The script `name` of the package.json in `projectDir`, or null when the file, its JSON or the script is missing. */
+function packageScript(projectDir: string, name: string): string | null {
+  try {
+    const pkg: unknown = JSON.parse(readFileSync(join(projectDir, "package.json"), "utf8"));
+    const scripts = typeof pkg === "object" && pkg !== null ? (pkg as { scripts?: unknown }).scripts : undefined;
+    const script = typeof scripts === "object" && scripts !== null ? (scripts as Record<string, unknown>)[name] : undefined;
+    return typeof script === "string" ? script : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Q1: true when this run already saw `cmd` exit 0 on the clean tree `tree`. With `projectDir`, a green of a command
+ * that covers `cmd` (see coveredBy) counts as a green of `cmd`.
+ */
+export function ranGreen(run: RunFile, tree: string | null, cmd: string, projectDir?: string): boolean {
+  return (
+    tree !== null &&
+    (run.greenRuns ?? []).some((g) => g.tree === tree && (g.cmd === cmd || (projectDir !== undefined && coveredBy(projectDir, cmd, g.cmd))))
+  );
 }
 
 /**
@@ -144,6 +180,6 @@ export function earlierGreenRun(dir: string, exceptId: string, tree: string | nu
   const recent = listRuns(dir).filter((id) => id !== exceptId).slice(-GREEN_LOOKBACK).reverse();
   return recent.find((id) => {
     const run = readRun(dir, id);
-    return run !== null && ranGreen(run, tree, cmd);
+    return run !== null && ranGreen(run, tree, cmd, dir);
   }) ?? null;
 }
