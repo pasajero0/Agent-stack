@@ -20,7 +20,6 @@ export {
   keepUserSettings,
   planUpdate,
   SEED_PATHS,
-  toolVersion,
   type UpdatePlan,
 } from "./update-plan.js";
 

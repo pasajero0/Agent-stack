@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildGatesConfig, DEFAULT_STAGE_PATTERN, GATES_SCHEMA_REF, driverTargetDefaults, runSettingDefaults } from "../../src/claude/gates.js";
+import { buildGatesConfig, GATES_SCHEMA_REF, driverTargetDefaults, runSettingDefaults } from "../../src/claude/gates.js";
+import { DEFAULT_STAGE_PATTERN } from "../../src/shared/stage-pattern.js";
 import { buildHarnessFiles } from "../../src/claude/harness.js";
 import { loadRunConfig } from "../../src/run/config.js";
 import { SPEC_FLOWS } from "../../src/run/spec-flow.js";

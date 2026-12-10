@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, delimiter, isAbsolute, join, sep } from "node:path";
-import { toolVersion } from "../../claude/harness.js";
+import { toolVersion } from "../../shared/tool-version.js";
 import { RunError } from "../errors.js";
 
 /**

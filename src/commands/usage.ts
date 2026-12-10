@@ -4,7 +4,7 @@ import { collectUsage, type UsageReport } from "../usage/collect.js";
 import { harnessInventory, neverActed, type Inventory } from "../usage/inventory.js";
 import { listLogFiles, projectLogDir } from "../usage/logs.js";
 import { saveSnapshot } from "../usage/snapshot.js";
-import { toolVersion } from "../claude/harness.js";
+import { toolVersion } from "../shared/tool-version.js";
 import { banner, log } from "../utils/logger.js";
 
 export async function usageCommand(

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { loadRunConfig, parseFuse } from "../../src/run/config.js";
 import { RunError } from "../../src/run/errors.js";
-import { DEFAULT_STAGE_PATTERN } from "../../src/claude/gates.js";
+import { DEFAULT_STAGE_PATTERN } from "../../src/shared/stage-pattern.js";
 
 let dir: string;
 beforeEach(() => {

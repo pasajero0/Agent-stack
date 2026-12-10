@@ -4,7 +4,7 @@
  * through `MODES` (drive.ts).
  */
 import { rmSync } from "node:fs";
-import { DEFAULT_STAGE_PATTERN } from "../../claude/gates.js";
+import { DEFAULT_STAGE_PATTERN } from "../../shared/stage-pattern.js";
 import { loadRunConfig } from "../config.js";
 import { requireAllowedAtStart } from "../allow-list.js";
 import { runEnv } from "../env.js";

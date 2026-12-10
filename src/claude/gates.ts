@@ -1,5 +1,6 @@
 /** The types and the builder of the gates config (`.claude/gates.json`) that the harness deploys. */
-import { SKIP_MARKS } from "../run/engine/skip-marks.js";
+import { SKIP_MARKS } from "../shared/skip-marks.js";
+import { DEFAULT_STAGE_PATTERN } from "../shared/stage-pattern.js";
 import type { HarnessParams } from "../detect/harness-params.js";
 import { detectedDomains } from "./sandbox.js";
 
@@ -121,9 +122,6 @@ export const INSTALL_PATTERNS = [
 export function monorepoDocsLayout(docsDir: string): string[] {
   return [`${docsDir}*`, "apps/*/README.md", "packages/*/README.md", "packages/*/CHANGELOG.md", ".claude/*", ".github/*"];
 }
-
-/** Default `stagePattern`: the stage id is the leading letters+digits of the branch's last segment. */
-export const DEFAULT_STAGE_PATTERN = "^([A-Za-z]+[0-9]+)([-_.]|$)";
 
 /**
  * The run settings the driver reads, with their defaults (Q1). `generate` writes them into a new gates.json, and

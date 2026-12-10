@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, write } from "../hooks/fixture.js";
 import { resumeRun, startRun, type EngineOptions } from "../../src/run/engine/index.js";
 import { listRuns, newRunId, runDir } from "../../src/run/store.js";
-import { toolVersion } from "../../src/claude/update-plan.js";
+import { toolVersion } from "../../src/shared/tool-version.js";
 import { DESC, FAKE, impl, makeFakeExecutable, quickRepo, repo, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

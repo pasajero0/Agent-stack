@@ -1,7 +1,7 @@
 /** Reads the driver config of a repository from `.claude/gates.json` and fills in the defaults. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_STAGE_PATTERN } from "../claude/gates.js";
+import { DEFAULT_STAGE_PATTERN } from "../shared/stage-pattern.js";
 import { RunError } from "./errors.js";
 import type { Fuse, RunConfig } from "./types-modules.js";
 import { commandName } from "./engine/command.js";

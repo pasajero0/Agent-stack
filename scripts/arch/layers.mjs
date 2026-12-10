@@ -7,6 +7,11 @@ import { isCommentLine, TYPE_ONLY } from "./core.mjs";
 export const LAYERS = [
   { name: "helpers take nothing", files: ["src/utils/*"], forbid: ['"\\.\\./'] },
   {
+    name: "shared kernel takes only helpers",
+    files: ["src/shared/*"],
+    forbid: ['"\\.\\./(?!utils/)'],
+  },
+  {
     name: "installer does not use the driver",
     files: ["src/claude/*", "src/detect/*", "src/mcp/*", "src/usage/*"],
     forbid: ['"\\.\\./(commands|run)/'],

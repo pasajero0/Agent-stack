@@ -10,7 +10,7 @@ import { usageCommand } from "./commands/usage.js";
 import { runAction } from "./commands/run.js";
 import { cleanDeprecatedAction } from "./commands/clean-deprecated.js";
 import { metricsAction, metricsArchiveAction } from "./commands/metrics.js";
-import { toolVersion } from "./claude/harness.js";
+import { toolVersion } from "./shared/tool-version.js";
 
 export const program = new Command();
 

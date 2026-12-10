@@ -155,7 +155,7 @@ Layer: step machine uses the core, not reports or the installer
 - `resume.ts` — `run --resume`: continue a stopped or interrupted run at its next step.
 - `role-bounds.ts` — Bounds of the spec and plan roles: the branch, no commit, only allowed paths.
 - `signals.ts` — Handles the stop signals of the driver: it cleans up child processes and records the stop.
-- `skip-marks.ts` — Skip marks: the one list of ways a test is skipped or focused (0.4.5, one source of truth).
+- `skip-marks.ts` — The frozen-tests count's regex, built from the shared list of skip marks (src/shared/skip-marks.ts).
 - `spec-change.ts` — Spec flow branch: has the approved spec changed, and how gate:spec-approve approves or restores the change (v04 AC-88; defer1 Contract "Spec change", AC-4, AC-5, AC-11).
 - `spec-criteria.ts` — What a spec change means for the plan (replan1): the AC ids added, changed and removed, and the sub-tasks not done.
 - `spec-findings.ts` — The spec review findings file `<stage folder>/spec-findings.md` and what the gate:spec-approve card shows of it.
@@ -247,6 +247,14 @@ Layer: reports read run files only
 - `split.ts` — Time and cost of the window runs by step kind, and rework (spec slo1, AC-6, AC-7, AC-12, AC-13).
 - `time.ts` — Per-run time and cost for `run --stats` (spec stats1, AC-6, AC-16, AC-21, AC-24).
 
+### src/shared
+
+Layer: shared kernel takes only helpers
+
+- `skip-marks.ts` — Skip marks: the one list of ways a test is skipped or focused (0.4.5, one source of truth).
+- `stage-pattern.ts` — The default stage pattern: the shared kernel's one copy, read by the gates config and by the driver.
+- `tool-version.ts` — agent-stack's own version (package.json): the shared kernel's one reader, used by the installer and the driver.
+
 ### src/usage
 
 Layer: installer does not use the driver
@@ -268,33 +276,34 @@ Layer: helpers take nothing
 
 ## Folder imports (runtime only)
 
-- src → src/claude: 1
 - src → src/commands: 10
+- src → src/shared: 1
 - src/claude → src/detect: 1
 - src/claude → src/run: 1
-- src/claude → src/run/engine: 1
+- src/claude → src/shared: 3
 - src/claude → src/utils: 11
-- src/commands → src/claude: 10
+- src/commands → src/claude: 9
 - src/commands → src/detect: 3
 - src/commands → src/mcp: 4
 - src/commands → src/run: 6
 - src/commands → src/run/engine: 2
 - src/commands → src/run/metrics: 11
 - src/commands → src/run/stats: 3
+- src/commands → src/shared: 1
 - src/commands → src/usage: 4
 - src/commands → src/utils: 13
 - src/detect → src/utils: 1
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1
-- src/run → src/claude: 2
 - src/run → src/run/engine: 7
 - src/run → src/run/model: 2
+- src/run → src/shared: 2
 - src/run → src/utils: 12
-- src/run/engine → src/claude: 2
 - src/run/engine → src/run: 135
 - src/run/engine → src/run/engine/cycle: 6
 - src/run/engine → src/run/engine/gates: 21
 - src/run/engine → src/run/model: 1
+- src/run/engine → src/shared: 3
 - src/run/engine → src/utils: 12
 - src/run/engine/cycle → src/run: 13
 - src/run/engine/cycle → src/run/engine: 34
@@ -339,7 +348,7 @@ Files allowed to call `recordGate`:
 - `src/run/engine/replan.ts`
 - `src/run/engine/spec-change.ts`
 
-- layer violations: 20
+- layer violations: 15
 - one-entry violations: 0
 - clone pairs in src/run: 36
 - files without a header: 0

@@ -3,7 +3,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { platform, release } from "node:os";
-import { toolVersion } from "../claude/update-plan.js";
+import { toolVersion } from "../shared/tool-version.js";
 
 import type { RunEnv } from "./types.js";
 
