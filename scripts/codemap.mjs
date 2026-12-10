@@ -5,6 +5,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { countHeaderless, docLine } from "./arch/headers.mjs";
+import { scanBlockTests } from "./arch/block-tests.mjs";
+import { scanDupLists } from "./arch/dup-lists.mjs";
 import { ENTRY_GUARDS, ENTRY_RULE, LAYERS, scan, scanClones } from "./arch-scan.mjs";
 
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -152,7 +154,9 @@ export function buildCodemap(root = ".") {
   out.push(`- layer violations: ${found.length - entry}`);
   out.push(`- one-entry violations: ${entry}`);
   out.push(`- clone pairs in src/run: ${scanClones(root).count}`);
-  out.push(`- files without a header: ${countHeaderless(root)}`, "");
+  out.push(`- files without a header: ${countHeaderless(root)}`);
+  out.push(`- duplicate rule list pairs: ${scanDupLists(root).count}`);
+  out.push(`- blocks without a test that names them: ${scanBlockTests(root).count}`, "");
 
   // (6) the rest
   out.push("## Other folders", "", ...nonSrc(root), "");

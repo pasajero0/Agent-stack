@@ -10,6 +10,8 @@ import { DEAD_ENTRY_FILES, scanDead } from "./arch/dead.mjs";
 import { ENTRY_GUARDS, ENTRY_RULE, scanEntries } from "./arch/entry.mjs";
 import { LAYERS, scanLayers } from "./arch/layers.mjs";
 import { scanTests } from "./arch/tests.mjs";
+import { scanBlockTests } from "./arch/block-tests.mjs";
+import { dupKey, scanDupLists } from "./arch/dup-lists.mjs";
 
 export {
   CLONE_MIN,
@@ -63,6 +65,8 @@ function main() {
   }
   const found = scanTests(root);
   for (const [label, list, known] of [
+    ["duplicate rule list pairs", scanDupLists(root).pairs.map(dupKey), file.dupLists ?? []],
+    ["blocks without a test that names them", scanBlockTests(root).names, file.blocksWithoutTest ?? []],
     ["test files that read the repo's own .claude/", found.claude, file.testsReadClaude ?? []],
     ["test files that make a temp folder and never remove it", found.tmp, file.testsLeakTemp ?? []],
     ["test files that read the repo's own docs/metrics/", found.metrics, file.testsReadMetrics ?? []],

@@ -1,4 +1,4 @@
-// Duplicate-rule-list rule (info only). Finds string lists of 3+ items that two different files both carry.
+// Duplicate-rule-list rule (ratchet, baseline in scripts/arch-baseline.json). Finds string lists of 3+ items that two different files both carry.
 import fs from "node:fs";
 import path from "node:path";
 import { posix, walk } from "./core.mjs";
@@ -43,6 +43,9 @@ function sources(root) {
     .map((f) => posix(path.relative(root, f)))
     .sort();
 }
+
+/** The baseline key of one pair `[a, b, items]`. */
+export const dupKey = ([a, b, items]) => `${a} | ${b} | ${items.join(", ")}`;
 
 /** `{ count, pairs }`: the pairs of files `[a, b, items]` that carry the same item set (order and case ignored). */
 export function scanDupLists(root = ".") {

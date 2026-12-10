@@ -12,6 +12,7 @@ import { countHeaderless } from "./arch/headers.mjs";
 import { isCommentLine, tsFiles } from "./arch/core.mjs";
 import { scanTests } from "./arch/tests.mjs";
 import { scanDupLists } from "./arch/dup-lists.mjs";
+import { scanBlockTests } from "./arch/block-tests.mjs";
 
 const wordOf = (fn) => new RegExp(`(^|[^A-Za-z0-9_$])${fn}([^A-Za-z0-9_$]|$)`);
 
@@ -45,11 +46,14 @@ export function audit(root) {
   const entryNow = found.filter((v) => ENTRY_GUARDS.some((g) => v.rule.endsWith(`: ${g.fn}`))).length;
   const { dead, testsOnly } = scanDead(root);
   const tests = scanTests(root);
+  const dups = scanDupLists(root);
   const driverGuard = ENTRY_GUARDS.find((g) => g.fn === "driverCheck");
   const rows = [
     ["layer violations", found.length - entryNow, base.entries.length - entryBase],
     ["one-entry violations", entryNow, entryBase],
     ["clone pairs in src/run", scanClones(root).count, base.clones ?? 0],
+    ["duplicate rule list pairs", dups.count, (base.dupLists ?? []).length],
+    ["blocks without a test that names them", scanBlockTests(root).count, (base.blocksWithoutTest ?? []).length],
     ["dead exports in src", dead.length, base.dead ?? 0],
     ["files without a header in src", countHeaderless(root), base.headerless ?? 0],
     ["test files that read the repo's own .claude/", tests.claude.length, (base.testsReadClaude ?? []).length],
@@ -58,7 +62,6 @@ export function audit(root) {
     ["places that call driverCheck", placesCalling(root, files, "driverCheck"), driverGuard.allowed.length],
   ].map(([name, count, baseline]) => ({ name, count, baseline, over: count > baseline }));
 
-  const dups = scanDupLists(root); // info only: no baseline, never in `rows`, never fails the audit
   const mapFile = path.join(root, "CODEMAP.md");
   const stale = !fs.existsSync(mapFile) || fs.readFileSync(mapFile, "utf8") !== buildCodemap(root);
   const over = rows.filter((r) => r.over);
@@ -68,7 +71,6 @@ export function audit(root) {
     "| Count | Now | Baseline | Status |",
     "| --- | --- | --- | --- |",
     ...rows.map((r) => `| ${r.name} | ${r.count} | ${r.baseline} | ${r.over ? "ABOVE BASELINE" : "ok"} |`),
-    `| duplicate rule lists | ${dups.count} | - | info |`,
     "",
     ...(dups.count > 0
       ? ["Duplicate rule lists (same items in two files):", ...dups.pairs.map(([a, b, items]) => `- \`${a}\` and \`${b}\`: ${items.join(", ")}`), ""]

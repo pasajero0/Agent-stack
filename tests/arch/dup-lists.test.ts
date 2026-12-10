@@ -49,7 +49,7 @@ describe("dup-lists", () => {
     expect(mod.scanDupLists(root).count).toBe(0);
   });
 
-  it("T4d AC-5: the audit row is info-only and lists the pairs", async () => {
+  it("T4d AC-5: the audit row is a normal row with its baseline and lists the pairs", async () => {
     const audit = (await import(new URL("../../scripts/audit-release.mjs", import.meta.url).href)) as {
       audit: (root: string) => { rows: { name: string }[]; report: string; failed: boolean };
     };
@@ -60,8 +60,8 @@ describe("dup-lists", () => {
       "src/utils/b.ts": `/** B. */\nexport const B = ["z", "y", "x"];\n`,
     });
     const r = audit.audit(root);
-    expect(r.rows.some((x) => x.name === "duplicate rule lists")).toBe(false);
-    expect(r.report).toContain("| duplicate rule lists | 1 | - | info |");
+    expect(r.rows.find((x) => x.name === "duplicate rule list pairs")).toMatchObject({ count: 1, baseline: 0, over: true });
+    expect(r.report).toContain("| duplicate rule list pairs | 1 | 0 | ABOVE BASELINE |");
     expect(r.report).toContain("src/utils/a.ts");
   });
 });
