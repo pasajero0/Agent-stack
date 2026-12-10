@@ -85,6 +85,8 @@ One table in `blocks/check/ladder.ts` says which check runs at which level. No s
 | health | duplicate shapes (60-token clones) ≤ the last count |
 | code map | `CODEMAP.md` is written by a script from the code (layers, blocks, each block's entry and its users, folder edges), not by hand; a test fails when the file differs from what the script writes. Roles read the map instead of auditing the code |
 | release step | before each release a scripted audit runs (layer scan, clone count, check places, map freshness) and its report goes to `docs/audit/<version>.md`; a number that grew stops the release |
+| generators | the driver runs the generators (`commands.generate`, e.g. `pnpm codemap`) after implement and puts their output in the task commit; no role runs or imitates them (Owner 10/12; T9–T11 edited `CODEMAP.md` by hand because implement may not run it) |
+| hired workers | a hired worker stays in `.claude/workers/`, never in `.claude/skills/`. The driver puts its text into a role's prompt; one of our skills uses it by one link line: "method: `.claude/workers/<path>`; read it when its text is not in your prompt yet; our rules win". Every role and skill that uses a worker is listed in its `usedBy`; a test checks the path, the file and `usedBy`. So the chat (`/plan`) and the driver (plan step) follow one method from one file (Owner 10/12) |
 
 Principle behind all rows: GLOSSARY → Ideas → **Used twice → one block**.
 

@@ -506,6 +506,8 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
 - **Hired worker** — a skill or agent file from an outside repository, copied unchanged into
   `templates/claude/workers/`, pinned by commit and git blob hash in `workers.json`, with its license. A role loads
   it as method text; the factory's contract (output schema, rules) wins. A test fails when a worker file changes.
+  One of our skills uses a worker by a link line to its file, not by a copy; workers never go into `.claude/skills/`
+  (ADR 0019 §4).
 - **Release audit** — `pnpm audit:release`: the ratchet counts, the complexity count and the code map freshness
   against their baselines, written to `docs/audit/<version>.md`; exit 1 when a count grew or the map is stale.
 - **Quality floor** — the quality measures that must not drop while the driver is made faster: evals with

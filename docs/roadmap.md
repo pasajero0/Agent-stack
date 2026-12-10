@@ -86,7 +86,7 @@ Done 09/12 on `release/0.6.13`: 1 `5b2ecac` `e69f98d`; 2 `335ef5c` `6f8f3b7`; 3 
 | Release | Theme | Content (candidates, not frozen) |
 | --- | --- | --- |
 | 0.6.13 | check speed, ratchets, code map, layer debt (Owner 10/12) | Lists 3 and 4, factory numbers, T1–T12 of `.claude/tmp/blocks-plan.md` |
-| 0.6.14 | layers and blocks (Owner 10/12) | U1–U20: folders as layers, the check block and ladder, the gate block |
+| 0.6.14 | layers and blocks (Owner 10/12) | U1–U20: folders as layers, the check block and ladder, the gate block; generators run by the driver (G1, `commands.generate`); our skills link hired workers (W2: `/plan` → `ecc/planner.md`; architect for the design step) |
 | 0.7.x | code quality (Owner 09/12) | List 2 items 1, 3–11; a claude version check, `commands.build`; evals growth to 40–50 tasks, short plan by opus (decision 11), assurance levels, cost per role, the layer debt (ADR 0011) |
 | 0.8.x | the factory (Owner 09/12) | PR at the output, a task queue, night runs as the usual mode |
 | after 0.6.x | first outside project (К1) | a small project on another stack: N tasks at night, a PR in the morning, cost, review minutes |
