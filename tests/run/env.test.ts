@@ -3,7 +3,7 @@ import { tmpdir, platform, release } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { toolVersion } from "../../src/shared/tool-version.js";
-import { runEnv } from "../../src/run/env.js";
+import { runEnv } from "../../src/run/adapters/env/env.js";
 
 const dir = mkdtempSync(join(tmpdir(), "env-test-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));

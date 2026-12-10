@@ -4,8 +4,8 @@ import {
   isBlocking,
   roleSchemas,
   validateOutput,
-} from "../../src/run/schemas.js";
-import { parseClarify, parseImplement, parsePlanOut, parseReview, parseSpecOut } from "../../src/run/schemas-parse.js";
+} from "../../src/run/core/rules/schemas.js";
+import { parseClarify, parseImplement, parsePlanOut, parseReview, parseSpecOut } from "../../src/run/core/rules/schemas-parse.js";
 
 const review = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   spec: "pass",

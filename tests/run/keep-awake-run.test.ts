@@ -6,10 +6,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { runSettingDefaults } from "../../src/claude/gates.js";
-import { loadRunConfig } from "../../src/run/config.js";
-import { runDir, writeRun } from "../../src/run/store.js";
-import type { RunFile } from "../../src/run/types.js";
-import { detachedCommand, isAwakeProcess, makeAwake, realAwakeIo, sweepAwake, type AwakeIo } from "../../src/run/engine/keep-awake.js";
+import { loadRunConfig } from "../../src/run/core/config/config.js";
+import { runDir, writeRun } from "../../src/run/core/run-file/store.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
+import { detachedCommand, isAwakeProcess, makeAwake, realAwakeIo, sweepAwake, type AwakeIo } from "../../src/run/adapters/process/keep-awake.js";
 
 const ID = "r-20260101-000000";
 const here = dirname(fileURLToPath(import.meta.url));

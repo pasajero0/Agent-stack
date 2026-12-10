@@ -5,11 +5,11 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { chmodSync } from "node:fs";
 import { join } from "node:path";
-import { cardText, readAnswer, A } from "../../src/run/engine/card.js";
-import { limitAnswers } from "../../src/run/engine/gates/limit-card.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import type { ProcessIo } from "../../src/run/leftovers.js";
-import type { CardAnswer } from "../../src/run/types.js";
+import { cardText, readAnswer, A } from "../../src/run/blocks/gate/card.js";
+import { limitAnswers } from "../../src/run/flows/gates/limit-card.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import type { ProcessIo } from "../../src/run/adapters/process/leftovers.js";
+import type { CardAnswer } from "../../src/run/core/types/types.js";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 import { clarify, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, toPlanApprove } from "./engine-story-fixture.js";

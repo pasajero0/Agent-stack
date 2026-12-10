@@ -7,7 +7,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { commitPaths, dirtyPaths } from "../run/git.js";
+import { commitPaths, dirtyPaths } from "../run/adapters/git/git.js";
 import { METRICS_DIR, metricsCommand } from "./metrics.js";
 
 export async function commitMetrics(projectDir: string, runId: string, out: (line: string) => void): Promise<void> {

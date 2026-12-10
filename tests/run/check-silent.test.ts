@@ -7,10 +7,10 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cleanupProjects, write } from "../hooks/fixture.js";
-import { runCheck } from "../../src/run/checks.js";
-import { loadRunConfig } from "../../src/run/config.js";
+import { runCheck } from "../../src/run/blocks/check/checks.js";
+import { loadRunConfig } from "../../src/run/core/config/config.js";
 import { runSettingDefaults } from "../../src/claude/gates.js";
-import { startRun } from "../../src/run/engine/index.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
 import { DESC, impl, makeFakeExecutable, quickRepo, text, type Json, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

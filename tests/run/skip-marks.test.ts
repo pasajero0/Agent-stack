@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CHEAT_PATTERNS } from "../../src/claude/gates.js";
-import { SKIPS_REGEX } from "../../src/run/engine/skip-marks.js";
+import { SKIPS_REGEX } from "../../src/run/blocks/check/skip-marks.js";
 import { SKIP_MARKS } from "../../src/shared/skip-marks.js";
 
 /**

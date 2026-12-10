@@ -1,0 +1,217 @@
+/**
+ * gate:measure (measure2): on the final tree the driver runs the mode's final check, then the measurements: the full
+ * test command, `commands.full` (story mode, when set), `.claude/bin/health` and, in story mode,
+ * `.claude/bin/trace <stage>`. It judges them by exit code
+ * (ADR-0001). All green or skipped: on to gate:accept with no stop. One or more red: one card with every red line and
+ * its output tail. Spec: docs/specs/measure2/SPEC.md, AC-1, AC-2, AC-3, AC-6.
+ */
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { RunError } from "../../core/rules/errors.js";
+import { git, headSha } from "../../adapters/git/git.js";
+import { hasTaskCommit, isFixId } from "../../core/rules/task-ids.js";
+import type { CardAnswer, MeasureName, MeasureResult, Measures } from "../../core/types/types.js";
+import { A, answerLoop, Facts, GateChanged, invalid, showCard, type CardInput } from "../../blocks/gate/card.js";
+import { resumeHint, type Ctx, type StepHandler } from "../../adapters/run/context.js";
+import { comment, NO_INPUT, recordGate } from "../../blocks/gate/common.js";
+import { acceptSource, finalCheck, newFixTask } from "./final-check.js";
+import { runMeasurement, type MeasureCmd } from "./measure-tests.js";
+import { measureEntry } from "../../adapters/env/timing.js";
+import { coveredBy, headTree } from "../../blocks/check/test-files.js";
+
+const LABEL: Record<MeasureName, string> = { tests: "Full tests", full: "Full check", health: "Health", trace: "Trace" };
+
+/** Green, red, or skipped (an empty test command, m7). */
+const isRed = (m: MeasureResult): boolean => !m.skipped && m.exit !== 0;
+
+/** One measurement as a card line (Contract): `Full tests: pnpm test → 0 green`. */
+export function measureLine(m: MeasureResult): string {
+  if (m.skipped) return `${LABEL[m.name]}: skipped (commands.test is empty)`;
+  const note = greenNote(m);
+  if (note !== "") return `${LABEL[m.name]}: ${m.cmd} → ${m.exit ?? "?"} green${note}`;
+  return `${LABEL[m.name]}: ${m.cmd} → ${m.exit ?? "?"} ${isRed(m) ? "RED" : "green"}`;
+}
+
+/** The note after "green" when the measurement did not run on its own (covered or reused), or "" when it ran. */
+function greenNote(m: MeasureResult): string {
+  if (m.coveredBy !== undefined) return `, covered by commands.full (${m.coveredBy})`;
+  if (m.reused !== true) return "";
+  return m.reusedFrom !== undefined ? `, reused the earlier green from commit ${m.reusedFrom.slice(0, 7)}` : ", from the last check";
+}
+
+/** The measurement commands of the mode, in their order (Contract "Measurements"). */
+function commands(ctx: Ctx): MeasureCmd[] {
+  const story = ctx.run.mode === "story";
+  const full = ctx.cfg.commands.full;
+  const out: MeasureCmd[] = [];
+  const test = { name: "tests" as const, cmd: ctx.cfg.commands.test, what: "commands.test" };
+  if (story && full !== undefined && coveredBy(ctx.projectDir, test.cmd, full)) {
+    // ADR 0019 §3: commands.full runs commands.test, so only commands.full runs; the tests line is made from its result.
+    out.push({ name: "full", cmd: full, what: "commands.full" }, { ...test, coveredBy: full });
+  } else {
+    out.push(test);
+    if (story && full !== undefined) out.push({ name: "full", cmd: full, what: "commands.full" });
+  }
+  out.push({ name: "health", cmd: ".claude/bin/health", what: "health" });
+  if (story) out.push({ name: "trace", cmd: `.claude/bin/trace ${ctx.run.stage ?? ""}`.trim(), what: "trace" });
+  return out;
+}
+
+/**
+ * The final check, then every measurement, on one tree (AC-1). A timeout stops the run as v04 AC-60 does. `tree` is
+ * the HEAD tree when the tree is clean, else null.
+ */
+async function measure(ctx: Ctx, source: string, tree: string | null): Promise<Measures> {
+  const f = await finalCheck(ctx);
+  const results: MeasureResult[] = [];
+  for (const c of commands(ctx)) {
+    const script = c.name === "health" || c.name === "trace" ? c.name : null;
+    // measure2 AC-8 (m1): a harness script that is not there cannot be measured.
+    if (script !== null && !existsSync(join(ctx.projectDir, ".claude", "bin", script))) {
+      throw new RunError(`The harness has no .claude/bin/${script}: run agent-stack update, then commit .claude/.`, 1);
+    }
+    const r = await runMeasurement(ctx, c, source, tree, results);
+    if (r === null) continue;
+    // measure2 AC-8: exit 2 of health or trace means "cannot run", not red (m6: a test command's 2 is red).
+    if (script !== null && !r.skipped && r.exit === 2) {
+      throw new RunError(`gate:measure: \`${c.cmd}\` exited 2 (.claude/bin/${script} could not run). Fix it, then ${resumeHint(ctx.run.id)} runs the measurements again.\n${r.tail}`, 1);
+    }
+    // Only a red measurement keeps its tail: the card shows it, and a green output stays out of the run file.
+    const red = !r.skipped && r.exit !== 0;
+    results.push({ name: c.name, cmd: r.cmd.trim() === "" ? c.cmd : r.cmd, exit: r.skipped ? null : r.exit, skipped: r.skipped, tail: red ? r.tail : "", ...(r.coveredBy !== undefined ? { coveredBy: r.coveredBy } : {}), ...(r.reused === true ? { reused: true } : {}), ...(r.reusedFrom !== undefined ? { reusedFrom: r.reusedFrom } : {}) });
+  }
+  return { source, final: f === null ? null : { cmd: f.cmd, exit: f.exit, tail: f.tail }, results };
+}
+
+const MEASURE_ANSWERS: CardAnswer[] = [
+  { key: "f", word: "fix", follows: "text", label: "fix (a text follows; it becomes a fix task)" },
+  { key: "a", word: "accept", follows: "text", label: "accept (a reason follows)" },
+  A.cancel,
+];
+
+/** The gate:measure card (Contract): one line per measurement, the output tail under each red one. */
+function measureCard(ctx: Ctx, m: Measures): CardInput {
+  const { run } = ctx;
+  const f = new Facts();
+  const red = m.results.filter(isRed);
+  for (const r of m.results) {
+    f.add(measureLine(r));
+    if (isRed(r) && r.tail !== "") f.whole(r.tail);
+  }
+  return {
+    gate: "measure",
+    title: `Measure: ${run.mode === "story" ? (run.stage ?? "story") : "task"} · ${red.length} red`,
+    facts: f.list,
+    keep: f.keep,
+    prompts: [{ text: "the measurements failed", default: null, answers: MEASURE_ANSWERS }],
+    source: m.source,
+    hint: resumeHint(run.id),
+  };
+}
+
+/** Q1: the `over limit: <file> ... now <n> limit <L>` lines of a health tail as `file:n`, sorted; empty when none. */
+export function overLimitFiles(tail: string): string[] {
+  const out: string[] = [];
+  for (const line of tail.split(/\r?\n/)) {
+    const m = /over limit: (\S+) .*\bnow (\d+) limit \d+/.exec(line);
+    if (m) out.push(`${m[1]}:${m[2]}`);
+  }
+  return out.sort();
+}
+
+/**
+ * Q1: true when every change of the tree from source `from` to source `to` is a commit of a fix task of this run:
+ * both sources are clean commits (no uncommitted change), `from` is an ancestor of `to`, and no other commit is between.
+ */
+function onlyFixCommits(ctx: Ctx, from: string, to: string): boolean {
+  if (from.includes("+") || to.includes("+")) return false;
+  const dir = ctx.projectDir;
+  if (!git(dir, ["merge-base", "--is-ancestor", from, to]).ok) return false;
+  const fixes = new Set(ctx.run.tasks.filter((t) => isFixId(t.id) && hasTaskCommit(t)).map((t) => t.commit));
+  const between = git(dir, ["rev-list", `${from}..${to}`]);
+  if (!between.ok) return false;
+  const shas = between.stdout.split(/\r?\n/).map((s) => s.trim()).filter((s) => s !== "");
+  return shas.length > 0 && shas.every((s) => fixes.has(s));
+}
+
+/**
+ * Q1: the reason of the accept this red result repeats, or null. It repeats when the last gate:measure record is an
+ * accept, only fix task commits changed the tree since it, health is the only red measurement in both, and the same
+ * files are over the limit with the same line counts.
+ */
+function acceptedAgain(ctx: Ctx, before: Measures, now: Measures): string | null {
+  const last = ctx.run.gates.filter((g) => g.gate === "gate:measure").at(-1);
+  if (last === undefined || last.decision !== "accept") return null;
+  if (!onlyFixCommits(ctx, before.source, now.source)) return null;
+  const onlyHealth = (m: Measures): MeasureResult | null => {
+    const red = m.results.filter(isRed);
+    return red.length === 1 && red[0]?.name === "health" ? red[0] : null;
+  };
+  const a = onlyHealth(before);
+  const b = onlyHealth(now);
+  if (a === null || b === null) return null;
+  const was = overLimitFiles(a.tail);
+  if (was.length === 0 || was.join("\n") !== overLimitFiles(b.tail).join("\n")) return null;
+  return last.comment ?? "";
+}
+
+export const measureGate: StepHandler = async (ctx) => {
+  const source = acceptSource(ctx.projectDir);
+  // The kept measurements of this source are not run again.
+  const kept = ctx.run.measures;
+  // measure2 AC-9: a source other than the kept one measures again before any answer.
+  const changed = kept !== undefined && kept.source !== source;
+  // Q1: the HEAD tree when nothing is uncommitted (acceptSource is then the HEAD commit), else null.
+  const tree = source === headSha(ctx.projectDir) ? headTree(ctx.projectDir) : null;
+  // F1: the measurements are work, in their own `measure` entry. The gate entry holds waiting only once the card is
+  // shown (a resume at this card), so an entry opened for this visit is replaced.
+  const waited = ctx.run.card?.gate === "measure";
+  const m = kept !== undefined && !changed ? kept : await measureEntry(ctx.run, "gate:measure", waited, () => measure(ctx, source, tree));
+  ctx.run.measures = m;
+  // AC-2: every measurement green or skipped; a red final check keeps its answers on gate:accept (A6).
+  // A changed source: the answers were meant for another card; gate:accept refuses them as v04 AC-68 does.
+  if (!m.results.some(isRed)) {
+    // K5: gate:measure no longer writes greenTree and greenTestCmd; no code read them (base-check reads `greenRuns`).
+    return { type: "measured", unseen: changed };
+  }
+  // Q1: the human accepted this same red health with a reason; only fix task commits changed the tree. Keep the answer.
+  // Any other change (a hand edit, another commit) shows the card again, and v04 AC-68 refuses an --answer below.
+  const kept0 = changed ? kept : undefined;
+  const accepted = kept0 === undefined ? null : acceptedAgain(ctx, kept0, m);
+  if (accepted !== null) {
+    recordGate(ctx, "gate:measure", "accept", accepted);
+    const line = `gate:measure: the same files are over the limit with the same line counts as at the accepted answer; the answer stays (${accepted})`;
+    ctx.out(line);
+    ctx.progress.line(line);
+    return { type: "measured", unseen: true };
+  }
+  showCard(ctx, measureCard(ctx, m));
+  // v04 AC-68: the card of the new source was not seen yet, so an --answer is refused.
+  if (changed && ctx.answering) throw new GateChanged(resumeHint(ctx.run.id));
+  return answerLoop(ctx, "measure> ", MEASURE_ANSWERS, async (s) => {
+    if (s === "c") {
+      recordGate(ctx, "gate:measure", "cancel");
+      return { type: "cancel" };
+    }
+    // measure2 AC-4: f <text> sends the result back as a fix task; the text asked for when missing, as `r` does.
+    if (/^f(\s|$)/.test(s)) {
+      const c = await comment(ctx, s);
+      if (c === null) return NO_INPUT;
+      recordGate(ctx, "gate:measure", "fix", c);
+      const tails = m.results.filter(isRed).map((r) => (r.tail === "" ? measureLine(r) : `${measureLine(r)}\n${r.tail}`));
+      const feedback = [`The human sent the result back at gate:measure: ${c}`, ...tails].join("\n");
+      return { type: "reject", task: newFixTask(ctx, c, feedback) };
+    }
+    // measure2 AC-5, AC-7: a <reason> accepts the red result; a blank reason is refused and nothing is recorded.
+    if (/^a(\s|$)/.test(s)) {
+      const reason = s.slice(1).replace(/[\r\n]+/g, " ").trim();
+      if (reason === "") {
+        invalid(ctx, "Give a reason after a, for example: a the health limit is known.");
+        return "again";
+      }
+      recordGate(ctx, "gate:measure", "accept", reason);
+      return { type: "measured" };
+    }
+    return "invalid";
+  });
+};

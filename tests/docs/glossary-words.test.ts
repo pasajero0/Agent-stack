@@ -65,13 +65,13 @@ const LEGACY_HOOK_WORD = "legacy hook word";
 const OLD_SCOPE ="names the old commit scope, which commits made before ADR 0015 carry (defect 132)";
 
 const ALLOW: readonly Allowed[] = [
-  { file: "src/run/run-file.ts", text: "Old mode word → new mode word: quick", reason: OLD_RUN_FILE },
-  { file: "src/run/run-file.ts", text: "const OLD_MODES: Readonly<Record<string, Mode>> = { quick:", reason: OLD_RUN_FILE },
+  { file: "src/run/core/run-file/run-file.ts", text: "Old mode word → new mode word: quick", reason: OLD_RUN_FILE },
+  { file: "src/run/core/run-file/run-file.ts", text: "const OLD_MODES: Readonly<Record<string, Mode>> = { quick:", reason: OLD_RUN_FILE },
   { file: "templates/claude/hooks/gates-lib.sh", text: '(quick, task). A run file with "names": "jira"', reason: OLD_RUN_FILE },
   { file: "templates/claude/hooks/gates-lib.sh", text: "the hook word quick", reason: OLD_RUN_FILE },
   { file: "templates/claude/hooks/gates-lib.sh", text: '($m == "quick" and .mode == "task")', reason: OLD_RUN_FILE },
   { file: "templates/claude/hooks/spec-gate.sh", text: "driver_run_on_branch quick && exit 0", reason: OLD_RUN_FILE },
-  { file: "src/run/plan-path.ts", text: 'const OLD_PLAN_FILE = "tasks.json";', reason: OLD_PLAN },
+  { file: "src/run/core/config/plan-path.ts", text: 'const OLD_PLAN_FILE = "tasks.json";', reason: OLD_PLAN },
   { file: "templates/claude/hooks/gates-lib.sh", text: "subtasks.json, or the old tasks.json", reason: OLD_PLAN },
   { file: "templates/claude/hooks/gates-lib.sh", text: '[ -f "$d/tasks.json" ]; then', reason: OLD_PLAN },
   { file: "templates/claude/hooks/gates-lib.sh", text: `printf '%s' "$d/tasks.json"`, reason: OLD_PLAN },

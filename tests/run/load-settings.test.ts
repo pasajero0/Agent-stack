@@ -3,10 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { runSettingDefaults } from "../../src/claude/gates.js";
-import { loadRunConfig } from "../../src/run/config.js";
-import { limitPrompt } from "../../src/run/engine/gates/limit-card.js";
-import { RunError } from "../../src/run/errors.js";
-import type { Routing } from "../../src/run/types.js";
+import { loadRunConfig } from "../../src/run/core/config/config.js";
+import { limitPrompt } from "../../src/run/flows/gates/limit-card.js";
+import { RunError } from "../../src/run/core/rules/errors.js";
+import type { Routing } from "../../src/run/core/types/types.js";
 import { readFileSync } from "node:fs";
 
 const routingDefaults = (): Routing => JSON.parse(readFileSync(join(__dirname, "..", "..", "templates", "claude", "_routing.json"), "utf8")) as Routing;

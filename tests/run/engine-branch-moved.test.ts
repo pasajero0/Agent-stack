@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
 import { BRANCH, DESC, impl, makeFakeExecutable, quickRepo, sh, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

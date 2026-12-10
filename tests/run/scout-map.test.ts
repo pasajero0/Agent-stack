@@ -7,8 +7,8 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { checkEntries, cleanWhy, mapText, readMapLines, type KeptEntry, type ScoutItem } from "../../src/run/engine/steps-scout.js";
-import { validateOutput } from "../../src/run/schemas.js";
+import { checkEntries, cleanWhy, mapText, readMapLines, type KeptEntry, type ScoutItem } from "../../src/run/flows/planner/steps-scout.js";
+import { validateOutput } from "../../src/run/core/rules/schemas.js";
 
 const dirs: string[] = [];
 const tempDir = (prefix: string): string => {
@@ -17,7 +17,7 @@ const tempDir = (prefix: string): string => {
   return d;
 };
 
-/** The AC-12 project: src/run/routing.ts, docs/specs/effort1/, .git/config, and `link` → .git/config. */
+/** The AC-12 project: src/run/core/config/routing.ts, docs/specs/effort1/, .git/config, and `link` → .git/config. */
 let project = "";
 /** A second project for checks beyond the examples table (outside and dangling symlinks). */
 let extra = "";
@@ -27,7 +27,7 @@ let outside = "";
 
 beforeAll(() => {
   project = tempDir("scout-map-");
-  const routingFile = join(project, "src/run/routing.ts");
+  const routingFile = join(project, "src/run/core/config/routing.ts");
   mkdirSync(dirname(routingFile), { recursive: true });
   writeFileSync(routingFile, "export {};\n");
   mkdirSync(join(project, "docs/specs/effort1"), { recursive: true });
@@ -61,10 +61,10 @@ const shown = (e: { path: string; range?: string }): string => (e.range === unde
 describe("entry checks: the Contract's examples table (scout1 AC-12)", () => {
   it("scout1 AC-12: the whole table in order gives the three kept entries and drops the rest", () => {
     const items = [
-      item("src/run/routing.ts", "5-5"),
+      item("src/run/core/config/routing.ts", "5-5"),
       item("./docs/specs/effort1/", "10-20"),
-      item("src/run/routing.ts", " 5 "),
-      item("src/run/routing.ts", "20-10"),
+      item("src/run/core/config/routing.ts", " 5 "),
+      item("src/run/core/config/routing.ts", "20-10"),
       item("/etc/passwd"),
       item("../x"),
       item("."),
@@ -74,13 +74,13 @@ describe("entry checks: the Contract's examples table (scout1 AC-12)", () => {
       item("src/no-such-file.ts"),
     ];
     const r = checkEntries(items, project);
-    expect(r.kept.map(shown)).toEqual(["src/run/routing.ts:5", "docs/specs/effort1", "src/run/routing.ts"]);
+    expect(r.kept.map(shown)).toEqual(["src/run/core/config/routing.ts:5", "docs/specs/effort1", "src/run/core/config/routing.ts"]);
     expect(r.dropped).toBe(8);
   });
 
-  it("scout1 AC-12: `src/run/routing.ts`, \"5-5\" is kept as src/run/routing.ts:5", () => {
-    const r = checkEntries([item("src/run/routing.ts", "5-5")], project);
-    expect(r.kept.map(shown)).toEqual(["src/run/routing.ts:5"]);
+  it("scout1 AC-12: `src/run/core/config/routing.ts`, \"5-5\" is kept as src/run/core/config/routing.ts:5", () => {
+    const r = checkEntries([item("src/run/core/config/routing.ts", "5-5")], project);
+    expect(r.kept.map(shown)).toEqual(["src/run/core/config/routing.ts:5"]);
     expect(r.dropped).toBe(0);
   });
 
@@ -91,15 +91,15 @@ describe("entry checks: the Contract's examples table (scout1 AC-12)", () => {
     expect(r.kept[0]?.range).toBeUndefined();
   });
 
-  it("scout1 AC-12: `src/run/routing.ts`, \" 5 \" after \"5-5\" is dropped as the same path and range", () => {
-    const r = checkEntries([item("src/run/routing.ts", "5-5"), item("src/run/routing.ts", " 5 ")], project);
-    expect(r.kept.map(shown)).toEqual(["src/run/routing.ts:5"]);
+  it("scout1 AC-12: `src/run/core/config/routing.ts`, \" 5 \" after \"5-5\" is dropped as the same path and range", () => {
+    const r = checkEntries([item("src/run/core/config/routing.ts", "5-5"), item("src/run/core/config/routing.ts", " 5 ")], project);
+    expect(r.kept.map(shown)).toEqual(["src/run/core/config/routing.ts:5"]);
     expect(r.dropped).toBe(1);
   });
 
-  it("scout1 AC-12: `src/run/routing.ts`, \"20-10\" is kept without a range (bad range)", () => {
-    const r = checkEntries([item("src/run/routing.ts", "20-10")], project);
-    expect(r.kept.map(shown)).toEqual(["src/run/routing.ts"]);
+  it("scout1 AC-12: `src/run/core/config/routing.ts`, \"20-10\" is kept without a range (bad range)", () => {
+    const r = checkEntries([item("src/run/core/config/routing.ts", "20-10")], project);
+    expect(r.kept.map(shown)).toEqual(["src/run/core/config/routing.ts"]);
     expect(r.dropped).toBe(0);
   });
 
@@ -128,8 +128,8 @@ describe("entry checks: a bad `lines` never drops an entry (scout1 AC-12)", () =
   it("scout1 AC-12: each bad lines keeps the entry without a range", () => {
     const bad = ["", "  ", "abc", "0", "0-3", "5-", "-5", "3-0", "1-2-3", "12345678", "1-12345678", "5 - 9", "05", "1,3", "20-10"];
     for (const lines of bad) {
-      const r = checkEntries([item("src/run/routing.ts", lines)], project);
-      expect(r.kept.map(shown), JSON.stringify(lines)).toEqual(["src/run/routing.ts"]);
+      const r = checkEntries([item("src/run/core/config/routing.ts", lines)], project);
+      expect(r.kept.map(shown), JSON.stringify(lines)).toEqual(["src/run/core/config/routing.ts"]);
       expect(r.dropped, JSON.stringify(lines)).toBe(0);
     }
   });
@@ -142,20 +142,20 @@ describe("entry checks: a bad `lines` never drops an entry (scout1 AC-12)", () =
       ["1-9999999", "1-9999999"],
     ];
     for (const [lines, range] of cases) {
-      const r = checkEntries([item("src/run/routing.ts", lines)], project);
-      expect(r.kept.map(shown), lines).toEqual([`src/run/routing.ts:${range}`]);
+      const r = checkEntries([item("src/run/core/config/routing.ts", lines)], project);
+      expect(r.kept.map(shown), lines).toEqual([`src/run/core/config/routing.ts:${range}`]);
     }
   });
 
   it("scout1 AC-12: step 8 still applies to an entry whose bad lines gave no range", () => {
-    const r = checkEntries([item("src/run/routing.ts"), item("src/run/routing.ts", "x"), item("./src/run/routing.ts", "9-1")], project);
-    expect(r.kept.map(shown)).toEqual(["src/run/routing.ts"]);
+    const r = checkEntries([item("src/run/core/config/routing.ts"), item("src/run/core/config/routing.ts", "x"), item("./src/run/routing.ts", "9-1")], project);
+    expect(r.kept.map(shown)).toEqual(["src/run/core/config/routing.ts"]);
     expect(r.dropped).toBe(2);
   });
 
   it("scout1 AC-12: the same path with another range is kept", () => {
-    const r = checkEntries([item("src/run/routing.ts", "1-2"), item("src/run/routing.ts", "3"), item("src/run/routing.ts")], project);
-    expect(r.kept.map(shown)).toEqual(["src/run/routing.ts:1-2", "src/run/routing.ts:3", "src/run/routing.ts"]);
+    const r = checkEntries([item("src/run/core/config/routing.ts", "1-2"), item("src/run/core/config/routing.ts", "3"), item("src/run/core/config/routing.ts")], project);
+    expect(r.kept.map(shown)).toEqual(["src/run/core/config/routing.ts:1-2", "src/run/core/config/routing.ts:3", "src/run/core/config/routing.ts"]);
     expect(r.dropped).toBe(0);
   });
 });
@@ -305,7 +305,7 @@ describe("the `why` of a kept entry (scout1 AC-22)", () => {
 
 describe("the scout map text (scout1 AC-22)", () => {
   const worked: KeptEntry[] = [
-    { path: "src/run/engine/call.ts", range: "59-133", why: "roleCall: one call,\nthe schema re-run, infra" },
+    { path: "src/run/blocks/role/call.ts", range: "59-133", why: "roleCall: one call,\nthe schema re-run, infra" },
     { path: "docs/specs/effort1", why: "the routing block and its check messages" },
   ];
 
@@ -316,7 +316,7 @@ describe("the scout map text (scout1 AC-22)", () => {
         "",
         "Run r-20261125-101500 · haiku · low · 2 places",
         "",
-        "- `src/run/engine/call.ts:59-133` — roleCall: one call, the schema re-run, infra",
+        "- `src/run/blocks/role/call.ts:59-133` — roleCall: one call, the schema re-run, infra",
         "- `docs/specs/effort1` — the routing block and its check messages",
         "",
       ].join("\n"),

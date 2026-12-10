@@ -3,8 +3,8 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { git } from "../../src/run/git.js";
-import { withTempIndex } from "../../src/run/git-index.js";
+import { git } from "../../src/run/adapters/git/git.js";
+import { withTempIndex } from "../../src/run/adapters/git/git-index.js";
 
 let dir: string;
 

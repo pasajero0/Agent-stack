@@ -23,7 +23,7 @@ import {
   psFailure,
   realProcesses,
   type ProcEntry,
-} from "../../src/run/leftovers.js";
+} from "../../src/run/adapters/process/leftovers.js";
 
 const entry = (over: Partial<ProcEntry>): ProcEntry => ({
   pid: 1, ppid: 0, pgid: 1, zombie: false, ageSec: null, name: "x", owner: null, start: "1", ...over,

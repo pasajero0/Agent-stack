@@ -9,8 +9,8 @@ import {
   scan,
   type ProcEntry,
   type ProcessIo,
-} from "../../src/run/leftovers.js";
-import { ownSet } from "../../src/run/process-watch.js";
+} from "../../src/run/adapters/process/leftovers.js";
+import { ownSet } from "../../src/run/adapters/process/process-watch.js";
 
 const TOKEN = "r-20261129-120000:4242";
 const OTHER = "r-20200101-000000:77";

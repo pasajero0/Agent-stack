@@ -3,9 +3,9 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { loadRunConfig } from "../../src/run/config.js";
-import { startRun } from "../../src/run/engine/index.js";
-import { implementPrompt } from "../../src/run/engine/prompts-task.js";
+import { loadRunConfig } from "../../src/run/core/config/config.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
+import { implementPrompt } from "../../src/run/adapters/prompts/prompts-task.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

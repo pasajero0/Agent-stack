@@ -8,8 +8,8 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { resumeRun } from "../../src/run/engine/index.js";
-import { taskNext } from "../../src/run/engine/transitions.js";
+import { resumeRun } from "../../src/run/flows/runner/index.js";
+import { taskNext } from "../../src/run/core/rules/transitions.js";
 import { impl, makeFakeExecutable, repo, review, text, type Json, type Repo } from "./engine-fixture.js";
 import { patchRun, plan, TASKS_PATH, toPlanApprove, TWO_TASKS } from "./engine-story-fixture.js";
 

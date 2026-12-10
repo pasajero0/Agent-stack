@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { cleanup, cleanupRecord, deadDriverToken, type ProcEntry, type ProcessIo } from "../../src/run/leftovers.js";
-import { deadDriverSet } from "../../src/run/process-watch.js";
+import { cleanup, cleanupRecord, deadDriverToken, type ProcEntry, type ProcessIo } from "../../src/run/adapters/process/leftovers.js";
+import { deadDriverSet } from "../../src/run/adapters/process/process-watch.js";
 
 const RUN = "r-20261209-120000";
 const DEAD = 4_999_999;

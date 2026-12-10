@@ -1,6 +1,6 @@
 /** Q2 (plan-approve): the wide-verify and absent-file flags on the plan card. */
 import { describe, expect, it } from "vitest";
-import { checksAbsent, isWideVerify } from "../../src/run/engine/gates/plan-approve.js";
+import { checksAbsent, isWideVerify } from "../../src/run/flows/gates/plan-approve.js";
 
 describe("plan-approve verify flags", () => {
   it("Q2 AC-1: a verify on a folder or the full suite is wide", () => {

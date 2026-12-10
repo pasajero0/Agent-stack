@@ -2,8 +2,8 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { abortOnSignals, cancelRun, resumeRun, startRun, statusRun } from "../../src/run/engine/index.js";
-import { listRuns, readLock, writeRun } from "../../src/run/store.js";
+import { abortOnSignals, cancelRun, resumeRun, startRun, statusRun } from "../../src/run/flows/runner/index.js";
+import { listRuns, readLock, writeRun } from "../../src/run/core/run-file/store.js";
 import { BRANCH, DEAD_PID, DESC, impl, makeFakeExecutable, quickRepo, repo, sh, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

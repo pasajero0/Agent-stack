@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { collectStats } from "../../src/run/stats/collect.js";
-import type { RunFile } from "../../src/run/types.js";
+import { collectStats } from "../../src/run/reports/stats/collect.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
 
 const NOW = new Date("2026-01-01T00:10:00Z");
 const DEAD_PID = 2 ** 30;

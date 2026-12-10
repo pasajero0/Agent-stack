@@ -7,9 +7,9 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, patchGates, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { allowedList, checkAllowed } from "../../src/run/allow-list.js";
-import { listRuns, readLock } from "../../src/run/store.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { allowedList, checkAllowed } from "../../src/run/core/config/allow-list.js";
+import { listRuns, readLock } from "../../src/run/core/run-file/store.js";
 import { DESC, impl, makeFakeExecutable, repo, sh, text, type Repo } from "./engine-fixture.js";
 import { TASK_DESC } from "./engine-story-fixture.js";
 

@@ -5,11 +5,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-import { RunError } from "../../src/run/errors.js";
-import { NEVER_FAILS_NAMES, neverFails } from "../../src/run/engine/plan-file.js";
-import { clarifyPrompt, criterionText, isRisky, planPrompt, specPrompt } from "../../src/run/prompts.js";
-import { loadAgent, loadSkill } from "../../src/run/prompt-load.js";
-import { conflictText, implementPrompt, reviewPrompt } from "../../src/run/engine/prompts-task.js";
+import { RunError } from "../../src/run/core/rules/errors.js";
+import { NEVER_FAILS_NAMES, neverFails } from "../../src/run/adapters/run/plan-file.js";
+import { clarifyPrompt, criterionText, isRisky, planPrompt, specPrompt } from "../../src/run/adapters/prompts/prompts.js";
+import { loadAgent, loadSkill } from "../../src/run/adapters/prompts/prompt-load.js";
+import { conflictText, implementPrompt, reviewPrompt } from "../../src/run/adapters/prompts/prompts-task.js";
 
 /** Whitespace as one space: agent files wrap their lines. */
 const flat = (t: string): string => t.replace(/\s+/g, " ");

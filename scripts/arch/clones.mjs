@@ -14,7 +14,7 @@ const CLONE_KEYWORDS = new Set(
 const CLONE_MAX_PLACES = 50;
 // Files that are data tables: their rows look alike by design, so the clone count skips them.
 export const DATA_FILES = [
-  { file: "src/run/engine/transitions.ts", reason: "the step transition table: one row per step, rows share one shape" },
+  { file: "src/run/core/rules/transitions.ts", reason: "the step transition table: one row per step, rows share one shape" },
 ];
 const TOKEN_RE =
   /(\/\*[\s\S]*?\*\/|\/\/[^\n]*)|(\n)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|([A-Za-z_$][\w$]*)|(\d+(?:\.\d+)?)|(\S)/g;

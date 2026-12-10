@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadAgent } from "../../src/run/prompt-load.js";
+import { loadAgent } from "../../src/run/adapters/prompts/prompt-load.js";
 
 /** The body an agent file with this text gives. */
 function bodyOf(text: string): string {

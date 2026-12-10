@@ -9,8 +9,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cleanupProjects, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { writeTaskVerify } from "../../src/run/engine/replace-verify.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { writeTaskVerify } from "../../src/run/flows/task-cycle/replace-verify.js";
 import { DESC, impl, makeFakeExecutable, repo, review, text, type Json, type Repo } from "./engine-fixture.js";
 import { plan, TASKS_PATH, toPlanApprove, TWO_TASKS } from "./engine-story-fixture.js";
 

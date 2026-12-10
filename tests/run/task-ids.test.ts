@@ -1,11 +1,11 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { fixComment } from "../../src/run/engine/gates/common.js";
-import { fixId, fixNumber, isFixId, isReservedId, TASK_ID } from "../../src/run/task-ids.js";
-import { normaliseHeader } from "../../src/run/git.js";
-import { writeRun } from "../../src/run/store.js";
-import type { RunFile } from "../../src/run/types.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { fixComment } from "../../src/run/blocks/gate/common.js";
+import { fixId, fixNumber, isFixId, isReservedId, TASK_ID } from "../../src/run/core/rules/task-ids.js";
+import { normaliseHeader } from "../../src/run/adapters/git/git.js";
+import { writeRun } from "../../src/run/core/run-file/store.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
 import { DESC, impl, makeFakeExecutable, quickRepo, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

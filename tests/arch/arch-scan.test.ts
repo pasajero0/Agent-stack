@@ -136,7 +136,7 @@ describe("arch-scan", () => {
   it("ADR0019 AC-6: a new file calling driverCheck is found, an allowed file is not", () => {
     const call = `import { driverCheck } from "./driver-check.js";\nawait driverCheck(ctx, "x", "y");\n`;
     put("src/run/engine/new-step.ts", call);
-    put("src/run/engine/steps-spec.ts", call);
+    put("src/run/flows/planner/steps-spec.ts", call);
     const found = scan(root);
     expect(found.map((v) => [v.rule, v.file, v.line])).toEqual([
       ["one entry: driverCheck", "src/run/engine/new-step.ts", 1],
@@ -145,10 +145,10 @@ describe("arch-scan", () => {
   });
 
   it("T1 AC-1: an allowed file that no longer names its guarded function is a violation", () => {
-    put("src/run/engine/steps-spec.ts", "export const a = 1;\n");
+    put("src/run/flows/planner/steps-spec.ts", "export const a = 1;\n");
     const found = scan(root);
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatchObject({ rule: "one entry: driverCheck", file: "src/run/engine/steps-spec.ts" });
+    expect(found[0]).toMatchObject({ rule: "one entry: driverCheck", file: "src/run/flows/planner/steps-spec.ts" });
     expect(found[0].import).toBe("allowed file no longer calls driverCheck: remove it from the list");
   });
 
@@ -207,7 +207,7 @@ describe("arch-scan", () => {
   });
 
   it("fix-1 AC-13: a file in DATA_FILES adds no pair", () => {
-    put("src/run/engine/transitions.ts", LONG_FN(["f", "a", "b", "c", "d", "e", "g"]).repeat(2));
+    put("src/run/core/rules/transitions.ts", LONG_FN(["f", "a", "b", "c", "d", "e", "g"]).repeat(2));
     put("src/run/c.ts", LONG_FN(["f", "a", "b", "c", "d", "e", "g"]));
     expect(scanClones(root).count).toBe(0);
   });

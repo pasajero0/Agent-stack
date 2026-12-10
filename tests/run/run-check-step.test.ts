@@ -1,16 +1,16 @@
 /** Check block, step 1 (ADR 0019 §2): runCheckStep is the one entry for a check a step runs. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CheckRun } from "../../src/run/checks.js";
-import type { Ctx } from "../../src/run/engine/context.js";
-import { Interrupted } from "../../src/run/engine/context.js";
-import { RunError } from "../../src/run/errors.js";
+import type { CheckRun } from "../../src/run/blocks/check/checks.js";
+import type { Ctx } from "../../src/run/adapters/run/context.js";
+import { Interrupted } from "../../src/run/adapters/run/context.js";
+import { RunError } from "../../src/run/core/rules/errors.js";
 
 const next = vi.hoisted(() => ({ run: null as unknown }));
-vi.mock("../../src/run/checks.js", () => ({
+vi.mock("../../src/run/blocks/check/checks.js", () => ({
   runCheck: vi.fn(async () => next.run),
 }));
 
-import { runCheckStep } from "../../src/run/engine/driver-check.js";
+import { runCheckStep } from "../../src/run/blocks/check/driver-check.js";
 
 const ctx = {
   projectDir: "/nonexistent-run-check-step",

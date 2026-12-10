@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chmodSync, existsSync, readFileSync, utimesSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { startRun } from "../../src/run/engine/index.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 
 const PATH_BEFORE = process.env["PATH"];

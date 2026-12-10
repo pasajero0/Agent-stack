@@ -1,10 +1,10 @@
 /** Story-mode helpers for the v04 engine tests: clarify / spec / plan responses and the path up to the gates. */
 import { expect } from "vitest";
 import { git } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import type { Prompter } from "../../src/run/gate.js";
-import { writeRun } from "../../src/run/store.js";
-import type { RunFile } from "../../src/run/types.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import type { Prompter } from "../../src/run/adapters/run/gate.js";
+import { writeRun } from "../../src/run/core/run-file/store.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
 import { impl, review, text, type Json, type Repo } from "./engine-fixture.js";
 
 export const TASK_DESC = "Add a greeting file";

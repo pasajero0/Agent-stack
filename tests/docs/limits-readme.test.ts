@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { cleanDeprecatedCommand } from "../../src/commands/clean-deprecated.js";
-import { cannotAnalyse, directImporters, relatedCommand } from "../../src/run/engine/related-files.js";
-import { markedFiles, stillImported } from "../../src/run/deprecated.js";
+import { cannotAnalyse, directImporters, relatedCommand } from "../../src/run/blocks/check/related-files.js";
+import { markedFiles, stillImported } from "../../src/run/adapters/env/deprecated.js";
 
 const root = resolve(__dirname, "../..");
 const read = (p: string): string => readFileSync(resolve(root, p), "utf8");

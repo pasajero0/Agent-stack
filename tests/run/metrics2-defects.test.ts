@@ -3,8 +3,8 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "nod
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { type Cell, METRICS_FORMAT, toCsv } from "../../src/run/metrics/csv.js";
-import { DEFECTS_COLUMNS, defectsTable } from "../../src/run/metrics/defects-table.js";
+import { type Cell, METRICS_FORMAT, toCsv } from "../../src/run/reports/metrics/csv.js";
+import { DEFECTS_COLUMNS, defectsTable } from "../../src/run/reports/metrics/defects-table.js";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 

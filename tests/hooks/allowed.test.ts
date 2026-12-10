@@ -276,7 +276,7 @@ describe("allowed: fixed refusals (allow1 AC-3)", () => {
     expectRefused("pnpm test && eval x", "a refused command (eval): eval x");
   });
 
-  const AWK = "awk 'END{exit NR>400}' src/run/leftovers.ts";
+  const AWK = "awk 'END{exit NR>400}' src/run/adapters/process/leftovers.ts";
 
   it("allow1 AC-3: `awk '…'` with no awk entry is not on the list", () => {
     expectRefused(AWK, `not on the list: ${AWK}`);

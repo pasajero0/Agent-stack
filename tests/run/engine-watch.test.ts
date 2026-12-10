@@ -9,10 +9,10 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { abortOnSignals, registerWatch } from "../../src/run/engine/signals.js";
-import { cleanupLine, cleanupOffLine, turnCleanupOff, type CleanupWhen, type ProcEntry, type ProcessIo } from "../../src/run/leftovers.js";
-import { ownSet, startWatch, type ProcessWatch } from "../../src/run/process-watch.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { abortOnSignals, registerWatch } from "../../src/run/adapters/process/signals.js";
+import { cleanupLine, cleanupOffLine, turnCleanupOff, type CleanupWhen, type ProcEntry, type ProcessIo } from "../../src/run/adapters/process/leftovers.js";
+import { ownSet, startWatch, type ProcessWatch } from "../../src/run/adapters/process/process-watch.js";
 import { cleanupProjects, write } from "../hooks/fixture.js";
 import { DESC, impl, makeFakeExecutable, quietProcesses, repo, text, type Json, type Repo } from "./engine-fixture.js";
 
@@ -28,8 +28,8 @@ function scripted(body: string, gates: { lint?: string; run?: Json } = {}): Repo
 
 /** watch1 AC-16: `sandbox.on` makes `callClaude` see an outer sandbox (the refusal case); off for every other test. */
 const sandbox = vi.hoisted(() => ({ on: false }));
-vi.mock("../../src/run/outer-sandbox.js", async (importOriginal) => {
-  const real = await importOriginal<typeof import("../../src/run/outer-sandbox.js")>();
+vi.mock("../../src/run/adapters/process/outer-sandbox.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../src/run/adapters/process/outer-sandbox.js")>();
   return {
     ...real,
     insideOuterSandbox: (env: Readonly<Record<string, string | undefined>>): boolean => sandbox.on || real.insideOuterSandbox(env),

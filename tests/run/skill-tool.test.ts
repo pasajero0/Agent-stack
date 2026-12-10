@@ -2,10 +2,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { buildArgs } from "../../src/run/model/args.js";
-import { implementPrompt, reviewPrompt } from "../../src/run/engine/prompts-task.js";
-import type { CallScope, CallSpec } from "../../src/run/model/types.js";
-import type { Role } from "../../src/run/types.js";
+import { buildArgs } from "../../src/run/adapters/claude/args.js";
+import { implementPrompt, reviewPrompt } from "../../src/run/adapters/prompts/prompts-task.js";
+import type { CallScope, CallSpec } from "../../src/run/adapters/claude/types.js";
+import type { Role } from "../../src/run/core/types/types.js";
 
 type Common = Pick<CallSpec, "model" | "maxTurns" | "schema" | "budgetUsd">;
 const COMMON: Common = { model: "opus", maxTurns: 5, schema: {}, budgetUsd: null };

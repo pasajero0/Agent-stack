@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { runCommand, type RunOptions } from "../../src/commands/run.js";
 import { program } from "../../src/cli.js";
-import type { RunFile } from "../../src/run/types.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
 
 let dir: string;
 let outside: string;

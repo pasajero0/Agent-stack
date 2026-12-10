@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { card } from "../../src/run/run-file-records.js";
-import { readAnswer } from "../../src/run/engine/card.js";
+import { card } from "../../src/run/core/run-file/run-file-records.js";
+import { readAnswer } from "../../src/run/blocks/gate/card.js";
 
 const old = (gate: string, answers: object[]) => ({
   gate,

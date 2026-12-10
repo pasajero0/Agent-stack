@@ -6,9 +6,9 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, write } from "../hooks/fixture.js";
-import { startRun } from "../../src/run/engine/index.js";
-import type { LoadIo } from "../../src/run/load-source.js";
-import { onlyTestTimeouts } from "../../src/run/test-timeouts.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
+import type { LoadIo } from "../../src/run/adapters/load/load-source.js";
+import { onlyTestTimeouts } from "../../src/run/core/rules/test-timeouts.js";
 import { DESC, impl, makeFakeExecutable, quickRepo, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

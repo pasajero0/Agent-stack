@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../../src/run/git.js", () => ({
+vi.mock("../../src/run/adapters/git/git.js", () => ({
   currentBranch: () => "run/x",
   headSha: () => "abc",
   dirtyPaths: () => [],
@@ -13,8 +13,8 @@ vi.mock("../../src/run/git.js", () => ({
   softReset: () => undefined,
 }));
 
-import type { Ctx } from "../../src/run/engine/context.js";
-import { boundedRole } from "../../src/run/engine/role-bounds.js";
+import type { Ctx } from "../../src/run/adapters/run/context.js";
+import { boundedRole } from "../../src/run/blocks/role/role-bounds.js";
 
 type Out = { tasks: string[]; needsHumanDecision: string[] };
 type RoleDef<T> = Parameters<typeof boundedRole<T>>[1];

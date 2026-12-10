@@ -2,10 +2,10 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { limitAnswers } from "../../src/run/engine/gates/limit.js";
-import { removedAcTitles } from "../../src/run/listed-changes.js";
-import type { Routing } from "../../src/run/types.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { limitAnswers } from "../../src/run/flows/gates/limit.js";
+import { removedAcTitles } from "../../src/run/core/rules/listed-changes.js";
+import type { Routing } from "../../src/run/core/types/types.js";
 import { DESC, impl, makeFakeExecutable, repo, review, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

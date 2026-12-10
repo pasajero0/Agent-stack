@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, git } from "../hooks/fixture.js";
 import { runCommand } from "../../src/commands/run.js";
-import { listRuns, readLock } from "../../src/run/store.js";
+import { listRuns, readLock } from "../../src/run/core/run-file/store.js";
 import { impl, makeFakeExecutable, quickRepo, repo, sh, type Repo } from "./engine-fixture.js";
 import {
   clarify,

@@ -2,11 +2,11 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chmodSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { transition } from "../../src/run/engine/transitions.js";
-import { listRuns, readLock } from "../../src/run/store.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { transition } from "../../src/run/core/rules/transitions.js";
+import { listRuns, readLock } from "../../src/run/core/run-file/store.js";
 import { runCommand } from "../../src/commands/run.js";
-import { humanFeedback } from "../../src/run/engine/gates/common.js";
+import { humanFeedback } from "../../src/run/blocks/gate/common.js";
 import { BRANCH, DESC, impl, lines, makeFakeExecutable, quickRepo, repo, review, sh, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

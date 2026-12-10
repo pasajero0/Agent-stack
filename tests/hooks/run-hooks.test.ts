@@ -53,7 +53,7 @@ function writeRun(dir: string, run: RunFixture): void {
 /** A run file as 0.6.8 wrote it: no names field (JSON drops the undefined), with the old word for one change. */
 const LEGACY_ONE_CHANGE = { mode: "quick", names: undefined };
 
-/** What the driver writes: the lock, as src/run/store.ts acquireLock does. */
+/** What the driver writes: the lock, as src/run/core/run-file/store.ts acquireLock does. */
 function writeLock(dir: string, id: string, pid: unknown): void {
   write(dir, ".claude/tmp/runs/lock", JSON.stringify({ id, pid }));
 }

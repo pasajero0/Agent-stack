@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { readGatesRaw } from "../../src/run/gates-raw.js";
+import { readGatesRaw } from "../../src/run/core/config/gates-raw.js";
 
 let dir: string;
 beforeEach(() => {
@@ -59,7 +59,7 @@ describe("one read of gates.json in src/run", () => {
       return text.includes("readFileSync") && /["'`][^"'`\n]*gates\.json["'`]/.test(text);
     });
     const rel = readers.map((f) => f.slice(f.indexOf("src/run")));
-    expect(rel.filter((f) => f !== "src/run/gates-raw.ts")).toEqual([]);
-    expect(rel).toContain("src/run/gates-raw.ts");
+    expect(rel.filter((f) => f !== "src/run/core/config/gates-raw.ts")).toEqual([]);
+    expect(rel).toContain("src/run/core/config/gates-raw.ts");
   });
 });

@@ -6,8 +6,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { resumeRun, startRun, statusRun } from "../../src/run/engine/index.js";
-import type { ProcessIo } from "../../src/run/leftovers.js";
+import { resumeRun, startRun, statusRun } from "../../src/run/flows/runner/index.js";
+import type { ProcessIo } from "../../src/run/adapters/process/leftovers.js";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 

@@ -8,12 +8,12 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { runCommand } from "../../src/commands/run.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import type { Prompter } from "../../src/run/gate.js";
-import type { ProcessIo } from "../../src/run/leftovers.js";
-import { collectStats } from "../../src/run/stats/collect.js";
-import { readRunStrict } from "../../src/run/store.js";
-import type { RunFile } from "../../src/run/types.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import type { Prompter } from "../../src/run/adapters/run/gate.js";
+import type { ProcessIo } from "../../src/run/adapters/process/leftovers.js";
+import { collectStats } from "../../src/run/reports/stats/collect.js";
+import { readRunStrict } from "../../src/run/core/run-file/store.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { DESC, impl, makeFakeExecutable, quietProcesses, repo, text, type Repo } from "./engine-fixture.js";
 

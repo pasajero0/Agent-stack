@@ -2,10 +2,10 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
-import { resumeRun, startRun, statusRun } from "../../src/run/engine/index.js";
-import { sha256 } from "../../src/run/engine/card.js";
+import { resumeRun, startRun, statusRun } from "../../src/run/flows/runner/index.js";
+import { sha256 } from "../../src/run/blocks/gate/card.js";
 import { impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
-import { runDir } from "../../src/run/store.js";
+import { runDir } from "../../src/run/core/run-file/store.js";
 import { clarify, mergeSpec, patchRun, plan, scout, TASK_DESC, TASKS_PATH, toPlanApprove, toSpecMerge, twoTasksDone } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);

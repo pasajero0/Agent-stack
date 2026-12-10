@@ -1,13 +1,13 @@
 /**
- * answerLoop (src/run/engine/card.ts) through its interface: lines in from the prompter, the handler's result
+ * answerLoop (src/run/blocks/gate/card.ts) through its interface: lines in from the prompter, the handler's result
  * out, and what the human is told on the way.
  */
 import { describe, expect, it } from "vitest";
-import { A, answerLoop } from "../../src/run/engine/card.js";
-import type { Ctx } from "../../src/run/engine/context.js";
-import { NO_INPUT } from "../../src/run/engine/gates/common.js";
-import type { CardAnswer } from "../../src/run/types.js";
-import type { StepEvent } from "../../src/run/engine/transitions.js";
+import { A, answerLoop } from "../../src/run/blocks/gate/card.js";
+import type { Ctx } from "../../src/run/adapters/run/context.js";
+import { NO_INPUT } from "../../src/run/blocks/gate/common.js";
+import type { CardAnswer } from "../../src/run/core/types/types.js";
+import type { StepEvent } from "../../src/run/core/rules/transitions.js";
 
 const ANSWERS: readonly CardAnswer[] = [A.approve, A.reject];
 const HINT = "Read the card again: reject needs a comment.";

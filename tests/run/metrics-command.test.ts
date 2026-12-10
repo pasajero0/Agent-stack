@@ -5,11 +5,11 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { dirname, join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { metricsCommand, type MetricsFs, type MetricsOptions } from "../../src/commands/metrics.js";
-import { toCsv } from "../../src/run/metrics/csv.js";
-import { RUNS_COLUMNS, runsRows } from "../../src/run/metrics/runs-table.js";
-import { STEPS_COLUMNS, stepsRows } from "../../src/run/metrics/steps-table.js";
-import { STOPS_COLUMNS } from "../../src/run/metrics/stops-table.js";
-import { collectStats } from "../../src/run/stats/collect.js";
+import { toCsv } from "../../src/run/reports/metrics/csv.js";
+import { RUNS_COLUMNS, runsRows } from "../../src/run/reports/metrics/runs-table.js";
+import { STEPS_COLUMNS, stepsRows } from "../../src/run/reports/metrics/steps-table.js";
+import { STOPS_COLUMNS } from "../../src/run/reports/metrics/stops-table.js";
+import { collectStats } from "../../src/run/reports/stats/collect.js";
 
 let dir: string;
 let outside: string;

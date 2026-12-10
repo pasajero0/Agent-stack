@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { codemapBlocks } from "../../src/run/prompt-load.js";
-import { implementPrompt, reviewPrompt } from "../../src/run/engine/prompts-task.js";
+import { codemapBlocks } from "../../src/run/adapters/prompts/prompt-load.js";
+import { implementPrompt, reviewPrompt } from "../../src/run/adapters/prompts/prompts-task.js";
 
 const ROOT = new URL("../../", import.meta.url);
 const read = (rel: string): string => readFileSync(new URL(rel, ROOT), "utf8");

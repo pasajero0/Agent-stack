@@ -7,9 +7,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:f
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { roleSchemas } from "../../src/run/schemas.js";
-import { runDir } from "../../src/run/store.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { roleSchemas } from "../../src/run/core/rules/schemas.js";
+import { runDir } from "../../src/run/core/run-file/store.js";
 import { impl, makeFakeExecutable, quickRepo, repo, sh, text, type Json, type LoggedCall, type Repo } from "./engine-fixture.js";
 import { clarify, patchRun, scout, TASK_DESC } from "./engine-story-fixture.js";
 
@@ -106,17 +106,17 @@ describe("the scout call (scout1 AC-2, AC-3)", () => {
 describe("the worked case (scout1 AC-4)", () => {
   it("scout1 AC-4: the worked case gives exactly the scout map, by rename, and the progress line; the run goes to clarify", async () => {
     const r = repo();
-    write(r.dir, "src/run/engine/call.ts", "export {};\n");
+    write(r.dir, "src/run/blocks/role/call.ts", "export {};\n");
     mkdirSync(join(r.dir, "docs/specs/effort1"), { recursive: true });
     write(r.dir, "docs/specs/effort1/SPEC.md", "# effort1\n");
     sh(r.dir, "add", "-A");
     sh(r.dir, "commit", "-q", "-m", "chore: worked case");
-    expect(existsSync(join(r.dir, "src/run/engine/steps-scout.ts"))).toBe(false);
+    expect(existsSync(join(r.dir, "src/run/flows/planner/steps-scout.ts"))).toBe(false);
     r.script([
       scout([
-        { path: "src/run/engine/call.ts", lines: "59-133", why: "roleCall: one call,\nthe schema re-run, infra" },
+        { path: "src/run/blocks/role/call.ts", lines: "59-133", why: "roleCall: one call,\nthe schema re-run, infra" },
         { path: "./docs/specs/effort1/", why: "the routing block and its check messages" },
-        { path: "src/run/engine/steps-scout.ts", why: "where the new step goes" },
+        { path: "src/run/flows/planner/steps-scout.ts", why: "where the new step goes" },
       ]),
       clarify(),
     ]);
@@ -131,7 +131,7 @@ describe("the worked case (scout1 AC-4)", () => {
         "",
         "Run r-20261125-101500 · haiku · low · 2 places",
         "",
-        "- `src/run/engine/call.ts:59-133` — roleCall: one call, the schema re-run, infra",
+        "- `src/run/blocks/role/call.ts:59-133` — roleCall: one call, the schema re-run, infra",
         "- `docs/specs/effort1` — the routing block and its check messages",
         "",
       ].join("\n")

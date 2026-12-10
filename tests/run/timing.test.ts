@@ -1,9 +1,9 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { startRun } from "../../src/run/engine/index.js";
-import { closeStep, estimateText, openStep, timeFacts } from "../../src/run/engine/timing.js";
-import { times } from "../../src/run/time.js";
-import type { RunFile } from "../../src/run/types.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
+import { closeStep, estimateText, openStep, timeFacts } from "../../src/run/adapters/env/timing.js";
+import { times } from "../../src/run/core/rules/time.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
 import { impl, makeFakeExecutable, quickRepo, repo, text } from "./engine-fixture.js";
 import { plan, toPlanApprove } from "./engine-story-fixture.js";
 

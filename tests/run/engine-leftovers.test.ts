@@ -13,9 +13,9 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { startRun } from "../../src/run/engine/index.js";
-import { cleanupLine, realProcesses, type CleanupRecord } from "../../src/run/leftovers.js";
-import { lockedRunState } from "../../src/run/store.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
+import { cleanupLine, realProcesses, type CleanupRecord } from "../../src/run/adapters/process/leftovers.js";
+import { lockedRunState } from "../../src/run/core/run-file/store.js";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 

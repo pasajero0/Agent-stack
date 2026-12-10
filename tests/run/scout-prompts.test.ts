@@ -9,10 +9,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { readMapLines } from "../../src/run/engine/steps-scout.js";
-import { clarifyPrompt, planPrompt, specPrompt } from "../../src/run/prompts.js";
-import { runDir } from "../../src/run/store.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { readMapLines } from "../../src/run/flows/planner/steps-scout.js";
+import { clarifyPrompt, planPrompt, specPrompt } from "../../src/run/adapters/prompts/prompts.js";
+import { runDir } from "../../src/run/core/run-file/store.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 import { clarify, mergeSpec, patchRun, plan, scout, spec, TASK_DESC, toSpecMerge } from "./engine-story-fixture.js";
 

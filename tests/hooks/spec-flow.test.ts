@@ -1,11 +1,11 @@
 /**
- * Spec flow in the hooks (0.4.6): gates-lib's SPEC_FLOWS is a copy of src/run/spec-flow.ts's list, and
+ * Spec flow in the hooks (0.4.6): gates-lib's SPEC_FLOWS is a copy of src/run/core/config/spec-flow.ts's list, and
  * spec-gate in flow `branch` reads the spec from this branch. Spec: docs/specs/v04/SPEC.md, AC-83, AC-89.
  */
 import { afterAll, describe, expect, it } from "vitest";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { SPEC_FLOWS } from "../../src/run/spec-flow.js";
+import { SPEC_FLOWS } from "../../src/run/core/config/spec-flow.js";
 import { cleanupProjects, deployHarness, edit, git, patchGates, runHook, write } from "./fixture.js";
 
 afterAll(cleanupProjects);
@@ -46,7 +46,7 @@ const NO_ENV = { AGENT_STACK_RUN: "" };
 const codeEdit = (dir: string) => edit(join(dir, "src/app.ts"));
 
 describe("spec flow: one list of names (AC-83)", () => {
-  it("v04 AC-83: gates-lib's SPEC_FLOWS is the list in src/run/spec-flow.ts, in the same order", () => {
+  it("v04 AC-83: gates-lib's SPEC_FLOWS is the list in src/run/core/config/spec-flow.ts, in the same order", () => {
     const lib = readFileSync(join(__dirname, "../../templates/claude/hooks/gates-lib.sh"), "utf8");
     const m = /^SPEC_FLOWS="([^"]*)"$/m.exec(lib);
     expect(m?.[1]?.split(" ")).toEqual([...SPEC_FLOWS]);

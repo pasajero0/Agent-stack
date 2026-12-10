@@ -1,4 +1,4 @@
-import { RunError } from "../../src/run/errors.js";
+import { RunError } from "../../src/run/core/rules/errors.js";
 import { execFileSync } from "../child-env.js";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,7 +24,7 @@ import {
   slugify,
   softReset,
   taskDiffPaths,
-} from "../../src/run/git.js";
+} from "../../src/run/adapters/git/git.js";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 

@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { runCommand } from "../../src/commands/run.js";
-import { runDir } from "../../src/run/store.js";
+import { runDir } from "../../src/run/core/run-file/store.js";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { DESC, makeFakeExecutable, quietProcesses, repo, type Repo } from "./engine-fixture.js";
 import { clarify, scout, spec, TASK_DESC } from "./engine-story-fixture.js";

@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { METRICS_FORMAT, toCsv } from "../../src/run/metrics/csv.js";
-import { EVALS_COLUMNS, evalsTable } from "../../src/run/metrics/evals-table.js";
+import { METRICS_FORMAT, toCsv } from "../../src/run/reports/metrics/csv.js";
+import { EVALS_COLUMNS, evalsTable } from "../../src/run/reports/metrics/evals-table.js";
 
 let dir: string;
 beforeEach(() => {

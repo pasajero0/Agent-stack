@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { dataNotice } from "../../src/run/prompt-load.js";
+import { dataNotice } from "../../src/run/adapters/prompts/prompt-load.js";
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { countRun, sumCounts } from "../../src/run/stats/count.js";
-import type { GateRecord, LimitReason, RunFile, CycleRecord } from "../../src/run/types.js";
+import { countRun, sumCounts } from "../../src/run/reports/stats/count.js";
+import type { GateRecord, LimitReason, RunFile, CycleRecord } from "../../src/run/core/types/types.js";
 
 function task(id: string, attempts: number, commit: string | null): CycleRecord {
   return { id, taskBase: null, attempts, blockingCount: null, lastFeedback: null, checks: [], notes: [], allowedChanges: [], pendingChanges: [], commit };

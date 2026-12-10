@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
 import { impl, makeFakeExecutable, repo, review, sh, text } from "./engine-fixture.js";
 import {
   clarify,

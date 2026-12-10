@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chmodSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
 import { makeFakeExecutable, repo, sh, text, type Repo } from "./engine-fixture.js";
 import { clarify, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, twoTasksDone } from "./engine-story-fixture.js";
 

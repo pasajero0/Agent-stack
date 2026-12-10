@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { readRunStrict, runDir } from "../../src/run/store.js";
+import { readRunStrict, runDir } from "../../src/run/core/run-file/store.js";
 
 const ID = "r-20261204-000001";
 let dir: string;

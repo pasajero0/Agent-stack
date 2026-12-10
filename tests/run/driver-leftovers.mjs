@@ -5,9 +5,9 @@
 // signal: the run ends on a signal (the test sends SIGTERM). throw: 6 s after the pid file (the check's child) exists,
 // a timer throws an uncaught error.
 import { existsSync, readFileSync } from "node:fs";
-import { startRun } from "../../src/run/engine/index.ts";
-import { abortOnSignals } from "../../src/run/engine/signals.ts";
-import { realProcesses } from "../../src/run/leftovers.ts";
+import { startRun } from "../../src/run/flows/runner/index.ts";
+import { abortOnSignals } from "../../src/run/adapters/process/signals.ts";
+import { realProcesses } from "../../src/run/adapters/process/leftovers.ts";
 
 const [dir, mode, pidFile] = process.argv.slice(2);
 

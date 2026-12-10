@@ -4,9 +4,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { startRun } from "../../src/run/engine/index.js";
-import { findOwnerOnlyPaths, ownerOnlyWarning } from "../../src/run/engine/owner-only.js";
-import { runDir } from "../../src/run/store.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
+import { findOwnerOnlyPaths, ownerOnlyWarning } from "../../src/run/flows/runner/owner-only.js";
+import { runDir } from "../../src/run/core/run-file/store.js";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { makeFakeExecutable, repo, text } from "./engine-fixture.js";
 

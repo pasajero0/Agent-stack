@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { METRICS_FORMAT } from "../../src/run/metrics/csv.js";
-import { RUNS_COLUMNS } from "../../src/run/metrics/runs-table.js";
-import { STEPS_COLUMNS } from "../../src/run/metrics/steps-table.js";
-import { STOPS_COLUMNS } from "../../src/run/metrics/stops-table.js";
+import { METRICS_FORMAT } from "../../src/run/reports/metrics/csv.js";
+import { RUNS_COLUMNS } from "../../src/run/reports/metrics/runs-table.js";
+import { STEPS_COLUMNS } from "../../src/run/reports/metrics/steps-table.js";
+import { STOPS_COLUMNS } from "../../src/run/reports/metrics/stops-table.js";
 
 const read = (p: string): string => readFileSync(resolve(__dirname, "../..", p), "utf8");
 

@@ -14,8 +14,8 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { cancelRun, startRun } from "../../src/run/engine/index.js";
-import { realProcesses } from "../../src/run/leftovers.js";
+import { cancelRun, startRun } from "../../src/run/flows/runner/index.js";
+import { realProcesses } from "../../src/run/adapters/process/leftovers.js";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { DESC, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 

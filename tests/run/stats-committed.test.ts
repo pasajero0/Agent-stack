@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { driverTargetDefaults } from "../../src/claude/gates.js";
-import { emptyRole } from "../../src/run/stats/calls.js";
-import type { RunStats } from "../../src/run/stats/collect.js";
-import { countRun } from "../../src/run/stats/count.js";
-import { buildFactory } from "../../src/run/stats/factory.js";
-import { buildNorm } from "../../src/run/stats/norm.js";
-import { buildSlo } from "../../src/run/stats/slo.js";
-import { runTime } from "../../src/run/stats/time.js";
-import type { CycleRecord, RunFile, StepTime } from "../../src/run/types.js";
+import { emptyRole } from "../../src/run/reports/stats/calls.js";
+import type { RunStats } from "../../src/run/reports/stats/collect.js";
+import { countRun } from "../../src/run/reports/stats/count.js";
+import { buildFactory } from "../../src/run/reports/stats/factory.js";
+import { buildNorm } from "../../src/run/reports/stats/norm.js";
+import { buildSlo } from "../../src/run/reports/stats/slo.js";
+import { runTime } from "../../src/run/reports/stats/time.js";
+import type { CycleRecord, RunFile, StepTime } from "../../src/run/core/types/types.js";
 
 const NOW = new Date("2026-01-01T02:00:00Z");
 const task = (id: string, commit: string | null): CycleRecord =>

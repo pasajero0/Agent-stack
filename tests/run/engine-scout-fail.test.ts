@@ -7,8 +7,8 @@ import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { runDir } from "../../src/run/store.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { runDir } from "../../src/run/core/run-file/store.js";
 import { makeFakeExecutable, repo, text, type Json, type LoggedCall, type Repo } from "./engine-fixture.js";
 import { clarify, patchRun, scout, TASK_DESC } from "./engine-story-fixture.js";
 
@@ -35,8 +35,8 @@ vi.mock("node:fs", async (importOriginal) => {
   };
 });
 
-vi.mock("../../src/run/schemas-parse.js", async (importOriginal) => {
-  const s = await importOriginal<typeof import("../../src/run/schemas-parse.js")>();
+vi.mock("../../src/run/core/rules/schemas-parse.js", async (importOriginal) => {
+  const s = await importOriginal<typeof import("../../src/run/core/rules/schemas-parse.js")>();
   // A parse failure after `ok`: the call layer's schema check passed, the driver's parse does not.
   return { ...s, parseScout: (v: unknown) => (fail.parse ? "entries must be {path, lines?, why}[]" : s.parseScout(v)) };
 });

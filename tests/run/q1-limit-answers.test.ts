@@ -3,10 +3,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cleanupProjects, git } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { limitAnswers } from "../../src/run/engine/gates/limit.js";
-import { readRunStrict, runDir } from "../../src/run/store.js";
-import type { Routing } from "../../src/run/types.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { limitAnswers } from "../../src/run/flows/gates/limit.js";
+import { readRunStrict, runDir } from "../../src/run/core/run-file/store.js";
+import type { Routing } from "../../src/run/core/types/types.js";
 import { DESC, impl, lines, makeFakeExecutable, quickRepo, repo, review, sh, text, type Json, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

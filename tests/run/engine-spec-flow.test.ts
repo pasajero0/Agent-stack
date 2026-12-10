@@ -7,8 +7,8 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { resumeRun, startRun, statusRun } from "../../src/run/engine/index.js";
-import { SPEC_FLOWS } from "../../src/run/spec-flow.js";
+import { resumeRun, startRun, statusRun } from "../../src/run/flows/runner/index.js";
+import { SPEC_FLOWS } from "../../src/run/core/config/spec-flow.js";
 import { impl, makeFakeExecutable, repo, review, sh, text, type Repo } from "./engine-fixture.js";
 import { clarify, plan, prompter, scout, spec, SPEC_PATH, specMd, STAGE, TASK_DESC, twoTasksDone } from "./engine-story-fixture.js";
 

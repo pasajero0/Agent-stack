@@ -3,9 +3,9 @@
 // exits with the run's code. The test ends it with SIGINT or SIGKILL.
 // Run: node --experimental-transform-types --no-warnings --import ./ts-loader.mjs driver-ends.mjs
 //   <project dir> <start|resume>
-import { resumeRun, startRun } from "../../src/run/engine/index.ts";
-import { abortOnSignals } from "../../src/run/engine/signals.ts";
-import { realProcesses } from "../../src/run/leftovers.ts";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.ts";
+import { abortOnSignals } from "../../src/run/adapters/process/signals.ts";
+import { realProcesses } from "../../src/run/adapters/process/leftovers.ts";
 
 const [dir, mode] = process.argv.slice(2);
 

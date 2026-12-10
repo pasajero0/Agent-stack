@@ -5,12 +5,12 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, wr
 import { dirname, join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { metricsCommand, type MetricsFs, type MetricsOptions } from "../../src/commands/metrics.js";
-import { toCsv } from "../../src/run/metrics/csv.js";
-import { CALLS_COLUMNS } from "../../src/run/metrics/calls-table.js";
-import { DEFECTS_COLUMNS } from "../../src/run/metrics/defects-table.js";
-import { EVALS_COLUMNS } from "../../src/run/metrics/evals-table.js";
-import { GATES_COLUMNS } from "../../src/run/metrics/gates-table.js";
-import { HEALTH_COLUMNS } from "../../src/run/metrics/health-table.js";
+import { toCsv } from "../../src/run/reports/metrics/csv.js";
+import { CALLS_COLUMNS } from "../../src/run/reports/metrics/calls-table.js";
+import { DEFECTS_COLUMNS } from "../../src/run/reports/metrics/defects-table.js";
+import { EVALS_COLUMNS } from "../../src/run/reports/metrics/evals-table.js";
+import { GATES_COLUMNS } from "../../src/run/reports/metrics/gates-table.js";
+import { HEALTH_COLUMNS } from "../../src/run/reports/metrics/health-table.js";
 
 let dir: string;
 let outside: string;

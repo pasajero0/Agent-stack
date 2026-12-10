@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { awakeCommand, keepAwake, type Spawner } from "../../src/run/engine/keep-awake.js";
-import { valveCommand } from "../../src/run/engine/load-valve.js";
+import { awakeCommand, keepAwake, type Spawner } from "../../src/run/adapters/process/keep-awake.js";
+import { valveCommand } from "../../src/run/adapters/load/load-valve.js";
 
 describe("Q1 load guard: the valve", () => {
   it("Q1 load AC-4: a vitest check gets --maxWorkers=2", () => {

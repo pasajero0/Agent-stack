@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { runTime, sumTimes } from "../../src/run/stats/time.js";
-import type { RunFile, StepTime } from "../../src/run/types.js";
+import { runTime, sumTimes } from "../../src/run/reports/stats/time.js";
+import type { RunFile, StepTime } from "../../src/run/core/types/types.js";
 
 const NOW = new Date("2026-01-01T00:10:00Z");
 const e = (step: string, start: string, end: string | null): StepTime => ({ step, start, end }) as StepTime;

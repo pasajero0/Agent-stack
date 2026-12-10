@@ -8,12 +8,12 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
-import { cancelRun, resumeRun, startRun } from "../../src/run/engine/index.js";
-import { coveredBy, headTree, ranGreen } from "../../src/run/engine/test-files.js";
-import { writeRun } from "../../src/run/store.js";
+import { cancelRun, resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { coveredBy, headTree, ranGreen } from "../../src/run/blocks/check/test-files.js";
+import { writeRun } from "../../src/run/core/run-file/store.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Json, type Repo } from "./engine-fixture.js";
 import { clarify, plan, scout, spec, toPlanApprove, twoTasksDone } from "./engine-story-fixture.js";
-import type { RunFile } from "../../src/run/types.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

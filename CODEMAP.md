@@ -67,55 +67,149 @@ Layer: installer does not use the driver
 - `installer.ts` — Installs the chosen MCP servers through the provider, one by one, with a spinner.
 - `types.ts` — The types of an MCP server: its catalog definition and its config.
 
-### src/run
+### src/run/adapters/claude
 
-Layer: driver core uses only the shared kernel
+Layer: —
 
-- `ac-titles.ts` — Q1, defect 127: the tests of a diff that pin an acceptance criterion and were changed.
-- `allow-list.ts` — The driver's side of the allow list (allow1, ADR-0002): it calls `.claude/bin/allowed`, the one matcher, with spawnSync (no shell, a 10 s limit).
-- `checks.ts` — Runs the check commands of a task (test, lint, typecheck) as child processes and reads their result.
+- `args.ts` — The arguments of one Claude call: the scope, the child's env, and the argv (without the binary).
 - `claude.ts` — Starting Claude Code for one role and classifying how the call ended.
-- `command.ts` — How hints name the driver, and the harness floor.
-- `config.ts` — Reads the driver config of a repository from `.claude/gates.json` and fills in the defaults.
+- `result.ts` — Reading the result of one Claude call: the stream events, the last `result` event, and how the call ended.
+- `stream-lines.ts` — Pure parsers of a claude stream: whole lines out of chunks, and one line per tool a role starts.
+- `test-permissions.ts` — Q1: the implement role's Bash permission for `commands.testFile`: test file paths only, never a folder.
+- `types.ts` — The types of one Claude call: what it is given (`CallSpec`, `CallIo`, `CallScope`) and how it ended (`CallOutcome`).
+
+### src/run/adapters/env
+
+Layer: —
+
 - `deprecated.ts` — Files marked for deletion (Q1): the first line (the second one after a `#!` line) starts with `@deprecated delete:` and a reason.
 - `env.ts` — The machine and tool versions a run started with, for `run.json` `env`.
-- `errors.ts` — A refusal or error the driver reports to the user; `exitCode` is the process exit code.
-- `finding-text.ts` — The m1 cleaning of a spec finding text.
-- `gate.ts` — The prompters that ask the human at a gate, from the terminal or from a file.
-- `gates-raw.ts` — The one raw read of `.claude/gates.json` in the driver: builds the path once, reads and parses, never throws.
+- `stale-build.ts` — Q1: `agent-stack run` from this package's own repository, with a build older than the source.
+- `timing.ts` — The time of a run: one entry per step, work and waiting time, and an estimate from earlier runs.
+
+### src/run/adapters/git
+
+Layer: —
+
 - `git-index.ts` — A temporary git index of the pipeline driver: one work-tree snapshot that leaves the real index untouched.
 - `git.ts` — Git helpers of the pipeline driver.
-- `leftovers.ts` — Leftover processes of a run (stop1).
-- `listed-changes.ts` — Q1: the changes to existing tests that the implementer lists with a reason (`testChanges` in its output), and the lines the review gets about changed tests and a replaced verify.
-- `lists.ts` — Lists the driver core writes once: the deferrable limit kinds and the request sizes.
+
+### src/run/adapters/load
+
+Layer: —
+
+- `load-guard.ts` — The load guard of the driver (Q1), in layers: (1) the sensor reads the 1-minute load average before each step and once a minute while a check runs, and writes it to progress.log and the step's entry; (2) the light prints one warning line above `run.loadWarn`; (3) the load pause, before a step above `run.maxLoad`, cleans up the run's own processes and waits until the load is below `run.loadResume`, and after `holdMs` stops at gate:limit `load`.
 - `load-source.ts` — The load source of the driver (Q1 load guard): the 1-minute load average, the waits and the timings of the load pause.
-- `modes.ts` — What a run mode does.
+- `load-valve.ts` — The valve of the load guard (Q1): a vitest check runs with two workers; gates.json is not changed.
+
+### src/run/adapters/process
+
+Layer: —
+
+- `child-watch.ts` — The watch of one spawned child (a Claude call or a check) and the cleanup after it (watch1); the cleanup of the leftover processes of a driver killed with SIGKILL, at `--resume` (stop1 AC-5).
+- `keep-awake.ts` — Keep awake (Q1 load guard): while a run is live the machine does not sleep.
+- `leftovers.ts` — Leftover processes of a run (stop1).
 - `outer-sandbox.ts` — The driver started inside an OS sandbox (a chat's sandboxed Bash on macOS).
-- `plan-path.ts` — Where a story's plan file is.
 - `proc-list.ts` — The process list (stop1): reads it on macOS (`ps`) and Linux (`/proc` and `ps`) and parses it into entries.
 - `process-group.ts` — Defect 49: SIGKILL to the process group that a detached child leads, so what it started (test runners, servers) dies with it.
 - `process-watch.ts` — The own process set of one call or one check (watch1): the processes the driver counts as started by it, each a pid with its start time.
+- `signals.ts` — Handles the stop signals of the driver: it cleans up child processes and records the stop.
+
+### src/run/adapters/prompts
+
+Layer: —
+
 - `prompt-load.ts` — What the prompt builders share: loading the project's skills and agents, and wrapping data.
+- `prompts-task.ts` — Prompt builders for the task roles: implement and review.
 - `prompts.ts` — Prompt builders for the driver's planning roles (scout, clarify, spec, plan).
-- `role-schemas.ts` — JSON schemas of role outputs (for `--json-schema`).
+
+### src/run/adapters/run
+
+Layer: —
+
+- `context.ts` — What every step handler gets, and the interface a mode implements.
+- `gate.ts` — The prompters that ask the human at a gate, from the terminal or from a file.
+- `plan-file.ts` — The stage's plan file (`subtasks.json`) and spec as the driver reads them.
+- `progress.ts` — Seeing a run: one line per tool a role starts, `now.json` with the step in progress, and `progress.log`.
+
+### src/run/blocks/check
+
+Layer: —
+
+- `checks.ts` — Runs the check commands of a task (test, lint, typecheck) as child processes and reads their result.
+- `driver-check.ts` — A check the driver runs: the allow list before it, the watch around it, the lines about it (allow1, watch1, Q1).
+- `frozen-config.ts` — Check configs for the frozen-test check (frozen.ts): which files are check configs, and which changes to a test runner config only list new test files.
+- `frozen-manifest.ts` — Package manifests for the frozen-test check (frozen.ts), and the text helpers of its change lines.
+- `frozen.ts` — Frozen tests, check configs and package manifests: what a task may not weaken without the human.
+- `related-files.ts` — Q1: what the related check runs.
+- `skip-marks.ts` — The frozen-tests count's regex, built from the shared list of skip marks (src/shared/skip-marks.ts).
+- `task-changes.ts` — A task's changes to frozen tests, check configs and package manifests since its base (AC-66): the ones the human has not allowed, the test runner config changes that passed (defect 58), and the feedback text.
+- `task-core.ts` — Helpers every task step shares: the task, its base, the limit gate, build and lint items and a check timeout (the failed attempt is in cycle/retry.ts).
+- `test-files.ts` — Q1: the test files a task or a run added or changed, the `commands.testFile` command for them, and the record of the commands that ran green on a tree.
+
+### src/run/blocks/gate
+
+Layer: —
+
+- `card.ts` — Gate cards: built once per gate, kept in the run file, printed for a person and given to a program as JSON.
+- `common.ts` — What every gate uses: the prompter wait, the gate record, the comment after `r`, the human's feedback and the cost line.
+
+### src/run/blocks/role
+
+Layer: —
+
+- `call-attempt.ts` — One call as the engine runs it: the fuse check, the run file and the head and end lines, the network wait and restart (Q1), and the restart of a quiet call (Q1).
+- `call-limits.ts` — What one role call is given: the target, the fuse (AC-35), the limits and the call spec.
+- `call.ts` — One role call as the steps see it: the schema re-run (AC-37), infra and abort (AC-36, AC-51), and the endings that are a failed attempt or a role re-run (AC-38).
+- `role-bounds.ts` — Bounds of the spec and plan roles: the branch, no commit, only allowed paths.
+
+### src/run/core/config
+
+Layer: —
+
+- `allow-list.ts` — The driver's side of the allow list (allow1, ADR-0002): it calls `.claude/bin/allowed`, the one matcher, with spawnSync (no shell, a 10 s limit).
+- `command.ts` — How hints name the driver, and the harness floor.
+- `config.ts` — Reads the driver config of a repository from `.claude/gates.json` and fills in the defaults.
+- `gates-raw.ts` — The one raw read of `.claude/gates.json` in the driver: builds the path once, reads and parses, never throws.
+- `lists.ts` — Lists the driver core writes once: the deferrable limit kinds and the request sizes.
+- `modes.ts` — What a run mode does.
+- `plan-path.ts` — Where a story's plan file is.
 - `routing.ts` — The routing block of `.claude/gates.json`: which model and effort a task runs on.
+- `spec-flow.ts` — Spec flow (0.4.6, AC-83): how a human approves a spec.
+- `targets.ts` — Reads the driver targets (size and time limits) from the repository config, with defaults.
+
+### src/run/core/rules
+
+Layer: —
+
+- `ac-titles.ts` — Q1, defect 127: the tests of a diff that pin an acceptance criterion and were changed.
+- `errors.ts` — A refusal or error the driver reports to the user; `exitCode` is the process exit code.
+- `finding-text.ts` — The m1 cleaning of a spec finding text.
+- `listed-changes.ts` — Q1: the changes to existing tests that the implementer lists with a reason (`testChanges` in its output), and the lines the review gets about changed tests and a replaced verify.
+- `role-schemas.ts` — JSON schemas of role outputs (for `--json-schema`).
+- `schemas-parse.ts` — Typed parsing of role outputs: each `parse*` validates with `validateOutput` (schemas.ts), then returns the typed value or the mismatch text.
+- `schemas.ts` — Hand-written validation of role outputs, and their types.
+- `task-ids.ts` — The ids the driver gives its own tasks (ADR 0015, D2): `task-1` and the fixes `fix-<k>`.
+- `test-timeouts.ts` — Defect 134: is a red vitest run red only because tests hit their time limit?
+- `time.ts` — Pure time helpers of a run: read a run file's `steps` and format seconds.
+- `transitions.ts` — The step order as an explicit table: (step, event) → new `next`.
+
+### src/run/core/run-file
+
+Layer: —
+
 - `run-file-changes.ts` — Run file validation for a task's test change lists: `allowedChanges`, `pendingChanges`, `listedChanges` and `passedChanges`.
 - `run-file-fields.ts` — The field checks the run file validation is built from: each returns the typed value or throws `Malformed` with the field name.
 - `run-file-load.ts` — The load guard's fields of a run file (Q1): the `load` of a step entry and the `loadStop` of a gate:limit stop.
 - `run-file-measure.ts` — Run file validation for the fields that gate:measure writes: `measures` and `greenRuns`.
 - `run-file-records.ts` — The checks of the records inside a run file: a task's check, a gate, an answer, a card, a step time, and the rest.
 - `run-file.ts` — Run file validation: builds a fresh `RunFile` from parsed JSON, or names the first bad field.
-- `schemas-parse.ts` — Typed parsing of role outputs: each `parse*` validates with `validateOutput` (schemas.ts), then returns the typed value or the mismatch text.
-- `schemas.ts` — Hand-written validation of role outputs, and their types.
-- `spec-flow.ts` — Spec flow (0.4.6, AC-83): how a human approves a spec.
-- `stale-build.ts` — Q1: `agent-stack run` from this package's own repository, with a build older than the source.
 - `store.ts` — Reads and writes the run state files on disk, with a lock so two writers do not collide.
-- `stream-lines.ts` — Pure parsers of a claude stream: whole lines out of chunks, and one line per tool a role starts.
-- `targets.ts` — Reads the driver targets (size and time limits) from the repository config, with defaults.
-- `task-ids.ts` — The ids the driver gives its own tasks (ADR 0015, D2): `task-1` and the fixes `fix-<k>`.
-- `test-permissions.ts` — Q1: the implement role's Bash permission for `commands.testFile`: test file paths only, never a folder.
-- `test-timeouts.ts` — Defect 134: is a red vitest run red only because tests hit their time limit?
-- `time.ts` — Pure time helpers of a run: read a run file's `steps` and format seconds.
+
+### src/run/core/types
+
+Layer: —
+
 - `types-load.ts` — Load guard types of the driver (`agent-stack run`).
 - `types-measure.ts` — Measurement types of the driver (`agent-stack run`).
 - `types-modules.ts` — Types that other run modules own (run config, spec flow, routing, run env, spec output, cleanup record, process entry).
@@ -123,86 +217,13 @@ Layer: driver core uses only the shared kernel
 - `types-steps.ts` — The steps of a run (`agent-stack run`).
 - `types.ts` — Shared types of the pipeline driver (`agent-stack run`).
 
-### src/run/engine
-
-Layer: step machine uses the core, not reports or the installer
-
-- `accept-card.ts` — What gate:accept says about deferred tasks (defer1 AC-2): which ids the final check runs, and the card lines; and each task's test change lines.
-- `call-attempt.ts` — One call as the engine runs it: the fuse check, the run file and the head and end lines, the network wait and restart (Q1), and the restart of a quiet call (Q1).
-- `call-limits.ts` — What one role call is given: the target, the fuse (AC-35), the limits and the call spec.
-- `call.ts` — One role call as the steps see it: the schema re-run (AC-37), infra and abort (AC-36, AC-51), and the endings that are a failed attempt or a role re-run (AC-38).
-- `cancel.ts` — `run --cancel`: mark a run cancelled and free the lock; branches and commits stay.
-- `card.ts` — Gate cards: built once per gate, kept in the run file, printed for a person and given to a program as JSON.
-- `child-watch.ts` — The watch of one spawned child (a Claude call or a check) and the cleanup after it (watch1); the cleanup of the leftover processes of a driver killed with SIGKILL, at `--resume` (stop1 AC-5).
-- `command.ts` — Old place of src/run/command.ts, kept until a human deletes it.
-- `context.ts` — What every step handler gets, and the interface a mode implements.
-- `defer.ts` — gate:limit `d <reason>`: defer the stopped plan task.
-- `drive.ts` — What start, resume and cancel share: the options, the error guard, the mode lookup, the tree and lock checks, and `drive` (build the context, run the loop).
-- `driver-check.ts` — A check the driver runs: the allow list before it, the watch around it, the lines about it (allow1, watch1, Q1).
-- `end-run.ts` — One end of a run (ADR 0019, used twice, one block): the loop, the stale cleanup-off cancel in `drive` and the cancel at gate:cleanup-off all end a run here, so every end closes the step, saves, releases the lock, runs the end step (metrics) and prints the end text.
-- `end-texts.ts` — The texts the run prints at its end.
-- `from-plan.ts` — `run story --from-plan <stage>` (ADR 0016): the runner over the approved plan.
-- `frozen-config.ts` — Check configs for the frozen-test check (frozen.ts): which files are check configs, and which changes to a test runner config only list new test files.
-- `frozen-manifest.ts` — Package manifests for the frozen-test check (frozen.ts), and the text helpers of its change lines.
-- `frozen.ts` — Frozen tests, check configs and package manifests: what a task may not weaken without the human.
-- `index.ts` — Engine entry points: start here; resume in resume.ts, cancel in cancel.ts, status in status.ts, the shared helpers in drive.ts.
-- `keep-awake.ts` — Keep awake (Q1 load guard): while a run is live the machine does not sleep.
-- `load-guard.ts` — The load guard of the driver (Q1), in layers: (1) the sensor reads the 1-minute load average before each step and once a minute while a check runs, and writes it to progress.log and the step's entry; (2) the light prints one warning line above `run.loadWarn`; (3) the load pause, before a step above `run.maxLoad`, cleans up the run's own processes and waits until the load is below `run.loadResume`, and after `holdMs` stops at gate:limit `load`.
-- `load-valve.ts` — The valve of the load guard (Q1): a vitest check runs with two workers; gates.json is not changed.
-- `loop.ts` — The engine loop: the handler for `next` returns an event, the table gives the new `next`, the run file is written, repeat.
-- `owner-only.ts` — Owner-only paths in a task description (defect 151): a role cannot edit files under `.claude/` (only the Owner or agent-stack update does), so a description that names one wastes an attempt.
-- `plan-commit.ts` — The end of a `run plan` (ADR 0016, amendment 2026-12-07): the approved plan goes next to the spec, in git, and one commit `docs(<stage>): spec and plan` holds both.
-- `plan-file.ts` — The stage's plan file (`subtasks.json`) and spec as the driver reads them.
-- `plan-helpers.ts` — Helpers the plan step and gate:plan-approve share; this module imports no step file, so a gate imports it without a cycle.
-- `progress.ts` — Seeing a run: one line per tool a role starts, `now.json` with the step in progress, and `progress.log`.
-- `prompt-load.ts` — Old place of src/run/prompt-load.ts, kept until a human deletes it.
-- `prompts-task.ts` — Prompt builders for the task roles: implement and review.
-- `related-files.ts` — Q1: what the related check runs.
-- `replace-verify.ts` — gate:limit `e <command>`: replace the stopped plan task's verify.
-- `replan.ts` — replan1: the answer `p <reason>` and plain `p` at gate:spec-approve after a change.
-- `resume.ts` — `run --resume`: continue a stopped or interrupted run at its next step.
-- `role-bounds.ts` — Bounds of the spec and plan roles: the branch, no commit, only allowed paths.
-- `signals.ts` — Handles the stop signals of the driver: it cleans up child processes and records the stop.
-- `skip-marks.ts` — The frozen-tests count's regex, built from the shared list of skip marks (src/shared/skip-marks.ts).
-- `spec-change.ts` — Spec flow branch: has the approved spec changed, and how gate:spec-approve approves or restores the change (v04 AC-88; defer1 Contract "Spec change", AC-4, AC-5, AC-11).
-- `spec-criteria.ts` — What a spec change means for the plan (replan1): the AC ids added, changed and removed, and the sub-tasks not done.
-- `spec-findings.ts` — The spec review findings file `<stage folder>/spec-findings.md` and what the gate:spec-approve card shows of it.
-- `spec-helpers.ts` — Helpers the spec step and the spec gates share; this module imports no step file, so a gate imports it without a cycle.
-- `status.ts` — `run --status`: prints a run and changes nothing.
-- `steps-common.ts` — Steps both modes share: base-check here, and the registry of the task steps.
-- `steps-plan.ts` — Story mode: the plan step; gate:plan-approve is in gates/plan-approve.ts.
-- `steps-scout.ts` — The scout step (scout1).
-- `steps-spec.ts` — Story mode: the spec step on `spec/<stage>`; gate:spec-merge and gate:spec-approve are in gates/.
-- `steps-story.ts` — Story mode: clarify, gate:answers (gates/answers.ts), then spec / plan (steps-spec.ts, steps-plan.ts) and the common task loop with `run.attempts` attempts (cycle1 AC-9).
-- `steps-task.ts` — Task mode: `task/<slug>` from HEAD, base-check, task-1, and fix tasks fix-<k> from gate:accept.
-- `task-changes.ts` — A task's changes to frozen tests, check configs and package manifests since its base (AC-66): the ones the human has not allowed, the test runner config changes that passed (defect 58), and the feedback text.
-- `task-core.ts` — Helpers every task step shares: the task, its base, the limit gate, build and lint items and a check timeout (the failed attempt is in cycle/retry.ts).
-- `test-files.ts` — Q1: the test files a task or a run added or changed, the `commands.testFile` command for them, and the record of the commands that ran green on a tree.
-- `timing.ts` — The time of a run: one entry per step, work and waiting time, and an estimate from earlier runs.
-- `transitions.ts` — The step order as an explicit table: (step, event) → new `next`.
-- `watch.ts` — `run --watch`: the run live, read only from its run folder.
-
-### src/run/engine/cycle
-
-Layer: —
-
-- `checks.ts` — The checks step.
-- `commit.ts` — The commit step.
-- `generate.ts` — The generate step: `commands.generate` runs after each implement call, so a script, not a model, writes those files.
-- `implement.ts` — The implement step and the outputs of earlier calls.
-- `related.ts` — The related step: `commands.related`, after the review passed or was skipped, right before the commit (Q1).
-- `retry.ts` — A failed attempt: a new attempt or gate:limit.
-- `review-rule.ts` — The review rule: skip the review or not, and its depth, from the task diff only (never the task text or isRisky).
-- `review.ts` — The review step.
-
-### src/run/engine/gates
+### src/run/flows/gates
 
 Layer: —
 
 - `accept.ts` — gate:accept and its card.
 - `answers.ts` — gate:answers (stage id, epic split) and the stage-id helpers it and the clarify step share.
 - `cleanup-off.ts` — gate:cleanup-off (Q1): the driver does not run unattended with process cleanup off.
-- `common.ts` — What every gate uses: the prompter wait, the gate record, the comment after `r`, the human's feedback and the cost line.
 - `final-check.ts` — What gate:accept and gate:measure share: the final check, the source they decide on, and the fix task of a reject.
 - `limit-card.ts` — The gate:limit card's prompt text and answers; a new attempt names the retry route (effort1 AC-11, AC-20), except after tests-changed, where it keeps the route of the attempt before (Q1).
 - `limit.ts` — gate:limit and its card.
@@ -213,9 +234,59 @@ Layer: —
 - `spec-approve.ts` — gate:spec-approve and its card.
 - `spec-merge.ts` — gate:spec-merge: waits until the spec is on the base ref (exit 3 every time it is not, AC-10, AC-47); then creates `<stage>-<slug>` from the base ref and goes to plan (AC-11).
 
-### src/run/metrics
+### src/run/flows/planner
 
-Layer: reports read run files only
+Layer: —
+
+- `from-plan.ts` — `run story --from-plan <stage>` (ADR 0016): the runner over the approved plan.
+- `plan-commit.ts` — The end of a `run plan` (ADR 0016, amendment 2026-12-07): the approved plan goes next to the spec, in git, and one commit `docs(<stage>): spec and plan` holds both.
+- `plan-helpers.ts` — Helpers the plan step and gate:plan-approve share; this module imports no step file, so a gate imports it without a cycle.
+- `replan.ts` — replan1: the answer `p <reason>` and plain `p` at gate:spec-approve after a change.
+- `spec-change.ts` — Spec flow branch: has the approved spec changed, and how gate:spec-approve approves or restores the change (v04 AC-88; defer1 Contract "Spec change", AC-4, AC-5, AC-11).
+- `spec-criteria.ts` — What a spec change means for the plan (replan1): the AC ids added, changed and removed, and the sub-tasks not done.
+- `spec-findings.ts` — The spec review findings file `<stage folder>/spec-findings.md` and what the gate:spec-approve card shows of it.
+- `spec-helpers.ts` — Helpers the spec step and the spec gates share; this module imports no step file, so a gate imports it without a cycle.
+- `steps-plan.ts` — Story mode: the plan step; gate:plan-approve is in gates/plan-approve.ts.
+- `steps-scout.ts` — The scout step (scout1).
+- `steps-spec.ts` — Story mode: the spec step on `spec/<stage>`; gate:spec-merge and gate:spec-approve are in gates/.
+- `steps-story.ts` — Story mode: clarify, gate:answers (gates/answers.ts), then spec / plan (steps-spec.ts, steps-plan.ts) and the common task loop with `run.attempts` attempts (cycle1 AC-9).
+
+### src/run/flows/runner
+
+Layer: —
+
+- `cancel.ts` — `run --cancel`: mark a run cancelled and free the lock; branches and commits stay.
+- `drive.ts` — What start, resume and cancel share: the options, the error guard, the mode lookup, the tree and lock checks, and `drive` (build the context, run the loop).
+- `end-run.ts` — One end of a run (ADR 0019, used twice, one block): the loop, the stale cleanup-off cancel in `drive` and the cancel at gate:cleanup-off all end a run here, so every end closes the step, saves, releases the lock, runs the end step (metrics) and prints the end text.
+- `end-texts.ts` — The texts the run prints at its end.
+- `index.ts` — Engine entry points: start here; resume in resume.ts, cancel in cancel.ts, status in status.ts, the shared helpers in drive.ts.
+- `loop.ts` — The engine loop: the handler for `next` returns an event, the table gives the new `next`, the run file is written, repeat.
+- `owner-only.ts` — Owner-only paths in a task description (defect 151): a role cannot edit files under `.claude/` (only the Owner or agent-stack update does), so a description that names one wastes an attempt.
+- `resume.ts` — `run --resume`: continue a stopped or interrupted run at its next step.
+- `status.ts` — `run --status`: prints a run and changes nothing.
+- `watch.ts` — `run --watch`: the run live, read only from its run folder.
+
+### src/run/flows/task-cycle
+
+Layer: —
+
+- `accept-card.ts` — What gate:accept says about deferred tasks (defer1 AC-2): which ids the final check runs, and the card lines; and each task's test change lines.
+- `checks.ts` — The checks step.
+- `commit.ts` — The commit step.
+- `defer.ts` — gate:limit `d <reason>`: defer the stopped plan task.
+- `generate.ts` — The generate step: `commands.generate` runs after each implement call, so a script, not a model, writes those files.
+- `implement.ts` — The implement step and the outputs of earlier calls.
+- `related.ts` — The related step: `commands.related`, after the review passed or was skipped, right before the commit (Q1).
+- `replace-verify.ts` — gate:limit `e <command>`: replace the stopped plan task's verify.
+- `retry.ts` — A failed attempt: a new attempt or gate:limit.
+- `review-rule.ts` — The review rule: skip the review or not, and its depth, from the task diff only (never the task text or isRisky).
+- `review.ts` — The review step.
+- `steps-common.ts` — Steps both modes share: base-check here, and the registry of the task steps.
+- `steps-task.ts` — Task mode: `task/<slug>` from HEAD, base-check, task-1, and fix tasks fix-<k> from gate:accept.
+
+### src/run/reports/metrics
+
+Layer: —
 
 - `archive.ts` — `agent-stack metrics archive <version>` (spec metrics1, AC-5, AC-9, AC-10, AC-14): packs the new run folders of `.claude/tmp/runs/` into `docs/metrics/runs/runs-<version>.tgz`.
 - `calls-table.ts` — The `calls.csv` table (spec metrics2, AC-5, AC-12, AC-15).
@@ -231,17 +302,9 @@ Layer: reports read run files only
 - `stops-table.ts` — The `stops.csv` table (spec metrics1, AC-4, AC-7).
 - `tasks-table.ts` — The `tasks.csv` table (0.6.10): one row per task record of each run.
 
-### src/run/model
+### src/run/reports/stats
 
 Layer: —
-
-- `args.ts` — The arguments of one Claude call: the scope, the child's env, and the argv (without the binary).
-- `result.ts` — Reading the result of one Claude call: the stream events, the last `result` event, and how the call ended.
-- `types.ts` — The types of one Claude call: what it is given (`CallSpec`, `CallIo`, `CallScope`) and how it ended (`CallOutcome`).
-
-### src/run/stats
-
-Layer: reports read run files only
 
 - `calls.ts` — Per-run call outcomes for `run --stats` (spec stats1, AC-5, AC-10, AC-15, AC-19).
 - `collect.ts` — Collect every run folder for `run --stats` (spec stats1, AC-2, AC-9, AC-12, AC-18, AC-20).
@@ -294,40 +357,137 @@ Layer: helpers take nothing
 - src/commands → src/claude: 9
 - src/commands → src/detect: 3
 - src/commands → src/mcp: 4
-- src/commands → src/run: 7
-- src/commands → src/run/engine: 1
-- src/commands → src/run/metrics: 11
-- src/commands → src/run/stats: 3
+- src/commands → src/run/adapters/env: 2
+- src/commands → src/run/adapters/git: 2
+- src/commands → src/run/core/config: 2
+- src/commands → src/run/core/run-file: 1
+- src/commands → src/run/flows/runner: 1
+- src/commands → src/run/reports/metrics: 11
+- src/commands → src/run/reports/stats: 3
 - src/commands → src/shared: 2
 - src/commands → src/usage: 4
 - src/commands → src/utils: 13
 - src/detect → src/utils: 1
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1
-- src/run → src/run/model: 2
-- src/run → src/shared: 5
-- src/run → src/utils: 12
-- src/run/engine → src/run: 149
-- src/run/engine → src/run/engine/cycle: 6
-- src/run/engine → src/run/engine/gates: 21
-- src/run/engine → src/run/model: 1
-- src/run/engine → src/shared: 4
-- src/run/engine → src/utils: 11
-- src/run/engine/cycle → src/run: 15
-- src/run/engine/cycle → src/run/engine: 31
-- src/run/engine/cycle → src/utils: 1
-- src/run/engine/gates → src/run: 32
-- src/run/engine/gates → src/run/engine: 57
-- src/run/engine/gates → src/shared: 1
-- src/run/metrics → src/run: 13
-- src/run/metrics → src/run/stats: 10
-- src/run/metrics → src/utils: 7
-- src/run/model → src/run: 1
-- src/run/model → src/utils: 1
-- src/run/stats → src/run: 17
-- src/run/stats → src/run/metrics: 5
-- src/run/stats → src/run/model: 1
-- src/run/stats → src/utils: 3
+- src/run/adapters/claude → src/run/adapters/process: 2
+- src/run/adapters/claude → src/utils: 2
+- src/run/adapters/env → src/run/adapters/git: 1
+- src/run/adapters/env → src/run/core/rules: 2
+- src/run/adapters/env → src/run/core/run-file: 1
+- src/run/adapters/env → src/shared: 1
+- src/run/adapters/git → src/run/core/rules: 1
+- src/run/adapters/load → src/run/adapters/process: 2
+- src/run/adapters/load → src/run/adapters/run: 1
+- src/run/adapters/load → src/run/blocks/check: 1
+- src/run/adapters/load → src/utils: 1
+- src/run/adapters/process → src/run/core/rules: 1
+- src/run/adapters/process → src/run/core/run-file: 3
+- src/run/adapters/prompts → src/run/adapters/claude: 1
+- src/run/adapters/prompts → src/run/adapters/run: 1
+- src/run/adapters/prompts → src/run/core/config: 1
+- src/run/adapters/prompts → src/run/core/rules: 2
+- src/run/adapters/run → src/run/adapters/git: 1
+- src/run/adapters/run → src/run/adapters/prompts: 1
+- src/run/adapters/run → src/run/core/config: 4
+- src/run/adapters/run → src/run/core/rules: 3
+- src/run/adapters/run → src/run/core/run-file: 1
+- src/run/adapters/run → src/utils: 1
+- src/run/blocks/check → src/run/adapters/claude: 1
+- src/run/blocks/check → src/run/adapters/env: 1
+- src/run/blocks/check → src/run/adapters/git: 8
+- src/run/blocks/check → src/run/adapters/load: 2
+- src/run/blocks/check → src/run/adapters/process: 3
+- src/run/blocks/check → src/run/adapters/run: 3
+- src/run/blocks/check → src/run/core/config: 1
+- src/run/blocks/check → src/run/core/rules: 6
+- src/run/blocks/check → src/run/core/run-file: 1
+- src/run/blocks/check → src/shared: 1
+- src/run/blocks/check → src/utils: 2
+- src/run/blocks/gate → src/run/adapters/run: 2
+- src/run/blocks/gate → src/run/blocks/role: 1
+- src/run/blocks/gate → src/run/core/rules: 3
+- src/run/blocks/role → src/run/adapters/claude: 1
+- src/run/blocks/role → src/run/adapters/git: 1
+- src/run/blocks/role → src/run/adapters/process: 2
+- src/run/blocks/role → src/run/adapters/run: 3
+- src/run/blocks/role → src/run/blocks/check: 1
+- src/run/blocks/role → src/run/core/rules: 4
+- src/run/blocks/role → src/run/core/run-file: 1
+- src/run/core/config → src/run/core/rules: 4
+- src/run/core/config → src/shared: 4
+- src/run/core/config → src/utils: 4
+- src/run/core/rules → src/run/core/config: 3
+- src/run/core/rules → src/utils: 3
+- src/run/core/run-file → src/run/core/config: 5
+- src/run/core/run-file → src/run/core/rules: 1
+- src/run/core/run-file → src/utils: 4
+- src/run/flows/gates → src/run/adapters/env: 4
+- src/run/flows/gates → src/run/adapters/git: 6
+- src/run/flows/gates → src/run/adapters/run: 16
+- src/run/flows/gates → src/run/blocks/check: 8
+- src/run/flows/gates → src/run/blocks/gate: 19
+- src/run/flows/gates → src/run/blocks/role: 1
+- src/run/flows/gates → src/run/core/config: 8
+- src/run/flows/gates → src/run/core/rules: 12
+- src/run/flows/gates → src/run/core/run-file: 3
+- src/run/flows/gates → src/run/flows/planner: 13
+- src/run/flows/gates → src/run/flows/runner: 1
+- src/run/flows/gates → src/run/flows/task-cycle: 3
+- src/run/flows/gates → src/shared: 1
+- src/run/flows/planner → src/run/adapters/git: 6
+- src/run/flows/planner → src/run/adapters/prompts: 6
+- src/run/flows/planner → src/run/adapters/run: 19
+- src/run/flows/planner → src/run/blocks/check: 4
+- src/run/flows/planner → src/run/blocks/gate: 7
+- src/run/flows/planner → src/run/blocks/role: 9
+- src/run/flows/planner → src/run/core/config: 5
+- src/run/flows/planner → src/run/core/rules: 21
+- src/run/flows/planner → src/run/core/run-file: 3
+- src/run/flows/planner → src/run/flows/gates: 5
+- src/run/flows/planner → src/run/flows/task-cycle: 4
+- src/run/flows/planner → src/shared: 2
+- src/run/flows/planner → src/utils: 2
+- src/run/flows/runner → src/run/adapters/env: 4
+- src/run/flows/runner → src/run/adapters/git: 4
+- src/run/flows/runner → src/run/adapters/load: 1
+- src/run/flows/runner → src/run/adapters/process: 9
+- src/run/flows/runner → src/run/adapters/prompts: 1
+- src/run/flows/runner → src/run/adapters/run: 8
+- src/run/flows/runner → src/run/blocks/check: 2
+- src/run/flows/runner → src/run/blocks/gate: 5
+- src/run/flows/runner → src/run/core/config: 14
+- src/run/flows/runner → src/run/core/rules: 10
+- src/run/flows/runner → src/run/core/run-file: 8
+- src/run/flows/runner → src/run/flows/gates: 4
+- src/run/flows/runner → src/run/flows/planner: 2
+- src/run/flows/runner → src/run/flows/task-cycle: 4
+- src/run/flows/runner → src/shared: 1
+- src/run/flows/runner → src/utils: 4
+- src/run/flows/task-cycle → src/run/adapters/claude: 1
+- src/run/flows/task-cycle → src/run/adapters/git: 8
+- src/run/flows/task-cycle → src/run/adapters/load: 1
+- src/run/flows/task-cycle → src/run/adapters/prompts: 2
+- src/run/flows/task-cycle → src/run/adapters/run: 10
+- src/run/flows/task-cycle → src/run/blocks/check: 20
+- src/run/flows/task-cycle → src/run/blocks/gate: 5
+- src/run/flows/task-cycle → src/run/blocks/role: 4
+- src/run/flows/task-cycle → src/run/core/config: 4
+- src/run/flows/task-cycle → src/run/core/rules: 17
+- src/run/flows/task-cycle → src/run/core/run-file: 3
+- src/run/flows/task-cycle → src/run/flows/planner: 2
+- src/run/flows/task-cycle → src/utils: 2
+- src/run/reports/metrics → src/run/adapters/git: 1
+- src/run/reports/metrics → src/run/core/rules: 8
+- src/run/reports/metrics → src/run/core/run-file: 4
+- src/run/reports/metrics → src/run/reports/stats: 10
+- src/run/reports/metrics → src/utils: 7
+- src/run/reports/stats → src/run/adapters/claude: 1
+- src/run/reports/stats → src/run/core/config: 4
+- src/run/reports/stats → src/run/core/rules: 11
+- src/run/reports/stats → src/run/core/run-file: 2
+- src/run/reports/stats → src/run/reports/metrics: 5
+- src/run/reports/stats → src/utils: 3
 - src/shared → src/utils: 1
 - src/usage → src/utils: 2
 
@@ -335,26 +495,26 @@ Layer: helpers take nothing
 
 Files allowed to call `driverCheck`:
 
-- `src/run/engine/driver-check.ts`
-- `src/run/engine/steps-spec.ts`
+- `src/run/blocks/check/driver-check.ts`
+- `src/run/flows/planner/steps-spec.ts`
 
 Files allowed to call `recordGate`:
 
-- `src/run/engine/defer.ts`
-- `src/run/engine/drive.ts`
-- `src/run/engine/gates/accept.ts`
-- `src/run/engine/gates/answers.ts`
-- `src/run/engine/gates/cleanup-off.ts`
-- `src/run/engine/gates/common.ts`
-- `src/run/engine/gates/limit.ts`
-- `src/run/engine/gates/measure.ts`
-- `src/run/engine/gates/plan-approve.ts`
-- `src/run/engine/gates/plan-finish.ts`
-- `src/run/engine/gates/spec-approve.ts`
-- `src/run/engine/gates/spec-merge.ts`
-- `src/run/engine/replace-verify.ts`
-- `src/run/engine/replan.ts`
-- `src/run/engine/spec-change.ts`
+- `src/run/blocks/gate/common.ts`
+- `src/run/flows/gates/accept.ts`
+- `src/run/flows/gates/answers.ts`
+- `src/run/flows/gates/cleanup-off.ts`
+- `src/run/flows/gates/limit.ts`
+- `src/run/flows/gates/measure.ts`
+- `src/run/flows/gates/plan-approve.ts`
+- `src/run/flows/gates/plan-finish.ts`
+- `src/run/flows/gates/spec-approve.ts`
+- `src/run/flows/gates/spec-merge.ts`
+- `src/run/flows/planner/replan.ts`
+- `src/run/flows/planner/spec-change.ts`
+- `src/run/flows/runner/drive.ts`
+- `src/run/flows/task-cycle/defer.ts`
+- `src/run/flows/task-cycle/replace-verify.ts`
 
 - layer violations: 0
 - one-entry violations: 0

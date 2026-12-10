@@ -1,9 +1,9 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { limitAnswers } from "../../src/run/engine/gates/limit-card.js";
-import { answerName } from "../../src/run/engine/card.js";
-import type { Routing } from "../../src/run/types.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { limitAnswers } from "../../src/run/flows/gates/limit-card.js";
+import { answerName } from "../../src/run/blocks/gate/card.js";
+import type { Routing } from "../../src/run/core/types/types.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 import { patchRun, plan, toPlanApprove, twoTasksDone, TWO_TASKS, type PlanSubtask } from "./engine-story-fixture.js";
 

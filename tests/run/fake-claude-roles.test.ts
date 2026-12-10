@@ -4,8 +4,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FAKE, quickRepo } from "./engine-fixture.js";
-import { reviewPlan } from "../../src/run/engine/cycle/review-rule.js";
-import { loadRunConfig } from "../../src/run/config.js";
+import { reviewPlan } from "../../src/run/flows/task-cycle/review-rule.js";
+import { loadRunConfig } from "../../src/run/core/config/config.js";
 
 let dir = "";
 let script = "";

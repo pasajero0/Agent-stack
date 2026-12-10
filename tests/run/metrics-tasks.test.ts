@@ -3,11 +3,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { metricsCommand } from "../../src/commands/metrics.js";
-import type { Cell } from "../../src/run/metrics/csv.js";
-import { RUNS_COLUMNS, runsRows } from "../../src/run/metrics/runs-table.js";
-import { TASKS_COLUMNS, tasksRows } from "../../src/run/metrics/tasks-table.js";
-import { collectStats } from "../../src/run/stats/collect.js";
-import type { RunFile } from "../../src/run/types.js";
+import type { Cell } from "../../src/run/reports/metrics/csv.js";
+import { RUNS_COLUMNS, runsRows } from "../../src/run/reports/metrics/runs-table.js";
+import { TASKS_COLUMNS, tasksRows } from "../../src/run/reports/metrics/tasks-table.js";
+import { collectStats } from "../../src/run/reports/stats/collect.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
 
 const ID = "r-20261120-101500";
 

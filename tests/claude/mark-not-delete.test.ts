@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { markReason } from "../../src/run/deprecated.js";
+import { markReason } from "../../src/run/adapters/env/deprecated.js";
 
 const AGENT = join(__dirname, "..", "..", "templates", "claude", "agents", "implementer.md");
 const text = readFileSync(AGENT, "utf-8").replace(/\s+/g, " ");

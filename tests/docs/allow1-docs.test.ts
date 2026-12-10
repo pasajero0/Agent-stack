@@ -23,7 +23,7 @@ describe("allow1 docs", () => {
     expect(row).toMatch(/"run": \{ "allowedCommands": \["[^"]+"/);
   });
 
-  it("allow1 AC-15: CODEMAP names src/run/allow-list.ts and templates/claude/bin/allowed", () => {
+  it("allow1 AC-15: CODEMAP names src/run/core/config/allow-list.ts and templates/claude/bin/allowed", () => {
     const codemap = read("CODEMAP.md");
     let heading = "";
     const named = codemap.split(/\r?\n/).filter((line) => {

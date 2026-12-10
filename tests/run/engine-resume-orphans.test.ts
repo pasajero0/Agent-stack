@@ -5,8 +5,8 @@
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import type { ProcEntry, ProcessIo } from "../../src/run/leftovers.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import type { ProcEntry, ProcessIo } from "../../src/run/adapters/process/leftovers.js";
 import { DEAD_PID, DESC, impl, makeFakeExecutable, repo, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

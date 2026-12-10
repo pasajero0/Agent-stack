@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { startRun } from "../../src/run/engine/index.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 import { patchRun, clarify, scout, TASK_DESC } from "./engine-story-fixture.js";
 
@@ -53,7 +53,7 @@ describe("grill1 answers card", () => {
     const { minor: _m, ...old } = run.proposal as Record<string, unknown>;
     patchRun(r, { proposal: old as typeof run.proposal, card: null });
     const lines: string[] = [];
-    const { resumeRun } = await import("../../src/run/engine/index.js");
+    const { resumeRun } = await import("../../src/run/flows/runner/index.js");
     expect(await resumeRun({ ...r.opts(), out: (l: string) => lines.push(l) })).toBe(3);
     const card = r.run().card;
     expect(card?.facts.some((f) => /^m\d+:/.test(f))).toBe(false);

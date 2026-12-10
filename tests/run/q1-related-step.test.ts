@@ -6,8 +6,8 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { transition } from "../../src/run/engine/transitions.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { transition } from "../../src/run/core/rules/transitions.js";
 import { DESC, impl, makeFakeExecutable, quickRepo, repo, review, sh, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

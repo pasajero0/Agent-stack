@@ -1,16 +1,16 @@
 /** Defect 149: a file command over the allow-list limit is split; the parts run one after another. */
 import { describe, expect, it, vi } from "vitest";
-import type { CheckRun } from "../../src/run/checks.js";
-import type { Ctx } from "../../src/run/engine/context.js";
+import type { CheckRun } from "../../src/run/blocks/check/checks.js";
+import type { Ctx } from "../../src/run/adapters/run/context.js";
 
 const seen = vi.hoisted(() => ({ cmds: [] as string[], red: new Set<string>() }));
-vi.mock("../../src/run/allow-list.js", () => ({
+vi.mock("../../src/run/core/config/allow-list.js", () => ({
   checkAllowed: () => ({ kind: "allowed" }),
   checkFailed: () => "",
   cleanCommand: (c: string) => c,
 }));
-vi.mock("../../src/run/checks.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../src/run/checks.js")>()),
+vi.mock("../../src/run/blocks/check/checks.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/run/blocks/check/checks.js")>()),
   runCheck: vi.fn(async (cmd: string): Promise<CheckRun> => {
     seen.cmds.push(cmd);
     const red = [...seen.red].some((r) => cmd.includes(r));
@@ -18,9 +18,9 @@ vi.mock("../../src/run/checks.js", async (importOriginal) => ({
   }),
 }));
 
-import { runCheckParts } from "../../src/run/engine/driver-check.js";
-import { relatedCommand } from "../../src/run/engine/related-files.js";
-import { splitFileCommand, testFileCommand } from "../../src/run/engine/test-files.js";
+import { runCheckParts } from "../../src/run/blocks/check/driver-check.js";
+import { relatedCommand } from "../../src/run/blocks/check/related-files.js";
+import { splitFileCommand, testFileCommand } from "../../src/run/blocks/check/test-files.js";
 
 const files = (n: number): string[] => Array.from({ length: n }, (_, i) => `tests/some/deeply/nested/folder/with/a/long/path/file-number-${i}.test.ts`);
 

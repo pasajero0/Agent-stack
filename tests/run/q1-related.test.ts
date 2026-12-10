@@ -6,9 +6,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { loadRunConfig } from "../../src/run/config.js";
-import { cannotAnalyse, directImporters, relatedCommand, relatedSources } from "../../src/run/engine/related-files.js";
-import { startRun } from "../../src/run/engine/index.js";
+import { loadRunConfig } from "../../src/run/core/config/config.js";
+import { cannotAnalyse, directImporters, relatedCommand, relatedSources } from "../../src/run/blocks/check/related-files.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 

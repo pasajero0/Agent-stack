@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { startRun } from "../../src/run/engine/index.js";
-import { removedAcTitles } from "../../src/run/listed-changes.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
+import { removedAcTitles } from "../../src/run/core/rules/listed-changes.js";
 import { DESC, impl, makeFakeExecutable, repo, review, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { defectsTable } from "../../src/run/metrics/defects-table.js";
-import { METRICS_FORMAT } from "../../src/run/metrics/csv.js";
-import { collectStats } from "../../src/run/stats/collect.js";
-import { buildFactory, factoryLines } from "../../src/run/stats/factory.js";
-import { statsRun } from "../../src/run/stats/run.js";
-import type { RunFile } from "../../src/run/types.js";
+import { defectsTable } from "../../src/run/reports/metrics/defects-table.js";
+import { METRICS_FORMAT } from "../../src/run/reports/metrics/csv.js";
+import { collectStats } from "../../src/run/reports/stats/collect.js";
+import { buildFactory, factoryLines } from "../../src/run/reports/stats/factory.js";
+import { statsRun } from "../../src/run/reports/stats/run.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
 
 const NOW = new Date("2026-12-01T00:00:00Z");
 

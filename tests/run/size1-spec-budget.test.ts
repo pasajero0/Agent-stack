@@ -7,9 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, git } from "../hooks/fixture.js";
-import { startRun } from "../../src/run/engine/index.js";
-import { SPEC_BUDGET, specBudget } from "../../src/run/engine/spec-helpers.js";
-import { specPrompt } from "../../src/run/prompts.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
+import { SPEC_BUDGET, specBudget } from "../../src/run/flows/planner/spec-helpers.js";
+import { specPrompt } from "../../src/run/adapters/prompts/prompts.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 import { clarify, scout, spec, SPEC_PATH, specMd, TASK_DESC } from "./engine-story-fixture.js";
 

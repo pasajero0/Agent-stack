@@ -4,11 +4,11 @@ import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { join } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { callClaude } from "../../src/run/claude.js";
-import { buildArgs, callScope, PROJECT_ONLY_ENV } from "../../src/run/model/args.js";
-import { DENIAL_MAX, denialLine } from "../../src/run/model/result.js";
-import type { CallSpec, CallIo, CallScope } from "../../src/run/model/types.js";
-import type { Role } from "../../src/run/types.js";
+import { callClaude } from "../../src/run/adapters/claude/claude.js";
+import { buildArgs, callScope, PROJECT_ONLY_ENV } from "../../src/run/adapters/claude/args.js";
+import { DENIAL_MAX, denialLine } from "../../src/run/adapters/claude/result.js";
+import type { CallSpec, CallIo, CallScope } from "../../src/run/adapters/claude/types.js";
+import type { Role } from "../../src/run/core/types/types.js";
 
 type Commands = { test: string; lint: string; verify: string };
 type Common = Pick<CallSpec, "model" | "maxTurns" | "schema" | "budgetUsd">;

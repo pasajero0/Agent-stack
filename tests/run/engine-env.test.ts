@@ -4,8 +4,8 @@ import { platform, release } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, write } from "../hooks/fixture.js";
-import { resumeRun, startRun, type EngineOptions } from "../../src/run/engine/index.js";
-import { listRuns, newRunId, runDir } from "../../src/run/store.js";
+import { resumeRun, startRun, type EngineOptions } from "../../src/run/flows/runner/index.js";
+import { listRuns, newRunId, runDir } from "../../src/run/core/run-file/store.js";
 import { toolVersion } from "../../src/shared/tool-version.js";
 import { DESC, FAKE, impl, makeFakeExecutable, quickRepo, repo, text } from "./engine-fixture.js";
 

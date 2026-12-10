@@ -2,13 +2,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { CALL_KINDS, CALL_ROLES } from "../../src/run/stats/calls.js";
-import { collectStats } from "../../src/run/stats/collect.js";
-import { statsJson } from "../../src/run/stats/format.js";
-import { METRICS_FORMAT, toCsv, type Cell } from "../../src/run/metrics/csv.js";
-import { CALLS_COLUMNS, callsRows } from "../../src/run/metrics/calls-table.js";
-import { STEPS_COLUMNS, stepsRows } from "../../src/run/metrics/steps-table.js";
-import type { RunFile } from "../../src/run/types.js";
+import { CALL_KINDS, CALL_ROLES } from "../../src/run/reports/stats/calls.js";
+import { collectStats } from "../../src/run/reports/stats/collect.js";
+import { statsJson } from "../../src/run/reports/stats/format.js";
+import { METRICS_FORMAT, toCsv, type Cell } from "../../src/run/reports/metrics/csv.js";
+import { CALLS_COLUMNS, callsRows } from "../../src/run/reports/metrics/calls-table.js";
+import { STEPS_COLUMNS, stepsRows } from "../../src/run/reports/metrics/steps-table.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
 
 const NOW = new Date("2026-01-05T00:10:00Z");
 
