@@ -6,15 +6,15 @@ import { RunError } from "../errors.js";
 import { nonePrompter } from "../gate.js";
 import { readSpecFlow } from "../config.js";
 import { requireSameFlow } from "../spec-flow.js";
-import { releaseLock, writeRun } from "../store.js";
+import { writeRun } from "../store.js";
 import type { RunFile } from "../types.js";
 import { answerName, GateChanged } from "./card.js";
-import { closeStep, openStep } from "./timing.js";
+import { endRun } from "./end-run.js";
 import { cancelHint, Interrupted, resumeHint, type Ctx, type StepHandler } from "./context.js";
 import { CommandRefused } from "./driver-check.js";
 import { acceptGate } from "./gates/accept.js";
 import { limitGate } from "./gates/limit.js";
-import { cancelledText, finishedText } from "./end-texts.js";
+import { closeStep, openStep } from "./timing.js";
 import { DeferFailed } from "./defer.js";
 import { measureGate } from "./gates/measure.js";
 import { guardLoad } from "./load-guard.js";
@@ -132,19 +132,12 @@ export async function runLoop(ctx: Ctx): Promise<ExitCode> {
         delete run.loadStop;
       }
       run.next = t.next;
-      run.status = t.status;
-      writeRun(ctx.projectDir, run);
       if (t.status === "finished" || t.status === "cancelled") {
-        releaseLock(ctx.projectDir);
-        try {
-          await ctx.atEnd?.(ctx.projectDir, run.id, ctx.out);
-        } catch (e) {
-          // Q1: the end step never changes how the run ends.
-          ctx.out(`End step failed: ${e instanceof Error ? e.message : String(e)}`);
-        }
-        ctx.out(t.status === "finished" ? finishedText(run) : cancelledText(ctx.projectDir, run));
+        await endRun(ctx, run, t.status);
         return 0;
       }
+      run.status = t.status;
+      writeRun(ctx.projectDir, run);
     }
   } catch (e) {
     // A gate refused under --answer keeps waiting, so its entry stays open (AC-70, AC-81).

@@ -5,13 +5,13 @@
  */
 import { RunError } from "../../errors.js";
 import { nonePrompter } from "../../gate.js";
-import { releaseLock, writeRun } from "../../store.js";
+import { writeRun } from "../../store.js";
 import type { CardAnswer } from "../../types.js";
 import { A, cardText, Facts, GateChanged, invalid, readAnswer, readLine, showCard } from "../card.js";
 import { commandName } from "../command.js";
 import { resumeHint, type Ctx } from "../context.js";
 import { answerSourceOf, ask, recordGate } from "./common.js";
-import { cancelledText } from "../end-texts.js";
+import { endRun } from "../end-run.js";
 
 export type CleanupOffOutcome = "go-on" | "cancel" | "wait";
 
@@ -91,11 +91,9 @@ export async function cleanupOffGate(ctx: Ctx, reason: string): Promise<CleanupO
       }
       if (s === "c") {
         recordGate(ctx, "gate:cleanup-off", "cancel");
+        // Only a gate's own cancel clears its card here; the loop clears it before the transition.
         run.card = null;
-        run.status = "cancelled";
-        writeRun(ctx.projectDir, run);
-        releaseLock(ctx.projectDir);
-        ctx.out(cancelledText(ctx.projectDir, run));
+        await endRun(ctx, run, "cancelled");
         return "cancel";
       }
       invalid(ctx, "Answer g (go on without cleanup) or c (cancel).");

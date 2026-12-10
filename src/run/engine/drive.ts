@@ -5,10 +5,10 @@
 import { outOf } from "../../utils/out-of.js";
 import { RunError } from "../errors.js";
 import { answersPrompter, nonePrompter, selectPrompter, type Prompter } from "../gate.js";
-import { cancelledText } from "./end-texts.js";
+import { endRun } from "./end-run.js";
 import { ask, recordGate } from "./gates/common.js";
 import { dirtyPaths } from "../git.js";
-import { lockedRunState, readLock, releaseLock, writeRun } from "../store.js";
+import { lockedRunState, readLock, writeRun } from "../store.js";
 import { cleanupOffLine, markCheckOnce } from "../leftovers.js";
 import { realProcesses, type ProcessIo } from "../proc-list.js";
 import type { AnswerSource, Mode, RunFile } from "../types.js";
@@ -97,11 +97,9 @@ async function markCheckAtStart(ctx: Ctx): Promise<string | null | typeof CANCEL
         // Q1: `c` still cancels the run, though the gate is gone.
         await ask(ctx, "cleanup-off> ");
         recordGate(ctx, "gate:cleanup-off", "cancel");
+        // Only this cancel clears the stale card here; the loop clears it before the transition.
         ctx.run.card = null;
-        ctx.run.status = "cancelled";
-        writeRun(ctx.projectDir, ctx.run);
-        releaseLock(ctx.projectDir);
-        ctx.out(cancelledText(ctx.projectDir, ctx.run));
+        await endRun(ctx, ctx.run, "cancelled");
         return CANCELLED;
       }
       if (first !== "g") {

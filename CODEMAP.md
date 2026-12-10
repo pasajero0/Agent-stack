@@ -131,6 +131,7 @@ Layer: step machine uses the core, not reports or the installer
 - `defer.ts` — gate:limit `d <reason>`: defer the stopped plan task.
 - `drive.ts` — What start, resume and cancel share: the options, the error guard, the mode lookup, the tree and lock checks, and `drive` (build the context, run the loop).
 - `driver-check.ts` — A check the driver runs: the allow list before it, the watch around it, the lines about it (allow1, watch1, Q1).
+- `end-run.ts` — One end of a run (ADR 0019, used twice, one block): the loop, the stale cleanup-off cancel in `drive` and the cancel at gate:cleanup-off all end a run here, so every end closes the step, saves, releases the lock, runs the end step (metrics) and prints the end text.
 - `end-texts.ts` — The texts the run prints at its end.
 - `from-plan.ts` — `run story --from-plan <stage>` (ADR 0016): the runner over the approved plan.
 - `frozen-config.ts` — Check configs for the frozen-test check (frozen.ts): which files are check configs, and which changes to a test runner config only list new test files.
@@ -289,7 +290,7 @@ Layer: helpers take nothing
 - src/run → src/run/model: 2
 - src/run → src/utils: 12
 - src/run/engine → src/claude: 2
-- src/run/engine → src/run: 132
+- src/run/engine → src/run: 133
 - src/run/engine → src/run/engine/cycle: 6
 - src/run/engine → src/run/engine/gates: 20
 - src/run/engine → src/run/model: 1
