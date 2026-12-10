@@ -10,7 +10,7 @@ import type { GateRecord, RunFile } from "../types.js";
 import { resumeHint, type Ctx } from "./context.js";
 import type { RunConfig } from "../types-modules.js";
 import { requireClean, under } from "./role-bounds.js";
-import { commandName } from "./command.js";
+import { commandName } from "../command.js";
 
 /**
  * The spec size budget by the size confirmed at gate:answers. Why: run r-20261130-004515 (a task the human called

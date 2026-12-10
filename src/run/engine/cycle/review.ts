@@ -10,7 +10,7 @@ import { parseReview } from "../../schemas-parse.js";
 import { judgeCall } from "../call.js";
 import type { Ctx, StepHandler } from "../context.js";
 import { specPath } from "../plan-file.js";
-import { DESIGN_WORKER, logMissingWorkers } from "../prompt-load.js";
+import { DESIGN_WORKER, logMissingWorkers } from "../../prompt-load.js";
 import { baseOf, taskOf, taskRelatedSources, toLimit } from "../task-core.js";
 import { taskNext } from "../transitions.js";
 import { lastImplement, START_NOTE } from "./implement.js";

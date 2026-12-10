@@ -6,7 +6,7 @@ import { RunError } from "../errors.js";
 import { lockedRunState, pidAlive, readLock, readRunStrict, releaseLock, writeRun } from "../store.js";
 import type { ExitCode } from "./loop.js";
 import { cancelledText } from "./end-texts.js";
-import { commandName } from "./command.js";
+import { commandName } from "../command.js";
 import { outOf } from "../../utils/out-of.js";
 import { guard, type EngineOptions } from "./drive.js";
 import { sweepAwake } from "./keep-awake.js";

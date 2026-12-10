@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun } from "../../src/run/engine/index.js";
-import { commandName } from "../../src/run/engine/command.js";
+import { commandName } from "../../src/run/command.js";
 import { readPlan } from "../../src/run/engine/plan-file.js";
 import { loadRunConfig } from "../../src/run/config.js";
 import { RunError } from "../../src/run/errors.js";

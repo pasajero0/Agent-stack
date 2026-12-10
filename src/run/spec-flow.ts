@@ -5,7 +5,7 @@
  * - `branch` (one person): spec, plan and code stay in the current branch; gate:spec-approve approves it.
  */
 import { RunError } from "./errors.js";
-import { commandName } from "./engine/command.js";
+import { commandName } from "./command.js";
 import type { SpecFlow } from "./types.js";
 
 export const SPEC_FLOWS = ["merge", "branch"] as const satisfies readonly SpecFlow[];

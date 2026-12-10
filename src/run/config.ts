@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { DEFAULT_STAGE_PATTERN } from "../shared/stage-pattern.js";
 import { RunError } from "./errors.js";
 import type { Fuse, RunConfig } from "./types-modules.js";
-import { commandName } from "./engine/command.js";
+import { commandName } from "./command.js";
 import { DEFAULT_SPEC_FLOW, isSpecFlow, specFlowNames, type SpecFlow } from "./spec-flow.js";
 import { checkRouting, type Routing } from "./routing.js";
 import { isRecord } from "../utils/is-record.js";

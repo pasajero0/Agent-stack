@@ -10,7 +10,7 @@ import {
 } from "../run/engine/index.js";
 import { fstatSync } from "node:fs";
 import { statsRun } from "../run/stats/run.js";
-import { commandName } from "../run/engine/command.js";
+import { commandName } from "../run/command.js";
 import type { ProcessIo } from "../run/proc-list.js";
 import { CELLS, show } from "../run/routing.js";
 import { ANSWER_BY, ANSWER_GROUND } from "../run/run-file-records.js";

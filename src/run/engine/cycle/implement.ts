@@ -16,14 +16,14 @@ import { NetworkStop, roleCall } from "../call.js";
 import { resumeHint, type Ctx, type StepHandler, type TaskInfo } from "../context.js";
 import { requireAllowed, runCheckStep } from "../driver-check.js";
 import { planName } from "../plan-file.js";
-import { DESIGN_WORKER, logMissingWorkers } from "../prompt-load.js";
+import { DESIGN_WORKER, logMissingWorkers } from "../../prompt-load.js";
 import { implementRoute } from "../plan-helpers.js";
 import { requireBranch } from "../role-bounds.js";
 import { taskOf, toLimit } from "../task-core.js";
 import { failAttempt } from "./retry.js";
 import { taskNext } from "../transitions.js";
 import { specChanged, toSpecApprove } from "../spec-change.js";
-import { commandName } from "../command.js";
+import { commandName } from "../../command.js";
 
 const short = (sha: string): string => sha.slice(0, 7);
 const CONTINUE = "continue from `git status`.";

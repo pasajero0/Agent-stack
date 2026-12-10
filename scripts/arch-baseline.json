@@ -68,6 +68,7 @@
     {"file":"src/run/allow-list.ts","name":"AllowList"},
     {"file":"src/run/allow-list.ts","name":"DRIVER_COMMANDS"},
     {"file":"src/run/checks.ts","name":"failingLines"},
+    {"file":"src/run/command.ts","name":"HARNESS_FLOOR"},
     {"file":"src/run/config.ts","name":"Language"},
     {"file":"src/run/deprecated.ts","name":"Marked"},
     {"file":"src/run/deprecated.ts","name":"markReason"},
@@ -78,7 +79,6 @@
     {"file":"src/run/engine/call.ts","name":"NoOutputReason"},
     {"file":"src/run/engine/call.ts","name":"OneCallResult"},
     {"file":"src/run/engine/card.ts","name":"CUT"},
-    {"file":"src/run/engine/command.ts","name":"HARNESS_FLOOR"},
     {"file":"src/run/engine/cycle/checks.ts","name":"needsRerun"},
     {"file":"src/run/engine/cycle/implement.ts","name":"NETWORK_FEEDBACK"},
     {"file":"src/run/engine/cycle/review-rule.ts","name":"NEVER_SKIP"},
@@ -220,12 +220,8 @@
   ],
   "entries": [
     { "file": "src/claude/harness.ts", "import": "import { checkRouting } from \"../run/routing.js\";" },
-    { "file": "src/run/allow-list.ts", "import": "import { commandName } from \"./engine/command.js\";" },
     { "file": "src/run/claude.ts", "import": "import { lineSplitter, toolLines } from \"./engine/progress.js\";" },
-    { "file": "src/run/config.ts", "import": "import { commandName } from \"./engine/command.js\";" },
-    { "file": "src/run/prompts.ts", "import": "import { loadSkill, loadSkillRules, mapSection } from \"./engine/prompt-load.js\";" },
     { "file": "src/run/schemas.ts", "import": "import { cleanFindingText } from \"./engine/spec-findings.js\";" },
-    { "file": "src/run/spec-flow.ts", "import": "import { commandName } from \"./engine/command.js\";" },
     { "file": "src/run/metrics/runs-table.ts", "import": "import { hasTaskCommit } from \"../engine/end-texts.js\";" }
   ]
 }

@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, w
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { toolVersion } from "../../src/shared/tool-version.js";
-import { commandName, HARNESS_FLOOR, requireHarness } from "../../src/run/engine/command.js";
+import { commandName, HARNESS_FLOOR, requireHarness } from "../../src/run/command.js";
 
 const dirs: string[] = [];
 afterEach(() => {

@@ -13,7 +13,7 @@ import { findTask } from "./context.js";
 import type { ExitCode } from "./loop.js";
 import { parseNext } from "./transitions.js";
 import { requirePlanOnResume, specPath } from "./plan-file.js";
-import { commandName, requireHarness } from "./command.js";
+import { commandName, requireHarness } from "../command.js";
 import { sweepAwake } from "./keep-awake.js";
 import { cleanUpDeadDriver } from "./child-watch.js";
 import { drive, guard, lockRefusal, modeSteps, refuseDirty, type EngineOptions } from "./drive.js";

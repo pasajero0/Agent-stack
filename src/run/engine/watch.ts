@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { outOf } from "../../utils/out-of.js";
 import { readLock, readRun, runDir } from "../store.js";
-import { commandName } from "./command.js";
+import { commandName } from "../command.js";
 import { resumeHint } from "./context.js";
 import { sweepAwake, type Killer } from "./keep-awake.js";
 import { clock, times } from "../time.js";

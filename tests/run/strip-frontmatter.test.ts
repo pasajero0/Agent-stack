@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { workerSection } from "../../src/run/engine/prompt-load.js";
+import { workerSection } from "../../src/run/prompt-load.js";
 
 /** The body a worker file with this text gives: the last line of its section. */
 function bodyOf(text: string): string {

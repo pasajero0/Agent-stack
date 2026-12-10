@@ -10,7 +10,7 @@ import type { ClarifyOutput } from "../../schemas.js";
 import { runDir } from "../../store.js";
 import type { AnswerRecord } from "../../types.js";
 import { A, decisionFacts, Facts, invalid, showCard, type CardInput } from "../card.js";
-import { commandName } from "../command.js";
+import { commandName } from "../../command.js";
 import { resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { proposalOf } from "../spec-helpers.js";
 import type { StepEvent } from "../transitions.js";

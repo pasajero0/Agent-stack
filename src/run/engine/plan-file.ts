@@ -14,7 +14,7 @@ import { isReservedId } from "../task-ids.js";
 import { criterionText } from "../prompts.js";
 import type { RunFile } from "../types.js";
 import type { RunConfig } from "../types-modules.js";
-import { commandName } from "./command.js";
+import { commandName } from "../command.js";
 import type { Complexity, Tier } from "./context.js";
 
 /** One sub-task of a story's plan: one entry of the plan file. */

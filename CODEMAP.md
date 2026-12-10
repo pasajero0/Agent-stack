@@ -75,6 +75,7 @@ Layer: driver core uses only the shared kernel
 - `allow-list.ts` — The driver's side of the allow list (allow1, ADR-0002): it calls `.claude/bin/allowed`, the one matcher, with spawnSync (no shell, a 10 s limit).
 - `checks.ts` — Runs the check commands of a task (test, lint, typecheck) as child processes and reads their result.
 - `claude.ts` — Starting Claude Code for one role and classifying how the call ended.
+- `command.ts` — How hints name the driver, and the harness floor.
 - `config.ts` — Reads the driver config of a repository from `.claude/gates.json` and fills in the defaults.
 - `deprecated.ts` — Files marked for deletion (Q1): the first line (the second one after a `#!` line) starts with `@deprecated delete:` and a reason.
 - `env.ts` — The machine and tool versions a run started with, for `run.json` `env`.
@@ -91,6 +92,7 @@ Layer: driver core uses only the shared kernel
 - `proc-list.ts` — The process list (stop1): reads it on macOS (`ps`) and Linux (`/proc` and `ps`) and parses it into entries.
 - `process-group.ts` — Defect 49: SIGKILL to the process group that a detached child leads, so what it started (test runners, servers) dies with it.
 - `process-watch.ts` — The own process set of one call or one check (watch1): the processes the driver counts as started by it, each a pid with its start time.
+- `prompt-load.ts` — What the prompt builders share: loading the project's skills and agents, and wrapping data.
 - `prompts.ts` — Prompt builders for the driver's planning roles (scout, clarify, spec, plan).
 - `role-schemas.ts` — JSON schemas of role outputs (for `--json-schema`).
 - `routing.ts` — The routing block of `.claude/gates.json`: which model and effort a task runs on.
@@ -128,7 +130,7 @@ Layer: step machine uses the core, not reports or the installer
 - `cancel.ts` — `run --cancel`: mark a run cancelled and free the lock; branches and commits stay.
 - `card.ts` — Gate cards: built once per gate, kept in the run file, printed for a person and given to a program as JSON.
 - `child-watch.ts` — The watch of one spawned child (a Claude call or a check) and the cleanup after it (watch1); the cleanup of the leftover processes of a driver killed with SIGKILL, at `--resume` (stop1 AC-5).
-- `command.ts` — How hints name the driver, and the harness floor.
+- `command.ts` — Old place of src/run/command.ts, kept until a human deletes it.
 - `context.ts` — What every step handler gets, and the interface a mode implements.
 - `defer.ts` — gate:limit `d <reason>`: defer the stopped plan task.
 - `drive.ts` — What start, resume and cancel share: the options, the error guard, the mode lookup, the tree and lock checks, and `drive` (build the context, run the loop).
@@ -148,7 +150,7 @@ Layer: step machine uses the core, not reports or the installer
 - `plan-file.ts` — The stage's plan file (`subtasks.json`) and spec as the driver reads them.
 - `plan-helpers.ts` — Helpers the plan step and gate:plan-approve share; this module imports no step file, so a gate imports it without a cycle.
 - `progress.ts` — Seeing a run: one line per tool a role starts, `now.json` with the step in progress, and `progress.log`.
-- `prompt-load.ts` — What the prompt builders share: loading the project's skills and agents, and wrapping data.
+- `prompt-load.ts` — Old place of src/run/prompt-load.ts, kept until a human deletes it.
 - `prompts-task.ts` — Prompt builders for the task roles: implement and review.
 - `related-files.ts` — Q1: what the related check runs.
 - `replace-verify.ts` — gate:limit `e <command>`: replace the stopped plan task's verify.
@@ -286,8 +288,8 @@ Layer: helpers take nothing
 - src/commands → src/claude: 9
 - src/commands → src/detect: 3
 - src/commands → src/mcp: 4
-- src/commands → src/run: 6
-- src/commands → src/run/engine: 2
+- src/commands → src/run: 7
+- src/commands → src/run/engine: 1
 - src/commands → src/run/metrics: 11
 - src/commands → src/run/stats: 3
 - src/commands → src/shared: 1
@@ -296,21 +298,21 @@ Layer: helpers take nothing
 - src/detect → src/utils: 1
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1
-- src/run → src/run/engine: 6
+- src/run → src/run/engine: 2
 - src/run → src/run/model: 2
-- src/run → src/shared: 2
+- src/run → src/shared: 3
 - src/run → src/utils: 12
-- src/run/engine → src/run: 138
+- src/run/engine → src/run: 149
 - src/run/engine → src/run/engine/cycle: 6
 - src/run/engine → src/run/engine/gates: 21
 - src/run/engine → src/run/model: 1
-- src/run/engine → src/shared: 3
+- src/run/engine → src/shared: 2
 - src/run/engine → src/utils: 12
-- src/run/engine/cycle → src/run: 13
-- src/run/engine/cycle → src/run/engine: 34
+- src/run/engine/cycle → src/run: 16
+- src/run/engine/cycle → src/run/engine: 31
 - src/run/engine/cycle → src/utils: 1
-- src/run/engine/gates → src/run: 28
-- src/run/engine/gates → src/run/engine: 59
+- src/run/engine/gates → src/run: 30
+- src/run/engine/gates → src/run/engine: 57
 - src/run/metrics → src/run: 12
 - src/run/metrics → src/run/engine: 1
 - src/run/metrics → src/run/stats: 10
@@ -348,7 +350,7 @@ Files allowed to call `recordGate`:
 - `src/run/engine/replan.ts`
 - `src/run/engine/spec-change.ts`
 
-- layer violations: 8
+- layer violations: 4
 - one-entry violations: 0
 - clone pairs in src/run: 36
 - files without a header: 0

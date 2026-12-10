@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { codemapBlocks, plannerSection, workerSection } from "../../src/run/engine/prompt-load.js";
+import { codemapBlocks, plannerSection, workerSection } from "../../src/run/prompt-load.js";
 import { implementPrompt, reviewPrompt } from "../../src/run/engine/prompts-task.js";
 import { planPrompt } from "../../src/run/prompts.js";
 

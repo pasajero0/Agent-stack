@@ -18,7 +18,7 @@ import { deletePlan, newPlanPath, parsePlan, planPath, planSha256, readSpec } fr
 import { effectiveList } from "./plan-helpers.js";
 import { checkReplan, leftoverPasses, newEntry, replanEntries, replanning, replanPrompt, type PlanEntry, type Replanning } from "./replan.js";
 import { boundedRole, requireBranch, requireClean, withFeedback, type RoleMark } from "./role-bounds.js";
-import { PLANNER_WORKER, logMissingWorkers, plannerSection } from "./prompt-load.js";
+import { PLANNER_WORKER, logMissingWorkers, plannerSection } from "../prompt-load.js";
 import { lastCallOutput } from "./cycle/implement.js";
 import { toLimit } from "./task-core.js";
 import { readMapLines, scoutMapPath } from "./steps-scout.js";

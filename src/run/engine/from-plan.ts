@@ -8,7 +8,7 @@ import { dirname } from "node:path";
 import { RunError } from "../errors.js";
 import { branchExists, git, slugify } from "../git.js";
 import type { RunFile } from "../types.js";
-import { commandName } from "./command.js";
+import { commandName } from "../command.js";
 import { newTask, type StartInput, type StartPlan } from "./context.js";
 import { trackedPlanPath } from "./plan-commit.js";
 import { deletePlan, newPlanPath, parsePlan, specPath } from "./plan-file.js";

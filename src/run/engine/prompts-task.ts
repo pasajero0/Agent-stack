@@ -4,7 +4,7 @@ import { allowedCommandLines } from "../model/args.js";
 import { reviewChangeLines } from "../listed-changes.js";
 import type { TestConflict } from "../schemas.js";
 import { PLAN_FILE } from "./plan-file.js";
-import { DESIGN_WORKER, codemapBlocks, dataNotice, dataTag, loadAgent, portabilityLines, workerSection } from "./prompt-load.js";
+import { DESIGN_WORKER, codemapBlocks, dataNotice, dataTag, loadAgent, portabilityLines, workerSection } from "../prompt-load.js";
 
 /**
  * The design words of the hired worker and the CODEMAP Blocks section (ADR 0019), ending with an empty line. They go

@@ -8,7 +8,7 @@ import { nonePrompter } from "../../gate.js";
 import { writeRun } from "../../store.js";
 import type { CardAnswer } from "../../types.js";
 import { A, answerLoop, cardText, Facts, GateChanged, readAnswer, showCard } from "../card.js";
-import { commandName } from "../command.js";
+import { commandName } from "../../command.js";
 import { resumeHint, type Ctx } from "../context.js";
 import { answerSourceOf, ask, recordGate } from "./common.js";
 import { endRun } from "../end-run.js";

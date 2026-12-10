@@ -21,7 +21,7 @@ import { stageOf } from "./spec-helpers.js";
 import { planHandlers } from "./steps-plan.js";
 import { specHandlers } from "./steps-spec.js";
 import { readMapLines, scout, scoutMapPath } from "./steps-scout.js";
-import { commandName } from "./command.js";
+import { commandName } from "../command.js";
 
 export { offeredStageId, stageIdProblem, usedStageIds } from "./gates/answers.js";
 

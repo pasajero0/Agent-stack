@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../utils/is-record.js";
 import { RunError } from "./errors.js";
-import { commandName } from "./engine/command.js";
+import { commandName } from "./command.js";
 import { plansStory } from "./modes.js";
 import type { Mode } from "./types.js";
 import type { RunConfig } from "./types-modules.js";

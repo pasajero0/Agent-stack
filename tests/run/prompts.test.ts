@@ -8,7 +8,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 import { RunError } from "../../src/run/errors.js";
 import { NEVER_FAILS_NAMES, neverFails } from "../../src/run/engine/plan-file.js";
 import { clarifyPrompt, criterionText, isRisky, planPrompt, specPrompt } from "../../src/run/prompts.js";
-import { loadAgent, loadSkill } from "../../src/run/engine/prompt-load.js";
+import { loadAgent, loadSkill } from "../../src/run/prompt-load.js";
 import { conflictText, implementPrompt, reviewPrompt } from "../../src/run/engine/prompts-task.js";
 
 /** Whitespace as one space: agent files wrap their lines. */
