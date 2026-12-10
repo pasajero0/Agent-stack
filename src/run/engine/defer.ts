@@ -3,11 +3,10 @@
  * AC-8, AC-13, AC-14. Order (m6): (1) record the gate and `deferred`, write the run file; (2) save the task diff as
  * the deferral patch, once; (3) reset the tree to the task base. Steps 2 and 3 can run again on `--resume`.
  */
-import { spawnSync } from "node:child_process";
-import { existsSync, renameSync, rmSync } from "node:fs";
+import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { RunError } from "../errors.js";
-import { git, type GitResult } from "../git.js";
+import { addTree, git, withTempIndex, type GitResult } from "../git.js";
 import { runDir, writeRun } from "../store.js";
 import type { Deferred, CycleRecord } from "../types.js";
 import { invalid } from "./card.js";
@@ -68,23 +67,16 @@ function must(r: GitResult, what: string): GitResult {
  */
 function withTreeIndex<T>(ctx: Ctx, use: (g: (args: string[]) => GitResult) => T): T {
   const index = join(runDir(ctx.projectDir, ctx.run.id), "defer.index");
-  const g = (args: string[]): GitResult => {
-    const r = spawnSync("git", args, { cwd: ctx.projectDir, encoding: "utf8", env: { ...process.env, GIT_INDEX_FILE: index } });
-    const code = r.status ?? 1;
-    return { ok: code === 0, code, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
-  };
-  rmSync(index, { force: true });
-  try {
-    must(g(["read-tree", "HEAD"]), "read-tree");
-    const added = g(["add", "-A", "--", ...taskPathspec(ctx)]);
-    // When `.gitignore` ignores `.claude/`, git refuses the exclude of `.claude/tmp`; `add -A` skips ignored paths
-    // by itself, so the plain `.` is enough there. The spec file stays out of the diff through the diff pathspec.
-    if (!added.ok && /ignored by one of your \.gitignore/.test(added.stderr)) must(g(["add", "-A", "--", "."]), "add");
-    else must(added, "add");
-    return use(g);
-  } finally {
-    rmSync(index, { force: true });
-  }
+  // The spec file stays out of the diff through the diff pathspec when the add fallback takes the plain `.`.
+  return withTempIndex(
+    ctx.projectDir,
+    "HEAD",
+    (g) => {
+      must(addTree(g, taskPathspec(ctx)), "add");
+      return use(g);
+    },
+    index
+  );
 }
 
 /** True when the task diff since `base` is empty (also replan.ts). */

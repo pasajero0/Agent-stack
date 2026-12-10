@@ -3,12 +3,10 @@
  * the commands that ran green on a tree. They let a driver run start fewer tests: the new tests run first, and a base
  * that an earlier run already saw green is not tested again.
  */
-import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { dashSafe, failingCut, shellQuote } from "../checks.js";
-import { git, taskDiffPaths } from "../git.js";
+import { addTree, git, taskDiffPaths, withTempIndex } from "../git.js";
 import { listRuns, readRun } from "../store.js";
 import type { RunFile } from "../types.js";
 import { isTestFile } from "./frozen.js";
@@ -163,25 +161,16 @@ export function ranGreen(run: RunFile, tree: string | null, cmd: string, project
  * or null when git cannot say. A copy of the index is used, so the real index does not change.
  */
 export function workTree(dir: string): string | null {
-  const tmp = mkdtempSync(join(tmpdir(), "agent-stack-tree-"));
   try {
-    const index = join(tmp, "index");
-    // LC_ALL=C: the refusal below is matched by its English text.
-    const env = { ...process.env, GIT_INDEX_FILE: index, LC_ALL: "C" };
-    const run = (args: string[]) => spawnSync("git", args, { cwd: dir, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-    const real = git(dir, ["rev-parse", "--git-path", "index"]).stdout.trim();
-    if (real !== "" && existsSync(resolve(dir, real))) copyFileSync(resolve(dir, real), index);
-    else if (run(["read-tree", "HEAD"]).status !== 0) return null;
-    const added = run(["add", "-A", "--", ".", ":(exclude).claude/tmp"]);
-    // F1: when `.gitignore` ignores `.claude/`, git refuses the exclude of `.claude/tmp` (exit 1), so the tree was
-    // null and no check was ever marked green. `add -A` skips ignored paths by itself, so the plain `.` is enough.
-    const ignored = added.status !== 0 && /ignored by one of your \.gitignore/.test(added.stderr ?? "");
-    if (ignored ? run(["add", "-A", "--", "."]).status !== 0 : added.status !== 0) return null;
-    const r = run(["write-tree"]);
-    const t = (r.stdout ?? "").trim();
-    return r.status === 0 && t !== "" ? t : null;
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
+    return withTempIndex(dir, "index", (g) => {
+      if (!addTree(g, [".", ":(exclude).claude/tmp"]).ok) return null;
+      const r = g(["write-tree"]);
+      const t = r.stdout.trim();
+      return r.ok && t !== "" ? t : null;
+    });
+  } catch {
+    // the seed failed: git cannot say
+    return null;
   }
 }
 
