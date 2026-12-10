@@ -496,6 +496,18 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
 - **Dependency rule** — one entry of `gates.json → layers`: the files it covers may not add an import that
   matches its `forbid` patterns. arch-guard checks it. The key is named `layers`, but a rule can guard a module,
   a layer or the shared kernel.
+- **Ratchet** — a test that keeps a count of a bad thing (layer violations, callers outside one entry, copied code,
+  dead exports, files without a header, tests that read this repo's `.claude/` or leave temp folders) and its list in
+  `scripts/arch-baseline.json`. A higher count fails the test; a lower count fails it too, until the baseline is
+  lowered. So the count only goes down. Run: `pnpm arch-scan` (ADR 0019).
+- **Code map** — `CODEMAP.md`, written by `pnpm codemap` from the code: folders and their layer, each file with its
+  header line, folder imports, the blocks and the ratchet counts. Never edited by hand; a test fails when it is stale.
+  Roles read it instead of reading the code to find a block.
+- **Hired worker** — a skill or agent file from an outside repository, copied unchanged into
+  `templates/claude/workers/`, pinned by commit and git blob hash in `workers.json`, with its license. A role loads
+  it as method text; the factory's contract (output schema, rules) wins. A test fails when a worker file changes.
+- **Release audit** — `pnpm audit:release`: the ratchet counts, the complexity count and the code map freshness
+  against their baselines, written to `docs/audit/<version>.md`; exit 1 when a count grew or the map is stale.
 - **Quality floor** — the quality measures that must not drop while the driver is made faster: evals with
   traps, zero weakened tests, zero "done" on red, no growth in `health`, green CI. Each speed measure is read
   together with it (`docs/driver-tuning.md`).

@@ -2,6 +2,23 @@
 
 ## 0.6.13 (unreleased)
 
+- **Ratchets: the code can only get cleaner** (ADR 0019, #147, #148). `pnpm arch-scan` counts layer violations (20),
+  callers of `driverCheck` and `recordGate` outside their allowed files, copied code (60-token clone pairs in
+  `src/run`: 42; data tables are skipped), dead exports (192, of them 75 used by tests only), files without a header
+  (0), tests that read this repo's `.claude/` (1) and tests that leave temp folders (16). The counts and lists are in
+  `scripts/arch-baseline.json`; a test fails when a count grows, and when it drops until the baseline is lowered.
+- **`CODEMAP.md` is written from the code** (`pnpm codemap`). Folders with their layer, each file with its header
+  line, folder imports, blocks and the ratchet counts. A test fails when it is stale. 37 files got a header.
+- **Hired workers.** Four outside files, copied unchanged and pinned by commit and blob hash in
+  `templates/claude/workers/workers.json`, MIT licenses kept: a planner and an architect agent, and the
+  codebase-design and improve-codebase-architecture skills. The plan role loads the planner as method text;
+  implement and review load codebase-design and the Blocks section of `CODEMAP.md`. A missing workers folder is not an
+  error. Review now blocks a new copy of a shape that a block already owns. Run `agent-stack update` to get them.
+- **`pnpm audit:release`** writes `docs/audit/<version>.md` with the ratchet counts, the functions over complexity 10
+  (100) and the code map freshness; exit 1 when a count grew.
+- **One rule for a committed task.** `run --stats` counted a task with an empty commit as committed, so tasks per
+  hour, Owner minutes per change and the norm differed from `runs.csv`. Now every site uses `hasTaskCommit` or
+  `isTaskDone`.
 - **`run --stats` shows three factory numbers** (list 2 item 2). A `Factory` block: the share of gate answers and of
   runs without a human answer (from `ground` in `gates.csv`), defects found after merge per release (the `Escaped?`
   column of `docs/defects.md`, now also the `escaped` column of `defects.csv`), and Owner minutes per committed task
