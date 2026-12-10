@@ -6,11 +6,11 @@ import { failingText, verifyFailing, verifyTail, type CheckRun } from "../../che
 import { headSha } from "../../git.js";
 import { parseImplement } from "../../schemas-parse.js";
 import { type CheckItem, type Ctx, type StepHandler } from "../context.js";
-import { checkName, runCheckStep } from "../driver-check.js";
+import { checkName, runCheckParts, runCheckStep } from "../driver-check.js";
 import { splitListed } from "../frozen.js";
 import { cutTarget } from "../progress.js";
 import { finishReplaceVerify } from "../replace-verify.js";
-import { changedTestFiles, failingTestFiles, noteGreen, testFileCommand, workTree } from "../test-files.js";
+import { changedTestFiles, failingTestFiles, noteGreen, testFileCommand, testFileCommands, workTree } from "../test-files.js";
 import { baseOf, buildItems, dropVerifyLock,lintItems, taskOf, taskRelatedSources, timeoutWhy, toLimit } from "../task-core.js";
 import { newChanges, newPassedChanges, pinnedTitles, testChangesText } from "../task-changes.js";
 import { taskNext, type StepEvent } from "../transitions.js";
@@ -43,6 +43,11 @@ export function needsRerun(r: CheckRun): boolean {
   return !r.skipped && !r.timedOut && !r.aborted && r.exit !== 0;
 }
 
+/** Defect 149: one check item for the commands of a split file command; `cmd` is the only command, or the parts joined. */
+export function partsItem(label: CheckItem["label"], cmds: string[]): CheckItem {
+  return cmds.length > 1 ? { label, cmd: cmds.join(" ; "), parts: cmds } : { label, cmd: cmds[0] ?? "" };
+}
+
 /** What a refused check item is called on the gate:limit card (allow1). */
 function whatOf(item: CheckItem, taskId: string): string {
   if (item.label === "build") return "the driver's command";
@@ -70,13 +75,17 @@ function rerunCommand(ctx: Ctx, item: CheckItem, r: CheckRun): string {
  */
 async function runItem(ctx: Ctx, item: CheckItem, what: string, number: number, count: number): Promise<CheckRun> {
   const cmd = item.cmd;
-  let r = await runCheckStep(ctx, cmd, what, { note: { number, count }, onTimeout: "keep" });
+  // Defect 149: a split file command runs part after part; a rerun runs all its parts again.
+  const parts = item.parts !== undefined && item.parts.length > 1 ? item.parts : null;
+  let r = parts
+    ? await runCheckParts(ctx, parts, what, { note: { number, count }, onTimeout: "keep" })
+    : await runCheckStep(ctx, cmd, what, { note: { number, count }, onTimeout: "keep" });
   const firstExit = r.exit;
   for (let n = 0; n < CHECK_RERUNS && needsRerun(r); n++) {
-    const again = await runCheckStep(ctx, rerunCommand(ctx, item, r), what, {
-      note: { number, count, rerun: true },
-      onTimeout: "keep",
-    });
+    const opts = { note: { number, count, rerun: true }, onTimeout: "keep" as const };
+    const again = parts
+      ? await runCheckParts(ctx, parts, what, opts)
+      : await runCheckStep(ctx, rerunCommand(ctx, item, r), what, opts);
     // The record keeps the command as it was given.
     r = { ...again, cmd };
   }
@@ -186,8 +195,8 @@ export const checks: StepHandler = async (ctx, id) => {
   // cycle1 AC-1: the test files this task added or changed run first (Q1: a red new test shows at once), then the
   // task's checkCmd, then lint. Only the build of defect 122 comes before them.
   const items: CheckItem[] = buildItems(ctx);
-  const fileCmd = testFileCommand(ctx.cfg.commands.testFile, changedTestFiles(ctx.projectDir, baseOf(task), ctx.cfg.testGlobs));
-  if (fileCmd !== "") items.push({ label: "test-files", cmd: fileCmd });
+  const fileCmds = testFileCommands(ctx.cfg.commands.testFile, changedTestFiles(ctx.projectDir, baseOf(task), ctx.cfg.testGlobs));
+  if (fileCmds.length > 0) items.push(partsItem("test-files", fileCmds));
   // The label tells whatOf and checkFeedback what the command is; an empty command is a verify in story mode.
   const isVerify = info.checkCmd.startsWith(".claude/bin/verify") || (info.checkCmd === "" && ctx.run.mode === "story");
   items.push({ label: isVerify ? "verify" : "test", cmd: info.checkCmd });

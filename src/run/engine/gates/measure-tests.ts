@@ -6,10 +6,10 @@
 import type { CheckRun } from "../../checks.js";
 import type { MeasureName, MeasureResult } from "../../types.js";
 import type { Ctx } from "../context.js";
-import { runCheckStep } from "../driver-check.js";
+import { runCheckParts, runCheckStep } from "../driver-check.js";
 import { isTestFile } from "../frozen.js";
 import { readByTests } from "../related-files.js";
-import { changedSince, changedTestFiles, failingTestFiles, noteGreen, ranGreen, testFileCommand } from "../test-files.js";
+import { changedSince, changedTestFiles, failingTestFiles, noteGreen, ranGreen, testFileCommands } from "../test-files.js";
 
 /** One measurement command of the mode (Contract "Measurements"). */
 export interface MeasureCmd {
@@ -26,26 +26,28 @@ type MeasureRun = CheckRun & { reused?: boolean; reusedFrom?: string; coveredBy?
  * One test command of gate:measure. Q1: a command this run already saw green on this clean tree (`tree`) does not
  * run again; one line says so, and its earlier exit 0 is the measurement.
  */
-async function testRun(ctx: Ctx, cmd: string, what: string, tree: string | null): Promise<CheckRun & { reused?: boolean }> {
-  if (cmd.trim() !== "" && ranGreen(ctx.run, tree, cmd, ctx.projectDir)) {
+async function testRun(ctx: Ctx, cmds: string[], what: string, tree: string | null): Promise<CheckRun & { reused?: boolean }> {
+  // Defect 149: a split file command is several commands; the green of each is noted, and the run is reused when all are.
+  const cmd = cmds.join(" ; ");
+  if (cmd.trim() !== "" && cmds.every((c) => ranGreen(ctx.run, tree, c, ctx.projectDir))) {
     const line = `gate:measure: ${what} skipped; it already ran green on this tree in this run`;
     ctx.out(line);
     ctx.progress.line(line);
     return { cmd, exit: 0, skipped: false, tail: "", reused: true };
   }
-  const r = await runCheckStep(ctx, cmd, what, { note: { measure: true }, onTimeout: { throw: "gate:measure (tests)" } });
-  if (!r.skipped && r.exit === 0) noteGreen(ctx.run, tree, cmd);
+  const r = await runCheckParts(ctx, cmds, what, { note: { measure: true }, onTimeout: { throw: "gate:measure (tests)" } });
+  if (!r.skipped && r.exit === 0) for (const c of cmds) noteGreen(ctx.run, tree, c);
   return r;
 }
 
 /** The tests measurement: commands.test, then every test file the run added or changed (Q1). */
 async function testsRun(ctx: Ctx, c: MeasureCmd, tree: string | null): Promise<MeasureRun> {
-  let r: MeasureRun = await testRun(ctx, c.cmd, c.what, tree);
+  let r: MeasureRun = await testRun(ctx, [c.cmd], c.what, tree);
   // Q1: every test file the run added or changed, once, with commands.testFile; a red one is the measurement.
   if (r.skipped || r.exit === 0) {
-    const fileCmd = testFileCommand(ctx.cfg.commands.testFile, changedTestFiles(ctx.projectDir, ctx.run.baseCommit, ctx.cfg.testGlobs));
-    if (fileCmd !== "") {
-      const fr = await testRun(ctx, fileCmd, "commands.testFile", tree);
+    const fileCmds = testFileCommands(ctx.cfg.commands.testFile, changedTestFiles(ctx.projectDir, ctx.run.baseCommit, ctx.cfg.testGlobs));
+    if (fileCmds.length > 0) {
+      const fr = await testRun(ctx, fileCmds, "commands.testFile", tree);
       if (!fr.skipped && (r.skipped || fr.exit !== 0)) r = fr;
     }
   }
@@ -85,9 +87,9 @@ function reusedFull(ctx: Ctx, c: MeasureCmd, tree: string | null): MeasureRun | 
 async function narrowedFull(ctx: Ctx, c: MeasureCmd): Promise<CheckRun | null> {
   const red = ctx.run.fullRed;
   if (red === undefined || red.cmd !== c.cmd) return null;
-  const fileCmd = testFileCommand(ctx.cfg.commands.testFile, red.files);
-  if (fileCmd === "") return null;
-  const fr = await runCheckStep(ctx, fileCmd, "commands.testFile", {
+  const fileCmds = testFileCommands(ctx.cfg.commands.testFile, red.files);
+  if (fileCmds.length === 0) return null;
+  const fr = await runCheckParts(ctx, fileCmds, "commands.testFile", {
     note: { measure: true },
     onTimeout: { throw: "gate:measure (full)" },
   });

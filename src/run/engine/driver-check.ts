@@ -24,13 +24,16 @@ export interface CheckNote {
   rerun?: boolean;
   /** A measurement of gate:measure (measure2): the full tests, health or trace. */
   measure?: boolean;
+  /** Defect 149: this command is part `i` of `n` of a split file command. */
+  part?: { i: number; n: number };
 }
 
 export function checkName(n: CheckNote): string {
-  if (n.measure === true) return "measurement";
+  const part = n.part !== undefined && n.part.n > 1 ? ` part ${n.part.i} of ${n.part.n}` : "";
+  if (n.measure === true) return `measurement${part}`;
   const base = n.final === true ? "final check" : "check";
   const place = n.count !== undefined && n.count > 1 && n.number !== undefined ? ` ${n.number}/${n.count}` : "";
-  return `${base}${place}${n.rerun === true ? " rerun" : ""}`;
+  return `${base}${place}${part}${n.rerun === true ? " rerun" : ""}`;
 }
 
 export function checkResult(r: CheckRun): string {
@@ -130,6 +133,42 @@ export async function runCheckStep(
   if (r.aborted) throw new Interrupted();
   if (r.timedOut && opts.onTimeout !== "keep") throw timedOutError(ctx, opts.onTimeout.throw, r, opts.onTimeout.extra);
   return r;
+}
+
+/**
+ * Defect 149: the parts of a split file command, one after another through runCheckStep. The result is green only when
+ * every part is green. A red part does not stop the later parts, so the feedback names all red files; a timed-out part
+ * does. One command is run as it is, with no part note.
+ */
+export async function runCheckParts(
+  ctx: Ctx,
+  cmds: readonly string[],
+  what: string,
+  opts: { note?: CheckNote; onTimeout: OnTimeout }
+): Promise<CheckRun> {
+  const first = cmds[0] ?? "";
+  if (cmds.length <= 1) return runCheckStep(ctx, first, what, opts);
+  const runs: CheckRun[] = [];
+  for (let i = 0; i < cmds.length; i++) {
+    const r = await runCheckStep(ctx, cmds[i] ?? "", what, { ...opts, note: { ...opts.note, part: { i: i + 1, n: cmds.length } } });
+    runs.push(r);
+    if (r.timedOut) break;
+  }
+  const bad = runs.filter((r) => r.timedOut === true || (!r.skipped && r.exit !== 0));
+  const timedOut = bad.find((r) => r.timedOut === true);
+  const failing = bad.map((r) => r.failing ?? "").filter((t) => t !== "").join("\n");
+  const combined: CheckRun = {
+    cmd: cmds.join(" ; "),
+    exit: bad[0]?.exit ?? 0,
+    skipped: runs.every((r) => r.skipped),
+    tail: bad.length > 0 ? bad.map((r) => r.tail).join("\n") : (runs[runs.length - 1]?.tail ?? ""),
+  };
+  if (failing !== "") combined.failing = failing;
+  if (timedOut !== undefined) {
+    combined.timedOut = true;
+    if (timedOut.silent === true) combined.silent = true;
+  }
+  return combined;
 }
 
 /**

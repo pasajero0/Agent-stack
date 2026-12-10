@@ -71,6 +71,8 @@ export interface TaskInfo {
 export interface CheckItem {
   label: "build" | "test" | "test-files" | "related" | "lint" | "verify";
   cmd: string;
+  /** Defect 149: a file command split to fit the allow list; `cmd` is the parts joined. Run one after another. */
+  parts?: string[];
 }
 
 /** Input to a mode's start: everything is read before the run folder exists. */

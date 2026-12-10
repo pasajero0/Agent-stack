@@ -34,6 +34,33 @@ export function testFileCommand(testFile: string | undefined, files: string[]): 
 }
 
 /**
+ * Defect 149: the commands `build(files)` split so that each is at most `limit` characters (the allow list refuses a
+ * longer one), every file in exactly one command, in order. One file whose own command is over the limit stays one
+ * command. "" from `build` for all files (no command) gives no command.
+ */
+export function splitFileCommand(build: (files: string[]) => string, files: string[], limit = 3500): string[] {
+  const whole = build(files);
+  if (whole === "") return [];
+  if (whole.length <= limit) return [whole];
+  const out: string[] = [];
+  let current: string[] = [];
+  for (const f of files) {
+    if (current.length > 0 && build([...current, f]).length > limit) {
+      out.push(build(current));
+      current = [];
+    }
+    current.push(f);
+  }
+  if (current.length > 0) out.push(build(current));
+  return out;
+}
+
+/** The `commands.testFile` commands for `files`, split to the allow-list limit (defect 149). */
+export function testFileCommands(testFile: string | undefined, files: string[]): string[] {
+  return splitFileCommand((fs) => testFileCommand(testFile, fs), files);
+}
+
+/**
  * Q1: the files named in the failing lines of a red output (vitest `FAIL path > test` lines) that exist as files
  * inside the repository, in order, once each. A path outside the repository, one that does not exist and one that
  * matches no `testGlobs` is left out. When the failing lines were cut, nothing is returned: a file in the lost lines
