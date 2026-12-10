@@ -38,8 +38,8 @@ const CODEMAP = "# Map\n\n## Layers\n\nlayer text\n\n## Blocks\n\nFiles allowed 
 describe("workers: prompts", () => {
   it("workers AC-1: a worker section has the body without frontmatter; a missing worker is one line, no error", () => {
     const dir = project({ ".claude/workers/ecc/planner.md": "---\nname: p\n---\nPLANNER BODY\n" });
-    expect(workerSection(dir, "ecc/planner.md", "T")).toEqual(["", "T:", "", "PLANNER BODY"]);
-    expect(workerSection(dir, "ecc/none.md", "T")).toEqual(["", "worker ecc/none.md not installed"]);
+    expect(workerSection(dir, "ecc/planner.md", "T").lines).toEqual(["", "T:", "", "PLANNER BODY"]);
+    expect(workerSection(dir, "ecc/none.md", "T").lines).toEqual(["", "worker ecc/none.md not installed"]);
   });
 
   it("workers AC-2: the plan prompt shows the planner body after the plan skill", () => {
