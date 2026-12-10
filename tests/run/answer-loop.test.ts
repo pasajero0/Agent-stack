@@ -11,7 +11,7 @@ import type { StepEvent } from "../../src/run/engine/transitions.js";
 
 const ANSWERS: readonly CardAnswer[] = [A.approve, A.reject];
 const HINT = "Read the card again: reject needs a comment.";
-const DONE = { to: "done" } as unknown as StepEvent;
+const DONE: StepEvent = { type: "cancel" };
 
 /** A Ctx with only what the loop reads: the lines the human types, the output, the kept card, a live signal. */
 function fixture(lines: (string | null)[]) {
@@ -34,7 +34,7 @@ function fixture(lines: (string | null)[]) {
 }
 
 describe("answerLoop", () => {
-  it("A0 AC-1: an answer word is taken and handed to the handler as its letter", async () => {
+  it("an answer word is taken and handed to the handler as its letter", async () => {
     const { ctx } = fixture(["approve"]);
     const seen: string[] = [];
     const r = await answerLoop(ctx, "g> ", ANSWERS, async (s) => (seen.push(s), DONE));
@@ -42,29 +42,31 @@ describe("answerLoop", () => {
     expect(r).toBe(DONE);
   });
 
-  it("A0 AC-2: an answer letter is taken as it is", async () => {
+  it("an answer letter is taken as it is", async () => {
     const { ctx } = fixture(["  a  "]);
     const seen: string[] = [];
     await answerLoop(ctx, "g> ", ANSWERS, async (s) => (seen.push(s), DONE));
     expect(seen).toEqual(["a"]);
   });
 
-  it("A0 AC-3: an answer that needs text and has none is asked again with the hint of the card", async () => {
+  it("an answer that needs text and has none is asked again, and the loop shows the text the handler returns as invalid", async () => {
     const { ctx, out, asked } = fixture(["reject", "reject too slow"]);
     const seen: string[] = [];
+    const HANDLER_TEXT = "Reject needs a comment after r.";
     const r = await answerLoop(ctx, "g> ", ANSWERS, async (s) => {
       seen.push(s);
-      return s === "r" ? { invalid: HINT } : DONE;
+      return s === "r" ? { invalid: HANDLER_TEXT } : DONE;
     });
     expect(seen).toEqual(["r", "r too slow"]);
     expect(out).toHaveLength(1);
-    expect(out[0]).toContain(HINT);
+    expect(out[0]).toContain(HANDLER_TEXT);
+    expect(out[0]).not.toContain(HINT);
     expect(out[0]).toContain("approve (a)");
     expect(asked).toEqual(["g> ", "g> "]);
     expect(r).toBe(DONE);
   });
 
-  it("A0 AC-4: an unknown word is refused, named with the words the gate takes, and asked again", async () => {
+  it("an unknown word is refused, named with the words the gate takes, and asked again", async () => {
     const { ctx, out, asked } = fixture(["bogus", "a"]);
     let calls = 0;
     const r = await answerLoop(ctx, "g> ", ANSWERS, async () => (calls++, DONE));
@@ -76,14 +78,14 @@ describe("answerLoop", () => {
     expect(r).toBe(DONE);
   });
 
-  it("A0 AC-5: the handler result is returned", async () => {
+  it("the handler result is returned", async () => {
     const { ctx, out } = fixture(["a"]);
     const r = await answerLoop(ctx, "g> ", ANSWERS, async () => DONE);
     expect(r).toBe(DONE);
     expect(out).toEqual([]);
   });
 
-  it("A0 AC-6: 'again' asks again without a message; 'invalid' prints the answers text", async () => {
+  it("'again' asks again without a message; 'invalid' prints the answers text", async () => {
     const { ctx, out } = fixture(["a", "a", "a"]);
     const results: ("again" | "invalid" | StepEvent)[] = ["again", "invalid", DONE];
     const r = await answerLoop(ctx, "g> ", () => ANSWERS, async () => results.shift() ?? DONE);
@@ -91,7 +93,7 @@ describe("answerLoop", () => {
     expect(r).toBe(DONE);
   });
 
-  it("A0 AC-7: no input gives the no-input event", async () => {
+  it("no input gives the no-input event", async () => {
     const { ctx } = fixture([]);
     const r = await answerLoop(ctx, "g> ", ANSWERS, async () => DONE);
     expect(r).toBe(NO_INPUT);
