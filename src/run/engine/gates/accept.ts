@@ -7,12 +7,15 @@ import { hasTaskCommit } from "../../task-ids.js";
 import type { MeasureResult, Measures } from "../../types.js";
 import { measureLine } from "./measure.js";
 import { timeFacts } from "../timing.js";
-import { A, cardText, decisionFacts, Facts, GateChanged, invalid, readLine, showCard, type CardInput } from "../card.js";
+import type { CardAnswer } from "../../types.js";
+import { A, answerLoop, cardText, decisionFacts, Facts, GateChanged, showCard, type CardInput } from "../card.js";
 import { resumeHint, type Ctx, type StepHandler } from "../context.js";
 import { acceptSource, newFixTask } from "./final-check.js";
 import { specChanged, toSpecApprove } from "../spec-change.js";
 import { allDeferredLines, deferredLine, finalScope, fixSkipLines, taskCount, testChangeLines } from "../accept-card.js";
-import { ask, comment, costText, NO_INPUT, recordGate, short } from "./common.js";
+import { comment, costText, NO_INPUT, recordGate, short } from "./common.js";
+
+const ACCEPT_ANSWERS: CardAnswer[] = [{ ...A.approve, word: "accept", label: "accept" }, { ...A.reject, label: "reject (a comment follows; it becomes a fix task)" }, A.cancel];
 
 /** Commands that were skipped because they are empty (AC-56). */
 function skipped(ctx: Ctx): string[] {
@@ -78,7 +81,7 @@ function acceptCard(ctx: Ctx, final: Measures["final"], measured: readonly Measu
     title: `Accept: ${run.mode === "story" ? (run.stage ?? "story") : "task"} · ${taskCount(run)}`,
     facts: f.list,
     keep: f.keep,
-    prompts: [{ text: "accept the result", default: null, answers: [{ ...A.approve, word: "accept", label: "accept" }, { ...A.reject, label: "reject (a comment follows; it becomes a fix task)" }, A.cancel] }],
+    prompts: [{ text: "accept the result", default: null, answers: ACCEPT_ANSWERS }],
     source: acceptSource(ctx.projectDir),
     hint: resumeHint(run.id),
   };
@@ -111,18 +114,14 @@ export const acceptGate: StepHandler = async (ctx) => {
   // measure2 AC-9: gate:measure runs the final check and the measurements again before any answer.
   if (needsMeasure(ctx)) return { type: "remeasure", unseen: true };
   await acceptShown(ctx);
-  for (;;) {
-    const a = await ask(ctx, "accept> ");
-    if (a === null) return NO_INPUT;
-    const s = readLine(ctx, a.trim());
-    if (s === null) continue;
+  return answerLoop(ctx, "accept> ", ACCEPT_ANSWERS, async (s) => {
     if (s === "a" || s === "r" || s.startsWith("r ")) {
       if (specChanged(ctx)) return toSpecApprove(ctx);
       // AC-68: the human decides on what the card showed; a moved source measures again, then rebuilds the card.
       if (needsMeasure(ctx)) return { type: "remeasure", unseen: true };
       if (ctx.run.card?.source !== acceptSource(ctx.projectDir)) {
         await acceptShown(ctx);
-        continue;
+        return "again";
       }
     }
     if (s === "a") {
@@ -139,6 +138,6 @@ export const acceptGate: StepHandler = async (ctx) => {
       recordGate(ctx, "gate:accept", "reject", c);
       return { type: "reject", task: newFixTask(ctx, c) };
     }
-    invalid(ctx, "Answer a (accept), r (reject, then a comment) or c (cancel).");
-  }
+    return "invalid";
+  });
 };

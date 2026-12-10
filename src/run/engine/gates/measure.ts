@@ -10,10 +10,10 @@ import { join } from "node:path";
 import { RunError } from "../../errors.js";
 import { git, headSha } from "../../git.js";
 import { hasTaskCommit, isFixId } from "../../task-ids.js";
-import type { MeasureName, MeasureResult, Measures } from "../../types.js";
-import { A, Facts, GateChanged, invalid, readLine, showCard, type CardInput } from "../card.js";
+import type { CardAnswer, MeasureName, MeasureResult, Measures } from "../../types.js";
+import { A, answerLoop, Facts, GateChanged, invalid, showCard, type CardInput } from "../card.js";
 import { resumeHint, type Ctx, type StepHandler } from "../context.js";
-import { ask, comment, NO_INPUT, recordGate } from "./common.js";
+import { comment, NO_INPUT, recordGate } from "./common.js";
 import { acceptSource, finalCheck, newFixTask } from "./final-check.js";
 import { runMeasurement, type MeasureCmd } from "./measure-tests.js";
 import { measureEntry } from "../timing.js";
@@ -83,6 +83,12 @@ async function measure(ctx: Ctx, source: string, tree: string | null): Promise<M
   return { source, final: f === null ? null : { cmd: f.cmd, exit: f.exit, tail: f.tail }, results };
 }
 
+const MEASURE_ANSWERS: CardAnswer[] = [
+  { key: "f", word: "fix", follows: "text", label: "fix (a text follows; it becomes a fix task)" },
+  { key: "a", word: "accept", follows: "text", label: "accept (a reason follows)" },
+  A.cancel,
+];
+
 /** The gate:measure card (Contract): one line per measurement, the output tail under each red one. */
 function measureCard(ctx: Ctx, m: Measures): CardInput {
   const { run } = ctx;
@@ -97,17 +103,7 @@ function measureCard(ctx: Ctx, m: Measures): CardInput {
     title: `Measure: ${run.mode === "story" ? (run.stage ?? "story") : "task"} · ${red.length} red`,
     facts: f.list,
     keep: f.keep,
-    prompts: [
-      {
-        text: "the measurements failed",
-        default: null,
-        answers: [
-          { key: "f", word: "fix", follows: "text", label: "fix (a text follows; it becomes a fix task)" },
-          { key: "a", word: "accept", follows: "text", label: "accept (a reason follows)" },
-          A.cancel,
-        ],
-      },
-    ],
+    prompts: [{ text: "the measurements failed", default: null, answers: MEASURE_ANSWERS }],
     source: m.source,
     hint: resumeHint(run.id),
   };
@@ -192,11 +188,7 @@ export const measureGate: StepHandler = async (ctx) => {
   showCard(ctx, measureCard(ctx, m));
   // v04 AC-68: the card of the new source was not seen yet, so an --answer is refused.
   if (changed && ctx.answering) throw new GateChanged(resumeHint(ctx.run.id));
-  for (;;) {
-    const a = await ask(ctx, "measure> ");
-    if (a === null) return NO_INPUT;
-    const s = readLine(ctx, a.trim());
-    if (s === null) continue;
+  return answerLoop(ctx, "measure> ", MEASURE_ANSWERS, async (s) => {
     if (s === "c") {
       recordGate(ctx, "gate:measure", "cancel");
       return { type: "cancel" };
@@ -215,11 +207,11 @@ export const measureGate: StepHandler = async (ctx) => {
       const reason = s.slice(1).replace(/[\r\n]+/g, " ").trim();
       if (reason === "") {
         invalid(ctx, "Give a reason after a, for example: a the health limit is known.");
-        continue;
+        return "again";
       }
       recordGate(ctx, "gate:measure", "accept", reason);
       return { type: "measured" };
     }
-    invalid(ctx, "Answer f (fix, then a text), a (accept, then a reason) or c (cancel).");
-  }
+    return "invalid";
+  });
 };

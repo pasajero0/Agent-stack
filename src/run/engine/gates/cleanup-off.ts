@@ -7,7 +7,7 @@ import { RunError } from "../../errors.js";
 import { nonePrompter } from "../../gate.js";
 import { writeRun } from "../../store.js";
 import type { CardAnswer } from "../../types.js";
-import { A, cardText, Facts, GateChanged, invalid, readAnswer, readLine, showCard } from "../card.js";
+import { A, answerLoop, cardText, Facts, GateChanged, readAnswer, showCard } from "../card.js";
 import { commandName } from "../command.js";
 import { resumeHint, type Ctx } from "../context.js";
 import { answerSourceOf, ask, recordGate } from "./common.js";
@@ -71,33 +71,32 @@ export async function cleanupOffGate(ctx: Ctx, reason: string): Promise<CleanupO
   try {
     if (run.card?.gate === "cleanup-off") ctx.out(cardText(run.card));
     else showCard(ctx, input);
-    for (;;) {
-      const a = await ask(ctx, "cleanup-off> ");
-      if (a === null) {
-        run.status = "waiting";
-        writeRun(ctx.projectDir, run);
-        ctx.out(`Waiting at gate:cleanup-off for your answer (${KEYS}): ${resumeHint(run.id)} --answer <answer>`);
-        return "wait";
-      }
-      const s = readLine(ctx, a.trim());
-      if (s === null) continue;
+    // The loop's event is only a carrier: "no-input" waits, "cancel" ends the run, any other event is go-on.
+    const ev = await answerLoop(ctx, "cleanup-off> ", [GO_ON, A.cancel], async (s) => {
       if (s === "g") {
         // The decisions belong to the gate the run waited at before; its card shows them again.
         const decisions = run.humanDecisions;
         recordGate(ctx, "gate:cleanup-off", "go-on", reason);
         run.humanDecisions = decisions;
         run.card = null;
-        break;
+        return { type: "measured" };
       }
       if (s === "c") {
         recordGate(ctx, "gate:cleanup-off", "cancel");
         // Only a gate's own cancel clears its card here; the loop clears it before the transition.
         run.card = null;
         await endRun(ctx, run, "cancelled");
-        return "cancel";
+        return { type: "cancel" };
       }
-      invalid(ctx, "Answer g (go on without cleanup) or c (cancel).");
+      return "invalid";
+    });
+    if (ev.type === "no-input") {
+      run.status = "waiting";
+      writeRun(ctx.projectDir, run);
+      ctx.out(`Waiting at gate:cleanup-off for your answer (${KEYS}): ${resumeHint(run.id)} --answer <answer>`);
+      return "wait";
     }
+    if (ev.type === "cancel") return "cancel";
   } catch (e) {
     // A refused or changed gate keeps waiting, with its card kept (AC-70).
     if (e instanceof RunError || e instanceof GateChanged) {

@@ -68,7 +68,7 @@ describe("Q1: gate:cleanup-off", () => {
     const r = fixed();
     const code = await startRun({ ...r.opts({ gate: ["x", "c"] }), processes: failingPs(), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
-    expect(text(r)).toContain("Answer g");
+    expect(text(r)).toContain("Answer go-on (g) or cancel (c).");
     expect(r.logged()).toHaveLength(0);
   });
 

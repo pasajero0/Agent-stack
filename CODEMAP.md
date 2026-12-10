@@ -292,7 +292,7 @@ Layer: helpers take nothing
 - src/run/engine → src/claude: 2
 - src/run/engine → src/run: 133
 - src/run/engine → src/run/engine/cycle: 6
-- src/run/engine → src/run/engine/gates: 20
+- src/run/engine → src/run/engine/gates: 21
 - src/run/engine → src/run/model: 1
 - src/run/engine → src/utils: 12
 - src/run/engine/cycle → src/run: 13
@@ -340,7 +340,7 @@ Files allowed to call `recordGate`:
 
 - layer violations: 20
 - one-entry violations: 0
-- clone pairs in src/run: 41
+- clone pairs in src/run: 38
 - files without a header: 0
 
 ## Other folders

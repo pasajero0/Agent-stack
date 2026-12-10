@@ -5,6 +5,8 @@
 import { RunError } from "../errors.js";
 import type { CardAnswer, CardGate, CardPrompt, GateCard } from "../types.js";
 import type { Ctx } from "./context.js";
+import { ask, NO_INPUT } from "./gates/common.js";
+import type { StepEvent } from "./transitions.js";
 
 /** The longest one-line fact the terminal prints, `…` included (AC-68). */
 export const CUT = 100;
@@ -133,6 +135,40 @@ export const A = {
 export function invalid(ctx: Ctx, why: string): void {
   if (ctx.answering) throw new RunError(`${why} The gate keeps waiting; nothing was applied.`, 1);
   ctx.out(why);
+}
+
+/** The invalid text of a gate, built from its answers with the words the card shows: `Answer accept (a), reject (r) or cancel (c).` */
+function answersText(answers: readonly CardAnswer[]): string {
+  const names = answers.map(answerName);
+  const last = names.pop();
+  if (last === undefined) return "Answer one of the answers on the card.";
+  return `Answer ${names.length === 0 ? last : `${names.join(", ")} or ${last}`}.`;
+}
+
+/**
+ * The one answer loop of a gate: ask, read the line through the card's words, give it to `handle`. `handle` returns
+ * the gate's event, 'again' (it said why itself; ask again) or 'invalid' (print the answers text, ask again).
+ * No input gives the no-input event.
+ */
+export async function answerLoop(
+  ctx: Ctx,
+  prompt: string,
+  answers: readonly CardAnswer[],
+  handle: (s: string) => Promise<StepEvent | "again" | "invalid">
+): Promise<StepEvent> {
+  for (;;) {
+    const a = await ask(ctx, prompt);
+    if (a === null) return NO_INPUT;
+    const s = readLine(ctx, a.trim());
+    if (s === null) continue;
+    const r = await handle(s);
+    if (r === "again") continue;
+    if (r === "invalid") {
+      invalid(ctx, answersText(answers));
+      continue;
+    }
+    return r;
+  }
 }
 
 /**

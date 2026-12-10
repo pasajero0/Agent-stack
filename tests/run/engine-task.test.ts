@@ -41,6 +41,14 @@ describe("task run: the path", () => {
     expect(text(r)).toMatch(/ {3}ok in \d+s/);
   });
 
+  it("U15a: an unknown answer at gate:accept prints the card's words", async () => {
+    const r = quickRepo();
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
+    const code = await startRun({ ...r.opts({ gate: ["x", "a"] }), mode: "task", description: DESC });
+    expect(code, text(r)).toBe(0);
+    expect(text(r)).toContain("Answer accept (a), reject (r) or cancel (c).");
+  });
+
   it("v04 AC-25: a diff above smallReviewLines is reviewed before the commit; review notes are kept", async () => {
     const r = repo({ run: { smallReviewLines: 3 } });
     r.script([impl({ writes: { "notes.txt": lines(5) } }), review({ warning: "name the file better" })]);
