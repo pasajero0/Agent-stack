@@ -5,6 +5,12 @@ argument-hint: "<stage id, e.g. A0>"
 
 # Plan stage $ARGUMENTS
 
+## Method
+
+Read `.claude/workers/ecc/planner.md` (a hired worker) when its text is not in your prompt yet, and follow its
+planning method. Our output format, fields and rules in this skill win where they differ. If the file is
+missing, go on without it.
+
 ## Preconditions
 
 - The spec is merged: `git cat-file -e origin/<base>:<specsDir>/$ARGUMENTS/SPEC.md` succeeds (`git fetch`
