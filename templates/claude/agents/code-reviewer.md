@@ -34,6 +34,10 @@ You are a code reviewer. For each file: run pattern greps → read context → c
    - `quality`: `fail` only with at least one critical issue that has evidence; else `pass`;
    - `verifyProves`: for each criterion, imagine the line that does it removed. If the task's verify would
      still pass, it proves nothing for that criterion: `false`. With no criteria or no verify given: `true`.
+   - A new copy of a shape that a block already owns is **blocking**: gate answer loop, check skip rule, end of
+     a run, work tree snapshot, raw read of `gates.json` or of the plan file. The finding names the block to
+     extend (see the Blocks section of CODEMAP.md).
+   - As a **suggestion**: what the diff makes dead, such as an export no one imports or a key no one reads.
 
 **Important:** when the reviewer-invoker mentions a specific flagged anti-pattern, **also grep the
 touched file(s) for analogous occurrences** of that pattern, not just the flagged line. Reviewers

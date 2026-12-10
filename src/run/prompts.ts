@@ -117,6 +117,8 @@ export function planPrompt(
     refused?: readonly string[];
     /** replan1 AC-4: the done sub-tasks, the deferred ids and the `criteria:` line of the change. */
     replan?: { done: readonly { id: string; ac: readonly string[]; desc: string; verify: string }[]; deferred: readonly string[]; criteria: string };
+    /** ADR 0019: the planning method section of the hired planner (`plannerSection`), placed after the skill. */
+    planner?: readonly string[];
   }
 ): string {
   const skill = loadSkill(projectDir, "plan", `${p.stage} ${p.title}`);
@@ -156,6 +158,7 @@ export function planPrompt(
   if (p.comment) lines.push("", "The human rejected the previous plan. Their comment:", p.comment);
   if (p.refused && p.refused.length > 0) lines.push(`Refused by the allow list: ${p.refused.join("; ")}`);
   lines.push(...mapSection(p.map), "", "The /plan skill follows.", "", skill);
+  lines.push(...(p.planner ?? []));
   // Q1: after the skill, so the map stays right before the skill (as the spec prompt keeps its review block last).
   lines.push(
     "",

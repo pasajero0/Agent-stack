@@ -4,7 +4,17 @@ import { allowedCommandLines } from "../model/args.js";
 import { reviewChangeLines } from "../listed-changes.js";
 import type { TestConflict } from "../schemas.js";
 import { PLAN_FILE } from "./plan-file.js";
-import { dataNotice, dataTag, loadAgent, portabilityLines } from "./prompt-load.js";
+import { DESIGN_WORKER, codemapBlocks, dataNotice, dataTag, loadAgent, portabilityLines, workerSection } from "./prompt-load.js";
+
+/**
+ * The design words of the hired worker and the CODEMAP Blocks section (ADR 0019), ending with an empty line. They go
+ * after the data notice and before the task: the role's opening and its rules stay at the start, the rules, the
+ * portability skill and the data notice stay together (checks1 AC-5), and the task, its feedback and the commands
+ * stay at the end of the prompt.
+ */
+function designLines(projectDir: string): string[] {
+  return [...workerSection(projectDir, DESIGN_WORKER, "Design words (hired worker mattpocock/codebase-design/SKILL.md)"), ...codemapBlocks(projectDir), ""].slice(1);
+}
 
 export function implementPrompt(
   projectDir: string,
@@ -37,6 +47,7 @@ export function implementPrompt(
     ...portabilityLines(projectDir),
     dataNotice(p.feedback ? ["task_description", "feedback"] : ["task_description"]),
     "",
+    ...designLines(projectDir),
     `Task ${p.taskId}:`,
     dataTag("task_description", p.taskDesc),
     "",
@@ -96,6 +107,7 @@ export function reviewPrompt(
     ...portabilityLines(projectDir),
     dataNotice(["task_description", "diff", "implementer_report"], ["to give a verdict"]),
     "",
+    ...designLines(projectDir),
     `Task ${p.taskId}:`,
     dataTag("task_description", p.taskDesc),
     "",

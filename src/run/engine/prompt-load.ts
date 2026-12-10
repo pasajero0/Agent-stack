@@ -45,6 +45,53 @@ export function loadAgent(projectDir: string, name: string, need?: { re: RegExp;
   return body;
 }
 
+/** The worker paths the prompts embed (ADR 0019). */
+export const PLANNER_WORKER = "ecc/planner.md";
+export const DESIGN_WORKER = "mattpocock/codebase-design/SKILL.md";
+
+/**
+ * The body of `.claude/workers/<path>` without its frontmatter, or null when the file is not there: a repo gets
+ * `.claude/workers` only after its next update, so a missing worker is no error (ADR 0019).
+ */
+function loadWorker(projectDir: string, path: string): string | null {
+  const file = join(projectDir, ".claude", "workers", path);
+  if (!existsSync(file)) return null;
+  const text = readFileSync(file, "utf8");
+  const m = FRONTMATTER.exec(text);
+  return (m ? text.slice(m[0].length) : text.replace(/^﻿/, "")).trim();
+}
+
+/** The line a prompt carries, and the progress log gets, for a worker that is not installed. */
+const workerMissingLine = (path: string): string => `worker ${path} not installed`;
+
+/** Writes one progress line for each worker that is not installed (ADR 0019). */
+export function logMissingWorkers(projectDir: string, log: { line(text: string): void }, paths: readonly string[]): void {
+  for (const path of paths) if (loadWorker(projectDir, path) === null) log.line(workerMissingLine(path));
+}
+
+/** A prompt section for a worker: an empty line, the title, an empty line, the body; one line when not installed. */
+export function workerSection(projectDir: string, path: string, title: string): string[] {
+  const body = loadWorker(projectDir, path);
+  return body === null ? ["", workerMissingLine(path)] : ["", `${title}:`, "", body];
+}
+
+/** The plan prompt's section of the hired planner, which goes after the /plan skill (ADR 0019). */
+export function plannerSection(projectDir: string): string[] {
+  return workerSection(projectDir, PLANNER_WORKER, "Planning method (hired worker ecc/planner.md; our output format and rules above win)");
+}
+
+/** The `## Blocks` section of CODEMAP.md, from its heading to the next `## ` heading; empty when there is none. */
+export function codemapBlocks(projectDir: string): string[] {
+  const file = join(projectDir, "CODEMAP.md");
+  if (!existsSync(file)) return [];
+  const lines = readFileSync(file, "utf8").split(/\r?\n/);
+  const start = lines.findIndex((l) => /^## Blocks[ \t]*$/.test(l));
+  if (start < 0) return [];
+  let end = lines.findIndex((l, i) => i > start && /^## /.test(l));
+  if (end < 0) end = lines.length;
+  return ["", "Blocks (CODEMAP.md):", "", ...lines.slice(start, end)].map((l) => l.trimEnd()).filter((l, i, a) => !(i === a.length - 1 && l === ""));
+}
+
 /**
  * The body of `.claude/skills/<name>/SKILL.md` without its frontmatter, `${CLAUDE_SKILL_DIR}` and `$ARGUMENTS`
  * filled (grill1 Contract). `need` is a part the driver relies on; an old copy without it must stop the run.

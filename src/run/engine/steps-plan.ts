@@ -17,6 +17,7 @@ import { deletePlan, newPlanPath, parsePlan, planPath, planSha256, readSpec } fr
 import { effectiveList } from "./plan-helpers.js";
 import { checkReplan, leftoverPasses, newEntry, replanEntries, replanning, replanPrompt, type PlanEntry, type Replanning } from "./replan.js";
 import { boundsFeedback, checkRole, guardRole, requireBranch, requireClean, undoGit, undoOutside, withFeedback, type RoleMark } from "./role-bounds.js";
+import { PLANNER_WORKER, logMissingWorkers, plannerSection } from "./prompt-load.js";
 import { lastCallOutput } from "./cycle/implement.js";
 import { toLimit } from "./task-core.js";
 import { readMapLines, scoutMapPath } from "./steps-scout.js";
@@ -94,6 +95,7 @@ const planStep: StepHandler = async (ctx) => {
   if (keepLeftover(ctx, stage, specMd, replan)) return { type: "planned" };
   const mark: RoleMark = { head: headSha(dir), branch: run.branch };
   const reject = lastReject(run);
+  logMissingWorkers(dir, ctx.progress, [PLANNER_WORKER]);
   const base = planPrompt(dir, {
     stage,
     title: proposalOf(run).stage.title,
@@ -103,6 +105,8 @@ const planStep: StepHandler = async (ctx) => {
     allowed: effectiveList(ctx),
     refused: reject?.refused ?? [],
     ...(replan !== null ? { replan: replanPrompt(replan) } : {}),
+    // ADR 0019: the hired planner's method, or one line when the worker is not installed.
+    planner: plannerSection(dir),
   });
   const human = humanFeedback(run);
   let feedback: string | null = null;
