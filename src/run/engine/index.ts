@@ -18,6 +18,8 @@ import type { ExitCode } from "./loop.js";
 import { estimate } from "./timing.js";
 import { readFromPlan, writeWorkingPlan } from "./from-plan.js";
 import { commandName, requireHarness } from "../command.js";
+import type { Ctx } from "./context.js";
+import { findOwnerOnlyPaths, ownerOnlyWarning } from "./owner-only.js";
 import { drive, guard, lockRefusal, modeSteps, refuseDirty, type EngineOptions } from "./drive.js";
 
 export type { ExitCode } from "./loop.js";
@@ -117,7 +119,15 @@ export function startRun(o: EngineOptions & { mode: Mode; description: string; s
       rmSync(runDir(dir, id), { recursive: true, force: true });
       throw e;
     }
-    return drive(o, cfg, run, mode);
+    // Defect 151: a warning before the first step; the run goes on.
+    const warn = (ctx: Ctx): void => {
+      for (const path of findOwnerOnlyPaths(description)) {
+        const line = ownerOnlyWarning(path);
+        ctx.out(line);
+        ctx.progress.line(line);
+      }
+    };
+    return drive(o, cfg, run, mode, warn);
   });
 }
 

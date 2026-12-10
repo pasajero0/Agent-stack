@@ -148,6 +148,7 @@ Layer: step machine uses the core, not reports or the installer
 - `load-guard.ts` — The load guard of the driver (Q1), in layers: (1) the sensor reads the 1-minute load average before each step and once a minute while a check runs, and writes it to progress.log and the step's entry; (2) the light prints one warning line above `run.loadWarn`; (3) the load pause, before a step above `run.maxLoad`, cleans up the run's own processes and waits until the load is below `run.loadResume`, and after `holdMs` stops at gate:limit `load`.
 - `load-valve.ts` — The valve of the load guard (Q1): a vitest check runs with two workers; gates.json is not changed.
 - `loop.ts` — The engine loop: the handler for `next` returns an event, the table gives the new `next`, the run file is written, repeat.
+- `owner-only.ts` — Owner-only paths in a task description (defect 151): a role cannot edit files under `.claude/` (only the Owner or agent-stack update does), so a description that names one wastes an attempt.
 - `plan-commit.ts` — The end of a `run plan` (ADR 0016, amendment 2026-12-07): the approved plan goes next to the spec, in git, and one commit `docs(<stage>): spec and plan` holds both.
 - `plan-file.ts` — The stage's plan file (`subtasks.json`) and spec as the driver reads them.
 - `plan-helpers.ts` — Helpers the plan step and gate:plan-approve share; this module imports no step file, so a gate imports it without a cycle.
