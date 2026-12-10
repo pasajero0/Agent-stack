@@ -82,6 +82,7 @@ Layer: driver core uses only the shared kernel
 - `errors.ts` — A refusal or error the driver reports to the user; `exitCode` is the process exit code.
 - `finding-text.ts` — The m1 cleaning of a spec finding text.
 - `gate.ts` — The prompters that ask the human at a gate, from the terminal or from a file.
+- `gates-raw.ts` — The one raw read of `.claude/gates.json` in the driver: builds the path once, reads and parses, never throws.
 - `git-index.ts` — A temporary git index of the pipeline driver: one work-tree snapshot that leaves the real index untouched.
 - `git.ts` — Git helpers of the pipeline driver.
 - `leftovers.ts` — Leftover processes of a run (stop1).

@@ -1,6 +1,5 @@
 /** Reads the driver config of a repository from `.claude/gates.json` and fills in the defaults. */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readGatesRaw } from "./gates-raw.js";
 import { DEFAULT_STAGE_PATTERN } from "../shared/stage-pattern.js";
 import { RunError } from "./errors.js";
 import type { Fuse, RunConfig } from "./types-modules.js";
@@ -175,14 +174,10 @@ const dirPath = (p: string): string => p.replace(/^(\.\/)+/, "").replace(/\/+$/,
 
 /** Reads `.claude/gates.json` and fills the `run` defaults. An invalid value is a `RunError` (exit 1). */
 export function loadRunConfig(projectDir: string): RunConfig {
-  const path = join(projectDir, ".claude", "gates.json");
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(readFileSync(path, "utf8"));
-  } catch (e) {
-    const why = e instanceof Error ? e.message : String(e);
-    throw new RunError(`Cannot read ${path}: ${why}. Run \`${commandName()} generate\` or fix the file.`, 1);
-  }
+  const raw = readGatesRaw(projectDir);
+  const path = raw.path;
+  if (!raw.ok) throw new RunError(`Cannot read ${path}: ${raw.why}. Run \`${commandName()} generate\` or fix the file.`, 1);
+  const parsed = raw.value;
   if (!isRecord(parsed)) throw new RunError(`${path} must contain a JSON object.`, 1);
 
   const run = obj(parsed, "run", true);
@@ -235,13 +230,9 @@ function routing(o: Obj): Routing {
 
 /** `gates.json → specFlow` alone, for the check before every step (AC-84); a bad file or value is a RunError. */
 export function readSpecFlow(projectDir: string): SpecFlow {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(readFileSync(join(projectDir, ".claude", "gates.json"), "utf8"));
-  } catch (e) {
-    throw new RunError(`Cannot read .claude/gates.json: ${e instanceof Error ? e.message : String(e)}.`, 1);
-  }
-  return specFlow(isRecord(parsed) ? parsed : {});
+  const raw = readGatesRaw(projectDir);
+  if (!raw.ok) throw new RunError(`Cannot read .claude/gates.json: ${raw.why}.`, 1);
+  return specFlow(isRecord(raw.value) ? raw.value : {});
 }
 
 /** A language code (AC-76): `en`, `ru`, `pt-BR`, `es-419`. */
@@ -258,12 +249,9 @@ export interface Language {
  */
 export function readLanguage(projectDir: string): { language: Language; warnings: string[] } {
   const warnings: string[] = [];
-  let parsed: unknown = null;
-  try {
-    parsed = JSON.parse(readFileSync(join(projectDir, ".claude", "gates.json"), "utf8"));
-  } catch {
-    return { language: { chat: "en", terms: "en" }, warnings };
-  }
+  const raw = readGatesRaw(projectDir);
+  if (!raw.ok) return { language: { chat: "en", terms: "en" }, warnings };
+  const parsed = raw.value;
   const v = isRecord(parsed) ? parsed["language"] : undefined;
   if (v === undefined) return { language: { chat: "en", terms: "en" }, warnings };
   if (!isRecord(v)) return { language: { chat: "en", terms: "en" }, warnings: ["gates.json → language is not an object; using en"] };

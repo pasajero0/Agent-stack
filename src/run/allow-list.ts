@@ -4,10 +4,11 @@
  * driver"; AC-4, AC-5, AC-7.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../utils/is-record.js";
 import { RunError } from "./errors.js";
+import { readGatesRaw } from "./gates-raw.js";
 import { commandName } from "./command.js";
 import { plansStory } from "./modes.js";
 import type { Mode } from "./types.js";
@@ -82,12 +83,10 @@ export const checkFailed = (why: string, then = "run again"): string => `The all
 
 /** Where the effective list comes from: the setting in gates.json, or the default when it is absent (AC-4). */
 export function listSource(projectDir: string): "setting" | "default" {
-  try {
-    const gates: unknown = JSON.parse(readFileSync(join(projectDir, ".claude", "gates.json"), "utf8"));
-    return isRecord(gates) && isRecord(gates.run) && gates.run.allowedCommands !== undefined ? "setting" : "default";
-  } catch {
-    return "default";
-  }
+  const raw = readGatesRaw(projectDir);
+  if (!raw.ok) return "default";
+  const gates = raw.value;
+  return isRecord(gates) && isRecord(gates.run) && gates.run.allowedCommands !== undefined ? "setting" : "default";
 }
 
 /** The driver's own commands, checked at the start of a task run. */

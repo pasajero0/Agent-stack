@@ -1,6 +1,5 @@
 /** Reads the driver targets (size and time limits) from the repository config, with defaults. */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readGatesRaw } from "./gates-raw.js";
 import { driverTargetDefaults } from "../utils/driver-targets.js";
 import { isRecord } from "../utils/is-record.js";
 
@@ -25,12 +24,9 @@ const TARGET_RANGE: Record<keyof DriverTargets, (n: number) => boolean> = {
 export function readDriverTargets(projectDir: string): { targets: DriverTargets; warnings: string[] } {
   const targets = driverTargetDefaults();
   const warnings: string[] = [];
-  let parsed: unknown = null;
-  try {
-    parsed = JSON.parse(readFileSync(join(projectDir, ".claude", "gates.json"), "utf8"));
-  } catch {
-    return { targets, warnings };
-  }
+  const raw = readGatesRaw(projectDir);
+  if (!raw.ok) return { targets, warnings };
+  const parsed = raw.value;
   const v = isRecord(parsed) ? parsed["driverTargets"] : undefined;
   if (v === undefined) return { targets, warnings };
   if (!isRecord(v)) return { targets, warnings: ["gates.json → driverTargets is not an object; using the defaults"] };
