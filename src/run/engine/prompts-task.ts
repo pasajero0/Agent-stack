@@ -29,6 +29,8 @@ export function implementPrompt(
     commands: CallCommands;
     /** The name of the stage's plan file (ADR 0015). */
     planName?: string;
+    /** `commands.generate`: the driver runs these after the call. */
+    generate?: string[];
   }
 ): string {
   // checks1 Contract: the agent loads first, so a missing agent still gives its own error.
@@ -66,6 +68,7 @@ export function implementPrompt(
     "",
     "Shell commands you may run (anything else is denied, so do not try it):",
     ...allowedCommandLines(p.commands),
+    ...(p.generate && p.generate.length > 0 ? ["", `The driver runs these generators after you: ${p.generate.join(", ")}; do not edit their output files by hand.`] : []),
     "",
     "Create and change files only with the Write and Edit tools, never with Bash (cat > … <<EOF, python3 -, sed -i, tee): such Bash commands are refused and waste turns.",
     "",

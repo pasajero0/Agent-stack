@@ -185,6 +185,7 @@ Layer: —
 
 - `checks.ts` — The checks step.
 - `commit.ts` — The commit step.
+- `generate.ts` — The generate step: `commands.generate` runs after each implement call, so a script, not a model, writes those files.
 - `implement.ts` — The implement step and the outputs of earlier calls.
 - `related.ts` — The related step: `commands.related`, after the review passed or was skipped, right before the commit (Q1).
 - `retry.ts` — A failed attempt: a new attempt or gate:limit.
@@ -310,7 +311,7 @@ Layer: helpers take nothing
 - src/run/engine → src/shared: 4
 - src/run/engine → src/utils: 11
 - src/run/engine/cycle → src/run: 17
-- src/run/engine/cycle → src/run/engine: 30
+- src/run/engine/cycle → src/run/engine: 31
 - src/run/engine/cycle → src/utils: 1
 - src/run/engine/gates → src/run: 29
 - src/run/engine/gates → src/run/engine: 57

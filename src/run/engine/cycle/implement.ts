@@ -21,6 +21,7 @@ import { implementRoute } from "../plan-helpers.js";
 import { requireBranch } from "../role-bounds.js";
 import { taskOf, toLimit } from "../task-core.js";
 import { failAttempt } from "./retry.js";
+import { runGenerators } from "./generate.js";
 import { taskNext } from "../transitions.js";
 import { specChanged, toSpecApprove } from "../spec-change.js";
 import { commandName } from "../../command.js";
@@ -142,7 +143,7 @@ export const implement: StepHandler = async (ctx, id) => {
   if (task.attempts === 0) task.attempts = 1;
   const commands = { test: ctx.cfg.commands.test, lint: ctx.cfg.commands.lint, verify: info.verify, testFile: ctx.cfg.commands.testFile, testGlobs: ctx.cfg.testGlobs };
   logMissingWorkers(ctx.projectDir, ctx.progress, [DESIGN_WORKER]);
-  const prompt = implementPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, feedback: task.lastFeedback, humanAnswers: task.humanAnswers ?? [], commands, planName: planName(ctx.projectDir, ctx.run.stage) });
+  const prompt = implementPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, feedback: task.lastFeedback, humanAnswers: task.humanAnswers ?? [], commands, generate: ctx.cfg.commands.generate, planName: planName(ctx.projectDir, ctx.run.stage) });
   // After the prompt: a missing skill (checks1 AC-7) names its own fix first. Before the mark, which accepts HEAD.
   requireUnmoved(ctx, task);
   const route = implementRoute(ctx.cfg.routing, info, task);
@@ -206,7 +207,8 @@ export const implement: StepHandler = async (ctx, id) => {
     task.lastFeedback = conflictText(r.value.conflict, info.criteria);
     return toLimit(ctx, "test-conflict", taskNext("implement", task.id));
   }
-  return { type: "done" };
+  // Files a script writes from the code: the driver runs the script after implement, before the checks.
+  return (await runGenerators(ctx, task)) ?? { type: "done" };
 };
 
 /**

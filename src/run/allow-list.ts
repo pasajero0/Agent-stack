@@ -114,6 +114,7 @@ export function requireAllowedAtStart(projectDir: string, cfg: RunConfig, mode: 
     // The full check runs at gate:measure of a story run only, so it does not refuse a task run.
     ["commands.full", plansStory(mode) ? cfg.commands.full : undefined],
   ];
+  for (const g of cfg.commands.generate ?? []) config.push(["commands.generate", g]);
   for (const [what, cmd] of config) if (cmd !== undefined && cmd.trim() !== "") items.push({ what, cmd, checked: withFile(cmd).split("{files}").join("'./f'") });
   if (plansStory(mode)) for (const cmd of DRIVER_COMMANDS) items.push({ what: "the driver's command", cmd, checked: cmd });
   for (const it of items) {

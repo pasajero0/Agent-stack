@@ -143,6 +143,17 @@ function strings(o: Obj, key: string): string[] {
   return v;
 }
 
+/** A list of commands, such as `commands.generate` (run after implement); left out when absent or empty. A bad entry refuses the run. */
+function commandList(cmds: Obj, key: "generate"): { generate?: string[] } {
+  const v = cmds[key];
+  if (v === undefined) return {};
+  if (!Array.isArray(v) || !v.every((x): x is string => typeof x === "string")) {
+    throw new RunError(`gates.json commands.${key} must be an array of strings; got ${JSON.stringify(v)}. Fix .claude/gates.json.`, 1);
+  }
+  const list = v.map((c) => c.trim()).filter((c) => c !== "");
+  return list.length > 0 ? { [key]: list } : {};
+}
+
 /** An optional object key: undefined (and, for `run`, null) means "use the defaults". */
 function obj(o: Obj, key: string, allowNull: boolean): Obj {
   const v = o[key];
@@ -198,6 +209,7 @@ export function loadRunConfig(projectDir: string): RunConfig {
       ...(str(cmds, "testFile", "", "commands.testFile").trim() ? { testFile: str(cmds, "testFile", "", "commands.testFile").trim() } : {}),
       ...(str(cmds, "related", "", "commands.related").trim() ? { related: str(cmds, "related", "", "commands.related").trim() } : {}),
       ...(str(cmds, "full", "", "commands.full").trim() ? { full: str(cmds, "full", "", "commands.full").trim() } : {}),
+      ...commandList(cmds, "generate"),
     },
     lintMatch: strings(parsed, "lintMatch"),
     testGlobs: strings(parsed, "testGlobs"),

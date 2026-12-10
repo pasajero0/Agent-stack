@@ -52,6 +52,13 @@
           "type": "string",
           "description": "The full check, for example all the fast and slow tests. The driver runs it at gate:measure of a story run, after all sub-tasks, even if an earlier check was green on the same tree. A task run does not run it. Optional; empty by default."
         }
+        ,
+        "generate": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Shell commands that write a file from the code (for example a code map). The driver runs them in order after each implement call and before the checks; their file changes go into the task commit. A non-zero exit is a red check. The model must not edit those files by hand. Optional; empty by default."
+        }
       },
       "x-group": "commands and checks"
     },
