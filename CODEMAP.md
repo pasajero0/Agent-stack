@@ -21,19 +21,19 @@ Layer: —
 
 Layer: installer does not use the driver
 
-- `gates.ts` — interactive: step-by-step diff confirmation (default).
-- `harness.ts` — `templates/claude/_routing.json` cannot be read or is not a valid routing (AC-19).
-- `hooks-block.ts` — The project dir is quoted: unquoted, a path with a space splits the command.
+- `gates.ts` — —
+- `harness.ts` — —
+- `hooks-block.ts` — —
 - `permissions.ts` — The channels that go past the OS sandbox (Bash only): Claude in Chrome tools, WebFetch and MCP tools; and the release branch push, the one push guard-bash lets through to these rules.
 - `provider.ts` — —
 - `sandbox-merge.ts` — The merge of the user's `sandbox` object of settings.json with the harness block (docs/specs/sandbox1/SPEC.md, Model table).
 - `sandbox-read.ts` — What `update` reads about the sandbox (docs/specs/sandbox1/SPEC.md): the manifest's `generatedSandbox`, the domain source in gates.json, and the lists inside a built settings.json.
 - `sandbox.ts` — The OS sandbox for the Bash tool (docs/specs/sandbox1/SPEC.md): the secret folders, the detected domain list and the sandbox block the harness writes into `.claude/settings.json`.
-- `types.ts` — Detected Claude Code install info.
-- `update-gates.ts` — With the OS sandbox on, Claude Code applies `Read(...)` deny rules to Bash too, so a sandboxed command cannot read node_modules, the lockfile or build output.
-- `update-manifest.ts` — Seed files are created once and then belong to the user: `update` never overwrites them.
-- `update-plan.ts` — Claude Code hook events are PascalCase (`PreToolUse`); anything else is not an event to carry over.
-- `update-settings.ts` — Keep the user's own settings when settings.json is regenerated (variant A2): top-level keys the harness does not write (`env`, `plugins`, …), `permissions` keys it does not write, and entries in `permissions.*` arrays beyond the generated ones.
+- `types.ts` — —
+- `update-gates.ts` — —
+- `update-manifest.ts` — —
+- `update-plan.ts` — —
+- `update-settings.ts` — —
 
 ### src/commands
 
@@ -41,22 +41,22 @@ Layer: —
 
 - `clean-deprecated.ts` — `agent-stack clean-deprecated [--yes] [--message <header>]` (Q1): lists the files marked `@deprecated delete:`; with --yes removes them in one commit `chore: remove deprecated files` whose body names each file and its reason, so `git revert` brings them back.
 - `detect.ts` — —
-- `generate.ts` — Writes `allowed --list` into gates.json as run.allowedCommands (allow1 AC-4); false when the script cannot run.
+- `generate.ts` — —
 - `init.ts` — —
 - `mcp.ts` — —
 - `metrics-end.ts` — Q1: the driver's end-of-run step.
 - `metrics.ts` — `agent-stack metrics [--out <dir>]` (spec metrics1, AC-1, AC-8, AC-11, AC-12, AC-14; metrics2, AC-1, AC-13, AC-14): writes nine files: runs.csv, steps.csv, stops.csv, gates.csv, calls.csv, evals.csv, defects.csv, health.csv and tasks.csv (0.6.10).
-- `next-steps.ts` — What to do right after the harness lands in a repo — shared by `generate` and `init`.
+- `next-steps.ts` — —
 - `run.ts` — `agent-stack run`: thin wiring over src/run/engine.
 - `sync.ts` — —
-- `update.ts` — `templatesDir`, `platform` and `exists` are test seams: where templates are read from, and the tools check.
-- `usage.ts` — `claude-opus-5-5` → `opus`.
+- `update.ts` — —
+- `usage.ts` — —
 
 ### src/detect
 
 Layer: installer does not use the driver
 
-- `harness-params.ts` — Values the harness emitter needs about the target project.
+- `harness-params.ts` — —
 - `project.ts` — —
 
 ### src/mcp
@@ -73,13 +73,13 @@ Layer: driver core uses only the shared kernel
 
 - `ac-titles.ts` — Q1, defect 127: the tests of a diff that pin an acceptance criterion and were changed.
 - `allow-list.ts` — The driver's side of the allow list (allow1, ADR-0002): it calls `.claude/bin/allowed`, the one matcher, with spawnSync (no shell, a 10 s limit).
-- `checks.ts` — Defect 60: limits of the failing lines kept from the whole output.
+- `checks.ts` — —
 - `claude.ts` — Starting Claude Code for one role and classifying how the call ended.
-- `config.ts` — A fresh `{calls: 40}` each time: callers copy the fuse into a run file and may raise it there.
+- `config.ts` — —
 - `deprecated.ts` — Files marked for deletion (Q1): the first line (the second one after a `#!` line) starts with `@deprecated delete:` and a reason.
 - `env.ts` — The machine and tool versions a run started with, for `run.json` `env`.
 - `errors.ts` — A refusal or error the driver reports to the user; `exitCode` is the process exit code.
-- `gate.ts` — `null` means no input is available: the caller records the gate and exits 3.
+- `gate.ts` — —
 - `git.ts` — Git helpers of the pipeline driver.
 - `leftovers.ts` — Leftover processes of a run (stop1).
 - `listed-changes.ts` — Q1: the changes to existing tests that the implementer lists with a reason (`testChanges` in its output), and the lines the review gets about changed tests and a replaced verify.
@@ -103,15 +103,15 @@ Layer: driver core uses only the shared kernel
 - `schemas.ts` — Hand-written validation of role outputs, and their types.
 - `spec-flow.ts` — Spec flow (0.4.6, AC-83): how a human approves a spec.
 - `stale-build.ts` — Q1: `agent-stack run` from this package's own repository, with a build older than the source.
-- `store.ts` — `orphan`: the lock names a run whose folder is missing.
-- `targets.ts` — The valid range of each target: shares 0..1, attempts >= 1, cost >= 0, work minutes > 0.
+- `store.ts` — —
+- `targets.ts` — —
 - `task-ids.ts` — The ids the driver gives its own tasks (ADR 0015, D2): `task-1` and the fixes `fix-<k>`.
 - `test-permissions.ts` — Q1: the implement role's Bash permission for `commands.testFile`: test file paths only, never a folder.
 - `test-timeouts.ts` — Defect 134: is a red vitest run red only because tests hit their time limit?
 - `types-load.ts` — Load guard types of the driver (`agent-stack run`).
 - `types-measure.ts` — Measurement types of the driver (`agent-stack run`).
 - `types-modules.ts` — Types that other run modules own (run config, spec flow, routing, run env, spec output, cleanup record, process entry).
-- `types-replan.ts` — The replan marker (replan1): set at `p` on gate:spec-approve, removed when gate:plan-approve approves the replanned plan.
+- `types-replan.ts` — —
 - `types-steps.ts` — The steps of a run (`agent-stack run`).
 - `types.ts` — Shared types of the pipeline driver (`agent-stack run`).
 
@@ -152,7 +152,7 @@ Layer: step machine uses the core, not reports or the installer
 - `replan.ts` — replan1: the answer `p <reason>` and plain `p` at gate:spec-approve after a change.
 - `resume.ts` — `run --resume`: continue a stopped or interrupted run at its next step.
 - `role-bounds.ts` — Bounds of the spec and plan roles: the branch, no commit, only allowed paths.
-- `signals.ts` — The signals that end a run: SIGHUP (the terminal closed) ends it the same way SIGTERM does.
+- `signals.ts` — —
 - `skip-marks.ts` — Skip marks: the one list of ways a test is skipped or focused (0.4.5, one source of truth).
 - `spec-change.ts` — Spec flow branch: has the approved spec changed, and how gate:spec-approve approves or restores the change (v04 AC-88; defer1 Contract "Spec change", AC-4, AC-5, AC-11).
 - `spec-criteria.ts` — What a spec change means for the plan (replan1): the AC ids added, changed and removed, and the sub-tasks not done.
@@ -248,10 +248,10 @@ Layer: reports read run files only
 
 Layer: installer does not use the driver
 
-- `collect.ts` — Counts what the harness actually did, read from Claude Code session logs.
-- `inventory.ts` — What the harness installed in `.claude/`, by kind.
-- `logs.ts` — One session log: the main conversation, or a subagent run under `<session>/subagents/`.
-- `snapshot.ts` — A saved usage summary: counts and harness part names only, never conversation text, so it can be kept long after Claude Code deletes the logs it came from.
+- `collect.ts` — —
+- `inventory.ts` — —
+- `logs.ts` — —
+- `snapshot.ts` — —
 
 ### src/utils
 

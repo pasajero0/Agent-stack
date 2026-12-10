@@ -52,6 +52,18 @@ describe("codemap", () => {
     expect(docLine("// no doc\nexport const x = 1;")).toBe("");
   });
 
+  it("codemap1 AC-5: a doc comment above a function is not a file header, the line is a dash", () => {
+    expect(docLine('import { a } from "./a.js";\n\n/** Does a thing. */\nexport function f() {}\n')).toBe("");
+    expect(docLine("export const x = 1;\n/** Describes y. */\nexport const y = 2;\n")).toBe("");
+    expect(docLine("#!/usr/bin/env node\n// note\n/** The header. More. */\nimport a from './a.js';\n")).toBe("The header.");
+    tmp = mkdtempSync(join(tmpdir(), "codemap-"));
+    mkdirSync(join(tmp, "src", "utils"), { recursive: true });
+    writeFileSync(join(tmp, "src", "utils", "d.ts"), 'import "./a.js";\n/** Only on f. */\nexport function f() {}\n');
+    const section = buildCodemap(tmp).split("### src/utils")[1]?.split("###")[0] ?? "";
+    expect(section).toContain("- `d.ts` — —");
+    expect(section).not.toContain("Only on f");
+  });
+
   it("codemap1 AC-4: the map has the Blocks section with the guards and the counts", () => {
     const text = buildCodemap(repo);
     expect(text).toContain("Files allowed to call `driverCheck`:");

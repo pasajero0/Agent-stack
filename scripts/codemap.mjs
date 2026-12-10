@@ -16,9 +16,15 @@ function walk(dir) {
   });
 }
 
-/** The first sentence of the first doc comment of a source text, or "" when there is none. */
+const HEADER = /^(?:#![^\n]*\n)?\s*(?:\/\/[^\n]*\n\s*)*\/\*\*([\s\S]*?)\*\//;
+
+/**
+ * The first sentence of the file header of a source text, or "" when there is none.
+ * The header is a doc comment that stands before the first import, export or statement;
+ * a comment on a function or a constant is not a file description.
+ */
 export function docLine(src) {
-  const m = /\/\*\*([\s\S]*?)\*\//.exec(src);
+  const m = HEADER.exec(src);
   if (!m) return "";
   const text = m[1]
     .split(/\r?\n/)
