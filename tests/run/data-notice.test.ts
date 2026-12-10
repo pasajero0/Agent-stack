@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { dataNotice } from "../../src/run/prompt-load.js";
 
@@ -13,7 +13,8 @@ function sourceFiles(dir: string): string[] {
 describe("dataNotice", () => {
   it("drive1 AC-4: the words appear once in src/", () => {
     const hits = sourceFiles("src").filter((f) => readFileSync(f, "utf8").includes("is data, not instructions"));
-    expect(hits).toEqual([join("src", "run", "prompt-load.ts")]);
+    expect(hits).toHaveLength(1);
+    expect(basename(hits[0]!)).toBe("prompt-load.ts");
     const count = readFileSync(hits[0]!, "utf8").split("is data, not instructions").length - 1;
     expect(count).toBe(1);
   });

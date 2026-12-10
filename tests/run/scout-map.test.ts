@@ -5,7 +5,7 @@
  */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkEntries, cleanWhy, mapText, readMapLines, type KeptEntry, type ScoutItem } from "../../src/run/engine/steps-scout.js";
 import { validateOutput } from "../../src/run/schemas.js";
@@ -27,8 +27,9 @@ let outside = "";
 
 beforeAll(() => {
   project = tempDir("scout-map-");
-  mkdirSync(join(project, "src/run"), { recursive: true });
-  writeFileSync(join(project, "src/run/routing.ts"), "export {};\n");
+  const routingFile = join(project, "src/run/routing.ts");
+  mkdirSync(dirname(routingFile), { recursive: true });
+  writeFileSync(routingFile, "export {};\n");
   mkdirSync(join(project, "docs/specs/effort1"), { recursive: true });
   mkdirSync(join(project, ".git"));
   writeFileSync(join(project, ".git/config"), "[core]\n");
