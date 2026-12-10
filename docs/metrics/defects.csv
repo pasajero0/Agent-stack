@@ -152,3 +152,4 @@ format,number,date,cause,class,guarded,release,escaped
 1,151,10/12,brief-names-owner-only-file,slip,no,,no
 1,152,10/12,rule-in-two-places,dup,yes,0.6.14,no
 1,153,10/12,brief-breaks-bare-command,slip,no,,no
+1,154,10/12,mechanism-before-standard-path,design,no,,no

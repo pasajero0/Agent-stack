@@ -628,3 +628,4 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261210-175127,gate:limit,allow,2026-12-10T16:52:53.267Z,2026-12-10T16:53:06.737Z,13,yes,chat,policy
 1,r-20261210-175127,gate:accept,reject,2026-12-10T17:02:43.494Z,2026-12-10T17:02:56.566Z,13,yes,chat,policy
 1,r-20261210-175127,gate:accept,accept,2026-12-10T17:07:36.834Z,2026-12-10T17:07:46.303Z,9,no,chat,policy
+1,r-20261210-181154,gate:accept,accept,2026-12-10T17:24:23.547Z,2026-12-10T17:24:35.296Z,12,no,chat,policy
