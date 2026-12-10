@@ -76,8 +76,8 @@ export const review: StepHandler = async (ctx, id) => {
   const info = ctx.mode.taskInfo(ctx, task.id);
   const diff = taskDiffText(ctx.projectDir, baseOf(task), stageSpec(ctx));
   const report = lastImplement(ctx).report;
+  logMissingWorkers(ctx.projectDir, ctx.progress, [DESIGN_WORKER]);
   const prompt = (feedback: string | null): string => {
-    logMissingWorkers(ctx.projectDir, ctx.progress, [DESIGN_WORKER]);
     const p = reviewPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, diff, report, verify: info.verify, verifyChanges: task.verifyChanges ?? [], listedChanges: task.listedChanges ?? [], humanAnswers: task.humanAnswers ?? [] });
     return feedback ? `${p}\n\n${feedback}` : p;
   };

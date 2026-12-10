@@ -29,6 +29,12 @@ export function loadSkill(projectDir: string, name: string, args: string): strin
 /** The frontmatter at the start of a file: an optional BOM, `---` lines with trailing spaces, CRLF, or empty. */
 const FRONTMATTER = /^﻿?---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/;
 
+/** The text without its frontmatter and BOM, trimmed. A text with no frontmatter keeps all its lines. */
+function stripFrontmatter(text: string): string {
+  const m = FRONTMATTER.exec(text);
+  return (m ? text.slice(m[0].length) : text.replace(/^﻿/, "")).trim();
+}
+
 /**
  * The body of `.claude/agents/<name>.md` without its frontmatter: the rules a role takes from the project's
  * agent, so the driver keeps no copy of them (AC-67). `need` is a part the driver relies on; `update` keeps a
@@ -37,9 +43,7 @@ const FRONTMATTER = /^﻿?---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/;
 export function loadAgent(projectDir: string, name: string, need?: { re: RegExp; what: string }): string {
   const file = join(projectDir, ".claude", "agents", `${name}.md`);
   if (!existsSync(file)) throw new RunError(`agent not found: ${file} (run ${commandName()} update)`, 1);
-  const text = readFileSync(file, "utf8");
-  const m = FRONTMATTER.exec(text);
-  const body = (m ? text.slice(m[0].length) : text.replace(/^﻿/, "")).trim();
+  const body = stripFrontmatter(readFileSync(file, "utf8"));
   const missing = body === "" ? "rules" : need && !need.re.test(body) ? need.what : null;
   if (missing !== null) throw new RunError(`agent ${file} is out of date: no ${missing} (run ${commandName()} update --force, or add it)`, 1);
   return body;
@@ -56,9 +60,7 @@ export const DESIGN_WORKER = "mattpocock/codebase-design/SKILL.md";
 function loadWorker(projectDir: string, path: string): string | null {
   const file = join(projectDir, ".claude", "workers", path);
   if (!existsSync(file)) return null;
-  const text = readFileSync(file, "utf8");
-  const m = FRONTMATTER.exec(text);
-  return (m ? text.slice(m[0].length) : text.replace(/^﻿/, "")).trim();
+  return stripFrontmatter(readFileSync(file, "utf8"));
 }
 
 /** The line a prompt carries, and the progress log gets, for a worker that is not installed. */
@@ -100,9 +102,7 @@ export function loadSkillRules(projectDir: string, name: string, args: string, n
   const skillDir = join(projectDir, ".claude", "skills", name);
   const file = join(skillDir, "SKILL.md");
   if (!existsSync(file)) throw new RunError(`skill not found: ${file} (run ${commandName()} update)`, 1);
-  const text = readFileSync(file, "utf8");
-  const m = FRONTMATTER.exec(text);
-  const body = (m ? text.slice(m[0].length) : text.replace(/^﻿/, "")).trim();
+  const body = stripFrontmatter(readFileSync(file, "utf8"));
   const missing = body === "" ? "rules" : !need.re.test(body) ? need.what : null;
   if (missing !== null) throw new RunError(`skill ${file} is out of date: no ${missing} (run ${commandName()} update --force, or add it)`, 1);
   return body.split("${CLAUDE_SKILL_DIR}").join(skillDir).split("$ARGUMENTS").join(args);
