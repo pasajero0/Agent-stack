@@ -1,3 +1,4 @@
+/** Builds the list of harness files (hooks, gates, agents, skills, settings) to write into a repository. */
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { writeFile, mkdir, chmod, unlink } from "node:fs/promises";
 import { join, dirname, relative, basename, posix, sep } from "node:path";

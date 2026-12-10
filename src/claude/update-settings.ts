@@ -1,3 +1,4 @@
+/** Merges the user's own settings into a regenerated settings.json, so an update keeps them. */
 import { GUARDED, NO_RECORD, removedLine } from "./permissions.js";
 import type { GeneratedPermissions, GuardedKey } from "./permissions.js";
 import { isRecord } from "../utils/is-record.js";

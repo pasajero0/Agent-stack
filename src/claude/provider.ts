@@ -1,3 +1,4 @@
+/** The Claude Code provider: it detects the install and adds or removes MCP servers through the `claude` command. */
 import { homedir } from "node:os";
 import { existsSync } from "node:fs";
 import { join } from "node:path";

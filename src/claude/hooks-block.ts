@@ -1,3 +1,4 @@
+/** The hooks block of settings.json: which hook script runs on which Claude Code event. */
 interface HookCommand {
   type: string;
   command: string;

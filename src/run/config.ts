@@ -1,3 +1,4 @@
+/** Reads the driver config of a repository from `.claude/gates.json` and fills in the defaults. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_STAGE_PATTERN } from "../claude/gates.js";

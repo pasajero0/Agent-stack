@@ -1,3 +1,4 @@
+/** The types and the builder of the gates config (`.claude/gates.json`) that the harness deploys. */
 import { SKIP_MARKS } from "../run/engine/skip-marks.js";
 import type { HarnessParams } from "../detect/harness-params.js";
 import { detectedDomains } from "./sandbox.js";

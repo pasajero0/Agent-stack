@@ -1,3 +1,4 @@
+/** The prompters that ask the human at a gate, from the terminal or from a file. */
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { RunError } from "./errors.js";

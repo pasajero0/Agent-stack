@@ -1,3 +1,4 @@
+/** Runs the check commands of a task (test, lint, typecheck) as child processes and reads their result. */
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";

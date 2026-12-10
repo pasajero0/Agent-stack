@@ -1,3 +1,4 @@
+/** Lists what the harness installed in `.claude/` and which parts were never used. */
 import { basename, join } from "node:path";
 import type { UsageReport } from "./collect.js";
 import { entries } from "./logs.js";

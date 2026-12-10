@@ -1,3 +1,4 @@
+/** The shared types of the claude layer: provider info, generated files and the update plan. */
 import type { SandboxLine } from "./sandbox-read.js";
 
 /** Detected Claude Code install info. */

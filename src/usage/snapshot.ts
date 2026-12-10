@@ -1,3 +1,4 @@
+/** Saves a usage snapshot (report and inventory) as a file in the repository. */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { UsageReport } from "./collect.js";

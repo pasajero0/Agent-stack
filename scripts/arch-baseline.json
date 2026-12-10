@@ -1,5 +1,6 @@
 {
   "clones": 43,
+  "headerless": 0,
   "dead": 192,
   "deadEntries": [
     {"file":"src/claude/gates.ts","name":"CHEAT_PATTERNS"},

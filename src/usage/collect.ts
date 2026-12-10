@@ -1,3 +1,4 @@
+/** Reads the Claude Code session logs and counts the tools, skills, agents and hooks that were used. */
 import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
 import { isRecord } from "../utils/is-record.js";

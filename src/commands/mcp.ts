@@ -1,3 +1,4 @@
+/** The `mcp` command: it lists the MCP catalog and installs the servers the user picks. */
 import chalk from "chalk";
 import { checkbox, input } from "@inquirer/prompts";
 import { detect, listMcp } from "../claude/provider.js";

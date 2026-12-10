@@ -36,7 +36,16 @@ export function docLine(src) {
   return (s ? s[1] : text).trim();
 }
 
-const STATEMENT = /^(?:import|export)\s+(type\s+)?(?:[^;"'`]*?\bfrom\s*|(?=["']))["']([^"']+)["']/gm;
+/** How many .ts files under src/ of the repo at `root` have no file header. */
+export function countHeaderless(root = ".") {
+  const srcDir = path.join(root, "src");
+  if (!fs.existsSync(srcDir)) return 0;
+  return walk(srcDir)
+    .filter((f) => f.endsWith(".ts"))
+    .filter((f) => docLine(fs.readFileSync(f, "utf8")) === "").length;
+}
+
+const STATEMENT =/^(?:import|export)\s+(type\s+)?(?:[^;"'`]*?\bfrom\s*|(?=["']))["']([^"']+)["']/gm;
 const DYNAMIC = /\bimport\(\s*["']([^"']+)["']\s*\)/g;
 
 /** The relative runtime import specifiers of a source text (type-only imports are left out). */
@@ -139,7 +148,8 @@ export function buildCodemap(root = ".") {
   const entry = found.filter((v) => v.rule.startsWith(`${ENTRY_RULE}:`)).length;
   out.push(`- layer violations: ${found.length - entry}`);
   out.push(`- one-entry violations: ${entry}`);
-  out.push(`- clone pairs in src/run: ${scanClones(root).count}`, "");
+  out.push(`- clone pairs in src/run: ${scanClones(root).count}`);
+  out.push(`- files without a header: ${countHeaderless(root)}`, "");
 
   // (6) the rest
   out.push("## Other folders", "", ...NON_SRC, "");

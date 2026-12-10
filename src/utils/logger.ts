@@ -1,3 +1,4 @@
+/** The console output helpers: coloured log lines, the banner and the spinner. */
 import chalk from "chalk";
 import ora, { type Ora } from "ora";
 

@@ -1,3 +1,4 @@
+/** The types of the replan marker of a run. */
 import type { Next } from "./types-steps.js";
 
 /** The replan marker (replan1): set at `p` on gate:spec-approve, removed when gate:plan-approve approves the replanned plan. */

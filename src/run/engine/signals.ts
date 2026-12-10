@@ -1,3 +1,4 @@
+/** Handles the stop signals of the driver: it cleans up child processes and records the stop. */
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, cleanupIsOff, cleanupLine, cleanupRecord } from "../leftovers.js";

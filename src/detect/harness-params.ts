@@ -1,3 +1,4 @@
+/** Detects the stack, the package manager, the monorepo layout and the forge of a repository. */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { run } from "../utils/shell.js";

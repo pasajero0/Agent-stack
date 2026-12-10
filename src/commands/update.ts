@@ -1,3 +1,4 @@
+/** The `update` command: it plans and applies the changes to an installed harness. */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { detectHarnessParams } from "../detect/harness-params.js";

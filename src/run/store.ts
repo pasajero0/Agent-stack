@@ -1,3 +1,4 @@
+/** Reads and writes the run state files on disk, with a lock so two writers do not collide. */
 import * as nodeFs from "node:fs";
 import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

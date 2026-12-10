@@ -1,3 +1,4 @@
+/** Builds the update plan: which harness files to add, change or keep in an installed repository. */
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import type { GeneratedFile, UpdatePlan } from "./types.js";

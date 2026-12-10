@@ -1,3 +1,4 @@
+/** Reads the driver targets (size and time limits) from the repository config, with defaults. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { driverTargetDefaults } from "../utils/driver-targets.js";

@@ -1,3 +1,4 @@
+/** The commander program: it defines the CLI commands and wires each one to its command file. */
 import { Command } from "commander";
 import { initCommand } from "./commands/init.js";
 import { detectCommand } from "./commands/detect.js";

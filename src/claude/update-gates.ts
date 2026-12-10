@@ -1,3 +1,4 @@
+/** The update step for `.claude/gates.json`: it plans the changes to the gates config of an installed harness. */
 import { readFileSync } from "node:fs";
 import type { UpdatePlan } from "./types.js";
 import { GATES_SCHEMA_REF, runSettingDefaults } from "./gates.js";

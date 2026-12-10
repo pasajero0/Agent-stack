@@ -1,3 +1,4 @@
+/** Helpers to run shell commands and to check that a command exists. */
 import { execa } from "execa";
 
 export async function commandExists(cmd: string): Promise<boolean> {

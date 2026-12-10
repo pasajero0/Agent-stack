@@ -1,3 +1,4 @@
+/** The update manifest: hashes of the files the harness wrote, to tell a user edit from a harness file. */
 import { createHash } from "node:crypto";
 import { readFileSync, lstatSync, realpathSync } from "node:fs";
 import { join, dirname, posix, sep } from "node:path";

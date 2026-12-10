@@ -1,3 +1,4 @@
+/** Detects whether the folder is an existing project, and reads its context. */
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";

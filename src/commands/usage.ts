@@ -1,3 +1,4 @@
+/** The `usage` command: it reads the Claude Code logs and reports which harness parts were used. */
 import chalk from "chalk";
 import { collectUsage, type UsageReport } from "../usage/collect.js";
 import { harnessInventory, neverActed, type Inventory } from "../usage/inventory.js";
