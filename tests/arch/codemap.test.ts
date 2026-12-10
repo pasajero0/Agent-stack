@@ -1,0 +1,62 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+
+const repo = fileURLToPath(new URL("../..", import.meta.url));
+const scriptUrl = new URL("../../scripts/codemap.mjs", import.meta.url).href;
+const { buildCodemap, docLine, runtimeImports } = (await import(scriptUrl)) as {
+  buildCodemap: (root?: string) => string;
+  docLine: (src: string) => string;
+  runtimeImports: (src: string) => string[];
+};
+
+let tmp = "";
+afterEach(() => {
+  if (tmp) rmSync(tmp, { recursive: true, force: true });
+  tmp = "";
+});
+
+describe("codemap", () => {
+  it("codemap1 AC-1: CODEMAP.md equals what scripts/codemap.mjs writes now", () => {
+    const now = buildCodemap(repo);
+    const file = readFileSync(join(repo, "CODEMAP.md"), "utf8");
+    expect(file, "CODEMAP.md is out of date: run pnpm codemap").toBe(now);
+  });
+
+  it("codemap1 AC-2: a new file shows in its folder section with its doc line, a file without one shows a dash", () => {
+    tmp = mkdtempSync(join(tmpdir(), "codemap-"));
+    mkdirSync(join(tmp, "src", "utils"), { recursive: true });
+    mkdirSync(join(tmp, "src", "run"), { recursive: true });
+    writeFileSync(join(tmp, "src", "utils", "a.ts"), "/**\n * Adds things. More text.\n */\nexport const a = 1;\n");
+    writeFileSync(join(tmp, "src", "utils", "b.ts"), "export const b = 2;\n");
+    writeFileSync(join(tmp, "src", "run", "c.ts"), 'import { a } from "../utils/a.js";\nexport const c = a;\n');
+    const text = buildCodemap(tmp);
+    const section = text.split("### src/utils")[1]?.split("###")[0] ?? "";
+    expect(section).toContain("- `a.ts` — Adds things.");
+    expect(section).not.toContain("More text");
+    expect(section).toContain("- `b.ts` — —");
+    expect(section).toContain("Layer: helpers take nothing");
+    expect(text).toContain("- src/run → src/utils: 1");
+    expect(buildCodemap(tmp)).toBe(text);
+  });
+
+  it("codemap1 AC-3: type-only imports are not edges", () => {
+    expect(runtimeImports('import type { A } from "./a.js";\nexport type { B } from "./b.js";\n')).toEqual([]);
+    expect(runtimeImports('import { A } from "./a.js";\nexport { B } from "../b.js";\nimport "./c.js";\n')).toEqual([
+      "./a.js",
+      "../b.js",
+      "./c.js",
+    ]);
+    expect(docLine("// no doc\nexport const x = 1;")).toBe("");
+  });
+
+  it("codemap1 AC-4: the map has the Blocks section with the guards and the counts", () => {
+    const text = buildCodemap(repo);
+    expect(text).toContain("Files allowed to call `driverCheck`:");
+    expect(text).toContain("Files allowed to call `recordGate`:");
+    expect(text).toMatch(/- clone pairs in src\/run: \d+/);
+    expect(text).toMatch(/- layer violations: \d+/);
+  });
+});
