@@ -4,21 +4,21 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildArgs } from "../../src/run/model/args.js";
 import { implementPrompt, reviewPrompt } from "../../src/run/engine/prompts-task.js";
-import type { CallSpec } from "../../src/run/model/types.js";
+import type { CallScope, CallSpec } from "../../src/run/model/types.js";
 import type { Role } from "../../src/run/types.js";
 
-const SCOPE = { mcpConfig: '{"mcpServers":{}}', userClaudeMd: "/h/.claude/CLAUDE.md" };
+type Common = Pick<CallSpec, "model" | "maxTurns" | "schema" | "budgetUsd">;
+const COMMON: Common = { model: "opus", maxTurns: 5, schema: {}, budgetUsd: null };
+const SCOPE: CallScope = { mcpConfig: '{"mcpServers":{}}', userClaudeMd: "/h/.claude/CLAUDE.md" };
+
+/** A non-implement spec: it carries no commands. */
+const spec = (role: Exclude<Role, "implement">): CallSpec => ({ role, ...COMMON });
+
+/** An implement spec: commands are required. */
+const impl = (): CallSpec => ({ role: "implement", commands: { test: "", lint: "", verify: "" }, ...COMMON });
 
 function tools(role: Role): string[] {
-  const spec = {
-    role,
-    model: "opus",
-    maxTurns: 5,
-    schema: {},
-    budgetUsd: null,
-    commands: { test: "", lint: "", verify: "" },
-  } as unknown as CallSpec;
-  const args = buildArgs(spec, SCOPE);
+  const args = buildArgs(role === "implement" ? impl() : spec(role), SCOPE);
   return (args[args.indexOf("--tools") + 1] ?? "").split(",");
 }
 
@@ -45,15 +45,15 @@ function skillLine(prompt: string): string | undefined {
 }
 
 describe("Skill tool", () => {
-  it("skill-tool AC-1: plan, implement and review have the Skill tool", () => {
+  it("plan, implement and review have the Skill tool", () => {
     for (const r of ["plan", "implement", "review"] as const) expect(tools(r)).toContain("Skill");
   });
 
-  it("skill-tool AC-2: scout, clarify and spec stay without the Skill tool", () => {
+  it("scout, clarify and spec stay without the Skill tool", () => {
     for (const r of ["scout", "clarify", "spec"] as const) expect(tools(r)).not.toContain("Skill");
   });
 
-  it("skill-tool AC-3: the implement and review prompts carry the one skill line", () => {
+  it("the implement and review prompts carry the one skill line", () => {
     const dir = project();
     const impl = implementPrompt(dir, { taskId: "T1", taskDesc: "d", criteria: [], feedback: null, commands: { test: "", lint: "", verify: "" } });
     const rev = reviewPrompt(dir, { taskId: "T1", taskDesc: "d", criteria: [], diff: "", report: "", verify: "" });
