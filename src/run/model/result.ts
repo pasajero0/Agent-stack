@@ -93,7 +93,7 @@ const CONNECTION_WORDS =
   /connect|proxy|ERR_PROXY_TUNNEL|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|network/i;
 
 /** Q1: the result text of a call that could not reach the API: `API Error:` and a word of a connection failure. */
-export function isNetworkFailure(text: string): boolean {
+function isNetworkFailure(text: string): boolean {
   return text.startsWith("API Error:") && CONNECTION_WORDS.test(text);
 }
 

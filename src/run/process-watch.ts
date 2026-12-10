@@ -8,8 +8,6 @@ import { procKey, protectedPids } from "./leftovers.js";
 import type { ProcessIo } from "./proc-list.js";
 import type { OwnSet, ProcEntry } from "./types.js";
 
-export type { OwnSet };
-
 /**
  * The own process set of the child `child`. `add` applies the child rule, the mark rule (the own token among the
  * `,` tokens of the run mark), then the parent rule until no entry joins. A zombie, a protected pid or an entry with

@@ -219,7 +219,7 @@ export function buildHarnessFiles(params: HarnessParams, templatesDir?: string):
 }
 
 /** Hooks and harness scripts (`.claude/bin/`) are run directly, so they must be executable. */
-export function isExecutable(path: string): boolean {
+function isExecutable(path: string): boolean {
   return (
     (path.startsWith(".claude/hooks/") && path.endsWith(".sh")) || path.startsWith(".claude/bin/")
   );

@@ -18,7 +18,7 @@ export interface CleanIo {
   out?: (line: string) => void;
 }
 
-export const CLEAN_HEADER = "chore: remove deprecated files";
+const CLEAN_HEADER = "chore: remove deprecated files";
 
 /** commitlint's body-max-line-length. */
 const BODY_LINE_MAX = 100;

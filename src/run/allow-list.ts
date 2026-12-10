@@ -14,8 +14,8 @@ import { plansStory } from "./modes.js";
 import type { Mode } from "./types.js";
 import type { RunConfig } from "./types-modules.js";
 
-export const ALLOWED_SCRIPT = ".claude/bin/allowed";
-export const ALLOWED_TIMEOUT_MS = 10_000;
+const ALLOWED_SCRIPT = ".claude/bin/allowed";
+const ALLOWED_TIMEOUT_MS = 10_000;
 
 /** One check: allowed; refused with its refusal line (`why` = `<reason>: <text>`); or the check itself failed. */
 export type AllowCheck = { kind: "allowed" } | { kind: "refused"; line: string; why: string } | { kind: "failed"; why: string };
@@ -90,7 +90,7 @@ export function listSource(projectDir: string): "setting" | "default" {
 }
 
 /** The driver's own commands, checked at the start of a task run. */
-export const DRIVER_COMMANDS = [".claude/bin/verify subtask-1", ".claude/bin/trace --terms x"] as const;
+const DRIVER_COMMANDS = [".claude/bin/verify subtask-1", ".claude/bin/trace --terms x"] as const;
 
 /** `{file}` as the start check fills it (m8). */
 const withFile = (cmd: string): string => cmd.split("{file}").join("'./f'");

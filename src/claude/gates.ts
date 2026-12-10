@@ -98,7 +98,7 @@ export const CHEAT_PATTERNS = [
   "//[[:space:]]*nolint",
 ];
 
-export const INSTALL_PATTERNS = [
+const INSTALL_PATTERNS = [
   // flags may come first: `pnpm add -D vitest`, `npm i --save x`; a flag stops at a shell operator, so
   // `pnpm i --frozen-lockfile; pnpm test` is no package. A bare `pnpm install` is guard-bash's own check.
   "(pnpm|npm|yarn|bun)[[:space:]]+(add|install|i)([[:space:]]+-[^[:space:];&|<>()]+)*[[:space:]]+[^-[:space:];&|<>()]",

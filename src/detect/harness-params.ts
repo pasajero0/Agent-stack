@@ -73,7 +73,7 @@ export function forgeFromRemote(remoteUrl: string): string {
 }
 
 /** How a JS package manager runs a locally installed binary. */
-export function execPrefixFor(pm: string): string {
+function execPrefixFor(pm: string): string {
   return { pnpm: "pnpm exec", yarn: "yarn", bun: "bunx" }[pm] ?? "npx";
 }
 

@@ -47,7 +47,7 @@ export interface UsageReport {
   tokens: TokenRow[];
 }
 
-export const counts = (): Counts => Object.create(null) as Counts;
+const counts = (): Counts => Object.create(null) as Counts;
 
 export function emptyReport(): UsageReport {
   return {

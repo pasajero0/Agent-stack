@@ -17,7 +17,7 @@ const TEST_KINDS: readonly string[] = ["base-check", "checks", "related", "measu
 const MODEL_KINDS: readonly string[] = ["implement", "review", "spec", "plan", "scout", "clarify"];
 
 /** Insertions plus deletions of the run's task commits. A commit git cannot show adds nothing; binary files count 0. */
-export function changedLines(projectDir: string, run: RunFile): number {
+function changedLines(projectDir: string, run: RunFile): number {
   let total = 0;
   for (const t of run.tasks) {
     if (!hasTaskCommit(t)) continue;

@@ -13,7 +13,7 @@ export interface TestFileCommands {
  * The patterns a test file argument may match: each test glob, with `.*` added when its last part has no
  * extension (`tests/*` becomes `tests/*.*`), so a folder such as `tests/run` never matches.
  */
-export function testFilePatterns(globs: string[] | undefined): string[] {
+function testFilePatterns(globs: string[] | undefined): string[] {
   const out = (globs ?? [])
     .map((g) => g.trim())
     .filter((g) => g !== "")

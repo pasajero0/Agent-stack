@@ -16,7 +16,7 @@ import { isRunId } from "../store.js";
 import { type CleanPaths, findHits, type HitKind, replacePaths } from "./clean.js";
 
 /** m5. */
-export const ARCHIVE_VERSION = /^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$/;
+const ARCHIVE_VERSION = /^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$/;
 
 /** The archive folder as printed (Contract): always with `/`. */
 const SHOWN_DIR = "docs/metrics/runs";

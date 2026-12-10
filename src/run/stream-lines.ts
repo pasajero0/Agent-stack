@@ -5,7 +5,7 @@
 import { isRecord } from "../utils/is-record.js";
 
 /** The longest tool target shown, `…` included (AC-78). */
-export const TARGET_MAX = 80;
+const TARGET_MAX = 80;
 
 /** `   · <tool> <target>`: the file path, the command or the pattern, on one line and cut to 80 (AC-78). */
 export function toolLine(name: string, input: unknown): string {

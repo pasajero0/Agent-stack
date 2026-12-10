@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** Set to "0" to skip the probe (the tests pin it, so they do not depend on the machine). Only "0" is read. */
-export const OUTER_SANDBOX_ENV = "AGENT_STACK_OUTER_SANDBOX";
+const OUTER_SANDBOX_ENV = "AGENT_STACK_OUTER_SANDBOX";
 
 /** A credential the child already has; with one of these the token file is not read. */
 const CREDENTIAL_ENV = ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"] as const;

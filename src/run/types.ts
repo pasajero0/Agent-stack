@@ -47,9 +47,6 @@ export interface CheckResult {
   firstExit?: number;
 }
 
-/** The gate:limit decisions defer1 adds; `GateRecord.decision` stays a string for the older ones. */
-export type DeferDecision = "defer" | "replace-verify" | "restore";
-
 /** A task the human deferred at gate:limit (defer1). */
 export interface Deferred {
   /** 1–200 chars. */
