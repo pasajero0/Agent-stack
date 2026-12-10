@@ -1209,3 +1209,7 @@ format,run_id,call_no,role,step_no,step,model,effort,outcome,turns,duration_ms,c
 1,r-20261210-004911,2,review,4,review:task-1,opus,,ok,6,27141,0.238485,8,2770,57678,21290,0
 1,r-20261210-005758,1,implement,2,implement:task-1,sonnet,medium,ok,12,49893,0.156690,10,5251,105443,23283,0
 1,r-20261210-005758,2,review,4,review:task-1,opus,,ok,6,15373,0.166779,6,1641,39183,15643,0
+1,r-20261210-010634,1,implement,2,implement:task-1,sonnet,medium,ok,15,72942,0.234475,16,9934,207644,28462,0
+1,r-20261210-010634,2,review,4,review:task-1,opus,,ok,5,21339,0.210873,6,2136,47348,19675,0
+1,r-20261210-010634,3,implement,10,implement:fix-1,sonnet,medium,ok,18,54681,0.200514,16,6779,203448,27948,1
+1,r-20261210-010634,4,review,12,review:fix-1,opus,,ok,4,33088,0.222812,4,3343,20892,18835,0

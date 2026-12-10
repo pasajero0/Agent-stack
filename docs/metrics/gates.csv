@@ -548,3 +548,5 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261209-181405,gate:accept,accept,2026-12-09T17:40:40.891Z,2026-12-09T17:40:51.882Z,11,no,chat,policy
 1,r-20261210-004911,gate:accept,accept,2026-12-09T23:57:27.706Z,2026-12-09T23:57:41.859Z,14,no,chat,policy
 1,r-20261210-005758,gate:accept,accept,2026-12-10T00:06:00.856Z,2026-12-10T00:06:13.347Z,12,no,chat,policy
+1,r-20261210-010634,gate:accept,reject,2026-12-10T00:15:10.064Z,2026-12-10T00:15:34.875Z,25,yes,chat,policy
+1,r-20261210-010634,gate:accept,accept,2026-12-10T00:20:40.064Z,2026-12-10T00:20:48.530Z,8,no,chat,policy
