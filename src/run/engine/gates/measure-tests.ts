@@ -7,7 +7,9 @@ import type { CheckRun } from "../../checks.js";
 import type { MeasureName, MeasureResult } from "../../types.js";
 import type { Ctx } from "../context.js";
 import { runCheckStep } from "../driver-check.js";
-import { changedSince, changedTestFiles, failingTestFiles, noteGreen, onlyDocuments, ranGreen, testFileCommand } from "../test-files.js";
+import { isTestFile } from "../frozen.js";
+import { readByTests } from "../related-files.js";
+import { changedSince, changedTestFiles, failingTestFiles, noteGreen, ranGreen, testFileCommand } from "../test-files.js";
 
 /** One measurement command of the mode (Contract "Measurements"). */
 export interface MeasureCmd {
@@ -52,7 +54,7 @@ async function testsRun(ctx: Ctx, c: MeasureCmd, tree: string | null): Promise<M
 
 /**
  * The earlier green of the full check, reused when the last full check of this run was green and the clean tree
- * changed since its commit in documents only; else null.
+ * changed since its commit in only documents that no test reads (#146); else null.
  */
 function reusedFull(ctx: Ctx, c: MeasureCmd, tree: string | null): MeasureRun | null {
   // The command is stored with the commit: gates.json can be outside git, so a changed commands.full is not
@@ -60,8 +62,17 @@ function reusedFull(ctx: Ctx, c: MeasureCmd, tree: string | null): MeasureRun | 
   const from = c.name === "full" && tree !== null && ctx.run.fullGreenCmd === c.cmd ? ctx.run.fullGreenCommit : undefined;
   if (from === undefined) return null;
   const since = changedSince(ctx.projectDir, from);
-  if (since === null || !onlyDocuments(since, ctx.cfg.testGlobs)) return null;
-  const line = `gate:measure: ${c.what} skipped; it ran green on ${from.slice(0, 7)} and only documents changed since`;
+  if (since === null) return null;
+  // A file that is not a document (or is a test file) always blocks; a document blocks when a test reads it (#146).
+  const isDoc = (p: string): boolean => /\.(md|txt|rst)$/i.test(p) && !isTestFile(ctx.cfg.testGlobs, p);
+  const blocked = [...since.filter((p) => !isDoc(p)), ...readByTests(ctx.projectDir, since.filter(isDoc), ctx.cfg.testGlobs)];
+  if (blocked.length > 0) {
+    const why = `gate:measure: ${c.what} runs again; the green is not reused because of ${blocked.join(", ")}`;
+    ctx.out(why);
+    ctx.progress.line(why);
+    return null;
+  }
+  const line = `gate:measure: ${c.what} skipped; it ran green on ${from.slice(0, 7)} and only documents that no test reads changed since`;
   ctx.out(line);
   ctx.progress.line(line);
   return { cmd: c.cmd, exit: 0, skipped: false, tail: "", reused: true, reusedFrom: from };

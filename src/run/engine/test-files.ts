@@ -69,14 +69,6 @@ export function changedFiles(dir: string, base: string | null): string[] {
 }
 
 /**
- * True when every path is a document: a .md, .txt or .rst file outside the test globs. A path is judged by its name,
- * so a deleted file counts like any other. An empty list is true (nothing changed).
- */
-export function onlyDocuments(paths: string[], testGlobs: string[]): boolean {
-  return paths.every((p) => /\.(md|txt|rst)$/i.test(p) && !isTestFile(testGlobs, p));
-}
-
-/**
  * The files that differ between commit `from` and HEAD, deleted ones included, or null when git cannot say (`from`
  * is not a commit here). Uncommitted changes are not in it: the caller needs a clean tree.
  */

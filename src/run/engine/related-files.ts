@@ -127,21 +127,37 @@ export function directImporters(dir: string, sources: string[], testGlobs: strin
 /** The test files whose text contains the file name of one of the shell `scripts`. */
 function namingTests(dir: string, scripts: string[], testGlobs: string[]): string[] {
   if (scripts.length === 0) return [];
-  const patterns = scripts.map((p) => {
-    const name = posix.basename(p).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    // A boundary on both sides: bash.sh is not inside guard-bash.sh.
-    return new RegExp(`(?<![\\w.-])${name}(?![\\w-])`);
-  });
+  const patterns = scripts.map(namePattern);
   return testFilesWithImports(dir, testGlobs)
     .filter((t) => patterns.some((re) => re.test(t.body)))
     .map((t) => t.file)
     .sort();
 }
 
+/** A pattern for the file name of `path` in a text. A boundary on both sides: bash.sh is not inside guard-bash.sh. */
+function namePattern(path: string): RegExp {
+  const name = posix.basename(path).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\w.-])${name}(?![\\w-])`);
+}
+
+/**
+ * The files among `files` that some test reads: a test file imports it (relative import), or a test file's text names
+ * it by its path or its file name (a path ends in its name, so the name rule covers both). Helpers count as tests
+ * here, because a test that imports a helper runs its text.
+ */
+export function readByTests(projectDir: string, files: string[], testGlobs: string[]): string[] {
+  if (files.length === 0) return [];
+  const tests = testFilesWithImports(projectDir, testGlobs, true);
+  return files.filter((f) => {
+    const re = namePattern(f);
+    return tests.some((t) => t.file !== f && (t.targets.includes(f) || re.test(t.body)));
+  });
+}
+
 type TestFile = { file: string; body: string; targets: string[] };
 
-/** The JS and TS test files under `testGlobs`, helpers left out: a runner given a helper runs every test that imports it. */
-function testFilesWithImports(dir: string, testGlobs: string[]): TestFile[] {
+/** The JS and TS test files under `testGlobs`, helpers left out unless `withHelpers`: a runner given a helper runs every test that imports it. */
+function testFilesWithImports(dir: string, testGlobs: string[], withHelpers = false): TestFile[] {
   const tests = repoFiles(dir).filter((p) => SCRIPT_FILE.test(p) && isTestFile(testGlobs, p));
   const all = tests.map((file) => {
     let body = "";
@@ -153,7 +169,7 @@ function testFilesWithImports(dir: string, testGlobs: string[]): TestFile[] {
     return { file, body, targets: [...body.matchAll(IMPORT)].flatMap((m) => targets(file, m[1] ?? "")) };
   });
   const helpers = new Set(all.flatMap((t) => t.targets.filter((p) => p !== t.file)));
-  return all.filter((t) => !helpers.has(t.file));
+  return withHelpers ? all : all.filter((t) => !helpers.has(t.file));
 }
 
 function importersOf(dir: string, sources: string[], testGlobs: string[]): string[] {
