@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../utils/is-record.js";
-import { times } from "../engine/timing.js";
+import { times } from "../time.js";
 import type { RunStats } from "../stats/collect.js";
 import { runDir } from "../store.js";
 import type { RunFile } from "../types.js";

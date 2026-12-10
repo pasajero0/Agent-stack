@@ -1,6 +1,6 @@
 /** The `runs.csv` table (spec metrics1, AC-2). Built only from `collectStats` output. */
 import { hasTaskCommit } from "../engine/end-texts.js";
-import { times } from "../engine/timing.js";
+import { times } from "../time.js";
 import { callTotal } from "../stats/calls.js";
 import type { RunStats } from "../stats/collect.js";
 import { STOP_REASONS, type StopReason } from "../stats/count.js";

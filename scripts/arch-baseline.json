@@ -223,16 +223,9 @@
     { "file": "src/run/allow-list.ts", "import": "import { commandName } from \"./engine/command.js\";" },
     { "file": "src/run/claude.ts", "import": "import { lineSplitter, toolLines } from \"./engine/progress.js\";" },
     { "file": "src/run/config.ts", "import": "import { commandName } from \"./engine/command.js\";" },
-    { "file": "src/run/leftovers.ts", "import": "import { clock } from \"./engine/timing.js\";" },
     { "file": "src/run/prompts.ts", "import": "import { loadSkill, loadSkillRules, mapSection } from \"./engine/prompt-load.js\";" },
     { "file": "src/run/schemas.ts", "import": "import { cleanFindingText } from \"./engine/spec-findings.js\";" },
     { "file": "src/run/spec-flow.ts", "import": "import { commandName } from \"./engine/command.js\";" },
-    { "file": "src/run/metrics/gates-table.ts", "import": "import { times } from \"../engine/timing.js\";" },
-    { "file": "src/run/metrics/runs-table.ts", "import": "import { hasTaskCommit } from \"../engine/end-texts.js\";" },
-    { "file": "src/run/metrics/runs-table.ts", "import": "import { times } from \"../engine/timing.js\";" },
-    { "file": "src/run/metrics/steps-table.ts", "import": "import { times } from \"../engine/timing.js\";" },
-    { "file": "src/run/stats/format.ts", "import": "import { clock } from \"../engine/timing.js\";" },
-    { "file": "src/run/stats/split.ts", "import": "import { times } from \"../engine/timing.js\";" },
-    { "file": "src/run/stats/time.ts", "import": "import { isGate, times } from \"../engine/timing.js\";" }
+    { "file": "src/run/metrics/runs-table.ts", "import": "import { hasTaskCommit } from \"../engine/end-texts.js\";" }
   ]
 }

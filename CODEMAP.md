@@ -109,6 +109,7 @@ Layer: driver core uses only the shared kernel
 - `task-ids.ts` — The ids the driver gives its own tasks (ADR 0015, D2): `task-1` and the fixes `fix-<k>`.
 - `test-permissions.ts` — Q1: the implement role's Bash permission for `commands.testFile`: test file paths only, never a folder.
 - `test-timeouts.ts` — Defect 134: is a red vitest run red only because tests hit their time limit?
+- `time.ts` — Pure time helpers of a run: read a run file's `steps` and format seconds.
 - `types-load.ts` — Load guard types of the driver (`agent-stack run`).
 - `types-measure.ts` — Measurement types of the driver (`agent-stack run`).
 - `types-modules.ts` — Types that other run modules own (run config, spec flow, routing, run env, spec output, cleanup record, process entry).
@@ -295,11 +296,11 @@ Layer: helpers take nothing
 - src/detect → src/utils: 1
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1
-- src/run → src/run/engine: 7
+- src/run → src/run/engine: 6
 - src/run → src/run/model: 2
 - src/run → src/shared: 2
 - src/run → src/utils: 12
-- src/run/engine → src/run: 135
+- src/run/engine → src/run: 138
 - src/run/engine → src/run/engine/cycle: 6
 - src/run/engine → src/run/engine/gates: 21
 - src/run/engine → src/run/model: 1
@@ -310,14 +311,13 @@ Layer: helpers take nothing
 - src/run/engine/cycle → src/utils: 1
 - src/run/engine/gates → src/run: 28
 - src/run/engine/gates → src/run/engine: 59
-- src/run/metrics → src/run: 9
-- src/run/metrics → src/run/engine: 4
+- src/run/metrics → src/run: 12
+- src/run/metrics → src/run/engine: 1
 - src/run/metrics → src/run/stats: 10
 - src/run/metrics → src/utils: 7
 - src/run/model → src/run: 1
 - src/run/model → src/utils: 1
-- src/run/stats → src/run: 13
-- src/run/stats → src/run/engine: 3
+- src/run/stats → src/run: 16
 - src/run/stats → src/run/metrics: 5
 - src/run/stats → src/run/model: 1
 - src/run/stats → src/utils: 3
@@ -348,7 +348,7 @@ Files allowed to call `recordGate`:
 - `src/run/engine/replan.ts`
 - `src/run/engine/spec-change.ts`
 
-- layer violations: 15
+- layer violations: 8
 - one-entry violations: 0
 - clone pairs in src/run: 36
 - files without a header: 0

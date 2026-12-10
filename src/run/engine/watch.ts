@@ -8,7 +8,7 @@ import { readLock, readRun, runDir } from "../store.js";
 import { commandName } from "./command.js";
 import { resumeHint } from "./context.js";
 import { sweepAwake, type Killer } from "./keep-awake.js";
-import { clock, times } from "./timing.js";
+import { clock, times } from "../time.js";
 
 /** Lines of progress.log shown under the step in progress. */
 export const TAIL = 5;

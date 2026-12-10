@@ -1,5 +1,5 @@
 /** Per-run time and cost for `run --stats` (spec stats1, AC-6, AC-16, AC-21, AC-24). */
-import { isGate, times } from "../engine/timing.js";
+import { isGate, times } from "../time.js";
 import type { RunFile } from "../types.js";
 
 export interface RunTime {

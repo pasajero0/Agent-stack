@@ -4,7 +4,7 @@
  * (reading and parsing) is in `proc-list.ts`.
  */
 
-import { clock } from "./engine/timing.js";
+import { clock } from "./time.js";
 import type { ProcessIo } from "./proc-list.js";
 import type { CleanupRecord, CleanupWhen, Next, OwnSet, ProcEntry } from "./types.js";
 

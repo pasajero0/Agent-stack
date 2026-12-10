@@ -2,7 +2,7 @@
  * The `gates.csv` table (spec metrics2, AC-4, AC-12, AC-15). One row per gate record, so the rows of a run equal
  * its `gate_answers` in runs.csv. Built only from `collectStats` output.
  */
-import { times } from "../engine/timing.js";
+import { times } from "../time.js";
 import type { RunStats } from "../stats/collect.js";
 import { clean } from "../stats/format.js";
 import type { GateRecord, RunFile } from "../types.js";

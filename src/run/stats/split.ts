@@ -1,6 +1,6 @@
 /** Time and cost of the window runs by step kind, and rework (spec slo1, AC-6, AC-7, AC-12, AC-13). Read-only. */
 import { join } from "node:path";
-import { times } from "../engine/timing.js";
+import { times } from "../time.js";
 import { listCalls, readCallValues, stepLinks } from "../metrics/steps-table.js";
 import { runDir } from "../store.js";
 import { isFixId } from "../task-ids.js";

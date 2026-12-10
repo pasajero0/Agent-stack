@@ -4,12 +4,11 @@
  */
 import { listRuns, readRun } from "../store.js";
 import type { Next, RunFile, StepTime } from "../types.js";
+import { clock, isGate, seconds, times } from "../time.js";
 import { parseNext, type StepKind } from "./transitions.js";
 
 /** A step-times name: a `next`, or `measure` (F1). */
 type StepName = StepTime["step"];
-
-export const isGate =(step: StepName): boolean => step.startsWith("gate:");
 
 /** The step kind and task of an entry; the `measure` entry (F1) has kind `measure` and no task. */
 const entryKind = (step: StepName): { kind: StepKind | "measure"; task: string | null } =>
@@ -42,23 +41,6 @@ export async function measureEntry<T>(run: RunFile, gate: Next, waited: boolean,
   openStep(run, gate);
   return out;
 }
-
-const seconds = (start: string, end: string | null, now: Date): number =>
-  Math.max(0, Math.round(((end === null ? now.getTime() : Date.parse(end)) - Date.parse(start)) / 1000));
-
-/** Work (steps that are not gates) and waiting (gates: the human's time), in seconds; an open entry counts to now. */
-export function times(run: RunFile, now: Date = new Date()): { workSec: number; waitSec: number } {
-  let workSec = 0;
-  let waitSec = 0;
-  for (const s of run.steps) {
-    const d = seconds(s.start, s.end, now);
-    if (isGate(s.step)) waitSec += d;
-    else workSec += d;
-  }
-  return { workSec, waitSec };
-}
-
-export const clock = (sec: number): string => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 
 const ESTIMATED: readonly StepKind[] = ["base-check", "implement", "checks", "review", "related", "commit"];
 

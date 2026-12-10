@@ -6,7 +6,7 @@ import type { RunFile } from "../types.js";
 import { costText } from "./gates/common.js";
 import type { EngineOptions } from "./drive.js";
 import type { ExitCode } from "./loop.js";
-import { times } from "./timing.js";
+import { times } from "../time.js";
 import { leftoverAwake, sweepAwake } from "./keep-awake.js";
 
 /** The run for a program: AC-23's fields, the kept card while the run waits, the language (AC-69, AC-76). */

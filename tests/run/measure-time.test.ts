@@ -7,7 +7,8 @@ import { chmodSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { times, timeFacts } from "../../src/run/engine/timing.js";
+import { timeFacts } from "../../src/run/engine/timing.js";
+import { times } from "../../src/run/time.js";
 import { DESC, impl, makeFakeExecutable, repo, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

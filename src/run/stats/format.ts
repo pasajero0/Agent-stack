@@ -1,5 +1,5 @@
 /** Text and JSON output for `run --stats` (spec stats1, AC-1, AC-7, AC-11, AC-21, AC-22). Pure. */
-import { clock } from "../engine/timing.js";
+import { clock } from "../time.js";
 import type { Mode, Role } from "../types.js";
 import { CALL_KINDS, CALL_ROLES, callTotal, type RoleCalls } from "./calls.js";
 import { SHOWN_STATUSES, type RunStats, type Stats } from "./collect.js";
