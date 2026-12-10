@@ -3,6 +3,7 @@
  * gates/limit.ts.
  */
 import { git } from "../git.js";
+import { hasTaskCommit } from "../task-ids.js";
 import type { RunFile } from "../types.js";
 import { deferredIds } from "./accept-card.js";
 import { short } from "./gates/common.js";
@@ -21,10 +22,8 @@ export function cancelledText(projectDir: string, run: RunFile): string {
   ].join("\n");
 }
 
-/** A task commit is a sha: not null, not "empty". The spec commit is not a task's, so it never counts (metrics2 D3). */
-export function hasTaskCommit(t: RunFile["tasks"][number]): boolean {
-  return t.commit !== null && t.commit !== "empty";
-}
+/** The spec commit is not a task's, so it never counts (metrics2 D3). Defined in task-ids.ts. */
+export { hasTaskCommit };
 
 export function finishedText(run: RunFile): string {
   // An epic ends a plan run before it has a stage, with nothing committed.

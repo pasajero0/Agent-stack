@@ -1,4 +1,5 @@
 /** Pure SLO data for `run --stats`: window, five measures, verdicts, error budget (spec slo1, AC-1, AC-2, AC-8, AC-11, AC-13, AC-14). */
+import { hasTaskCommit } from "../task-ids.js";
 import type { DriverTargets } from "../targets.js";
 import type { Mode, Role } from "../types.js";
 import { CALL_ROLES } from "./calls.js";
@@ -150,7 +151,7 @@ function throughput(w: RunStats[]): SloThroughput {
     withSteps++;
     workSec += work;
     waitSec += wait;
-    committed += r.run.tasks.filter((t) => t.commit !== null).length;
+    committed += r.run.tasks.filter(hasTaskCommit).length;
     if (r.run.estimateSec !== null && r.run.estimateSec !== undefined) {
       estRuns++;
       estSum += r.run.estimateSec;

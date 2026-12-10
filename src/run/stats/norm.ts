@@ -1,4 +1,5 @@
 /** The norm of a mode: median and 25th–75th band over its last 10 finished runs (task Q1). Pure. */
+import { hasTaskCommit } from "../task-ids.js";
 import type { Mode } from "../types.js";
 import type { RunStats } from "./collect.js";
 
@@ -42,7 +43,7 @@ function measure(values: Array<number | null>): NormMeasure | null {
 }
 
 function committed(r: RunStats): number {
-  return r.run.tasks.filter((t) => t.commit !== null).length;
+  return r.run.tasks.filter(hasTaskCommit).length;
 }
 
 /** The runs of the norm: the last 10 finished runs of the mode, by run id. */

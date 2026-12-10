@@ -5,6 +5,7 @@
 import { DEFECTS_COLUMNS } from "../metrics/defects-table.js";
 import { GATES_COLUMNS, gatesRows } from "../metrics/gates-table.js";
 import type { Cell } from "../metrics/csv.js";
+import { hasTaskCommit } from "../task-ids.js";
 import type { RunStats } from "./collect.js";
 import { windowRuns } from "./slo.js";
 
@@ -67,7 +68,7 @@ export function buildFactory(runs: readonly RunStats[], defects: readonly (reado
     total++;
   }
 
-  const committed = counted.reduce((n, r) => n + r.run.tasks.filter((t) => t.commit !== null).length, 0);
+  const committed = counted.reduce((n, r) => n + r.run.tasks.filter(hasTaskCommit).length, 0);
   return {
     window: { runs: counted.length, from: counted[0]?.run.id ?? null, to: counted[counted.length - 1]?.run.id ?? null },
     withoutHuman: { answers, nonHuman, share: answers === 0 ? null : nonHuman / answers },
