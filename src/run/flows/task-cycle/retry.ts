@@ -4,7 +4,7 @@
  */
 import type { CycleRecord } from "../../core/types/types.js";
 import type { Ctx } from "../../adapters/run/context.js";
-import { toLimit } from "../../blocks/check/task-core.js";
+import { toLimit } from "../../core/rules/to-limit.js";
 import { taskNext, type StepEvent } from "../../core/rules/transitions.js";
 
 /**
@@ -19,5 +19,5 @@ export function failAttempt(ctx: Ctx, task: CycleRecord, feedback: string, keepR
     if (keepRoute) task.keptRoute = (task.keptRoute ?? 0) + 1;
     return { type: "retry" };
   }
-  return toLimit(ctx, "attempts", taskNext("implement", task.id));
+  return toLimit(ctx.run, "attempts", taskNext("implement", task.id));
 }

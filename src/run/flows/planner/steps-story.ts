@@ -15,7 +15,7 @@ import { answersGate, usedStageIds } from "../gates/answers.js";
 import { fixComment } from "../../blocks/gate/common.js";
 import { planPath, planSpec, readPlan } from "../../adapters/run/plan-file.js";
 import { withFeedback } from "../../blocks/role/role-bounds.js";
-import { toLimit } from "../../blocks/check/task-core.js";
+import { toLimit } from "../../core/rules/to-limit.js";
 import { planTaskInfo } from "./plan-helpers.js";
 import { stageOf } from "./spec-helpers.js";
 import { planHandlers } from "./steps-plan.js";
@@ -28,7 +28,7 @@ export { offeredStageId, stageIdProblem, usedStageIds } from "../gates/answers.j
 const clarify: StepHandler = async (ctx) => {
   const base = clarifyPrompt(ctx.projectDir, { description: ctx.run.description, used: usedStageIds(ctx), map: readMapLines(scoutMapPath(ctx)) });
   const r = await judgeCall(ctx, "clarify", (fb) => withFeedback(base, [fb]), parseClarify);
-  if (r.kind === "fuse") return toLimit(ctx, "fuse", "clarify");
+  if (r.kind === "fuse") return toLimit(ctx.run, "fuse", "clarify");
   ctx.run.proposal = r.value;
   return { type: "clarified" };
 };

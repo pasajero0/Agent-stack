@@ -19,7 +19,7 @@ import { effectiveList } from "./plan-helpers.js";
 import { checkReplan, leftoverPasses, newEntry, replanEntries, replanning, replanPrompt, type PlanEntry, type Replanning } from "./replan.js";
 import { boundedRole, requireBranch, requireClean, withFeedback, type RoleMark } from "../../blocks/role/role-bounds.js";
 import { lastCallOutput } from "../task-cycle/implement.js";
-import { toLimit } from "../../blocks/check/task-core.js";
+import { toLimit } from "../../core/rules/to-limit.js";
 import { readMapLines, scoutMapPath } from "./steps-scout.js";
 import { proposalOf, stageOf } from "./spec-helpers.js";
 

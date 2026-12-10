@@ -9,8 +9,10 @@ import { join } from "node:path";
 import { execa } from "execa";
 import { lineSplitter, toolLines } from "./stream-lines.js";
 import { BASH_STAYS_IN_PROJECT, buildArgs, callScope, PROJECT_ONLY_ENV } from "./args.js";
-import { classify, LOOP_REPEATS, parseResult, statsKind, trackBash, trackRepeat, type RepeatState } from "./result.js";
-import type { CallIo, CallOutcome, CallSpec } from "./types.js";
+import { LOOP_REPEATS, parseResult, trackBash, trackRepeat, type RepeatState } from "./result.js";
+import { classify, statsKind } from "../../core/rules/call-result.js";
+import type { CallOutcome } from "../../core/types/types-call.js";
+import type { CallIo, CallSpec } from "./types.js";
 import { insideOuterSandbox, NO_TOKEN_MESSAGE, outerSandboxEnv } from "../process/outer-sandbox.js";
 import { trackGroup } from "../process/process-group.js";
 

@@ -11,7 +11,8 @@ import { splitListed } from "../../blocks/check/frozen.js";
 import { cutTarget } from "../../adapters/claude/stream-lines.js";
 import { finishReplaceVerify } from "./replace-verify.js";
 import { changedTestFiles, failingTestFiles, noteGreen, testFileCommand, testFileCommands, workTree } from "../../blocks/check/test-files.js";
-import { baseOf, buildItems, dropVerifyLock,lintItems, taskOf, taskRelatedSources, timeoutWhy, toLimit } from "../../blocks/check/task-core.js";
+import { baseOf, buildItems, dropVerifyLock,lintItems, taskOf, taskRelatedSources, timeoutWhy } from "../../blocks/check/task-core.js";
+import { toLimit } from "../../core/rules/to-limit.js";
 import { newChanges, newPassedChanges, pinnedTitles, testChangesText } from "../../blocks/check/task-changes.js";
 import { taskNext, type StepEvent } from "../../core/rules/transitions.js";
 import type { CheckResult, CycleRecord, LimitReason } from "../../core/types/types.js";
@@ -156,7 +157,7 @@ export async function runCheckItems(ctx: Ctx, task: CycleRecord, items: CheckIte
 export function failCheck(ctx: Ctx, task: CycleRecord, red: string[], handFix: LimitReason | undefined): StepEvent {
   if (handFix === undefined) return failAttempt(ctx, task, red.join("\n\n"));
   task.lastFeedback = red.join("\n\n");
-  return toLimit(ctx, handFix, taskNext("implement", task.id));
+  return toLimit(ctx.run, handFix, taskNext("implement", task.id));
 }
 
 /**
@@ -180,11 +181,11 @@ export const checks: StepHandler = async (ctx, id) => {
     task.conflictChanges = pinned;
     task.pendingChanges = [];
     task.lastFeedback = `The implementer changed a test that names an acceptance criterion, so it pins a spec decision. The human decides:\n${pinned.map((p) => `- ${p}`).join("\n")}`;
-    return toLimit(ctx, "test-conflict", taskNext("implement", task.id));
+    return toLimit(ctx.run, "test-conflict", taskNext("implement", task.id));
   }
   if (task.pendingChanges.length > 0) {
     task.lastFeedback = testChangesText(task.pendingChanges);
-    return toLimit(ctx, "tests-changed", taskNext("checks", task.id));
+    return toLimit(ctx.run, "tests-changed", taskNext("checks", task.id));
   }
   // Defect 58: a test runner config that only lists new test files passes; the human sees it at gate:accept.
   const passed = newPassedChanges(ctx.projectDir, task, ctx.cfg.testGlobs);

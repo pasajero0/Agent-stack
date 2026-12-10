@@ -134,8 +134,8 @@
     {"file":"src/run/reports/metrics/evals-table.ts","name":"EvalsTable"},
     {"file":"src/run/reports/metrics/health-table.ts","name":"HealthTable"},
     {"file":"src/run/reports/metrics/steps-table.ts","name":"CallValues"},
-    {"file":"src/run/adapters/claude/result.ts","name":"DENIAL_MAX"},
-    {"file":"src/run/adapters/claude/result.ts","name":"denialLine"},
+    {"file":"src/run/core/rules/call-result.ts","name":"DENIAL_MAX"},
+    {"file":"src/run/core/rules/call-result.ts","name":"denialLine"},
     {"file":"src/run/adapters/process/outer-sandbox.ts","name":"SeatbeltProbe"},
     {"file":"src/run/adapters/process/outer-sandbox.ts","name":"TOKEN_FILE"},
     {"file":"src/run/adapters/process/outer-sandbox.ts","name":"detectOuterSandbox"},
@@ -162,10 +162,6 @@
     {"file":"src/usage/snapshot.ts","name":"snapshotPath"}
   ],
   "entries": [
-    {"file":"src/run/adapters/load/load-guard.ts","import":"import { toLimit } from \"../../blocks/check/task-core.js\";"},
-    {"file":"src/run/blocks/gate/common.ts","import":"import { fuseText } from \"../role/call-limits.js\";"},
-    {"file":"src/run/blocks/role/role-bounds.ts","import":"import { toLimit } from \"../check/task-core.js\";"},
-    {"file":"src/run/reports/metrics/runs-measures.ts","import":"import { git, numstatLines } from \"../../adapters/git/git.js\";"},
-    {"file":"src/run/reports/stats/calls.ts","import":"import { classify, statsKind } from \"../../adapters/claude/result.js\";"}
+    {"file":"src/run/reports/metrics/runs-measures.ts","import":"import { git, numstatLines } from \"../../adapters/git/git.js\";"}
   ]
 }

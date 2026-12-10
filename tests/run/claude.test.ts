@@ -6,7 +6,7 @@ import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { callClaude } from "../../src/run/adapters/claude/claude.js";
 import { buildArgs, callScope, PROJECT_ONLY_ENV } from "../../src/run/adapters/claude/args.js";
-import { DENIAL_MAX, denialLine } from "../../src/run/adapters/claude/result.js";
+import { DENIAL_MAX, denialLine } from "../../src/run/core/rules/call-result.js";
 import type { CallSpec, CallIo, CallScope } from "../../src/run/adapters/claude/types.js";
 import type { Role } from "../../src/run/core/types/types.js";
 

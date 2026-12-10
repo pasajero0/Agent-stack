@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../../utils/is-record.js";
 import { RunError } from "../../core/rules/errors.js";
+import { toLimit } from "../../core/rules/to-limit.js";
 import { currentBranch, git, headSha, softReset } from "../../adapters/git/git.js";
 import { conflictText, implementPrompt } from "../../adapters/prompts/prompts-task.js";
 import type { ImplementOutput } from "../../core/rules/schemas.js";
@@ -18,7 +19,7 @@ import { requireAllowed, runCheckStep } from "../../blocks/check/driver-check.js
 import { planName } from "../../adapters/run/plan-file.js";
 import { implementRoute } from "../planner/plan-helpers.js";
 import { requireBranch } from "../../blocks/role/role-bounds.js";
-import { taskOf, toLimit } from "../../blocks/check/task-core.js";
+import { taskOf } from "../../blocks/check/task-core.js";
 import { failAttempt } from "./retry.js";
 import { runGenerators } from "./generate.js";
 import { taskNext } from "../../core/rules/transitions.js";
@@ -173,7 +174,7 @@ export const implement: StepHandler = async (ctx, id) => {
       // The network line goes in front: the review findings and red checks of this attempt stay in the feedback.
       const fb = task.lastFeedback;
       if (!fb?.startsWith(NETWORK_FEEDBACK)) task.lastFeedback = fb ? `${NETWORK_FEEDBACK}\n\n${fb}` : NETWORK_FEEDBACK;
-      return toLimit(ctx, "network", ctx.run.next);
+      return toLimit(ctx.run, "network", ctx.run.next);
     }
     throw e;
   }
@@ -183,7 +184,7 @@ export const implement: StepHandler = async (ctx, id) => {
     const why = r.midCall ? `The previous session hit the budget limit. Its edits are kept; ${CONTINUE}` : null;
     const feedback = [why, stray].filter((s) => s !== null).join("\n");
     if (feedback !== "") task.lastFeedback = feedback;
-    return toLimit(ctx, "fuse", ctx.run.next);
+    return toLimit(ctx.run, "fuse", ctx.run.next);
   }
   if (r.kind === "failed") {
     const why = `The previous attempt ended early: ${r.message}. Its edits are kept; ${CONTINUE}`;
@@ -197,13 +198,13 @@ export const implement: StepHandler = async (ctx, id) => {
   if (stray) return failAttempt(ctx, task, stray);
   if (r.value.status === "BLOCKED") {
     task.lastFeedback = `The implementer reported BLOCKED: ${r.value.report}`;
-    return toLimit(ctx, "blocked", taskNext("implement", task.id));
+    return toLimit(ctx.run, "blocked", taskNext("implement", task.id));
   }
   if (r.value.status === "TEST_CONFLICT") {
     // AC-64: the human decides; the attempt is not counted and its edits stay.
     delete task.conflictChanges; // Q1: this card shows no titles, so it offers no a
     task.lastFeedback = conflictText(r.value.conflict, info.criteria);
-    return toLimit(ctx, "test-conflict", taskNext("implement", task.id));
+    return toLimit(ctx.run, "test-conflict", taskNext("implement", task.id));
   }
   // Files a script writes from the code: the driver runs the script after implement, before the checks.
   return (await runGenerators(ctx, task)) ?? { type: "done" };

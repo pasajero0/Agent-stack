@@ -13,7 +13,7 @@ import { parseScout } from "../../core/rules/schemas-parse.js";
 import { runDir } from "../../core/run-file/store.js";
 import { oneCall } from "../../blocks/role/call.js";
 import type { Ctx, StepHandler } from "../../adapters/run/context.js";
-import { toLimit } from "../../blocks/check/task-core.js";
+import { toLimit } from "../../core/rules/to-limit.js";
 import type { StepEvent } from "../../core/rules/transitions.js";
 
 /** One item of the scout's output, after the schema check. */
@@ -222,7 +222,7 @@ export const scout: StepHandler = async (ctx) => {
   if (route === null) throw new RunError(`gates.json routing.scout is not a valid route: ${String(ctx.cfg.routing.scout)}.`, 1);
   // AC-10: one attempt; an early ending is a no-map line, never a RunError. AC-13: the fuse, AC-14: an abort.
   const r = await oneCall(ctx, { role: "scout" }, route.model, scoutPrompt({ description: ctx.run.description }), parseScout, route.effort);
-  if (r.kind === "fuse") return toLimit(ctx, "fuse", "scout");
+  if (r.kind === "fuse") return toLimit(ctx.run, "fuse", "scout");
   if (r.kind === "none") return noMap(ctx, r.reason);
   const { kept, dropped } = checkEntries(r.value.entries, ctx.projectDir);
   if (kept.length === 0) return noMap(ctx, r.value.entries.length === 0 ? "empty list" : "no entry kept");

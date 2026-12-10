@@ -76,7 +76,7 @@ Layer: driver adapters import core and adapters
 - `result.ts` — Reading the result of one Claude call: the stream events, the last `result` event, and how the call ended.
 - `stream-lines.ts` — Pure parsers of a claude stream: whole lines out of chunks, and one line per tool a role starts.
 - `test-permissions.ts` — Q1: the implement role's Bash permission for `commands.testFile`: test file paths only, never a folder.
-- `types.ts` — The types of one Claude call: what it is given (`CallSpec`, `CallIo`, `CallScope`) and how it ended (`CallOutcome`).
+- `types.ts` — The types of one Claude call: what it is given (`CallSpec`, `CallIo`, `CallScope`).
 
 ### src/run/adapters/env
 
@@ -183,8 +183,10 @@ Layer: driver core imports core only
 Layer: driver core imports core only
 
 - `ac-titles.ts` — Q1, defect 127: the tests of a diff that pin an acceptance criterion and were changed.
+- `call-result.ts` — Classifying the parsed `result` event of one Claude call: how the call ended, and its name in the stats.
 - `errors.ts` — A refusal or error the driver reports to the user; `exitCode` is the process exit code.
 - `finding-text.ts` — The m1 cleaning of a spec finding text.
+- `fuse-text.ts` — The text of a fuse (AC-35).
 - `listed-changes.ts` — Q1: the changes to existing tests that the implementer lists with a reason (`testChanges` in its output), and the lines the review gets about changed tests and a replaced verify.
 - `role-schemas.ts` — JSON schemas of role outputs (for `--json-schema`).
 - `schemas-parse.ts` — Typed parsing of role outputs: each `parse*` validates with `validateOutput` (schemas.ts), then returns the typed value or the mismatch text.
@@ -192,6 +194,7 @@ Layer: driver core imports core only
 - `task-ids.ts` — The ids the driver gives its own tasks (ADR 0015, D2): `task-1` and the fixes `fix-<k>`.
 - `test-timeouts.ts` — Defect 134: is a red vitest run red only because tests hit their time limit?
 - `time.ts` — Pure time helpers of a run: read a run file's `steps` and format seconds.
+- `to-limit.ts` — The limit event of a step: sets the two run file fields that gate:limit reads.
 - `transitions.ts` — The step order as an explicit table: (step, event) → new `next`.
 
 ### src/run/core/run-file
@@ -210,6 +213,7 @@ Layer: driver core imports core only
 
 Layer: driver core imports core only
 
+- `types-call.ts` — How one Claude call ended.
 - `types-load.ts` — Load guard types of the driver (`agent-stack run`).
 - `types-measure.ts` — Measurement types of the driver (`agent-stack run`).
 - `types-modules.ts` — Types that other run modules own (run config, spec flow, routing, run env, spec output, cleanup record, process entry).
@@ -371,6 +375,7 @@ Layer: helpers take nothing
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1
 - src/run/adapters/claude → src/run/adapters/process: 2
+- src/run/adapters/claude → src/run/core/rules: 1
 - src/run/adapters/claude → src/utils: 2
 - src/run/adapters/env → src/run/adapters/git: 1
 - src/run/adapters/env → src/run/core/rules: 2
@@ -379,7 +384,7 @@ Layer: helpers take nothing
 - src/run/adapters/git → src/run/core/rules: 1
 - src/run/adapters/load → src/run/adapters/process: 2
 - src/run/adapters/load → src/run/adapters/run: 1
-- src/run/adapters/load → src/run/blocks/check: 1
+- src/run/adapters/load → src/run/core/rules: 1
 - src/run/adapters/load → src/utils: 1
 - src/run/adapters/process → src/run/core/rules: 1
 - src/run/adapters/process → src/run/core/run-file: 3
@@ -405,20 +410,18 @@ Layer: helpers take nothing
 - src/run/blocks/check → src/shared: 1
 - src/run/blocks/check → src/utils: 2
 - src/run/blocks/gate → src/run/adapters/run: 2
-- src/run/blocks/gate → src/run/blocks/role: 1
-- src/run/blocks/gate → src/run/core/rules: 3
+- src/run/blocks/gate → src/run/core/rules: 4
 - src/run/blocks/role → src/run/adapters/claude: 1
 - src/run/blocks/role → src/run/adapters/git: 1
 - src/run/blocks/role → src/run/adapters/process: 2
 - src/run/blocks/role → src/run/adapters/run: 3
-- src/run/blocks/role → src/run/blocks/check: 1
-- src/run/blocks/role → src/run/core/rules: 4
+- src/run/blocks/role → src/run/core/rules: 5
 - src/run/blocks/role → src/run/core/run-file: 1
 - src/run/core/config → src/run/core/rules: 4
 - src/run/core/config → src/shared: 4
 - src/run/core/config → src/utils: 4
 - src/run/core/rules → src/run/core/config: 3
-- src/run/core/rules → src/utils: 3
+- src/run/core/rules → src/utils: 4
 - src/run/core/run-file → src/run/core/config: 5
 - src/run/core/run-file → src/run/core/rules: 1
 - src/run/core/run-file → src/utils: 4
@@ -438,11 +441,11 @@ Layer: helpers take nothing
 - src/run/flows/planner → src/run/adapters/git: 6
 - src/run/flows/planner → src/run/adapters/prompts: 6
 - src/run/flows/planner → src/run/adapters/run: 19
-- src/run/flows/planner → src/run/blocks/check: 4
+- src/run/flows/planner → src/run/blocks/check: 1
 - src/run/flows/planner → src/run/blocks/gate: 7
 - src/run/flows/planner → src/run/blocks/role: 9
 - src/run/flows/planner → src/run/core/config: 5
-- src/run/flows/planner → src/run/core/rules: 21
+- src/run/flows/planner → src/run/core/rules: 24
 - src/run/flows/planner → src/run/core/run-file: 3
 - src/run/flows/planner → src/run/flows/gates: 5
 - src/run/flows/planner → src/run/flows/task-cycle: 4
@@ -454,10 +457,10 @@ Layer: helpers take nothing
 - src/run/flows/runner → src/run/adapters/process: 9
 - src/run/flows/runner → src/run/adapters/prompts: 1
 - src/run/flows/runner → src/run/adapters/run: 8
-- src/run/flows/runner → src/run/blocks/check: 2
+- src/run/flows/runner → src/run/blocks/check: 1
 - src/run/flows/runner → src/run/blocks/gate: 5
 - src/run/flows/runner → src/run/core/config: 14
-- src/run/flows/runner → src/run/core/rules: 10
+- src/run/flows/runner → src/run/core/rules: 11
 - src/run/flows/runner → src/run/core/run-file: 8
 - src/run/flows/runner → src/run/flows/gates: 4
 - src/run/flows/runner → src/run/flows/planner: 2
@@ -469,11 +472,11 @@ Layer: helpers take nothing
 - src/run/flows/task-cycle → src/run/adapters/load: 1
 - src/run/flows/task-cycle → src/run/adapters/prompts: 2
 - src/run/flows/task-cycle → src/run/adapters/run: 10
-- src/run/flows/task-cycle → src/run/blocks/check: 20
+- src/run/flows/task-cycle → src/run/blocks/check: 19
 - src/run/flows/task-cycle → src/run/blocks/gate: 5
 - src/run/flows/task-cycle → src/run/blocks/role: 4
 - src/run/flows/task-cycle → src/run/core/config: 4
-- src/run/flows/task-cycle → src/run/core/rules: 17
+- src/run/flows/task-cycle → src/run/core/rules: 21
 - src/run/flows/task-cycle → src/run/core/run-file: 3
 - src/run/flows/task-cycle → src/run/flows/planner: 2
 - src/run/flows/task-cycle → src/utils: 2
@@ -482,9 +485,8 @@ Layer: helpers take nothing
 - src/run/reports/metrics → src/run/core/run-file: 4
 - src/run/reports/metrics → src/run/reports/stats: 10
 - src/run/reports/metrics → src/utils: 7
-- src/run/reports/stats → src/run/adapters/claude: 1
 - src/run/reports/stats → src/run/core/config: 4
-- src/run/reports/stats → src/run/core/rules: 11
+- src/run/reports/stats → src/run/core/rules: 12
 - src/run/reports/stats → src/run/core/run-file: 2
 - src/run/reports/stats → src/run/reports/metrics: 5
 - src/run/reports/stats → src/utils: 3
@@ -516,7 +518,7 @@ Files allowed to call `recordGate`:
 - `src/run/flows/task-cycle/defer.ts`
 - `src/run/flows/task-cycle/replace-verify.ts`
 
-- layer violations: 5
+- layer violations: 1
 - one-entry violations: 0
 - clone pairs in src/run: 36
 - files without a header: 0

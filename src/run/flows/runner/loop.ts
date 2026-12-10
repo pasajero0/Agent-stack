@@ -19,7 +19,7 @@ import { DeferFailed } from "../task-cycle/defer.js";
 import { measureGate } from "../gates/measure.js";
 import { guardLoad } from "../../adapters/load/load-guard.js";
 import { commonHandlers } from "../task-cycle/steps-common.js";
-import { toLimit } from "../../blocks/check/task-core.js";
+import { toLimit } from "../../core/rules/to-limit.js";
 import { parseNext, transition, type StepEvent, type StepKind } from "../../core/rules/transitions.js";
 
 export type ExitCode = 0 | 1 | 3;
@@ -92,7 +92,7 @@ export async function runLoop(ctx: Ctx): Promise<ExitCode> {
           throw e;
         }
         run.refused = { what: e.what, cmd: e.cmd, why: e.why };
-        event = toLimit(ctx, "refused-command", run.next);
+        event = toLimit(ctx.run, "refused-command", run.next);
       }
       if (event.type === "no-input") {
         run.status = "waiting";

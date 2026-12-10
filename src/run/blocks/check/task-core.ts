@@ -8,11 +8,10 @@ import { lintRuns, type CheckRun } from "./checks.js";
 import { RunError } from "../../core/rules/errors.js";
 import { taskDiffPaths } from "../../adapters/git/git.js";
 import { needsBuild } from "../../adapters/env/stale-build.js";
-import type { LimitReason, Next, CycleRecord } from "../../core/types/types.js";
+import type { CycleRecord } from "../../core/types/types.js";
 import { findTask, resumeHint, type CheckItem, type Ctx } from "../../adapters/run/context.js";
 import { relatedSources } from "./related-files.js";
 import { changedFiles } from "./test-files.js";
-import type { StepEvent } from "../../core/rules/transitions.js";
 
 /** The task of a task step; a `next` without one is an engine bug. */
 export function taskOf(ctx: Ctx, id: string | null): CycleRecord {
@@ -23,13 +22,6 @@ export function taskOf(ctx: Ctx, id: string | null): CycleRecord {
 export function baseOf(task: CycleRecord): string {
   if (task.taskBase === null) throw new Error(`task ${task.id} has no taskBase yet`);
   return task.taskBase;
-}
-
-/** Goes to gate:limit for `reason`; retry or raise there returns to `returnTo` (AC-31). */
-export function toLimit(ctx: Ctx, reason: LimitReason, returnTo: Next): StepEvent {
-  ctx.run.limitReason = reason;
-  ctx.run.returnTo = returnTo;
-  return { type: reason === "fuse" ? "fuse" : "limit" };
 }
 
 /**

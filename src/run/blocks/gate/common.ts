@@ -5,7 +5,7 @@
 import { RunError } from "../../core/rules/errors.js";
 import { fixNumber } from "../../core/rules/task-ids.js";
 import type { AnswerSource, GateRecord, RunFile } from "../../core/types/types.js";
-import { fuseText } from "../role/call-limits.js";
+import { fuseText } from "../../core/rules/fuse-text.js";
 import { Interrupted, type Ctx } from "../../adapters/run/context.js";
 import type { StepEvent } from "../../core/rules/transitions.js";
 

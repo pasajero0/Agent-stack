@@ -1,5 +1,5 @@
 /**
- * The types of one Claude call: what it is given (`CallSpec`, `CallIo`, `CallScope`) and how it ended (`CallOutcome`).
+ * The types of one Claude call: what it is given (`CallSpec`, `CallIo`, `CallScope`). How it ended (`CallOutcome`) is in core/types/types-call.ts.
  * Spec: docs/specs/v04/SPEC.md — "How Claude Code is invoked", "Result fields the driver reads".
  */
 import type { Role } from "../../core/types/types.js";
@@ -83,17 +83,3 @@ export interface CallScope {
    */
   outerSandbox?: boolean;
 }
-
-export type CallOutcome =
-  // costUsd is null when the cost is unknown: a killed call, or a result without total_cost_usd (AC-62).
-  | { kind: "ok"; output: unknown; costUsd: number | null; denials: string[]; turns: number }
-  // Q1: `network` is set when the call failed to reach the API (network or proxy); the engine waits and calls again.
-  | { kind: "infra"; message: string; costUsd: number | null; network?: true }
-  // Q1: the call printed nothing for `seconds` with no Bash tool open and was stopped.
-  | { kind: "quiet"; message: string; costUsd: number | null; turns: number; seconds: number }
-  | {
-      kind: "turns" | "exec-error" | "timeout" | "aborted" | "budget" | "schema";
-      message: string;
-      costUsd: number | null;
-      turns: number;
-    };

@@ -7,7 +7,7 @@ import { RunError } from "../../core/rules/errors.js";
 import { currentBranch, dirtyPaths, git, headSha, restorePaths, softReset } from "../../adapters/git/git.js";
 import type { RoleResult } from "./call.js";
 import { resumeHint, type Ctx } from "../../adapters/run/context.js";
-import { toLimit } from "../check/task-core.js";
+import { toLimit } from "../../core/rules/to-limit.js";
 import type { StepEvent } from "../../core/rules/transitions.js";
 
 /** Where the role started: HEAD and the branch. */
@@ -140,7 +140,7 @@ export async function boundedRole<T>(ctx: Ctx, def: RoleDef<T>): Promise<StepEve
     const r = await guardRole(ctx, def.mark, () => def.call(feedback));
     if (r.kind === "fuse") {
       undoGit(ctx, def.mark);
-      return toLimit(ctx, "fuse", def.role);
+      return toLimit(ctx.run, "fuse", def.role);
     }
     const found = checkRole(ctx, def.mark, def.inBounds);
     const { asks } = await def.check(r.value, found);
@@ -150,7 +150,7 @@ export async function boundedRole<T>(ctx: Ctx, def: RoleDef<T>): Promise<StepEve
     if (asks && def.decisions(r.value).length > 0) {
       // AC-57: the role asks instead of delivering; a blind re-run would ask again.
       run.humanDecisions.push(...def.decisions(r.value));
-      return toLimit(ctx, "decision", def.role);
+      return toLimit(ctx.run, "decision", def.role);
     }
     run.humanDecisions.length = kept;
     last = found.problems;

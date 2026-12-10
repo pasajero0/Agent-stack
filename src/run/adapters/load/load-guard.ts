@@ -9,7 +9,7 @@ import { cleanup, cleanupLine, cleanupOn, cleanupRecord } from "../process/lefto
 import { loadText, realLoad, type LoadIo } from "./load-source.js";
 import { ownSet } from "../process/process-watch.js";
 import { Interrupted, type Ctx } from "../run/context.js";
-import { toLimit } from "../../blocks/check/task-core.js";
+import { toLimit } from "../../core/rules/to-limit.js";
 import type { StepEvent, StepKind } from "../../core/rules/transitions.js";
 
 /** The steps before which the load pause may stop the run: each has a `limit` row in the transition table. */
@@ -83,7 +83,7 @@ function stopForLoad(ctx: Ctx, n: number, waitedMs: number, what: string): StepE
   const { loadResume, maxLoad } = ctx.cfg;
   ctx.run.loadStop = { load: Math.round(n * 100) / 100, maxLoad, loadResume, waitedSec: Math.round(waitedMs / 1000) };
   say(ctx, `load ${loadText(n)} stayed at or above run.loadResume ${loadResume} for ${Math.round(waitedMs / 60_000)} min: ${what} at gate:limit (load)`);
-  return toLimit(ctx, "load", ctx.run.next);
+  return toLimit(ctx.run, "load", ctx.run.next);
 }
 
 /**

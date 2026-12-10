@@ -10,7 +10,8 @@ import { parseReview } from "../../core/rules/schemas-parse.js";
 import { judgeCall } from "../../blocks/role/call.js";
 import type { Ctx, StepHandler } from "../../adapters/run/context.js";
 import { specPath } from "../../adapters/run/plan-file.js";
-import { baseOf, taskOf, taskRelatedSources, toLimit } from "../../blocks/check/task-core.js";
+import { baseOf, taskOf, taskRelatedSources } from "../../blocks/check/task-core.js";
+import { toLimit } from "../../core/rules/to-limit.js";
 import { taskNext } from "../../core/rules/transitions.js";
 import { lastImplement, START_NOTE } from "./implement.js";
 import { failAttempt } from "./retry.js";
@@ -82,7 +83,7 @@ export const review: StepHandler = async (ctx, id) => {
   // cycle1 AC-5, A3: the depth comes from the diff now, so a resume or a retry decides it again.
   task.reviewDepth = reviewPlan(ctx.projectDir, baseOf(task), ctx.cfg, (task.listedChanges ?? []).length, stageSpec(ctx)).depth;
   const r = await judgeCall(ctx, "review", prompt, parseReview, "opus");
-  if (r.kind === "fuse") return toLimit(ctx, "fuse", ctx.run.next);
+  if (r.kind === "fuse") return toLimit(ctx.run, "fuse", ctx.run.next);
   // The start check's note (AC-63) outlives the review's own notes, which replace each other.
   task.notes = [...task.notes.filter((n) => n.startsWith(START_NOTE)), ...reviewNotes(r.value)];
   // Only a plan task of a story (story mode with a stage) can list no criteria; a task-mode task keeps verifyProves.
@@ -95,7 +96,7 @@ export const review: StepHandler = async (ctx, id) => {
   const feedback = blockingItems(r.value, hasCriteria);
   if (previous !== null && count >= previous) {
     task.lastFeedback = feedback;
-    return toLimit(ctx, "review-loop", taskNext("implement", task.id));
+    return toLimit(ctx.run, "review-loop", taskNext("implement", task.id));
   }
   return failAttempt(ctx, task, feedback);
 };

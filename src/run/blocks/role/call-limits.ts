@@ -4,7 +4,7 @@
  */
 import type { CallCommands, CallSpec, Model } from "../../adapters/claude/types.js";
 import { roleSchemas } from "../../core/rules/schemas.js";
-import type { Fuse, Role, RunFile } from "../../core/types/types.js";
+import type { Role, RunFile } from "../../core/types/types.js";
 import type { Ctx } from "../../adapters/run/context.js";
 
 export type CallTarget = { role: "implement"; commands: CallCommands } | { role: Exclude<Role, "implement"> };
@@ -14,11 +14,6 @@ export function fuseReached(run: RunFile): boolean {
   if (f === "off") return false;
   if ("calls" in f) return run.calls >= f.calls;
   return run.costUsd >= f.usd;
-}
-
-export function fuseText(f: Fuse): string {
-  if (f === "off") return "off";
-  return "calls" in f ? `calls ${f.calls}` : `usd ${f.usd}`;
 }
 
 /** Dollars left for `--max-budget-usd`, only with a dollar fuse. */
