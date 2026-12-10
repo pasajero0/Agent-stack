@@ -42,6 +42,52 @@ Under all of them: `src/utils/` and a new `src/shared/` (tool version, stage pat
 defaults), so `src/claude/` and `src/run/` stop importing each other. Commands (`src/commands/`, `src/cli.ts`) are
 on top. Deviation from the textbook, on purpose: reports read the core directly, not through the flows.
 
+#### 1a. Folders inside each layer (Owner 10/12 evening: "start with the move by folders")
+
+The place of a file follows its imports, not its name. A probe read every import of the 154 files of `src/run/`
+(10/12, commit `8e763da`): the first table, made by file names, gave 46 imports against the layer order; the table
+below gives 6.
+
+| Folder | Holds |
+| --- | --- |
+| `core/types/` | the shared types |
+| `core/run-file/` | the run file: shape, validators, store |
+| `core/config/` | `gates.json`: raw read, config, routing, targets, allow list, shared lists, command name, plan path, modes |
+| `core/rules/` | pure rules: task ids, criterion titles, schemas, test timeouts, time, errors, step transitions |
+| `adapters/git/` | git and the temporary index |
+| `adapters/claude/` | the model call, its arguments and result, stream lines |
+| `adapters/process/` | process list, groups, watch, leftovers, signals, keep-awake, outer sandbox |
+| `adapters/load/` | load source, load guard, load valve |
+| `adapters/env/` | environment, stale build, deprecated files, run timing |
+| `adapters/run/` | what a live run holds: the context, the progress writer, the prompter, the plan file |
+| `adapters/prompts/` | prompt loading and the prompt texts of the roles |
+| `blocks/check/` | run a check, reuse a green, related files, test files, frozen tests |
+| `blocks/role/` | one role call: limits, attempt, bounds |
+| `blocks/gate/` | the card and the answer loop |
+| `flows/runner/` | start, resume, loop, status, watch, end of a run, cancel |
+| `flows/task-cycle/` | implement, checks, related, review, retry, commit, generate, defer |
+| `flows/planner/` | scout, spec, plan, plan commit, replan, spec change |
+| `flows/gates/` | one handler per gate |
+| `reports/stats/`, `reports/metrics/` | `run --stats` and the CSV tables |
+
+- The commit and the end of a run are flow steps today (they import other steps), so they live in `flows/`. They
+  become blocks when they stop importing steps (section 2a).
+- The six imports left against the order: `load-guard` and `role-bounds` → `task-core`; `gates/common` →
+  `call-limits`; `run-file-records` → a type of `env`; two reports → `git` and the model result. The layer ratchet
+  starts at 6 and only goes down.
+- How: a script moves the files (`git mv`) and rewrites every import and every path string in `src/`, `tests/` and
+  `scripts/`; one commit, no behaviour change. No model moves a file by hand. The script reads the file-to-folder
+  map as data; after the move the folders are the map.
+- Tests stay in `tests/run/`; only their imports change.
+
+#### 1b. Types and constants apart from code (Owner 10/12)
+
+Each folder has `types.ts` (types and interfaces only) and `constants.ts` (lists, limits, regexes, fixed texts
+only). Every other file holds logic and imports them. A type or constant used by one folder stays in that folder;
+one used by several folders goes to `core/types/` or `core/constants/`. A second script moves the declarations and
+rewrites the imports. Two ratchets count exported types outside a `types.ts` and exported constants outside a
+`constants.ts` (155 and 55 on 10/12); both go to 0.
+
 ### 2. A block is a matryoshka: one shared body, differences as data
 
 Each block has one entry function, tested once. What differs per use is passed in as a definition, never copied.
@@ -54,6 +100,19 @@ Each block has one entry function, tested once. What differs per use is passed i
 | `commit` | stage the work tree → commit → note the task commit | message |
 
 A step in the flows layer is a composition: "role, then check, then gate". A new step adds a definition, not a body.
+
+#### 2a. A class where there is state or the outside world; a function for a rule (Owner 10/12 evening)
+
+Today (10/12, `8e763da`): 430 exported functions in `src/run/`; 70 take the context as the first parameter and 109
+take the project path; the context has 15 fields. Data has no owner: any function may take anything from the
+context.
+
+- A thing that keeps state or talks to the outside world is a class with one owner: the run file store, the git
+  repository, the check runner, the role call, the gate.
+- A rule computed from data stays a function in `core/`.
+- A step receives these objects and calls their methods; it does not reach into a shared bag.
+- The list of classes with their methods is written here before any code (docs first). It comes after the move by
+  folders and the split of types and constants.
 
 ### 3. Checks are one layer with one table: the check ladder
 
