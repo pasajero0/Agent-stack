@@ -24,7 +24,14 @@ describe("readGatesRaw", () => {
     writeFileSync(join(dir, ".claude", "gates.json"), "{nope");
     const r = readGatesRaw(dir);
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.why.length).toBeGreaterThan(0);
+    let expected = "";
+    try {
+      JSON.parse("{nope");
+    } catch (e) {
+      expected = (e as Error).message;
+    }
+    expect(expected.length).toBeGreaterThan(0);
+    if (!r.ok) expect(r.why).toBe(expected);
   });
 
   it("gates-raw: a good object is returned as parsed", () => {
@@ -45,7 +52,14 @@ describe("one read of gates.json in src/run", () => {
       }
     };
     walk(fileURLToPath(new URL("../../src/run", import.meta.url)));
-    const readers = files.filter((f) => /join\([^)]*"gates\.json"/.test(readFileSync(f, "utf8")));
-    expect(readers.map((f) => f.split("/").pop())).toEqual(["gates-raw.ts"]);
+    const readers = files.filter((f) => {
+      // Comments and message texts that only mention gates.json are not reads: a path
+      // string is one that ENDS with gates.json (join(".claude", "gates.json"), ".claude/gates.json").
+      const text = readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+      return text.includes("readFileSync") && /["'`][^"'`\n]*gates\.json["'`]/.test(text);
+    });
+    const rel = readers.map((f) => f.slice(f.indexOf("src/run")));
+    expect(rel.filter((f) => f !== "src/run/gates-raw.ts")).toEqual([]);
+    expect(rel).toContain("src/run/gates-raw.ts");
   });
 });
