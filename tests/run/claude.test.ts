@@ -80,9 +80,9 @@ describe("buildArgs", () => {
   const table: Array<[Role, string, string]> = [
     ["clarify", "Read,Glob,Grep", "default"],
     ["spec", "Read,Glob,Grep,Write,Edit,Agent", "acceptEdits"],
-    ["plan", "Read,Glob,Grep,Skill", "default"],
-    ["implement", "Read,Glob,Grep,Edit,Write,Bash,Skill", "acceptEdits"],
-    ["review", "Read,Glob,Grep,Skill", "default"],
+    ["plan", "Read,Glob,Grep", "default"],
+    ["implement", "Read,Glob,Grep,Edit,Write,Bash", "acceptEdits"],
+    ["review", "Read,Glob,Grep", "default"],
   ];
 
   for (const [role, tools, mode] of table) {

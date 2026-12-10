@@ -68,10 +68,6 @@ export const IMPLEMENT_WORKERS: readonly string[] = [DESIGN_WORKER, ...IMPLEMENT
 /** The worker paths review needs, for the missing-worker log; derived from the entry list (hire1 AC-7). */
 export const REVIEW_WORKERS: readonly string[] = [DESIGN_WORKER, ...REVIEW_ENTRIES.map((e) => e.path)];
 
-/** ADR 0019 section 4: the implement and review roles may call an installed skill; this line sets the limits. */
-const UNATTENDED_SKILL_LINE =
-  "You run unattended: when the task names a skill, invoke it with the Skill tool first; a skill never makes you ask the human, start subagents or commit; our output schema and rules win.";
-
 export function implementPrompt(
   projectDir: string,
   p: {
@@ -107,8 +103,6 @@ export function implementPrompt(
     dataNotice(p.feedback ? ["task_description", "feedback"] : ["task_description"]),
     "",
     ...design.lines,
-    UNATTENDED_SKILL_LINE,
-    "",
     `Task ${p.taskId}:`,
     dataTag("task_description", p.taskDesc),
     "",
@@ -171,8 +165,6 @@ export function reviewPrompt(
     dataNotice(["task_description", "diff", "implementer_report"], ["to give a verdict"]),
     "",
     ...design.lines,
-    UNATTENDED_SKILL_LINE,
-    "",
     `Task ${p.taskId}:`,
     dataTag("task_description", p.taskDesc),
     "",

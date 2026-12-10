@@ -37,11 +37,10 @@ const ROLE_TOOLS: Record<Role, { tools: string; mode: "default" | "acceptEdits" 
   clarify: { tools: "Read,Glob,Grep", mode: "default" },
   spec: { tools: "Read,Glob,Grep,Write,Edit,Agent", mode: "acceptEdits" },
   // The driver writes subtasks.json from the output (AC-12): Claude Code guards `.claude/` even under acceptEdits.
-  // Skill: a role can call a skill installed in the project's `.claude/skills` (ADR 0019 section 4).
-  plan: { tools: "Read,Glob,Grep,Skill", mode: "default" },
+  plan: { tools: "Read,Glob,Grep", mode: "default" },
   scout: { tools: "Read,Glob,Grep", mode: "default" },
-  implement: { tools: "Read,Glob,Grep,Edit,Write,Bash,Skill", mode: "acceptEdits" },
-  review: { tools: "Read,Glob,Grep,Skill", mode: "default" },
+  implement: { tools: "Read,Glob,Grep,Edit,Write,Bash", mode: "acceptEdits" },
+  review: { tools: "Read,Glob,Grep", mode: "default" },
 };
 
 /** implement's `--allowedTools` after the test-file entries: lint prefix, read-only git, verify verbatim; Q1: no test command. */
