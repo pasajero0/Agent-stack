@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.13 (unreleased)
+## 0.6.13 — Ratchets, code map from code, hired workers, release audit
 
 - **Ratchets: the code can only get cleaner** (ADR 0019, #147, #148). `pnpm arch-scan` counts layer violations (20),
   callers of `driverCheck` and `recordGate` outside their allowed files, copied code (60-token clone pairs in
