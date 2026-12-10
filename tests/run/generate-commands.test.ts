@@ -5,7 +5,10 @@ import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { loadRunConfig } from "../../src/run/config.js";
 import { startRun } from "../../src/run/engine/index.js";
-import { implementPrompt } from "../../src/run/engine/prompts-task.js";
+import { implementPrompt as buildImplement } from "../../src/run/engine/prompts-task.js";
+
+// The builder returns { text, workers } (hire1 AC-9); these tests read the text.
+const implementPrompt = (...a: Parameters<typeof buildImplement>): string => buildImplement(...a).text;
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

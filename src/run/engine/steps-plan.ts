@@ -108,7 +108,7 @@ const planStep: StepHandler = async (ctx) => {
     ...(replan !== null ? { replan: replanPrompt(replan) } : {}),
     // ADR 0019: the hired planner's method, or one line when the worker is not installed.
     planner: plannerSection(dir),
-  });
+  }).text;
   const human = humanFeedback(run);
   let entries: PlanEntry[] = [];
   return boundedRole<PlanOutput>(ctx, {

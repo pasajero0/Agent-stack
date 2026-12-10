@@ -3,7 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { dataTag } from "../../src/run/prompt-load.js";
-import { implementPrompt, reviewPrompt } from "../../src/run/engine/prompts-task.js";
+import { implementPrompt as buildImplement, reviewPrompt as buildReview } from "../../src/run/engine/prompts-task.js";
+
+// The builders return { text, workers } (hire1 AC-9); these tests read the text.
+const implementPrompt = (...a: Parameters<typeof buildImplement>): string => buildImplement(...a).text;
+const reviewPrompt = (...a: Parameters<typeof buildReview>): string => buildReview(...a).text;
 
 /** The shipped portability skill: implement and review prompts need it (checks1 AC-5). */
 const PORTABILITY = readFileSync(new URL("../../templates/claude/skills/portability/SKILL.md", import.meta.url), "utf8");

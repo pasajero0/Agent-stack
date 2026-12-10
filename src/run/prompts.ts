@@ -1,6 +1,6 @@
 /** Prompt builders for the driver's planning roles (scout, clarify, spec, plan). Spec: docs/specs/v04/SPEC.md, "Role prompts". */
 import type { AnswerRecord } from "./types.js";
-import { loadSkill, loadSkillRules, mapSection } from "./prompt-load.js";
+import { PLANNER_WORKER, loadSkill, loadSkillRules, mapSection, sectionWorkers } from "./prompt-load.js";
 
 /** The scout prompt (scout1 Contract, AC-3): the only role whose rules live in the prompt; there is no scout skill. */
 export function scoutPrompt(p: { description: string }): string {
@@ -120,7 +120,7 @@ export function planPrompt(
     /** ADR 0019: the planning method section of the hired planner (`plannerSection`), placed after the skill. */
     planner?: readonly string[];
   }
-): string {
+): { text: string; workers: string[] } {
   const skill = loadSkill(projectDir, "plan", `${p.stage} ${p.title}`);
   const lines = [
     "# Role: plan",
@@ -164,7 +164,7 @@ export function planPrompt(
     "",
     "A task that only changes documents (Markdown, comments, no behaviour) lists no acceptance criteria: leave its `ac` empty. Its verify checks the text, for example with grep."
   );
-  return lines.join("\n");
+  return { text: lines.join("\n"), workers: sectionWorkers(PLANNER_WORKER, p.planner ?? []) };
 }
 
 /** The criterion line `- **AC-n:**` and its continuation lines, up to the next criterion or heading. Empty if absent. */

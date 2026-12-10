@@ -5,8 +5,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildArgs, allowedCommandLines } from "../../src/run/model/args.js";
 import type { CallSpec } from "../../src/run/model/types.js";
 import { loadRunConfig } from "../../src/run/config.js";
-import { planPrompt } from "../../src/run/prompts.js";
-import { implementPrompt } from "../../src/run/engine/prompts-task.js";
+import { planPrompt as buildPlan } from "../../src/run/prompts.js";
+import { implementPrompt as buildImplement } from "../../src/run/engine/prompts-task.js";
+
+// The builders return { text, workers } (hire1 AC-9); these tests read the text.
+const planPrompt = (...a: Parameters<typeof buildPlan>): string => buildPlan(...a).text;
+const implementPrompt = (...a: Parameters<typeof buildImplement>): string => buildImplement(...a).text;
 
 const ROOT = new URL("../../", import.meta.url);
 const ROUTING: unknown = JSON.parse(readFileSync(new URL("templates/claude/_routing.json", ROOT), "utf8"));

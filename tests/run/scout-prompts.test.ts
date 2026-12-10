@@ -11,7 +11,10 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { resumeRun, startRun } from "../../src/run/engine/index.js";
 import { readMapLines } from "../../src/run/engine/steps-scout.js";
-import { clarifyPrompt, planPrompt, specPrompt } from "../../src/run/prompts.js";
+import { clarifyPrompt, planPrompt as buildPlan, specPrompt } from "../../src/run/prompts.js";
+
+// The builder returns { text, workers } (hire1 AC-9); these tests read the text.
+const planPrompt = (...a: Parameters<typeof buildPlan>): string => buildPlan(...a).text;
 import { runDir } from "../../src/run/store.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 import { clarify, mergeSpec, patchRun, plan, scout, spec, TASK_DESC, toSpecMerge } from "./engine-story-fixture.js";

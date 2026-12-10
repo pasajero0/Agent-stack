@@ -10,7 +10,10 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { resumeRun } from "../../src/run/engine/index.js";
 import { parseTasks } from "../../src/run/engine/plan-file.js";
-import { reviewPrompt } from "../../src/run/engine/prompts-task.js";
+import { reviewPrompt as buildReview } from "../../src/run/engine/prompts-task.js";
+
+// The builder returns { text, workers } (hire1 AC-9); these tests read the text.
+const reviewPrompt = (...a: Parameters<typeof buildReview>): string => buildReview(...a).text;
 import { impl, makeFakeExecutable, repo, review, sh, text, type LoggedCall } from "./engine-fixture.js";
 import { plan, planSubtasks, toPlanApprove, type PlanSubtask } from "./engine-story-fixture.js";
 
