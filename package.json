@@ -25,6 +25,7 @@
     "typecheck": "tsc --noEmit",
     "arch-scan": "node scripts/arch-scan.mjs",
     "codemap": "node scripts/codemap.mjs",
+    "audit:release": "node scripts/audit-release.mjs",
     "defects":"node scripts/defect-causes.mjs",
     "evals:check": "node scripts/evals-readme-check.mjs",
     "preflight": "node scripts/preflight.mjs",

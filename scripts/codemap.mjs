@@ -34,12 +34,20 @@ export function runtimeImports(src) {
   return out.filter((s) => s.startsWith("."));
 }
 
-const NON_SRC = [
+/** The names of the arch rule modules in `<root>/scripts/arch/`, sorted, as a Markdown list. */
+function archModules(root) {
+  const dir = path.join(root, "scripts", "arch");
+  if (!fs.existsSync(dir)) return "";
+  const names = fs.readdirSync(dir).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4)).sort(cmp);
+  return names.map((n) => `\`${n}\``).join(", ");
+}
+
+const nonSrc = (root) => [
   "| Path | What |",
   "| --- | --- |",
   "| `templates/claude/` | The deployed harness: `hooks/`, `bin/` (`verify`, `trace`, `health`, `allowed`), `agents/`, `skills/`, `commands/`, `rules/`, `_normative.md` (CLAUDE.md sections). |",
   "| `evals/` | Regression task set for the driver (not shipped): `tasks/<id>/`, results in `results/`. The runner is `scripts/eval.mjs`. |",
-  "| `scripts/` | Repo tools run by `pnpm`: `arch-scan.mjs` (one module per rule in `arch/`: `core`, `layers`, `entry`, `clones`, `dead`), `codemap.mjs`, `eval.mjs`, `preflight.mjs` and others. |",
+  `| \`scripts/\` | Repo tools run by \`pnpm\`: \`arch-scan.mjs\` (one module per rule in \`arch/\`: ${archModules(root)}), \`codemap.mjs\`, \`eval.mjs\`, \`preflight.mjs\` and others. |`,
   "| `tests/` | vitest, mirroring `src/`: `hooks/` runs the shell hooks in temp repos, `e2e/` runs `generate` end to end. |",
   "| `docs/` | `GLOSSARY.md`, `roadmap.md`, `adr/`, `specs/`. |",
 ];
@@ -126,7 +134,7 @@ export function buildCodemap(root = ".") {
   out.push(`- files without a header: ${countHeaderless(root)}`, "");
 
   // (6) the rest
-  out.push("## Other folders", "", ...NON_SRC, "");
+  out.push("## Other folders", "", ...nonSrc(root), "");
   return out.join("\n");
 }
 

@@ -1,5 +1,6 @@
 {
   "clones": 42,
+  "complexOver10": 100,
   "headerless": 0,
   "testsReadClaude": [
     "tests/eval/report.test.ts"

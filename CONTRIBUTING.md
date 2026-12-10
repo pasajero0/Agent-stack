@@ -115,6 +115,9 @@ For a release, raise the version in `package.json` first, then run the evals: th
    `baseBranch`). An item with `scope` `"release"` runs only on a `release/<version>` branch.
    `pnpm preflight --skip-slow` leaves out the items marked `slow`. It runs every other item, prints the result of
    each, and exits 1 if an item failed. It proves your OS and Node version only: CI still checks Linux.
+7. Audit: run `pnpm audit:release`. It writes `docs/audit/<version>.md` and exits 1 if a count is above its baseline or `CODEMAP.md` is stale.
+   The operator chat may also run the hired worker `improve-codebase-architecture` (`templates/claude/workers`) by its contract: markdown into the same report, no HTML, no open command, no GLOSSARY edits.
+   Add `pnpm audit:release` to `.claude/gates.json → preflight` as the item `audit` (Owner).
 
 ## Defects
 
