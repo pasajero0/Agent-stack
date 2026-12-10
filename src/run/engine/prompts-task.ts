@@ -5,7 +5,7 @@ import { reviewChangeLines } from "../listed-changes.js";
 import type { TestConflict } from "../schemas.js";
 import { PLAN_FILE } from "./plan-file.js";
 import { DESIGN_WORKER, codemapBlocks, dataNotice, dataTag, loadAgent, portabilityLines, workerSection } from "../prompt-load.js";
-import type { BuiltPrompt, WorkerPart } from "../prompt-load.js";
+import type { BuiltPrompt } from "../prompt-load.js";
 
 /**
  * The design words of the hired worker and the CODEMAP Blocks section (ADR 0019), ending with an empty line. They go
@@ -13,50 +13,10 @@ import type { BuiltPrompt, WorkerPart } from "../prompt-load.js";
  * portability skill and the data notice stay together (checks1 AC-5), and the task, its feedback and the commands
  * stay at the end of the prompt.
  */
-function designLines(projectDir: string, more: readonly WorkerPart[] = []): WorkerPart {
+function designLines(projectDir: string): { lines: string[]; workers: string[] } {
   const part = workerSection(projectDir, DESIGN_WORKER, "Design words (hired worker mattpocock/codebase-design/SKILL.md)");
-  return {
-    lines: [...part.lines, ...codemapBlocks(projectDir), ...more.flatMap((m) => m.lines), ""].slice(1),
-    workers: [...part.workers, ...more.flatMap((m) => m.workers)],
-  };
+  return { lines: [...part.lines, ...codemapBlocks(projectDir), ""].slice(1), workers: part.workers };
 }
-
-/** The title of a hired worker section (hire1 Contract → Section titles); no `contract` gives the short form. */
-function workerTitle(name: string, path: string, contract?: string): string {
-  return `${name} (hired worker ${path}; our rules win${contract ? `; contract: ${contract}` : ""})`;
-}
-
-/*
- * The contracts are the `<rules>` text of hire1 Contract → Worker contracts, one string each. The `notes` of
- * workers.json repeat them one rule per item (hire1 D4); a second list here would be a duplicate rule list.
- */
-const TDD = "mattpocock/tdd/SKILL.md";
-const TDD_TESTS = "mattpocock/tdd/tests.md";
-const TDD_MOCKING = "mattpocock/tdd/mocking.md";
-const TDD_CONTRACT =
-  "the task and its verify are the seams: never ask the human to confirm seams; " +
-  "codebase-design is already in this prompt: never call the Skill tool";
-const REVIEW_WORKER = "mattpocock/code-review/SKILL.md";
-const REVIEW_CONTRACT =
-  "spawn no subagents; use no issue tracker; ask nothing; " +
-  "pick no fixed point and run no git command: the diff below is the change; " +
-  "answer only in our review output schema; " +
-  "check Duplicated Code against the blocks in the Blocks section of CODEMAP.md, not only inside the diff; " +
-  "do not report what arch-scan counts (layer violations, clone pairs, dead exports, duplicate rule lists, blocks without a test): the tests enforce them";
-
-/** The tdd sections of the implement prompt: the method, then its two parts (hire1 AC-3). */
-function tddParts(projectDir: string): WorkerPart[] {
-  return [
-    workerSection(projectDir, TDD, workerTitle("Test method", TDD, TDD_CONTRACT)),
-    workerSection(projectDir, TDD_TESTS, workerTitle("Test examples", TDD_TESTS)),
-    workerSection(projectDir, TDD_MOCKING, workerTitle("Mocking", TDD_MOCKING)),
-  ];
-}
-
-/** The worker paths implement needs, for the missing-worker log (hire1 AC-3). */
-export const IMPLEMENT_WORKERS = [DESIGN_WORKER, TDD, TDD_TESTS, TDD_MOCKING];
-/** The worker paths review needs, for the missing-worker log (hire1 AC-7). */
-export const REVIEW_WORKERS = [DESIGN_WORKER, REVIEW_WORKER];
 
 export function implementPrompt(
   projectDir: string,
@@ -75,7 +35,7 @@ export function implementPrompt(
     generate?: string[];
   }
 ): BuiltPrompt {
-  const design = designLines(projectDir, tddParts(projectDir));
+  const design = designLines(projectDir);
   // checks1 Contract: the agent loads first, so a missing agent still gives its own error.
   const agent = loadAgent(projectDir, "implementer", { re: /^## Under the driver[ \t]*$/m, what: '"## Under the driver" section' });
   const plan = p.planName ?? PLAN_FILE;
@@ -138,7 +98,7 @@ export function reviewPrompt(
   projectDir: string,
   p: { taskId: string; taskDesc: string; criteria: string[]; diff: string; report: string; verify: string; verifyChanges?: { from: string; to: string }[]; listedChanges?: string[]; humanAnswers?: string[] }
 ): BuiltPrompt {
-  const design = designLines(projectDir, [workerSection(projectDir, REVIEW_WORKER, workerTitle("Review method", REVIEW_WORKER, REVIEW_CONTRACT))]);
+  const design = designLines(projectDir);
   const answers = p.humanAnswers ?? [];
   // checks1 Contract: the agent loads first, so a missing agent still gives its own error.
   const agent = loadAgent(projectDir, "code-reviewer", { re: /Task review/, what: '"Task review" item' });

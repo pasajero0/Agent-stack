@@ -4,13 +4,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { git } from "../../git.js";
-import { REVIEW_WORKERS, reviewPrompt } from "../prompts-task.js";
+import { reviewPrompt } from "../prompts-task.js";
 import { blockingCount, isBlocking, type ReviewOutput } from "../../schemas.js";
 import { parseReview } from "../../schemas-parse.js";
 import { judgeCall } from "../call.js";
 import type { Ctx, StepHandler } from "../context.js";
 import { specPath } from "../plan-file.js";
-import { logMissingWorkers } from "../../prompt-load.js";
+import { DESIGN_WORKER, logMissingWorkers } from "../../prompt-load.js";
 import { baseOf, taskOf, taskRelatedSources, toLimit } from "../task-core.js";
 import { taskNext } from "../transitions.js";
 import { lastImplement, START_NOTE } from "./implement.js";
@@ -76,7 +76,7 @@ export const review: StepHandler = async (ctx, id) => {
   const info = ctx.mode.taskInfo(ctx, task.id);
   const diff = taskDiffText(ctx.projectDir, baseOf(task), stageSpec(ctx));
   const report = lastImplement(ctx).report;
-  logMissingWorkers(ctx.projectDir, ctx.progress, REVIEW_WORKERS);
+  logMissingWorkers(ctx.projectDir, ctx.progress, [DESIGN_WORKER]);
   const prompt = (feedback: string | null): string => {
     const p = reviewPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, diff, report, verify: info.verify, verifyChanges: task.verifyChanges ?? [], listedChanges: task.listedChanges ?? [], humanAnswers: task.humanAnswers ?? [] }).text;
     return feedback ? `${p}\n\n${feedback}` : p;
