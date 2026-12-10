@@ -4,7 +4,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { deadKey, finish, keyOf, printViolations, readBaseline, tsFiles } from "./arch/core.mjs";
-import { countHeaderless } from "./codemap.mjs";
+import { countHeaderless } from "./arch/headers.mjs";
 import { CLONE_MIN, DATA_FILES, scanClones, tokenize } from "./arch/clones.mjs";
 import { DEAD_ENTRY_FILES, scanDead } from "./arch/dead.mjs";
 import { ENTRY_GUARDS, ENTRY_RULE, scanEntries } from "./arch/entry.mjs";

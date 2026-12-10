@@ -36,7 +36,7 @@ const baselineFile = JSON.parse(readFileSync(join(repo, "scripts/arch-baseline.j
   deadEntries: Dead[];
 };
 const baseline = baselineFile.entries;
-const { countHeaderless } = (await import(new URL("../../scripts/codemap.mjs", import.meta.url).href)) as {
+const { countHeaderless } = (await import(new URL("../../scripts/arch/headers.mjs", import.meta.url).href)) as {
   countHeaderless: (root?: string) => number;
 };
 
@@ -91,9 +91,10 @@ describe("arch-scan headers", () => {
   });
 
   it("ADR0019 AC-21: pnpm arch-scan reports a headerless file in a folder and fails", () => {
-    put("src/a.ts", "export const a = 1;\n");
+    put("src/a.ts", "const a = 1;\nvoid a;\n");
     const r = spawnSync(process.execPath, [fileURLToPath(scriptUrl), root], { encoding: "utf8" });
     expect(r.stdout).toContain("files without a header in src: 1");
+    expect(r.stdout).toContain("dead exports in src: 0 ");
     expect(r.status).toBe(1);
   });
 });
