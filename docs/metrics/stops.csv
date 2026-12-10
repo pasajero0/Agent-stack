@@ -184,3 +184,4 @@ format,run_id,task,reason,answer,time
 1,r-20261210-172851,fix-1,test-conflict,allow,2026-12-10T16:46:23.540Z
 1,r-20261210-175127,task-1,test-conflict,allow,2026-12-10T16:52:53.267Z
 1,r-20261210-222724,task-1,test-conflict,allow,2026-12-10T21:32:09.947Z
+1,r-20261210-231246,task-1,tests-changed,allow,2026-12-10T22:18:47.890Z
