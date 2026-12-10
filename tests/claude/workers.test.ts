@@ -85,22 +85,6 @@ describe("workers: hired outside workers", () => {
     expect(existsSync(join(workersDir, "mattpocock", "improve-codebase-architecture", "agents"))).toBe(false);
   });
 
-  it("W2: every 'skill /<name>' in usedBy has a SKILL.md naming the worker path, and the worker exists", () => {
-    const skillsDir = join(workersDir, "..", "skills");
-    const entries = workers.flatMap((w) =>
-      w.usedBy.flatMap((u) => {
-        const m = /^skill \/(.+)$/.exec(u);
-        return m ? [{ w, skill: m[1] as string }] : [];
-      }),
-    );
-    expect(entries.some((e) => e.w.file === "ecc/planner.md" && e.skill === "plan")).toBe(true);
-    for (const { w, skill } of entries) {
-      expect(existsSync(join(workersDir, w.file))).toBe(true);
-      const text = readFileSync(join(skillsDir, skill, "SKILL.md"), "utf-8");
-      expect(text).toContain(`.claude/workers/${w.file}`);
-    }
-  });
-
   it("workers: generate writes .claude/workers/workers.json and the worker files", async () => {
     await generateCommand();
     const project = process.cwd();

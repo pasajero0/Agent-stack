@@ -8,7 +8,7 @@
       "source": "agents/planner.md",
       "blobSha": "e9e282f54d5ea8dbecae31d00c8647960c089f05",
       "license": "ecc/LICENSE",
-      "usedBy": ["plan role", "skill /plan"],
+      "usedBy": ["plan role"],
       "notes": []
     },
     {
