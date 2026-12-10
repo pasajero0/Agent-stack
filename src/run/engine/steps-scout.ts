@@ -8,7 +8,7 @@ import { existsSync, lstatSync, readFileSync, realpathSync, renameSync, rmSync, 
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { RunError } from "../errors.js";
 import { scoutPrompt } from "../prompts.js";
-import { parseRoute } from "../routing.js";
+import { parseRoute } from "../../shared/routing-check.js";
 import { parseScout } from "../schemas-parse.js";
 import { runDir } from "../store.js";
 import { oneCall } from "./call.js";

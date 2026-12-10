@@ -6,7 +6,8 @@
 import { allowedList, checkFailed } from "../allow-list.js";
 import { RunError } from "../errors.js";
 import { isRisky } from "../prompts.js";
-import { parseRoute, type Route, type Routing } from "../routing.js";
+import type { Routing } from "../routing.js";
+import { parseRoute, type Route } from "../../shared/routing-check.js";
 import type { CycleRecord } from "../types.js";
 import { resumeHint, type Ctx, type TaskInfo } from "./context.js";
 import { criteriaOf, type PlanSubtask } from "./plan-file.js";

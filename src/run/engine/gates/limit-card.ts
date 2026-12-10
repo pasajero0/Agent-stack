@@ -2,7 +2,8 @@
  * The gate:limit card's prompt text and answers; a new attempt names the retry route (effort1 AC-11, AC-20), except
  * after tests-changed, where it keeps the route of the attempt before (Q1).
  */
-import { parseRoute, type Routing } from "../../routing.js";
+import type { Routing } from "../../routing.js";
+import { parseRoute } from "../../../shared/routing-check.js";
 import { isReservedId } from "../../task-ids.js";
 import type { CardAnswer, Mode, RunFile } from "../../types.js";
 import { A } from "../card.js";

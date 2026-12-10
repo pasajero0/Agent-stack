@@ -5,10 +5,9 @@
  */
 
 import type { Complexity, Routing, Tier } from "./types.js";
-import { COMPLEXITIES, MID, TIERS, parseRoute, show, type Route } from "../shared/routing-check.js";
+import { COMPLEXITIES, MID, TIERS } from "../shared/routing-check.js";
 
-export { COMPLEXITIES, TIERS, parseRoute, show };
-export type { Complexity, Route, Routing, Tier };
+export type { Complexity, Routing, Tier };
 
 /** The 9 cell names, `S·low` … `L·high`. */
 export const CELLS: readonly string[] = TIERS.flatMap((t) => COMPLEXITIES.map((c) => `${t}${MID}${c}`));
