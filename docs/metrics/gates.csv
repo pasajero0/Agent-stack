@@ -604,3 +604,4 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261210-120725,gate:limit,retry,2026-12-10T11:16:40.578Z,2026-12-10T11:16:56.874Z,16,yes,chat,policy
 1,r-20261210-120725,gate:accept,accept,2026-12-10T11:21:11.286Z,2026-12-10T11:21:26.400Z,15,no,chat,policy
 1,r-20261210-122209,gate:accept,accept,2026-12-10T11:29:13.909Z,2026-12-10T11:29:24.467Z,11,no,chat,policy
+1,r-20261210-122947,gate:accept,accept,2026-12-10T11:52:00.261Z,2026-12-10T11:52:12.516Z,12,no,chat,policy
