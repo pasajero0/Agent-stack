@@ -6,7 +6,8 @@
 import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { RunError } from "../errors.js";
-import { addTree, git, withTempIndex, type GitResult } from "../git.js";
+import { git, type GitResult } from "../git.js";
+import { addTree, withTempIndex } from "../git-index.js";
 import { runDir, writeRun } from "../store.js";
 import type { Deferred, CycleRecord } from "../types.js";
 import { invalid } from "./card.js";

@@ -6,7 +6,8 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { dashSafe, failingCut, shellQuote } from "../checks.js";
-import { addTree, git, taskDiffPaths, withTempIndex } from "../git.js";
+import { git, taskDiffPaths } from "../git.js";
+import { addTree, withTempIndex } from "../git-index.js";
 import { listRuns, readRun } from "../store.js";
 import type { RunFile } from "../types.js";
 import { isTestFile } from "./frozen.js";

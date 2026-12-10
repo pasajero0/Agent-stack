@@ -80,6 +80,7 @@ Layer: driver core uses only the shared kernel
 - `env.ts` — The machine and tool versions a run started with, for `run.json` `env`.
 - `errors.ts` — A refusal or error the driver reports to the user; `exitCode` is the process exit code.
 - `gate.ts` — The prompters that ask the human at a gate, from the terminal or from a file.
+- `git-index.ts` — A temporary git index of the pipeline driver: one work-tree snapshot that leaves the real index untouched.
 - `git.ts` — Git helpers of the pipeline driver.
 - `leftovers.ts` — Leftover processes of a run (stop1).
 - `listed-changes.ts` — Q1: the changes to existing tests that the implementer lists with a reason (`testChanges` in its output), and the lines the review gets about changed tests and a replaced verify.
@@ -290,7 +291,7 @@ Layer: helpers take nothing
 - src/run → src/run/model: 2
 - src/run → src/utils: 12
 - src/run/engine → src/claude: 2
-- src/run/engine → src/run: 133
+- src/run/engine → src/run: 135
 - src/run/engine → src/run/engine/cycle: 6
 - src/run/engine → src/run/engine/gates: 21
 - src/run/engine → src/run/model: 1
