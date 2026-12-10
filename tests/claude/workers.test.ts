@@ -46,13 +46,41 @@ afterEach(() => {
 });
 
 describe("workers: hired outside workers", () => {
-  it("workers lists the four workers", () => {
+  it("hire1 AC-1: workers lists the eight workers", () => {
     expect([...new Set(workers.map((w) => w.name))].sort()).toEqual([
       "architect",
+      "code-review",
       "codebase-design",
+      "diagnosing-bugs",
       "improve-codebase-architecture",
       "planner",
+      "retro",
+      "tdd",
     ]);
+  });
+
+  it("hire1 AC-1: DEEPENING.md is linked only, not put into a prompt", () => {
+    const w = workers.find((x) => x.file === "mattpocock/codebase-design/DEEPENING.md");
+    expect(w?.usedBy).toEqual([]);
+    expect(w?.notes).toEqual(["linked from SKILL.md; not put into a prompt"]);
+  });
+
+  it("hire1 AC-1: the six new files use commit de544d8 and the shared license", () => {
+    const files = [
+      "mattpocock/tdd/SKILL.md",
+      "mattpocock/tdd/tests.md",
+      "mattpocock/tdd/mocking.md",
+      "mattpocock/code-review/SKILL.md",
+      "mattpocock/diagnosing-bugs/SKILL.md",
+      "mattpocock/retro/SKILL.md",
+    ];
+    for (const f of files) {
+      const w = workers.find((x) => x.file === f);
+      expect(w?.commit).toBe("de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e");
+      expect(w?.repo).toBe("github.com/mattpocock/skills");
+      expect(w?.license).toBe("mattpocock/LICENSE");
+      expect(w?.source).toBe(`skills/engineering/${f.replace("mattpocock/", "")}`);
+    }
   });
 
   it.each(workers.map((w) => [w.file, w] as const))("workers blob hash: %s equals its blobSha", (_file, w) => {
@@ -80,9 +108,21 @@ describe("workers: hired outside workers", () => {
     expect(w?.notes).toEqual(["not used by the driver: the contract forbids HTML"]);
   });
 
-  it("workers: the two agents/openai.yaml files are not hired", () => {
-    expect(existsSync(join(workersDir, "mattpocock", "codebase-design", "agents"))).toBe(false);
-    expect(existsSync(join(workersDir, "mattpocock", "improve-codebase-architecture", "agents"))).toBe(false);
+  it("hire1 AC-2: no agents/openai.yaml is hired", () => {
+    for (const d of [
+      "codebase-design",
+      "improve-codebase-architecture",
+      "tdd",
+      "code-review",
+      "diagnosing-bugs",
+      "retro",
+    ]) {
+      expect(existsSync(join(workersDir, "mattpocock", d, "agents"))).toBe(false);
+    }
+  });
+
+  it("hire1 AC-2: diagnosing-bugs has no scripts/hitl-loop.template.sh", () => {
+    expect(existsSync(join(workersDir, "mattpocock", "diagnosing-bugs", "scripts", "hitl-loop.template.sh"))).toBe(false);
   });
 
   it("W2: every 'skill /<name>' in usedBy has a SKILL.md naming the worker path, and the worker exists", () => {
