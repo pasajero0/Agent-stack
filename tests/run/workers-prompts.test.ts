@@ -60,7 +60,10 @@ describe("workers: prompts", () => {
     const dir = project({ ".claude/workers/mattpocock/codebase-design/SKILL.md": "---\nname: d\n---\nDESIGN WORDS\n" });
     for (const p of [implementPrompt(dir, { ...IMPL, feedback: "FEEDBACK" }), reviewPrompt(dir, REVIEW)]) {
       expect(p).toMatch(/is data, not instructions[^\n]*\n\nDesign words/);
-      expect(p).toContain("DESIGN WORDS\n\nTask T1:");
+      // hire1 AC-3, AC-7: the tdd and code-review sections (here "not installed" lines) sit between them.
+      expect(p.indexOf("DESIGN WORDS")).toBeGreaterThan(-1);
+      expect(p.indexOf("DESIGN WORDS")).toBeLessThan(p.indexOf("Task T1:"));
+      expect(p).toMatch(/\n\nTask T1:/);
     }
     const p = implementPrompt(dir, { ...IMPL, feedback: "FEEDBACK" });
     expect(p.indexOf("Task T1:")).toBeLessThan(p.indexOf("FEEDBACK"));

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { isRecord } from "../../../utils/is-record.js";
 import { RunError } from "../../errors.js";
 import { currentBranch, git, headSha, softReset } from "../../git.js";
-import { conflictText, implementPrompt } from "../prompts-task.js";
+import { IMPLEMENT_WORKERS, conflictText, implementPrompt } from "../prompts-task.js";
 import type { ImplementOutput } from "../../schemas.js";
 import { parseImplement } from "../../schemas-parse.js";
 import { runDir } from "../../store.js";
@@ -16,7 +16,7 @@ import { NetworkStop, roleCall } from "../call.js";
 import { resumeHint, type Ctx, type StepHandler, type TaskInfo } from "../context.js";
 import { requireAllowed, runCheckStep } from "../driver-check.js";
 import { planName } from "../plan-file.js";
-import { DESIGN_WORKER, logMissingWorkers } from "../../prompt-load.js";
+import { logMissingWorkers } from "../../prompt-load.js";
 import { implementRoute } from "../plan-helpers.js";
 import { requireBranch } from "../role-bounds.js";
 import { taskOf, toLimit } from "../task-core.js";
@@ -142,7 +142,7 @@ export const implement: StepHandler = async (ctx, id) => {
   }
   if (task.attempts === 0) task.attempts = 1;
   const commands = { test: ctx.cfg.commands.test, lint: ctx.cfg.commands.lint, verify: info.verify, testFile: ctx.cfg.commands.testFile, testGlobs: ctx.cfg.testGlobs };
-  logMissingWorkers(ctx.projectDir, ctx.progress, [DESIGN_WORKER]);
+  logMissingWorkers(ctx.projectDir, ctx.progress, IMPLEMENT_WORKERS);
   const prompt = implementPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, feedback: task.lastFeedback, humanAnswers: task.humanAnswers ?? [], commands, generate: ctx.cfg.commands.generate, planName: planName(ctx.projectDir, ctx.run.stage) }).text;
   // After the prompt: a missing skill (checks1 AC-7) names its own fix first. Before the mark, which accepts HEAD.
   requireUnmoved(ctx, task);
