@@ -1,0 +1,93 @@
+{
+  "workers": [
+    {
+      "name": "planner",
+      "file": "ecc/planner.md",
+      "repo": "github.com/affaan-m/ECC",
+      "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "source": "agents/planner.md",
+      "blobSha": "e9e282f54d5ea8dbecae31d00c8647960c089f05",
+      "license": "ecc/LICENSE",
+      "usedBy": ["plan role"],
+      "notes": []
+    },
+    {
+      "name": "architect",
+      "file": "ecc/architect.md",
+      "repo": "github.com/affaan-m/ECC",
+      "commit": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "source": "agents/architect.md",
+      "blobSha": "d65bea41b09b14faeb02f1dba606ce9f16933a33",
+      "license": "ecc/LICENSE",
+      "usedBy": ["design step, later"],
+      "notes": []
+    },
+    {
+      "name": "codebase-design",
+      "file": "mattpocock/codebase-design/SKILL.md",
+      "repo": "github.com/mattpocock/skills",
+      "commit": "1fffdf0c54d934d4cde43044cdf7477ec5284dfd",
+      "source": "skills/codebase-design/SKILL.md",
+      "blobSha": "3f63c8146dd2604b419c929e9876b90c30d410e9",
+      "license": "mattpocock/LICENSE",
+      "usedBy": ["implement role", "review role"],
+      "notes": []
+    },
+    {
+      "name": "codebase-design",
+      "file": "mattpocock/codebase-design/DEEPENING.md",
+      "repo": "github.com/mattpocock/skills",
+      "commit": "1fffdf0c54d934d4cde43044cdf7477ec5284dfd",
+      "source": "skills/codebase-design/DEEPENING.md",
+      "blobSha": "cd94075cfd754d147555c5d747a16431ed4c7dd8",
+      "license": "mattpocock/LICENSE",
+      "usedBy": ["implement role", "review role"],
+      "notes": []
+    },
+    {
+      "name": "codebase-design",
+      "file": "mattpocock/codebase-design/DESIGN-IT-TWICE.md",
+      "repo": "github.com/mattpocock/skills",
+      "commit": "1fffdf0c54d934d4cde43044cdf7477ec5284dfd",
+      "source": "skills/codebase-design/DESIGN-IT-TWICE.md",
+      "blobSha": "aebdc9f8c05b40d7832de38e2fd8380e1e5507ac",
+      "license": "mattpocock/LICENSE",
+      "usedBy": [],
+      "notes": ["DESIGN-IT-TWICE.md is not used by the driver"]
+    },
+    {
+      "name": "improve-codebase-architecture",
+      "file": "mattpocock/improve-codebase-architecture/SKILL.md",
+      "repo": "github.com/mattpocock/skills",
+      "commit": "1fffdf0c54d934d4cde43044cdf7477ec5284dfd",
+      "source": "skills/improve-codebase-architecture/SKILL.md",
+      "blobSha": "db3607813c0ed43f546253376f7389a091f39ca7",
+      "license": "mattpocock/LICENSE",
+      "usedBy": ["release audit"],
+      "notes": [
+        "markdown to docs/audit only",
+        "no HTML",
+        "no open command",
+        "no GLOSSARY edits",
+        "no subagents"
+      ]
+    },
+    {
+      "name": "improve-codebase-architecture",
+      "file": "mattpocock/improve-codebase-architecture/HTML-REPORT.md",
+      "repo": "github.com/mattpocock/skills",
+      "commit": "1fffdf0c54d934d4cde43044cdf7477ec5284dfd",
+      "source": "skills/improve-codebase-architecture/HTML-REPORT.md",
+      "blobSha": "e39e8255b8797cf8257d014fb6658fb533f3a399",
+      "license": "mattpocock/LICENSE",
+      "usedBy": ["release audit"],
+      "notes": [
+        "markdown to docs/audit only",
+        "no HTML",
+        "no open command",
+        "no GLOSSARY edits",
+        "no subagents"
+      ]
+    }
+  ]
+}
