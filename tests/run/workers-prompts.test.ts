@@ -4,13 +4,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { codemapBlocks, plannerSection, workerSection } from "../../src/run/prompt-load.js";
-import { implementPrompt as buildImplement, reviewPrompt as buildReview } from "../../src/run/engine/prompts-task.js";
-import { planPrompt as buildPlan } from "../../src/run/prompts.js";
-
-// The builders return { text, workers } (hire1 AC-9); these tests read the text.
-const implementPrompt = (...a: Parameters<typeof buildImplement>): string => buildImplement(...a).text;
-const reviewPrompt = (...a: Parameters<typeof buildReview>): string => buildReview(...a).text;
-const planPrompt = (...a: Parameters<typeof buildPlan>): string => buildPlan(...a).text;
+import { implementPrompt, reviewPrompt } from "../../src/run/engine/prompts-task.js";
+import { planPrompt } from "../../src/run/prompts.js";
 
 const ROOT = new URL("../../", import.meta.url);
 const read = (rel: string): string => readFileSync(new URL(rel, ROOT), "utf8");

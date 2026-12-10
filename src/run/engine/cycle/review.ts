@@ -78,7 +78,7 @@ export const review: StepHandler = async (ctx, id) => {
   const report = lastImplement(ctx).report;
   logMissingWorkers(ctx.projectDir, ctx.progress, [DESIGN_WORKER]);
   const prompt = (feedback: string | null): string => {
-    const p = reviewPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, diff, report, verify: info.verify, verifyChanges: task.verifyChanges ?? [], listedChanges: task.listedChanges ?? [], humanAnswers: task.humanAnswers ?? [] }).text;
+    const p = reviewPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, diff, report, verify: info.verify, verifyChanges: task.verifyChanges ?? [], listedChanges: task.listedChanges ?? [], humanAnswers: task.humanAnswers ?? [] });
     return feedback ? `${p}\n\n${feedback}` : p;
   };
   // cycle1 AC-5, A3: the depth comes from the diff now, so a resume or a retry decides it again.

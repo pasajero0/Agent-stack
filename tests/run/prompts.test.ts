@@ -7,14 +7,9 @@ import { describe, expect, it } from "vitest";
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 import { RunError } from "../../src/run/errors.js";
 import { NEVER_FAILS_NAMES, neverFails } from "../../src/run/engine/plan-file.js";
-import { clarifyPrompt, criterionText, isRisky, planPrompt as buildPlan, specPrompt } from "../../src/run/prompts.js";
+import { clarifyPrompt, criterionText, isRisky, planPrompt, specPrompt } from "../../src/run/prompts.js";
 import { loadAgent, loadSkill } from "../../src/run/prompt-load.js";
-import { conflictText, implementPrompt as buildImplement, reviewPrompt as buildReview } from "../../src/run/engine/prompts-task.js";
-
-// The builders return { text, workers } (hire1 AC-9); these tests read the text.
-const implementPrompt = (...a: Parameters<typeof buildImplement>): string => buildImplement(...a).text;
-const reviewPrompt = (...a: Parameters<typeof buildReview>): string => buildReview(...a).text;
-const planPrompt = (...a: Parameters<typeof buildPlan>): string => buildPlan(...a).text;
+import { conflictText, implementPrompt, reviewPrompt } from "../../src/run/engine/prompts-task.js";
 
 /** Whitespace as one space: agent files wrap their lines. */
 const flat = (t: string): string => t.replace(/\s+/g, " ");

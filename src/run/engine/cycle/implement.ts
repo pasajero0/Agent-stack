@@ -143,7 +143,7 @@ export const implement: StepHandler = async (ctx, id) => {
   if (task.attempts === 0) task.attempts = 1;
   const commands = { test: ctx.cfg.commands.test, lint: ctx.cfg.commands.lint, verify: info.verify, testFile: ctx.cfg.commands.testFile, testGlobs: ctx.cfg.testGlobs };
   logMissingWorkers(ctx.projectDir, ctx.progress, [DESIGN_WORKER]);
-  const prompt = implementPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, feedback: task.lastFeedback, humanAnswers: task.humanAnswers ?? [], commands, generate: ctx.cfg.commands.generate, planName: planName(ctx.projectDir, ctx.run.stage) }).text;
+  const prompt = implementPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, feedback: task.lastFeedback, humanAnswers: task.humanAnswers ?? [], commands, generate: ctx.cfg.commands.generate, planName: planName(ctx.projectDir, ctx.run.stage) });
   // After the prompt: a missing skill (checks1 AC-7) names its own fix first. Before the mark, which accepts HEAD.
   requireUnmoved(ctx, task);
   const route = implementRoute(ctx.cfg.routing, info, task);

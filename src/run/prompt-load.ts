@@ -77,11 +77,6 @@ export function workerSection(projectDir: string, path: string, title: string): 
   return body === null ? ["", workerMissingLine(path)] : ["", `${title}:`, "", body];
 }
 
-/** The path when a `workerSection` result carries the worker body, else nothing: the missing form is one line. */
-export function sectionWorkers(path: string, section: readonly string[]): string[] {
-  return section.length > 2 ? [path] : [];
-}
-
 /** The plan prompt's section of the hired planner, which goes after the /plan skill (ADR 0019). */
 export function plannerSection(projectDir: string): string[] {
   return workerSection(projectDir, PLANNER_WORKER, "Planning method (hired worker ecc/planner.md; our output format and rules above win)");
