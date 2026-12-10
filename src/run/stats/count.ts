@@ -1,4 +1,5 @@
 /** Pure per-run counts for `run --stats` (spec stats1, AC-3, AC-4, AC-13, AC-14, AC-23). */
+import { DEFER_LIMITS } from "../lists.js";
 import { hasTaskCommit } from "../task-ids.js";
 import type { GateRecord, LimitReason, RunFile } from "../types.js";
 
@@ -62,7 +63,7 @@ export function specChangeCount(run: RunFile): SpecChangeCount {
   return { records, cancelledAfter: run.status === "cancelled" && records > 0 ? 1 : 0, toNextSubTaskSec };
 }
 
-export const DEFER_REASONS =["attempts", "blocked", "review-loop"] as const;
+export const DEFER_REASONS = DEFER_LIMITS;
 
 /** Tasks the human deferred at gate:limit (defer1 AC-6). */
 export interface DeferredCount {

@@ -87,6 +87,7 @@ Layer: driver core uses only the shared kernel
 - `git.ts` — Git helpers of the pipeline driver.
 - `leftovers.ts` — Leftover processes of a run (stop1).
 - `listed-changes.ts` — Q1: the changes to existing tests that the implementer lists with a reason (`testChanges` in its output), and the lines the review gets about changed tests and a replaced verify.
+- `lists.ts` — Lists the driver core writes once: the deferrable limit kinds and the request sizes.
 - `load-source.ts` — The load source of the driver (Q1 load guard): the 1-minute load average, the waits and the timings of the load pause.
 - `modes.ts` — What a run mode does.
 - `outer-sandbox.ts` — The driver started inside an OS sandbox (a chat's sandboxed Bash on macOS).
@@ -306,7 +307,7 @@ Layer: helpers take nothing
 - src/run → src/run/model: 2
 - src/run → src/shared: 5
 - src/run → src/utils: 12
-- src/run/engine → src/run: 149
+- src/run/engine → src/run: 150
 - src/run/engine → src/run/engine/cycle: 6
 - src/run/engine → src/run/engine/gates: 21
 - src/run/engine → src/run/model: 1
@@ -315,7 +316,7 @@ Layer: helpers take nothing
 - src/run/engine/cycle → src/run: 17
 - src/run/engine/cycle → src/run/engine: 31
 - src/run/engine/cycle → src/utils: 1
-- src/run/engine/gates → src/run: 29
+- src/run/engine/gates → src/run: 32
 - src/run/engine/gates → src/run/engine: 57
 - src/run/engine/gates → src/shared: 1
 - src/run/metrics → src/run: 13
@@ -323,7 +324,7 @@ Layer: helpers take nothing
 - src/run/metrics → src/utils: 7
 - src/run/model → src/run: 1
 - src/run/model → src/utils: 1
-- src/run/stats → src/run: 16
+- src/run/stats → src/run: 17
 - src/run/stats → src/run/metrics: 5
 - src/run/stats → src/run/model: 1
 - src/run/stats → src/utils: 3

@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { RunError } from "../errors.js";
 import { git, type GitResult } from "../git.js";
 import { addTree, withTempIndex } from "../git-index.js";
+import { DEFER_LIMITS, type DeferLimit } from "../lists.js";
 import { runDir, writeRun } from "../store.js";
 import type { Deferred, CycleRecord } from "../types.js";
 import { invalid } from "./card.js";
@@ -16,10 +17,8 @@ import { recordGate } from "./gates/common.js";
 import { specPath } from "./plan-file.js";
 import { parseNext, type StepEvent } from "./transitions.js";
 
-type DeferLimit = Deferred["limitReason"];
-
 /** The limit reasons where `d` and `e` apply (also used by replace-verify.ts). */
-export const LIMITS: readonly DeferLimit[] = ["attempts", "blocked", "review-loop"];
+export const LIMITS: readonly DeferLimit[] = DEFER_LIMITS;
 const MAX_REASON = 200;
 /** C0, DEL and C1 control characters. */
 export const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;

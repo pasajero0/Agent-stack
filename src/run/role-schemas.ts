@@ -1,4 +1,5 @@
 /** JSON schemas of role outputs (for `--json-schema`). Spec: docs/specs/v04/SPEC.md, "Role outputs". The hand-written validation is in schemas.ts. */
+import { SIZES } from "./lists.js";
 import type { Role } from "./types.js";
 
 export interface RoleSchema {
@@ -42,7 +43,7 @@ export const roleSchemas: Record<Role, RoleSchema> = {
         description:
           "Only when you found more than 10 minor questions: one line that says the work is probably bigger than stated, and why.",
       },
-      size: { enum: ["task", "story", "epic"] },
+      size: { enum: [...SIZES] },
       stage: {
         type: "object",
         required: ["id", "title"],

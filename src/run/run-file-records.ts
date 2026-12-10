@@ -2,6 +2,7 @@
 import type { CleanupRecord, CleanupWhen } from "./types.js";
 import type { RunEnv } from "./env.js";
 import { parseCell } from "./routing.js";
+import { DEFER_LIMITS } from "./lists.js";
 import {
   arr,
   bad,
@@ -56,8 +57,6 @@ export function check(v: unknown, f: string): CheckResult {
     ...(o.firstExit === undefined ? {} : { firstExit: int(o.firstExit, f) }),
   };
 }
-
-const DEFER_LIMITS = ["attempts", "blocked", "review-loop"] as const;
 
 export function deferred(v: unknown, f: string): Deferred {
   const o = obj(v, f);

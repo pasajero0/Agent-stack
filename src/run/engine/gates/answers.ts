@@ -6,6 +6,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RunError } from "../../errors.js";
 import { baseRef, branchExists, existsOnRef, git } from "../../git.js";
+import { SIZES, type Size } from "../../lists.js";
 import type { ClarifyOutput } from "../../schemas.js";
 import { runDir } from "../../store.js";
 import type { AnswerRecord } from "../../types.js";
@@ -156,8 +157,6 @@ function writeSplit(ctx: Ctx, p: ClarifyOutput): void {
 /** `c` or the word `cancel` (any case) cancels at every prompt of this gate. */
 const isCancel = (s: string): boolean => s === "c" || s.toLowerCase() === "cancel";
 
-type Size = ClarifyOutput["size"];
-const SIZES: readonly Size[] = ["task", "story", "epic"];
 /** The size words task, story, epic, in any case. */
 const sizeOf = (s: string): Size | undefined => SIZES.find((x) => x === s.toLowerCase());
 

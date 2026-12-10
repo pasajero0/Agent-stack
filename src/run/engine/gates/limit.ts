@@ -4,6 +4,7 @@
  */
 import { allowedList, checkFailed, listSource } from "../../allow-list.js";
 import { loadRunConfig } from "../../config.js";
+import { DEFER_LIMITS } from "../../lists.js";
 import { RunError } from "../../errors.js";
 import type { LimitReason, RunFile, CycleRecord } from "../../types.js";
 import { defersOffered, limitAnswers, limitPrompt, refusedFacts } from "./limit-card.js";
@@ -77,8 +78,8 @@ function raise(run: RunFile, answer: string): RunFile["fuse"] | string {
   return { usd: n };
 }
 
-/** The stops where `v` (fixed by hand) is offered (Q1). */
-const HAND_FIX: readonly LimitReason[] = ["attempts", "blocked", "review-loop"];
+/** The stops where `v` (fixed by hand) is offered (Q1): today the same reasons as a deferral, but its own rule. */
+const HAND_FIX: readonly LimitReason[] = DEFER_LIMITS;
 
 /** Q1: the human's answer joins the task's list; checks and review never write it. */
 function keepAnswer(t: CycleRecord, answer: string): void {

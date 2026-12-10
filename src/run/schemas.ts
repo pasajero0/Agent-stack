@@ -1,6 +1,7 @@
 /** Hand-written validation of role outputs, and their types. Parsing into typed values is in schemas-parse.ts. Spec: docs/specs/v04/SPEC.md, "Role outputs". The JSON schemas are in role-schemas.ts. */
 import { COMMIT_TYPES } from "./role-schemas.js";
 import { cleanFindingText } from "./finding-text.js";
+import { SIZES, type Size } from "./lists.js";
 import type { ImplementBase } from "./listed-changes.js";
 import type { Role, SpecOutput, SpecReviewFinding } from "./types.js";
 import { isRecord } from "../utils/is-record.js";
@@ -27,7 +28,7 @@ export interface ClarifyOutput {
   minor: { text: string; recommended: string }[];
   /** One line; left out when empty. */
   bigger?: string;
-  size: "task" | "story" | "epic";
+  size: Size;
   stage: { id: string; title: string };
   split?: { id: string; goal: string }[];
 }
@@ -69,7 +70,7 @@ function isStrArray(v: unknown): boolean {
   return Array.isArray(v) && v.every(isStr);
 }
 
-function oneOf(v: unknown, allowed: string[]): boolean {
+function oneOf(v: unknown, allowed: readonly string[]): boolean {
   return isStr(v) && allowed.includes(v);
 }
 
@@ -102,7 +103,7 @@ function checkClarify(o: Obj): string | null {
   )
     return "minor must be at most 10 of {text, recommended}, both non-empty";
   if (o.bigger !== undefined && !isStr(o.bigger)) return "bigger must be a string";
-  if (!oneOf(o.size, ["task", "story", "epic"])) return "size must be task, story or epic";
+  if (!oneOf(o.size, SIZES)) return "size must be task, story or epic";
   if (!pair(o.stage, "id", "title") || !isRecord(o.stage) || !nonEmpty(o.stage.id) || !nonEmpty(o.stage.title))
     return "stage must be {id, title}, both non-empty";
   if (o.split !== undefined && !(Array.isArray(o.split) && o.split.every((s) => pair(s, "id", "goal"))))

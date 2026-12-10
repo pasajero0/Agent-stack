@@ -25,6 +25,7 @@ import {
 } from "./run-file-records.js";
 import { loadStopOf } from "./run-file-load.js";
 import { arr, bad, count, gitId, LIMITS, next, obj, oneOf, str, strings, strOrNull } from "./run-file-fields.js";
+import { SIZES } from "./lists.js";
 import { DEFAULT_SPEC_FLOW, SPEC_FLOWS } from "./spec-flow.js";
 import type { Mode, RunFile, RunStatus, CycleRecord } from "./types.js";
 
@@ -34,7 +35,6 @@ const MODES: readonly Mode[] = ["task", "story", "plan"];
 export const RUN_NAMES = "jira";
 /** Old mode word → new mode word: quick → task, task → story. */
 const OLD_MODES: Readonly<Record<string, Mode>> = { quick: "task", task: "story" };
-const SIZES = ["task", "story", "epic"] as const;
 const REVIEW_DEPTHS = ["small", "full"] as const;
 
 function task(v: unknown, f: string): CycleRecord {

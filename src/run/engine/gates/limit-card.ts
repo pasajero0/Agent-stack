@@ -2,6 +2,7 @@
  * The gate:limit card's prompt text and answers; a new attempt names the retry route (effort1 AC-11, AC-20), except
  * after tests-changed, where it keeps the route of the attempt before (Q1).
  */
+import { DEFER_LIMITS } from "../../lists.js";
 import type { Routing } from "../../routing.js";
 import { parseRoute } from "../../../shared/routing-check.js";
 import { isReservedId } from "../../task-ids.js";
@@ -10,7 +11,7 @@ import { A } from "../card.js";
 import { PLAN_FILE } from "../plan-file.js";
 
 /** The stops where `d` (defer) and `e` (new verify) are offered (defer1 AC-7). */
-const DEFER_REASONS: readonly string[] = ["attempts", "blocked", "review-loop"];
+const DEFER_REASONS: readonly string[] = DEFER_LIMITS;
 
 /** What decides `d` and `e`: the run's mode and the stopped task's id (defer1 AC-7). */
 export interface LimitScope {
