@@ -17,14 +17,21 @@ interface Entry {
 
 const repo = fileURLToPath(new URL("../..", import.meta.url));
 const scriptUrl = new URL("../../scripts/arch-scan.mjs", import.meta.url).href;
-const { scan, keyOf, scanClones } = (await import(scriptUrl)) as {
+interface Dead {
+  file: string;
+  name: string;
+}
+const { scan, keyOf, scanClones, scanDead } = (await import(scriptUrl)) as {
   scan: (root?: string) => Violation[];
   keyOf: (v: Entry) => string;
+  scanDead: (root?: string) => { dead: Dead[]; testsOnly: Dead[] };
   scanClones: (root?: string) => { count: number; pairs: { n: number; a: string; b: string }[] };
 };
 const baselineFile = JSON.parse(readFileSync(join(repo, "scripts/arch-baseline.json"), "utf8")) as {
   entries: Entry[];
   clones: number;
+  dead: number;
+  deadEntries: Dead[];
 };
 const baseline = baselineFile.entries;
 
@@ -166,5 +173,54 @@ describe("arch-scan", () => {
     put("src/run/engine/transitions.ts", LONG_FN(["f", "a", "b", "c", "d", "e", "g"]).repeat(2));
     put("src/run/c.ts", LONG_FN(["f", "a", "b", "c", "d", "e", "g"]));
     expect(scanClones(root).count).toBe(0);
+  });
+
+  const deadNames = (r: string): string[] => scanDead(r).dead.map((d) => `${d.file}:${d.name}`);
+
+  it("ADR0019 AC-14: the repo dead exports equal the baseline; if fewer, remove the fixed entries", () => {
+    const { dead } = scanDead(repo);
+    const key = (d: Dead): string => `${d.file}:${d.name}`;
+    const known = new Set(baselineFile.deadEntries.map(key));
+    const fresh = dead.filter((d) => !known.has(key(d)));
+    if (fresh.length > 0) {
+      throw new Error(`new dead exports (remove them, or use them):\n${fresh.map((d) => JSON.stringify(d)).join(",\n")}`);
+    }
+    const found = new Set(dead.map(key));
+    const fixed = baselineFile.deadEntries.filter((d) => !found.has(key(d)));
+    if (fixed.length > 0) {
+      throw new Error(`remove the fixed entries from "deadEntries" in scripts/arch-baseline.json: ${fixed.map(key).join(", ")}`);
+    }
+    expect(baselineFile.dead).toBe(dead.length);
+  });
+
+  it("ADR0019 AC-15: an export nobody imports is found, an export another file imports is not", () => {
+    put("src/a.ts", `export const used = 1;\nexport function lonely() {}\nexport interface Shape {}\n`);
+    put("src/b.ts", `import { used } from "./a.js";\nexport const top = used;\n`);
+    expect(deadNames(root)).toEqual(["src/a.ts:Shape", "src/a.ts:lonely", "src/b.ts:top"]);
+  });
+
+  it("ADR0019 AC-16: a type-only import counts as a use", () => {
+    put("src/a.ts", `export interface Shape {}\nexport type Id = string;\n`);
+    put("src/b.ts", `import type { Shape } from "./a.js";\nimport { type Id } from "./a.js";\nexport type B = Shape | Id;\n`);
+    expect(deadNames(root)).toEqual(["src/b.ts:B"]);
+  });
+
+  it("ADR0019 AC-17: a re-export counts as a use", () => {
+    put("src/a.ts", `export const x = 1;\nexport const y = 2;\nexport const z = 3;\n`);
+    put("src/sub/index.ts", `export { x } from "../a.js";\nexport * from "./c.js";\n`);
+    put("src/c.ts", `export const q = 1;\n`);
+    put("src/sub/c.ts", `export const w = 1;\n`);
+    put("src/d.ts", `import { x } from "./sub/index.js";\nexport const dd = x;\n`);
+    expect(deadNames(root)).toEqual(["src/a.ts:y", "src/a.ts:z", "src/c.ts:q", "src/d.ts:dd"]);
+  });
+
+  it("ADR0019 AC-18: a name that only tests import is listed apart and still dead; the package entry is skipped", () => {
+    put("src/a.ts", `export const t = 1;\nexport const n = 2;\n`);
+    put("src/index.ts", `export const entry = 1;\n`);
+    put("src/cli.ts", `import { t as tt } from "./a.js";\nexport const program = tt;\n`);
+    put("tests/a.test.ts", `import { n } from "../src/a.js";\nconsole.log(n);\n`);
+    const r = scanDead(root);
+    expect(r.dead.map((d) => d.name)).toEqual(["n"]);
+    expect(r.testsOnly.map((d) => d.name)).toEqual(["n"]);
   });
 });
