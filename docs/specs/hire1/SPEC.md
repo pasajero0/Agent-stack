@@ -38,21 +38,30 @@ Owner decisions (task text and grill, 2026-12-10):
 - **Q3 — the activation test reads `usedBy`.** A fixed list of `usedBy` strings maps to a role and the modes;
   an unknown string fails the test. The list: `plan role`, `implement role`, `implement retry`, `review role`,
   `skill /<name>`, `release retro`, `release audit`, `design step, later`. Strings with no prompt (`skill`,
-  `release`, `later`) have their own tests, as W2.
+  `release`, `later`) have their own tests: `skill /<name>` has W2 (`tests/claude/workers.test.ts:88`, unchanged),
+  `release retro` has AC-13; `release audit` and `design step, later` have none here (Out of scope).
 - **Q4 — the builder returns the list.** `implementPrompt`, `reviewPrompt` and `planPrompt` return
   `{ text, workers }`. `roleCall` passes `workers` to `callClaude`, which writes it into the call file. Other roles
-  write `[]`. Nobody searches the prompt text to build the list.
-- **D1 — DEEPENING.md gets `usedBy: []`.** Its `usedBy` says `implement role`, `review role`, but no prompt
-  carries it today: `SKILL.md` only links it (`codebase-design/SKILL.md:113`). The activation test would fail on
-  it. This stage sets its `usedBy` to `[]` with the note `linked from SKILL.md; not put into a prompt`.
-  The other choice, putting it into both prompts, adds its whole text to every implement and review call.
+  write `[]`. Nobody searches the prompt text to build the list. The list travels roleCall or judgeCall →
+  `callOnce` → `call-attempt.ts:110` → `callClaude`; `judgeCall`'s prompt function returns `{ text, workers }`.
+- **D1 — DEEPENING.md gets `usedBy: []`** (human, 2026-12-10). Its `usedBy` says `implement role`, `review role`,
+  but no prompt carries it: `SKILL.md` only links it (`codebase-design/SKILL.md:113`). The activation test would
+  fail on it. This stage sets its `usedBy` to `[]` with the note `linked from SKILL.md; not put into a prompt`.
+  Its full text goes into no prompt.
 - **D2 — no change to the design words title.** "Design words (hired worker mattpocock/codebase-design/SKILL.md)"
   stays as it is; `tests/run/workers-prompts.test.ts:70` checks it.
+- **D3 — no ADR edit** (human, 2026-12-10). ADR 0019 §4 covers workers that the code in `src/run/` puts into a
+  prompt; this stage needs no new wording there.
+- **D4 — tdd parts carry no contract of their own** (human, 2026-12-10). The `notes` of `tests.md` and
+  `mocking.md` have no rules; each is the one line `contract: see mattpocock/tdd/SKILL.md`.
+- **D5 — code-review does not report arch-scan counts** (human, 2026-12-10). The tests enforce layer violations,
+  clone pairs, dead exports, duplicate rule lists and blocks without a test, so code-review does not report them.
+  It still checks Duplicated Code against the CODEMAP Blocks section, not only inside the diff.
 
 ### Minor decisions
 
-- m1 — One `mattpocock/LICENSE`. The builder compares `git hash-object` of the de544d8 LICENSE and of
-  `.claude/tmp/workers-src/mattpocock/LICENSE`; if they differ, the task stops and asks the human.
+- m1 — One `mattpocock/LICENSE`. The builder compares `git hash-object` of the de544d8 LICENSE and of the
+  shipped `templates/claude/workers/mattpocock/LICENSE` (exists, in git); if they differ, the task stops and asks.
   (overridden in part: a check command in the plan task, not a test — `.claude/` is gitignored, so a test cannot
   read the source.)
 - m2 — Files go to `mattpocock/tdd/{SKILL,tests,mocking}.md`, `mattpocock/code-review/SKILL.md`,
@@ -60,6 +69,7 @@ Owner decisions (task text and grill, 2026-12-10):
   `source` = `skills/engineering/<name>/<file>`; `commit` = de544d8…; `license` = `mattpocock/LICENSE`.
 - m3 — `usedBy`: tdd files `implement role`; diagnosing-bugs `implement retry`; code-review `review role`; retro
   `release retro`. `notes` repeat the contract, one line per rule (Contract → Worker contracts).
+  (overridden in part by D4: `tests.md` and `mocking.md` only point to the tdd contract.)
 - m4 — Update the existing tests: the name list has eight names; the `agents/openai.yaml` test covers the new
   folders and also checks that `scripts/hitl-loop.template.sh` is absent.
 - m5 — A missing worker: the prompt gets `worker <path> not installed`, the path is not in `workers`, and
@@ -70,13 +80,15 @@ Owner decisions (task text and grill, 2026-12-10):
 - m8 — No contract line for `GLOSSARY.md`: `implementer.md` already leads to `docs/GLOSSARY.md`.
 - m9 — The retro link line goes into step 5 "Retro" of Release order in `CONTRIBUTING.md`, in the form of
   ADR 0019 (Contract → Retro link line). A W2-like test checks it.
-- m10 — One line in `CHANGELOG.md` under 0.6.14. No ADR 0019 and no GLOSSARY edits; `noDiagnose` is `(local)`.
+- m10 — One line in `CHANGELOG.md`, in a new section `0.6.14 (unreleased)`; 0.6.13 is being released and stays
+  unchanged. No ADR 0019 (D3) and no GLOSSARY edits; `noDiagnose` is `(local)`.
 
 ## Terms
 
 - **Hired worker** — see `docs/GLOSSARY.md`.
 - **Attempt** — see `docs/GLOSSARY.md`; `task.attempts` counts them.
-- **Route** — see `docs/GLOSSARY.md`; the "retry route" mode below is an implement call with `attempts > 1`.
+- **Route**, **kept route** — see `docs/GLOSSARY.md`. The "retry" mode below means an implement call with
+  `attempts > 1`, on the retry route or the kept route; the diagnosing-bugs rule reads `attempts`, not the route.
 - **Code map** — see `docs/GLOSSARY.md`; its Blocks section is what code-review checks Duplicated Code against.
 - **Worker contract** (local): the rules in a worker section title that limit what the worker may do here.
 - **noDiagnose** (local): a task flag; while it is set, implement gets no diagnosing-bugs.
@@ -91,9 +103,9 @@ The `noDiagnose` flag of a task, and whether implement gets diagnosing-bugs:
 | --- | --- | --- | --- |
 | attempts = 1 | implement call | no diagnosing-bugs | AC-5 |
 | attempts ≥ 2, no flag | implement call | diagnosing-bugs in the prompt | AC-4 |
-| any | `r` at gate:limit (test-conflict or decision) | flag set | AC-6 |
+| any | `r` at gate:limit, reason test-conflict or decision (counts no attempt) | flag set | AC-6 |
 | flag set | implement call | no diagnosing-bugs | AC-5 |
-| flag set | `attempts += 1` (failAttempt, `r` at gate:limit, tests-changed `r`) | no flag | AC-6 |
+| flag set | `attempts += 1`: `failAttempt` (`retry.ts:17`), `r` at gate:limit with reason attempts, blocked or review-loop (`limit.ts:169`), `r` at tests-changed (`limit.ts:216`) | no flag (key deleted) | AC-6 |
 | any | rerun after network, load, refused-command, raised fuse | unchanged | AC-5 |
 
 ## Contract
@@ -109,14 +121,18 @@ Not copied: every `agents/openai.yaml`, `diagnosing-bugs/scripts/hitl-loop.templ
 **Section titles.** Each title has the form `<Name> (hired worker <path>; our rules win; contract: <rules>)`,
 then `:`, an empty line and the body without frontmatter (`workerSection`). The tdd parts `tests.md` and
 `mocking.md` follow `SKILL.md`, each with its own title `<Name> (hired worker <path>; our rules win)`.
+The Names: `Test method` (tdd/SKILL.md), `Test examples` (tdd/tests.md), `Mocking` (tdd/mocking.md),
+`Review method` (code-review), `Debug method` (diagnosing-bugs).
 
-**Worker contracts** (the `<rules>` text; the same lines go into `notes`):
+**Worker contracts** (the `<rules>` text; `notes` has one item per `; `-separated part, in order; the `(D4)` and
+`(D5)` marks are spec references and go into neither):
 
 | Worker | Rules |
 | --- | --- |
 | tdd | the task and its verify are the seams: never ask the human to confirm seams; codebase-design is already in this prompt: never call the Skill tool |
-| code-review | spawn no subagents; use no issue tracker; ask nothing; pick no fixed point and run no git command: the diff below is the change; answer only in our review output schema; check Duplicated Code against the blocks in the Blocks section of CODEMAP.md, not only inside the diff; take the arch-scan counts as facts, do not count them again |
+| code-review | spawn no subagents; use no issue tracker; ask nothing; pick no fixed point and run no git command: the diff below is the change; answer only in our review output schema; check Duplicated Code against the blocks in the Blocks section of CODEMAP.md, not only inside the diff; do not report what arch-scan counts (layer violations, clone pairs, dead exports, duplicate rule lists, blocks without a test): the tests enforce them (D5) |
 | diagnosing-bugs | ask nothing: with no feedback loop, report BLOCKED; run no browser, no git bisect, no human-in-the-loop script; make no commit: state the confirmed hypothesis in your report; remove your debug logs before you report |
+| tdd `tests.md`, `mocking.md` (notes only) | `contract: see mattpocock/tdd/SKILL.md` (D4) |
 | retro (notes only) | operator chat at release; skip step 1 (writing-for-agents); suggestions only |
 
 **Call file.** A new field `workers: string[]`: the paths, relative to `.claude/workers`, of the worker files
@@ -156,6 +172,7 @@ Tests carry `hire1 AC-n` in their names.
   - `generate` deploys them into `.claude/workers/` with the same blob hashes.
   - The worker name list has eight names: architect, code-review, codebase-design, diagnosing-bugs,
     improve-codebase-architecture, planner, retro, tdd.
+  - DEEPENING.md (D1): `usedBy` `[]`, `notes` `["linked from SKILL.md; not put into a prompt"]`; blob unchanged.
 - **AC-3:** WHEN the driver builds an implement prompt with the tdd files installed, THE SYSTEM SHALL put the tdd
   section (SKILL.md, then tests.md, then mocking.md) after the design words and Blocks and before `Task <id>:`,
   with titles and contract as in Contract (ADR-0019).
@@ -172,8 +189,10 @@ Tests carry `hire1 AC-n` in their names.
   entry, that the worker reaches its role in each mode that calls the role: `plan role` in plan and story mode;
   `implement role` and `review role` in task and story mode; `implement retry` on an implement call with
   `attempts = 2` (ADR-0019).
-  - The check fails when the path is not in that call's `workers`, or when a builder lists a path whose body
-    is not in its text.
+  - Check 1, per mode: the path is in that call's `workers` (call file of an engine run with the fake).
+  - Check 2, per builder: the body of each listed path is in the full text the builder returns. The test calls
+    the builder directly, because the fake log keeps only the first and last 2000 characters of a prompt
+    longer than 4000 (`tests/run/engine-fixture.ts:27`), and that cut can hide a worker.
   - A worker added to `workers.json` with a prompt `usedBy` and not wired into the prompt fails the check.
 - **AC-13:** THE SYSTEM SHALL have, in step 5 "Retro" of Release order in `CONTRIBUTING.md`, the retro link line
   of Contract, and a test SHALL check that each `usedBy` `release retro` names its worker path
@@ -205,9 +224,14 @@ Tests carry `hire1 AC-n` in their names.
 
 - **AC-6:** WHEN the human answers `r` at gate:limit with reason `test-conflict` or `decision` and the gate names
   a task, THE SYSTEM SHALL set `noDiagnose` on that task; WHEN any code path adds 1 to `task.attempts`
-  (`failAttempt`, `r` at gate:limit, `r` at tests-changed), THE SYSTEM SHALL remove it.
+  (`failAttempt`, `r` at gate:limit, `r` at tests-changed), THE SYSTEM SHALL delete the key.
+  - The task is `parseNext(run.returnTo).task`, as for test-conflict (`limit.ts:134`).
+  - Today only the spec and plan roles raise `decision` (`role-bounds.ts:153`, `boundedRole`), so the
+    `decision` half is a guard for a later implement `decision`.
   - The flag is in the run file, so a resume after the gate keeps it.
   - A `decision` stop of the plan or spec role names no task: no flag is set.
+  - The `decision` branch is tested from a hand-made run file (`limitReason: "decision"`, `returnTo` an
+    implement step of a task with `attempts: 2`); the test answers `r` and reads the flag and the next prompt.
   - Example (default `run.attempts: 2`): attempt 1 fails → attempts 2 → TEST_CONFLICT → `r` → flag → implement
     without diagnosing-bugs → red check → gate:limit (attempts) → `r` → attempts 3, flag removed → implement with
     diagnosing-bugs.
@@ -221,8 +245,9 @@ Tests carry `hire1 AC-n` in their names.
 ## Out of scope
 
 - causes2 (the return cause of gate answers) — the next part of the epic split.
-- A test for `release audit`: CONTRIBUTING step 7 names the worker by name, not by path; unchanged.
-- architect (`design step, later`), DESIGN-IT-TWICE.md, HTML-REPORT.md: unchanged.
+- An activation test for `release audit` and `design step, later` (human, 2026-12-10): the activation test
+  accepts both strings and checks nothing for them in this stage. CONTRIBUTING step 7 names the audit worker by
+  name, not by path; architect, DESIGN-IT-TWICE.md, HTML-REPORT.md stay unchanged.
 - The title of the design words section (D2) and the agent files `implementer.md`, `code-reviewer.md`.
 - Edits to `docs/GLOSSARY.md` and ADR 0019 (m10).
 
@@ -230,7 +255,7 @@ Tests carry `hire1 AC-n` in their names.
 
 ```bash
 # one-time, before the copy (m1): the two LICENSE blobs must be equal, else stop and ask
-git hash-object .claude/tmp/workers-src/mattpocock-de544d8/LICENSE .claude/tmp/workers-src/mattpocock/LICENSE
+test "$(git hash-object .claude/tmp/workers-src/mattpocock-de544d8/LICENSE)" = "$(git hash-object templates/claude/workers/mattpocock/LICENSE)"
 pnpm test -- -t "hire1 AC-"
 pnpm vitest run tests/claude/workers.test.ts tests/run/workers-prompts.test.ts
 pnpm typecheck
@@ -238,3 +263,6 @@ pnpm typecheck
 ```
 
 ## Changes
+
+- 2026-12-10 — before approval: the human closed six open decisions (D1, D3, D4, D5, m10, Out of scope); the
+  code-review contract (D5), AC-6 (hand-made run file for `decision`) and AC-11 (two checks) changed.
