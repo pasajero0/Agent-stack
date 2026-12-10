@@ -280,59 +280,69 @@ one night of 8.3 h. Making the guards stop only for a dangerous action is work f
 
 ## 4. Inside `src/`: two modules on a shared kernel
 
-Source: `.claude/tmp/review/r3-modules.md`, `r5-layers.md`; rules in `gates.json → layers` (ADR 0011). Words:
+Source: `.claude/tmp/review/r3-modules.md`, `r5-layers.md`; layers of the driver in ADR 0019 (it replaces the driver rows of ADR 0011). Words:
 `docs/GLOSSARY.md` → Architecture.
 
-```mermaid
-flowchart TB
-  entry["Entry<br/>commands/, cli.ts"]
-  subgraph inst["Module: installer"]
-    i["claude/ · detect/ · mcp/ · usage/"]
-  end
-  subgraph drv["Module: driver"]
-    sm["Step machine<br/>run/engine/"] --> core["Driver core<br/>run/*.ts"]
-    rep["Reports<br/>run/stats/, run/metrics/"] --> core
-  end
-  kernel["Shared kernel<br/>utils/ · settings (planned)"]
-  entry --> inst
-  entry --> drv
-  inst --> kernel
-  core --> kernel
+This is a modular monolith: the installer and the driver sit side by side and take no code from each other, a
+shared kernel is under both, and the entry is on top. Only the driver has layers inside.
+
+```
+commands/, cli.ts          entry: the user's commands
+      │
+      ├──────────────▶  installer: claude/ · detect/ · mcp/ · usage/
+      ▼
+┌──────────────────────────────────────────────────────┐
+│ 4 flows     the order of steps: runner, task-cycle,  │
+│             planner, gates                           │
+└───────┬───────────────┬──────────────────┬───────────┘
+        ▼               │                  │
+┌───────────────────┐   │                  │
+│ 3 blocks          │   │                  │
+│ check  role  gate │   │                  │
+│ (do not import    │   │                  │
+│  each other)      │   │                  │
+└───────┬───────────┘   │                  │
+        ▼               ▼                  │
+┌──────────────────────────────────┐       │
+│ 2 adapters   the outside world:  │       │
+│   git, claude, processes, load   │       │
+└───────┬──────────────────────────┘       │
+        ▼                                  ▼
+┌──────────────────────────────────────────────────────┐
+│ 1 core      types, run file, config, rules           │
+└──────────────────────────────────────────────────────┘
+        ▲
+        │ core only
+┌───────┴───────────┐
+│ 5 reports         │  stats, metrics: read finished runs
+└───────────────────┘
+
+under all of them: shared/ and utils/ (the shared kernel)
 ```
 
-This is not a stack of layers. It is a modular monolith: two modules side by side that take no code from each
-other, a shared kernel under both, and an entry on top. Only the driver has layers inside: the step machine
-decides what comes next ("head"), the driver core does the work ("hands"). The reports only read run files.
+An arrow means "may import". Imports go down only (ADR 0019).
 
-| Part | Folder | Files / lines | What is there |
-| --- | --- | --- | --- |
-| Shared kernel | `utils/` (+ settings, planned) | 2 / 57 | shell, logger |
-| Installer | `claude/`, `detect/`, `mcp/`, `usage/` | 17 / 2382 | read the project, deploy and update the harness, MCP, harness use in logs |
-| Driver core | `run/*.ts` | 20 / 4053 | run file, config, git, one `claude` call, checks, process cleanup, allow list |
-| Step machine | `run/engine/` | 33 / 6139 | step table, steps, gates, cards, resume |
-| Reports | `run/stats/`, `run/metrics/` | 18 / 2290 | `run --stats`, SLO, metrics tables |
-| Entry | `commands/`, `cli.ts` | 12 / 928 | the CLI; wires the modules |
+| Part | Folder | Files / lines (2026-12-10) | What is there | Why it is apart |
+| --- | --- | --- | --- | --- |
+| Shared kernel | `utils/`, `shared/` | 9 / 248 | shell, logger, tool version, stage pattern, routing defaults | both modules use it; it takes nothing |
+| Installer | `claude/`, `detect/`, `mcp/`, `usage/` | 22 / 2445 | read the project, deploy and update the harness, MCP, harness use in logs | works without the driver |
+| Driver: core | `run/core/` | 34 / 3146 | types, run file, config, pure rules | checked without git or a model |
+| Driver: adapters | `run/adapters/` | 30 / 3704 | git, the model call, processes, load, prompts, the run context | the only place that touches the outside world; tests replace only this |
+| Driver: blocks | `run/blocks/` | 16 / 2199 | `check/`, `role/`, `gate/` | one block changes without breaking its neighbour |
+| Driver: flows | `run/flows/` | 47 / 5615 | runner, task cycle, planner, one handler per gate | only puts blocks in order |
+| Driver: reports | `run/reports/` | 25 / 3026 | `run --stats`, SLO, metrics tables | a report cannot start git or a model |
+| Entry | `commands/`, `cli.ts`, `index.ts` | 14 / 1129 | the CLI; wires the modules | |
 
-Five dependency rules (`gates.json → layers`, checked by arch-guard):
-
-| # | Rule | Wrong-way imports on 2026-12-03 |
-| --- | --- | --- |
-| 1 | The shared kernel takes nothing. | 0 |
-| 2 | The installer takes no code from the driver or the entry. | 2 |
-| 3 | The driver core takes no code from the step machine, the reports or the installer. | 9 |
-| 4 | The step machine takes no code from the reports or the installer. | 5 |
-| 5 | The reports take no code from the step machine or the installer. | 7 |
-
-23 in all. arch-guard blocks new ones; the old ones move in 0.6.8 (ADR 0011): shared files out of `run/engine/`,
-a shared settings module, `run --stats` wiring to `commands/run.ts`, two small pieces down. A sixth rule —
-the shared settings take nothing but the helpers — comes with the settings folder.
+The files moved into these folders on 2026-12-10 by a script (`scripts/move-layers.mjs`), with no behaviour change.
+Six imports still go against the order; ADR 0019 section 1a names each and how it goes away. The ratchet
+(`pnpm arch-scan`) lets that count only go down.
 
 Not covered by the rules: the harness (`templates/claude/`, bash). Half of the product's rules live there.
 
 ### Groups are folders
 
 A group of files with one job lives in one folder, not under a name prefix or suffix (decided 2026-12-04). First
-case: every gate of the step machine in `src/run/engine/gates/` — `common.ts` (what every gate uses),
+case: every gate of the step machine in `src/run/flows/gates/` — `common.ts` (what every gate uses),
 `final-check.ts` (the final check, the accept source, the fix task), `accept.ts`, `limit.ts` with `limit-card.ts`,
 `measure.ts`, `cleanup-off.ts`, and the four gates that sit inside the steps today: answers, spec-merge,
 spec-approve, plan-approve. The end-of-run texts are not a gate (`end-texts.ts`). A folder is what the
