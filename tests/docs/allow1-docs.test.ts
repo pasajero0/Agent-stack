@@ -25,8 +25,12 @@ describe("allow1 docs", () => {
 
   it("allow1 AC-15: CODEMAP names src/run/allow-list.ts and templates/claude/bin/allowed", () => {
     const codemap = read("CODEMAP.md");
-    const run = between(codemap, "### src/run\n", "\n### ");
-    expect(run).toContain("`allow-list.ts`");
+    let heading = "";
+    const named = codemap.split(/\r?\n/).filter((line) => {
+      if (/^#+ /.test(line)) heading = line.replace(/^#+ /, "");
+      return heading.startsWith("src/run") && line.includes("`allow-list.ts`");
+    });
+    expect(named.length).toBeGreaterThan(0);
     const templates = between(codemap, "| `templates/claude/`", "\n");
     expect(templates).toContain("`allowed`");
   });
