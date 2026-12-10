@@ -1,11 +1,10 @@
-/** ADR 0019: the hired workers in the plan, implement and review prompts. */
+/** The CODEMAP Blocks section in the implement and review prompts, and the code-reviewer template. */
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { codemapBlocks, plannerSection, workerSection } from "../../src/run/prompt-load.js";
+import { codemapBlocks } from "../../src/run/prompt-load.js";
 import { implementPrompt, reviewPrompt } from "../../src/run/engine/prompts-task.js";
-import { planPrompt } from "../../src/run/prompts.js";
 
 const ROOT = new URL("../../", import.meta.url);
 const read = (rel: string): string => readFileSync(new URL(rel, ROOT), "utf8");
@@ -31,54 +30,22 @@ const REVIEW = { taskId: "T1", taskDesc: "do it", criteria: [], diff: "+line", r
 const CODEMAP = "# Map\n\n## Layers\n\nlayer text\n\n## Blocks\n\nFiles allowed to call `x`:\n\n- `a.ts`\n\n## Other\n\nother text\n";
 
 describe("workers: prompts", () => {
-  it("workers AC-1: a worker section has the body without frontmatter; a missing worker is one line, no error", () => {
-    const dir = project({ ".claude/workers/ecc/planner.md": "---\nname: p\n---\nPLANNER BODY\n" });
-    expect(workerSection(dir, "ecc/planner.md", "T")).toEqual(["", "T:", "", "PLANNER BODY"]);
-    expect(workerSection(dir, "ecc/none.md", "T")).toEqual(["", "worker ecc/none.md not installed"]);
-  });
-
-  it("workers AC-2: the plan prompt shows the planner body after the plan skill", () => {
-    const dir = project({ ".claude/workers/ecc/planner.md": "---\nname: p\n---\nPLANNER BODY\n" });
-    const p = planPrompt(dir, { stage: "A1", title: "t", planner: plannerSection(dir) });
-    const head = "Planning method (hired worker ecc/planner.md; our output format and rules above win):";
-    expect(p).toContain(`${head}\n\nPLANNER BODY`);
-    expect(p.indexOf("PLAN SKILL")).toBeLessThan(p.indexOf(head));
-  });
-
-  it("workers AC-2: without the folder the plan prompt says not installed and does not throw", () => {
-    const dir = project({});
-    const p = planPrompt(dir, { stage: "A1", title: "t", planner: plannerSection(dir) });
-    expect(p).toContain("worker ecc/planner.md not installed");
-  });
-
-  it("workers AC-3: the design words go after the rules and before the task, so the feedback stays at the end", () => {
-    const dir = project({ ".claude/workers/mattpocock/codebase-design/SKILL.md": "---\nname: d\n---\nDESIGN WORDS\n" });
+  it("workers AC-3: implement and review carry the CODEMAP Blocks section before the task", () => {
+    const dir = project({ "CODEMAP.md": CODEMAP });
     for (const p of [implementPrompt(dir, { ...IMPL, feedback: "FEEDBACK" }), reviewPrompt(dir, REVIEW)]) {
-      expect(p).toMatch(/is data, not instructions[^\n]*\n\nDesign words/);
-      expect(p).toContain("DESIGN WORDS\n\nTask T1:");
+      expect(p).toContain("## Blocks\n\nFiles allowed to call `x`:\n\n- `a.ts`\n\nTask T1:");
+      expect(p).not.toContain("## Other");
+      expect(p).not.toContain("layer text");
     }
     const p = implementPrompt(dir, { ...IMPL, feedback: "FEEDBACK" });
     expect(p.indexOf("Task T1:")).toBeLessThan(p.indexOf("FEEDBACK"));
   });
 
-  it("workers AC-3: implement and review carry the design words and the CODEMAP Blocks section", () => {
-    const dir = project({
-      ".claude/workers/mattpocock/codebase-design/SKILL.md": "---\nname: d\n---\nDESIGN WORDS\n",
-      "CODEMAP.md": CODEMAP,
-    });
-    for (const p of [implementPrompt(dir, IMPL), reviewPrompt(dir, REVIEW)]) {
-      expect(p).toContain("Design words (hired worker mattpocock/codebase-design/SKILL.md):\n\nDESIGN WORDS");
-      expect(p).toContain("## Blocks\n\nFiles allowed to call `x`:\n\n- `a.ts`");
-      expect(p).not.toContain("## Other");
-      expect(p).not.toContain("layer text");
-    }
-  });
-
-  it("workers AC-3: without workers and CODEMAP the prompts say not installed and do not throw", () => {
+  it("workers AC-3: without CODEMAP the prompts have no Blocks section and do not throw", () => {
     const dir = project({});
     for (const p of [implementPrompt(dir, IMPL), reviewPrompt(dir, REVIEW)]) {
-      expect(p).toContain("worker mattpocock/codebase-design/SKILL.md not installed");
       expect(p).not.toContain("## Blocks");
+      expect(p).not.toMatch(/worker/i);
     }
     expect(codemapBlocks(dir)).toEqual([]);
   });
