@@ -9,13 +9,8 @@ export const ENTRY_GUARDS = [
     fn: "driverCheck",
     allowed: [
       "src/run/engine/driver-check.ts",
-      "src/run/engine/steps-common.ts",
+      // termsProblem reads a trace exit code and ignores abort and timeout, so it cannot use runCheckStep.
       "src/run/engine/steps-spec.ts",
-      "src/run/engine/cycle/checks.ts",
-      "src/run/engine/cycle/implement.ts",
-      "src/run/engine/gates/final-check.ts",
-      "src/run/engine/gates/measure.ts",
-      "src/run/engine/gates/plan-approve.ts",
     ],
   },
   {

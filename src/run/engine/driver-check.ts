@@ -6,12 +6,12 @@ import { isRecord } from "../../utils/is-record.js";
 import { RunError } from "../errors.js";
 import { ownerValue } from "../leftovers.js";
 import { cleanUpChild, watchChild, type ChildWatch } from "./child-watch.js";
-import { resumeHint, type Ctx } from "./context.js";
+import { Interrupted, resumeHint, type Ctx } from "./context.js";
 import { planPath } from "./plan-file.js";
 import { senseWhile } from "./load-guard.js";
 import { valveCommand } from "./load-valve.js";
 import { cutTarget } from "./progress.js";
-import { dropVerifyLock } from "./task-core.js";
+import { dropVerifyLock, timedOutError } from "./task-core.js";
 
 /** Q1 AC-78: what the check's two lines say about it: its place among the step's commands, the final check, a rerun. */
 export interface CheckNote {
@@ -110,6 +110,25 @@ export async function driverCheck(ctx: Ctx, cmd: string, what: string, note: Che
   if (said && !r.skipped) say(`   ${name}: ${checkResult(r)} in ${Math.round((Date.now() - started) / 1000)}s`);
   // allow1: verify exits 3 when it refused a requested verify; that is a refusal, not a red check.
   if (verifies !== null && r.exit === 3 && !r.aborted && !r.timedOut && !r.skipped) throw verifyRefusal(r.tail, verifies, what, cmd);
+  return r;
+}
+
+/** What runCheckStep does with a timed-out check: throw the timeout error for `throw` (with `extra` text), or return it. */
+type OnTimeout = { throw: string; extra?: string } | "keep";
+
+/**
+ * The one entry for a check a step runs (ADR 0019 §2): driverCheck, then Interrupted on abort, then `onTimeout`.
+ * `keep` returns the timed-out result for the caller to judge.
+ */
+export async function runCheckStep(
+  ctx: Ctx,
+  cmd: string,
+  what: string,
+  opts: { note?: CheckNote; onTimeout: OnTimeout }
+): Promise<CheckRun> {
+  const r = await driverCheck(ctx, cmd, what, opts.note ?? {});
+  if (r.aborted) throw new Interrupted();
+  if (r.timedOut && opts.onTimeout !== "keep") throw timedOutError(ctx, opts.onTimeout.throw, r, opts.onTimeout.extra);
   return r;
 }
 

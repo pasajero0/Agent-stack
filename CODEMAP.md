@@ -297,7 +297,7 @@ Layer: helpers take nothing
 - src/run/engine/cycle → src/run/engine: 33
 - src/run/engine/cycle → src/utils: 1
 - src/run/engine/gates → src/run: 28
-- src/run/engine/gates → src/run/engine: 58
+- src/run/engine/gates → src/run/engine: 56
 - src/run/metrics → src/run: 9
 - src/run/metrics → src/run/engine: 4
 - src/run/metrics → src/run/stats: 10
@@ -315,13 +315,7 @@ Layer: helpers take nothing
 
 Files allowed to call `driverCheck`:
 
-- `src/run/engine/cycle/checks.ts`
-- `src/run/engine/cycle/implement.ts`
 - `src/run/engine/driver-check.ts`
-- `src/run/engine/gates/final-check.ts`
-- `src/run/engine/gates/measure.ts`
-- `src/run/engine/gates/plan-approve.ts`
-- `src/run/engine/steps-common.ts`
 - `src/run/engine/steps-spec.ts`
 
 Files allowed to call `recordGate`:
@@ -344,7 +338,7 @@ Files allowed to call `recordGate`:
 
 - layer violations: 20
 - one-entry violations: 0
-- clone pairs in src/run: 42
+- clone pairs in src/run: 41
 - files without a header: 0
 
 ## Other folders

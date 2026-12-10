@@ -136,7 +136,7 @@ describe("arch-scan", () => {
   it("ADR0019 AC-6: a new file calling driverCheck is found, an allowed file is not", () => {
     const call = `import { driverCheck } from "./driver-check.js";\nawait driverCheck(ctx, "x", "y");\n`;
     put("src/run/engine/new-step.ts", call);
-    put("src/run/engine/steps-common.ts", call);
+    put("src/run/engine/steps-spec.ts", call);
     const found = scan(root);
     expect(found.map((v) => [v.rule, v.file, v.line])).toEqual([
       ["one entry: driverCheck", "src/run/engine/new-step.ts", 1],

@@ -7,18 +7,14 @@ import { type CheckRun } from "../../checks.js";
 import { dirtyPaths, git, headSha } from "../../git.js";
 import { fixId, isFixId } from "../../task-ids.js";
 import { sha256 } from "../card.js";
-import { Interrupted, newTask, type Ctx } from "../context.js";
-import { driverCheck } from "../driver-check.js";
-import { timedOutError } from "../task-core.js";
+import { newTask, type Ctx } from "../context.js";
+import { runCheckStep } from "../driver-check.js";
 
 /** The mode's final check, run once more before gate:accept (AC-21, AC-61); null when the mode has none. */
 export async function finalCheck(ctx: Ctx): Promise<CheckRun | null> {
   const item = ctx.mode.finalCheck?.(ctx) ?? null;
   if (item === null) return null;
-  const r = await driverCheck(ctx, item.cmd, "final verify", { final: true });
-  if (r.aborted) throw new Interrupted();
-  if (r.timedOut) throw timedOutError(ctx, "final check", r);
-  return r;
+  return runCheckStep(ctx, item.cmd, "final verify", { note: { final: true }, onTimeout: { throw: "final check" } });
 }
 
 /**

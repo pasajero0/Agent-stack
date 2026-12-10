@@ -13,11 +13,10 @@ import { git, headSha } from "../../git.js";
 import { hasTaskCommit, isFixId } from "../../task-ids.js";
 import type { MeasureName, MeasureResult, Measures } from "../../types.js";
 import { A, Facts, GateChanged, invalid, readLine, showCard, type CardInput } from "../card.js";
-import { Interrupted, resumeHint, type Ctx, type StepHandler } from "../context.js";
-import { driverCheck } from "../driver-check.js";
+import { resumeHint, type Ctx, type StepHandler } from "../context.js";
+import { runCheckStep } from "../driver-check.js";
 import { ask, comment, NO_INPUT, recordGate } from "./common.js";
 import { acceptSource, finalCheck, newFixTask } from "./final-check.js";
-import { timedOutError } from "../task-core.js";
 import { measureEntry } from "../timing.js";
 import { changedSince, changedTestFiles, failingTestFiles, headTree, noteGreen, onlyDocuments, ranGreen, testFileCommand } from "../test-files.js";
 
@@ -56,9 +55,7 @@ async function testRun(ctx: Ctx, cmd: string, what: string, tree: string | null)
     ctx.progress.line(line);
     return { cmd, exit: 0, skipped: false, tail: "", reused: true };
   }
-  const r = await driverCheck(ctx, cmd, what, { measure: true });
-  if (r.aborted) throw new Interrupted();
-  if (r.timedOut) throw timedOutError(ctx, "gate:measure (tests)", r);
+  const r = await runCheckStep(ctx, cmd, what, { note: { measure: true }, onTimeout: { throw: "gate:measure (tests)" } });
   if (!r.skipped && r.exit === 0) noteGreen(ctx.run, tree, cmd);
   return r;
 }
@@ -106,9 +103,10 @@ async function measure(ctx: Ctx, source: string, tree: string | null): Promise<M
         if (c.name === "full" && red !== undefined && red.cmd === c.cmd) {
           const fileCmd = testFileCommand(ctx.cfg.commands.testFile, red.files);
           if (fileCmd !== "") {
-            const fr = await driverCheck(ctx, fileCmd, "commands.testFile", { measure: true });
-            if (fr.aborted) throw new Interrupted();
-            if (fr.timedOut) throw timedOutError(ctx, "gate:measure (full)", fr);
+            const fr = await runCheckStep(ctx, fileCmd, "commands.testFile", {
+              note: { measure: true },
+              onTimeout: { throw: "gate:measure (full)" },
+            });
             if (!fr.skipped && fr.exit !== 0) {
               narrow = fr;
               const again = failingTestFiles(ctx.projectDir, fr.failing, ctx.cfg.testGlobs);
@@ -119,9 +117,10 @@ async function measure(ctx: Ctx, source: string, tree: string | null): Promise<M
         if (narrow !== null) {
           r = narrow;
         } else {
-          r = await driverCheck(ctx, c.cmd, c.what, { measure: true });
-          if (r.aborted) throw new Interrupted();
-          if (r.timedOut) throw timedOutError(ctx, `gate:measure (${c.name})`, r);
+          r = await runCheckStep(ctx, c.cmd, c.what, {
+            note: { measure: true },
+            onTimeout: { throw: `gate:measure (${c.name})` },
+          });
           if (c.name === "full") {
             const files = !r.skipped && r.exit !== 0 ? failingTestFiles(ctx.projectDir, r.failing, ctx.cfg.testGlobs) : [];
             if (files.length > 0) ctx.run.fullRed = { cmd: c.cmd, files };

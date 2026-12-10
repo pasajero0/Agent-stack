@@ -5,8 +5,8 @@
 import { failingText, verifyFailing, verifyTail, type CheckRun } from "../../checks.js";
 import { headSha } from "../../git.js";
 import { parseImplement } from "../../schemas-parse.js";
-import { Interrupted, type CheckItem, type Ctx, type StepHandler } from "../context.js";
-import { checkName, driverCheck } from "../driver-check.js";
+import { type CheckItem, type Ctx, type StepHandler } from "../context.js";
+import { checkName, runCheckStep } from "../driver-check.js";
 import { splitListed } from "../frozen.js";
 import { cutTarget } from "../progress.js";
 import { finishReplaceVerify } from "../replace-verify.js";
@@ -70,10 +70,13 @@ function rerunCommand(ctx: Ctx, item: CheckItem, r: CheckRun): string {
  */
 async function runItem(ctx: Ctx, item: CheckItem, what: string, number: number, count: number): Promise<CheckRun> {
   const cmd = item.cmd;
-  let r = await driverCheck(ctx, cmd, what, { number, count });
+  let r = await runCheckStep(ctx, cmd, what, { note: { number, count }, onTimeout: "keep" });
   const firstExit = r.exit;
   for (let n = 0; n < CHECK_RERUNS && needsRerun(r); n++) {
-    const again = await driverCheck(ctx, rerunCommand(ctx, item, r), what, { number, count, rerun: true });
+    const again = await runCheckStep(ctx, rerunCommand(ctx, item, r), what, {
+      note: { number, count, rerun: true },
+      onTimeout: "keep",
+    });
     // The record keeps the command as it was given.
     r = { ...again, cmd };
   }
@@ -106,7 +109,6 @@ export async function runCheckItems(ctx: Ctx, task: CycleRecord, items: CheckIte
   for (const item of items) {
     if (item.cmd.trim() !== "") number += 1;
     const r = await runItem(ctx, item, whatOf(item, task.id), number, count);
-    if (r.aborted) throw new Interrupted();
     runs.push(r);
     // Q1: a task check that timed out is red like any other: the lock is dropped, the attempt fails, and the next
     // attempt hears of it.

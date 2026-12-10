@@ -13,13 +13,13 @@ import { parseImplement } from "../../schemas-parse.js";
 import { runDir } from "../../store.js";
 import type { Role, CycleRecord } from "../../types.js";
 import { NetworkStop, roleCall } from "../call.js";
-import { Interrupted, resumeHint, type Ctx, type StepHandler, type TaskInfo } from "../context.js";
-import { driverCheck, requireAllowed } from "../driver-check.js";
+import { resumeHint, type Ctx, type StepHandler, type TaskInfo } from "../context.js";
+import { requireAllowed, runCheckStep } from "../driver-check.js";
 import { planName } from "../plan-file.js";
 import { DESIGN_WORKER, logMissingWorkers } from "../prompt-load.js";
 import { implementRoute } from "../plan-helpers.js";
 import { requireBranch } from "../role-bounds.js";
-import { taskOf, timedOutError, toLimit } from "../task-core.js";
+import { taskOf, toLimit } from "../task-core.js";
 import { failAttempt } from "./retry.js";
 import { taskNext } from "../transitions.js";
 import { specChanged, toSpecApprove } from "../spec-change.js";
@@ -118,9 +118,7 @@ export const START_NOTE = "its verify passed before the task started";
 async function startCheck(ctx: Ctx, task: CycleRecord, info: TaskInfo): Promise<void> {
   if (info.verify.trim() === "") return;
   const cmd = `.claude/bin/verify --dry ${task.id}`;
-  const r = await driverCheck(ctx, cmd, `${task.id} verify`);
-  if (r.aborted) throw new Interrupted();
-  if (r.timedOut) throw timedOutError(ctx, "start check", r);
+  const r = await runCheckStep(ctx, cmd, `${task.id} verify`, { onTimeout: { throw: "start check" } });
   if (!r.skipped && r.exit === 0) task.notes.push(`${START_NOTE}, so it may not test the task: check the plan's verify.`);
 }
 

@@ -4,8 +4,8 @@
  */
 import { failingText, type CheckRun } from "../checks.js";
 import { RunError } from "../errors.js";
-import { Interrupted, resumeHint, type Ctx, type StepHandler } from "./context.js";
-import { driverCheck, type CheckNote } from "./driver-check.js";
+import { resumeHint, type Ctx, type StepHandler } from "./context.js";
+import { runCheckStep, type CheckNote } from "./driver-check.js";
 import { settleLoad } from "./load-guard.js";
 import { requireClean } from "./role-bounds.js";
 import { checks } from "./cycle/checks.js";
@@ -14,14 +14,14 @@ import { commit } from "./cycle/commit.js";
 import { implement } from "./cycle/implement.js";
 import { review } from "./cycle/review.js";
 import { earlierGreenRun, headTree, noteGreen } from "./test-files.js";
-import { timedOutError } from "./task-core.js";
 import type { StepKind } from "./transitions.js";
 
 /** One run of `test` for base-check: an abort or a check past its limit ends the step; the failing lines are logged. */
 async function runBase(ctx: Ctx, note: CheckNote = {}): Promise<CheckRun> {
-  const r = await driverCheck(ctx, ctx.cfg.commands.test, "commands.test", note);
-  if (r.aborted) throw new Interrupted();
-  if (r.timedOut) throw timedOutError(ctx, "base-check", r, note.rerun ? "The base check was rerun after timeouts." : "");
+  const r = await runCheckStep(ctx, ctx.cfg.commands.test, "commands.test", {
+    note,
+    onTimeout: { throw: "base-check", extra: note.rerun ? "The base check was rerun after timeouts." : "" },
+  });
   // A flaky test can be green on the next run, so its name is kept now: in progress.log.
   for (const line of r.failing?.split("\n") ?? []) ctx.progress.line(line);
   return r;

@@ -8,8 +8,8 @@ import { checkAllowed } from "../../allow-list.js";
 import { writeRun } from "../../store.js";
 import { isTaskDone } from "../../task-ids.js";
 import { A, decisionFacts, Facts, GateChanged, invalid, readLine, sha256, showCard, type CardInput } from "../card.js";
-import { Interrupted, newTask, resumeHint, type Ctx, type StepHandler } from "../context.js";
-import { driverCheck } from "../driver-check.js";
+import { newTask, resumeHint, type Ctx, type StepHandler } from "../context.js";
+import { runCheckStep } from "../driver-check.js";
 import { deletePlan, planPath, planSha256, readPlan, readSpec, type PlanSubtask } from "../plan-file.js";
 import { specChanged, toSpecApprove } from "../spec-change.js";
 import { allowFailed, effectiveList, implementRoute, planTaskInfo } from "../plan-helpers.js";
@@ -211,8 +211,7 @@ async function greenOnBase(ctx: Ctx, view: PlanView): Promise<Set<string>> {
   for (const t of view.tasks) {
     if (kept.has(t.id) || view.refused.has(t.id) || t.verify.trim() === "") continue;
     // Through `verify --dry`, as the start check does: guarded like any verify, and nothing is recorded (AC-63).
-    const r = await driverCheck(ctx, `.claude/bin/verify --dry ${t.id}`, `${t.id} verify`);
-    if (r.aborted) throw new Interrupted();
+    const r = await runCheckStep(ctx, `.claude/bin/verify --dry ${t.id}`, `${t.id} verify`, { onTimeout: "keep" });
     if (!r.skipped && !r.timedOut && r.exit === 0) green.add(t.id);
   }
   return green;
