@@ -335,6 +335,23 @@ describe("allowed --list: the effective list (allow1 AC-4)", () => {
   });
 });
 
+describe("allowed: commands.generate (fix-1)", () => {
+  it("fix-1: with no run.allowedCommands each generate command is allowed and an unknown one is refused", () => {
+    const dir = deployHarness();
+    const gates = JSON.parse(readFileSync(join(dir, ".claude/gates.json"), "utf-8")) as { run?: { allowedCommands?: unknown }; commands?: Record<string, unknown> };
+    expect(gates.run?.allowedCommands).toBeUndefined();
+    patchGates(dir, { commands: { ...(gates.commands ?? {}), generate: ["pnpm codemap", "node scripts/gen.mjs"] } });
+    for (const command of ["pnpm codemap", "node scripts/gen.mjs"]) {
+      const r = run(dir, command);
+      expect(r.code, `${command}\n${r.out}${r.err}`).toBe(0);
+      expect(r.out).toBe("");
+    }
+    const bad = run(dir, "pnpm unknown-thing");
+    expect(bad.code).toBe(1);
+    expect(bad.out).toBe("refused: not on the list: pnpm unknown-thing\n");
+  });
+});
+
 /** A deployed harness whose gates.json gets `run.allowedCommands: value` exactly. */
 function setting(value: unknown): string {
   const dir = deployHarness();

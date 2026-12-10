@@ -178,6 +178,9 @@ it here first.
 - **Step** — one unit of the pipeline the driver executes: scout, clarify, spec, plan, base-check, implement, checks,
   review, commit; a gate is a step that waits for the human. Not a *stage*: a stage is planned work with a
   spec.
+- **Generator** — a script that writes a file from the code (`pnpm codemap` writes `CODEMAP.md`). It is listed in
+  `commands.generate`. The driver runs it after implement and commits its output. No role edits its output by
+  hand (ADR 0019 section 4).
 - **Run** — one execution of the pipeline for one piece of work; its state is the **run file**
   (`.claude/tmp/runs/<run id>/run.json`), written only by the driver.
 - **Run environment** — the `env` object of the run file: the OS platform and release, the Node version, the

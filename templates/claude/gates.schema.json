@@ -51,8 +51,7 @@
         "full": {
           "type": "string",
           "description": "The full check, for example all the fast and slow tests. The driver runs it at gate:measure of a story run, after all sub-tasks, even if an earlier check was green on the same tree. A task run does not run it. Optional; empty by default."
-        }
-        ,
+        },
         "generate": {
           "type": "array",
           "items": { "type": "string" },
