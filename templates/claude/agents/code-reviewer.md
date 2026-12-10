@@ -37,6 +37,8 @@ You are a code reviewer. For each file: run pattern greps → read context → c
    - A new copy of a shape that a block already owns is **blocking**: gate answer loop, check skip rule, end of
      a run, work tree snapshot, raw read of `gates.json` or of the plan file. The finding names the block to
      extend (see the Blocks section of CODEMAP.md).
+   - A list or rule the diff adds that already lives in another place (code, gates.json, gates.schema.json, a
+     skill, an agent, a doc) is a **warning**; the finding names both places and which one should be the source.
    - As a **suggestion**: what the diff makes dead, such as an export no one imports or a key no one reads.
 
 **Important:** when the reviewer-invoker mentions a specific flagged anti-pattern, **also grep the

@@ -11,6 +11,7 @@ import { ENTRY_GUARDS, readBaseline, scan, scanClones, scanDead } from "./arch-s
 import { countHeaderless } from "./arch/headers.mjs";
 import { isCommentLine, tsFiles } from "./arch/core.mjs";
 import { scanTests } from "./arch/tests.mjs";
+import { scanDupLists } from "./arch/dup-lists.mjs";
 
 const wordOf = (fn) => new RegExp(`(^|[^A-Za-z0-9_$])${fn}([^A-Za-z0-9_$]|$)`);
 
@@ -57,6 +58,7 @@ export function audit(root) {
     ["places that call driverCheck", placesCalling(root, files, "driverCheck"), driverGuard.allowed.length],
   ].map(([name, count, baseline]) => ({ name, count, baseline, over: count > baseline }));
 
+  const dups = scanDupLists(root); // info only: no baseline, never in `rows`, never fails the audit
   const mapFile = path.join(root, "CODEMAP.md");
   const stale = !fs.existsSync(mapFile) || fs.readFileSync(mapFile, "utf8") !== buildCodemap(root);
   const over = rows.filter((r) => r.over);
@@ -66,7 +68,11 @@ export function audit(root) {
     "| Count | Now | Baseline | Status |",
     "| --- | --- | --- | --- |",
     ...rows.map((r) => `| ${r.name} | ${r.count} | ${r.baseline} | ${r.over ? "ABOVE BASELINE" : "ok"} |`),
+    `| duplicate rule lists | ${dups.count} | - | info |`,
     "",
+    ...(dups.count > 0
+      ? ["Duplicate rule lists (same items in two files):", ...dups.pairs.map(([a, b, items]) => `- \`${a}\` and \`${b}\`: ${items.join(", ")}`), ""]
+      : []),
     `Dead exports used by tests only: ${testsOnly.length}`,
     "",
     `CODEMAP.md: ${stale ? "STALE (run `pnpm codemap`)" : "fresh"}`,
