@@ -96,7 +96,7 @@ Layer: driver core uses only the shared kernel
 - `run-file-changes.ts` — Run file validation for a task's test change lists: `allowedChanges`, `pendingChanges`, `listedChanges` and `passedChanges`.
 - `run-file-fields.ts` — The field checks the run file validation is built from: each returns the typed value or throws `Malformed` with the field name.
 - `run-file-load.ts` — The load guard's fields of a run file (Q1): the `load` of a step entry and the `loadStop` of a gate:limit stop.
-- `run-file-measure.ts` — Run file validation for the fields that gate:measure writes: `measures`, `greenTree`, `greenTestCmd` and `greenRuns`.
+- `run-file-measure.ts` — Run file validation for the fields that gate:measure writes: `measures` and `greenRuns`.
 - `run-file-records.ts` — The checks of the records inside a run file: a task's check, a gate, an answer, a card, a step time, and the rest.
 - `run-file.ts` — Run file validation: builds a fresh `RunFile` from parsed JSON, or names the first bad field.
 - `schemas-parse.ts` — Typed parsing of role outputs: each `parse*` validates with `validateOutput` (schemas.ts), then returns the typed value or the mismatch text.

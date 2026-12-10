@@ -1,5 +1,6 @@
 /**
- * Run file validation for the fields that gate:measure writes: `measures`, `greenTree`, `greenTestCmd` and `greenRuns`.
+ * Run file validation for the fields that gate:measure writes: `measures` and `greenRuns`. It also reads the deprecated
+ * `greenTree` and `greenTestCmd` (K5: no longer written), so an old run file still loads.
  * `run-file.ts` calls it and passes its own checks, so a bad field names the same field as before.
  * It lives here because `run-file.ts` is over the 300-line limit (ADR 0012).
  */
@@ -19,7 +20,7 @@ export function measureFields(o: Record<string, unknown>, c: MeasureChecks): Mea
   return {
     // measure2: a run file from before this stage has none.
     ...(o.measures === undefined ? {} : { measures: c.measures(o.measures) }),
-    // Q1: a run file from before this stage has none.
+    // @deprecated greenTree and greenTestCmd: no longer written; an old run file may still hold them.
     ...(o.greenTree === undefined ? {} : { greenTree: c.gitId(o.greenTree, "greenTree") }),
     ...(o.greenTestCmd === undefined ? {} : { greenTestCmd: nonEmpty(o.greenTestCmd, "greenTestCmd", c) }),
     ...(o.greenRuns === undefined ? {} : { greenRuns: greenRuns(o.greenRuns, c) }),

@@ -241,15 +241,7 @@ export const measureGate: StepHandler = async (ctx) => {
   // AC-2: every measurement green or skipped; a red final check keeps its answers on gate:accept (A6).
   // A changed source: the answers were meant for another card; gate:accept refuses them as v04 AC-68 does.
   if (!m.results.some(isRed)) {
-    // Q1: a green gate:measure on a clean tree records the tree and the test command (base-check reads `greenRuns`).
-    // A skipped tests measurement (an empty commands.test) saves nothing.
-    const test = ctx.cfg.commands.test;
-    const tests = m.results.find((x) => x.name === "tests");
-    const ranTests = tests !== undefined && !tests.skipped && tests.exit === 0 && test.trim() !== "" && tests.cmd === test;
-    if (tree !== null && ranTests && (m.final === null || m.final.exit === 0)) {
-      ctx.run.greenTree = tree;
-      ctx.run.greenTestCmd = test;
-    }
+    // K5: gate:measure no longer writes greenTree and greenTestCmd; no code read them (base-check reads `greenRuns`).
     return { type: "measured", unseen: changed };
   }
   // Q1: the human accepted this same red health with a reason; only fix task commits changed the tree. Keep the answer.

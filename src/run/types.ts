@@ -260,9 +260,9 @@ export interface RunFile {
   env?: RunEnv;
   /** The last measurements before gate:accept (measure2). Optional: an older run file has none. */
   measures?: Measures;
-  /** Q1: the tree hash of HEAD when gate:measure found every measurement green on a clean tree. Optional. */
+  /** @deprecated Never read and no longer written; kept so an old run file loads. */
   greenTree?: string;
-  /** Q1: the test command that ran green on `greenTree`. */
+  /** @deprecated Never read and no longer written; kept so an old run file loads. */
   greenTestCmd?: string;
   /**
    * Q1: the commands this run saw exit 0 on a clean tree, so gate:measure does not run them again there, and a later
