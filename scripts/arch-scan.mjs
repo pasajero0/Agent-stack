@@ -9,6 +9,7 @@ import { CLONE_MIN, DATA_FILES, scanClones, tokenize } from "./arch/clones.mjs";
 import { DEAD_ENTRY_FILES, scanDead } from "./arch/dead.mjs";
 import { ENTRY_GUARDS, ENTRY_RULE, scanEntries } from "./arch/entry.mjs";
 import { LAYERS, scanLayers } from "./arch/layers.mjs";
+import { scanTests } from "./arch/tests.mjs";
 
 export {
   CLONE_MIN,
@@ -59,6 +60,19 @@ function main() {
   if (headerless > (file.headerless ?? 0)) {
     console.error(`arch-scan: ${headerless} files without a header, baseline allows ${file.headerless ?? 0}`);
     fresh += headerless - (file.headerless ?? 0);
+  }
+  const found = scanTests(root);
+  for (const [label, list, known] of [
+    ["test files that read the repo's own .claude/", found.claude, file.testsReadClaude ?? []],
+    ["test files that make a temp folder and never remove it", found.tmp, file.testsLeakTemp ?? []],
+  ]) {
+    console.log(`${label}: ${list.length} (baseline ${known.length})`);
+    const fixed = known.filter((f) => !list.includes(f));
+    if (fixed.length > 0) console.log(`arch-scan: remove the fixed files from scripts/arch-baseline.json: ${fixed.join(", ")}`);
+    for (const f of list.filter((x) => !known.includes(x))) {
+      console.error(`new ${label}: ${f}`);
+      fresh++;
+    }
   }
   finish(fresh, clones.count, file.clones);
 }

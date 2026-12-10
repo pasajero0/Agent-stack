@@ -1,0 +1,30 @@
+// Machine-independence rule for tests. Counts test files that read the repo's own .claude/ folder, and test files that make temp folders and never remove them.
+import fs from "node:fs";
+import path from "node:path";
+import { tsFiles } from "./core.mjs";
+
+const ROOT_NAMES = "ROOT|REPO_ROOT|REPO|repoRoot|process\\.cwd\\(\\)";
+// join(ROOT, ".claude", ...), resolve(REPO_ROOT, ".claude/x"), join(process.cwd(), ".claude/x"): a path built from the repo root.
+const FROM_ROOT = new RegExp(`\\b(?:join|resolve)\\(\\s*(?:${ROOT_NAMES})\\s*,[^)]*["'\`]\\.claude\\b`);
+// A literal .claude/ path (resolved against the working folder) or a URL with .claude in it.
+const LITERAL = /\b(?:readFileSync|readdirSync|existsSync|statSync|readFile)\(\s*["'`]\.claude\/|new URL\(\s*["'`](?:\.\.\/)*\.claude\b/;
+const MKTEMP = /\bmkdtemp(?:Sync)?\(/;
+const REMOVE = /\b(?:rmSync|rm)\(/;
+
+/** True when the text reads a .claude/ path built from the repo root (not from a temp folder). */
+export const readsOwnClaude = (src) => FROM_ROOT.test(src) || LITERAL.test(src);
+
+/** True when the text makes a temp folder and has no rmSync or rm call. */
+export const leaksTemp = (src) => MKTEMP.test(src) && !REMOVE.test(src);
+
+/** `{ claude: [file], tmp: [file] }`: sorted test files under tests/ of the repo at `root`. */
+export function scanTests(root = ".") {
+  const claude = [];
+  const tmp = [];
+  for (const f of tsFiles(root, "tests")) {
+    const src = fs.readFileSync(path.join(root, f), "utf8");
+    if (readsOwnClaude(src)) claude.push(f);
+    if (leaksTemp(src)) tmp.push(f);
+  }
+  return { claude, tmp };
+}

@@ -253,3 +253,44 @@ describe("arch-scan", () => {
     expect(r.testsOnly.map((d) => d.name)).toEqual(["n"]);
   });
 });
+
+describe("arch-scan tests rule", () => {
+  // Built from pieces so this file itself holds no repo-root .claude/ path for the scanner to count.
+  const J = "jo" + "in";
+  const readClaude = (base: string): string =>
+    `import { readFileSync } from "node:fs";\nreadFileSync(${J}(${base}, ".claude", "gates.json"), "utf8");\n`;
+  type Found = { claude: string[]; tmp: string[] };
+  const load = async (): Promise<(r?: string) => Found> =>
+    ((await import(new URL("../../scripts/arch/tests.mjs", import.meta.url).href)) as { scanTests: (r?: string) => Found })
+      .scanTests;
+
+  it("tests1 AC-1: a test file that reads .claude/ from the repo root is counted, one that reads it from a temp folder is not", async () => {
+    put("tests/a.test.ts", readClaude("ROOT"));
+    put("tests/b.test.ts", readClaude("tmp"));
+    expect((await load())(root).claude).toEqual(["tests/a.test.ts"]);
+  });
+
+  it("tests1 AC-2: a file with mkdtempSync and no rmSync is counted, with both it is not", async () => {
+    put("tests/a.test.ts", 'const d = mkdtempSync(join(tmpdir(), "x-"));\n');
+    put("tests/b.test.ts", 'const d = mkdtempSync(join(tmpdir(), "x-"));\nrmSync(d, { recursive: true });\n');
+    expect((await load())(root).tmp).toEqual(["tests/a.test.ts"]);
+  });
+
+  it("tests1 AC-3: the baseline lists exactly the counted files of the repo, so a fixed file must leave it", async () => {
+    const file = JSON.parse(readFileSync(join(repo, "scripts/arch-baseline.json"), "utf8")) as {
+      testsReadClaude: string[];
+      testsLeakTemp: string[];
+    };
+    const found = (await load())(repo);
+    expect(found.claude).toEqual(file.testsReadClaude);
+    expect(found.tmp).toEqual(file.testsLeakTemp);
+  });
+
+  it("tests1 AC-4: pnpm arch-scan prints both counts", () => {
+    put("tests/a.test.ts", 'const d = mkdtempSync(join(tmpdir(), "x-"));\n');
+    const r = spawnSync(process.execPath, [fileURLToPath(scriptUrl), root], { encoding: "utf8" });
+    expect(r.stdout).toMatch(/read the repo's own \.claude\/: 0 \(baseline \d+\)/);
+    expect(r.stdout).toMatch(/never remove it: 1 \(baseline \d+\)/);
+    expect(r.status).toBe(1);
+  });
+});

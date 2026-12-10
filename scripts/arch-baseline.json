@@ -1,6 +1,27 @@
 {
   "clones": 42,
   "headerless": 0,
+  "testsReadClaude": [
+    "tests/eval/report.test.ts"
+  ],
+  "testsLeakTemp": [
+    "tests/detect/harness-params.test.ts",
+    "tests/eval/helpers.ts",
+    "tests/hooks/review-fixes.test.ts",
+    "tests/hooks/sandbox-tmp.test.ts",
+    "tests/run/engine-replace-verify.test.ts",
+    "tests/run/engine-route.test.ts",
+    "tests/run/engine-watch.test.ts",
+    "tests/run/gate.test.ts",
+    "tests/run/grill1-spec-prompt.test.ts",
+    "tests/run/portability-prompts.test.ts",
+    "tests/run/prompts-data-tags.test.ts",
+    "tests/run/prompts.test.ts",
+    "tests/run/size1-spec-budget.test.ts",
+    "tests/run/spec-review-loop.test.ts",
+    "tests/run/strip-frontmatter.test.ts",
+    "tests/run/workers-prompts.test.ts"
+  ],
   "dead": 192,
   "deadEntries": [
     {"file":"src/claude/gates.ts","name":"CHEAT_PATTERNS"},
