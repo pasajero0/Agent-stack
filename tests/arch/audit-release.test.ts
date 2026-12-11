@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { spawnSync } from "../child-env.js";
+import { seedCardTree } from "./card-tree.js";
 
 const repo = fileURLToPath(new URL("../..", import.meta.url));
 const script = join(repo, "scripts", "audit-release.mjs");
@@ -20,6 +21,7 @@ afterEach(() => {
 /** A tiny repo: one headed source file, a baseline with every count at 0, a fresh CODEMAP.md. */
 function makeRepo(baseline: Record<string, unknown>, source = "/** Adds. */\nexport const a = 1;\n"): string {
   const root = mkdtempSync(join(tmpdir(), "audit-"));
+  seedCardTree(root);
   mkdirSync(join(root, "src", "utils"), { recursive: true });
   mkdirSync(join(root, "scripts"), { recursive: true });
   mkdirSync(join(root, "tests"), { recursive: true });

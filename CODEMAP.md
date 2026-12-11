@@ -24,7 +24,7 @@
 | role | `src/run/adapters/prompts/` (its prompt; a role is a definition, not a new file in src/run/blocks/role/, ADR 0019 §2) | `Role` in `src/run/core/types/types.ts`; `roleSchemas` in `src/run/core/rules/role-schemas.ts`; `ROLE_TOOLS` in `src/run/adapters/claude/args.ts`; `CALL_ROLES` in `src/run/reports/stats/calls.ts` |
 | limit reason | `src/run/core/types/` | `LimitReason` in `src/run/core/types/types.ts` |
 | setting or limit value | `src/run/core/config/` | `DEFAULTS` in `src/run/core/config/config.ts` (a gates.json key, never a constant next to logic) |
-| report | `src/run/reports/stats/` or `src/run/reports/metrics/` | none; the builder names the real list when there is one |
+| report | `src/run/reports/stats/` or `src/run/reports/metrics/` | none |
 | type | the folder that uses it; `src/run/core/types/` when several folders use it (ADR 0019 §1b) | `src/run/core/types/types.ts` |
 | constant | `src/run/core/config/` | `src/run/core/config/lists.ts` |
 

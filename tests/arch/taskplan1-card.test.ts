@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { seedCardTree } from "./card-tree.js";
 
 const repo = fileURLToPath(new URL("../..", import.meta.url));
 const scriptUrl = new URL("../../scripts/codemap.mjs", import.meta.url).href;
@@ -65,5 +66,28 @@ describe("taskplan1 card", () => {
     mkdirSync(join(tmp, "scripts", "arch"), { recursive: true });
     writeFileSync(join(tmp, "scripts", "arch", "entry.mjs"), "// no names here\n");
     expect(() => buildCodemap(tmp)).toThrow(/recordGate/);
+  });
+
+  it("taskplan1 AC-2: a tree without src/run/blocks is still checked", () => {
+    tmp = mkdtempSync(join(tmpdir(), "card-"));
+    expect(() => buildCodemap(tmp)).toThrow(/Architecture card row/);
+  });
+
+  it("taskplan1 AC-2: a plain file where a folder cell names a folder fails", () => {
+    tmp = mkdtempSync(join(tmpdir(), "card-"));
+    seedCardTree(tmp);
+    rmSync(join(tmp, "src", "run", "flows", "gates"), { recursive: true });
+    writeFileSync(join(tmp, "src", "run", "flows", "gates"), "x");
+    expect(() => buildCodemap(tmp)).toThrow(/gate.*src\/run\/flows\/gates\/.*is not a folder/s);
+  });
+
+  it("taskplan1 AC-2: a seeded small tree passes, and the report row list is none", () => {
+    tmp = mkdtempSync(join(tmpdir(), "card-"));
+    seedCardTree(tmp);
+    expect(buildCodemap(tmp)).toContain("`src/run/reports/metrics/` | none |");
+  });
+
+  it("taskplan1 AC-2: a name is escaped before it goes into the whole word pattern", () => {
+    expect(source).toMatch(/name\.replace\(/);
   });
 });

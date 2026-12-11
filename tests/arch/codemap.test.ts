@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { seedCardTree } from "./card-tree.js";
 
 const repo = fileURLToPath(new URL("../..", import.meta.url));
 const scriptUrl = new URL("../../scripts/codemap.mjs", import.meta.url).href;
@@ -27,6 +28,7 @@ describe("codemap", () => {
 
   it("codemap1 AC-2: a new file shows in its folder section with its doc line, a file without one shows a dash", () => {
     tmp = mkdtempSync(join(tmpdir(), "codemap-"));
+    seedCardTree(tmp);
     mkdirSync(join(tmp, "src", "utils"), { recursive: true });
     mkdirSync(join(tmp, "src", "run"), { recursive: true });
     writeFileSync(join(tmp, "src", "utils", "a.ts"), "/**\n * Adds things. More text.\n */\nexport const a = 1;\n");
@@ -57,6 +59,7 @@ describe("codemap", () => {
     expect(docLine("export const x = 1;\n/** Describes y. */\nexport const y = 2;\n")).toBe("");
     expect(docLine("#!/usr/bin/env node\n// note\n/** The header. More. */\nimport a from './a.js';\n")).toBe("The header.");
     tmp = mkdtempSync(join(tmpdir(), "codemap-"));
+    seedCardTree(tmp);
     mkdirSync(join(tmp, "src", "utils"), { recursive: true });
     writeFileSync(join(tmp, "src", "utils", "d.ts"), 'import "./a.js";\n/** Only on f. */\nexport function f() {}\n');
     const section = buildCodemap(tmp).split("### src/utils")[1]?.split("###")[0] ?? "";
