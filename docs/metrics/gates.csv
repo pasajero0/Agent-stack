@@ -676,3 +676,6 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261211-063132,gate:accept,accept,2026-12-11T05:45:14.801Z,2026-12-11T05:45:23.234Z,8,no,chat,policy
 1,r-20261211-064828,gate:accept,reject,2026-12-11T05:58:50.673Z,2026-12-11T05:59:04.922Z,14,yes,chat,policy
 1,r-20261211-064828,gate:accept,accept,2026-12-11T06:10:08.567Z,2026-12-11T06:10:20.901Z,12,no,chat,policy
+1,r-20261211-071049,gate:limit,allow,2026-12-11T06:13:01.823Z,2026-12-11T06:13:20.560Z,19,yes,chat,policy
+1,r-20261211-071049,gate:accept,reject,2026-12-11T06:18:05.315Z,2026-12-11T06:18:23.144Z,18,yes,chat,policy
+1,r-20261211-071049,gate:accept,accept,2026-12-11T06:24:03.181Z,2026-12-11T06:24:13.441Z,10,no,chat,policy
