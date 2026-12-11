@@ -53,7 +53,7 @@
     "tests/run/strip-frontmatter.test.ts",
     "tests/run/workers-prompts.test.ts"
   ],
-  "dead": 59,
+  "dead": 58,
   "deadEntries": [
     {"file":"src/claude/gates.ts","name":"CHEAT_PATTERNS"},
     {"file":"src/claude/gates.ts","name":"monorepoDocsLayout"},
@@ -71,7 +71,6 @@
     {"file":"src/detect/harness-params.ts","name":"forgeFromRemote"},
     {"file":"src/run/blocks/check/checks.ts","name":"failingLines"},
     {"file":"src/run/core/config/command.ts","name":"HARNESS_FLOOR"},
-    {"file":"src/run/core/run-file/run-file-fields.ts","name":"Obj"},
     {"file":"src/run/adapters/env/deprecated.ts","name":"markReason"},
     {"file":"src/run/flows/task-cycle/checks.ts","name":"needsRerun"},
     {"file":"src/run/flows/task-cycle/implement.ts","name":"NETWORK_FEEDBACK"},

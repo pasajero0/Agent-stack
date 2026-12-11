@@ -40,7 +40,7 @@ const isTypeLike = (st) =>
  * Exported types, interfaces and enums of a file that an exported declaration of the same file reaches: directly, or
  * through another type of the file. A caller of an exported function never imports the types of its parameters.
  * Roots are the exported declarations that are not types (functions, constants, classes, `export default`). Only the
- * signature counts: type parameters, parameters, return type, the annotation of a constant, class heritage and public
+ * signature counts: type parameters, parameters, return type, the annotation of a constant, the signature of an arrow or function expression that initializes a constant, class heritage and public
  * members. A function body and a constant initializer do not count.
  */
 function typesReachedInFile(sf) {
@@ -104,7 +104,15 @@ function typesReachedInFile(sf) {
   const root = (st) => {
     if (ts.isFunctionDeclaration(st)) signature(st, new Set());
     else if (ts.isVariableStatement(st)) {
-      for (const d of st.declarationList.declarations) if (d.type) visit(d.type, new Set());
+      for (const d of st.declarationList.declarations) {
+        if (d.type) visit(d.type, new Set());
+        // An arrow function or function expression (also in parentheses, `as`, `satisfies`): its signature counts.
+        let init = d.initializer;
+        while (init && (ts.isParenthesizedExpression(init) || ts.isAsExpression(init) || ts.isSatisfiesExpression(init))) {
+          init = init.expression;
+        }
+        if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) signature(init, new Set());
+      }
     } else if (ts.isClassDeclaration(st)) {
       const sh = withParams(st, new Set());
       for (const p of st.typeParameters ?? []) visit(p, sh);

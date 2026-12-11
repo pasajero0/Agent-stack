@@ -94,6 +94,21 @@ describe("dead export scan: types", () => {
     expect(deadNames()).toEqual(["Priv"]);
   });
 
+  it("dead-types: the return type of an exported arrow constant is in use", () => {
+    write("src/a.ts", "export type Ret = { n: number };\nexport const make = (): Ret => ({ n: 1 });\n");
+    write("src/b.ts", 'import { make } from "./a.js";\nmake();\n');
+    expect(deadNames()).toEqual([]);
+  });
+
+  it("dead-types: a type used only in the body of an exported arrow constant stays dead", () => {
+    write(
+      "src/a.ts",
+      "export type Body = { n: number };\nexport const make = (): number => { const x: Body = { n: 1 }; return x.n; };\n",
+    );
+    write("src/b.ts", 'import { make } from "./a.js";\nmake();\n');
+    expect(deadNames()).toEqual(["Body"]);
+  });
+
   it("dead-types: an unused exported function stays dead", () => {
     write("src/a.ts", "export function unused(): number { return 1; }\n");
     expect(deadNames()).toEqual(["unused"]);
