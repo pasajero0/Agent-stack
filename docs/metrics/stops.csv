@@ -187,3 +187,4 @@ format,run_id,task,reason,answer,time
 1,r-20261210-231246,task-1,tests-changed,allow,2026-12-10T22:18:47.890Z
 1,r-20261210-232858,task-1,test-conflict,allow,2026-12-10T22:29:23.310Z
 1,r-20261210-234449,task-1,test-conflict,allow,2026-12-10T22:45:07.877Z
+1,r-20261211-031433,task-1,test-conflict,retry,2026-12-11T02:24:00.237Z
