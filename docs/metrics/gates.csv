@@ -662,3 +662,5 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261211-045158,gate:accept,reject,2026-12-11T04:03:47.613Z,2026-12-11T04:04:09.201Z,22,yes,chat,policy
 1,r-20261211-045158,gate:accept,accept,2026-12-11T04:14:01.609Z,2026-12-11T04:14:18.101Z,16,no,chat,policy
 1,r-20261211-051433,gate:accept,accept,2026-12-11T04:19:06.998Z,2026-12-11T04:19:37.153Z,30,no,chat,policy
+1,r-20261211-052106,gate:limit,allow,2026-12-11T04:22:11.278Z,2026-12-11T04:22:32.627Z,21,yes,chat,policy
+1,r-20261211-052106,gate:accept,accept,2026-12-11T04:31:34.700Z,2026-12-11T04:31:48.430Z,14,no,chat,policy

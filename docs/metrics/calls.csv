@@ -1451,3 +1451,7 @@ format,run_id,call_no,role,step_no,step,model,effort,outcome,turns,duration_ms,c
 1,r-20261211-051433,1,plan,2,plan,opus,,ok,4,5133,0.092499,4,577,20481,9545,0
 1,r-20261211-051433,2,implement,3,implement:task-1,sonnet,low,ok,5,7264,0.077912,8,655,75803,15779,0
 1,r-20261211-051433,3,review,5,review:task-1,opus,,ok,4,4471,0.128645,4,458,24207,14232,0
+1,r-20261211-052106,1,plan,2,plan,opus,,ok,10,16013,0.269089,8,1841,74874,27117,0
+1,r-20261211-052106,2,implement,3,implement:task-1,sonnet,low,ok,31,40522,0.231846,14,5983,222897,37252,0
+1,r-20261211-052106,3,implement,7,implement:task-1,opus,high,ok,8,32282,0.268049,12,2017,154077,24498,0
+1,r-20261211-052106,4,review,9,review:task-1,opus,,ok,3,5379,0.181684,4,539,29589,20459,0
