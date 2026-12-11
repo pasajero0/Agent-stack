@@ -54,7 +54,7 @@
     "tests/run/strip-frontmatter.test.ts",
     "tests/run/workers-prompts.test.ts"
   ],
-  "dead": 104,
+  "dead": 107,
   "deadEntries": [
     {"file":"src/claude/gates.ts","name":"CHEAT_PATTERNS"},
     {"file":"src/claude/gates.ts","name":"CodeBy"},
@@ -136,6 +136,9 @@
     {"file":"src/run/reports/metrics/steps-table.ts","name":"CallValues"},
     {"file":"src/run/core/rules/call-result.ts","name":"DENIAL_MAX"},
     {"file":"src/run/core/rules/call-result.ts","name":"denialLine"},
+    {"file":"src/run/core/rules/brief.ts","name":"checkBrief"},
+    {"file":"src/run/core/rules/brief.ts","name":"readBrief"},
+    {"file":"src/run/core/rules/brief.ts","name":"renderBrief"},
     {"file":"src/run/adapters/process/outer-sandbox.ts","name":"SeatbeltProbe"},
     {"file":"src/run/adapters/process/outer-sandbox.ts","name":"TOKEN_FILE"},
     {"file":"src/run/adapters/process/outer-sandbox.ts","name":"detectOuterSandbox"},

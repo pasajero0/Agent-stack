@@ -1,6 +1,7 @@
 /** JSON schemas of role outputs (for `--json-schema`). Spec: docs/specs/v04/SPEC.md, "Role outputs". The hand-written validation is in schemas.ts. */
-import { SIZES } from "../config/lists.js";
+import { MAX_BRIEF_FILES, MAX_BRIEF_GOAL, NEW_THING_KINDS, SIZES } from "../config/lists.js";
 import type { Role } from "../types/types.js";
+import { COMPLEXITIES, TIERS } from "../../../shared/routing-check.js";
 
 export interface RoleSchema {
   type: "object";
@@ -109,6 +110,31 @@ export const roleSchemas: Record<Role, RoleSchema> = {
         },
       },
       needsHumanDecision: strArray,
+      // taskplan1 Contract: required in a task run (with tasks []), refused in a story run; parsePlanOut checks the mode.
+      brief: {
+        type: "object",
+        required: ["goal", "tier", "complexity", "files", "newThings", "verify"],
+        properties: {
+          goal: { type: "string", minLength: 1, maxLength: MAX_BRIEF_GOAL },
+          tier: { enum: [...TIERS] },
+          complexity: { enum: [...COMPLEXITIES] },
+          files: { type: "array", minItems: 1, maxItems: MAX_BRIEF_FILES, items: { type: "string", minLength: 1 } },
+          newThings: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["kind", "name", "folder", "extends"],
+              properties: {
+                kind: { enum: [...NEW_THING_KINDS] },
+                name: { type: "string", minLength: 1 },
+                folder: { type: "string", minLength: 1 },
+                extends: { type: "string", minLength: 1 },
+              },
+            },
+          },
+          verify: { type: "string", minLength: 1 },
+        },
+      },
     },
   },
   // scout1: every item is checked (one bad item is a schema ending, AC-10); no maxItems, so a long list passes (AC-21).

@@ -1,9 +1,11 @@
 /** Hand-written validation of role outputs, and their types. Parsing into typed values is in schemas-parse.ts. Spec: docs/specs/v04/SPEC.md, "Role outputs". The JSON schemas are in role-schemas.ts. */
 import { COMMIT_TYPES } from "./role-schemas.js";
 import { cleanFindingText } from "./finding-text.js";
-import { SIZES, type Size } from "../config/lists.js";
+import { NEW_THING_KINDS, SIZES, type NewThingKind, type Size } from "../config/lists.js";
 import type { ImplementBase } from "./listed-changes.js";
 import type { Role, SpecOutput, SpecReviewFinding } from "../types/types.js";
+import type { Complexity, Tier } from "../types/types-modules.js";
+import { COMPLEXITIES, TIERS } from "../../../shared/routing-check.js";
 import { isRecord } from "../../../utils/is-record.js";
 
 export { roleSchemas, type CommitType, type RoleSchema } from "./role-schemas.js";
@@ -35,11 +37,31 @@ export interface ClarifyOutput {
 
 export type { SpecOutput, SpecReviewFinding };
 
+/** One new thing of a task brief: where it goes and which list it extends ("none" when no list). taskplan1 Contract. */
+interface BriefNewThing {
+  kind: NewThingKind;
+  name: string;
+  folder: string;
+  extends: string;
+}
+
+/** The task brief of a task run (taskplan1 Contract). Its shape is checked here; its content by checkBrief (brief.ts). */
+export interface Brief {
+  goal: string;
+  tier: Tier;
+  complexity: Complexity;
+  files: string[];
+  newThings: BriefNewThing[];
+  verify: string;
+}
+
 export interface PlanOutput {
   summary: string;
   /** Checked as a valid plan by the plan step (parsePlan), not here. */
   tasks: unknown[];
   needsHumanDecision: string[];
+  /** Task mode only, and required there (taskplan1 AC-7). */
+  brief?: Brief;
 }
 
 /** The scout's output (scout1): its map entries, before the entry checks. */
@@ -90,6 +112,35 @@ function pair(v: unknown, a: string, b: string): boolean {
 
 function nonEmpty(v: unknown): boolean {
   return isStr(v) && v.trim() !== "";
+}
+
+const BRIEF_SHAPE =
+  "brief must be {goal, tier S|M|L, complexity low|medium|high, files: string[], newThings: {kind, name, folder, extends}[], verify}";
+
+function newThingOf(v: unknown): BriefNewThing | null {
+  if (!isRecord(v) || !isStr(v.name) || !isStr(v.folder) || !isStr(v.extends)) return null;
+  const kind = NEW_THING_KINDS.find((k) => k === v.kind);
+  return kind === undefined ? null : { kind, name: v.name, folder: v.folder, extends: v.extends };
+}
+
+/** The typed brief when `v` has the Contract's shape (fields and enums), else the mismatch text. The content is checkBrief's. */
+export function briefOf(v: unknown): Brief | string {
+  if (!isRecord(v) || !isStr(v.goal) || !isStr(v.verify) || !Array.isArray(v.files) || !v.files.every(isStr)) return BRIEF_SHAPE;
+  const tier = TIERS.find((t) => t === v.tier);
+  const complexity = COMPLEXITIES.find((c) => c === v.complexity);
+  if (tier === undefined || complexity === undefined || !Array.isArray(v.newThings)) return BRIEF_SHAPE;
+  const newThings: BriefNewThing[] = [];
+  for (const t of v.newThings) {
+    const thing = newThingOf(t);
+    if (thing === null) return `${BRIEF_SHAPE}; kind is one of ${NEW_THING_KINDS.join(", ")}`;
+    newThings.push(thing);
+  }
+  return { goal: v.goal, tier, complexity, files: [...v.files], newThings, verify: v.verify };
+}
+
+function briefMismatch(v: unknown): string | null {
+  const b = briefOf(v);
+  return isStr(b) ? b : null;
 }
 
 function checkClarify(o: Obj): string | null {
@@ -183,7 +234,9 @@ export function validateOutput(role: Role, value: unknown): string | null {
     case "plan":
       if (!isStr(value.summary)) return "summary must be a string";
       if (!Array.isArray(value.tasks)) return "tasks must be an array";
-      return isStrArray(value.needsHumanDecision) ? null : "needsHumanDecision must be a string array";
+      if (!isStrArray(value.needsHumanDecision)) return "needsHumanDecision must be a string array";
+      // The mode rules (task mode requires brief, story mode refuses it) are parsePlanOut's.
+      return value.brief === undefined ? null : briefMismatch(value.brief);
     case "scout":
       return checkScout(value);
     case "implement":

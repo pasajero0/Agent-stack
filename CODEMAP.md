@@ -203,7 +203,7 @@ Layer: driver core imports core only
 - `command.ts` — How hints name the driver, and the harness floor.
 - `config.ts` — Reads the driver config of a repository from `.claude/gates.json` and fills in the defaults.
 - `gates-raw.ts` — The one raw read of `.claude/gates.json` in the driver: builds the path once, reads and parses, never throws.
-- `lists.ts` — Lists the driver core writes once: the deferrable limit kinds and the request sizes.
+- `lists.ts` — Lists the driver core writes once: the deferrable limit kinds, the request sizes and the task brief limits.
 - `modes.ts` — What a run mode does.
 - `plan-path.ts` — Where a story's plan file is.
 - `routing.ts` — The routing block of `.claude/gates.json`: which model and effort a task runs on.
@@ -215,6 +215,7 @@ Layer: driver core imports core only
 Layer: driver core imports core only
 
 - `ac-titles.ts` — Q1, defect 127: the tests of a diff that pin an acceptance criterion and were changed.
+- `brief.ts` — The task brief's content checks and its file text (taskplan1 Contract, AC-7).
 - `call-result.ts` — Classifying the parsed `result` event of one Claude call: how the call ended, and its name in the stats.
 - `errors.ts` — A refusal or error the driver reports to the user; `exitCode` is the process exit code.
 - `finding-text.ts` — The m1 cleaning of a spec finding text.
@@ -452,7 +453,8 @@ Layer: helpers take nothing
 - src/run/core/config → src/run/core/rules: 4
 - src/run/core/config → src/shared: 4
 - src/run/core/config → src/utils: 4
-- src/run/core/rules → src/run/core/config: 3
+- src/run/core/rules → src/run/core/config: 5
+- src/run/core/rules → src/shared: 2
 - src/run/core/rules → src/utils: 4
 - src/run/core/run-file → src/run/core/config: 5
 - src/run/core/run-file → src/run/core/rules: 1

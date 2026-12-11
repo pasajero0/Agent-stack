@@ -1,9 +1,12 @@
 /** Typed parsing of role outputs: each `parse*` validates with `validateOutput` (schemas.ts), then returns the typed value or the mismatch text. */
 import { COMMIT_TYPES, type CommitType } from "./role-schemas.js";
 import { SIZES } from "../config/lists.js";
+import { plansStory } from "../config/modes.js";
 import { listedField, type ImplementBase } from "./listed-changes.js";
 import { isRecord } from "../../../utils/is-record.js";
+import type { Mode } from "../types/types.js";
 import {
+  briefOf,
   isConflict,
   isStr,
   validateOutput,
@@ -93,11 +96,20 @@ export function parseScout(v: unknown): ScoutOutput | string {
   return { entries };
 }
 
-export function parsePlanOut(v: unknown): PlanOutput | string {
+/**
+ * Validates against the plan schema, then applies the mode (taskplan1 AC-7): task mode requires `brief` and an empty
+ * `tasks`; story and plan mode refuse `brief`. The brief's content is checked by checkBrief (brief.ts), not here.
+ */
+export function parsePlanOut(v: unknown, mode: Mode = "story"): PlanOutput | string {
   const err = validateOutput("plan", v);
   if (err !== null) return err;
   if (!isRecord(v) || !isStr(v.summary) || !Array.isArray(v.tasks)) return "output must be an object";
-  return { summary: v.summary, tasks: v.tasks, needsHumanDecision: strings(v.needsHumanDecision) };
+  const out: PlanOutput = { summary: v.summary, tasks: v.tasks, needsHumanDecision: strings(v.needsHumanDecision) };
+  if (plansStory(mode)) return v.brief === undefined ? out : "brief is for a task run only; leave it out";
+  if (v.tasks.length > 0) return "tasks must be [] in a task run; put the plan in brief";
+  if (v.brief === undefined) return "brief is required in a task run";
+  const brief = briefOf(v.brief);
+  return isStr(brief) ? brief : { ...out, brief };
 }
 
 export function parseImplement(v: unknown): ImplementOutput | string {
