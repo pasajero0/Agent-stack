@@ -39,6 +39,7 @@ CI runs on every commit sent to `main`, `release/**` and `hotfix/**`, and on eve
 | `<stage>` | a commit `agent-stack run` makes for a stage with a folder in `docs/specs/`: `feat(c1): …` |
 | `task` | a commit of `agent-stack run task`: one change with no spec, `fix(task): …` |
 | `quick` | an old scope: new commits do not use it. It stays so commits made before ADR 0015 still pass |
+| `hire1` | an old scope: three commits made before the revert of its spec folder use it. New commits must not use it |
 
 Tests take the scope of the code they test: `test(hooks): …`.
 
