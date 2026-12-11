@@ -16,6 +16,11 @@ function contributingScopes(): string[] {
 
 describe("commit scopes: one list (0.4.5)", () => {
   it("CONTRIBUTING's scope table and commitlint's SCOPES name the same scopes", () => {
-    expect(contributingScopes()).toEqual([...SCOPES].sort());
+    // `hire1` is an old scope kept only for commits made before the revert; CONTRIBUTING does not list it.
+    expect(contributingScopes()).toEqual(SCOPES.filter((s) => s !== "hire1").sort());
+  });
+
+  it("hire1 stays in SCOPES as an old scope", () => {
+    expect(SCOPES).toContain("hire1");
   });
 });

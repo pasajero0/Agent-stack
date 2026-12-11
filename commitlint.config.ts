@@ -4,8 +4,10 @@ import { readdirSync } from "node:fs";
  * Scopes from CONTRIBUTING.md: code areas, doc kinds, a task run of the driver, a spec with its release.
  * `quick` is an old scope: it is kept only so commits made before ADR 0015 still pass, because CI checks every
  * commit of a pull request with this config. New commits of a task run use `task`.
+ * `hire1` is an old scope in the same way: three commits made before the revert of docs/specs/hire1 use it, and
+ * the spec folder is gone, so it stays only to let those commits pass.
  */
-export const SCOPES = ["run", "hooks", "harness", "cli", "ci", "deps", "release", "readme", "changelog", "glossary", "adr", "contributing", "task", "quick"];
+export const SCOPES = ["run", "hooks", "harness", "cli", "ci", "deps", "release", "readme", "changelog", "glossary", "adr", "contributing", "task", "quick", "hire1"];
 const SPEC_SCOPE = /^[a-z]+-\d+\.\d+\.\d+$/;
 
 /**
