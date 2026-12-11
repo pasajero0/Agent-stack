@@ -8,6 +8,14 @@ export type DeferLimit = (typeof DEFER_LIMITS)[number];
 export const SIZES = ["task", "story", "epic"] as const;
 export type Size = (typeof SIZES)[number];
 
+/** The roles the driver calls Claude in. */
+export const ROLES = ["clarify", "spec", "plan", "scout", "implement", "review"] as const;
+export type Role = (typeof ROLES)[number];
+
+/** The path of a run: `task` is one change, `story` is a feature (ADR 0015), `plan` is a story's planner alone (ADR 0016). */
+export const RUN_MODES = ["task", "story", "plan"] as const;
+export type Mode = (typeof RUN_MODES)[number];
+
 /** taskplan1 AC-7: a task brief names 1 to this many files. */
 export const MAX_BRIEF_FILES = 20;
 

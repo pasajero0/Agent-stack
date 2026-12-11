@@ -5,6 +5,7 @@
 import { DEFECTS_COLUMNS } from "../metrics/defects-table.js";
 import { GATES_COLUMNS, gatesRows } from "../metrics/gates-table.js";
 import type { Cell } from "../metrics/csv.js";
+import { RUN_MODES } from "../../core/config/lists.js";
 import { hasTaskCommit } from "../../core/rules/task-ids.js";
 import type { RunStats } from "./collect.js";
 import { windowRuns } from "./slo.js";
@@ -34,8 +35,7 @@ const isHuman = (row: readonly Cell[]): boolean => {
 };
 
 export function buildFactory(runs: readonly RunStats[], defects: readonly (readonly Cell[])[]): Factory {
-  const counted = (["task", "story", "plan"] as const)
-    .flatMap((m) => windowRuns([...runs], m))
+  const counted = RUN_MODES.flatMap((m) => windowRuns([...runs], m))
     .sort((a, b) => (a.run.id < b.run.id ? -1 : a.run.id > b.run.id ? 1 : 0));
 
   let nonHuman = 0;

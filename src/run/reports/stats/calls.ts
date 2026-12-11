@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../../utils/is-record.js";
+import { ROLES } from "../../core/config/lists.js";
 import { classify, statsKind } from "../../core/rules/call-result.js";
 import { validateOutput } from "../../core/rules/schemas.js";
 import type { Role, RunFile } from "../../core/types/types.js";
@@ -10,7 +11,8 @@ type CallKind = "ok" | "schema" | "max-turns" | "exec-error" | "budget" | "infra
 
 /** The outcome order everywhere (AC-5). */
 export const CALL_KINDS: readonly CallKind[] = ["ok", "schema", "max-turns", "exec-error", "budget", "infra", "killed", "unreadable"];
-export const CALL_ROLES: readonly Role[] = ["scout", "clarify", "spec", "plan", "implement", "review"];
+/** The display order: scout, clarify, then the other roles in the order of ROLES. */
+export const CALL_ROLES: readonly Role[] = ["scout", "clarify", ...ROLES.filter((r) => r !== "scout" && r !== "clarify")];
 
 export interface RoleCalls {
   calls: number;

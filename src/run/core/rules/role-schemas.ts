@@ -100,8 +100,8 @@ export const roleSchemas: Record<Role, RoleSchema> = {
           properties: {
             id: { type: "string" },
             ac: strArray,
-            tier: { enum: ["S", "M", "L"] },
-            complexity: { enum: ["low", "medium", "high"] },
+            tier: { enum: [...TIERS] },
+            complexity: { enum: [...COMPLEXITIES] },
             splitReason: { type: "string" },
             desc: { type: "string" },
             verify: { type: "string" },

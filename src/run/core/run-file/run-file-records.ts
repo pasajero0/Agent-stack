@@ -2,7 +2,7 @@
 import type { CleanupRecord, CleanupWhen } from "../types/types.js";
 import type { RunEnv } from "../../adapters/env/env.js";
 import { parseCell } from "../config/routing.js";
-import { DEFER_LIMITS } from "../config/lists.js";
+import { DEFER_LIMITS, ROLES } from "../config/lists.js";
 import {
   arr,
   bad,
@@ -222,7 +222,6 @@ export function envOf(v: unknown): RunEnv {
   };
 }
 
-const ROLES: readonly Role[] = ["clarify", "spec", "plan", "scout", "implement", "review"];
 
 export function quietStop(v: unknown, f: string): QuietStop {
   const o = obj(v, f);

@@ -2,6 +2,7 @@
  * The step order as an explicit table: (step, event) → new `next`. Spec: docs/specs/v04/SPEC.md,
  * "Model and state transitions". The engine never takes the next step from the model's output (AC-1).
  */
+import { ROLES } from "../config/lists.js";
 import type { Next, RunStatus } from "../types/types.js";
 
 /** `next` without its task id. */
@@ -100,7 +101,7 @@ interface Row {
 const TASK_STEPS: readonly StepKind[] = ["implement", "checks", "review", "related", "commit"];
 const GATES: readonly StepKind[] = ["gate:answers", "gate:spec-merge", "gate:spec-approve", "gate:plan-approve", "gate:measure", "gate:accept", "gate:limit"];
 /** Steps that make a Claude call, so the fuse can stop them. */
-const CALL_STEPS: readonly StepKind[] = ["scout", "clarify", "spec", "plan", "implement", "review"];
+const CALL_STEPS: readonly StepKind[] = ROLES;
 
 const TABLE: readonly Row[] = [
   // ---- task mode, and the story-mode rows shared with it ----

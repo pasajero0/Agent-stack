@@ -1,7 +1,7 @@
 /** Shared types of the pipeline driver (`agent-stack run`). Spec: docs/specs/v04/SPEC.md. */
 // Q1, F1: this file imports only the type files next to it; they never import it, so no import cycle closes here.
 // Types of other modules and `RunConfig`: `types-modules.ts`; `Next`: `types-steps.ts`; load guard: `types-load.ts`.
-import type { DeferLimit, Size } from "../config/lists.js";
+import type { DeferLimit, Mode, Role, Size } from "../config/lists.js";
 import type { Next } from "./types-steps.js";
 import type { CleanupRecord, Fuse, RunEnv, SpecFlow } from "./types-modules.js";
 import type { LoadStop } from "./types-load.js";
@@ -29,15 +29,11 @@ export type {
   Tier,
 } from "./types-modules.js";
 
-/** The path of a run: `task` is one change, `story` is a feature (ADR 0015), `plan` is a story's planner alone (ADR 0016). */
-export type Mode = "task" | "story" | "plan";
+export type { Mode, Role };
 
 export type RunStatus = "running" | "waiting" | "finished" | "cancelled";
 
 export type LimitReason = "attempts" | "blocked" | "review-loop" | "fuse" | "decision" | "test-conflict" | "tests-changed" | "refused-command" | "network" | "load";
-
-/** Roles the driver calls Claude in. */
-export type Role = "clarify" | "spec" | "plan" | "scout" | "implement" | "review";
 
 export interface CheckResult {
   cmd: string;

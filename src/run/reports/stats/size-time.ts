@@ -9,12 +9,11 @@ import { entrySeconds, stepTask } from "../metrics/steps-table.js";
 import { planPath } from "../../core/config/plan-path.js";
 import { parseCell } from "../../core/config/routing.js";
 import type { DriverTargets } from "../../core/config/targets.js";
+import { TIERS } from "../../../shared/routing-check.js";
 import { hasTaskCommit } from "../../core/rules/task-ids.js";
 import type { RunFile, Tier } from "../../core/types/types.js";
 import type { RunStats } from "./collect.js";
 import { quantile } from "./norm.js";
-
-export const SIZES: readonly Tier[] = ["S", "M", "L"];
 
 /** The work minutes of each committed task, by its size. */
 export type SizeMinutes = Record<Tier | "unknown", number[]>;
@@ -46,7 +45,7 @@ function planTiers(projectDir: string, stage: string | null): Map<string, Tier> 
   if (!isRecord(plan) || !Array.isArray(plan.tasks)) return tiers;
   for (const t of plan.tasks) {
     if (!isRecord(t) || typeof t.id !== "string") continue;
-    const tier = SIZES.find((s) => s === t.tier);
+    const tier = TIERS.find((s) => s === t.tier);
     if (tier !== undefined) tiers.set(t.id, tier);
   }
   return tiers;

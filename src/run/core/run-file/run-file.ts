@@ -25,12 +25,11 @@ import {
 } from "./run-file-records.js";
 import { loadStopOf } from "./run-file-load.js";
 import { arr, bad, count, gitId, LIMITS, next, obj, oneOf, str, strings, strOrNull } from "./run-file-fields.js";
-import { SIZES } from "../config/lists.js";
+import { RUN_MODES, SIZES } from "../config/lists.js";
 import { DEFAULT_SPEC_FLOW, SPEC_FLOWS } from "../config/spec-flow.js";
 import type { Mode, RunFile, RunStatus, CycleRecord } from "../types/types.js";
 
 const STATUSES: readonly RunStatus[] = ["running", "waiting", "finished", "cancelled"];
-const MODES: readonly Mode[] = ["task", "story", "plan"];
 /** The word set a run file the driver writes names. A run file without `names` holds the old words (ADR 0015). */
 export const RUN_NAMES = "jira";
 /** Old mode word → new mode word: quick → task, task → story. */
@@ -70,7 +69,7 @@ export function toRunFile(v: unknown, id: string): RunFile {
   if (o.id !== id) bad("id");
   const costUsd = typeof o.costUsd === "number" && Number.isFinite(o.costUsd) && o.costUsd >= 0 ? o.costUsd : bad("costUsd");
   // A run file without `names: "jira"` holds the old mode words.
-  const mode = oneOf(MODES, o.names === RUN_NAMES ? o.mode : typeof o.mode === "string" ? OLD_MODES[o.mode] : o.mode, "mode");
+  const mode = oneOf(RUN_MODES, o.names === RUN_NAMES ? o.mode : typeof o.mode === "string" ? OLD_MODES[o.mode] : o.mode, "mode");
   return {
     id,
     description: str(o.description, "description"),

@@ -1,4 +1,5 @@
 /** The measure columns of `runs.csv` (task Q1). Values come from the run file and git only. */
+import { ROLES } from "../../core/config/lists.js";
 import { hasTaskCommit } from "../../core/rules/task-ids.js";
 import type { RunFile } from "../../core/types/types.js";
 import type { Cell } from "./csv.js";
@@ -13,7 +14,7 @@ export const MEASURE_COLUMNS: readonly string[] = [
 
 // F1: `measure` is the time gate:measure spends running its measurements.
 const TEST_KINDS: readonly string[] = ["base-check", "checks", "related", "measure"];
-const MODEL_KINDS: readonly string[] = ["implement", "review", "spec", "plan", "scout", "clarify"];
+const MODEL_KINDS: readonly string[] = ROLES;
 
 /** Insertions plus deletions of the run's task commits. A commit git cannot show adds nothing; binary files count 0. */
 function changedLines(linesOf: (commit: string) => number, run: RunFile): number {

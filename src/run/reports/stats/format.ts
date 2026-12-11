@@ -7,7 +7,8 @@ import { DEFER_REASONS, STOP_REASONS } from "./count.js";
 import { MEASURES, shownModes, WINDOW_SIZE, type MeasureName, type ModeSplit, type SloBlock, type SloMeasure, type SloReport } from "./slo.js";
 import { sloJson } from "./slo-json.js";
 import { NORM_MIN_RUNS, type NormMeasure } from "./norm.js";
-import { SIZES, sizeTime, type SizeValue } from "./size-time.js";
+import { TIERS } from "../../../shared/routing-check.js";
+import { sizeTime, type SizeValue } from "./size-time.js";
 import { STEP_KINDS, type buildSplit } from "./split.js";
 
 const DASH = "—";
@@ -183,7 +184,7 @@ const sizeMin = (v: SizeValue): string => (v.medianMin === null ? DASH : `${v.me
 
 function sizeTimeLine(sp: ModeSplit, targets: SloReport["targets"]): string {
   const t = sizeTime(sp.sizeMinutes, targets);
-  const sized = SIZES.map((s) => {
+  const sized = TIERS.map((s) => {
     const v = t[s];
     const target = `target ≤ ${v.targetMin} min`;
     const inside = v.verdict === null ? target : `${plural(v.tasks, "task", "tasks")}, ${target}, ${v.verdict}`;

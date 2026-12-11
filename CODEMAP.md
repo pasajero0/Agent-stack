@@ -434,6 +434,7 @@ Layer: helpers take nothing
 - src/run/adapters/run → src/run/core/config: 4
 - src/run/adapters/run → src/run/core/rules: 3
 - src/run/adapters/run → src/run/core/run-file: 1
+- src/run/adapters/run → src/shared: 1
 - src/run/adapters/run → src/utils: 1
 - src/run/blocks/check → src/run/adapters/claude: 1
 - src/run/blocks/check → src/run/adapters/env: 1
@@ -457,7 +458,7 @@ Layer: helpers take nothing
 - src/run/core/config → src/run/core/rules: 4
 - src/run/core/config → src/shared: 4
 - src/run/core/config → src/utils: 4
-- src/run/core/rules → src/run/core/config: 5
+- src/run/core/rules → src/run/core/config: 6
 - src/run/core/rules → src/shared: 2
 - src/run/core/rules → src/utils: 4
 - src/run/core/run-file → src/run/core/config: 5
@@ -518,14 +519,16 @@ Layer: helpers take nothing
 - src/run/flows/task-cycle → src/run/core/run-file: 3
 - src/run/flows/task-cycle → src/run/flows/planner: 4
 - src/run/flows/task-cycle → src/utils: 2
+- src/run/reports/metrics → src/run/core/config: 1
 - src/run/reports/metrics → src/run/core/rules: 8
 - src/run/reports/metrics → src/run/core/run-file: 4
 - src/run/reports/metrics → src/run/reports/stats: 10
 - src/run/reports/metrics → src/utils: 7
-- src/run/reports/stats → src/run/core/config: 4
+- src/run/reports/stats → src/run/core/config: 7
 - src/run/reports/stats → src/run/core/rules: 12
 - src/run/reports/stats → src/run/core/run-file: 2
 - src/run/reports/stats → src/run/reports/metrics: 5
+- src/run/reports/stats → src/shared: 3
 - src/run/reports/stats → src/utils: 3
 - src/shared → src/utils: 1
 - src/usage → src/utils: 2
@@ -559,7 +562,7 @@ Files allowed to call `recordGate`:
 - one-entry violations: 0
 - clone pairs in src/run: 36
 - files without a header: 0
-- duplicate rule list pairs: 26
+- duplicate rule list pairs: 8
 - blocks without a test that names them: 4
 
 ## Other folders

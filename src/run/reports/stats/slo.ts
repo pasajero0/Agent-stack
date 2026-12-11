@@ -1,4 +1,5 @@
 /** Pure SLO data for `run --stats`: window, five measures, verdicts, error budget (spec slo1, AC-1, AC-2, AC-8, AC-11, AC-13, AC-14). */
+import { RUN_MODES } from "../../core/config/lists.js";
 import { hasTaskCommit } from "../../core/rules/task-ids.js";
 import type { DriverTargets } from "../../core/config/targets.js";
 import type { Mode, Role } from "../../core/types/types.js";
@@ -88,7 +89,7 @@ interface Slo {
 }
 
 /** The modes the output shows: task and story always, plan only when it has runs in its window (ADR 0016). */
-export const shownModes = (slo: Slo): Mode[] => (slo.plan.runs > 0 ? ["task", "story", "plan"] : ["task", "story"]);
+export const shownModes = (slo: Slo): Mode[] => (slo.plan.runs > 0 ? [...RUN_MODES] : RUN_MODES.filter((m) => m !== "plan"));
 
 const COUNTED: readonly RunStats["status"][] = ["finished", "cancelled", "interrupted"];
 

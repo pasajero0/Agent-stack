@@ -2,7 +2,8 @@
 import { CALL_ROLES } from "./calls.js";
 import { MEASURES, shownModes, WINDOW_SIZE, type MeasureName, type ModeSplit, type SloBlock, type SloMeasure, type SloReport } from "./slo.js";
 import { NORM_MIN_RUNS, type Norm, type NormMeasure } from "./norm.js";
-import { SIZES, sizeTime } from "./size-time.js";
+import { TIERS } from "../../../shared/routing-check.js";
+import { sizeTime } from "./size-time.js";
 import { STEP_KINDS } from "./split.js";
 
 const round2 = (x: number | null): number | null => (x === null ? null : Math.round(x * 100) / 100);
@@ -21,7 +22,7 @@ function measureJson(name: MeasureName, m: SloMeasure): Record<string, unknown> 
 function sizeTimeJson(sp: ModeSplit, targets: SloReport["targets"]): Record<string, unknown> {
   const t = sizeTime(sp.sizeMinutes, targets);
   return {
-    ...Object.fromEntries(SIZES.map((s) => [s, { ...t[s], medianMin: round2(t[s].medianMin) }])),
+    ...Object.fromEntries(TIERS.map((s) => [s, { ...t[s], medianMin: round2(t[s].medianMin) }])),
     unknown: { ...t.unknown, medianMin: round2(t.unknown.medianMin) },
   };
 }

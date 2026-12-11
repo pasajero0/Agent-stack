@@ -15,6 +15,7 @@ import { criterionText } from "../prompts/prompts.js";
 import type { RunFile } from "../../core/types/types.js";
 import type { RunConfig } from "../../core/types/types-modules.js";
 import { commandName } from "../../core/config/command.js";
+import { COMPLEXITIES, TIERS } from "../../../shared/routing-check.js";
 import type { Complexity, Tier } from "./context.js";
 
 /** One sub-task of a story's plan: one entry of the plan file. */
@@ -37,9 +38,6 @@ export function removePlanFiles(dir: string, stage: string): void {
   for (const name of [PLAN_FILE, OLD_PLAN_FILE]) rmSync(join(dir, stageTmp(stage), name), { force: true });
 }
 export const specPath = (cfg: RunConfig, stage: string): string => `${cfg.specsDir}/${stage}/SPEC.md`;
-
-const TIERS: readonly Tier[] = ["S", "M", "L"];
-const COMPLEXITIES: readonly Complexity[] = ["low", "medium", "high"];
 
 const nonEmptyStr = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 
