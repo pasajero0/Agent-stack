@@ -3,7 +3,7 @@
  * field name. `run-file.ts` checks the file, `run-file-records.ts` its records.
  */
 import { isRecord } from "../../../utils/is-record.js";
-import { STEP_KINDS, type StepKind } from "../config/lists.js";
+import { STEP_KINDS, TASK_STEPS, type StepKind, type TaskStep } from "../config/lists.js";
 import type { LimitReason, Next } from "../types/types.js";
 
 /** Thrown by `toRunFile`; the message is the first bad field. */
@@ -15,8 +15,8 @@ export const bad = (field: string): never => {
 export type Obj = Record<string, unknown>;
 
 export const LIMITS: readonly LimitReason[] = ["attempts", "blocked", "review-loop", "fuse", "decision", "test-conflict", "tests-changed", "refused-command", "network", "load"];
-const TASK_NEXT = /^(implement|checks|review|related|commit):([A-Za-z0-9._-]+)$/;
-const isFixedNext = (k: StepKind): k is Extract<Next, StepKind> => !TASK_NEXT.test(`${k}:x`);
+const TASK_NEXT = new RegExp(`^(${TASK_STEPS.join("|")}):([A-Za-z0-9._-]+)$`);
+const isFixedNext = (k: StepKind): k is Exclude<StepKind, TaskStep> => !TASK_STEPS.some((t) => t === k);
 const FIXED_NEXT = STEP_KINDS.filter(isFixedNext);
 
 export function oneOf<T extends string>(values: readonly T[], v: unknown, f: string): T {

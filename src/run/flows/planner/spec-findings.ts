@@ -5,6 +5,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { SEVERITIES, type Severity } from "../../core/config/lists.js";
 import { cleanFindingText } from "../../core/rules/finding-text.js";
 import type { SpecOutput } from "../../core/types/types.js";
 import { stageTmp } from "../../adapters/run/plan-file.js";
@@ -12,7 +13,6 @@ import { stageTmp } from "../../adapters/run/plan-file.js";
 /** The most full passes the spec step makes. */
 const MAX_FULL_PASSES = 3;
 
-type Severity = "critical" | "warning" | "suggestion";
 
 interface SpecFinding {
   severity: Severity;
@@ -27,7 +27,7 @@ interface SpecFindings {
   findings: SpecFinding[];
 }
 
-const LINE = /^- (critical|warning|suggestion) \| (open|closed) \| ([^|]*)\| ([^|]*)\| (.*)$/;
+const LINE = new RegExp(`^- (${SEVERITIES.join("|")}) \\| (open|closed) \\| ([^|]*)\\| ([^|]*)\\| (.*)$`);
 
 /** Parses the findings text; a line that is not in the form is ignored. */
 export function parseFindings(md: string): SpecFindings {

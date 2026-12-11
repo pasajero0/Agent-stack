@@ -29,6 +29,10 @@ export type Severity = (typeof SEVERITIES)[number];
 export type ImplementStatus = (typeof IMPLEMENT_STATUSES)[number];
 export type SpecVerdict = (typeof SPEC_VERDICTS)[number];
 
+/** The steps of the task cycle; their `next` carries a task id. */
+export const TASK_STEPS = ["implement", "checks", "review", "related", "commit"] as const;
+export type TaskStep = (typeof TASK_STEPS)[number];
+
 /** The step names of `next` without a task id, and the task steps that carry one. */
 export const STEP_KINDS = [
   "scout",
@@ -43,11 +47,7 @@ export const STEP_KINDS = [
   "gate:measure",
   "gate:accept",
   "gate:limit",
-  "implement",
-  "checks",
-  "review",
-  "related",
-  "commit",
+  ...TASK_STEPS,
 ] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 

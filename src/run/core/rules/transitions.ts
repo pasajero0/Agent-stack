@@ -2,14 +2,11 @@
  * The step order as an explicit table: (step, event) → new `next`. Spec: docs/specs/v04/SPEC.md,
  * "Model and state transitions". The engine never takes the next step from the model's output (AC-1).
  */
-import { ROLES, STEP_KINDS, type StepKind } from "../config/lists.js";
+import { ROLES, STEP_KINDS, TASK_STEPS, type StepKind, type TaskStep } from "../config/lists.js";
 import type { Next, RunStatus } from "../types/types.js";
 
 /** `next` without its task id. */
 export type { StepKind };
-
-/** The steps of the task cycle; their `next` carries a task id. */
-type TaskStep = "implement" | "checks" | "review" | "related" | "commit";
 
 /** `next` values that carry no task id. */
 type FixedStep = Exclude<StepKind, TaskStep>;
@@ -81,7 +78,6 @@ interface Row {
   ac: string;
 }
 
-const TASK_STEPS: readonly StepKind[] = ["implement", "checks", "review", "related", "commit"];
 const GATES: readonly StepKind[] = STEP_KINDS.filter((k) => k.startsWith("gate:"));
 /** Steps that make a Claude call, so the fuse can stop them. */
 const CALL_STEPS: readonly StepKind[] = ROLES;
@@ -153,7 +149,7 @@ const FIXED: readonly FixedStep[] = [
   "gate:limit",
 ];
 
-const TASK_NEXT = /^(implement|checks|review|related|commit):(.+)$/;
+const TASK_NEXT = new RegExp(`^(${TASK_STEPS.join("|")}):(.+)$`);
 
 /** Splits `next` into its step kind and task id. */
 export function parseNext(next: Next): { kind: StepKind; task: string | null } {

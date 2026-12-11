@@ -1,6 +1,7 @@
 /** Types that other run modules own (run config, spec flow, routing, run env, spec output, cleanup record, process entry). */
 // Q1, F1: this file imports only `types-load.ts` and `types-steps.ts`, which import nothing. `types.ts` re-exports
 // these types (not `RunConfig`: import it from here), and the owning modules import them from there.
+import type { Severity } from "../config/lists.js";
 import type { LoadSettings } from "./types-load.js";
 import type { Next } from "./types-steps.js";
 
@@ -75,7 +76,7 @@ export interface SpecOutput {
 }
 
 export interface SpecReviewFinding {
-  severity: "critical" | "warning" | "suggestion";
+  severity: Severity;
   status: "open" | "closed";
   section: string;
   line: string;
