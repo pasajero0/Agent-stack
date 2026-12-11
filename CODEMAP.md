@@ -482,7 +482,7 @@ Layer: helpers take nothing
 - src/run/flows/planner → src/run/blocks/gate: 8
 - src/run/flows/planner → src/run/blocks/role: 11
 - src/run/flows/planner → src/run/core/config: 6
-- src/run/flows/planner → src/run/core/rules: 26
+- src/run/flows/planner → src/run/core/rules: 27
 - src/run/flows/planner → src/run/core/run-file: 3
 - src/run/flows/planner → src/run/flows/gates: 5
 - src/run/flows/planner → src/run/flows/task-cycle: 4

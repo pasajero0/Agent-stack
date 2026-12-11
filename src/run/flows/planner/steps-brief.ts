@@ -1,18 +1,20 @@
 /**
  * Task mode: the plan step writes the task brief before implement (ADR 0018). The plan role returns the brief; the
  * driver checks it, writes the brief file and commits that path alone. Model: steps-plan.ts (story mode).
- * Spec: docs/specs/taskplan1/SPEC.md, AC-4, AC-5, AC-6, AC-7, AC-15.
+ * A refused brief commit keeps the file for the resume, which acts by what it finds (AC-8, AC-13).
+ * Spec: docs/specs/taskplan1/SPEC.md, AC-4, AC-5, AC-6, AC-7, AC-8, AC-13, AC-15.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { isRecord } from "../../../utils/is-record.js";
-import { headSha } from "../../adapters/git/git.js";
+import { git, headSha, restorePaths } from "../../adapters/git/git.js";
 import { codemapCard } from "../../adapters/prompts/prompt-load.js";
 import { briefPrompt } from "../../adapters/prompts/prompts-brief.js";
 import { neverFails } from "../../adapters/run/plan-file.js";
-import { resumeHint, type Ctx, type StepHandler } from "../../adapters/run/context.js";
+import { cancelHint, resumeHint, type Ctx, type StepHandler } from "../../adapters/run/context.js";
 import { checkAllowed } from "../../core/config/allow-list.js";
-import { checkBrief, renderBrief } from "../../core/rules/brief.js";
+import { checkBrief, readBrief, renderBrief } from "../../core/rules/brief.js";
+import { RunError } from "../../core/rules/errors.js";
 import { parsePlanOut } from "../../core/rules/schemas-parse.js";
 import type { Brief, PlanOutput } from "../../core/rules/schemas.js";
 import { humanFeedback } from "../../blocks/gate/common.js";
@@ -56,6 +58,50 @@ function callBrief(ctx: Ctx, base: string, problems: string | null): ReturnType<
   return judgeCall(ctx, "plan", (program) => withFeedback(base, [human, problems, program]), parseBriefOut);
 }
 
+/** The text of `path` at `ref`, exactly (`git` does not trim stdout); null when the blob is not there. */
+function blobAt(dir: string, ref: string, path: string): string | null {
+  const r = git(dir, ["show", `${ref}:${path}`]);
+  return r.ok ? r.stdout : null;
+}
+
+/** HEAD is the brief commit when it changes only the brief path and its blob equals the file on disk (AC-13). */
+function headIsBrief(dir: string, path: string, onDisk: string): boolean {
+  // diff-tree prints nothing for a root or a merge commit, so such a HEAD is never the brief commit.
+  const changed = git(dir, ["diff-tree", "--no-commit-id", "--name-only", "--no-renames", "-r", "-z", "HEAD"]).stdout.split("\0").filter((p) => p !== "");
+  return changed.length === 1 && changed[0] === path && blobAt(dir, "HEAD", path) === onDisk;
+}
+
+/**
+ * The resume at plan (AC-13): acts by what it finds and never searches commit subjects. Returns true when the brief
+ * is committed and the step moves on with no call; false when the role must run (an invalid file is deleted first).
+ */
+function resumeBrief(ctx: Ctx, path: string): boolean {
+  const { run, projectDir: dir } = ctx;
+  const abs = join(dir, path);
+  const onDisk = existsSync(abs) ? readFileSync(abs, "utf8") : null;
+  if (run.briefCommit !== undefined) {
+    const blob = blobAt(dir, run.briefCommit, path);
+    if (blob === null) {
+      throw new RunError(`The brief commit ${run.briefCommit} has no ${path}: cancel this run and start a new one (${cancelHint(run.id)}).`, 1);
+    }
+    if (onDisk !== blob) restorePaths(dir, run.briefCommit, [path]);
+    return true;
+  }
+  if (onDisk === null) return false;
+  if (headIsBrief(dir, path, onDisk)) {
+    run.briefCommit = headSha(dir);
+    return true;
+  }
+  const read = readBrief(onDisk, run.id, verifyChecks(ctx));
+  if (read.ok) {
+    run.briefCommit = commitBrief(ctx, path);
+    return true;
+  }
+  rmSync(abs, { force: true });
+  ctx.out(`plan: the brief file ${path} is invalid (${read.problems.join("; ")}); removed, running plan again.`);
+  return false;
+}
+
 /**
  * Runs the plan role for the task brief (AC-5): one retry with the problems as feedback, then a stop at plan with the
  * resume hint (AC-7); a role that asks for a decision goes to gate:limit; the fuse as for any call step. A valid
@@ -64,8 +110,11 @@ function callBrief(ctx: Ctx, base: string, problems: string | null): ReturnType<
 const briefStep: StepHandler = async (ctx) => {
   const { run } = ctx;
   const dir = ctx.projectDir;
+  const path = briefFile(run.id);
   requireBranch(ctx, run.branch);
-  requireClean(dir, "before the plan role");
+  // AC-13: at plan the brief file is the one path that may be dirty (a refused commit keeps it, AC-8).
+  requireClean(dir, "before the plan role", (p) => p === path);
+  if (resumeBrief(ctx, path)) return { type: "briefed", task: ctx.mode.firstTask(ctx) };
   const card = codemapCard(dir);
   if (card.length === 0) {
     ctx.out(NO_CARD);
@@ -95,7 +144,6 @@ const briefStep: StepHandler = async (ctx) => {
     },
     accept: (value) => {
       if (brief === null) throw new Error("the plan step accepted no brief");
-      const path = briefFile(run.id);
       mkdirSync(dirname(join(dir, path)), { recursive: true });
       writeFileSync(join(dir, path), renderBrief(run.id, brief));
       run.briefCommit = commitBrief(ctx, path);
