@@ -6,7 +6,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { RunError } from "../../core/rules/errors.js";
-import { baseRef, commitPaths, currentBranch, dirtyPaths, git, headSha, normaliseHeader, restorePaths } from "../../adapters/git/git.js";
+import { baseRef, commitPaths, commitSubject, currentBranch, dirtyPaths, headSha, normaliseHeader, restorePaths } from "../../adapters/git/git.js";
 import { specPrompt } from "../../adapters/prompts/prompts.js";
 import { parseSpecOut } from "../../core/rules/schemas-parse.js";
 import type { SpecOutput as SpecOut } from "../../core/rules/schemas.js";
@@ -58,7 +58,7 @@ const specStep: StepHandler = async (ctx) => {
   // AC-55: a kill after the spec commit; the commit is not made again. After a spec-approve reject (AC-87) the
   // rejected spec commit has the same subject, so only a commit newer than the reject counts.
   const rejectedAt = lastSpecReject(run)?.head;
-  if (git(dir, ["log", "-1", "--format=%s"]).stdout.trim() === header && (rejectedAt === undefined || headSha(dir) !== rejectedAt)) return done;
+  if (commitSubject(dir) === header && (rejectedAt === undefined || headSha(dir) !== rejectedAt)) return done;
 
   // AC-52: the mark is the spec branch's HEAD, so the undo after the role cannot move another branch.
   requireBranch(ctx, name);

@@ -226,6 +226,7 @@ Layer: driver core imports core only
 - `schemas-parse.ts` — Typed parsing of role outputs: each `parse*` validates with `validateOutput` (schemas.ts), then returns the typed value or the mismatch text.
 - `schemas.ts` — Hand-written validation of role outputs, and their types.
 - `task-ids.ts` — The ids the driver gives its own tasks (ADR 0015, D2): `task-1` and the fixes `fix-<k>`.
+- `task-step.ts` — The task step pattern, built once from the task steps list: `<step>:<task id>`.
 - `test-timeouts.ts` — Defect 134: is a red vitest run red only because tests hit their time limit?
 - `time.ts` — Pure time helpers of a run: read a run file's `steps` and format seconds.
 - `to-limit.ts` — The limit event of a step: sets the two run file fields that gate:limit reads.
@@ -453,12 +454,12 @@ Layer: helpers take nothing
 - src/run/blocks/role → src/run/adapters/git: 1
 - src/run/blocks/role → src/run/adapters/process: 2
 - src/run/blocks/role → src/run/adapters/run: 3
-- src/run/blocks/role → src/run/core/rules: 5
+- src/run/blocks/role → src/run/core/rules: 6
 - src/run/blocks/role → src/run/core/run-file: 1
 - src/run/core/config → src/run/core/rules: 4
 - src/run/core/config → src/shared: 4
 - src/run/core/config → src/utils: 4
-- src/run/core/rules → src/run/core/config: 6
+- src/run/core/rules → src/run/core/config: 7
 - src/run/core/rules → src/shared: 2
 - src/run/core/rules → src/utils: 4
 - src/run/core/run-file → src/run/core/config: 6
@@ -520,12 +521,12 @@ Layer: helpers take nothing
 - src/run/flows/task-cycle → src/run/flows/planner: 4
 - src/run/flows/task-cycle → src/utils: 2
 - src/run/reports/metrics → src/run/core/config: 1
-- src/run/reports/metrics → src/run/core/rules: 8
+- src/run/reports/metrics → src/run/core/rules: 9
 - src/run/reports/metrics → src/run/core/run-file: 4
 - src/run/reports/metrics → src/run/reports/stats: 10
 - src/run/reports/metrics → src/utils: 7
 - src/run/reports/stats → src/run/core/config: 7
-- src/run/reports/stats → src/run/core/rules: 12
+- src/run/reports/stats → src/run/core/rules: 13
 - src/run/reports/stats → src/run/core/run-file: 2
 - src/run/reports/stats → src/run/reports/metrics: 5
 - src/run/reports/stats → src/shared: 3
@@ -562,7 +563,7 @@ Files allowed to call `recordGate`:
 - one-entry violations: 0
 - clone pairs in src/run: 36
 - files without a header: 0
-- duplicate rule list pairs: 4
+- duplicate rule list pairs: 0
 - blocks without a test that names them: 4
 
 ## Other folders

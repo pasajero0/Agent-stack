@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../../utils/is-record.js";
 import { times } from "../../core/rules/time.js";
+import { parseTaskStep } from "../../core/rules/task-step.js";
 import type { RunStats } from "../stats/collect.js";
 import { runDir } from "../../core/run-file/store.js";
 import type { RunFile } from "../../core/types/types.js";
@@ -35,10 +36,9 @@ const USAGE_FIELDS = ["input_tokens", "output_tokens", "cache_read_input_tokens"
 /** Head line (spec Terms): links call N to the step entry whose window holds the line's time. */
 const HEAD = /^-> .* · call ([1-9][0-9]*)(\/[0-9]+)? \.\.\.$/;
 const READ = "· Read ";
-const TASK = /^(?:implement|checks|review|related|commit):(.+)$/;
 
 /** The task id of a task step (`implement|checks|review|related|commit:<id>`), else null. */
-export const stepTask = (step: string): string | null => TASK.exec(step)?.[1] ?? null;
+export const stepTask = (step: string): string | null => parseTaskStep(step)?.task ?? null;
 /** A call file name, as `readCalls` admits it (stats1). */
 const CALL_NAME = /^(0|[1-9][0-9]*)-(scout|clarify|spec|plan|implement|review)\.json$/;
 

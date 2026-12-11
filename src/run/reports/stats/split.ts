@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { times } from "../../core/rules/time.js";
 import { listCalls, readCallValues, stepLinks } from "../metrics/steps-table.js";
 import { runDir } from "../../core/run-file/store.js";
+import { parseTaskStep } from "../../core/rules/task-step.js";
 import { isFixId } from "../../core/rules/task-ids.js";
 import type { RunFile } from "../../core/types/types.js";
 import type { RunStats } from "./collect.js";
@@ -34,8 +35,6 @@ interface SloRework {
   costShare: number | null;
 }
 
-const TASK_STEP = /^(implement|checks|review|related|commit):(.+)$/;
-
 /** The step kind of a step id; null for a gate entry (m9). */
 function stepKind(step: string): SplitKind | null {
   if (step.startsWith("gate:")) return null;
@@ -49,11 +48,11 @@ function stepKind(step: string): SplitKind | null {
 function reworkFlags(steps: RunFile["steps"]): boolean[] {
   const seen = new Map<string, number>();
   return steps.map((s) => {
-    const m = TASK_STEP.exec(s.step);
+    const m = parseTaskStep(s.step);
     if (!m) return false;
-    const id = m[2] as string;
+    const id = m.task;
     if (isFixId(id)) return true;
-    if (m[1] !== "implement") return (seen.get(id) ?? 0) >= 2;
+    if (m.kind !== "implement") return (seen.get(id) ?? 0) >= 2;
     const n = (seen.get(id) ?? 0) + 1;
     seen.set(id, n);
     return n >= 2;

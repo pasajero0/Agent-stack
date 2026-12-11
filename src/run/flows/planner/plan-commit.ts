@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RunError } from "../../core/rules/errors.js";
-import { baseRef, commitPaths, git, headSha, normaliseHeader, restorePaths, softReset } from "../../adapters/git/git.js";
+import { baseRef, commitPaths, commitSubject, git, headSha, normaliseHeader, restorePaths, softReset } from "../../adapters/git/git.js";
 import type { RunConfig } from "../../core/types/types-modules.js";
 import { resumeHint, type Ctx } from "../../adapters/run/context.js";
 import { PLAN_FILE, planPath } from "../../adapters/run/plan-file.js";
@@ -54,7 +54,7 @@ export function commitSpecAndPlan(ctx: Ctx, stage: string): void {
   const header = planHeader(stage);
   const text = readFileSync(planPath(dir, stage), "utf8");
   // A kill after the commit: it is not made again. `git` does not trim stdout, so the blob is compared exactly.
-  if (git(dir, ["log", "-1", "--format=%s"]).stdout.trim() === header && git(dir, ["show", `HEAD:${tracked}`]).stdout === text) return;
+  if (commitSubject(dir) === header && git(dir, ["show", `HEAD:${tracked}`]).stdout === text) return;
   const head = headSha(dir);
   const below = belowSpecCommits(ctx, stage);
   const spec = below === head ? [] : lines(git(dir, ["diff", "--name-only", "--no-renames", "-z", below, head]).stdout);

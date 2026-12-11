@@ -5,7 +5,7 @@
  */
 import { closeSync, openSync, readFileSync, readSync } from "node:fs";
 import { dirname, join, normalize, posix } from "node:path";
-import { git } from "../git/git.js";
+import { projectFiles } from "../git/git.js";
 
 export interface Marked {
   path: string;
@@ -46,10 +46,10 @@ function headOf(path: string): string | null {
 
 /** Every marked file of the working tree (tracked, and untracked but not ignored), sorted by path. */
 export function markedFiles(dir: string): Marked[] {
-  const r = git(dir, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
+  const r = projectFiles(dir);
   if (!r.ok) return [];
   const out: Marked[] = [];
-  for (const p of new Set(r.stdout.split("\0").filter((s) => s !== ""))) {
+  for (const p of r.files) {
     const head = headOf(join(dir, p));
     const reason = head === null ? null : markReason(head);
     if (reason !== null) out.push({ path: p, reason });
@@ -78,8 +78,7 @@ export function stillImported(dir: string, marked: readonly Marked[]): Map<strin
   if (marked.length === 0) return result;
   const gone = new Set(marked.map((m) => m.path));
   const byStem = new Map(marked.map((m) => [stem(m.path), m.path]));
-  const r = git(dir, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
-  for (const p of r.stdout.split("\0")) {
+  for (const p of projectFiles(dir).files) {
     if (p === "" || gone.has(p) || !CODE.test(p)) continue;
     let text: string;
     try {

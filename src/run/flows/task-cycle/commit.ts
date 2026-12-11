@@ -2,7 +2,7 @@
  * The commit step. Spec: docs/specs/v04/SPEC.md, AC-20, AC-25, AC-42, AC-46, AC-55; docs/specs/cycle1/SPEC.md
  * (cycle1).
  */
-import { commitPaths, dirtyPaths, git, headSha, normaliseHeader, taskDiffPaths } from "../../adapters/git/git.js";
+import { commitPaths, commitSubject, dirtyPaths, git, headSha, normaliseHeader, taskDiffPaths } from "../../adapters/git/git.js";
 import type { StepHandler } from "../../adapters/run/context.js";
 import { baseOf, taskOf } from "../../blocks/check/task-core.js";
 import type { StepEvent } from "../../core/rules/transitions.js";
@@ -26,7 +26,7 @@ export const commit: StepHandler = async (ctx, id) => {
   const out = lastImplement(ctx);
   const header = normaliseHeader(out.commit.type, ctx.run.mode === "story" ? ctx.run.stage : "task", out.commit.subject);
   const head = headSha(dir);
-  if (head !== base && git(dir, ["log", "-1", "--format=%s"]).stdout.trim() === header) {
+  if (head !== base && commitSubject(dir) === header) {
     task.commit = head;
     return after();
   }

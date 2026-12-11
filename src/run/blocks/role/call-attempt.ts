@@ -7,6 +7,7 @@ import { callClaude } from "../../adapters/claude/claude.js";
 import { ownerValue } from "../../adapters/process/leftovers.js";
 import type { Model } from "../../adapters/claude/types.js";
 import type { CallOutcome } from "../../core/types/types-call.js";
+import { parseTaskStep } from "../../core/rules/task-step.js";
 import { validateOutput } from "../../core/rules/schemas.js";
 import { runDir, writeRun } from "../../core/run-file/store.js";
 import type { Role } from "../../core/types/types.js";
@@ -85,7 +86,7 @@ function noteQuietStop(ctx: Ctx, role: Role, seconds: number, then: string): voi
   const line = `   quiet: the ${role} call printed nothing for ${seconds}s; ${then}`;
   ctx.out(line);
   ctx.progress.line(line);
-  const task = /^(?:implement|checks|review|related|commit):(.+)$/.exec(ctx.run.next)?.[1];
+  const task = parseTaskStep(ctx.run.next)?.task;
   (ctx.run.quietStops ??= []).push({ role, ...(task !== undefined ? { task } : {}), at: new Date().toISOString(), seconds });
   writeRun(ctx.projectDir, ctx.run);
 }

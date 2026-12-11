@@ -87,6 +87,17 @@ export function headSha(dir: string): string {
   return mustGit(dir, ["rev-parse", "HEAD"]).trim();
 }
 
+/** The subject of a commit (`HEAD` when none is given), trimmed; "" when git cannot show it. */
+export function commitSubject(dir: string, commit = "HEAD"): string {
+  return git(dir, ["log", "-1", "--format=%s", commit]).stdout.trim();
+}
+
+/** Tracked and untracked files that git does not ignore; `ok` is false when git failed. */
+export function projectFiles(dir: string): { ok: boolean; files: string[]; stderr: string } {
+  const r = git(dir, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
+  return { ok: r.ok, files: [...new Set(splitZ(r.stdout))], stderr: r.stderr };
+}
+
 export function branchExists(dir: string, name: string): boolean {
   return git(dir, ["show-ref", "--verify", "--quiet", `refs/heads/${name}`]).ok;
 }

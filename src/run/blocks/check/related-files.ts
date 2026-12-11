@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { dashSafe, shellQuote } from "./checks.js";
 import { RunError } from "../../core/rules/errors.js";
-import { git } from "../../adapters/git/git.js";
+import { projectFiles } from "../../adapters/git/git.js";
 import { isTestFile } from "./frozen.js";
 
 /** Q1: the code files that can have a related test; a document or a config file has none. */
@@ -51,10 +51,10 @@ function targets(from: string, spec: string): string[] {
 
 /** The tracked and untracked files of the repository. */
 function repoFiles(dir: string): string[] {
-  const listed = git(dir, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
+  const listed = projectFiles(dir);
   // A silent empty list would skip the check, so a git that fails stops the step.
   if (!listed.ok) throw new RunError(`git ls-files failed: ${listed.stderr.trim()}`, 1);
-  return [...new Set(listed.stdout.split("\0"))];
+  return listed.files;
 }
 
 /** A JSON string (kept), else what tsconfig allows on top of JSON: first comments, then trailing commas. */
