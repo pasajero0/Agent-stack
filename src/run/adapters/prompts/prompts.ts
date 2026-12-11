@@ -1,6 +1,6 @@
 /** Prompt builders for the driver's planning roles (scout, clarify, spec, plan). Spec: docs/specs/v04/SPEC.md, "Role prompts". */
 import type { AnswerRecord } from "../../core/types/types.js";
-import { loadSkill, loadSkillRules, mapSection } from "./prompt-load.js";
+import { codemapCard, loadSkill, loadSkillRules, mapSection } from "./prompt-load.js";
 
 /** The scout prompt (scout1 Contract, AC-3): the only role whose rules live in the prompt; there is no scout skill. */
 export function scoutPrompt(p: { description: string }): string {
@@ -155,7 +155,7 @@ export function planPrompt(
   lines.push("Do not write subtasks.json: return the tasks in your output (`tasks`); the program writes the file.");
   if (p.comment) lines.push("", "The human rejected the previous plan. Their comment:", p.comment);
   if (p.refused && p.refused.length > 0) lines.push(`Refused by the allow list: ${p.refused.join("; ")}`);
-  lines.push(...mapSection(p.map), "", "The /plan skill follows.", "", skill);
+  lines.push(...codemapCard(projectDir), ...mapSection(p.map), "", "The /plan skill follows.", "", skill);
   // Q1: after the skill, so the map stays right before the skill (as the spec prompt keeps its review block last).
   lines.push(
     "",

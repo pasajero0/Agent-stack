@@ -61,6 +61,22 @@ export function codemapBlocks(projectDir: string): string[] {
   return ["", "Blocks (CODEMAP.md):", "", ...lines.slice(start, end)].map((l) => l.trimEnd()).filter((l, i, a) => !(i === a.length - 1 && l === ""));
 }
 
+/** From the `## Architecture card` heading line up to the next `## ` heading or the end of the text. */
+const CARD_SECTION = /^## Architecture card[ \t]*\r?$[\s\S]*?(?=^## |(?![\s\S]))/m;
+
+/**
+ * The `## Architecture card` section of CODEMAP.md (taskplan1): an empty line, a header, the section up to the next
+ * `## ` heading; empty when CODEMAP.md or the section is missing.
+ */
+export function codemapCard(projectDir: string): string[] {
+  const file = join(projectDir, "CODEMAP.md");
+  const section = existsSync(file) ? CARD_SECTION.exec(readFileSync(file, "utf8")) : null;
+  if (section === null) return [];
+  const body = section[0].split(/\r?\n/).map((l) => l.trimEnd());
+  while (body[body.length - 1] === "") body.pop();
+  return ["", "Architecture card (CODEMAP.md):", "", ...body];
+}
+
 /**
  * The body of `.claude/skills/<name>/SKILL.md` without its frontmatter, `${CLAUDE_SKILL_DIR}` and `$ARGUMENTS`
  * filled (grill1 Contract). `need` is a part the driver relies on; an old copy without it must stop the run.
