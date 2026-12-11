@@ -153,3 +153,5 @@ format,number,date,cause,class,guarded,release,escaped
 1,152,10/12,rule-in-two-places,dup,yes,0.6.14,no
 1,153,10/12,brief-breaks-bare-command,slip,no,,no
 1,154,10/12,mechanism-before-standard-path,design,no,,no
+1,155,11/12,keep-awake-gap-at-resume,driver,no,,no
+1,156,11/12,check-runs-a-file-the-runner-does-not-collect,driver,no,,no
