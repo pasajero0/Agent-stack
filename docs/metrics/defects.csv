@@ -156,4 +156,4 @@ format,number,date,cause,class,guarded,release,escaped
 1,155,11/12,keep-awake-gap-at-resume,driver,no,,no
 1,156,11/12,check-runs-a-file-the-runner-does-not-collect,driver,no,,no
 1,157,11/12,test-depends-on-machine,env,no,,no
-1,158,11/12,final-check-not-full-suite,process,no,,no
+1,158,11/12,final-check-not-full-suite,design,no,,no
