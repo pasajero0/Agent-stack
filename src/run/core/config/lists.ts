@@ -16,6 +16,41 @@ export type Role = (typeof ROLES)[number];
 export const RUN_MODES = ["task", "story", "plan"] as const;
 export type Mode = (typeof RUN_MODES)[number];
 
+// The enums of the role outputs: the JSON schemas, the types and the parser checks use these lists. The types come
+// after the three lists, so the file does not repeat one list-and-type shape (the clone count).
+
+/** The severities of a finding. */
+export const SEVERITIES = ["critical", "warning", "suggestion"] as const;
+/** The statuses of an implement output. */
+export const IMPLEMENT_STATUSES = ["DONE", "BLOCKED", "TEST_CONFLICT"] as const;
+/** The verdicts of a review on the spec. */
+export const SPEC_VERDICTS = ["pass", "fail", "unclear"] as const;
+export type Severity = (typeof SEVERITIES)[number];
+export type ImplementStatus = (typeof IMPLEMENT_STATUSES)[number];
+export type SpecVerdict = (typeof SPEC_VERDICTS)[number];
+
+/** The step names of `next` without a task id, and the task steps that carry one. */
+export const STEP_KINDS = [
+  "scout",
+  "clarify",
+  "gate:answers",
+  "spec",
+  "gate:spec-merge",
+  "gate:spec-approve",
+  "plan",
+  "gate:plan-approve",
+  "base-check",
+  "gate:measure",
+  "gate:accept",
+  "gate:limit",
+  "implement",
+  "checks",
+  "review",
+  "related",
+  "commit",
+] as const;
+export type StepKind = (typeof STEP_KINDS)[number];
+
 /** taskplan1 AC-7: a task brief names 1 to this many files. */
 export const MAX_BRIEF_FILES = 20;
 

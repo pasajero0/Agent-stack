@@ -1,6 +1,6 @@
 /** Typed parsing of role outputs: each `parse*` validates with `validateOutput` (schemas.ts), then returns the typed value or the mismatch text. */
 import { COMMIT_TYPES, type CommitType } from "./role-schemas.js";
-import { SIZES } from "../config/lists.js";
+import { SEVERITIES, SIZES, SPEC_VERDICTS } from "../config/lists.js";
 import { plansStory } from "../config/modes.js";
 import { listedField, type ImplementBase } from "./listed-changes.js";
 import { isRecord } from "../../../utils/is-record.js";
@@ -69,8 +69,8 @@ export function parseSpecOut(v: unknown): SpecOutput | string {
   const findings: SpecReviewFinding[] = [];
   for (const f of Array.isArray(v.findings) ? v.findings : []) {
     if (!isRecord(f) || !isStr(f.section) || !isStr(f.line) || !isStr(f.text)) continue;
-    const severity = severityOf(f.severity);
-    if (severity === null || (f.status !== "open" && f.status !== "closed")) continue;
+    const severity = SEVERITIES.find((s) => s === f.severity);
+    if (severity === undefined || (f.status !== "open" && f.status !== "closed")) continue;
     findings.push({ severity, status: f.status, section: f.section, line: f.line, text: f.text });
   }
   return {
@@ -129,22 +129,18 @@ export function parseImplement(v: unknown): ImplementOutput | string {
   return "status must be DONE, BLOCKED or TEST_CONFLICT";
 }
 
-function severityOf(v: unknown): Finding["severity"] | null {
-  return v === "critical" || v === "warning" || v === "suggestion" ? v : null;
-}
-
 export function parseReview(v: unknown): ReviewOutput | string {
   const err = validateOutput("review", v);
   if (err !== null) return err;
   if (!isRecord(v) || typeof v.verifyProves !== "boolean") return "output must be an object";
-  const spec = v.spec === "pass" || v.spec === "fail" || v.spec === "unclear" ? v.spec : null;
+  const spec = SPEC_VERDICTS.find((s) => s === v.spec) ?? null;
   const quality = v.quality === "pass" || v.quality === "fail" ? v.quality : null;
   if (spec === null || quality === null) return "spec or quality is invalid";
   const findings: Finding[] = [];
   for (const f of Array.isArray(v.findings) ? v.findings : []) {
     if (!isRecord(f) || !isStr(f.text)) continue;
-    const severity = severityOf(f.severity);
-    if (severity === null) continue;
+    const severity = SEVERITIES.find((s) => s === f.severity);
+    if (severity === undefined) continue;
     const finding: Finding = { severity, text: f.text };
     if (isStr(f.file)) finding.file = f.file;
     if (typeof f.line === "number") finding.line = f.line;

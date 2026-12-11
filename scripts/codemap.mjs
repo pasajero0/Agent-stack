@@ -85,7 +85,7 @@ const CARD_ROWS = [
   [
     "role",
     "`src/run/adapters/prompts/` (its prompt; a role is a definition, not a new file in src/run/blocks/role/, ADR 0019 §2)",
-    "`Role` in `src/run/core/types/types.ts`; `roleSchemas` in `src/run/core/rules/role-schemas.ts`; `ROLE_TOOLS` in `src/run/adapters/claude/args.ts`; `CALL_ROLES` in `src/run/reports/stats/calls.ts`",
+    "`ROLES` in `src/run/core/config/lists.ts`; `roleSchemas` in `src/run/core/rules/role-schemas.ts`; `ROLE_TOOLS` in `src/run/adapters/claude/args.ts`; `CALL_ROLES` in `src/run/reports/stats/calls.ts`",
   ],
   ["limit reason", "`src/run/core/types/`", "`LimitReason` in `src/run/core/types/types.ts`"],
   [
@@ -99,7 +99,7 @@ const CARD_ROWS = [
     "the folder that uses it; `src/run/core/types/` when several folders use it (ADR 0019 §1b)",
     "`src/run/core/types/types.ts`",
   ],
-  ["constant", "`src/run/core/config/`", "`src/run/core/config/lists.ts`"],
+  ["constant", "`src/run/core/config/`", "a list: `SEVERITIES`, `IMPLEMENT_STATUSES`, `SPEC_VERDICTS`, `STEP_KINDS` in `src/run/core/config/lists.ts`"],
 ];
 
 const ticks = (s) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1]);

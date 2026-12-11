@@ -2,28 +2,11 @@
  * The step order as an explicit table: (step, event) → new `next`. Spec: docs/specs/v04/SPEC.md,
  * "Model and state transitions". The engine never takes the next step from the model's output (AC-1).
  */
-import { ROLES } from "../config/lists.js";
+import { ROLES, STEP_KINDS, type StepKind } from "../config/lists.js";
 import type { Next, RunStatus } from "../types/types.js";
 
 /** `next` without its task id. */
-export type StepKind =
-  | "scout"
-  | "clarify"
-  | "gate:answers"
-  | "spec"
-  | "gate:spec-merge"
-  | "gate:spec-approve"
-  | "plan"
-  | "gate:plan-approve"
-  | "base-check"
-  | "gate:measure"
-  | "gate:accept"
-  | "gate:limit"
-  | "implement"
-  | "checks"
-  | "review"
-  | "related"
-  | "commit";
+export type { StepKind };
 
 /** The steps of the task cycle; their `next` carries a task id. */
 type TaskStep = "implement" | "checks" | "review" | "related" | "commit";
@@ -99,7 +82,7 @@ interface Row {
 }
 
 const TASK_STEPS: readonly StepKind[] = ["implement", "checks", "review", "related", "commit"];
-const GATES: readonly StepKind[] = ["gate:answers", "gate:spec-merge", "gate:spec-approve", "gate:plan-approve", "gate:measure", "gate:accept", "gate:limit"];
+const GATES: readonly StepKind[] = STEP_KINDS.filter((k) => k.startsWith("gate:"));
 /** Steps that make a Claude call, so the fuse can stop them. */
 const CALL_STEPS: readonly StepKind[] = ROLES;
 

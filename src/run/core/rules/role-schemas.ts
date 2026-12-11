@@ -1,5 +1,5 @@
 /** JSON schemas of role outputs (for `--json-schema`). Spec: docs/specs/v04/SPEC.md, "Role outputs". The hand-written validation is in schemas.ts. */
-import { MAX_BRIEF_FILES, MAX_BRIEF_GOAL, NEW_THING_KINDS, SIZES } from "../config/lists.js";
+import { IMPLEMENT_STATUSES, MAX_BRIEF_FILES, MAX_BRIEF_GOAL, NEW_THING_KINDS, SEVERITIES, SIZES, SPEC_VERDICTS } from "../config/lists.js";
 import type { Role } from "../types/types.js";
 import { COMPLEXITIES, TIERS } from "../../../shared/routing-check.js";
 
@@ -75,7 +75,7 @@ export const roleSchemas: Record<Role, RoleSchema> = {
           type: "object",
           required: ["severity", "status", "section", "line", "text"],
           properties: {
-            severity: { enum: ["critical", "warning", "suggestion"] },
+            severity: { enum: [...SEVERITIES] },
             status: { enum: ["open", "closed"] },
             section: { type: "string" },
             line: { type: "string" },
@@ -156,7 +156,7 @@ export const roleSchemas: Record<Role, RoleSchema> = {
     type: "object",
     required: ["status", "report", "commit", "needsHumanDecision"],
     properties: {
-      status: { enum: ["DONE", "BLOCKED", "TEST_CONFLICT"] },
+      status: { enum: [...IMPLEMENT_STATUSES] },
       // AC-64: required with TEST_CONFLICT and only then (checked by hand, in schemas.ts).
       conflict: {
         type: "object",
@@ -186,7 +186,7 @@ export const roleSchemas: Record<Role, RoleSchema> = {
     type: "object",
     required: ["spec", "quality", "verifyProves", "findings"],
     properties: {
-      spec: { enum: ["pass", "fail", "unclear"] },
+      spec: { enum: [...SPEC_VERDICTS] },
       quality: { enum: ["pass", "fail"] },
       verifyProves: { type: "boolean" },
       findings: {
@@ -195,7 +195,7 @@ export const roleSchemas: Record<Role, RoleSchema> = {
           type: "object",
           required: ["severity", "text"],
           properties: {
-            severity: { enum: ["critical", "warning", "suggestion"] },
+            severity: { enum: [...SEVERITIES] },
             text: { type: "string" },
             file: { type: "string" },
             line: { type: "number" },

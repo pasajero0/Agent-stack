@@ -87,6 +87,14 @@ describe("taskplan1 card", () => {
     expect(buildCodemap(tmp)).toContain("`src/run/reports/metrics/` | none |");
   });
 
+  it("taskplan1 AC-2: a seeded tree passes, and a lists.ts without ROLES fails on the role row", () => {
+    tmp = mkdtempSync(join(tmpdir(), "card-"));
+    seedCardTree(tmp);
+    expect(() => buildCodemap(tmp)).not.toThrow();
+    writeFileSync(join(tmp, "src", "run", "core", "config", "lists.ts"), "// SEVERITIES IMPLEMENT_STATUSES SPEC_VERDICTS STEP_KINDS\n");
+    expect(() => buildCodemap(tmp)).toThrow(/Architecture card row "role": ROLES is not in src\/run\/core\/config\/lists\.ts/);
+  });
+
   it("taskplan1 AC-2: a name is escaped before it goes into the whole word pattern", () => {
     expect(source).toMatch(/name\.replace\(/);
   });

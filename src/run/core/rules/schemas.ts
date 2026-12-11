@@ -1,7 +1,18 @@
 /** Hand-written validation of role outputs, and their types. Parsing into typed values is in schemas-parse.ts. Spec: docs/specs/v04/SPEC.md, "Role outputs". The JSON schemas are in role-schemas.ts. */
 import { COMMIT_TYPES } from "./role-schemas.js";
 import { cleanFindingText } from "./finding-text.js";
-import { NEW_THING_KINDS, SIZES, type NewThingKind, type Size } from "../config/lists.js";
+import {
+  IMPLEMENT_STATUSES,
+  NEW_THING_KINDS,
+  SEVERITIES,
+  SIZES,
+  SPEC_VERDICTS,
+  type ImplementStatus,
+  type NewThingKind,
+  type Severity,
+  type Size,
+  type SpecVerdict,
+} from "../config/lists.js";
 import type { ImplementBase } from "./listed-changes.js";
 import type { Role, SpecOutput, SpecReviewFinding } from "../types/types.js";
 import type { Complexity, Tier } from "../types/types-modules.js";
@@ -11,14 +22,14 @@ import { isRecord } from "../../../utils/is-record.js";
 export { roleSchemas, type CommitType, type RoleSchema } from "./role-schemas.js";
 
 export interface Finding {
-  severity: "critical" | "warning" | "suggestion";
+  severity: Severity;
   text: string;
   file?: string;
   line?: number;
 }
 
 export interface ReviewOutput {
-  spec: "pass" | "fail" | "unclear";
+  spec: SpecVerdict;
   quality: "pass" | "fail";
   verifyProves: boolean;
   findings: Finding[];
@@ -79,7 +90,7 @@ export interface TestConflict {
 
 /** A conflict comes exactly with TEST_CONFLICT (AC-64). */
 export type ImplementOutput =
-  | (ImplementBase & { status: "DONE" | "BLOCKED"; conflict?: undefined })
+  | (ImplementBase & { status: Exclude<ImplementStatus, "TEST_CONFLICT">; conflict?: undefined })
   | (ImplementBase & { status: "TEST_CONFLICT"; conflict: TestConflict });
 
 type Obj = Record<string, unknown>;
@@ -99,7 +110,7 @@ function oneOf(v: unknown, allowed: readonly string[]): boolean {
 function checkFinding(f: unknown): boolean {
   if (!isRecord(f)) return false;
   return (
-    oneOf(f.severity, ["critical", "warning", "suggestion"]) &&
+    oneOf(f.severity, SEVERITIES) &&
     isStr(f.text) &&
     (f.file === undefined || isStr(f.file)) &&
     (f.line === undefined || typeof f.line === "number")
@@ -168,7 +179,7 @@ export function isConflict(v: unknown): v is TestConflict {
 }
 
 function checkImplement(o: Obj): string | null {
-  if (!oneOf(o.status, ["DONE", "BLOCKED", "TEST_CONFLICT"])) return "status must be DONE, BLOCKED or TEST_CONFLICT";
+  if (!oneOf(o.status, IMPLEMENT_STATUSES)) return "status must be DONE, BLOCKED or TEST_CONFLICT";
   if (o.status === "TEST_CONFLICT" && !isConflict(o.conflict))
     return "TEST_CONFLICT needs conflict: {test, criterion, reason}, all non-empty";
   if (o.status !== "TEST_CONFLICT" && o.conflict !== undefined) return "conflict goes only with TEST_CONFLICT";
@@ -189,7 +200,7 @@ function checkScout(o: Obj): string | null {
 }
 
 function checkReview(o: Obj): string | null {
-  if (!oneOf(o.spec, ["pass", "fail", "unclear"])) return "spec must be pass, fail or unclear";
+  if (!oneOf(o.spec, SPEC_VERDICTS)) return "spec must be pass, fail or unclear";
   if (!oneOf(o.quality, ["pass", "fail"])) return "quality must be pass or fail";
   if (typeof o.verifyProves !== "boolean") return "verifyProves must be a boolean";
   if (!Array.isArray(o.findings) || !o.findings.every(checkFinding))
@@ -199,7 +210,7 @@ function checkReview(o: Obj): string | null {
 
 function checkSpecFinding(f: unknown): string | null {
   if (!isRecord(f)) return "each finding must be an object";
-  if (!oneOf(f.severity, ["critical", "warning", "suggestion"])) return "finding severity must be critical, warning or suggestion";
+  if (!oneOf(f.severity, SEVERITIES)) return "finding severity must be critical, warning or suggestion";
   if (!oneOf(f.status, ["open", "closed"])) return "finding status must be open or closed";
   if (!isStr(f.section)) return "finding section must be a string";
   if (!isStr(f.line)) return "finding line must be a string";

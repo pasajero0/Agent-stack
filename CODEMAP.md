@@ -21,12 +21,12 @@
 | --- | --- | --- |
 | gate | `src/run/flows/gates/` | `StepKind`, `GATES` in `src/run/core/rules/transitions.ts`; `recordGate` in `scripts/arch/entry.mjs` |
 | check | `src/run/blocks/check/` | `driverCheck` in `scripts/arch/entry.mjs` |
-| role | `src/run/adapters/prompts/` (its prompt; a role is a definition, not a new file in src/run/blocks/role/, ADR 0019 §2) | `Role` in `src/run/core/types/types.ts`; `roleSchemas` in `src/run/core/rules/role-schemas.ts`; `ROLE_TOOLS` in `src/run/adapters/claude/args.ts`; `CALL_ROLES` in `src/run/reports/stats/calls.ts` |
+| role | `src/run/adapters/prompts/` (its prompt; a role is a definition, not a new file in src/run/blocks/role/, ADR 0019 §2) | `ROLES` in `src/run/core/config/lists.ts`; `roleSchemas` in `src/run/core/rules/role-schemas.ts`; `ROLE_TOOLS` in `src/run/adapters/claude/args.ts`; `CALL_ROLES` in `src/run/reports/stats/calls.ts` |
 | limit reason | `src/run/core/types/` | `LimitReason` in `src/run/core/types/types.ts` |
 | setting or limit value | `src/run/core/config/` | `DEFAULTS` in `src/run/core/config/config.ts` (a gates.json key, never a constant next to logic) |
 | report | `src/run/reports/stats/` or `src/run/reports/metrics/` | none |
 | type | the folder that uses it; `src/run/core/types/` when several folders use it (ADR 0019 §1b) | `src/run/core/types/types.ts` |
-| constant | `src/run/core/config/` | `src/run/core/config/lists.ts` |
+| constant | `src/run/core/config/` | a list: `SEVERITIES`, `IMPLEMENT_STATUSES`, `SPEC_VERDICTS`, `STEP_KINDS` in `src/run/core/config/lists.ts` |
 
 ### Blocks and entry functions
 
@@ -461,7 +461,7 @@ Layer: helpers take nothing
 - src/run/core/rules → src/run/core/config: 6
 - src/run/core/rules → src/shared: 2
 - src/run/core/rules → src/utils: 4
-- src/run/core/run-file → src/run/core/config: 5
+- src/run/core/run-file → src/run/core/config: 6
 - src/run/core/run-file → src/run/core/rules: 1
 - src/run/core/run-file → src/utils: 4
 - src/run/flows/gates → src/run/adapters/env: 4
@@ -562,7 +562,7 @@ Files allowed to call `recordGate`:
 - one-entry violations: 0
 - clone pairs in src/run: 36
 - files without a header: 0
-- duplicate rule list pairs: 8
+- duplicate rule list pairs: 4
 - blocks without a test that names them: 4
 
 ## Other folders
