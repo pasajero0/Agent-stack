@@ -1,12 +1,47 @@
 # Changelog
 
-## 0.6.14 (unreleased)
+## 0.6.14 — Ratchets on layers, clones and dead code; the driver in five layer folders; a written plan for every task
 
-- **Ratchets: the code can only get cleaner** (ADR 0019, #147, #148). `pnpm arch-scan` counts layer violations (20),
+This release holds the work prepared as 0.6.13. Version 0.6.13 was never tagged or published.
+
+Run `agent-stack update` after the upgrade: the implementer and the reviewer roles, `bin/allowed` and the gates
+schema changed.
+
+- **Every `run task` writes a plan first** (stage taskplan1, ADR 0018). The order of a task run is base check, plan,
+  implement, checks, review. The plan role writes a task brief: the goal, the size, the files, the new things and
+  the verify command. The driver checks it, writes `docs/tasks/<run-id>.md` and commits it as
+  `docs(task): plan for <run-id>` before any code. The implementer and the reviewer read the brief from that commit.
+  The reviewer also gets the list of added files the brief does not name. The size comes from `--cell`, else from the
+  brief. So a task run makes one more model call and one more commit. On this repo the plan step took 11–31 seconds
+  in 11 runs.
+- **An architecture card at the top of `CODEMAP.md`.** The first section is written from the code: the layers, a
+  table "Where a new thing goes", and the blocks with their entries. The plan, implement and review roles read it.
+  `pnpm codemap` checks the rows of the table against the code; the card has at most 80 lines.
+- **The driver lives in five layer folders** (ADR 0019 §1a): `src/run/core`, `adapters`, `blocks`, `flows`,
+  `reports`. An import goes down only, a block does not import another block, and reports import core only.
+  `scripts/move-layers.mjs` moved 152 files and rewrote 1235 import lines. No behaviour changed. Layer violations
+  went from 20 to 0, and the ratchet keeps them at 0.
+- **Rule lists live once.** Roles, run modes, severities, implement outcomes, review verdicts and step names are in
+  `src/run/core/config/lists.ts`; the schema and the code read them. Duplicate rule list pairs: 27 to 0, with a
+  ratchet.
+- **The dead-export scan counts types honestly.** A type is in use when the signature of an exported declaration
+  of the same file reaches it. Dead exports: 192 at the start of the release, 58 now; all 58 are used by tests only.
+- **The Mac no longer sleeps when a run is resumed** (#155). The driver now starts the new keep-awake hold before it
+  stops the old ones, and on macOS the hold also blocks system sleep on AC power. Before, a resume from a gate left
+  a gap of under a second, and a Mac with the display off slept in it: one run lost 1 hour 34 minutes. Proved by
+  tests; not yet proved on a real idle night.
+- **A test helper is no longer run as a test file** (#156). After a change of a file under a test folder glob, the
+  driver ran it with the test-file command even when the runner does not collect it. Now only a file whose name
+  matches a name glob goes to `commands.testFile`. A helper stays protected and is not run directly.
+- **Outside skills are installed the normal way.** An earlier state of this branch copied four outside files into
+  the harness and pinned them by hash ("hired workers"). It was removed before the release: about 2180 lines.
+  `agent-stack update` deletes `.claude/workers/` if an earlier build of this branch created it.
+- **Ratchets: the code can only get cleaner** (ADR 0019, #147, #148). `pnpm arch-scan` counts layer violations (0),
   callers of `driverCheck` and `recordGate` outside their allowed files, copied code (60-token clone pairs in
-  `src/run`: 42; data tables are skipped), dead exports (192, of them 75 used by tests only), files without a header
-  (0), tests that read this repo's `.claude/` (1) and tests that leave temp folders (16). The counts and lists are in
-  `scripts/arch-baseline.json`; a test fails when a count grows, and when it drops until the baseline is lowered.
+  `src/run`: 36; data tables are skipped), dead exports (58, all used by tests only), duplicate rule lists (0),
+  blocks without a test (4), files without a header (0), tests that read this repo's `.claude/` (1) and tests that
+  leave temp folders (16). The counts and lists are in `scripts/arch-baseline.json`; a test fails when a count
+  grows, and when it drops until the baseline is lowered.
 - **`CODEMAP.md` is written from the code** (`pnpm codemap`). Folders with their layer, each file with its header
   line, folder imports, blocks and the ratchet counts. A test fails when it is stale. 37 files got a header.
 - **`pnpm audit:release`** writes `docs/audit/<version>.md` with the ratchet counts, the functions over complexity 10
