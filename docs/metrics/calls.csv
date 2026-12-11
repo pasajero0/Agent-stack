@@ -1433,3 +1433,7 @@ format,run_id,call_no,role,step_no,step,model,effort,outcome,turns,duration_ms,c
 1,r-20261211-032953,2,implement,4,implement:task-1,opus,high,max-turns,61,449584,3.646491,120,43185,6935488,174307,4
 1,r-20261211-032953,3,implement,5,implement:task-1,opus,high,ok,149,1597131,3.744128,120,53827,6770099,164045,3
 1,r-20261211-032953,4,review,9,review:task-1,opus,,ok,11,38790,0.823786,18,4019,589290,77497,0
+1,r-20261211-042012,1,plan,2,plan,opus,,ok,8,12000,0.204554,8,1297,51806,20985,0
+1,r-20261211-042012,2,implement,3,implement:task-1,opus,high,ok,27,222260,1.177760,40,18294,1121419,73348,0
+1,r-20261211-042012,3,implement,5,implement:task-1,opus,high,ok,10,40714,0.273277,12,2179,148210,24909,0
+1,r-20261211-042012,4,review,7,review:task-1,opus,,ok,7,18507,0.297188,8,1862,97719,29850,0
