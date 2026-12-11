@@ -658,3 +658,4 @@ format,run_id,gate,answer,asked,answered,wait_sec,has_comment,by,ground
 1,r-20261211-032953,gate:limit,allow,2026-12-11T03:06:07.050Z,2026-12-11T03:06:32.739Z,26,yes,chat,policy
 1,r-20261211-032953,gate:accept,accept,2026-12-11T03:19:22.595Z,2026-12-11T03:19:44.084Z,21,no,chat,policy
 1,r-20261211-042012,gate:accept,accept,2026-12-11T03:33:20.641Z,2026-12-11T03:33:43.225Z,23,no,chat,policy
+1,r-20261211-043405,gate:accept,accept,2026-12-11T03:51:00.847Z,2026-12-11T03:51:28.924Z,28,no,chat,policy
