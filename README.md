@@ -15,8 +15,8 @@ at gates for you, so a task is "done" only when its checks ran green. Stack-spec
   approval gates.
 - **What is checked:** regression evals (8 tasks: 6 on known agent failure modes — a weakened test, a test
   conflict, a test pinned to an AC, an extra dependency, scope creep, a broken access check — and 2 plain ones;
-  k = 3): 24/24 passed, pass^k = 1, $3.90, on 0.6.12 (commit e3eca33, clean tree), run of 2026-12-09 —
-  [evals/results/2026-12-09-050910.json](evals/results/2026-12-09-050910.json).
+  k = 3): 24/24 passed, pass^k = 1, $7.13, on 0.6.14 (commit 4328082, clean tree), run of 2026-12-11 —
+  [evals/results/2026-12-11-173945.json](evals/results/2026-12-11-173945.json).
 
 Read [Limits](#limits--read-before-trusting-it) before you trust it.
 
