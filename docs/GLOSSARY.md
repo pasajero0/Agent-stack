@@ -43,7 +43,7 @@ it here first.
 - **Foundation never waits.** An item that stops rot (structure, reuse, one source of truth, a ratchet, decision
   tracking) goes into the current release plan, never into the backlog. Recorded miss: the layer moves of ADR 0011
   (planned for 0.6.8, not done by 0.6.13, #147) and the patterns skill approved 01/12 sat in the backlog.
-- **Install skills, build the line.** Outside skills are installed the normal way into `.claude/skills/` (any skill the user wants); the factory owns the pipeline: which task uses which skill (the planner), the contracts and the code checks around them. Replaces "Hire workers" (Owner 10/12 evening).
+- **Install skills, build the line.** Outside skills are installed the normal way into `.claude/skills/` (any skill the user wants); the factory owns the pipeline: which task uses which skill (the planner), the contracts and the code checks around them. Replaces "Hire workers" (Owner 10/12 evening). The idea to copy outside skills and agents into the harness and pin them was tried on 9 and 10 December 2026 and dropped, because it took long to build and needed endless checking.
 - **One source of rules.** A rule lives in one place: a skill or an agent. The driver's steps load them and add
   only data and bounds, so a fix to an agent reaches the driver too. Recorded miss: the driver's own review
   text missed the agent's later fixes.

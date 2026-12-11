@@ -9,11 +9,6 @@
   `scripts/arch-baseline.json`; a test fails when a count grows, and when it drops until the baseline is lowered.
 - **`CODEMAP.md` is written from the code** (`pnpm codemap`). Folders with their layer, each file with its header
   line, folder imports, blocks and the ratchet counts. A test fails when it is stale. 37 files got a header.
-- **Hired workers.** Four outside files, copied unchanged and pinned by commit and blob hash in
-  `templates/claude/workers/workers.json`, MIT licenses kept: a planner and an architect agent, and the
-  codebase-design and improve-codebase-architecture skills. The plan role loads the planner as method text;
-  implement and review load codebase-design and the Blocks section of `CODEMAP.md`. A missing workers folder is not an
-  error. Review now blocks a new copy of a shape that a block already owns. Run `agent-stack update` to get them.
 - **`pnpm audit:release`** writes `docs/audit/<version>.md` with the ratchet counts, the functions over complexity 10
   (100) and the code map freshness; exit 1 when a count grew.
 - **One rule for a committed task.** `run --stats` counted a task with an empty commit as committed, so tasks per
