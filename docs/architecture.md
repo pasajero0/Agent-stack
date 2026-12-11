@@ -27,7 +27,7 @@ flowchart TB
 | Part | Where | Language | Job |
 | --- | --- | --- | --- |
 | **Harness** | `templates/claude/` → `.claude/` in the project | bash, markdown | The rules: hooks guard each action, agents and skills hold the text of roles and steps, `bin/` holds the checks, `gates.json` the settings. Works without the driver too: in a chat the hooks guard and the skills are commands. |
-| **Driver** | `src/run/` | TypeScript | Runs the work step by step through the harness. Refuses a harness older than `HARNESS_FLOOR` (`src/run/engine/command.ts:15`). |
+| **Driver** | `src/run/` | TypeScript | Runs the work step by step through the harness. Refuses a harness older than `HARNESS_FLOOR` (`src/run/core/config/command.ts:15`). |
 | **Installer** | `src/claude/`, `src/detect/` | TypeScript | Delivers and updates the harness: reads the project (stack, package manager, test command) and writes `.claude/`. |
 
 Smaller parts in the same package: `src/mcp/` (MCP servers), `src/usage/` (which harness parts acted, from the
@@ -51,7 +51,7 @@ a large real project in Python or Go.
 
 ### The driver's three blocks
 
-Source: ADR 0016; `src/run/engine/`.
+Source: ADR 0016; `src/run/flows/` (ADR 0019: the three blocks below are folders of the flows layer).
 
 ```mermaid
 flowchart LR
@@ -59,7 +59,7 @@ flowchart LR
   runner -- "one task at a time" --> cycle["Task cycle<br/>implement → checks → review → related check → commit"]
 ```
 
-| Block | Does | Gates | Code in `src/run/engine/` |
+| Block | Does | Gates | Code in `src/run/flows/` |
 | --- | --- | --- | --- |
 | **Planner** | Writes the spec and the plan of a story; writes the rest of a plan again (replan). | answers, spec approval or spec merge, plan approval | `steps-scout.ts`, `steps-story.ts` (clarify), `steps-spec.ts`, `steps-plan.ts`, `replan.ts` |
 | **Runner** | Leads a run over a list of tasks, one after another. | measure (stops only when red), accept | `steps-task.ts` and `steps-story.ts` give the list of tasks; `steps-common.ts`, `gates/` |
@@ -92,9 +92,9 @@ flowchart LR
 | `run story --from-plan <stage>` | runner over the committed plan | the accepted commits of the sub-tasks |
 
 **Where the approved plan lives.** `run plan` writes it to `docs/specs/<stage>/subtasks.json`, next to `SPEC.md`,
-and commits it (`src/run/engine/plan-commit.ts`). Git ignores `.claude/`, so only this copy can reach the base
+and commits it (`src/run/flows/planner/plan-commit.ts`). Git ignores `.claude/`, so only this copy can reach the base
 branch. `--from-plan` needs both files committed on HEAD. It copies the plan to `.claude/tmp/<stage>/subtasks.json`,
-the working copy, where `.claude/bin/verify` records `passes` (`src/run/engine/from-plan.ts`). A `run story "<goal>"`
+the working copy, where `.claude/bin/verify` records `passes` (`src/run/flows/planner/from-plan.ts`). A `run story "<goal>"`
 keeps its plan in the working copy only.
 
 - A human always talks to an operator chat: one operator per feature, story or release, each in its own
@@ -112,7 +112,7 @@ decision: a rule about one block refers to its row here. Each block has one desc
 | --- | --- | --- | --- | --- |
 | 1 | **Task brief** | an idea → type, goal, now → want, what must stay, size, verify | the Owner in the chat today; by ADR 0018 a short plan by opus | every field is filled |
 | 2 | **Document** | a brief → a spec, an ADR or a plan | a writer role (spec, plan) | the reviewer leaves no critical finding |
-| 3 | **Code** | a brief or a plan task → a commit with tests | implementer (`src/run/engine/cycle/`) | the task's verify is green |
+| 3 | **Code** | a brief or a plan task → a commit with tests | implementer (`src/run/flows/task-cycle/`) | the task's verify is green |
 | 4 | **Check** | a state of the code → green or red | the driver (base check, related check, measure) | judged by exit code |
 | 5 | **Review** | a diff → findings: blocking, warning, suggestion | the review role | findings by severity |
 | 6 | **Gate** | a gate card → a decision (an answer word: accept, retry, fix, defer, cancel, …) | the operator chat or the Owner | the answer is in the gate record |
@@ -131,9 +131,9 @@ A **cycle** is an assembly of building blocks. No cycle has its own copy of a bl
 **Known duplication (09/12):**
 
 - **Check (4).** Four rules decide when a green check need not run again, each with its own key: `greenRuns`
-  (`src/run/engine/test-files.ts`), `fullGreenCommit` / `fullGreenCmd`, the accept-card skip after a fix task
-  (`src/run/engine/accept-card.ts`) and `fullRed` (`src/run/types.ts`). `greenTree` / `greenTestCmd` are no longer
-  written (0.6.14). One entry runs every check: `runCheckStep` (`src/run/engine/driver-check.ts`). Each
+  (`src/run/blocks/check/test-files.ts`), `fullGreenCommit` / `fullGreenCmd`, the accept-card skip after a fix task
+  (`src/run/flows/task-cycle/accept-card.ts`) and `fullRed` (`src/run/core/types/types.ts`). `greenTree` / `greenTestCmd` are no longer
+  written (0.6.14). One entry runs every check: `runCheckStep` (`src/run/blocks/check/driver-check.ts`). Each
   was a separate fix (#118, #133, the load valve, the `.sh` related check, the full check reuse). Defect #146 came
   from one of them. Fix: one ADR "check ladder" with one journal of greens (List 4, item 2).
 - **Review → Gate (5 → 6).** The operator chat decides each finding anew. Fix: one written rule in the drive skill
@@ -144,7 +144,7 @@ A **cycle** is an assembly of building blocks. No cycle has its own copy of a bl
 
 ## 2. One story: `run story`
 
-Source: the transition table `src/run/engine/transitions.ts`. The code picks the next step from this table, never
+Source: the transition table `src/run/core/rules/transitions.ts`. The code picks the next step from this table, never
 the model (ADR 0001).
 
 ```mermaid
@@ -219,13 +219,13 @@ This is the **task cycle**. A task (`run task`) runs the same cycle once. One se
   executable files. A diff over `run.smallReviewLines`, or with such a file, gets a full review.
 - Related check (`commands.related`, when set) right before the commit.
 
-Code: `src/run/engine/cycle/`. A mode gives only the work: the text, the criteria and the check command
+Code: `src/run/flows/task-cycle/`. A mode gives only the work: the text, the criteria and the check command
 (`ModeSteps` in `context.ts`). Before gate:accept, a story with more than one sub-task runs every verify once more
 (the final check, `gates/final-check.ts`).
 
 ### When a run stops
 
-Source: `src/run/engine/gates/limit-card.ts`, `transitions.ts`, `gates/cleanup-off.ts`. Every stop is a gate: the driver
+Source: `src/run/flows/gates/limit-card.ts`, `src/run/flows/gates/cleanup-off.ts`, `src/run/core/rules/transitions.ts`. Every stop is a gate: the driver
 writes the card, waits, and a `--resume` with the answer goes on.
 
 ```mermaid
@@ -255,7 +255,7 @@ Before the replan, the only way out was to cancel and start the story again; a s
 (`docs/metrics/runs.csv`). First live use: story replan1 on 2026-12-04 removed a criterion in the middle of the run
 and was approved at gate:spec-approve; its plan was still the old one, which is the case `p` now covers.
 
-Now (`src/run/engine/spec-change.ts`, flow `branch`): the human or the chat edits `SPEC.md` (a doc; spec-gate lets
+Now (`src/run/flows/planner/spec-change.ts`, flow `branch`): the human or the chat edits `SPEC.md` (a doc; spec-gate lets
 it through, `openPaths`) and commits. At the next implement, gate:plan-approve or gate:accept the driver sees the
 change and opens gate:spec-approve with the diff. `approve` with a reason returns the run to where it was;
 `restore` undoes the edit; `p <reason>` is the replan:
@@ -334,7 +334,7 @@ An arrow means "may import". Imports go down only (ADR 0019).
 | Entry | `commands/`, `cli.ts`, `index.ts` | 14 / 1129 | the CLI; wires the modules | |
 
 The files moved into these folders on 2026-12-10 by a script (`scripts/move-layers.mjs`), with no behaviour change.
-Six imports still go against the order; ADR 0019 section 1a names each and how it goes away. The ratchet
+No import goes against the order since 2026-12-11 (five were left after the move; each was removed). The ratchet
 (`pnpm arch-scan`) lets that count only go down.
 
 Not covered by the rules: the harness (`templates/claude/`, bash). Half of the product's rules live there.
@@ -359,6 +359,8 @@ Edit miss more often. A file cut too small spreads one feature over many reads. 
 rule; the line numbers measure it.
 
 How it is measured: file reads per sub-task (`docs/metrics/calls.csv`) before and after the splits.
+
+State on 2026-12-11: 206 files in `src/`, none over 300 lines. The table below is the record of 2026-12-03, with the file paths of that day.
 
 State on 2026-12-03: 102 files, mean 155 lines, median 113. **15 files are over 300.** `health` treats a file
 over the limit that did not grow as old debt, not a failure, so the limit holds from now on and the old debt goes
@@ -415,7 +417,7 @@ The kernel of the future microkernel is the step machine, the run file and the g
 | Point | Today | As a plugin |
 | --- | --- | --- |
 | **Guards** (hooks) | Claude Code runs whatever `settings.json` lists; `update` keeps hooks the user added. | Works today for a hook from another package, added by hand. Missing: a command that installs a hook from a package, and a written contract (Claude Code already fixes its input and exit codes). |
-| **Role and step texts** (`agents/`, `skills/`) | The driver reads them at fixed paths (`src/run/prompts.ts:22,41`). | A port "role source" (0.6.9 ports and adapters): a role from another package works if it has the sections the driver reads, such as "Under the driver". |
+| **Role and step texts** (`agents/`, `skills/`) | The driver reads them at fixed paths (`src/run/adapters/prompts/prompts.ts`). | A port "role source" (0.6.9 ports and adapters): a role from another package works if it has the sections the driver reads, such as "Under the driver". |
 | **Checks** (`bin/`: `allowed`, `verify`, `trace`, `health`) | The driver calls them by name. | A port "checks" with a contract: input, exit code, output. |
 
 Order: ports and adapters inside the driver first (0.6.8), plugin contracts after the stable point.
@@ -435,5 +437,5 @@ engineering ideas behind it).
 
 ## Sources
 
-`src/run/engine/transitions.ts`; `src/run/engine/plan-commit.ts`, `from-plan.ts`; `src/run/prompts.ts:22,41`; `src/run/engine/command.ts:15`;
+`src/run/core/rules/transitions.ts`; `src/run/flows/planner/plan-commit.ts`, `src/run/flows/planner/from-plan.ts`; `src/run/adapters/prompts/prompts.ts`; `src/run/core/config/command.ts:15`;
 `scripts/eval/try.mjs`; `.claude/tmp/review/r3-modules.md`, `r5-layers.md`; ADR 0001, 0007, 0011, 0014, 0016.
