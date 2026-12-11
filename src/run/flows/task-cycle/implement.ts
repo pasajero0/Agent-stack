@@ -117,7 +117,8 @@ export const START_NOTE = "its verify passed before the task started";
  * stop: a docs-only task may well have `true`.
  */
 async function startCheck(ctx: Ctx, task: CycleRecord, info: TaskInfo): Promise<void> {
-  if (info.verify.trim() === "") return;
+  // taskplan1 AC-9: a task run's verify comes from its brief; it has no plan file for .claude/bin/verify to read.
+  if (info.verify.trim() === "" || ctx.run.mode === "task") return;
   const cmd = `.claude/bin/verify --dry ${task.id}`;
   const r = await runCheckStep(ctx, cmd, `${task.id} verify`, { onTimeout: { throw: "start check" } });
   if (!r.skipped && r.exit === 0) task.notes.push(`${START_NOTE}, so it may not test the task: check the plan's verify.`);
@@ -142,7 +143,7 @@ export const implement: StepHandler = async (ctx, id) => {
   }
   if (task.attempts === 0) task.attempts = 1;
   const commands = { test: ctx.cfg.commands.test, lint: ctx.cfg.commands.lint, verify: info.verify, testFile: ctx.cfg.commands.testFile, testGlobs: ctx.cfg.testGlobs };
-  const prompt = implementPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, feedback: task.lastFeedback, humanAnswers: task.humanAnswers ?? [], commands, generate: ctx.cfg.commands.generate, planName: planName(ctx.projectDir, ctx.run.stage) });
+  const prompt = implementPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, feedback: task.lastFeedback, humanAnswers: task.humanAnswers ?? [], commands, generate: ctx.cfg.commands.generate, planName: planName(ctx.projectDir, ctx.run.stage), ...(info.brief ? { brief: info.brief.text } : {}) });
   // After the prompt: a missing skill (checks1 AC-7) names its own fix first. Before the mark, which accepts HEAD.
   requireUnmoved(ctx, task);
   const route = implementRoute(ctx.cfg.routing, info, task);

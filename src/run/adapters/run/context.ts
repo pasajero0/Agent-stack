@@ -8,6 +8,7 @@ import type { Progress } from "./progress.js";
 import type { AnswerSource, Complexity, Next, RunFile, CycleRecord, Tier } from "../../core/types/types.js";
 import type { RunConfig } from "../../core/types/types-modules.js";
 import type { StepEvent, StepKind } from "../../core/rules/transitions.js";
+import type { Brief } from "../../core/rules/schemas.js";
 import { commandName } from "../../core/config/command.js";
 import type { ProcessIo } from "../process/proc-list.js";
 import type { LoadIo } from "../load/load-source.js";
@@ -66,6 +67,8 @@ export interface TaskInfo {
   verify: string;
   /** The command the checks step runs after the test files (cycle1 AC-1); empty is a skipped entry. */
   checkCmd: string;
+  /** taskplan1 AC-9: the task brief read from the run's brief commit; absent in story mode and in an old task run. */
+  brief?: { text: string; value: Brief };
 }
 
 export interface CheckItem {

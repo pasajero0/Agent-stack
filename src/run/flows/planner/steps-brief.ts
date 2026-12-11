@@ -2,7 +2,8 @@
  * Task mode: the plan step writes the task brief before implement (ADR 0018). The plan role returns the brief; the
  * driver checks it, writes the brief file and commits that path alone. Model: steps-plan.ts (story mode).
  * A refused brief commit keeps the file for the resume, which acts by what it finds (AC-8, AC-13).
- * Spec: docs/specs/taskplan1/SPEC.md, AC-4, AC-5, AC-6, AC-7, AC-8, AC-13, AC-15.
+ * committedBrief reads the committed brief for implement, review and fix tasks (AC-9, AC-14, AC-16).
+ * Spec: docs/specs/taskplan1/SPEC.md, AC-4, AC-5, AC-6, AC-7, AC-8, AC-9, AC-13, AC-15, AC-16.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -64,6 +65,27 @@ function blobAt(dir: string, ref: string, path: string): string | null {
   return r.ok ? r.stdout : null;
 }
 
+/** AC-16: the stop of a run whose committed brief cannot be used; cancel is the only way out. */
+function briefStop(ctx: Ctx, commit: string, path: string, problem: string): RunError {
+  return new RunError(`Brief commit ${commit}, file ${path}: ${problem}; cancel this run and start a new one (${cancelHint(ctx.run.id)}).`, 1);
+}
+
+/**
+ * AC-9: the task brief of a run with `briefCommit`, read from that commit (never the working tree) and checked as the
+ * plan step checks it; null for a run without `briefCommit` (an old run keeps today's behaviour). A missing or invalid
+ * blob stops the run (AC-16).
+ */
+export function committedBrief(ctx: Ctx): { text: string; value: Brief } | null {
+  const commit = ctx.run.briefCommit;
+  if (commit === undefined) return null;
+  const path = briefFile(ctx.run.id);
+  const text = blobAt(ctx.projectDir, commit, path);
+  if (text === null) throw briefStop(ctx, commit, path, "the brief file is not found in this commit");
+  const read = readBrief(text, ctx.run.id, verifyChecks(ctx));
+  if (!read.ok) throw briefStop(ctx, commit, path, `the brief fails the checks (${read.problems.join("; ")})`);
+  return { text, value: read.brief };
+}
+
 /** HEAD is the brief commit when it changes only the brief path and its blob equals the file on disk (AC-13). */
 function headIsBrief(dir: string, path: string, onDisk: string): boolean {
   // diff-tree prints nothing for a root or a merge commit, so such a HEAD is never the brief commit.
@@ -81,9 +103,7 @@ function resumeBrief(ctx: Ctx, path: string): boolean {
   const onDisk = existsSync(abs) ? readFileSync(abs, "utf8") : null;
   if (run.briefCommit !== undefined) {
     const blob = blobAt(dir, run.briefCommit, path);
-    if (blob === null) {
-      throw new RunError(`The brief commit ${run.briefCommit} has no ${path}: cancel this run and start a new one (${cancelHint(run.id)}).`, 1);
-    }
+    if (blob === null) throw briefStop(ctx, run.briefCommit, path, "the brief file is not found in this commit");
     if (onDisk !== blob) restorePaths(dir, run.briefCommit, [path]);
     return true;
   }

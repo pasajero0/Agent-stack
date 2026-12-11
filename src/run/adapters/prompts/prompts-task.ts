@@ -1,4 +1,7 @@
-/** Prompt builders for the task roles: implement and review. Spec: docs/specs/v04/SPEC.md, "Role prompts". */
+/**
+ * Prompt builders for the task roles: implement and review. Spec: docs/specs/v04/SPEC.md, "Role prompts";
+ * docs/specs/taskplan1/SPEC.md, AC-10 (the task brief in a task_brief data tag).
+ */
 import type { CallCommands } from "../claude/types.js";
 import { allowedCommandLines } from "../claude/args.js";
 import { reviewChangeLines } from "../../core/rules/listed-changes.js";
@@ -35,8 +38,11 @@ export function implementPrompt(
     planName?: string;
     /** `commands.generate`: the driver runs these after the call. */
     generate?: string[];
+    /** taskplan1 AC-10: the committed task brief file text; given only in a task run with a brief. */
+    brief?: string;
   }
 ): string {
+  const tags = ["task_description", ...(p.brief !== undefined ? ["task_brief"] : []), ...(p.feedback ? ["feedback"] : [])];
   // checks1 Contract: the agent loads first, so a missing agent still gives its own error.
   const agent = loadAgent(projectDir, "implementer", { re: /^## Under the driver[ \t]*$/m, what: '"## Under the driver" section' });
   const plan = p.planName ?? PLAN_FILE;
@@ -51,7 +57,7 @@ export function implementPrompt(
     agent.replaceAll(PLAN_FILE, plan),
     "",
     ...portabilityLines(projectDir),
-    dataNotice(p.feedback ? ["task_description", "feedback"] : ["task_description"]),
+    dataNotice(tags),
     "",
     SKILL_LINE,
     "",
@@ -61,6 +67,8 @@ export function implementPrompt(
     "",
     "Criteria:",
     ...(p.criteria.length ? p.criteria : ["(none listed)"]),
+    // The rule for the brief lives in implementer.md "Under the driver" only.
+    ...(p.brief !== undefined ? ["", "Task brief (the driver checked and committed it):", dataTag("task_brief", p.brief)] : []),
   ];
   if (p.feedback) lines.push("", "FROM THE PROGRAM (checks or review of the previous attempt):", dataTag("feedback", p.feedback));
   if (p.humanAnswers && p.humanAnswers.length > 0) lines.push("", ...p.humanAnswers.map((a) => `FROM THE HUMAN: ${a}`));
