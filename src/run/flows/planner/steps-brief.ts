@@ -25,7 +25,12 @@ import { commitBrief } from "./plan-commit.js";
 import { allowFailed, effectiveList } from "./plan-helpers.js";
 
 /** The brief file of a run (taskplan1 Terms): the driver writes it, never the role. */
-const briefFile =(runId: string): string => `docs/tasks/${runId}.md`;
+export const briefFile = (runId: string): string => `docs/tasks/${runId}.md`;
+
+/** AC-6: the gate:accept card's line for the task brief. */
+export function briefCardLine(runId: string, b: { goal: string; tier: string; complexity: string }): string {
+  return `Brief: ${briefFile(runId)} — ${b.goal} (${b.tier} · ${b.complexity})`;
+}
 
 /** AC-4: the progress line of a plan step that has no architecture card for its prompt. */
 const NO_CARD = "CODEMAP.md has no architecture card; the plan runs without it";

@@ -11,6 +11,7 @@ import type { CardAnswer } from "../../core/types/types.js";
 import { A, answerLoop, cardText, decisionFacts, Facts, GateChanged, showCard, type CardInput } from "../../blocks/gate/card.js";
 import { resumeHint, type Ctx, type StepHandler } from "../../adapters/run/context.js";
 import { acceptSource, newFixTask } from "./final-check.js";
+import { briefCardLine, committedBrief } from "../planner/steps-brief.js";
 import { specChanged, toSpecApprove } from "../planner/spec-change.js";
 import { allDeferredLines, deferredLine, finalScope, fixSkipLines, taskCount, testChangeLines } from "../task-cycle/accept-card.js";
 import { comment, costText, NO_INPUT, recordGate, short } from "../../blocks/gate/common.js";
@@ -44,6 +45,8 @@ function acceptCard(ctx: Ctx, final: Measures["final"], measured: readonly Measu
   f.whole(...timeFacts(run));
   f.whole(`Usage: ${costText(run)}`);
   f.add(`branch: ${run.branch}`);
+  const brief = committedBrief(ctx);
+  if (brief) f.whole(briefCardLine(run.id, brief.value));
   if (run.baseCommit) f.whole(`Diff from ${short(run.baseCommit)}:\n${diffStat(ctx.projectDir, run.baseCommit) || "  (no changes)"}`);
   for (const t of run.tasks) {
     // A skipped command is named once, in Skipped: below.

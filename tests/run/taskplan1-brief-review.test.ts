@@ -1,0 +1,76 @@
+/**
+ * taskplan1: the review prompt gets the task brief and the unplanned files; the gate:accept card shows the Brief line.
+ * Spec: docs/specs/taskplan1/SPEC.md, AC-6, AC-11, AC-12, AC-16.
+ */
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { unplannedFiles } from "../../src/run/core/rules/unplanned.js";
+import { reviewPrompt } from "../../src/run/adapters/prompts/prompts-task.js";
+import { briefCardLine } from "../../src/run/flows/planner/steps-brief.js";
+
+const BRIEF_PATH = "docs/tasks/r-1.md";
+const brief = { files: ["src/a.ts", "tests/a.test.ts"] };
+
+describe("taskplan1 brief review: unplannedFiles", () => {
+  it("taskplan1 AC-11: lists an added file the brief does not name, sorted", () => {
+    expect(unplannedFiles(["src/z.ts", "src/a.ts", "src/b.ts"], brief, null)).toEqual(["src/b.ts", "src/z.ts"]);
+  });
+
+  it("taskplan1 AC-12: removes a leading ./ before it compares", () => {
+    expect(unplannedFiles(["./src/a.ts", "./src/new.ts"], brief, null)).toEqual(["src/new.ts"]);
+  });
+
+  it("taskplan1 AC-12: no unplanned file gives an empty list", () => {
+    expect(unplannedFiles(["src/a.ts"], brief, null)).toEqual([]);
+  });
+
+  it("taskplan1 AC-16: the brief file is listed when the diff changes or deletes it", () => {
+    expect(unplannedFiles(["src/a.ts"], brief, BRIEF_PATH)).toEqual([BRIEF_PATH]);
+  });
+
+  it("taskplan1 AC-16: the brief file is listed once when it is also added", () => {
+    expect(unplannedFiles([BRIEF_PATH], brief, BRIEF_PATH)).toEqual([BRIEF_PATH]);
+  });
+});
+
+const base = { taskId: "task-1", taskDesc: "do it", criteria: [], diff: "d", report: "r", verify: "true" };
+
+describe("taskplan1 brief review: review prompt", () => {
+  it("taskplan1 AC-11: the brief goes into a task_brief tag", () => {
+    const p = reviewPrompt(process.cwd(), { ...base, brief: "Goal: x" });
+    expect(p).toMatch(/<task_brief[^>]*>[\s\S]*Goal: x[\s\S]*<\/task_brief>/);
+  });
+
+  it("taskplan1 AC-11: a non-empty unplanned list goes into a data tag as paths only", () => {
+    const p = reviewPrompt(process.cwd(), { ...base, brief: "Goal: x", unplanned: ["src/new.ts", "src/other.ts"] });
+    expect(p).toMatch(/<unplanned_files[^>]*>\s*src\/new\.ts\nsrc\/other\.ts\s*<\/unplanned_files>/);
+  });
+
+  it("taskplan1 AC-12: an empty list gives no unplanned block", () => {
+    const p = reviewPrompt(process.cwd(), { ...base, brief: "Goal: x", unplanned: [] });
+    expect(p).not.toMatch(/<unplanned_files/);
+  });
+
+  it("taskplan1 AC-12: a fix task gets the brief and no unplanned block", () => {
+    const p = reviewPrompt(process.cwd(), { ...base, taskId: "fix-1", brief: "Goal: x" });
+    expect(p).toMatch(/<task_brief/);
+    expect(p).not.toMatch(/<unplanned_files/);
+  });
+
+  it("taskplan1 AC-11: a run without a brief has no task_brief tag", () => {
+    expect(reviewPrompt(process.cwd(), base)).not.toMatch(/<task_brief/);
+  });
+
+  it("taskplan1 AC-11: code-reviewer item 8 holds the rule", () => {
+    const text = readFileSync("templates/claude/agents/code-reviewer.md", "utf8");
+    expect(text).toMatch(/unplanned/i);
+  });
+});
+
+describe("taskplan1 brief review: accept card", () => {
+  it("taskplan1 AC-6: the Brief line has the exact form", () => {
+    expect(briefCardLine("r-1", { goal: "Do the thing", tier: "M", complexity: "medium" })).toBe(
+      "Brief: docs/tasks/r-1.md — Do the thing (M · medium)"
+    );
+  });
+});

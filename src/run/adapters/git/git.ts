@@ -108,7 +108,8 @@ export function existsOnRef(dir: string, ref: string, path: string): boolean {
   return git(dir, ["cat-file", "-e", `${ref}:${path}`]).ok;
 }
 
-function untrackedPaths(dir: string): string[] {
+/** Untracked paths that git does not ignore, `.claude/tmp/` excluded. */
+export function untrackedPaths(dir: string): string[] {
   const out = mustGit(dir, ["ls-files", "--others", "--exclude-standard", "-z"]);
   return splitZ(out).filter((p) => !isTmp(p));
 }

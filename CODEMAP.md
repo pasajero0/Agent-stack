@@ -230,6 +230,7 @@ Layer: driver core imports core only
 - `time.ts` — Pure time helpers of a run: read a run file's `steps` and format seconds.
 - `to-limit.ts` — The limit event of a step: sets the two run file fields that gate:limit reads.
 - `transitions.ts` — The step order as an explicit table: (step, event) → new `next`.
+- `unplanned.ts` — The unplanned files of a task diff.
 
 ### src/run/core/run-file
 
@@ -471,7 +472,7 @@ Layer: helpers take nothing
 - src/run/flows/gates → src/run/core/config: 8
 - src/run/flows/gates → src/run/core/rules: 12
 - src/run/flows/gates → src/run/core/run-file: 3
-- src/run/flows/gates → src/run/flows/planner: 13
+- src/run/flows/gates → src/run/flows/planner: 14
 - src/run/flows/gates → src/run/flows/runner: 1
 - src/run/flows/gates → src/run/flows/task-cycle: 3
 - src/run/flows/gates → src/shared: 1
@@ -513,9 +514,9 @@ Layer: helpers take nothing
 - src/run/flows/task-cycle → src/run/blocks/gate: 5
 - src/run/flows/task-cycle → src/run/blocks/role: 4
 - src/run/flows/task-cycle → src/run/core/config: 4
-- src/run/flows/task-cycle → src/run/core/rules: 21
+- src/run/flows/task-cycle → src/run/core/rules: 23
 - src/run/flows/task-cycle → src/run/core/run-file: 3
-- src/run/flows/task-cycle → src/run/flows/planner: 3
+- src/run/flows/task-cycle → src/run/flows/planner: 4
 - src/run/flows/task-cycle → src/utils: 2
 - src/run/reports/metrics → src/run/adapters/git: 1
 - src/run/reports/metrics → src/run/core/rules: 8
@@ -559,7 +560,7 @@ Files allowed to call `recordGate`:
 - one-entry violations: 0
 - clone pairs in src/run: 36
 - files without a header: 0
-- duplicate rule list pairs: 27
+- duplicate rule list pairs: 26
 - blocks without a test that names them: 4
 
 ## Other folders

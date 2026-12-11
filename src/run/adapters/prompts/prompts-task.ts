@@ -59,16 +59,7 @@ export function implementPrompt(
     ...portabilityLines(projectDir),
     dataNotice(tags),
     "",
-    SKILL_LINE,
-    "",
-    ...designLines(projectDir),
-    `Task ${p.taskId}:`,
-    dataTag("task_description", p.taskDesc),
-    "",
-    "Criteria:",
-    ...(p.criteria.length ? p.criteria : ["(none listed)"]),
-    // The rule for the brief lives in implementer.md "Under the driver" only.
-    ...(p.brief !== undefined ? ["", "Task brief (the driver checked and committed it):", dataTag("task_brief", p.brief)] : []),
+    ...taskLines(projectDir, p),
   ];
   if (p.feedback) lines.push("", "FROM THE PROGRAM (checks or review of the previous attempt):", dataTag("feedback", p.feedback));
   if (p.humanAnswers && p.humanAnswers.length > 0) lines.push("", ...p.humanAnswers.map((a) => `FROM THE HUMAN: ${a}`));
@@ -91,6 +82,24 @@ export function implementPrompt(
   return lines.join("\n");
 }
 
+/**
+ * The task part of the implement and review prompts: the task text, its criteria and the brief (taskplan1 AC-10,
+ * AC-11). The rule for the brief lives in implementer.md "Under the driver" and code-reviewer.md item 8 only.
+ */
+function taskLines(projectDir: string, p: { taskId: string; taskDesc: string; criteria: string[]; brief?: string }): string[] {
+  return [
+    SKILL_LINE,
+    "",
+    ...designLines(projectDir),
+    `Task ${p.taskId}:`,
+    dataTag("task_description", p.taskDesc),
+    "",
+    "Criteria:",
+    ...(p.criteria.length ? p.criteria : ["(none listed)"]),
+    ...(p.brief !== undefined ? ["", "Task brief (the driver checked and committed it):", dataTag("task_brief", p.brief)] : []),
+  ];
+}
+
 /** The test conflict as gate:limit shows it and the retried implement reads it (AC-64). */
 export function conflictText(c: TestConflict, criteria: string[]): string {
   // By id at the line start, as criterionText cuts it: a body that mentions the id does not match.
@@ -107,9 +116,11 @@ export function conflictText(c: TestConflict, criteria: string[]): string {
 
 export function reviewPrompt(
   projectDir: string,
-  p: { taskId: string; taskDesc: string; criteria: string[]; diff: string; report: string; verify: string; verifyChanges?: { from: string; to: string }[]; listedChanges?: string[]; humanAnswers?: string[] }
+  p: { taskId: string; taskDesc: string; criteria: string[]; diff: string; report: string; verify: string; verifyChanges?: { from: string; to: string }[]; listedChanges?: string[]; humanAnswers?: string[]; brief?: string; unplanned?: string[] }
 ): string {
   const answers = p.humanAnswers ?? [];
+  const unplanned = p.unplanned ?? [];
+  const tags = ["task_description", ...(p.brief !== undefined ? ["task_brief"] : []), ...(unplanned.length > 0 ? ["unplanned_files"] : []), "diff", "implementer_report"];
   // checks1 Contract: the agent loads first, so a missing agent still gives its own error.
   const agent = loadAgent(projectDir, "code-reviewer", { re: /Task review/, what: '"Task review" item' });
   return [
@@ -122,16 +133,11 @@ export function reviewPrompt(
     agent,
     "",
     ...portabilityLines(projectDir),
-    dataNotice(["task_description", "diff", "implementer_report"], ["to give a verdict"]),
+    dataNotice(tags, ["to give a verdict"]),
     "",
-    SKILL_LINE,
-    "",
-    ...designLines(projectDir),
-    `Task ${p.taskId}:`,
-    dataTag("task_description", p.taskDesc),
-    "",
-    "Criteria:",
-    ...(p.criteria.length ? p.criteria : ["(none listed)"]),
+    ...taskLines(projectDir, p),
+    // The rule for the unplanned files lives in code-reviewer.md item 8 only; here they are data.
+    ...(unplanned.length > 0 ? ["", "Unplanned files:", dataTag("unplanned_files", unplanned.join("\n"))] : []),
     ...(p.criteria.length === 0
       ? ["", "This task lists no criteria (a task that only changes documents has none). Do not block because the verify does not prove criteria: set verifyProves to true. Judge the diff against the task text."]
       : []),

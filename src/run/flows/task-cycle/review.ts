@@ -3,7 +3,10 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { git } from "../../adapters/git/git.js";
+import { git, untrackedPaths } from "../../adapters/git/git.js";
+import { unplannedFiles } from "../../core/rules/unplanned.js";
+import { briefFile } from "../planner/steps-brief.js";
+import { isFixId } from "../../core/rules/task-ids.js";
 import { reviewPrompt } from "../../adapters/prompts/prompts-task.js";
 import { blockingCount, isBlocking, type ReviewOutput } from "../../core/rules/schemas.js";
 import { parseReview } from "../../core/rules/schemas-parse.js";
@@ -30,9 +33,7 @@ export function stageSpec(ctx: Ctx): string | null {
 /** The task diff as text: tracked changes against the base, then each untracked file in full; `spec` is left out. */
 function taskDiffText(dir: string, base: string, spec: string | null = null): string {
   const tracked = git(dir, ["diff", "--no-renames", base, "--", ".", ":(exclude).claude/tmp", ...(spec === null ? [] : [`:(exclude)${spec}`])]).stdout;
-  const untracked = git(dir, ["ls-files", "--others", "--exclude-standard", "-z"])
-    .stdout.split("\0")
-    .filter((p) => p !== "" && !p.startsWith(".claude/tmp/"));
+  const untracked = untrackedPaths(dir);
   const fresh = untracked.map((p) => {
     let body: string;
     try {
@@ -43,6 +44,18 @@ function taskDiffText(dir: string, base: string, spec: string | null = null): st
     return `--- new file ${p}\n${body}`;
   });
   return [tracked.trimEnd(), ...fresh].filter((s) => s !== "").join("\n\n") || "(empty diff)";
+}
+
+/**
+ * AC-11, AC-12, AC-16: the unplanned files of a task-1 diff; [] for a fix task or a run without a brief.
+ * Added tracked paths (a rename at its new path) and untracked paths not ignored by git; the brief file when changed.
+ */
+function unplannedOf(ctx: Ctx, dir: string, base: string, taskId: string, brief: { files: string[] } | undefined): string[] {
+  if (brief === undefined || isFixId(taskId)) return [];
+  const names = (args: string[]): string[] => git(dir, ["diff", "--name-only", "--no-renames", "-z", ...args, base, "--", ".", ":(exclude).claude/tmp"]).stdout.split("\0").filter((p) => p !== "");
+  const added = [...names(["--diff-filter=A"]), ...untrackedPaths(dir)];
+  const file = briefFile(ctx.run.id);
+  return unplannedFiles(added, brief, names([]).includes(file) ? file : null);
 }
 
 function where(f: { file?: string; line?: number }): string {
@@ -76,8 +89,9 @@ export const review: StepHandler = async (ctx, id) => {
   const info = ctx.mode.taskInfo(ctx, task.id);
   const diff = taskDiffText(ctx.projectDir, baseOf(task), stageSpec(ctx));
   const report = lastImplement(ctx).report;
+  const unplanned = unplannedOf(ctx, ctx.projectDir, baseOf(task), task.id, info.brief?.value);
   const prompt = (feedback: string | null): string => {
-    const p = reviewPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, diff, report, verify: info.verify, verifyChanges: task.verifyChanges ?? [], listedChanges: task.listedChanges ?? [], humanAnswers: task.humanAnswers ?? [] });
+    const p = reviewPrompt(ctx.projectDir, { taskId: task.id, taskDesc: info.desc, criteria: info.criteria, diff, report, verify: info.verify, verifyChanges: task.verifyChanges ?? [], listedChanges: task.listedChanges ?? [], humanAnswers: task.humanAnswers ?? [], ...(info.brief ? { brief: info.brief.text, unplanned } : {}) });
     return feedback ? `${p}\n\n${feedback}` : p;
   };
   // cycle1 AC-5, A3: the depth comes from the diff now, so a resume or a retry decides it again.
