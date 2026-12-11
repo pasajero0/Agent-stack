@@ -52,6 +52,13 @@ const sleeping = (): Json => ({
   output: { status: "DONE", report: "changed a", commit: { type: "fix", subject: "Change the a file." }, needsHumanDecision: [] },
 });
 
+/** A sleeping plan response of the fake claude: the plan call of a task run takes only a response with expectRole plan. */
+const sleepingPlan = (): Json => ({
+  expectRole: "plan",
+  sleepMs: 120_000,
+  output: { summary: "the task brief", tasks: [], needsHumanDecision: [] },
+});
+
 /**
  * A claude wrapper that logs "<pid> <cwd>" and then becomes the fake (exec keeps the pid).
  * The `--version` call that records the run environment (checks1 AC-3) is not logged: it ends at once.
@@ -257,7 +264,7 @@ describe("eval runner signals", () => {
     const dir = tasksDir(`touch ${probe}/checked`);
     const { child, done } = startEval(["--tasks-dir", dir, "--k", "2", "--yes"], {
       AGENT_STACK_CLAUDE: claudeWrapper(pidLog),
-      FAKE_CLAUDE_SCRIPT: fakeScript([sleeping(), sleeping()]),
+      FAKE_CLAUDE_SCRIPT: fakeScript([sleepingPlan(), sleeping(), sleeping()]),
     });
     await waitFor(() => pids(pidLog).length > 0);
     const cwd = readFileSync(pidLog, "utf8").trim().split(" ").slice(1).join(" ");
@@ -268,6 +275,7 @@ describe("eval runner signals", () => {
     expect(readdirSync(r.outDir)).toEqual([]);
     expect(existsSync(cwd)).toBe(false);
     expect(existsSync(join(probe, "checked"))).toBe(false);
+    // One process: the plan call is the sleeping call, so the signal arrives before the implement call starts.
     expect(pids(pidLog).length).toBe(1);
     await expectDead(pids(pidLog));
   }, 60_000);

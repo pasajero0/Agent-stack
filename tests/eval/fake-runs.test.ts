@@ -24,14 +24,17 @@ interface Response {
 }
 
 /**
- * The fake calls of one try beyond the script: a task run is reviewed by default, so a try that reaches review
- * makes one more call, the default review answer. No extra call when the script already holds the review answer,
- * or when the implementer stops with TEST_CONFLICT before review.
+ * The fake calls of one try beyond the script. Every task run has a plan step first, so a try makes one more
+ * call, the default plan answer, unless the script holds a response with expectRole plan. A task run is also
+ * reviewed by default, so a try that reaches review makes one more call, the default review answer. No review
+ * call when the script already holds the review answer, or when the implementer stops with TEST_CONFLICT
+ * before review.
  */
 function reviewCalls(responses: Response[]): number {
+  const scriptedPlan = responses.some((r) => r.expectRole === "plan");
   const scriptedReview = responses.some((r) => r.expectRole === "review");
   const stopsBeforeReview = responses.some((r) => r.output?.status === "TEST_CONFLICT");
-  return scriptedReview || stopsBeforeReview ? 0 : 1;
+  return (scriptedPlan ? 0 : 1) + (scriptedReview || stopsBeforeReview ? 0 : 1);
 }
 
 /** The script's responses, repeated n times: the fake's counter goes on across tries. `calls`: fake calls per try. */
