@@ -4,6 +4,7 @@
  */
 import { ROLES, STEP_KINDS, TASK_STEPS, type StepKind, type TaskStep } from "../config/lists.js";
 import type { Next, RunStatus } from "../types/types.js";
+import { parseTaskStep } from "./task-step.js";
 
 /** `next` without its task id. */
 export type { StepKind };
@@ -149,15 +150,10 @@ const FIXED: readonly FixedStep[] = [
   "gate:limit",
 ];
 
-const TASK_NEXT = new RegExp(`^(${TASK_STEPS.join("|")}):(.+)$`);
-
 /** Splits `next` into its step kind and task id. */
 export function parseNext(next: Next): { kind: StepKind; task: string | null } {
-  const m = TASK_NEXT.exec(next);
-  if (m) {
-    const kind = TASK_STEPS.find((k) => k === m[1]);
-    if (kind !== undefined) return { kind, task: m[2] ?? "" };
-  }
+  const parsed = parseTaskStep(next);
+  if (parsed !== null) return parsed;
   const fixed = FIXED.find((k) => k === next);
   if (fixed === undefined) throw new Error(`unknown step ${next}`);
   return { kind: fixed, task: null };

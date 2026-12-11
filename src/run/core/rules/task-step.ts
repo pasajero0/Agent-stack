@@ -8,5 +8,6 @@ export function parseTaskStep(step: string): { kind: TaskStep; task: string } | 
   const m = TASK_STEP.exec(step);
   if (!m) return null;
   const kind = TASK_STEPS.find((k) => k === m[1]);
-  return kind === undefined ? null : { kind, task: m[2] as string };
+  const task = m[2];
+  return kind === undefined || task === undefined ? null : { kind, task };
 }

@@ -79,7 +79,7 @@ export function stillImported(dir: string, marked: readonly Marked[]): Map<strin
   const gone = new Set(marked.map((m) => m.path));
   const byStem = new Map(marked.map((m) => [stem(m.path), m.path]));
   for (const p of projectFiles(dir).files) {
-    if (p === "" || gone.has(p) || !CODE.test(p)) continue;
+    if (gone.has(p) || !CODE.test(p)) continue;
     let text: string;
     try {
       text = readFileSync(join(dir, p), "utf8");
