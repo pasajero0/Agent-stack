@@ -398,7 +398,7 @@ Layer: helpers take nothing
 - src/commands → src/detect: 3
 - src/commands → src/mcp: 4
 - src/commands → src/run/adapters/env: 2
-- src/commands → src/run/adapters/git: 2
+- src/commands → src/run/adapters/git: 3
 - src/commands → src/run/core/config: 2
 - src/commands → src/run/core/run-file: 1
 - src/commands → src/run/flows/runner: 1
@@ -518,7 +518,6 @@ Layer: helpers take nothing
 - src/run/flows/task-cycle → src/run/core/run-file: 3
 - src/run/flows/task-cycle → src/run/flows/planner: 4
 - src/run/flows/task-cycle → src/utils: 2
-- src/run/reports/metrics → src/run/adapters/git: 1
 - src/run/reports/metrics → src/run/core/rules: 8
 - src/run/reports/metrics → src/run/core/run-file: 4
 - src/run/reports/metrics → src/run/reports/stats: 10
@@ -556,7 +555,7 @@ Files allowed to call `recordGate`:
 - `src/run/flows/task-cycle/defer.ts`
 - `src/run/flows/task-cycle/replace-verify.ts`
 
-- layer violations: 1
+- layer violations: 0
 - one-entry violations: 0
 - clone pairs in src/run: 36
 - files without a header: 0

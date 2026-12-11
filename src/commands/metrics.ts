@@ -7,6 +7,7 @@
  */
 import * as nodeFs from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { commitLines } from "../run/adapters/git/git.js";
 import { archiveRuns } from "../run/reports/metrics/archive.js";
 import { type Cell, toCsv } from "../run/reports/metrics/csv.js";
 import { RUNS_COLUMNS, runsRows } from "../run/reports/metrics/runs-table.js";
@@ -96,7 +97,7 @@ export async function metricsCommand(options: MetricsOptions, io: MetricsIo = {}
   for (const line of [...evals.skipped, ...defects.skipped, ...health.skipped]) out(clean(line));
 
   const tables: [string, readonly string[], Cell[][]][] = [
-    ["runs.csv", RUNS_COLUMNS, runsRows(counted, projectDir)],
+    ["runs.csv", RUNS_COLUMNS, runsRows(counted, (commit) => commitLines(projectDir, commit))],
     ["steps.csv", STEPS_COLUMNS, stepsRows(projectDir, counted)],
     ["stops.csv", STOPS_COLUMNS, stopsRows(counted)],
     ["gates.csv", GATES_COLUMNS, gatesRows(counted)],

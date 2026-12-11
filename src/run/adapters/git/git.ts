@@ -136,13 +136,19 @@ function countLines(path: string): number {
 }
 
 /** Added plus deleted lines of `git … --numstat` output (LF or CRLF). Binary files show "-" and count as 0. */
-export function numstatLines(out: string): number {
+function numstatLines(out: string): number {
   let total = 0;
   for (const line of out.split(/\r?\n/)) {
     const [added, deleted] = line.split("\t");
     total += (Number(added) || 0) + (Number(deleted) || 0);
   }
   return total;
+}
+
+/** Added plus deleted lines of one commit; 0 when git cannot show it. */
+export function commitLines(dir: string, commit: string): number {
+  const r = git(dir, ["show", "--numstat", "--format=", "--no-renames", commit]);
+  return r.ok ? numstatLines(r.stdout) : 0;
 }
 
 /** Added plus deleted lines since `base`, plus all lines of each untracked file. */

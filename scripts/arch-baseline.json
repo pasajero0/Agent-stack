@@ -160,7 +160,5 @@
     {"file":"src/usage/snapshot.ts","name":"UsageSnapshot"},
     {"file":"src/usage/snapshot.ts","name":"snapshotPath"}
   ],
-  "entries": [
-    {"file":"src/run/reports/metrics/runs-measures.ts","import":"import { git, numstatLines } from \"../../adapters/git/git.js\";"}
-  ]
+  "entries": []
 }

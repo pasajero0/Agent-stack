@@ -41,7 +41,7 @@ export const RUNS_COLUMNS: readonly string[] = [
   "cost_per_committed_task", // 0.6.10: added last
 ];
 
-function runRow(r: RunStats, projectDir?: string): Cell[] {
+function runRow(r: RunStats, linesOf?: (commit: string) => number): Cell[] {
   const run = r.run;
   const steps = run.steps ?? [];
   // D6: only ended entries count; an open entry adds nothing.
@@ -71,16 +71,16 @@ function runRow(r: RunStats, projectDir?: string): Cell[] {
     run.size ?? null,
     run.estimateSec ?? null, // an old run file may have no key
     commits,
-    ...measureCells(projectDir, run, none ? null : ended.workSec),
+    ...measureCells(linesOf, run, none ? null : ended.workSec),
     ...LAST_STOPS.map((s) => r.count.stopsByReason[s]),
     // The whole cost of the run, so the tries that failed are in it.
     commits === 0 ? null : costCell(run.costUsd / commits),
   ];
 }
 
-/** One row per run, sorted by run id. Without `projectDir` the git measure `changed_lines` is empty. */
-export function runsRows(stats: readonly RunStats[], projectDir?: string): Cell[][] {
+/** One row per run, sorted by run id. Without `linesOf` the git measure `changed_lines` is empty. */
+export function runsRows(stats: readonly RunStats[], linesOf?: (commit: string) => number): Cell[][] {
   return [...stats]
     .sort((a, b) => (a.run.id < b.run.id ? -1 : a.run.id > b.run.id ? 1 : 0))
-    .map((r) => runRow(r, projectDir));
+    .map((r) => runRow(r, linesOf));
 }

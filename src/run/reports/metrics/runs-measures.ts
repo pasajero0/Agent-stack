@@ -1,5 +1,4 @@
 /** The measure columns of `runs.csv` (task Q1). Values come from the run file and git only. */
-import { git, numstatLines } from "../../adapters/git/git.js";
 import { hasTaskCommit } from "../../core/rules/task-ids.js";
 import type { RunFile } from "../../core/types/types.js";
 import type { Cell } from "./csv.js";
@@ -17,12 +16,11 @@ const TEST_KINDS: readonly string[] = ["base-check", "checks", "related", "measu
 const MODEL_KINDS: readonly string[] = ["implement", "review", "spec", "plan", "scout", "clarify"];
 
 /** Insertions plus deletions of the run's task commits. A commit git cannot show adds nothing; binary files count 0. */
-function changedLines(projectDir: string, run: RunFile): number {
+function changedLines(linesOf: (commit: string) => number, run: RunFile): number {
   let total = 0;
   for (const t of run.tasks) {
     if (!hasTaskCommit(t)) continue;
-    const r = git(projectDir, ["show", "--numstat", "--format=", "--no-renames", t.commit]);
-    if (r.ok) total += numstatLines(r.stdout);
+    total += linesOf(t.commit);
   }
   return total;
 }
@@ -38,8 +36,12 @@ function secondsOf(run: RunFile, kinds: readonly string[]): number {
 }
 
 /** The five cells; `workSec` is the run's work seconds (null when the run has no steps). */
-export function measureCells(projectDir: string | undefined, run: RunFile, workSec: number | null): Cell[] {
-  const lines = projectDir === undefined ? null : changedLines(projectDir, run);
+export function measureCells(
+  linesOf: ((commit: string) => number) | undefined,
+  run: RunFile,
+  workSec: number | null,
+): Cell[] {
+  const lines = linesOf === undefined ? null : changedLines(linesOf, run);
   const none = (run.steps ?? []).length === 0;
   const perHundred =
     lines === null || lines === 0 || workSec === null ? null : Math.round((workSec / 60 / lines) * 100 * 100) / 100;

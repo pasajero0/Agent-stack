@@ -6,6 +6,7 @@ import { spawnSync } from "../child-env.js";
 import { collectStats } from "../../src/run/reports/stats/collect.js";
 import { toCsv, type Cell } from "../../src/run/reports/metrics/csv.js";
 import { RUNS_COLUMNS, runsRows } from "../../src/run/reports/metrics/runs-table.js";
+import { commitLines } from "../../src/run/adapters/git/git.js";
 import type { RunFile } from "../../src/run/core/types/types.js";
 
 const NOW = new Date("2026-01-05T00:10:00Z");
@@ -53,7 +54,7 @@ function only(r: RunFile): Cell[] {
   const d = join(dir, ".claude", "tmp", "runs", r.id);
   mkdirSync(d, { recursive: true });
   writeFileSync(join(d, "run.json"), JSON.stringify({ ...r, names: "jira" }));
-  const rows = runsRows(collectStats(dir, NOW).runs, dir);
+  const rows = runsRows(collectStats(dir, NOW).runs, (c) => commitLines(dir, c));
   expect(rows).toHaveLength(1);
   return rows[0] as Cell[];
 }
