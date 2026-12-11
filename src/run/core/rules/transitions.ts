@@ -33,6 +33,8 @@ type FixedStep = Exclude<StepKind, TaskStep>;
 /** What a step handler reports. Task-mode events (T9) are added here with their rows below. */
 type EventType =
   | "green" // base-check: test exits 0; `task` is the first task
+  | "brief" // base-check of a task run: test exits 0, the plan step writes the task brief (taskplan1 AC-5)
+  | "briefed" // plan of a task run: the brief is valid and committed; `task` is task-1 (taskplan1 AC-6)
   | "done" // implement: DONE
   | "retry" // a failed attempt with attempts left
   | "limit" // attempts used, BLOCKED, TEST_CONFLICT, review loop or a decision; the handler set limitReason and returnTo
@@ -103,6 +105,9 @@ const CALL_STEPS: readonly StepKind[] = ["scout", "clarify", "spec", "plan", "im
 const TABLE: readonly Row[] = [
   // ---- task mode, and the story-mode rows shared with it ----
   { from: ["base-check"], event: "green", to: "implement:<event>", ac: "AC-15, AC-24" },
+  // ---- task mode only: the task brief before implement (taskplan1) ----
+  { from: ["base-check"], event: "brief", to: "plan", ac: "taskplan1 AC-5" },
+  { from: ["plan"], event: "briefed", to: "implement:<event>", ac: "taskplan1 AC-6" },
   { from: ["implement"], event: "done", to: "checks:<same>", ac: "AC-16, AC-19" },
   { from: ["checks"], event: "review", to: "review:<same>", ac: "AC-20, AC-25" },
   { from: ["checks", "related"], event: "commit", to: "commit:<same>", ac: "AC-25" },

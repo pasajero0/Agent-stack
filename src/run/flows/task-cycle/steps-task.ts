@@ -1,6 +1,6 @@
 /**
- * Task mode: `task/<slug>` from HEAD, base-check, task-1, and fix tasks fix-<k> from gate:accept.
- * Spec: docs/specs/v04/SPEC.md, AC-24, AC-25, AC-54.
+ * Task mode: `task/<slug>` from HEAD, base-check, plan (the task brief), task-1, and fix tasks fix-<k> from gate:accept.
+ * Spec: docs/specs/v04/SPEC.md, AC-24, AC-25, AC-54; docs/specs/taskplan1/SPEC.md, AC-5.
  */
 import { RunError } from "../../core/rules/errors.js";
 import { branchExists, slugify } from "../../adapters/git/git.js";
@@ -8,9 +8,11 @@ import { parseCell } from "../../core/config/routing.js";
 import { isFixId, TASK_ID } from "../../core/rules/task-ids.js";
 import { newTask, type ModeSteps } from "../../adapters/run/context.js";
 import { fixComment } from "../../blocks/gate/common.js";
+import { briefHandlers } from "../planner/steps-brief.js";
 
 export const taskMode: ModeSteps = {
-  handlers: {},
+  // taskplan1 AC-5: the plan step writes the task brief between base-check and task-1.
+  handlers: { ...briefHandlers },
 
   start(input) {
     // AC-90: in spec flow branch a task run stays on the current branch.

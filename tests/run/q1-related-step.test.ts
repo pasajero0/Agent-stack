@@ -87,8 +87,8 @@ describe("Q1: the related check is its own step after the review", () => {
     const attempt = ["implement:task-1", "checks:task-1", "review:task-1", "related:task-1"];
     expect(steps(r)).toEqual([...attempt, ...attempt, "commit:task-1"]);
     expect(r.run().tasks[0]?.attempts).toBe(2);
-    expect(r.logged()[2]?.prompt).toContain(`Check failed: \`${RELATED}\` exited 1.`);
-    expect(r.logged()[2]?.prompt).toContain("related-boom");
+    expect(r.logged()[3]?.prompt).toContain(`Check failed: \`${RELATED}\` exited 1.`);
+    expect(r.logged()[3]?.prompt).toContain("related-boom");
   });
 
   it("Q1: a related check red on every attempt commits nothing", async () => {
@@ -98,7 +98,8 @@ describe("Q1: the related check is its own step after the review", () => {
     expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     expect(r.run().next).toBe("gate:limit");
     expect(r.run().tasks[0]?.commit).toBeNull();
-    expect(sh(r.dir, "rev-parse", "HEAD")).toBe(base);
+    // taskplan1 AC-6: the brief commit is the only commit above the base.
+    expect(sh(r.dir, "rev-parse", "HEAD~1")).toBe(base);
     expect(steps(r)).not.toContain("commit:task-1");
   });
 

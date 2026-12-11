@@ -108,7 +108,7 @@ describe("allow1: the start check", () => {
     expect(text(r)).toBe(`gates.json commands.test is refused by the allow list (not on the list: true): true. ${ADD} Allowed: test`);
     expect(runFile(r)).toBe(before.run);
     expect(lockFile(r)).toBe(before.lock);
-    expect(r.logged().length).toBe(1);
+    expect(r.logged().length).toBe(2);
 
     // AC-7: once the check passes, the resumed run at gate:limit shows the gate again.
     writeFileSync(join(r.dir, ".claude/gates.json"), gates);
@@ -116,7 +116,7 @@ describe("allow1: the start check", () => {
     expect(await resumeRun({ ...r.opts() }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:limit");
     expect(text(r)).toContain("the API key is missing");
-    expect(r.logged().length).toBe(1);
+    expect(r.logged().length).toBe(2);
   });
 });
 

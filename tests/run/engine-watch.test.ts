@@ -369,9 +369,9 @@ describe("watch1 AC-6: cleanup after a check", () => {
     const io = markedIo(r, "checks:task-1");
     const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
-    // The second call is the second attempt's implementer; it hears of the timeout.
-    expect(r.logged()[1]?.prompt).toContain("You implement one task.");
-    expect(r.logged()[1]?.prompt).toMatch(/timed out after .*checkTimeoutMin/);
+    // The third call (after the plan call and the first attempt) is the second attempt's implementer; it hears of the timeout.
+    expect(r.logged()[2]?.prompt).toContain("You implement one task.");
+    expect(r.logged()[2]?.prompt).toMatch(/timed out after .*checkTimeoutMin/);
     expectRecord(r, io, "check", "checks:task-1");
   });
 

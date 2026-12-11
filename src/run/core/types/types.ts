@@ -275,6 +275,8 @@ export interface RunFile {
   fullRed?: { cmd: string; files: string[] };
   /** The replan marker (replan1). Optional: a 0.6.x run file has none. */
   replan?: Replan;
+  /** The commit of the task brief file (taskplan1 AC-6). Optional: a story run and an older run file have none. */
+  briefCommit?: string;
 }
 
 /** Q1: one command that exited 0 (on its first run) on the clean tree `tree`. */

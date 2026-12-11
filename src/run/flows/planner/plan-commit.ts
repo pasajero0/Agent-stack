@@ -1,6 +1,7 @@
 /**
  * The end of a `run plan` (ADR 0016, amendment 2026-12-07): the approved plan goes next to the spec, in git, and one
- * commit `docs(<stage>): spec and plan` holds both.
+ * commit `docs(<stage>): spec and plan` holds both. The task brief of a task run gets its own commit
+ * `docs(task): plan for <run-id>` here too (taskplan1 AC-6).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -66,4 +67,18 @@ export function commitSpecAndPlan(ctx: Ctx, stage: string): void {
     throw new RunError(`The commit of the spec and the plan was refused:\n${c.output.trim()}\nFix the cause, then ${resumeHint(run.id)}.`, 1);
   }
   run.baseCommit = below;
+}
+
+/**
+ * Commits only the brief file `path` as `docs(task): plan for <run-id>` and returns the commit hash (taskplan1 AC-6).
+ * A refused commit puts HEAD and the index back, keeps the file on disk and stops at the step with the resume hint.
+ */
+export function commitBrief(ctx: Ctx, path: string): string {
+  const { run, projectDir: dir } = ctx;
+  const head = headSha(dir);
+  const c = commitPaths(dir, [path], normaliseHeader("docs", "task", `plan for ${run.id}`));
+  if (c.ok && c.sha !== null) return c.sha;
+  softReset(dir, head);
+  git(dir, ["reset", "-q", "--", path]);
+  throw new RunError(`The commit of the task brief ${path} was refused:\n${c.output.trim()}\nFix the cause, then ${resumeHint(run.id)}.`, 1);
 }

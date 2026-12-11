@@ -97,6 +97,6 @@ describe("Q1: the task checks build this package first when dist is old", () => 
     expect(log(r), text(r)).toEqual(["test", BUILD, BUILD, BUILD, BUILD]);
     expect(checksOf(r)).toEqual([BUILD]);
     expect(r.out).toContain(`check 2/2: not run · ${TEST}`);
-    expect(r.logged()[1]?.prompt).toContain(`Check failed: \`${BUILD}\` exited 1.`);
+    expect(r.logged()[2]?.prompt).toContain(`Check failed: \`${BUILD}\` exited 1.`);
   });
 });

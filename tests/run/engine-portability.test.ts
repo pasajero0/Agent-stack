@@ -69,13 +69,13 @@ describe("checks1: the portability skill at the start of a run", () => {
     r.script([impl({ status: "BLOCKED", report: "the API key is missing" }), impl({ model: "opus", writes: { "README.md": "# demo\nok\n" } })]);
     expect(await startTask(r), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:limit");
-    expect(r.logged().length).toBe(1);
+    expect(r.logged().length).toBe(2);
     removeSkill(r);
     r.out.length = 0;
     expect(await resumeRun({ ...r.opts({ gate: ["r"] }) })).toBe(1);
     expect(text(r)).toContain(`skill not found: ${join(r.dir, SKILL)} (run agent-stack update)`);
     expect(r.run().next).toBe("implement:task-1");
-    expect(r.logged().length).toBe(1);
+    expect(r.logged().length).toBe(2);
     expect(existsSync(join(r.dir, LOCK))).toBe(true);
   });
 });

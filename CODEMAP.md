@@ -152,6 +152,7 @@ Layer: driver adapters import core and adapters
 Layer: driver adapters import core and adapters
 
 - `prompt-load.ts` — What the prompt builders share: loading the project's skills and agents, and wrapping data.
+- `prompts-brief.ts` — The plan prompt of a task run: the architecture card, the task description, the allow list and the brief rules.
 - `prompts-task.ts` — Prompt builders for the task roles: implement and review.
 - `prompts.ts` — Prompt builders for the driver's planning roles (scout, clarify, spec, plan).
 
@@ -283,6 +284,7 @@ Layer: driver flows import core, adapters, blocks and flows
 - `spec-criteria.ts` — What a spec change means for the plan (replan1): the AC ids added, changed and removed, and the sub-tasks not done.
 - `spec-findings.ts` — The spec review findings file `<stage folder>/spec-findings.md` and what the gate:spec-approve card shows of it.
 - `spec-helpers.ts` — Helpers the spec step and the spec gates share; this module imports no step file, so a gate imports it without a cycle.
+- `steps-brief.ts` — Task mode: the plan step writes the task brief before implement (ADR 0018).
 - `steps-plan.ts` — Story mode: the plan step; gate:plan-approve is in gates/plan-approve.ts.
 - `steps-scout.ts` — The scout step (scout1).
 - `steps-spec.ts` — Story mode: the spec step on `spec/<stage>`; gate:spec-merge and gate:spec-approve are in gates/.
@@ -319,7 +321,7 @@ Layer: driver flows import core, adapters, blocks and flows
 - `review-rule.ts` — The review rule: skip the review or not, and its depth, from the task diff only (never the task text or isRisky).
 - `review.ts` — The review step.
 - `steps-common.ts` — Steps both modes share: base-check here, and the registry of the task steps.
-- `steps-task.ts` — Task mode: `task/<slug>` from HEAD, base-check, task-1, and fix tasks fix-<k> from gate:accept.
+- `steps-task.ts` — Task mode: `task/<slug>` from HEAD, base-check, plan (the task brief), task-1, and fix tasks fix-<k> from gate:accept.
 
 ### src/run/reports/metrics
 
@@ -423,8 +425,9 @@ Layer: helpers take nothing
 - src/run/adapters/process → src/run/core/run-file: 3
 - src/run/adapters/prompts → src/run/adapters/claude: 1
 - src/run/adapters/prompts → src/run/adapters/run: 1
-- src/run/adapters/prompts → src/run/core/config: 1
+- src/run/adapters/prompts → src/run/core/config: 2
 - src/run/adapters/prompts → src/run/core/rules: 2
+- src/run/adapters/prompts → src/shared: 1
 - src/run/adapters/run → src/run/adapters/git: 1
 - src/run/adapters/run → src/run/adapters/prompts: 1
 - src/run/adapters/run → src/run/core/config: 4
@@ -472,19 +475,19 @@ Layer: helpers take nothing
 - src/run/flows/gates → src/run/flows/runner: 1
 - src/run/flows/gates → src/run/flows/task-cycle: 3
 - src/run/flows/gates → src/shared: 1
-- src/run/flows/planner → src/run/adapters/git: 6
-- src/run/flows/planner → src/run/adapters/prompts: 6
-- src/run/flows/planner → src/run/adapters/run: 19
+- src/run/flows/planner → src/run/adapters/git: 7
+- src/run/flows/planner → src/run/adapters/prompts: 8
+- src/run/flows/planner → src/run/adapters/run: 21
 - src/run/flows/planner → src/run/blocks/check: 1
-- src/run/flows/planner → src/run/blocks/gate: 7
-- src/run/flows/planner → src/run/blocks/role: 9
-- src/run/flows/planner → src/run/core/config: 5
-- src/run/flows/planner → src/run/core/rules: 24
+- src/run/flows/planner → src/run/blocks/gate: 8
+- src/run/flows/planner → src/run/blocks/role: 11
+- src/run/flows/planner → src/run/core/config: 6
+- src/run/flows/planner → src/run/core/rules: 26
 - src/run/flows/planner → src/run/core/run-file: 3
 - src/run/flows/planner → src/run/flows/gates: 5
 - src/run/flows/planner → src/run/flows/task-cycle: 4
 - src/run/flows/planner → src/shared: 2
-- src/run/flows/planner → src/utils: 2
+- src/run/flows/planner → src/utils: 3
 - src/run/flows/runner → src/run/adapters/env: 4
 - src/run/flows/runner → src/run/adapters/git: 4
 - src/run/flows/runner → src/run/adapters/load: 1
@@ -512,7 +515,7 @@ Layer: helpers take nothing
 - src/run/flows/task-cycle → src/run/core/config: 4
 - src/run/flows/task-cycle → src/run/core/rules: 21
 - src/run/flows/task-cycle → src/run/core/run-file: 3
-- src/run/flows/task-cycle → src/run/flows/planner: 2
+- src/run/flows/task-cycle → src/run/flows/planner: 3
 - src/run/flows/task-cycle → src/utils: 2
 - src/run/reports/metrics → src/run/adapters/git: 1
 - src/run/reports/metrics → src/run/core/rules: 8

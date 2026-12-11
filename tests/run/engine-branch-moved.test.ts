@@ -11,6 +11,8 @@ afterEach(() => cleanupProjects());
 const HEADER = "fix(task): fix the README line";
 const head = (r: Repo): string => sh(r.dir, "rev-parse", "HEAD");
 const subjects = (r: Repo): string[] => sh(r.dir, "log", "--format=%s", `main..${BRANCH}`).split("\n");
+/** taskplan1 AC-6: the subject of the brief commit, the first commit of a task run. */
+const brief = (r: Repo): string => `docs(task): plan for ${r.run().id}`;
 const blocked = () => impl({ writes: { "README.md": "# demo\nhalf\n" }, status: "BLOCKED", report: "stuck" });
 const done = (o: Parameters<typeof impl>[0] = {}) => impl({ model: "opus", writes: { "README.md": "# demo\nfixed\n" }, ...o });
 
@@ -44,7 +46,7 @@ describe("task run: a commit made between attempts", () => {
     expect(t).toContain("--resume");
     expect(head(r)).toBe(second);
     expect(sh(r.dir, "status", "--porcelain", "--", ".", ":!.claude/tmp")).toBe("M README.md");
-    expect(r.logged().length).toBe(1);
+    expect(r.logged().length).toBe(2);
     expect(r.run().next).toBe("implement:task-1");
   });
 
@@ -56,7 +58,7 @@ describe("task run: a commit made between attempts", () => {
     expect(await resumeRun({ ...r.opts({ gate: ["r"] }) })).toBe(1);
 
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(0);
-    expect(subjects(r)).toEqual([HEADER, "chore: by hand"]);
+    expect(subjects(r)).toEqual([HEADER, "chore: by hand", brief(r)]);
     expect(sh(r.dir, "rev-parse", "HEAD~1")).toBe(human);
   });
 
@@ -69,7 +71,7 @@ describe("task run: a commit made between attempts", () => {
     git(r.dir, "reset", "-q", "--hard", "HEAD~1");
 
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(0);
-    expect(subjects(r)).toEqual([HEADER]);
+    expect(subjects(r)).toEqual([HEADER, brief(r)]);
   });
 
   it("v04 AC-43: a kept commit that deletes a file does not make the task commit fail", async () => {
@@ -95,8 +97,8 @@ describe("task run: a commit made between attempts", () => {
 
     // The role's commit fails attempt 2, the last one: `r` gives the third.
     expect(await resumeRun({ ...r.opts({ gate: ["r", "a"] }) }), text(r)).toBe(0);
-    expect(subjects(r)).toEqual([HEADER, "chore: by hand"]);
-    expect(r.logged()[2]?.prompt).toContain("You made a commit");
+    expect(subjects(r)).toEqual([HEADER, "chore: by hand", brief(r)]);
+    expect(r.logged()[3]?.prompt).toContain("You made a commit");
   });
 });
 
@@ -130,7 +132,7 @@ describe("task run: the branch was reset or rewritten below the HEAD the driver 
     expect(text(r)).toContain("to start the attempt from the new HEAD");
     expect(text(r)).not.toContain("Move them off the branch");
     expect(head(r)).toBe(now);
-    expect(r.logged().length).toBe(1);
+    expect(r.logged().length).toBe(2);
 
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(0);
     expect(r.run().tasks[0]?.taskBase).toBe(now);
@@ -147,12 +149,13 @@ describe("task run: a commit made by the role in a call that fails", () => {
       impl({}),
     ]);
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC }), text(r)).toBe(1);
-    expect(sh(r.dir, "rev-parse", "HEAD")).toBe(sh(r.dir, "rev-parse", "main"));
+    // taskplan1 AC-6: the brief commit stays; only the role's commit above it is reset.
+    expect(sh(r.dir, "rev-parse", "HEAD~1")).toBe(sh(r.dir, "rev-parse", "main"));
     expect(readFileSync(join(r.dir, "README.md"), "utf8")).toBe("# demo\nfixed\n");
 
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(0);
-    expect(subjects(r)).toEqual([HEADER]);
+    expect(subjects(r)).toEqual([HEADER, brief(r)]);
     // The role hears on the next attempt that it committed.
-    expect(r.logged()[1]?.prompt).toContain("You made a commit");
+    expect(r.logged()[2]?.prompt).toContain("You made a commit");
   });
 });

@@ -322,7 +322,7 @@ describe("implement route in a run", () => {
     const i = argv.indexOf("--model");
     expect(i).toBeGreaterThanOrEqual(0);
     expect(argv.slice(i, i + 4)).toEqual(["--model", "haiku", "--effort", "medium"]);
-    const head = /-> implement:task-1 · implement · haiku · medium · call 1\/\d+ \.\.\./;
+    const head = /-> implement:task-1 · implement · haiku · medium · call 2\/\d+ \.\.\./;
     expect(text(r)).toMatch(head);
     expect(readFileSync(join(runDir(r.dir, r.run().id), "progress.log"), "utf8")).toMatch(head);
   });

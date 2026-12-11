@@ -47,7 +47,7 @@ describe("Q1 load guard: the run wiring", () => {
     expect(code, text(r)).toBe(0);
     expect(io.slept).toBe(2);
     expect(r.run().status).toBe("finished");
-    expect(r.logged().length).toBe(1);
+    expect(r.logged().length).toBe(2);
     expect(text(r)).toContain("is above run.maxLoad 40");
     expect(text(r)).toContain("is below run.loadResume 20: the run goes on");
     expect(progressOf(r)).toMatch(/base-check\t {3}load 55\.00|base-check\tload 55\.00/);

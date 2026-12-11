@@ -14,7 +14,7 @@ import { commit } from "./commit.js";
 import { implement } from "./implement.js";
 import { review } from "./review.js";
 import { earlierGreenRun, headTree, noteGreen } from "../../blocks/check/test-files.js";
-import type { StepKind } from "../../core/rules/transitions.js";
+import type { StepEvent, StepKind } from "../../core/rules/transitions.js";
 
 /** One run of `test` for base-check: an abort or a check past its limit ends the step; the failing lines are logged. */
 async function runBase(ctx: Ctx, note: CheckNote = {}): Promise<CheckRun> {
@@ -26,6 +26,9 @@ async function runBase(ctx: Ctx, note: CheckNote = {}): Promise<CheckRun> {
   for (const line of r.failing?.split("\n") ?? []) ctx.progress.line(line);
   return r;
 }
+
+/** A green base: a task run goes to its plan step (the task brief, taskplan1 AC-5); a story run to its first task. */
+const green = (ctx: Ctx): StepEvent => (ctx.run.mode === "task" ? { type: "brief" } : { type: "green", task: ctx.mode.firstTask(ctx) });
 
 /**
  * Runs `test` on the clean tree before any change; red is exit 1 with `next` kept (AC-15, AC-24, AC-41). A
@@ -46,7 +49,7 @@ const baseCheck: StepHandler = async (ctx) => {
     ctx.out(line);
     ctx.progress.line(line);
     noteGreen(ctx.run, tree, ctx.cfg.commands.test);
-    return { type: "green", task: ctx.mode.firstTask(ctx) };
+    return green(ctx);
   }
   let r = await runBase(ctx);
   // Defect 134: test time limits alone mostly mean a loaded machine, so one more run decides. No attempt is counted.
@@ -69,7 +72,7 @@ const baseCheck: StepHandler = async (ctx) => {
   }
   // Q1: a tree no task changes (an empty run) is not tested again at gate:measure.
   if (!r.skipped) noteGreen(ctx.run, tree, r.cmd);
-  return { type: "green", task: ctx.mode.firstTask(ctx) };
+  return green(ctx);
 };
 
 export const commonHandlers: Partial<Record<StepKind, StepHandler>> = {

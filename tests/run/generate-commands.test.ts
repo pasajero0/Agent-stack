@@ -94,8 +94,8 @@ describe("G1: the run", () => {
     expect(r.run().next).toBe("gate:limit");
     // The checks never ran: only the base check logged "test".
     expect(order(r), text(r)).toEqual(["test", "gen", "gen"]);
-    expect(r.logged()[1]?.prompt).toContain(`Generate command failed: \`${GEN}\` exited 1.`);
-    expect(r.logged()[1]?.prompt).toContain("boom");
+    expect(r.logged()[2]?.prompt).toContain(`Generate command failed: \`${GEN}\` exited 1.`);
+    expect(r.logged()[2]?.prompt).toContain("boom");
   });
 
   it("G1 AC-5: without commands.generate nothing runs and the prompt has no line", async () => {

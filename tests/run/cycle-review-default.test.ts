@@ -18,7 +18,7 @@ describe("cycle1 AC-3: review by default", () => {
     const r = repo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } }), review()]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
-    expect(r.logged().map((c) => c.prompt.trimStart().startsWith("# Role: review"))).toEqual([false, true]);
+    expect(r.logged().map((c) => c.prompt.trimStart().startsWith("# Role: review"))).toEqual([false, false, true]);
     expect(r.run().tasks[0]?.commit).not.toBeNull();
   });
 
@@ -26,7 +26,7 @@ describe("cycle1 AC-3: review by default", () => {
     const r = repo();
     r.script([impl({}), review()]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
-    expect(r.logged().length).toBe(2);
+    expect(r.logged().length).toBe(3);
     expect(r.run().tasks[0]?.commit).toBe("empty");
   });
 
@@ -41,14 +41,14 @@ describe("cycle1 AC-3: review by default", () => {
     const r = quickRepo();
     r.script([impl({ writes: { "notes.txt": "one\n" } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
-    expect(r.logged().length).toBe(1);
+    expect(r.logged().length).toBe(2);
   });
 
   it("cycle1 AC-3: a task run with a diff over smallReviewLines but no reviewSkip is reviewed, and without a review answer the run stops", async () => {
     const r = repo({ run: { smallReviewLines: 1 } });
     r.script([impl({ writes: { "notes.txt": "a\nb\nc\n" } })]);
-    // FAKE_CLAUDE_DEFAULT_REVIEW=1 gives the default passing answer, so the run finishes with 2 calls.
+    // FAKE_CLAUDE_DEFAULT_REVIEW=1 gives the default passing answer, so the run finishes with 3 calls (plan, implement, review).
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
-    expect(r.logged().length).toBe(2);
+    expect(r.logged().length).toBe(3);
   });
 });

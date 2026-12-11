@@ -4,10 +4,12 @@
 // FAKE_CLAUDE_SCRIPT names a JSON array of responses (call counter in `<script>.idx`, used responses in `<script>.used`).
 // Q1: a call of role X takes the first unused response with expectRole X, or with no expectRole (old order); a review
 // call with none left gets a default passing review answer, only when FAKE_CLAUDE_DEFAULT_REVIEW=1 (repo and quickRepo set it).
+// taskplan1: the plan call of a task run takes only a response with expectRole plan; with none left it gets a default
+// valid task brief at cost 0 (defaultBrief below). Like every call, it has its log line and takes a counter slot.
 // FAKE_CLAUDE_LOG gets one JSONL line per call: {argv, env: {AGENT_STACK_RUN and the AC-58 vars}, prompt}. `prompt` is an excerpt:
 // the whole prompt up to 4000 chars, else its first and last 2000 (the program's feedback is appended last).
 // A response: { expectRole?, expectModel?, writes?: {path: content}, deletes?: string[], exec?: string,
-//               exit?: number, stdout?: string | object, sleepMs?: number, output?: unknown }
+//               exit?: number, stdout?: string | object, sleepMs?: number, output?: unknown, costUsd?: number (default 0.01) }
 // With expectRole set, the fake exits 9 unless the prompt's first non-empty line names the role and
 // `--model` fits it (opus for every role but implement, scout and review; sonnet or opus for review, by its depth,
 // cycle1 AC-5; expectModel when given), and exits 9 when a role
@@ -74,13 +76,42 @@ if (idx === 0) rmSync(usedPath, { force: true });
 const used = new Set(existsSync(usedPath) ? JSON.parse(readFileSync(usedPath, "utf8")) : []);
 const isPlaceholder = (i) => script[i] !== null && typeof script[i] === "object" && Object.keys(script[i]).length === 0;
 const unused = script.map((_, i) => i).filter((i) => !used.has(i) && !(isPlaceholder(i) && i < idx));
-let pick =
-  idx < script.length && isPlaceholder(idx) && !used.has(idx)
-    ? idx
-    : unused.find((i) => !isPlaceholder(i) && (!script[i].expectRole || String(script[i].expectRole) === callRole));
+/**
+ * taskplan1: the brief of a task run's plan call that the script does not answer. Its files are the paths the next
+ * scripted implement writes or deletes (README.md when none fits a brief); its verify is the repo's commands.test;
+ * its size is M·medium, the cell of a task run without a brief.
+ */
+function defaultBrief() {
+  const next = script.find((r, i) => !used.has(i) && !isPlaceholder(i) && (!r.expectRole || r.expectRole === "implement"));
+  const fitsBrief = (p) => p !== "" && !/[`|<>\r\n]/.test(p) && !/^([/\\~]|[A-Za-z]:)/.test(p) && !p.split(/[/\\]/).includes("..");
+  const own = (p) => !/^(\.git|\.claude)$/i.test(p.split(/[/\\]/).find((s) => s !== "" && s !== ".") ?? "");
+  const changed = [...Object.keys(next?.writes ?? {}), ...(next?.deletes ?? [])].map((p) => p.replace(/^(\.\/)+/, ""));
+  const files = [...new Set(changed.filter((p) => fitsBrief(p) && own(p)))].slice(0, 20);
+  let test = "";
+  try {
+    test = String(JSON.parse(readFileSync(resolve(process.cwd(), ".claude/gates.json"), "utf8")).commands?.test ?? "").trim();
+  } catch {
+    // no gates.json: the fallback below
+  }
+  // An empty commands.test (a skipped test measurement) gives no verify, so the brief names `true`, which the allow list holds.
+  if (test === "") test = "true";
+  return {
+    summary: "the default task brief of the fake",
+    tasks: [],
+    needsHumanDecision: [],
+    brief: { goal: "Do the scripted task", tier: "M", complexity: "medium", files: files.length > 0 ? files : ["README.md"], newThings: [], verify: test },
+  };
+}
+
+// taskplan1: the plan call of a task run (its header names the task brief) takes only a response with expectRole plan.
+const briefCall = callRole === "plan" && callHeader.includes("task brief");
+const fits = (i) => !isPlaceholder(i) && (briefCall ? script[i].expectRole === "plan" : !script[i].expectRole || String(script[i].expectRole) === callRole);
+let pick = idx < script.length && isPlaceholder(idx) && !used.has(idx) && !briefCall ? idx : unused.find(fits);
 let response;
 if (pick === undefined && callRole === "review" && process.env.FAKE_CLAUDE_DEFAULT_REVIEW === "1") {
   response = { output: { spec: "pass", quality: "pass", verifyProves: true, findings: [] } };
+} else if (pick === undefined && briefCall) {
+  response = { output: defaultBrief(), costUsd: 0 };
 } else {
   // The fallback never takes a placeholder: a missing response still exits 2 (or 9).
   pick ??= unused.find((i) => !isPlaceholder(i));
@@ -138,7 +169,7 @@ if (stdout === undefined) {
     subtype: "success",
     is_error: false,
     num_turns: 3,
-    total_cost_usd: 0.01,
+    total_cost_usd: response.costUsd ?? 0.01,
     permission_denials: [],
     structured_output: response.output,
   };

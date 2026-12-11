@@ -29,8 +29,8 @@ describe("run env (checks1 AC-3)", () => {
     const calls = r.logged().length;
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(0);
     expect(r.run().env).toEqual(env);
-    // `--version` made no log line: only the one implement call.
-    expect(calls).toBe(1);
+    // `--version` made no log line: only the plan call (taskplan1) and the one implement call.
+    expect(calls).toBe(2);
   });
 
   it("checks1 AC-4: a refused start makes no --version call and writes no env", async () => {

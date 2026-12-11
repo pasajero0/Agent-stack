@@ -50,7 +50,7 @@ describe("cycle1: one attempts limit", () => {
     const run = r.run();
     expect(run.status).toBe("finished");
     expect(run.tasks[0]?.attempts).toBe(3);
-    expect(r.logged().length).toBe(3);
+    expect(r.logged().length).toBe(4);
   });
 
   it("cycle1 AC-12: a 0.6.8 run file with a task at attempts 3 stops at gate:limit attempts at its next failure and the card says attempts 3 of 2", async () => {

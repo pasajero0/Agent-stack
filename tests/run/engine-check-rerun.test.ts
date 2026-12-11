@@ -38,7 +38,7 @@ describe("defect 56: one rerun of a red check", () => {
     expect(task?.checks.find((c) => c.cmd === cmd)).toEqual({ cmd, exit: 0, skipped: false, firstExit: 3 });
     // measure2 AC-1: the extra run is the measure run at gate:measure.
     expect(runs(r.dir)).toBe(3);
-    expect(r.logged().length).toBe(1);
+    expect(r.logged().length).toBe(2);
     expect(text(r)).toContain(`check passed on a second run: ${cmd} (first exit 3)`);
   });
 
@@ -55,7 +55,7 @@ describe("defect 56: one rerun of a red check", () => {
     // Two runs in the red attempt, one green run in the second attempt.
     // Q1 (0.6.8): gate:measure does not run the test command again on the tree the second attempt found green.
     expect(runs(r.dir)).toBe(3);
-    const feedback = r.logged()[1]?.prompt ?? "";
+    const feedback = r.logged()[2]?.prompt ?? "";
     expect(feedback).toContain("red-run-2");
     expect(feedback).not.toContain("red-run-1");
     expect(task?.checks.find((c) => c.cmd === cmd)?.firstExit).toBeUndefined();
@@ -79,7 +79,7 @@ describe("defect 56: one rerun of a red check", () => {
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     // Q1: a timeout fails the attempt: the second implement call hears of it.
     expect(r.run().tasks[0]?.attempts).toBe(2);
-    expect(r.logged()[1]?.prompt).toMatch(/timed out after .*checkTimeoutMin/);
+    expect(r.logged()[2]?.prompt).toMatch(/timed out after .*checkTimeoutMin/);
   });
 
   it("Q1 rerun: a skipped (empty) command, a timeout, an abort and a green run are not rerun; a red run is", () => {

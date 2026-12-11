@@ -122,6 +122,8 @@ export function toRunFile(v: unknown, id: string): RunFile {
     ...(o.env === undefined ? {} : { env: envOf(o.env) }),
     // replan1 AC-12: a 0.6.x run file has none.
     ...(o.replan === undefined ? {} : { replan: replanOf(o.replan) }),
+    // taskplan1 AC-6: a story run and a run file from before the task brief have none.
+    ...(o.briefCommit === undefined ? {} : { briefCommit: gitId(o.briefCommit, "briefCommit") }),
     ...measureFields(o, { bad, gitId, measures: measuresOf }),
   };
 }

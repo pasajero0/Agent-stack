@@ -38,7 +38,7 @@ describe("Q1 metrics at the end of a run", () => {
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC, atEnd: commitMetrics })).toBe(0);
     expect(existsSync(join(r.dir, "docs/metrics"))).toBe(false);
-    expect(sh(r.dir, "rev-list", "--count", "main..HEAD")).toBe("1");
+    expect(sh(r.dir, "rev-list", "--count", "main..HEAD")).toBe("2");
   });
 
   it("Q1 AC-3: a failing end step is told in one line and the run still ends 0", async () => {

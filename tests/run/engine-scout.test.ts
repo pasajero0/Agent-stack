@@ -44,7 +44,7 @@ describe("the scout step starts a story run (scout1 AC-1)", () => {
     const r = quickRepo();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the README line" }), text(r)).toBe(0);
-    expect(r.logged()).toHaveLength(1);
+    expect(r.logged()).toHaveLength(2);
     expect(roles(r)).not.toContain("scout");
     const run = r.run();
     expect(run.steps.map((s) => s.step)).not.toContain("scout");

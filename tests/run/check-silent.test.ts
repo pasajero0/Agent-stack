@@ -133,6 +133,6 @@ describe("Q1 silent: a driver check", () => {
     expect(r.run().tasks[0]?.attempts).toBe(2);
     // Two silent runs in the first attempt, one green run in the second.
     expect(runs(r.dir)).toBe(3);
-    expect(r.logged()[1]?.prompt).toMatch(/timed out.*silent 0\.02 min.*checkSilentMin/);
+    expect(r.logged()[2]?.prompt).toMatch(/timed out.*silent 0\.02 min.*checkSilentMin/);
   });
 });

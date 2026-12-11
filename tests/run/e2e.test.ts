@@ -161,9 +161,10 @@ describe("v04 end to end", () => {
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(r.run().status).toBe("finished");
     const headers = sh(r.dir, "log", "--format=%s", `${main}..HEAD`).split("\n");
-    expect(headers).toEqual(["fix(task): fix the README line"]);
+    // taskplan1 AC-6: the brief commit comes before the fix; the plan call is one more call.
+    expect(headers).toEqual(["fix(task): fix the README line", `docs(task): plan for ${r.run().id}`]);
     commitlintAccepts(headers);
     expect(sh(origin, "for-each-ref")).toBe("");
-    checkCalls(r, QUICK_DESC, 1);
+    checkCalls(r, QUICK_DESC, 2);
   }, 120_000);
 });

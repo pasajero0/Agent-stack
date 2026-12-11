@@ -55,7 +55,7 @@ describe("gates, resume and the lock", () => {
     r.out.length = 0;
     expect(await statusRun({ ...r.opts() })).toBe(0);
     const t = text(r);
-    for (const want of [run.id, "task mode", "waiting", "gate:accept", BRANCH, "task-1", "attempts 1", "over 1 calls", "$0.01", "calls 40"]) {
+    for (const want of [run.id, "task mode", "waiting", "gate:accept", BRANCH, "task-1", "attempts 1", "over 2 calls", "$0.01", "calls 40"]) {
       expect(t).toContain(want);
     }
     expect(readFileSync(file, "utf8")).toBe(before);
@@ -247,6 +247,6 @@ describe("kills and resume after a side effect", () => {
     expect(code, text(r)).toBe(0);
     expect(r.run().createdBranches).toEqual([BRANCH]);
     expect(sh(r.dir, "branch", "--show-current")).toBe(BRANCH);
-    expect(sh(r.dir, "rev-list", "--count", `main..${BRANCH}`)).toBe("1");
+    expect(sh(r.dir, "rev-list", "--count", `main..${BRANCH}`)).toBe("2");
   });
 });

@@ -38,8 +38,8 @@ describe("Q1: listed changes to existing tests", () => {
     expect(run.limitReason).toBeNull();
     expect(run.tasks[0]?.allowedChanges).toEqual([]);
     expect(run.tasks[0]?.listedChanges).toEqual(["tests/readme.test.ts:a — the task orders one assertion less"]);
-    expect(r.logged().length).toBe(2);
-    expect(r.logged()[1]?.prompt).toContain("- tests/readme.test.ts:a — the task orders one assertion less");
+    expect(r.logged().length).toBe(3);
+    expect(r.logged()[2]?.prompt).toContain("- tests/readme.test.ts:a — the task orders one assertion less");
     expect(text(r)).toContain("test change listed: tests/readme.test.ts:a — the task orders one assertion less");
   });
 
