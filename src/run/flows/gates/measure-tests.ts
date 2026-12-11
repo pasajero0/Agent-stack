@@ -9,7 +9,7 @@ import type { Ctx } from "../../adapters/run/context.js";
 import { runCheckParts, runCheckStep } from "../../blocks/check/driver-check.js";
 import { isTestFile } from "../../blocks/check/frozen.js";
 import { readByTests } from "../../blocks/check/related-files.js";
-import { changedSince, changedTestFiles, failingTestFiles, noteGreen, ranGreen, testFileCommands, testFileTargets } from "../../blocks/check/test-files.js";
+import { changedSince, changedTestFileTargets, failingTestFiles, noteGreen, ranGreen, testFileCommands } from "../../blocks/check/test-files.js";
 
 /** One measurement command of the mode (Contract "Measurements"). */
 export interface MeasureCmd {
@@ -45,7 +45,7 @@ async function testsRun(ctx: Ctx, c: MeasureCmd, tree: string | null): Promise<M
   let r: MeasureRun = await testRun(ctx, [c.cmd], c.what, tree);
   // Q1: every test file the run added or changed, once, with commands.testFile; a red one is the measurement.
   if (r.skipped || r.exit === 0) {
-    const fileCmds = testFileCommands(ctx.cfg.commands.testFile, testFileTargets(changedTestFiles(ctx.projectDir, ctx.run.baseCommit, ctx.cfg.testGlobs), ctx.cfg.testGlobs));
+    const fileCmds = testFileCommands(ctx.cfg.commands.testFile, changedTestFileTargets(ctx.projectDir, ctx.run.baseCommit, ctx.cfg.testGlobs));
     if (fileCmds.length > 0) {
       const fr = await testRun(ctx, fileCmds, "commands.testFile", tree);
       if (!fr.skipped && (r.skipped || fr.exit !== 0)) r = fr;

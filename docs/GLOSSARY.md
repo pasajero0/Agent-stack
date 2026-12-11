@@ -255,6 +255,13 @@ it here first.
   card, passes the human's answer with `--answer`, and reports at the end. It does no step's work itself; the
   driver's roles do. By default (`codeBy` `"driver"`) spec-gate holds this: code edits outside `openPaths` and outside a
   driver call are refused. It speaks `language.chat` (English by default) and keeps terms in `language.terms`.
+- **Name glob** — a `testGlobs` entry whose last segment is a name pattern, such as `*.test.*` or `**/*.test.ts`. The
+  driver passes a changed file to the test file command only when its base name matches a name glob.
+- **Folder glob** — a `testGlobs` entry whose last segment is only `*` or `**`, such as `tests/*`. A file that matches
+  only a folder glob stays protected as a test file, but the driver does not pass it to the test file command.
+- **Test helper** — a file under a folder glob whose base name matches no name glob, such as `tests/arch/card-tree.ts`.
+  The driver does not run it alone; the related check and the full test command cover it. With no name glob in
+  `testGlobs`, no file is a helper.
 - **Related check** — the step that runs `commands.related` on the test files that import a changed source file
   directly (a static import or require of its relative path). It runs after the review passes or is skipped, right
   before the commit. A red one fails the attempt; an attempt the review rejects runs none. No key or no source file: no
