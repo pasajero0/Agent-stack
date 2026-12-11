@@ -7,11 +7,14 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node
 import { spawnSync } from "../child-env.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { unplannedFiles } from "../../src/run/core/rules/unplanned.js";
 import { reviewPrompt } from "../../src/run/adapters/prompts/prompts-task.js";
 import { briefCardLine } from "../../src/run/flows/planner/steps-brief.js";
 
-const BRIEF_PATH = "docs/tasks/r-1.md";
+const AGENT_TEMPLATE = fileURLToPath(new URL("../../templates/claude/agents/code-reviewer.md", import.meta.url));
+const PORTABILITY_TEMPLATE = fileURLToPath(new URL("../../templates/claude/skills/portability/SKILL.md", import.meta.url));
+const BRIEF_PATH ="docs/tasks/r-1.md";
 const brief = { files: ["src/a.ts", "tests/a.test.ts"] };
 
 describe("taskplan1 brief review: unplannedFiles", () => {
@@ -44,9 +47,9 @@ describe("taskplan1 brief review: review prompt", () => {
   beforeAll(() => {
     proj = mkdtempSync(join(tmpdir(), "tp1-prompt-"));
     mkdirSync(join(proj, ".claude", "agents"), { recursive: true });
-    copyFileSync("templates/claude/agents/code-reviewer.md", join(proj, ".claude", "agents", "code-reviewer.md"));
+    copyFileSync(AGENT_TEMPLATE, join(proj, ".claude", "agents", "code-reviewer.md"));
     mkdirSync(join(proj, ".claude", "skills", "portability"), { recursive: true });
-    copyFileSync("templates/claude/skills/portability/SKILL.md", join(proj, ".claude", "skills", "portability", "SKILL.md"));
+    copyFileSync(PORTABILITY_TEMPLATE, join(proj, ".claude", "skills", "portability", "SKILL.md"));
   });
   afterAll(() => {
     rmSync(proj, { recursive: true, force: true });
@@ -78,7 +81,7 @@ describe("taskplan1 brief review: review prompt", () => {
   });
 
   it("taskplan1 AC-11: code-reviewer item 8 holds the rule", () => {
-    const text = readFileSync("templates/claude/agents/code-reviewer.md", "utf8");
+    const text = readFileSync(AGENT_TEMPLATE, "utf8");
     expect(text).toMatch(/unplanned/i);
   });
 });
