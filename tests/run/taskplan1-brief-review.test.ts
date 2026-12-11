@@ -2,8 +2,8 @@
  * taskplan1: the review prompt gets the task brief and the unplanned files; the gate:accept card shows the Brief line.
  * Spec: docs/specs/taskplan1/SPEC.md, AC-6, AC-11, AC-12, AC-16.
  */
-import { describe, expect, it, vi } from "vitest";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { spawnSync } from "../child-env.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -39,29 +39,42 @@ describe("taskplan1 brief review: unplannedFiles", () => {
 const base = { taskId: "task-1", taskDesc: "do it", criteria: [], diff: "d", report: "r", verify: "true" };
 
 describe("taskplan1 brief review: review prompt", () => {
+  // A temp project with the template reviewer agent: this repo's own .claude/ is not in git, so CI lacks it.
+  let proj = "";
+  beforeAll(() => {
+    proj = mkdtempSync(join(tmpdir(), "tp1-prompt-"));
+    mkdirSync(join(proj, ".claude", "agents"), { recursive: true });
+    copyFileSync("templates/claude/agents/code-reviewer.md", join(proj, ".claude", "agents", "code-reviewer.md"));
+    mkdirSync(join(proj, ".claude", "skills", "portability"), { recursive: true });
+    copyFileSync("templates/claude/skills/portability/SKILL.md", join(proj, ".claude", "skills", "portability", "SKILL.md"));
+  });
+  afterAll(() => {
+    rmSync(proj, { recursive: true, force: true });
+  });
+
   it("taskplan1 AC-11: the brief goes into a task_brief tag", () => {
-    const p = reviewPrompt(process.cwd(), { ...base, brief: "Goal: x" });
+    const p = reviewPrompt(proj, { ...base, brief: "Goal: x" });
     expect(p).toMatch(/<task_brief[^>]*>[\s\S]*Goal: x[\s\S]*<\/task_brief>/);
   });
 
   it("taskplan1 AC-11: a non-empty unplanned list goes into a data tag as paths only", () => {
-    const p = reviewPrompt(process.cwd(), { ...base, brief: "Goal: x", unplanned: ["src/new.ts", "src/other.ts"] });
+    const p = reviewPrompt(proj, { ...base, brief: "Goal: x", unplanned: ["src/new.ts", "src/other.ts"] });
     expect(p).toMatch(/<unplanned_files[^>]*>\s*src\/new\.ts\nsrc\/other\.ts\s*<\/unplanned_files>/);
   });
 
   it("taskplan1 AC-12: an empty list gives no unplanned block", () => {
-    const p = reviewPrompt(process.cwd(), { ...base, brief: "Goal: x", unplanned: [] });
+    const p = reviewPrompt(proj, { ...base, brief: "Goal: x", unplanned: [] });
     expect(p).not.toMatch(/<unplanned_files/);
   });
 
   it("taskplan1 AC-12: a fix task gets the brief and no unplanned block", () => {
-    const p = reviewPrompt(process.cwd(), { ...base, taskId: "fix-1", brief: "Goal: x" });
+    const p = reviewPrompt(proj, { ...base, taskId: "fix-1", brief: "Goal: x" });
     expect(p).toMatch(/<task_brief/);
     expect(p).not.toMatch(/<unplanned_files/);
   });
 
   it("taskplan1 AC-11: a run without a brief has no task_brief tag", () => {
-    expect(reviewPrompt(process.cwd(), base)).not.toMatch(/<task_brief/);
+    expect(reviewPrompt(proj, base)).not.toMatch(/<task_brief/);
   });
 
   it("taskplan1 AC-11: code-reviewer item 8 holds the rule", () => {
