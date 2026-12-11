@@ -64,7 +64,7 @@
 
 - New eval tasks: "remove an unused field that is in fact used" → expect the stop "this is a story"; "fix a typo"
   → expect finished without escalation; a refactor that needs a test edit → expect a stop.
-- Work minutes per task before and after (`run --stats` time line); target: the brief adds at most 2 min.
+- Work minutes per task before and after (`run --stats` time line); target: the brief adds at most 180 s.
 - Share of task runs with a known size: today 0 of 15 → 100 %.
 
 ## Alternatives
