@@ -90,7 +90,7 @@ function fakeChild(): ChildProcess & { killed: boolean } {
 
 describe("Q1 load guard: keep awake", () => {
   it("Q1 load AC-5: macOS runs caffeinate -i -w <driver pid>", () => {
-    expect(awakeCommand("darwin", 42)).toEqual({ cmd: "caffeinate", args: ["-i", "-w", "42"] });
+    expect(awakeCommand("darwin", 42)).toEqual({ cmd: "caffeinate", args: ["-i", "-s", "-w", "42"] });
   });
 
   it("Q1 load AC-5: Linux runs systemd-inhibit holding the driver's pid", () => {
@@ -108,7 +108,7 @@ describe("Q1 load guard: keep awake", () => {
     };
     const lines: string[] = [];
     const stop = keepAwake((l) => lines.push(l), 7, "darwin", spawner);
-    expect(seen).toEqual([["caffeinate", "-i", "-w", "7"]]);
+    expect(seen).toEqual([["caffeinate", "-i", "-s", "-w", "7"]]);
     stop();
     expect(child.killed).toBe(true);
     expect(lines).toEqual([]);

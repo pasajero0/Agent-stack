@@ -60,3 +60,6 @@ export const MAX_BRIEF_GOAL = 200;
 /** taskplan1 Contract: the kinds of a task brief's new thing. */
 export const NEW_THING_KINDS = ["limit-reason", "setting", "gate", "check", "role", "report", "type", "constant", "other"] as const;
 export type NewThingKind = (typeof NEW_THING_KINDS)[number];
+
+/** Defect 155: a new keep-awake hold runs this long before the leftover holds are stopped (a gap lets an idle machine sleep). */
+export const AWAKE_OVERLAP_MS = 5000;

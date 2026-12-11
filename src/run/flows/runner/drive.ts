@@ -18,6 +18,7 @@ import { cleanupOffGate, GO_ON } from "../gates/cleanup-off.js";
 import { A, readAnswer } from "../../blocks/gate/card.js";
 import { runLoop, type ExitCode } from "./loop.js";
 import { Progress } from "../../adapters/run/progress.js";
+import { AWAKE_OVERLAP_MS } from "../../core/config/lists.js";
 import { makeAwake, realAwakeIo, sweepAwake, type Awake, type AwakeIo } from "../../adapters/process/keep-awake.js";
 import type { LoadIo } from "../../adapters/load/load-source.js";
 import { storyMode } from "../planner/steps-story.js";
@@ -165,8 +166,14 @@ export async function drive(
   // Q1 keep awake: a detached process during a step; at a gate one that ends after run.awakeAtGateMin; none at the end.
   const note = (line: string): void => ctx.progress.line(line);
   const awake = o.awake === undefined ? makeAwake(o.projectDir, run.id, cfg.awakeAtGateMin, note, o.awakeIo ?? realAwakeIo()) : legacyAwake(o.awake, note);
+  // Defect 155: the hold of the step starts first; the leftover holds of the project stop after the overlap, never the new one.
+  const sweepLater = setTimeout(() => sweepAwake(o.projectDir, o.awakeIo?.kill, awake.held?.() ?? []), AWAKE_OVERLAP_MS);
+  sweepLater.unref();
+  const sweepNow = (): void => {
+    clearTimeout(sweepLater);
+    sweepAwake(o.projectDir, o.awakeIo?.kill, awake.held?.() ?? []);
+  };
   try {
-    sweepAwake(o.projectDir, o.awakeIo?.kill);
     awake.step();
     before?.(ctx);
     const off = await markCheckAtStart(ctx);
@@ -193,6 +200,7 @@ export async function drive(
     else awake.stop();
     throw e;
   } finally {
+    sweepNow();
     prompter.close();
   }
 }

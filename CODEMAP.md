@@ -423,6 +423,7 @@ Layer: helpers take nothing
 - src/run/adapters/load → src/run/adapters/run: 1
 - src/run/adapters/load → src/run/core/rules: 1
 - src/run/adapters/load → src/utils: 1
+- src/run/adapters/process → src/run/core/config: 1
 - src/run/adapters/process → src/run/core/rules: 1
 - src/run/adapters/process → src/run/core/run-file: 3
 - src/run/adapters/prompts → src/run/adapters/claude: 1
@@ -499,7 +500,7 @@ Layer: helpers take nothing
 - src/run/flows/runner → src/run/adapters/run: 8
 - src/run/flows/runner → src/run/blocks/check: 1
 - src/run/flows/runner → src/run/blocks/gate: 5
-- src/run/flows/runner → src/run/core/config: 14
+- src/run/flows/runner → src/run/core/config: 15
 - src/run/flows/runner → src/run/core/rules: 11
 - src/run/flows/runner → src/run/core/run-file: 8
 - src/run/flows/runner → src/run/flows/gates: 4

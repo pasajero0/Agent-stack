@@ -127,8 +127,8 @@ describe("defect 131: every keep-awake command has an end", () => {
         const sec = String((gateMin === 0 ? 12 * 60 : gateMin) * 60);
         if (platform === "darwin") {
           expect(spawned).toEqual([
-            ["caffeinate", "-i", "-w", String(process.pid)],
-            ["caffeinate", "-i", "-t", sec],
+            ["caffeinate", "-i", "-s", "-w", String(process.pid)],
+            ["caffeinate", "-i", "-s", "-t", sec],
           ]);
         } else {
           expect(spawned[0]!.slice(-4)).toEqual(["tail", `--pid=${process.pid}`, "-f", "/dev/null"]);

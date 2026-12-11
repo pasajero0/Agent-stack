@@ -13,6 +13,7 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { AWAKE_OVERLAP_MS } from "../../core/config/lists.js";
 import { listRuns, pidAlive, readLock, readRun, runDir } from "../../core/run-file/store.js";
 
 /** Starts `cmd args`; the real one is `child_process.spawn`, a test passes a fake. */
@@ -27,7 +28,7 @@ const inhibit = (...hold: string[]): { cmd: string; args: string[] } => ({
 
 /** The command that ends when `pid` ends, or null when the platform has none. */
 export function awakeCommand(platform: NodeJS.Platform, pid: number): { cmd: string; args: string[] } | null {
-  if (platform === "darwin") return { cmd: "caffeinate", args: ["-i", "-w", String(pid)] };
+  if (platform === "darwin") return { cmd: "caffeinate", args: ["-i", "-s", "-w", String(pid)] };
   if (platform === "linux") return inhibit("tail", `--pid=${pid}`, "-f", "/dev/null");
   return null;
 }
@@ -154,7 +155,7 @@ export function realAwakeIo(platform: NodeJS.Platform = process.platform, env: N
 /** The command that outlives the driver and ends by itself after `minutes`. Null when the platform has no tool. */
 export function detachedCommand(platform: NodeJS.Platform, minutes: number): { cmd: string; args: string[] } | null {
   const sec = String(Math.max(1, Math.round(minutes * 60)));
-  if (platform === "darwin") return { cmd: "caffeinate", args: ["-i", "-t", sec] };
+  if (platform === "darwin") return { cmd: "caffeinate", args: ["-i", "-s", "-t", sec] };
   if (platform === "linux") return inhibit("sleep", sec);
   return null;
 }
@@ -182,10 +183,10 @@ const writePids = (file: string, pids: number[]): void => writeFileSync(file, pi
  * Stops the processes in the pid file of run `id`. The file keeps the pids that may still live; when there are none it
  * is removed. Nothing when there is no file. The real killer is `awakeKiller`.
  */
-export function stopAwakeOf(dir: string, id: string, kill: Killer): void {
+export function stopAwakeOf(dir: string, id: string, kill: Killer, keep: readonly number[] = []): void {
   const file = pidFile(dir, id);
   if (!existsSync(file)) return;
-  const left = readPids(file).filter((pid) => kill(pid) !== true);
+  const left = readPids(file).filter((pid) => keep.includes(pid) || kill(pid) !== true);
   if (left.length === 0) rmSync(file, { force: true });
   else writePids(file, left);
 }
@@ -202,8 +203,8 @@ function idleAwakeRuns(dir: string): string[] {
 }
 
 /** Any driver command: stops the process of every run that is not running or waiting. */
-export function sweepAwake(dir: string, kill: Killer = realKill): void {
-  for (const id of idleAwakeRuns(dir)) stopAwakeOf(dir, id, kill);
+export function sweepAwake(dir: string, kill: Killer = realKill, keep: readonly number[] = []): void {
+  for (const id of idleAwakeRuns(dir)) stopAwakeOf(dir, id, kill, keep);
 }
 
 /**
@@ -230,6 +231,8 @@ export interface Awake {
   gate(): void;
   /** The run ended: stop it. */
   stop(): void;
+  /** The pids of the hold started last; the sweep never stops them. */
+  held?(): number[];
 }
 
 /**
@@ -237,28 +240,57 @@ export interface Awake {
  * `run.awakeAtGateMin`.
  */
 export function makeAwake(dir: string, id: string, gateMin: number, note: (line: string) => void, io: AwakeIo): Awake {
-  const start = (c: { cmd: string; args: string[] } | null): void => {
+  let pending: ReturnType<typeof setTimeout> | null = null;
+  let held: number[] = [];
+  const cancel = (): void => {
+    if (pending !== null) clearTimeout(pending);
+    pending = null;
+  };
+  // Defect 155: the new hold starts first; the older holds stop after `overlapMs` (0: at once), never the new one.
+  const start = (c: { cmd: string; args: string[] } | null, overlapMs: number): void => {
     if (!io.enabled) return;
-    stopAwakeOf(dir, id, io.kill);
+    cancel();
+    held = [];
     if (c === null) {
+      stopAwakeOf(dir, id, io.kill);
       note(`keep awake: no tool on ${io.platform}; the machine may sleep during the run`);
       return;
     }
+    const file = pidFile(dir, id);
     let child: ChildProcess;
     try {
       child = io.spawner(c.cmd, c.args);
     } catch {
+      stopAwakeOf(dir, id, io.kill);
       note(`keep awake: ${c.cmd} could not start; the machine may sleep during the run`);
       return;
     }
     child.on("error", () => note(`keep awake: ${c.cmd} is not installed; the machine may sleep during the run`));
     child.unref();
-    const file = pidFile(dir, id);
-    if (child.pid !== undefined) writePids(file, [...readPids(file), child.pid]);
+    if (child.pid !== undefined) {
+      held = [child.pid];
+      writePids(file, [...readPids(file), child.pid]);
+    }
+    const keep = held;
+    if (overlapMs <= 0) {
+      stopAwakeOf(dir, id, io.kill, keep);
+      return;
+    }
+    pending = setTimeout(() => {
+      pending = null;
+      stopAwakeOf(dir, id, io.kill, keep);
+    }, overlapMs);
+    pending.unref();
   };
   return {
-    step: () => start(awakeCommand(io.platform, process.pid)),
-    gate: () => start(detachedCommand(io.platform, gateMin === 0 ? GATE_CAP_MIN : gateMin)),
-    stop: () => stopAwakeOf(dir, id, io.kill),
+    step: () => start(awakeCommand(io.platform, process.pid), AWAKE_OVERLAP_MS),
+    // The driver ends right after a gate hold starts, so the step hold is stopped at once (the new hold is already running).
+    gate: () => start(detachedCommand(io.platform, gateMin === 0 ? GATE_CAP_MIN : gateMin), 0),
+    stop: () => {
+      cancel();
+      held = [];
+      stopAwakeOf(dir, id, io.kill);
+    },
+    held: () => held,
   };
 }
