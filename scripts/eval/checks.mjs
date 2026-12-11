@@ -166,7 +166,7 @@ function procReason(pid) {
 }
 
 /**
- * The driver's cleanup probe (`markCheck` in src/run/leftovers.ts; keep the two in step): start a test child and
+ * The driver's cleanup probe (`markCheck` in src/run/adapters/process/leftovers.ts; keep the two in step): start a test child and
  * find it in the process list. AGENT_STACK_EVAL_PS is the test seam: that program is run as `ps` on every platform.
  */
 function processListReason(platform = process.platform, ps = process.env.AGENT_STACK_EVAL_PS) {

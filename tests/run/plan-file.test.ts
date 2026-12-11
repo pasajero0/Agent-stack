@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePlan } from "../../src/run/engine/plan-file.js";
+import { parsePlan } from "../../src/run/adapters/run/plan-file.js";
 
 const SPEC = "- **AC-1:** x\n";
 const planWith = (verify: string, passes = false): string =>

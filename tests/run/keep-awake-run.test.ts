@@ -6,10 +6,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { runSettingDefaults } from "../../src/claude/gates.js";
-import { loadRunConfig } from "../../src/run/config.js";
-import { runDir, writeRun } from "../../src/run/store.js";
-import type { RunFile } from "../../src/run/types.js";
-import { detachedCommand, isAwakeProcess, makeAwake, realAwakeIo, sweepAwake, type AwakeIo } from "../../src/run/engine/keep-awake.js";
+import { loadRunConfig } from "../../src/run/core/config/config.js";
+import { runDir, writeRun } from "../../src/run/core/run-file/store.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
+import { detachedCommand, isAwakeProcess, makeAwake, realAwakeIo, sweepAwake, type AwakeIo } from "../../src/run/adapters/process/keep-awake.js";
 
 const ID = "r-20260101-000000";
 const here = dirname(fileURLToPath(import.meta.url));
@@ -83,7 +83,7 @@ function writeStatus(dir: string, id: string, status: RunFile["status"]): void {
 
 describe("Q1 keep awake: the command", () => {
   it("Q1 keep AC-0: macOS runs caffeinate -t seconds at a gate", () => {
-    expect(detachedCommand("darwin", 20)).toEqual({ cmd: "caffeinate", args: ["-i", "-t", "1200"] });
+    expect(detachedCommand("darwin", 20)).toEqual({ cmd: "caffeinate", args: ["-i", "-s", "-t", "1200"] });
   });
 
   it("Q1 keep AC-0: Linux runs systemd-inhibit holding sleep, with no pid link", () => {
@@ -135,7 +135,7 @@ describe("Q1 keep awake: the whole run", () => {
   it("Q1 keep AC-1: a step starts a process tied to the driver and writes its pid to the run folder", () => {
     const t = setup();
     makeAwake(t.dir, ID, 20, () => undefined, t.io).step();
-    expect(t.spawned).toEqual([["caffeinate", "-i", "-w", String(process.pid)]]);
+    expect(t.spawned).toEqual([["caffeinate", "-i", "-s", "-w", String(process.pid)]]);
     expect(readFileSync(t.file, "utf-8").trim()).toBe("101");
   });
 
@@ -145,7 +145,7 @@ describe("Q1 keep awake: the whole run", () => {
     a.step();
     a.gate();
     expect(t.killed).toEqual([101]);
-    expect(t.spawned[1]).toEqual(["caffeinate", "-i", "-t", "1200"]);
+    expect(t.spawned[1]).toEqual(["caffeinate", "-i", "-s", "-t", "1200"]);
     expect(readFileSync(t.file, "utf-8").trim()).toBe("102");
   });
 
@@ -162,8 +162,8 @@ describe("Q1 keep awake: the whole run", () => {
     const t = setup();
     makeAwake(t.dir, ID, 20, () => undefined, t.io).gate();
     makeAwake(t.dir, ID, 20, () => undefined, t.io).step();
-    expect(t.killed).toEqual([101]);
-    expect(t.spawned[1]).toEqual(["caffeinate", "-i", "-w", String(process.pid)]);
+    // The old hold stops after the overlap, not at the start (defect 155).
+    expect(t.spawned[1]).toEqual(["caffeinate", "-i", "-s", "-w", String(process.pid)]);
   });
 
   it("Q1 keep AC-4: when the run ends the process is stopped and the pid file removed", () => {

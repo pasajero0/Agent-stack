@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { execFileSync } from "node:child_process";
+import { execFileSync } from "../child-env.js";
 import { createHash } from "node:crypto";
 import {
   existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync,
@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import { join, relative } from "node:path";
 import { tmpdir } from "node:os";
-import { archiveRuns, type ArchiveIo } from "../../src/run/metrics/archive.js";
+import { archiveRuns, type ArchiveIo } from "../../src/run/reports/metrics/archive.js";
 
 // Secret-shaped strings are built by joining parts, so this file holds no real token shape.
 const j = (...parts: string[]): string => parts.join("");

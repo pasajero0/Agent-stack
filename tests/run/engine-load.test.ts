@@ -9,8 +9,8 @@ import { join } from "node:path";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { EventEmitter } from "node:events";
 import type { ChildProcess } from "node:child_process";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import type { LoadIo } from "../../src/run/load-source.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import type { LoadIo } from "../../src/run/adapters/load/load-source.js";
 import { DESC, impl, makeFakeExecutable, quickRepo, repo, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -47,7 +47,7 @@ describe("Q1 load guard: the run wiring", () => {
     expect(code, text(r)).toBe(0);
     expect(io.slept).toBe(2);
     expect(r.run().status).toBe("finished");
-    expect(r.logged().length).toBe(1);
+    expect(r.logged().length).toBe(2);
     expect(text(r)).toContain("is above run.maxLoad 40");
     expect(text(r)).toContain("is below run.loadResume 20: the run goes on");
     expect(progressOf(r)).toMatch(/base-check\t {3}load 55\.00|base-check\tload 55\.00/);
@@ -101,11 +101,11 @@ describe("Q1 load guard: the run wiring", () => {
     };
     const code = await startRun({ ...r.opts(), mode: "task", description: DESC, awakeIo });
     expect(code, text(r)).toBe(3);
-    expect(spawned).toEqual([["caffeinate", "-i", "-w", String(process.pid)], ["caffeinate", "-i", "-t", "1200"]]);
+    expect(spawned).toEqual([["caffeinate", "-i", "-s", "-w", String(process.pid)], ["caffeinate", "-i", "-s", "-t", "1200"]]);
     expect(killed).toEqual([501]);
     const code2 = await resumeRun({ ...r.opts({ gate: ["a"] }), awakeIo });
     expect(code2, text(r)).toBe(0);
-    expect(spawned[2]).toEqual(["caffeinate", "-i", "-w", String(process.pid)]);
+    expect(spawned[2]).toEqual(["caffeinate", "-i", "-s", "-w", String(process.pid)]);
     expect(killed).toEqual([501, 502, 503]);
   });
 
@@ -135,7 +135,7 @@ describe("Q1 load guard: the run wiring", () => {
     };
     await expect(startRun({ ...base, out, mode: "task", description: DESC, awakeIo })).rejects.toThrow("print broke");
     expect(r.run().status).toBe("waiting");
-    expect(spawned).toEqual([["caffeinate", "-i", "-w", String(process.pid)], ["caffeinate", "-i", "-t", "1200"]]);
+    expect(spawned).toEqual([["caffeinate", "-i", "-s", "-w", String(process.pid)], ["caffeinate", "-i", "-s", "-t", "1200"]]);
     expect(killed).toEqual([601]);
   });
 });

@@ -30,6 +30,8 @@ const SLOW = [
   "tests/run/claude-abort.test.ts",
   "tests/eval/**/*.test.ts",
   "tests/scripts/defect-causes-cli.test.ts",
+  // blocks plan step 3: move-layers builds git repos in temp folders and spawns node and git.
+  "tests/scripts/move-layers.test.ts",
   "tests/claude/sandbox-update.test.ts",
   "tests/claude/sandbox-merge.test.ts",
   "tests/claude/sandbox-lists.test.ts",
@@ -41,7 +43,8 @@ const SLOW = [
  * watch1: the real-process tests use the real process list and real children. They run only with `pnpm test:procs`,
  * so a closed process list (a sandbox) does not make `pnpm test` red.
  */
-const PROCS = ["tests/run/engine-leftovers.test.ts"];
+// List 2 item 4: engine-run-ends ends real runs by --cancel, kill -9 of the driver and the check timeout.
+const PROCS = ["tests/run/engine-leftovers.test.ts", "tests/run/engine-run-ends.test.ts"];
 
 export default defineConfig({
   test: {

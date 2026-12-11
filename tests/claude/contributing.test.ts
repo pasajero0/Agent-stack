@@ -9,7 +9,7 @@ function contributingScopes(): string[] {
   const out: string[] = [];
   for (const row of table.split("\n").slice(2)) {
     const first = row.split("|")[1] ?? "";
-    for (const m of first.matchAll(/`([a-z]+)`/g)) if (m[1]) out.push(m[1]);
+    for (const m of first.matchAll(/`([a-z][a-z0-9]*)`/g)) if (m[1]) out.push(m[1]);
   }
   return out.sort();
 }
@@ -17,5 +17,9 @@ function contributingScopes(): string[] {
 describe("commit scopes: one list (0.4.5)", () => {
   it("CONTRIBUTING's scope table and commitlint's SCOPES name the same scopes", () => {
     expect(contributingScopes()).toEqual([...SCOPES].sort());
+  });
+
+  it("hire1 stays in SCOPES as an old scope", () => {
+    expect(SCOPES).toContain("hire1");
   });
 });

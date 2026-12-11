@@ -3,10 +3,10 @@ import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deployHarness, git, patchGates, write } from "../hooks/fixture.js";
-import type { EngineOptions } from "../../src/run/engine/index.js";
-import type { ProcessIo } from "../../src/run/leftovers.js";
-import { listRuns, readRunStrict } from "../../src/run/store.js";
-import type { RunFile } from "../../src/run/types.js";
+import type { EngineOptions } from "../../src/run/flows/runner/index.js";
+import type { ProcessIo } from "../../src/run/adapters/process/leftovers.js";
+import { listRuns, readRunStrict } from "../../src/run/core/run-file/store.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
 
 export const FAKE = fileURLToPath(new URL("./fake-claude.mjs", import.meta.url));
 /** Above any pid_max: a lock with this pid belongs to a dead driver, so the run reads as interrupted. */

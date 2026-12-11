@@ -6,8 +6,9 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chmodSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { times, timeFacts } from "../../src/run/engine/timing.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { timeFacts } from "../../src/run/adapters/env/timing.js";
+import { times } from "../../src/run/core/rules/time.js";
 import { DESC, impl, makeFakeExecutable, repo, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

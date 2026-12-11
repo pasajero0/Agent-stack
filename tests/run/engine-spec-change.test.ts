@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chmodSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
 import { makeFakeExecutable, repo, sh, text, type Repo } from "./engine-fixture.js";
 import { clarify, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, twoTasksDone } from "./engine-story-fixture.js";
 
@@ -61,10 +61,10 @@ describe("defer1: approve a changed spec with a <reason> (AC-4)", () => {
     expect(facts(r)).toContain("+- **AC-2:** WHEN the greeting is read, THE SYSTEM SHALL say bye too, in one line.");
     expect(facts(r)).toContain("-- **AC-2:** WHEN the greeting is read, THE SYSTEM SHALL say bye too.");
     expect(card?.prompts[0]?.answers).toEqual([
-      { key: "a", follows: "text", label: "approve; the driver writes the ## Changes entry and commits the spec" },
-      { key: "p", follows: "text", label: "approve, then rebuild the sub-tasks not done against the new spec" },
-      { key: "r", follows: null, label: "restore the approved spec" },
-      { key: "c", follows: null, label: "cancel" },
+      { key: "a", word: "approve", follows: "text", label: "approve; the driver writes the ## Changes entry and commits the spec" },
+      { key: "p", word: "replan", follows: "text", label: "approve, then rebuild the sub-tasks not done against the new spec" },
+      { key: "r", word: "restore", follows: null, label: "restore the approved spec" },
+      { key: "c", word: "cancel", follows: null, label: "cancel" },
     ]);
     expect(card?.source).toBe(sh(r.dir, "hash-object", SPEC_PATH));
     expect(card?.source).not.toBe(sh(r.dir, "rev-parse", `HEAD:${SPEC_PATH}`));
@@ -262,7 +262,7 @@ describe("defer1: a that cannot be taken (AC-11)", () => {
     const head = sh(r.dir, "rev-parse", "HEAD");
     r.out.length = 0;
     expect(await resumeRun({ ...r.opts(), answers: ["a looks good"] })).toBe(1);
-    expect(text(r)).toContain("Answer a (approve), r (reject, then a comment) or c (cancel).");
+    expect(text(r)).toContain("Answer approve (a), reject (r) <comment> or cancel (c).");
     expect(r.run().next).toBe("gate:spec-approve");
     expect(r.run().specApproved).toBeNull();
     expect(sh(r.dir, "rev-parse", "HEAD")).toBe(head);

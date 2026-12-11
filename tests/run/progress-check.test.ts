@@ -4,10 +4,10 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cleanupProjects, write } from "../hooks/fixture.js";
-import { checkName, checkResult } from "../../src/run/engine/driver-check.js";
-import { startRun } from "../../src/run/engine/index.js";
-import { Progress } from "../../src/run/engine/progress.js";
-import { runDir } from "../../src/run/store.js";
+import { checkName, checkResult } from "../../src/run/blocks/check/driver-check.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
+import { Progress } from "../../src/run/adapters/run/progress.js";
+import { runDir } from "../../src/run/core/run-file/store.js";
 import { DESC, impl, makeFakeExecutable, repo, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

@@ -3,10 +3,10 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { callClaude } from "../../src/run/claude.js";
-import { buildArgs } from "../../src/run/model/args.js";
-import type { CallIo, CallScope, CallSpec } from "../../src/run/model/types.js";
-import { detectOuterSandbox, insideOuterSandbox, NO_TOKEN_MESSAGE, outerSandboxEnv, readTokenFile, TOKEN_FILE } from "../../src/run/outer-sandbox.js";
+import { callClaude } from "../../src/run/adapters/claude/claude.js";
+import { buildArgs } from "../../src/run/adapters/claude/args.js";
+import type { CallIo, CallScope, CallSpec } from "../../src/run/adapters/claude/types.js";
+import { detectOuterSandbox, insideOuterSandbox, NO_TOKEN_MESSAGE, outerSandboxEnv, readTokenFile, TOKEN_FILE } from "../../src/run/adapters/process/outer-sandbox.js";
 
 const FAKE = fileURLToPath(new URL("./fake-claude.mjs", import.meta.url));
 const SCHEMA = { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] };

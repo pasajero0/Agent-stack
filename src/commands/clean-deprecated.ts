@@ -4,8 +4,8 @@
  * them back. Refuses on a dirty tree and when a marked file is still imported. Only a human runs it.
  */
 import { outOf } from "../utils/out-of.js";
-import { commitPaths, dirtyPaths, git } from "../run/git.js";
-import { markedFiles, markedLine, stillImported } from "../run/deprecated.js";
+import { commitPaths, dirtyPaths, git } from "../run/adapters/git/git.js";
+import { markedFiles, markedLine, stillImported } from "../run/adapters/env/deprecated.js";
 
 export interface CleanOptions {
   yes?: boolean;
@@ -18,7 +18,7 @@ export interface CleanIo {
   out?: (line: string) => void;
 }
 
-export const CLEAN_HEADER = "chore: remove deprecated files";
+const CLEAN_HEADER = "chore: remove deprecated files";
 
 /** commitlint's body-max-line-length. */
 const BODY_LINE_MAX = 100;

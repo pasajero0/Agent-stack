@@ -1,8 +1,8 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, write } from "../hooks/fixture.js";
-import { startRun, watchRun } from "../../src/run/engine/index.js";
-import { watchView } from "../../src/run/engine/watch.js";
-import { writeRun } from "../../src/run/store.js";
+import { startRun, watchRun } from "../../src/run/flows/runner/index.js";
+import { watchView } from "../../src/run/flows/runner/watch.js";
+import { writeRun } from "../../src/run/core/run-file/store.js";
 import { impl, makeFakeExecutable, quickRepo, repo, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

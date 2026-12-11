@@ -1,3 +1,4 @@
+/** Installs the chosen MCP servers through the provider, one by one, with a spinner. */
 import type { McpServerDefinition } from "./types.js";
 import { spinner } from "../utils/logger.js";
 import { configureMcp, PROVIDER_NAME } from "../claude/provider.js";

@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { statsRun } from "../../src/run/stats/run.js";
-import { countRun, sumCounts } from "../../src/run/stats/count.js";
-import type { GateRecord, RunFile, StepTime } from "../../src/run/types.js";
+import { statsRun } from "../../src/run/reports/stats/run.js";
+import { countRun, sumCounts } from "../../src/run/reports/stats/count.js";
+import type { GateRecord, RunFile, StepTime } from "../../src/run/core/types/types.js";
 
 const NOW = new Date("2026-01-01T00:10:00Z");
 const A = "r-20261120-101500";

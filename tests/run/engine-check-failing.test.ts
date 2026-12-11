@@ -1,7 +1,7 @@
 /** Defect 60: the feedback of a red check holds the lines that name failing tests, from the whole output. */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
 import { DESC, impl, makeFakeExecutable, repo, review, text } from "./engine-fixture.js";
 import { plan, toPlanApprove } from "./engine-story-fixture.js";
 
@@ -28,7 +28,7 @@ describe("defect 60: failing lines in the feedback of a red check", () => {
       "Failing tests (from the whole output):\n FAIL  tests/a.test.ts > adds\n× adds\n" +
       `Last lines of its output:\n${TAIL}`;
     expect(r.run().tasks[0]?.lastFeedback).toBe(expected);
-    expect(r.logged()[1]?.prompt ?? "").toContain("Failing tests (from the whole output):\n FAIL  tests/a.test.ts > adds");
+    expect(r.logged()[2]?.prompt ?? "").toContain("Failing tests (from the whole output):\n FAIL  tests/a.test.ts > adds");
   });
 
   it("Q1 failing: output with no marker gives the same feedback text as before", async () => {

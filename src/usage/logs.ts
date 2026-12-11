@@ -1,3 +1,4 @@
+/** Finds the Claude Code session log files of a project and reads their lines. */
 import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";

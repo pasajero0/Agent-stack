@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { readCalls } from "../../src/run/stats/calls.js";
-import type { RunFile } from "../../src/run/types.js";
+import { readCalls } from "../../src/run/reports/stats/calls.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
 
 // Result objects as in tests/run/claude.test.ts.
 const OK_REVIEW = {

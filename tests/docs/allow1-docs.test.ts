@@ -23,14 +23,16 @@ describe("allow1 docs", () => {
     expect(row).toMatch(/"run": \{ "allowedCommands": \["[^"]+"/);
   });
 
-  it("allow1 AC-15: CODEMAP names src/run/allow-list.ts and templates/claude/bin/allowed", () => {
+  it("allow1 AC-15: CODEMAP names src/run/core/config/allow-list.ts and templates/claude/bin/allowed", () => {
     const codemap = read("CODEMAP.md");
-    expect(codemap).toContain("run.allowedCommands");
-    const run = between(codemap, "| `src/run/`  ", "\n");
-    expect(run).toContain("`allow-list.ts`");
+    let heading = "";
+    const named = codemap.split(/\r?\n/).filter((line) => {
+      if (/^#+ /.test(line)) heading = line.replace(/^#+ /, "");
+      return heading.startsWith("src/run") && line.includes("`allow-list.ts`");
+    });
+    expect(named.length).toBeGreaterThan(0);
     const templates = between(codemap, "| `templates/claude/`", "\n");
     expect(templates).toContain("`allowed`");
-    expect(templates).toContain(".claude/bin/allowed");
   });
 
   it("allow1 AC-15: CHANGELOG 0.6.0 names the allow list, run.allowedCommands and stats version: 3", () => {

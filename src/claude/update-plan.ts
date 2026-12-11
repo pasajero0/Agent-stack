@@ -1,3 +1,4 @@
+/** Builds the update plan: which harness files to add, change or keep in an installed repository. */
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import type { GeneratedFile, UpdatePlan } from "./types.js";
@@ -24,7 +25,7 @@ import {
 
 export type { UpdatePlan } from "./types.js";
 // The manifest and the settings merge live in their own files; these names stay importable from here.
-export { MANIFEST, SEED_PATHS, SETTINGS, manifestContent, sha256, tracked, toolVersion } from "./update-manifest.js";
+export { MANIFEST, SEED_PATHS, SETTINGS, manifestContent, sha256, tracked } from "./update-manifest.js";
 export { keepUserSettings } from "./update-settings.js";
 
 const HARNESS_HOOKS = new Set(

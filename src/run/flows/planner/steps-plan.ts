@@ -1,0 +1,136 @@
+/**
+ * Story mode: the plan step; gate:plan-approve is in gates/plan-approve.ts. Spec: docs/specs/v04/SPEC.md, "Task mode" table, "Valid
+ * plan", AC-12, AC-13, AC-14, AC-19, AC-20, AC-40, AC-45, AC-49, AC-52, AC-57, AC-68.
+ */
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { RunError } from "../../core/rules/errors.js";
+import { headSha } from "../../adapters/git/git.js";
+import { planPrompt } from "../../adapters/prompts/prompts.js";
+import { parsePlanOut } from "../../core/rules/schemas-parse.js";
+import type { PlanOutput } from "../../core/rules/schemas.js";
+import type { GateRecord, RunFile } from "../../core/types/types.js";
+import { judgeCall } from "../../blocks/role/call.js";
+import { resumeHint, type Ctx, type StepHandler } from "../../adapters/run/context.js";
+import { humanFeedback } from "../../blocks/gate/common.js";
+import { planApproveGate } from "../gates/plan-approve.js";
+import { deletePlan, newPlanPath, parsePlan, planPath, planSha256, readSpec } from "../../adapters/run/plan-file.js";
+import { effectiveList } from "./plan-helpers.js";
+import { checkReplan, leftoverPasses, newEntry, replanEntries, replanning, replanPrompt, type PlanEntry, type Replanning } from "./replan.js";
+import { boundedRole, requireBranch, requireClean, withFeedback, type RoleMark } from "../../blocks/role/role-bounds.js";
+import { lastCallOutput } from "../task-cycle/implement.js";
+import { toLimit } from "../../core/rules/to-limit.js";
+import { readMapLines, scoutMapPath } from "./steps-scout.js";
+import { proposalOf, stageOf } from "./spec-helpers.js";
+
+const lastPlanGate = (run: RunFile): GateRecord | undefined => [...run.gates].reverse().find((g) => g.gate === "gate:plan-approve");
+
+/** The last plan-approve decision, if it was a reject: the plan run answers its comment. */
+function lastReject(run: RunFile): GateRecord | null {
+  const last = lastPlanGate(run);
+  return last?.decision === "reject" ? last : null;
+}
+
+/**
+ * A plan file left by an interrupted plan call, kept for the gate when valid (with the needsHumanDecision of
+ * a plan call newer than the last plan-approve decision, if any). The rejected plan itself (a kill between the
+ * reject and its deletion: its sha256, or for a record without one an mtime not newer than the reject) and an
+ * invalid one are deleted; guard-file blocks the role from rewriting an existing file.
+ */
+function keepLeftover(ctx: Ctx, stage: string, specMd: string, replan: Replanning | null): boolean {
+  const dir = ctx.projectDir;
+  const file = planPath(dir, stage);
+  if (!existsSync(file)) return false;
+  const text = readFileSync(file, "utf8");
+  const reject = lastReject(ctx.run);
+  const rejected =
+    reject !== null && (reject.planSha256 !== undefined ? reject.planSha256 === planSha256(text) : statSync(file).mtimeMs <= Date.parse(reject.at));
+  // replan1: in replan only a plan file that passes the replan checks is kept; the old plan copy is never touched.
+  const valid = replan === null ? typeof parsePlan(text, specMd) !== "string" : leftoverPasses(replan, stage, specMd, text);
+  if (!rejected && valid) {
+    const gate = lastPlanGate(ctx.run);
+    const since = gate === undefined ? null : Date.parse(gate.at);
+    ctx.run.humanDecisions.push(...(lastCallOutput(ctx, "plan", parsePlanOut, since)?.needsHumanDecision ?? []));
+    return true;
+  }
+  deletePlan(dir, stage);
+  return false;
+}
+
+/**
+ * Writes the checked plan as `subtasks.json` (AC-12): the role has no write tool, since Claude Code guards `.claude/`.
+ * In replan the entries are the done and deferred ones unchanged, then the new sub-tasks (replan1 AC-4).
+ */
+function writePlan(file: string, stage: string, entries: PlanEntry[]): void {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify({ stage, tasks: entries }, null, 2) + "\n");
+}
+
+/** The entries to write, or the problems: a fresh plan, or in replan the checks of the new sub-tasks (replan1 AC-11). */
+function checkOutput(stage: string, specMd: string, replan: Replanning | null, tasks: unknown): { entries: PlanEntry[] } | { problems: string[] } {
+  if (replan !== null) {
+    const r = checkReplan(replan, stage, specMd, tasks);
+    return "tasks" in r ? { entries: replanEntries(replan, r.tasks) } : r;
+  }
+  const plan = parsePlan(JSON.stringify({ stage, tasks }), specMd);
+  return typeof plan === "string" ? { problems: [plan] } : { entries: plan.map(newEntry) };
+}
+
+/**
+ * Runs the plan role, checks its tasks as a valid plan in bounds and writes them (AC-12). A violation is undone
+ * and re-run once (AC-40, AC-45); a role that asks for a decision instead goes to gate:limit (AC-57). While the
+ * replan marker is set, the role gets the replan block and returns only new sub-tasks (replan1 AC-4, AC-11); the
+ * marker and the old plan copy stay after a failure, so `--resume` replans again.
+ */
+const planStep: StepHandler = async (ctx) => {
+  const { run, cfg } = ctx;
+  const dir = ctx.projectDir;
+  // AC-52: the mark below is the run branch's HEAD; on another branch (switched while a gate waited) the undo would move the run branch.
+  requireBranch(ctx, run.branch);
+  // AC-49: the undo below removes everything outside .claude/tmp/, so the tree must be clean before the role.
+  requireClean(dir, "before the plan role");
+  const stage = stageOf(run);
+  const specMd = readSpec(dir, cfg, stage);
+  const replan = replanning(ctx, stage);
+  if (keepLeftover(ctx, stage, specMd, replan)) return { type: "planned" };
+  const mark: RoleMark = { head: headSha(dir), branch: run.branch };
+  const reject = lastReject(run);
+  const base = planPrompt(dir, {
+    stage,
+    title: proposalOf(run).stage.title,
+    comment: reject?.comment ?? null,
+    map: readMapLines(scoutMapPath(ctx)),
+    // allow1 AC-13: the role writes each verify from the effective list; AC-9: it hears what the last plan had refused.
+    allowed: effectiveList(ctx),
+    refused: reject?.refused ?? [],
+    ...(replan !== null ? { replan: replanPrompt(replan) } : {}),
+  });
+  const human = humanFeedback(run);
+  let entries: PlanEntry[] = [];
+  return boundedRole<PlanOutput>(ctx, {
+    role: "plan",
+    mark,
+    inBounds: () => false,
+    call: (fb) => judgeCall(ctx, "plan", (f) => withFeedback(base, [human, fb, f]), parsePlanOut),
+    decisions: (v) => v.needsHumanDecision,
+    check: async (value, found) => {
+      const plan = checkOutput(stage, specMd, replan, value.tasks);
+      // The role returns `tasks` and never sees the file, so the error names its output (it was told not to write).
+      if ("problems" in plan) {
+        found.problems.push(...plan.problems.map((p) => p.replace("the plan needs a non-empty tasks array", "your tasks output must be a non-empty array")));
+        return { asks: true };
+      }
+      entries = plan.entries;
+      return { asks: false };
+    },
+    accept: (value) => {
+      writePlan(newPlanPath(dir, stage), stage, entries);
+      run.humanDecisions.push(...value.needsHumanDecision);
+      return { type: "planned" };
+    },
+    afterFail: () => deletePlan(dir, stage),
+    finalText: (last) => `The plan role failed twice (${last.join("; ")}). The run stays at plan; ${resumeHint(run.id)} tries again.`,
+  });
+};
+
+export const planHandlers = { plan: planStep, "gate:plan-approve": planApproveGate };

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildHarnessFiles } from "../../src/claude/harness.js";
 import { generateCommand } from "../../src/commands/generate.js";
-import { checkRouting } from "../../src/run/routing.js";
+import { checkRouting } from "../../src/shared/routing-check.js";
 import { TS_PARAMS } from "../hooks/fixture.js";
 import { pinPlatform } from "./pin-platform.js";
 

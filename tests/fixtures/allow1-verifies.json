@@ -28,7 +28,7 @@
     "test -f tests/run/engine-resume-stop.test.ts && test -f tests/run/engine-leftovers.test.ts && pnpm typecheck && pnpm vitest run tests/run/engine-resume-stop.test.ts -t \"stop1 AC-(12|22|34):\" && pnpm test:procs",
     "test -f tests/docs/stop1-docs.test.ts && pnpm vitest run tests/docs/stop1-docs.test.ts -t \"stop1 AC-32:\"",
     "test -f tests/docs/stop1-specs.test.ts && pnpm vitest run tests/docs/stop1-specs.test.ts -t \"stop1 AC-33:\" && .claude/bin/trace v04 && .claude/bin/trace stats1",
-    ".claude/bin/trace stop1 && awk 'END{exit NR>400}' src/run/leftovers.ts && awk 'END{exit NR>400}' src/run/engine/index.ts && awk 'END{exit NR>400}' src/run/engine/stop-mark.ts && pnpm typecheck && pnpm test && pnpm test:procs"
+    ".claude/bin/trace stop1 && awk 'END{exit NR>400}' src/run/adapters/process/leftovers.ts && awk 'END{exit NR>400}' src/run/flows/runner/index.ts && awk 'END{exit NR>400}' src/run/engine/stop-mark.ts && pnpm typecheck && pnpm test && pnpm test:procs"
   ],
   "grill1": [
     "test -f tests/run/grill1-schemas.test.ts && pnpm vitest run tests/run/grill1-schemas.test.ts -t \"grill1 AC-(3|12|15):\" && pnpm typecheck",
@@ -40,7 +40,7 @@
     "test -f tests/run/grill1-spec-prompt.test.ts && pnpm vitest run tests/run/grill1-spec-prompt.test.ts -t \"grill1 AC-(6|10|20):\" && pnpm vitest run tests/run/prompts.test.ts tests/run/engine-task-plan.test.ts",
     "test -f tests/docs/grill1-docs.test.ts && pnpm vitest run tests/docs/grill1-docs.test.ts -t \"grill1 AC-23:\"",
     "test -f tests/docs/grill1-specs.test.ts && pnpm vitest run tests/docs/grill1-specs.test.ts -t \"grill1 AC-24:\" && .claude/bin/trace v04 && .claude/bin/trace scout1",
-    ".claude/bin/trace && .claude/bin/trace --terms grill1 && test $(wc -l < src/run/prompts.ts) -le 400 && test $(wc -l < src/run/schemas.ts) -le 400 && test $(wc -l < src/run/role-schemas.ts) -le 400 && test $(wc -l < src/run/run-file.ts) -le 400 && test $(wc -l < src/run/engine/steps-task.ts) -le 400 && pnpm typecheck && pnpm test"
+    ".claude/bin/trace && .claude/bin/trace --terms grill1 && test $(wc -l < src/run/adapters/prompts/prompts.ts) -le 400 && test $(wc -l < src/run/core/rules/schemas.ts) -le 400 && test $(wc -l < src/run/core/rules/role-schemas.ts) -le 400 && test $(wc -l < src/run/core/run-file/run-file.ts) -le 400 && test $(wc -l < src/run/flows/task-cycle/steps-task.ts) -le 400 && pnpm typecheck && pnpm test"
   ],
   "watch1": [
     "grep -sq \"watch1 AC-10:\" tests/run/leftovers-read.test.ts tests/run/leftovers-mark.test.ts && grep -sq \"watch1 AC-21:\" tests/run/leftovers-read.test.ts tests/run/leftovers-mark.test.ts && grep -sq \"watch1 AC-23:\" tests/run/leftovers-read.test.ts tests/run/leftovers-mark.test.ts && grep -sq \"watch1 AC-9:\" tests/run/leftovers-read.test.ts tests/run/leftovers-mark.test.ts && grep -sq \"watch1 AC-14:\" tests/run/leftovers-read.test.ts tests/run/leftovers-mark.test.ts && pnpm typecheck && pnpm vitest run --project fast tests/run/leftovers-read.test.ts tests/run/leftovers-mark.test.ts tests/run/leftovers-cleanup.test.ts",

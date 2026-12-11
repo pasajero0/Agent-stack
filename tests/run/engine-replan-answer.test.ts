@@ -7,8 +7,8 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import type { CycleRecord } from "../../src/run/types.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import type { CycleRecord } from "../../src/run/core/types/types.js";
 import { makeFakeExecutable, repo, sh, text, type Json, type Repo } from "./engine-fixture.js";
 import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, TWO_TASKS } from "./engine-story-fixture.js";
 
@@ -209,7 +209,7 @@ describe("replan1: p that cannot be taken (AC-10)", () => {
     for (const answer of ["p", `p ${REASON}`]) {
       r.out.length = 0;
       expect(await resumeRun({ ...r.opts(), answers: [answer] })).toBe(1);
-      expect(text(r)).toContain("Answer a (approve), r (reject, then a comment) or c (cancel).");
+      expect(text(r)).toContain("Answer approve (a), reject (r) <comment> or cancel (c).");
       const run = r.run();
       expect(run.next).toBe("gate:spec-approve");
       expect(run.specApproved).toBeNull();

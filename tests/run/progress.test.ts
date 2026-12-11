@@ -2,10 +2,10 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { parseResult } from "../../src/run/model/result.js";
-import { startRun } from "../../src/run/engine/index.js";
-import { lineSplitter, toolLine, toolLines } from "../../src/run/engine/progress.js";
-import { runDir } from "../../src/run/store.js";
+import { parseResult } from "../../src/run/adapters/claude/result.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
+import { lineSplitter, toolLine, toolLines } from "../../src/run/adapters/claude/stream-lines.js";
+import { runDir } from "../../src/run/core/run-file/store.js";
 import { impl, makeFakeExecutable, repo, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -49,7 +49,7 @@ describe("a run can be seen (AC-78, AC-79)", () => {
     r.script([{ ...impl({ writes: { "README.md": "# demo\nfixed\n" } }), tools: [{ name: "Read", input: { file_path: "README.md" } }, { name: "Edit", input: { file_path: "README.md" } }] }]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the README line." })).toBe(0);
     const t = text(r);
-    expect(t).toMatch(/-> implement:task-1 · implement · sonnet · medium · call 1\/40 \.\.\.\n {3}· Read README\.md\n {3}· Edit README\.md\n {3}ok in /);
+    expect(t).toMatch(/-> implement:task-1 · implement · sonnet · medium · call 2\/40 \.\.\.\n {3}· Read README\.md\n {3}· Edit README\.md\n {3}ok in /);
     const dir = runDir(r.dir, r.run().id);
     const now = JSON.parse(readFileSync(join(dir, "now.json"), "utf8")) as { step: string; since: string; last: string };
     expect(now.step).toBe("gate:accept");

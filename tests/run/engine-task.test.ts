@@ -2,11 +2,11 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chmodSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { transition } from "../../src/run/engine/transitions.js";
-import { listRuns, readLock } from "../../src/run/store.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { transition } from "../../src/run/core/rules/transitions.js";
+import { listRuns, readLock } from "../../src/run/core/run-file/store.js";
 import { runCommand } from "../../src/commands/run.js";
-import { humanFeedback } from "../../src/run/engine/gates/common.js";
+import { humanFeedback } from "../../src/run/blocks/gate/common.js";
 import { BRANCH, DESC, impl, lines, makeFakeExecutable, quickRepo, repo, review, sh, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -28,17 +28,34 @@ describe("task run: the path", () => {
     expect(run.createdBranches).toEqual([BRANCH]);
     expect(run.baseCommit).toBe(head);
     expect(sh(r.dir, "branch", "--show-current")).toBe(BRANCH);
-    expect(sh(r.dir, "rev-list", "--count", `main..${BRANCH}`)).toBe("1");
+    expect(sh(r.dir, "rev-list", "--count", `main..${BRANCH}`)).toBe("2");
     expect(sh(r.dir, "log", "-1", "--format=%s")).toBe("fix(task): fix the README line");
     expect(sh(origin, "for-each-ref")).toBe("");
     expect(run.tasks[0]?.commit).toBe(sh(r.dir, "rev-parse", "HEAD"));
     expect(readLock(r.dir)).toBeNull();
     const calls = readdirSync(join(r.dir, ".claude/tmp/runs", run.id, "calls"));
-    expect(calls).toEqual(["1-implement.json"]);
+    expect(calls).toEqual(["1-plan.json", "2-implement.json"]);
     expect(r.logged()[0]?.env.AGENT_STACK_RUN).toBe(run.id);
     expect(text(r)).toContain("━━ Accept:");
-    expect(text(r)).toMatch(/-> implement:task-1 · implement · sonnet · medium · call 1\/40 \.\.\./);
+    expect(text(r)).toMatch(/-> implement:task-1 · implement · sonnet · medium · call 2\/40 \.\.\./);
     expect(text(r)).toMatch(/ {3}ok in \d+s/);
+  });
+
+  it("taskplan1 AC-5: a task run goes base-check → plan → implement:task-1", async () => {
+    const r = quickRepo();
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
+    expect(r.run().steps.map((s) => s.step).slice(0, 3)).toEqual(["base-check", "plan", "implement:task-1"]);
+    expect(r.logged()[0]?.prompt.split("\n")[0]).toMatch(/^# Role: plan\b/);
+    expect(r.logged()[1]?.prompt.split("\n")[0]).toBe("# Role: implement");
+  });
+
+  it("U15a: an unknown answer at gate:accept prints the card's words", async () => {
+    const r = quickRepo();
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
+    const code = await startRun({ ...r.opts({ gate: ["x", "a"] }), mode: "task", description: DESC });
+    expect(code, text(r)).toBe(0);
+    expect(text(r)).toContain("Answer accept (a), reject (r) <comment> or cancel (c).");
   });
 
   it("v04 AC-25: a diff above smallReviewLines is reviewed before the commit; review notes are kept", async () => {
@@ -48,7 +65,7 @@ describe("task run: the path", () => {
     expect(code, text(r)).toBe(0);
     const task = r.run().tasks[0];
     expect(task?.notes.join("\n")).toContain("name the file better");
-    expect(r.logged().length).toBe(2);
+    expect(r.logged().length).toBe(3);
     expect(sh(r.dir, "show", "--stat", "--format=%s", "HEAD")).toContain("notes.txt");
   });
 
@@ -56,8 +73,8 @@ describe("task run: the path", () => {
     const r = repo({ run: { smallReviewLines: 3 } });
     r.script([impl({ writes: { "notes.txt": lines(5) } }), review()]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
-    expect(r.logged()[1]?.prompt).toContain("You are a code reviewer. For each file:");
-    expect(r.logged()[0]?.prompt).toContain("You implement one task.");
+    expect(r.logged()[2]?.prompt).toContain("You are a code reviewer. For each file:");
+    expect(r.logged()[1]?.prompt).toContain("You implement one task.");
 
     const r2 = repo({ run: { smallReviewLines: 3 } });
     rmSync(join(r2.dir, ".claude/agents/code-reviewer.md"));
@@ -72,7 +89,7 @@ describe("task run: the path", () => {
     const r = quickRepo({ run: { smallReviewLines: 10 } });
     r.script([impl({ writes: { "notes.txt": lines(5) } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
-    expect(r.logged().length).toBe(1);
+    expect(r.logged().length).toBe(2);
   });
 
   it("v04 AC-46: an empty task diff records commit \"empty\", makes no commit and shows it at gate:accept", async () => {
@@ -81,14 +98,16 @@ describe("task run: the path", () => {
     r.script([impl({})]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
     expect(r.run().tasks[0]?.commit).toBe("empty");
-    expect(sh(r.dir, "rev-parse", "HEAD")).toBe(head);
+    // taskplan1 AC-6: the only commit of the run is the brief commit.
+    expect(sh(r.dir, "rev-parse", "HEAD~1")).toBe(head);
+    expect(sh(r.dir, "rev-parse", "HEAD")).toBe(r.run().briefCommit);
     expect(text(r)).toMatch(/task-1.*empty/);
   });
   it("v04 AC-20: an empty diff is reviewed by default (cycle1 AC-3), then records commit \"empty\" (AC-46)", async () => {
     const r = repo();
     r.script([impl({}), review()]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC })).toBe(0);
-    expect(r.logged().length).toBe(2);
+    expect(r.logged().length).toBe(3);
     expect(r.run().tasks[0]?.commit).toBe("empty");
   });
 });
@@ -124,7 +143,7 @@ describe("task run: attempts, review and the fuse", () => {
     expect(task?.attempts).toBe(2);
     expect(task?.blockingCount).toBe(1);
     expect(task?.lastFeedback).toContain("quality: fail");
-    expect(sh(r.dir, "rev-list", "--count", `main..${BRANCH}`)).toBe("1");
+    expect(sh(r.dir, "rev-list", "--count", `main..${BRANCH}`)).toBe("2");
   });
 
   it("Q1: the task of a task run has no criteria list, yet verifyProves false still blocks it", async () => {
@@ -160,22 +179,23 @@ describe("task run: attempts, review and the fuse", () => {
   });
 
   it("v04 AC-35: the calls fuse stops at gate:limit before the next call; raising it returns there (AC-31)", async () => {
-    const r = repo({ run: { smallReviewLines: 1, fuse: { calls: 1 } } });
+    // taskplan1: the plan call is one more call, so every calls number here is one higher.
+    const r = repo({ run: { smallReviewLines: 1, fuse: { calls: 2 } } });
     r.script([impl({ writes: { "notes.txt": lines(4) } }), review()]);
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(3);
     let run = r.run();
     expect(run.next).toBe("gate:limit");
     expect(run.limitReason).toBe("fuse");
     expect(run.returnTo).toBe("review:task-1");
-    expect(run.calls).toBe(1);
-    expect(r.logged().length).toBe(1);
+    expect(run.calls).toBe(2);
+    expect(r.logged().length).toBe(2);
 
-    const code = await resumeRun({ ...r.opts({ gate: ["f 1", "f 3", "a"] }) });
+    const code = await resumeRun({ ...r.opts({ gate: ["f 2", "f 4", "a"] }) });
     expect(code, text(r)).toBe(0);
     run = r.run();
     expect(run.status).toBe("finished");
-    expect(run.fuse).toEqual({ calls: 3 });
-    expect(run.calls).toBe(2);
+    expect(run.fuse).toEqual({ calls: 4 });
+    expect(run.calls).toBe(3);
     expect(run.tasks[0]?.attempts).toBe(1);
     expect(run.gates.map((g) => `${g.gate} ${g.decision}`)).toEqual(["gate:limit raise", "gate:accept accept"]);
   });
@@ -217,7 +237,7 @@ describe("task run: attempts, review and the fuse", () => {
     expect(out).toContain("━━ Stopped: test-conflict ━━");
     expect(out).toContain("tests/readme.test.ts:has the line");
     expect(out).toContain("the test wants broken");
-    expect(out).toMatch(/r <text> — retry with your answer for the implementer/);
+    expect(out).toMatch(/retry \(r\) <text> — retry with your answer for the implementer/);
     // The attempt's edits are kept for the retry.
     expect(readFileSync(join(r.dir, "README.md"), "utf8")).toBe("# demo\nhalf\n");
 
@@ -230,7 +250,7 @@ describe("task run: attempts, review and the fuse", () => {
     expect(g).toMatchObject({ decision: "retry", comment: "the test is right, follow it", reason: "test-conflict" });
     // The answer is the implementer's: a spec or plan role never reads it as FROM THE HUMAN (AC-57).
     expect(g && humanFeedback({ ...run, gates: [g] })).toBeNull();
-    const prompt = r.logged()[1]?.prompt ?? "";
+    const prompt = r.logged()[2]?.prompt ?? "";
     expect(prompt).toContain("FROM THE HUMAN: the test is right, follow it");
     expect(prompt).toContain("the test wants broken");
   });
@@ -254,7 +274,7 @@ describe("task run: attempts, review and the fuse", () => {
     expect(run.limitReason).toBe("tests-changed");
     expect(run.returnTo).toBe("checks:task-1");
     expect(text(r)).toContain("deleted test file tests/readme.test.ts");
-    expect(text(r)).toMatch(/a — allow exactly these/);
+    expect(text(r)).toMatch(/allow \(a\) — allow exactly these/);
 
     const code = await resumeRun({ ...r.opts({ gate: ["a", "a"] }) });
     expect(code, text(r)).toBe(0);
@@ -327,7 +347,7 @@ describe("task run: attempts, review and the fuse", () => {
     const g = run.gates.find((x) => x.gate === "gate:limit");
     expect(g).toMatchObject({ decision: "retry", comment: "keep both assertions", reason: "tests-changed" });
     expect(g && humanFeedback({ ...run, gates: [g] })).toBeNull();
-    const prompt = r.logged()[1]?.prompt ?? "";
+    const prompt = r.logged()[2]?.prompt ?? "";
     expect(prompt).toContain("tests/readme.test.ts: assertions 2 → 1");
     expect(prompt).toContain("FROM THE HUMAN: keep both assertions");
   });
@@ -352,14 +372,14 @@ describe("task run: attempts, review and the fuse", () => {
     const r = repo();
     write(r.dir, ".git/hooks/commit-msg", "#!/bin/sh\nif [ -f .git/refuse-once ]; then rm .git/refuse-once; echo 'hook says no' >&2; exit 1; fi\n");
     chmodSync(join(r.dir, ".git/hooks/commit-msg"), 0o755);
-    write(r.dir, ".git/refuse-once", "1");
-    r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } }), impl({ model: "opus" })]);
+    // taskplan1: the hook must refuse the task commit, not the brief commit before it, so implement arms it.
+    r.script([impl({ writes: { "README.md": "# demo\nfixed\n", ".git/refuse-once": "1" } }), impl({ model: "opus" })]);
     const code = await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
     const task = r.run().tasks[0];
     expect(task?.attempts).toBe(2);
     expect(task?.lastFeedback).toContain("hook says no");
-    expect(sh(r.dir, "rev-list", "--count", `main..${BRANCH}`)).toBe("1");
+    expect(sh(r.dir, "rev-list", "--count", `main..${BRANCH}`)).toBe("2");
   });
 
   it("v04 AC-43: implement committing by itself is soft-reset to taskBase and counted as a failed attempt", async () => {
@@ -373,7 +393,7 @@ describe("task run: attempts, review and the fuse", () => {
     const task = r.run().tasks[0];
     expect(task?.attempts).toBe(2);
     expect(task?.lastFeedback).toContain("commit");
-    expect(sh(r.dir, "log", "--format=%s", `main..${BRANCH}`)).toBe("fix(task): fix the README line");
+    expect(sh(r.dir, "log", "--format=%s", `main..${BRANCH}`)).toBe(`fix(task): fix the README line\ndocs(task): plan for ${r.run().id}`);
     expect(readFileSync(join(r.dir, "README.md"), "utf8")).toBe("# demo\nfixed\n");
   });
 
@@ -402,7 +422,7 @@ describe("task run: attempts, review and the fuse", () => {
     expect(task?.attempts).toBe(2);
     expect(task?.lastFeedback).toContain("commit");
     expect(sh(r.dir, "branch", "--show-current")).toBe(BRANCH);
-    expect(sh(r.dir, "log", "--format=%s", `main..${BRANCH}`)).toBe("fix(task): fix the README line");
+    expect(sh(r.dir, "log", "--format=%s", `main..${BRANCH}`)).toBe(`fix(task): fix the README line\ndocs(task): plan for ${r.run().id}`);
     expect(sh(r.dir, "rev-parse", "main")).toBe(main);
     expect(readFileSync(join(r.dir, "README.md"), "utf8")).toBe("# demo\nfixed\n");
   });
@@ -420,7 +440,7 @@ describe("task run: attempts, review and the fuse", () => {
     expect(task?.lastFeedback).toContain("commit");
     expect(task?.lastFeedback).toContain("stray");
     expect(sh(r.dir, "branch", "--show-current")).toBe(BRANCH);
-    expect(sh(r.dir, "log", "--format=%s", `main..${BRANCH}`)).toBe("fix(task): fix the README line");
+    expect(sh(r.dir, "log", "--format=%s", `main..${BRANCH}`)).toBe(`fix(task): fix the README line\ndocs(task): plan for ${r.run().id}`);
     expect(readFileSync(join(r.dir, "README.md"), "utf8")).toBe("# demo\nfixed\n");
   });
 
@@ -462,7 +482,7 @@ describe("task run: failures that exit 1", () => {
     expect(await startRun({ ...r.opts(), mode: "task", description: DESC })).toBe(1);
     const run = r.run();
     expect(run.next).toBe("implement:task-1");
-    expect(run.calls).toBe(2);
+    expect(run.calls).toBe(3);
     expect(text(r)).toMatch(/schema/i);
   });
 
@@ -507,7 +527,7 @@ describe("task run: failures that exit 1", () => {
     const run = r.run();
     expect(run.costUnknownCalls).toBe(1);
     expect(run.costUsd).toBeCloseTo(0.01);
-    expect(text(r)).toMatch(/over 2 calls, 1 with unknown cost/);
+    expect(text(r)).toMatch(/over 3 calls, 1 with unknown cost/);
     expect(text(r)).not.toContain("may count too little");
   });
 
@@ -534,9 +554,9 @@ describe("task run: failures that exit 1", () => {
     expect(await startRun({ ...r.opts({ gate: ["c"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     const run = r.run();
     expect(run.tasks[0]?.attempts).toBe(2);
-    expect(r.logged().length).toBe(2);
-    expect(r.logged()[1]?.prompt).toMatch(/timed out after .*checkTimeoutMin/);
-    expect(r.logged()[1]?.prompt).toContain(SLOW);
+    expect(r.logged().length).toBe(3);
+    expect(r.logged()[2]?.prompt).toMatch(/timed out after .*checkTimeoutMin/);
+    expect(r.logged()[2]?.prompt).toContain(SLOW);
     expect(run.tasks[0]?.lastFeedback).toMatch(/timed out after .*checkTimeoutMin/);
   });
 

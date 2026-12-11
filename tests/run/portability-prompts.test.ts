@@ -6,8 +6,8 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { RunError } from "../../src/run/errors.js";
-import { implementPrompt, reviewPrompt } from "../../src/run/engine/prompts-task.js";
+import { RunError } from "../../src/run/core/rules/errors.js";
+import { implementPrompt, reviewPrompt } from "../../src/run/adapters/prompts/prompts-task.js";
 
 const ROOT = new URL("../../", import.meta.url);
 const read = (rel: string): string => readFileSync(new URL(rel, ROOT), "utf8");

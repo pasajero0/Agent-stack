@@ -1,3 +1,4 @@
+/** The `init` command: an interactive setup that installs Claude Code if needed and generates the harness. */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { checkbox, input, confirm } from "@inquirer/prompts";

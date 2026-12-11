@@ -1,10 +1,10 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync } from "../child-env.js";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanDeprecatedCommand } from "../../src/commands/clean-deprecated.js";
-import { markedFiles, markReason, stillImported } from "../../src/run/deprecated.js";
+import { markedFiles, markReason, stillImported } from "../../src/run/adapters/env/deprecated.js";
 
 let dir: string;
 let lines: string[];

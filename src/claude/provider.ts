@@ -1,3 +1,4 @@
+/** The Claude Code provider: it detects the install and adds or removes MCP servers through the `claude` command. */
 import { homedir } from "node:os";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -6,7 +7,7 @@ import type { McpServerDefinition, McpServerConfig } from "../mcp/types.js";
 import { commandExists, run, runSilent } from "../utils/shell.js";
 import { log } from "../utils/logger.js";
 
-export const PROVIDER_ID = "claude-code";
+const PROVIDER_ID = "claude-code";
 export const PROVIDER_NAME = "Claude Code";
 
 export async function detect(): Promise<ProviderInfo> {

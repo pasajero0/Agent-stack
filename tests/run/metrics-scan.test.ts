@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findHits, replacePaths, type Hit } from "../../src/run/metrics/clean.js";
+import { findHits, replacePaths, type Hit } from "../../src/run/reports/metrics/clean.js";
 
 // Secret-shaped strings are built by joining parts, so this file holds no real token shape.
 const j = (...parts: string[]): string => parts.join("");

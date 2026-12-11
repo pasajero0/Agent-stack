@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { toolVersion } from "../../src/claude/harness.js";
-import { commandName, HARNESS_FLOOR, requireHarness } from "../../src/run/engine/command.js";
+import { toolVersion } from "../../src/shared/tool-version.js";
+import { commandName, HARNESS_FLOOR, requireHarness } from "../../src/run/core/config/command.js";
 
 const dirs: string[] = [];
 afterEach(() => {

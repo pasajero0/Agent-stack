@@ -1,12 +1,12 @@
 /** v04 end to end: the story and task paths through the CLI entry `runCommand`, with the fake claude. */
-import { execFileSync } from "node:child_process";
+import { execFileSync } from "../child-env.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, git } from "../hooks/fixture.js";
 import { runCommand } from "../../src/commands/run.js";
-import { listRuns, readLock } from "../../src/run/store.js";
+import { listRuns, readLock } from "../../src/run/core/run-file/store.js";
 import { impl, makeFakeExecutable, quickRepo, repo, sh, type Repo } from "./engine-fixture.js";
 import {
   clarify,
@@ -161,9 +161,10 @@ describe("v04 end to end", () => {
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(r.run().status).toBe("finished");
     const headers = sh(r.dir, "log", "--format=%s", `${main}..HEAD`).split("\n");
-    expect(headers).toEqual(["fix(task): fix the README line"]);
+    // taskplan1 AC-6: the brief commit comes before the fix; the plan call is one more call.
+    expect(headers).toEqual(["fix(task): fix the README line", `docs(task): plan for ${r.run().id}`]);
     commitlintAccepts(headers);
     expect(sh(origin, "for-each-ref")).toBe("");
-    checkCalls(r, QUICK_DESC, 1);
+    checkCalls(r, QUICK_DESC, 2);
   }, 120_000);
 });

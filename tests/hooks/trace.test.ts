@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../child-env.js";
 import { cleanupProjects, deployHarness, git, patchGates, runHook, write } from "./fixture.js";
 
 afterAll(cleanupProjects);
@@ -186,7 +186,7 @@ describe("trace: spec terms against the glossary", () => {
 
 describe("trace reads criteria as the driver does (0.4.5)", () => {
   it("v04 AC-12: only `- **AC-n:**` lines are criteria, one id per line; trace and specAcIds agree", async () => {
-    const { specAcIds } = await import("../../src/run/engine/plan-file.js");
+    const { specAcIds } = await import("../../src/run/adapters/run/plan-file.js");
     const spec = [
       "## Acceptance criteria (EARS)",
       "- **AC-1:** WHEN x, THE SYSTEM SHALL y.",

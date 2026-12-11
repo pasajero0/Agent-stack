@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../child-env.js";
 import { cleanupProjects, deployHarness, patchGates } from "./fixture.js";
 
 afterAll(cleanupProjects);
@@ -276,7 +276,7 @@ describe("allowed: fixed refusals (allow1 AC-3)", () => {
     expectRefused("pnpm test && eval x", "a refused command (eval): eval x");
   });
 
-  const AWK = "awk 'END{exit NR>400}' src/run/leftovers.ts";
+  const AWK = "awk 'END{exit NR>400}' src/run/adapters/process/leftovers.ts";
 
   it("allow1 AC-3: `awk '…'` with no awk entry is not on the list", () => {
     expectRefused(AWK, `not on the list: ${AWK}`);
@@ -332,6 +332,23 @@ describe("allowed --list: the effective list (allow1 AC-4)", () => {
 
   it("allow1 AC-4: with the setting present --list prints run.allowedCommands as written", () => {
     expectList(repo(["pnpm test", "cd web", "true"]), ["pnpm test", "cd web", "true"]);
+  });
+});
+
+describe("allowed: commands.generate (fix-1)", () => {
+  it("fix-1: with no run.allowedCommands each generate command is allowed and an unknown one is refused", () => {
+    const dir = deployHarness();
+    const gates = JSON.parse(readFileSync(join(dir, ".claude/gates.json"), "utf-8")) as { run?: { allowedCommands?: unknown }; commands?: Record<string, unknown> };
+    expect(gates.run?.allowedCommands).toBeUndefined();
+    patchGates(dir, { commands: { ...(gates.commands ?? {}), generate: ["pnpm codemap", "node scripts/gen.mjs"] } });
+    for (const command of ["pnpm codemap", "node scripts/gen.mjs"]) {
+      const r = run(dir, command);
+      expect(r.code, `${command}\n${r.out}${r.err}`).toBe(0);
+      expect(r.out).toBe("");
+    }
+    const bad = run(dir, "pnpm unknown-thing");
+    expect(bad.code).toBe(1);
+    expect(bad.out).toBe("refused: not on the list: pnpm unknown-thing\n");
   });
 });
 

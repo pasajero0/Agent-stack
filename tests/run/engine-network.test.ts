@@ -1,8 +1,8 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { classify } from "../../src/run/model/result.js";
-import { startRun } from "../../src/run/engine/index.js";
-import { NETWORK_FEEDBACK } from "../../src/run/engine/cycle/implement.js";
+import { classify } from "../../src/run/core/rules/call-result.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
+import { NETWORK_FEEDBACK } from "../../src/run/flows/task-cycle/implement.js";
 import { DESC, impl, lines, makeFakeExecutable, quickRepo, repo, review, text, type Json } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -38,9 +38,9 @@ describe("Q1: a network or proxy failure does not count an attempt", () => {
     r.script([failed(PROXY, 1), impl({ writes: { "notes.txt": "n\n" } })]);
     expect(await startRun({ ...withWait(r.opts({ gate: ["a"] })), mode: "task", description: DESC }), text(r)).toBe(0);
     const run = r.run();
-    expect(run.calls).toBe(2);
+    expect(run.calls).toBe(3);
     expect(run.tasks[0]?.attempts).toBe(1);
-    expect(r.logged()[1]?.prompt).toBe(r.logged()[0]?.prompt);
+    expect(r.logged()[2]?.prompt).toBe(r.logged()[1]?.prompt);
     expect(text(r)).toMatch(/network: the implement call failed \(API Error: Couldn't connect through your proxy/);
   });
 
@@ -49,8 +49,8 @@ describe("Q1: a network or proxy failure does not count an attempt", () => {
     r.script([failed(PROXY, 1), failed(PROXY, 1), failed(PROXY, 1), impl({})]);
     expect(await startRun({ ...withWait(r.opts({ gate: [] })), mode: "task", description: DESC }), text(r)).toBe(3);
     const run = r.run();
-    expect(run.calls).toBe(3);
-    expect(r.logged()).toHaveLength(3);
+    expect(run.calls).toBe(4);
+    expect(r.logged()).toHaveLength(4);
     expect(run.next).toBe("gate:limit");
     expect(run.limitReason).toBe("network");
     expect(run.returnTo).toMatch(/^implement:/);
@@ -63,7 +63,7 @@ describe("Q1: a network or proxy failure does not count an attempt", () => {
     r.script([failed(PROXY, 1), failed(PROXY, 1), failed(PROXY, 1), impl({ writes: { "notes.txt": "n\n" } })]);
     expect(await startRun({ ...withWait(r.opts({ gate: ["r", "a"] })), mode: "task", description: DESC }), text(r)).toBe(0);
     const run = r.run();
-    expect(run.calls).toBe(4);
+    expect(run.calls).toBe(5);
     expect(run.tasks[0]?.attempts).toBe(1);
     expect(run.gates.find((g) => g.gate === "gate:limit")?.reason).toBe("network");
   });
@@ -81,11 +81,11 @@ describe("Q1: a network or proxy failure does not count an attempt", () => {
     ]);
     expect(await startRun({ ...withWait(r.opts({ gate: ["r", "a"] })), mode: "task", description: DESC }), text(r)).toBe(0);
     const calls = r.logged();
-    expect(calls).toHaveLength(7);
+    expect(calls).toHaveLength(8);
     const feedback = "The review blocks (count 1):\n- quality: fail";
-    expect(calls[0]?.prompt).not.toContain(feedback);
-    expect(calls[2]?.prompt).toContain(feedback); // attempt 2, before the network failed
-    const retried = calls[5]?.prompt ?? "";
+    expect(calls[1]?.prompt).not.toContain(feedback);
+    expect(calls[3]?.prompt).toContain(feedback); // attempt 2, before the network failed
+    const retried = calls[6]?.prompt ?? "";
     expect(retried).toContain(`${NETWORK_FEEDBACK}\n\n${feedback}`);
     expect(retried.split(NETWORK_FEEDBACK).length).toBe(2); // the network line once
     expect(r.run().tasks[0]?.attempts).toBe(2);
@@ -97,7 +97,7 @@ describe("Q1: a network or proxy failure does not count an attempt", () => {
     r.script([failed("something else failed", 3), impl({ writes: { "notes.txt": "n\n" } })]);
     expect(await startRun({ ...withWait(r.opts({ gate: ["a"] })), mode: "task", description: DESC }), text(r)).toBe(0);
     const run = r.run();
-    expect(run.calls).toBe(2);
+    expect(run.calls).toBe(3);
     expect(run.tasks[0]?.attempts).toBe(2);
     expect(text(r)).not.toContain("network:");
   });

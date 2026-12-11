@@ -2,10 +2,10 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
-import { resumeRun, startRun, statusRun } from "../../src/run/engine/index.js";
-import { sha256 } from "../../src/run/engine/card.js";
+import { resumeRun, startRun, statusRun } from "../../src/run/flows/runner/index.js";
+import { sha256 } from "../../src/run/blocks/gate/card.js";
 import { impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
-import { runDir } from "../../src/run/store.js";
+import { runDir } from "../../src/run/core/run-file/store.js";
 import { clarify, mergeSpec, patchRun, plan, scout, TASK_DESC, TASKS_PATH, toPlanApprove, toSpecMerge, twoTasksDone } from "./engine-story-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -31,7 +31,7 @@ describe("gate cards (AC-68, AC-69)", () => {
     const t = text(r);
     expect(t).toMatch(/━━ Plan B1: 2 task\(s\)/);
     expect(t).toContain("Needed from you: approve the plan");
-    expect(t).toContain("a — approve · r <text> — reject");
+    expect(t).toContain("approve (a) — approve · reject (r) <text> — reject");
   });
 
   it("v04 AC-68: gate:accept starts with a summary, then time and cost; a skipped command is named once; the waiting line names the keys", async () => {
@@ -44,7 +44,7 @@ describe("gate cards (AC-68, AC-69)", () => {
     expect(facts.findIndex((f) => f.startsWith("Usage:"))).toBeLessThan(facts.findIndex((f) => f.startsWith("Diff from")));
     expect(facts).toContain("branch: B1-add-a-greeting");
     expect(facts.filter((f) => f.includes("(empty lint command)")).length).toBeLessThanOrEqual(1);
-    expect(text(r)).toMatch(/Waiting at gate:accept for your answer \(a \| r <text> \| c\): agent-stack run --resume r-\S+ --answer <answer>/);
+    expect(text(r)).toMatch(/Waiting at gate:accept for your answer \(accept \(a\) \| reject \(r\) <text> \| cancel \(c\)\): agent-stack run --resume r-\S+ --answer <answer>/);
   });
 
   it("Q1 AC-1: gate:accept lists a file marked '@deprecated delete:' with its reason", async () => {
@@ -173,7 +173,7 @@ describe("--answer (AC-70)", () => {
     const r = repo();
     await toPlanApprove(r, [plan()]);
     expect(await resumeRun({ ...r.opts(), answers: ["yes"] })).toBe(1);
-    expect(text(r)).toContain("Answer a (approve)");
+    expect(text(r)).toContain("It takes: approve (a), reject (r), cancel (c).");
     expect(r.run().status).toBe("waiting");
     expect(r.run().next).toBe("gate:plan-approve");
   });

@@ -6,8 +6,8 @@ import { setImmediate as realImmediate } from "node:timers/promises";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { cleanup, cleanupRecord, type ProcEntry, type ProcessIo } from "../../src/run/leftovers.js";
-import { ownSet, startWatch } from "../../src/run/process-watch.js";
+import { cleanup, cleanupRecord, type ProcEntry, type ProcessIo } from "../../src/run/adapters/process/leftovers.js";
+import { ownSet, startWatch } from "../../src/run/adapters/process/process-watch.js";
 
 const DRIVER = process.pid;
 const TOKEN = `r-20261130-120000:${DRIVER}`;

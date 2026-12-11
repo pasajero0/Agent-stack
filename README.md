@@ -15,8 +15,8 @@ at gates for you, so a task is "done" only when its checks ran green. Stack-spec
   approval gates.
 - **What is checked:** regression evals (8 tasks: 6 on known agent failure modes — a weakened test, a test
   conflict, a test pinned to an AC, an extra dependency, scope creep, a broken access check — and 2 plain ones;
-  k = 3): 24/24 passed, pass^k = 1, $3.90, on 0.6.12 (commit e3eca33, clean tree), run of 2026-12-09 —
-  [evals/results/2026-12-09-050910.json](evals/results/2026-12-09-050910.json).
+  k = 3): 24/24 passed, pass^k = 1, $7.13, on 0.6.14 (commit 4328082, clean tree), run of 2026-12-11 —
+  [evals/results/2026-12-11-173945.json](evals/results/2026-12-11-173945.json).
 
 Read [Limits](#limits--read-before-trusting-it) before you trust it.
 
@@ -129,6 +129,34 @@ CODEMAP.md                 # where things live — a stub to fill in (yours afte
 ├── commands/              # /reflect, /review
 └── rules/                 # EMPTY by design — generate per repo with pattern-scout
 ```
+
+### When a hook fails itself
+
+A hook can fail itself: jq is not on PATH, `.claude/gates.json` is not JSON or cannot be read, the hook input is
+empty or not JSON, or the hook stops with an error inside. A gate or a guard then fails closed: it blocks. A helper
+fails open: it never blocks. Without this, a crashed guard (exit 1) would let the tool call through.
+
+| Hook | Kind | No jq on PATH | `gates.json` not JSON or unreadable | Input empty or not JSON | Error inside |
+|---|---|---|---|---|---|
+| `arch-guard.sh` | gate | blocks | blocks | blocks | blocks |
+| `cheat-guard.sh` | gate | blocks | blocks | blocks | blocks |
+| `spec-gate.sh` | gate | blocks | blocks | blocks | blocks |
+| `guard-bash.sh` | guard | blocks | blocks | blocks | blocks |
+| `guard-file.sh` | guard | blocks | blocks | blocks | blocks |
+| `post-edit-lint.sh` | helper | one line, no lint | one line, no lint | one line, no lint | one line |
+| `session-start-context.sh` | helper | one line, no context | one line, then the context | one line, no context | one line |
+| `stop-flag-reflect.sh` | helper | one line, no check | works (does not read it) | one line, no check | one line |
+
+- **blocks**: exit 2 and one line on stderr, `Blocked: <cause> … <fix>`. Claude Code shows it to the model.
+- **one line**: exit 0 and one line on stdout. session-start-context prints plain text (it becomes context); the
+  other two helpers print a JSON `systemMessage`, which the human sees.
+- A missing `gates.json` is not a failure: the gates stay open, as before.
+- A broken `gates.json` blocks every Bash command and every edit, so only a human can fix the file.
+- If `.claude/hooks/gates-lib.sh` is missing or not readable, a gate or a guard blocks and names the file. A human
+  restores it with `agent-stack update`.
+- The tests in `tests/hooks/hook-failure.test.ts` check each cell but one: post-edit-lint runs without `set -e`, so
+  no test makes it stop with an error inside. They check a missing `gates-lib.sh` for the gates and guards only, not
+  for the helpers.
 
 ## The workflow
 
@@ -322,8 +350,8 @@ the routing cell for the implement role instead of M·medium, for example `L·lo
    and 8 criteria for size `task`, 300 lines and 15 criteria for a story.
    - `specFlow: "merge"` (default): the spec goes on a new `spec/<stage>` branch; the driver commits it and stops
      with exit 3. **You decide** by reviewing and merging that branch into the base branch yourself.
-   - `specFlow: "branch"`: the spec is a commit on the work branch, and gate `spec-approve` asks you: `a`
-     approves, `r <text>` returns it with your comment, `c` cancels. No merge request.
+   - `specFlow: "branch"`: the spec is a commit on the work branch, and gate `spec-approve` asks you: `approve` (`a`)
+     approves, `reject <text>` (`r <text>`) returns it with your comment, `cancel` (`c`) cancels. No merge request.
 4. *Plan* (Opus). With `specFlow: "merge"`, `--resume` first creates `<stage>-<slug>`. The role returns the tasks
    and the driver writes `subtasks.json`. **You decide** at gate `plan-approve`: approve, or reject with a comment
    (the plan is redone). The card shows each task's model, a risky mark and a time estimate. The model may run
@@ -346,28 +374,29 @@ the routing cell for the implement role instead of M·medium, for example `L·lo
 
 **Gate `measure`.** After the last commit of a task or story run, the driver runs the full test command,
 `.claude/bin/health` and, in story mode, `.claude/bin/trace <stage>`. If all are green, the run goes on to gate
-`accept`. If one is red, the run stops: `f <text>` adds a fix task, `a <reason>` accepts with the reason, `c`
-cancels.
+`accept`. If one is red, the run stops: `fix <text>` (`f <text>`) adds a fix task, `accept <reason>` (`a <reason>`) accepts with the reason,
+`cancel` (`c`) cancels.
 
 **Gates.** Each gate prints one short card: a title, the facts, what is needed from you and the answers it
 takes. The run file keeps the card, and `--status --json` gives the same card to a program. At a terminal,
-answers are read from the prompt; `c` cancels at any gate except the spec merge, which reads no input (use
+answers are read from the prompt. Each answer has a word and a letter: the card shows the word first
+(`accept (a)`), and the gate takes either, the word in any case. `cancel` (`c`) cancels at any gate except the spec merge, which reads no input (use
 `--cancel` there). With no terminal the run is recorded as waiting and exits. A gate `limit` appears when attempts run out, a task is BLOCKED, the review
-loop does not improve, or the fuse is reached: `r` retries, `f <n>` raises the fuse, `c` cancels. `v` says you
+loop does not improve, or the fuse is reached: `retry` (`r`) retries, `limit <n>` (`f <n>`) raises the fuse, `cancel` (`c`) cancels. `fixed` (`v`) says you
 fixed it by hand: the checks run again and no attempt is counted. A check command that is not on the allow list
 stops the run with the reason `refused-command`. When the spec
 or plan role asks you something instead of doing its job, gate `limit` (reason `decision`) shows the question:
-`r` and your answer re-run the role with it.
+`retry` (`r`) and your answer re-run the role with it.
 If a plan task stops (attempts, BLOCKED or review loop) in a story run, two more answers let the run go on
-without a cancel. `d <reason>` defers the task: the driver saves its work as a patch in the run folder, resets
-it, and starts the next task; gate `accept` lists the deferred tasks. `e <command>` replaces the task's verify:
+without a cancel. `defer <reason>` (`d <reason>`) defers the task: the driver saves its work as a patch in the run folder, resets
+it, and starts the next task; gate `accept` lists the deferred tasks. `edit <command>` (`e <command>`) replaces the task's verify:
 the driver writes it into `subtasks.json` and runs the checks again, with no attempt counted.
 
 **Tests are the contract.** If implement finds that an existing test or the task's `verify` contradicts a
 criterion, it leaves the test alone: gate `limit` (reason `test-conflict`) shows the test, the criterion and the
-reason, and `r` with your answer retries without counting an attempt. If a task deletes or weakens a test that was
+reason, and `retry` (`r`) with your answer retries without counting an attempt. If a task deletes or weakens a test that was
 there at its start (fewer tests or assertions, more skip marks, a changed CI or test config), gate `limit` (reason
-`tests-changed`) lists the changes: `a` allows exactly those, `r` sends the task back, `c` cancels. The same gate
+`tests-changed`) lists the changes: `allow` (`a`) allows exactly those, `retry` (`r`) sends the task back, `cancel` (`c`) cancels. The same gate
 stops on a changed `package.json`: a changed script, a new or changed dependency, or a changed `jest`,
 `eslintConfig`, `mocha` or `ava` setting. A weaker
 assertion that keeps the count (`toBe(3)` → `toBeTruthy()`) is not seen. One change does not stop: a test runner
@@ -401,6 +430,11 @@ shows in Claude Code in a terminal; the VS Code extension does not show a custom
 To see how the driver has worked over time, run `agent-stack run --stats`: one line per run (status, tasks passed
 on the first attempt, attempts per task, rejects at gates, limit stops, calls, work and waiting time, cost), then
 the totals with call outcomes by role and permission denials. `--json` gives the same numbers for a program.
+A `Factory` block adds three numbers (`no data` when there is nothing to count):
+
+- **Share without a human:** the share of gate answers in the window whose ground is not human, and the share of runs with no human-ground answer.
+- **Defects after merge:** the defects in `docs/defects.md` whose `Escaped?` starts with yes, per release.
+- **Owner minutes per change:** the waiting minutes of human-ground answers, divided by the committed tasks.
 Spec: [docs/specs/stats1/SPEC.md](docs/specs/stats1/SPEC.md).
 
 **Driver SLO.** `run --stats` also compares the last 20 runs of each mode with targets: five measures, such as
@@ -410,7 +444,7 @@ targets are `driverTargets` in `gates.json`. The operator chat passes `--by` (ch
 
 **Cleanup.** After each call and check the driver stops the processes that the call started and left behind. A
 check that runs long prints `still running · <n>s` every 30 seconds. If the driver cannot read the process list
-(inside a sandbox), it stops at gate `cleanup-off` at start and at each `--resume`: `g` goes on without cleanup, `c`
+(inside a sandbox), it stops at gate `cleanup-off` at start and at each `--resume`: `go-on` (`g`) goes on without cleanup, `cancel` (`c`)
 cancels. The run file records the run's environment (`run.json` → `env`).
 
 Hints print the command as you started it (`agent-stack run …`, or `node <path>/cli.mjs run …`).
@@ -551,8 +585,8 @@ vars. Besides privacy, this is the cost: the connectors alone added about 150k t
     `sandbox.network.allowManagedDomainsOnly`, and it works in managed settings only.
   - **Harness files Bash cannot write:** `.claude/gates.json`, `.claude/bin/` and `CLAUDE.md`.
     `sandbox.filesystem.denyWrite` in `.claude/settings.json` stops a script run through Bash. guard-file stops
-    the Edit and Write tools for `.claude/gates.json` and `.claude/bin/`, but not for `CLAUDE.md`: the model can
-    change `CLAUDE.md` with Edit or Write (known gap). The Claude Code documentation confirms denyWrite for
+    the Edit and Write tools for `.claude/gates.json`, `.claude/bin/` and `CLAUDE.md` (and for `.claude/hooks/`,
+    `.claude/settings.json` and `.claude/settings.local.json`). The Claude Code documentation confirms denyWrite for
     folders. On Linux a path that does not
     exist yet may have no effect. Checked by a live probe on 27/11/2026 (macOS, Claude Code 2.1.332, after
     `update`): Bash in the sandbox got EPERM when it opened `.claude/gates.json`, `.claude/bin/verify` and
@@ -601,6 +635,17 @@ vars. Besides privacy, this is the cost: the connectors alone added about 150k t
 - `verify` runs commands from an agent-written plan. Each command must be on the allow list (`.claude/bin/allowed`,
   filled from `run.allowedCommands` and the commands in `gates.json`), and `verify` refuses commands guard-bash
   would block. Review the plan table before implementation starts.
+- **The related check is narrow.** `commands.related` gets only the test files that import a changed file directly
+  (a static import or require of a relative path in a JS or TS file). A test that reaches a changed file only
+  through another module, a package name or a dynamic import does not run per task; only the full test run (CI)
+  runs it. If no test imports a changed file directly, the driver skips the check.
+- **The related check falls back for non-JS files.** If a changed source file is not JS or TS, or a
+  `tsconfig.json` or `jsconfig.json` sets `compilerOptions.paths` (or cannot be read), `{files}` is the changed
+  source files, as before, and the progress log says so.
+- **A role cannot delete or rename a file.** The implementer marks it `@deprecated delete: <reason>`, removes its
+  imports and goes on; for a rename it writes the new file and marks the old one, which keeps its content (an old
+  test file still runs). A file that cannot hold a comment (strict JSON) is only named in the report. Only a human
+  deletes, with `agent-stack clean-deprecated`, which refuses a marked file that is still imported.
 - **`usage` reads Claude Code's internal log format**, which can change between versions; lines it does not
   recognise are skipped. Logs are kept for `cleanupPeriodDays` (30 by default). It shows what was used, not
   whether it helped.
@@ -612,8 +657,9 @@ vars. Besides privacy, this is the cost: the connectors alone added about 150k t
   - irreversible commands (`rm -rf`, `git reset --hard`) are left to Claude Code's own permission prompt;
   - tool results (web pages, MCP output) are not checked for injected instructions;
   - agent prompts and skills (they are under `.claude/`, which stays open) are editable without a prompt. CI
-    workflows and `package.json` scripts: with the default `codeBy: "driver"` spec-gate refuses a chat's Edit or
-    Write of them, but a write through Bash is not caught. A bare install or
+    workflows and `package.json` scripts: spec-gate has no rule for them. It treats every edit outside
+    `openPaths` as a code edit, and with the default `codeBy: "driver"` it refuses a chat's Edit or Write of any
+    such file, but a write through Bash is not caught. A bare install or
     update typed in Bash (`pnpm install`, `pnpm -C x install`, `pnpm up`, `yarn`) asks first; a package script
     that runs one (`"setup": "pnpm install"`) is not caught. Under `agent-stack run` a changed script, a new
     dependency or a changed `jest`/`eslintConfig` setting stops the run;

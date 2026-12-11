@@ -8,9 +8,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { resumeRun } from "../../src/run/engine/index.js";
-import { parseTasks } from "../../src/run/engine/plan-file.js";
-import { reviewPrompt } from "../../src/run/engine/prompts-task.js";
+import { resumeRun } from "../../src/run/flows/runner/index.js";
+import { parseTasks } from "../../src/run/adapters/run/plan-file.js";
+import { reviewPrompt } from "../../src/run/adapters/prompts/prompts-task.js";
 import { impl, makeFakeExecutable, repo, review, sh, text, type LoggedCall } from "./engine-fixture.js";
 import { plan, planSubtasks, toPlanApprove, type PlanSubtask } from "./engine-story-fixture.js";
 

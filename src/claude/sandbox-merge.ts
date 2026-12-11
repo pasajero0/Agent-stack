@@ -9,7 +9,7 @@ import type { GeneratedSandbox, SandboxLine } from "./sandbox-read.js";
 
 /** Safe text (Terms): each control, line/paragraph separator and bidi character → `?`. */
 const UNSAFE = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]", "g");
-export const safeText = (s: string): string => s.replace(UNSAFE, "?");
+const safeText = (s: string): string => s.replace(UNSAFE, "?");
 const safeValue = (v: unknown): string => safeText(JSON.stringify(v));
 
 const SWITCH_WARNINGS: Readonly<Record<string, string>> = {

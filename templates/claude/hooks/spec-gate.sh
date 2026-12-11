@@ -15,12 +15,21 @@
 # gates.json → codeBy: "driver" (the default) closes code to everything but a live driver run on this branch,
 # any mode; "anyone" is the emergency exit.
 set -euo pipefail
-. "$(dirname "$0")/gates-lib.sh"
+# Without gates-lib.sh the source below would crash (exit 1) and let the call through (K9): block instead.
+lib="$(dirname "$0")/gates-lib.sh"
+[ -f "$lib" ] && [ -r "$lib" ] || {
+  echo "Blocked: $lib is missing or not readable, so ${0##*/} cannot check this call. A human restores it with: agent-stack update." >&2
+  exit 2
+}
+. "$lib"
+fail_closed
 require_jq
+require_gates
+require_input
 
 [ -f "$GATES_FILE" ] || exit 0 # harness without gates.json (older version): gate not configured
 
-path=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // empty')
+path=$(printf '%s' "$HOOK_INPUT" | jq -r '.tool_input.file_path // .tool_input.notebook_path // empty')
 [ -z "$path" ] && exit 0
 rel=$(rel_path "$path")
 case "$rel" in /*) exit 0 ;; esac # outside the project

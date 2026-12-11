@@ -1,8 +1,9 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { invalidLimitText, limitAnswers } from "../../src/run/engine/gates/limit-card.js";
-import type { Routing } from "../../src/run/routing.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { limitAnswers } from "../../src/run/flows/gates/limit-card.js";
+import { answerName } from "../../src/run/blocks/gate/card.js";
+import type { Routing } from "../../src/run/core/types/types.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 import { patchRun, plan, toPlanApprove, twoTasksDone, TWO_TASKS, type PlanSubtask } from "./engine-story-fixture.js";
 
@@ -46,12 +47,13 @@ describe("defer1: d and e on the gate:limit card", () => {
     expect(limitAnswers("attempts", ROUTING).map((a) => a.key)).toEqual(["r", "v", "c"]);
   });
 
-  it("defer1 AC-8: the invalid-answer text names d and e where they apply, and stays as today elsewhere", () => {
+  it("defer1 AC-8: the answer words of the card name d and e where they apply, and stay as today elsewhere", () => {
     const scope = { mode: "story" as const, task: "T2" };
-    expect(invalidLimitText("attempts", scope)).toBe("Answer r (retry, text may follow), v (fixed by hand), d <reason> (defer), e <command> (new verify) or c (cancel).");
-    expect(invalidLimitText("attempts", { mode: "story", task: "fix-1" })).toBe("Answer r (retry, text may follow), v (fixed by hand) or c (cancel).");
-    expect(invalidLimitText("attempts", { mode: "task", task: "task-1" })).toBe("Answer r (retry, text may follow), v (fixed by hand) or c (cancel).");
-    expect(invalidLimitText("decision", scope)).toBe("Answer r and your answer, or c (cancel).");
+    const names = (reason: string, s: { mode: "story" | "task"; task: string }): string[] => limitAnswers(reason, ROUTING, s).map(answerName);
+    expect(names("attempts", scope)).toEqual(["retry (r)", "fixed (v)", "defer (d)", "edit (e)", "cancel (c)"]);
+    expect(names("attempts", { mode: "story", task: "fix-1" })).toEqual(["retry (r)", "fixed (v)", "cancel (c)"]);
+    expect(names("attempts", { mode: "task", task: "task-1" })).toEqual(["retry (r)", "fixed (v)", "cancel (c)"]);
+    expect(names("decision", scope)).toEqual(["retry (r)", "cancel (c)"]);
   });
 
   it("defer1 AC-8: d and e in task mode are refused: nothing is written, the gate keeps waiting", async () => {
@@ -64,17 +66,18 @@ describe("defer1: d and e on the gate:limit card", () => {
     expect(run.next).toBe("gate:limit");
     expect(run.gates).toEqual(before.gates);
     expect(run.tasks[0]).toEqual(before.tasks[0]);
-    expect(text(r)).toContain("Answer r (retry, text may follow), v (fixed by hand) or c (cancel).");
+    expect(text(r)).toContain(OLD_INVALID);
   });
 });
 
 /** A verify longer than the card's cut length (100 chars), so the test sees that it is kept whole. */
 const LONG_VERIFY = `test -f hello.txt && test -n "${"x".repeat(120)}"`;
 const PLAN: PlanSubtask[] = [{ id: "T1", ac: ["AC-1"], desc: "create the hello file", verify: LONG_VERIFY }, TWO_TASKS[1] as PlanSubtask];
-const D_LABEL = "d <text> — defer this task (its work is saved as a patch and reset; the next task starts)";
-const E_LABEL = "e <text> — replace this task's verify (the checks run again; no attempt is counted)";
-const NEW_INVALID = "Answer r (retry, text may follow), v (fixed by hand), d <reason> (defer), e <command> (new verify) or c (cancel).";
-const OLD_INVALID = "Answer r (retry, text may follow), v (fixed by hand) or c (cancel).";
+const D_LABEL = "defer (d) <text> — defer this task (its work is saved as a patch and reset; the next task starts)";
+const E_LABEL = "edit (e) <text> — replace this task's verify (the checks run again; no attempt is counted)";
+const NEW_INVALID = "Answer retry (r), fixed (v), defer (d) <text>, edit (e) <text> or cancel (c).";
+const OLD_INVALID = "Answer retry (r), fixed (v) or cancel (c).";
+const CONFLICT_INVALID = "Answer retry (r) <text> or cancel (c).";
 const REFUSED = "The gate keeps waiting; nothing was applied.";
 
 /** A story run whose plan task T1 reports BLOCKED: it stops at gate:limit (blocked) before T1's implement. */
@@ -162,8 +165,8 @@ describe("defer1: the gate:limit card of a story run", () => {
     expect(r.run()).toMatchObject({ next: "gate:limit", limitReason: "test-conflict", returnTo: "implement:T1" });
     expect(text(r)).not.toContain(D_LABEL);
     expect(text(r)).not.toContain("T1 verify:");
-    await expectRefused(r, "d too hard", "Answer r and your answer, or c (cancel).");
-    await expectRefused(r, "e true", "Answer r and your answer, or c (cancel).");
+    await expectRefused(r, "d too hard", CONFLICT_INVALID);
+    await expectRefused(r, "e true", CONFLICT_INVALID);
   });
 
   it("defer1 AC-8: d and e for Q1 in a task run under --answer are refused with today's text", async () => {

@@ -2,9 +2,9 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdirSync, readFileSync, writeFileSync, rmSync, mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { loadRunConfig, parseFuse } from "../../src/run/config.js";
-import { RunError } from "../../src/run/errors.js";
-import { DEFAULT_STAGE_PATTERN } from "../../src/claude/gates.js";
+import { loadRunConfig, parseFuse } from "../../src/run/core/config/config.js";
+import { RunError } from "../../src/run/core/rules/errors.js";
+import { DEFAULT_STAGE_PATTERN } from "../../src/shared/stage-pattern.js";
 
 let dir: string;
 beforeEach(() => {

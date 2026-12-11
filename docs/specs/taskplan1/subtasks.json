@@ -1,0 +1,105 @@
+{
+  "stage": "taskplan1",
+  "tasks": [
+    {
+      "id": "subtask-1",
+      "ac": [
+        "AC-1",
+        "AC-2"
+      ],
+      "tier": "M",
+      "complexity": "medium",
+      "desc": "Tests first in the new file tests/arch/taskplan1-card.test.ts, then the card in scripts/codemap.mjs (no new source file). buildCodemap writes '## Architecture card' as the first '## ' section, before '## Entry / wiring'. It has three parts: Layers (from LAYERS, in order), 'Where a new thing goes' (the table rows are data in codemap.mjs), and 'Blocks and entry functions' (src/run/blocks/ folders, ENTRY_GUARDS, docLine; 'entry: not guarded' when none). Output is sorted, has no dates and is the same on two runs. '## Blocks' stays byte-equal. buildCodemap(root) itself checks every table row against root: each backticked folder exists, each 'names in path' item holds as a whole word, a bare path exists, 'none…' passes. On a false row it throws a message that names the row and the item, so pnpm codemap fails too. The card limit is one named constant CARD_MAX_LINES = 80 at the top of scripts/codemap.mjs; buildCodemap throws when the card is longer. Add no export for tests: the test calls buildCodemap on the real repo and on a temp tree where a row's folder is missing. Regenerate CODEMAP.md with pnpm codemap.",
+      "verify": "test -f tests/arch/taskplan1-card.test.ts && pnpm vitest run tests/arch/taskplan1-card.test.ts tests/arch/codemap.test.ts && grep -q '## Architecture card' CODEMAP.md",
+      "passes": false
+    },
+    {
+      "id": "subtask-2",
+      "ac": [
+        "AC-3",
+        "AC-4"
+      ],
+      "tier": "M",
+      "complexity": "low",
+      "desc": "Tests first in the new file tests/run/taskplan1-card-prompts.test.ts. No new source file. Add a card reader beside codemapBlocks in the existing src/run/adapters/prompts/prompt-load.ts; leave codemapBlocks unchanged. Put the card section once into the implement and review prompts through designLines (src/run/adapters/prompts/prompts-task.ts), after the data notice and before the task. Put it into the story-mode plan prompt (planPrompt in src/run/adapters/prompts/prompts.ts) right before the scout map section. With no CODEMAP.md or no card section, the reader returns nothing and the prompts have no card. This is the prompt part of AC-4; subtask-4 writes the progress line. The test calls the prompt builders (the module entries), not inner helpers.",
+      "verify": "test -f tests/run/taskplan1-card-prompts.test.ts && pnpm vitest run tests/run/taskplan1-card-prompts.test.ts",
+      "passes": false
+    },
+    {
+      "id": "subtask-3",
+      "ac": [
+        "AC-7"
+      ],
+      "tier": "M",
+      "complexity": "high",
+      "desc": "Tests first in the new file tests/run/taskplan1-brief.test.ts. Extend the plan schema in src/run/core/rules/schemas.ts and src/run/core/rules/schemas-parse.ts with an optional 'brief' as the Contract says. Task mode requires brief and tasks []; story mode refuses brief. Add the new pure module src/run/core/rules/brief.ts: no git, no fs, no imports from adapters. Its entry has three exports only: checkBrief (returns the problems), renderBrief (returns the brief file text in the Contract format, 'none' when there is no new thing), and readBrief (parses the file text back and checks it). The checks: one-line fields; no backtick, '|', '<' or '>'; non-empty name, folder and extends; no duplicate files; 1 to MAX_BRIEF_FILES files; no absolute path, no '..' segment, nothing under .git/ or .claude/; the verify passes the allow list and neverFails. The limit of 20 is the named constant MAX_BRIEF_FILES in the existing src/run/core/config/lists.ts, not a number in brief.ts. Tests call only checkBrief, renderBrief and readBrief, and check that a rendered brief reads back equal.",
+      "verify": "test -f tests/run/taskplan1-brief.test.ts && pnpm vitest run tests/run/taskplan1-brief.test.ts",
+      "passes": false
+    },
+    {
+      "id": "subtask-4",
+      "ac": [
+        "AC-4",
+        "AC-5",
+        "AC-6",
+        "AC-7",
+        "AC-15"
+      ],
+      "tier": "L",
+      "complexity": "high",
+      "splitReason": "new step: transition, handler and commit only work together",
+      "desc": "Tests first in the new file tests/run/taskplan1-plan-step.test.ts. Update tests/run/engine-task.test.ts to show base-check → plan → implement. In src/run/core/rules/transitions.ts add the task-mode rows base-check → plan and plan → implement:task-1 (event briefed); story rows stay. Add the optional field briefCommit to the run file type in src/run/core/types/types.ts. Add its validator in src/run/core/run-file/run-file.ts, like handCommit (gitId). Add the builder of the task plan prompt in the new file src/run/adapters/prompts/prompts-brief.ts. The prompt holds only the card, the task description, the allow list and the brief rules; it holds no /plan skill text. Add the handler of the task plan step in the new file src/run/flows/planner/steps-brief.ts (model: steps-plan.ts). The handler calls boundedRole with judgeCall on opus and retries once with the problems as feedback. After the second failure it stops at plan with the resume hint. It goes to gate:limit when the role asks for a decision; the fuse works as for any call step. On a valid brief (checkBrief, then renderBrief from src/run/core/rules/brief.ts) it writes docs/tasks/<run-id>.md. It commits only that path as 'docs(task): plan for <run-id>' (reuse src/run/flows/planner/plan-commit.ts) and saves the hash in briefCommit. With no card it writes the progress line 'CODEMAP.md has no architecture card; the plan runs without it' once. With spec flow branch the brief commits on the current branch. Wire the handler in src/run/flows/task-cycle/steps-task.ts. Add no new number next to logic.",
+      "verify": "test -f tests/run/taskplan1-plan-step.test.ts && pnpm vitest run tests/run/taskplan1-plan-step.test.ts tests/run/engine-task.test.ts tests/run/engine-plan-mode.test.ts",
+      "passes": false
+    },
+    {
+      "id": "subtask-5",
+      "ac": [
+        "AC-8",
+        "AC-13"
+      ],
+      "tier": "M",
+      "complexity": "high",
+      "desc": "Tests first in the new file tests/run/taskplan1-plan-resume.test.ts. No new source file: the code goes into src/run/flows/planner/steps-brief.ts (from subtask-4) and the existing requireClean. If a hook refuses the brief commit, put HEAD and the index back and keep the brief file. Then stop with the hook output and the resume hint, and leave the run at plan with briefCommit unset. On resume at plan, requireClean lets only the brief file be dirty. briefCommit set and the file equal → no commit, move on. briefCommit set and the file edited or deleted → restore it from briefCommit, move on. briefCommit unset, HEAD changes only the brief path and its blob is equal → set briefCommit to HEAD, no commit. A valid uncommitted file → keep it and commit it. An invalid file → delete it and call the role again. Nothing → call the role. Fuse → gate:limit returnTo plan. Never search commit subjects. Tests drive the step handler, not inner helpers.",
+      "verify": "test -f tests/run/taskplan1-plan-resume.test.ts && pnpm vitest run tests/run/taskplan1-plan-resume.test.ts",
+      "passes": false
+    },
+    {
+      "id": "subtask-6",
+      "ac": [
+        "AC-9",
+        "AC-10",
+        "AC-14",
+        "AC-16"
+      ],
+      "tier": "M",
+      "complexity": "high",
+      "desc": "Tests first in the new file tests/run/taskplan1-brief-implement.test.ts. No new source file. When the run file has briefCommit, taskInfo in src/run/flows/task-cycle/steps-task.ts reads the brief with git show briefCommit:docs/tasks/<run-id>.md (the git call stays in flows or adapters, never in src/run/core). It reads the commit, never the working tree, and checks the text with readBrief from src/run/core/rules/brief.ts. It uses the brief's tier and complexity as the cell (--cell wins), the brief's verify as the task verify, and commands.test as the check command. There is no M·medium default and no copy of the brief in the run file. Fix tasks (fix-k) use the same brief and get no plan step. If the blob is missing or fails the checks, the run stops. The message names the brief commit, the file and the problem, and says 'cancel this run and start a new one'. An old run file without briefCommit keeps today's behaviour. The implement prompt gets the brief in a task_brief dataTag (src/run/adapters/prompts/prompts-task.ts). In templates/claude/agents/implementer.md 'Under the driver', add this rule: if the prompt has a task_brief tag, change only the files the brief names, put each new thing in its folder and extend its list.",
+      "verify": "test -f tests/run/taskplan1-brief-implement.test.ts && pnpm vitest run tests/run/taskplan1-brief-implement.test.ts && grep -q task_brief templates/claude/agents/implementer.md",
+      "passes": false
+    },
+    {
+      "id": "subtask-7",
+      "ac": [
+        "AC-6",
+        "AC-11",
+        "AC-12",
+        "AC-16"
+      ],
+      "tier": "M",
+      "complexity": "medium",
+      "desc": "Tests first in the new file tests/run/taskplan1-brief-review.test.ts. The review prompt gets the brief in a task_brief dataTag, for fix tasks too. Add the rule in the new pure file src/run/core/rules/unplanned.ts: one export unplannedFiles. It takes the added paths, the brief, and whether the diff changes or deletes the brief file, and returns the sorted list. It removes a leading './' and does no git or fs call. The git read stays in src/run/flows/task-cycle/review.ts. The added tracked paths come from git diff --name-only --no-renames --diff-filter=A against baseOf, so a rename counts at its new path. Untracked paths come from the existing helper untrackedPaths in src/run/adapters/git/git.ts: export it and use it, so files ignored by git do not count. Also replace review.ts's own ls-files call in taskDiffText with it; write no new git ls-files call. For task-1, give a non-empty list through dataTag as data only, with no rule text. Give no block when the list is empty or the task is a fix task. In templates/claude/agents/code-reviewer.md item 8 add the only copy of the rule: each listed unplanned file is a critical finding, and a new limit not named in the brief's new things is a critical finding. The gate:accept card shows 'Brief: docs/tasks/<run-id>.md — <goal> (<tier> · <complexity>)'. Tests call unplannedFiles and the review prompt builder, not inner helpers.",
+      "verify": "test -f tests/run/taskplan1-brief-review.test.ts && pnpm vitest run tests/run/taskplan1-brief-review.test.ts && grep -qi unplanned templates/claude/agents/code-reviewer.md",
+      "passes": false
+    },
+    {
+      "id": "subtask-8",
+      "ac": [],
+      "tier": "S",
+      "complexity": "low",
+      "desc": "Docs only, no new file. In docs/adr/0018-task-brief.md, change the target 'the brief adds at most 2 min' to 180 s, as the spec NFR says. GLOSSARY already has Task brief and Architecture card; leave it. Do not add brief rules to templates/claude/skills/plan/SKILL.md.",
+      "verify": "grep -q '180 s' docs/adr/0018-task-brief.md",
+      "passes": false
+    }
+  ]
+}

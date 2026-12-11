@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { runCommand, type RunOptions } from "../../src/commands/run.js";
 import { program } from "../../src/cli.js";
-import type { RunFile } from "../../src/run/types.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
 
 let dir: string;
 let outside: string;
@@ -257,7 +257,14 @@ describe("run --stats with the driver SLO", () => {
     const cost = l.findIndex((x) => x.startsWith("  cost:"));
     expect(cost).toBeGreaterThan(0);
     expect(l.slice(cost + 1, cost + 1 + TASK_BLOCK.length + STORY_BLOCK.length)).toEqual([...TASK_BLOCK, ...STORY_BLOCK]);
-    expect(l.slice(cost + 1 + TASK_BLOCK.length + STORY_BLOCK.length)).toEqual([`warning: ${RUN_WARNING}`]);
+    // The Factory block (factory numbers) comes after the SLO blocks; the warning stays last.
+    expect(l.slice(cost + 1 + TASK_BLOCK.length + STORY_BLOCK.length)).toEqual([
+      "Factory · 3 runs (r-20261120-101500 to r-20261123-100000)",
+      "  share without a human: answers: no data · 100% of runs without a human answer (3/3)",
+      "  defects after merge (all releases): no data",
+      "  owner minutes per change: 0.0 min (2 committed tasks)",
+      `warning: ${RUN_WARNING}`,
+    ]);
     // stats1 still counts the waiting and the running run; no window holds them.
     expect(l.some((x) => x.startsWith(TW) && x.includes("waiting"))).toBe(true);
     expect(l.some((x) => x.startsWith(TR) && x.includes("running"))).toBe(true);

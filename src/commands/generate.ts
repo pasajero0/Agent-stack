@@ -1,3 +1,4 @@
+/** The `generate` command: it writes the harness files into the repository. */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { emitHarness, RoutingTemplateError } from "../claude/harness.js";

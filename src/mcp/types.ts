@@ -1,3 +1,4 @@
+/** The types of an MCP server: its catalog definition and its config. */
 export interface McpServerDefinition {
   name: string;
   package: string;

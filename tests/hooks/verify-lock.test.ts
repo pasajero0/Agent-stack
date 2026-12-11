@@ -3,7 +3,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../child-env.js";
 import { cleanupProjects, deployHarness, git, patchGates, write } from "./fixture.js";
 
 afterAll(cleanupProjects);

@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, rmSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { RunError } from "../../src/run/errors.js";
-import { runCheck, verifyTail, verifyFailing, failingLines, lintRuns, globMatch } from "../../src/run/checks.js";
+import { RunError } from "../../src/run/core/rules/errors.js";
+import { runCheck, verifyTail, verifyFailing, failingLines, lintRuns, globMatch } from "../../src/run/blocks/check/checks.js";
 
 let dir: string;
 beforeEach(() => {

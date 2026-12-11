@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { staleBuildWarning } from "../../src/run/stale-build.js";
+import { staleBuildWarning } from "../../src/run/adapters/env/stale-build.js";
 
 const dirs: string[] = [];
 afterAll(() => {

@@ -2,10 +2,10 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { loadRunConfig } from "../../src/run/config.js";
-import { RunError } from "../../src/run/errors.js";
-import { readRunStrict, runDir } from "../../src/run/store.js";
-import { statsRun } from "../../src/run/stats/run.js";
+import { loadRunConfig } from "../../src/run/core/config/config.js";
+import { RunError } from "../../src/run/core/rules/errors.js";
+import { readRunStrict, runDir } from "../../src/run/core/run-file/store.js";
+import { statsRun } from "../../src/run/reports/stats/run.js";
 
 let dir: string;
 beforeEach(() => {

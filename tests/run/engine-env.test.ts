@@ -4,9 +4,9 @@ import { platform, release } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, write } from "../hooks/fixture.js";
-import { resumeRun, startRun, type EngineOptions } from "../../src/run/engine/index.js";
-import { listRuns, newRunId, runDir } from "../../src/run/store.js";
-import { toolVersion } from "../../src/claude/update-plan.js";
+import { resumeRun, startRun, type EngineOptions } from "../../src/run/flows/runner/index.js";
+import { listRuns, newRunId, runDir } from "../../src/run/core/run-file/store.js";
+import { toolVersion } from "../../src/shared/tool-version.js";
 import { DESC, FAKE, impl, makeFakeExecutable, quickRepo, repo, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -29,8 +29,8 @@ describe("run env (checks1 AC-3)", () => {
     const calls = r.logged().length;
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(0);
     expect(r.run().env).toEqual(env);
-    // `--version` made no log line: only the one implement call.
-    expect(calls).toBe(1);
+    // `--version` made no log line: only the plan call (taskplan1) and the one implement call.
+    expect(calls).toBe(2);
   });
 
   it("checks1 AC-4: a refused start makes no --version call and writes no env", async () => {

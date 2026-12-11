@@ -6,8 +6,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { resumeRun } from "../../src/run/engine/index.js";
-import { runDir } from "../../src/run/store.js";
+import { resumeRun } from "../../src/run/flows/runner/index.js";
+import { runDir } from "../../src/run/core/run-file/store.js";
 import { impl, lines, makeFakeExecutable, repo, review, text, type Json, type LoggedCall, type Repo } from "./engine-fixture.js";
 import { patchRun, plan, toPlanApprove, type PlanSubtask } from "./engine-story-fixture.js";
 

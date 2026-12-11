@@ -18,9 +18,9 @@ import {
   pidAlive,
   lockedRunState,
   type RunFs,
-} from "../../src/run/store.js";
-import { RunError } from "../../src/run/errors.js";
-import type { RunFile, CycleRecord } from "../../src/run/types.js";
+} from "../../src/run/core/run-file/store.js";
+import { RunError } from "../../src/run/core/rules/errors.js";
+import type { RunFile, CycleRecord } from "../../src/run/core/types/types.js";
 
 let dir: string;
 beforeEach(() => {

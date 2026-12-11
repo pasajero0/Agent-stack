@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { collectStats } from "../../src/run/stats/collect.js";
-import { METRICS_FORMAT, toCsv, type Cell } from "../../src/run/metrics/csv.js";
-import { GATES_COLUMNS, gatesRows } from "../../src/run/metrics/gates-table.js";
-import { RUNS_COLUMNS, runsRows } from "../../src/run/metrics/runs-table.js";
-import type { RunFile } from "../../src/run/types.js";
+import { collectStats } from "../../src/run/reports/stats/collect.js";
+import { METRICS_FORMAT, toCsv, type Cell } from "../../src/run/reports/metrics/csv.js";
+import { GATES_COLUMNS, gatesRows } from "../../src/run/reports/metrics/gates-table.js";
+import { RUNS_COLUMNS, runsRows } from "../../src/run/reports/metrics/runs-table.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
 
 const NOW = new Date("2026-01-05T00:10:00Z");
 

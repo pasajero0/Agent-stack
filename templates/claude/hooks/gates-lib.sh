@@ -20,11 +20,76 @@ gate_list() {
   jq -r "($1 // [])[]" "$GATES_FILE" 2>/dev/null || true
 }
 
+# How a hook behaves when it fails itself (K9). Two kinds of hook:
+#   - a guard (arch-guard, cheat-guard, guard-bash, guard-file, spec-gate) blocks: exit 2 and one line on stderr
+#     with the cause and the fix. A crashed hook (exit 1, 5, …) is a non-blocking error: the tool call would pass.
+#   - a helper (post-edit-lint, session-start-context, stop-flag-reflect) never blocks: exit 0 and one line (note).
+# A guard calls fail_closed, require_jq, require_gates, require_input; a helper calls fail_open and checks the rest
+# itself.
+
+# fail_closed — a guard calls this first. Every exit other than 0 or 2 (a crash) becomes a block with one line.
+fail_closed() {
+  trap '_rc=$?; if [ "$_rc" -ne 0 ] && [ "$_rc" -ne 2 ]; then
+    echo "Blocked: ${0##*/} stopped with exit $_rc (an error inside the hook), so it cannot check this call. A human runs the hook by hand to see the error and fixes it." >&2
+    exit 2
+  fi' EXIT
+}
+
+# fail_open — a helper calls this first. Every exit other than 0 (a crash, or exit 2) becomes exit 0 with one line.
+fail_open() {
+  trap '_rc=$?; if [ "$_rc" -ne 0 ]; then
+    note "${0##*/} stopped with exit $_rc (an error inside the hook), so it did not do its job. A human runs the hook by hand to see the error."
+    exit 0
+  fi' EXIT
+}
+
+# note <text> — a helper's one line for the human. With NOTE_PLAIN=1 (SessionStart: stdout becomes context) plain
+# text; otherwise a JSON systemMessage, the only output of an exit-0 hook the human sees. The text has no " or \.
+note() {
+  if [ "${NOTE_PLAIN:-}" = 1 ]; then
+    printf '%s\n' "⚠️ $1"
+  else
+    printf '{"systemMessage":"⚠️ %s"}\n' "$1"
+  fi
+}
+
 # require_jq — PreToolUse guards call this first: without jq every check would silently pass
 # (a crashed hook is a non-blocking error), so block and say why instead.
 require_jq() {
   command -v jq >/dev/null 2>&1 && return 0
   echo "Blocked: jq is not on PATH, so the harness guards cannot run. Install jq (or ask the human)." >&2
+  exit 2
+}
+
+# gates_ok — true when gates.json is missing (no config: the gates stay open) or is a readable JSON object.
+gates_ok() {
+  [ -e "$GATES_FILE" ] || [ -L "$GATES_FILE" ] || return 0
+  jq -e 'type == "object"' "$GATES_FILE" >/dev/null 2>&1
+}
+
+GATES_BROKEN=".claude/gates.json is not readable JSON"
+GATES_FIX="A human fixes the file by hand (check it with: jq . .claude/gates.json)."
+
+# require_gates — a guard calls this after require_jq: a broken gates.json would read as "no config" and open
+# every gate, so block and say why instead.
+require_gates() {
+  gates_ok && return 0
+  echo "Blocked: $GATES_BROKEN, so the harness guards cannot run. $GATES_FIX" >&2
+  exit 2
+}
+
+# read_input — the hook input (stdin) into HOOK_INPUT; true when it is a JSON object.
+read_input() {
+  HOOK_INPUT=$(cat)
+  printf '%s' "$HOOK_INPUT" | jq -e 'type == "object"' >/dev/null 2>&1
+}
+
+INPUT_BROKEN="the hook input is empty or not a JSON object"
+
+# require_input — a guard calls this after require_gates: with no tool call to read, it cannot check one.
+require_input() {
+  read_input && return 0
+  echo "Blocked: $INPUT_BROKEN, so ${0##*/} cannot check this call. Retry the call; if it repeats, a human checks the hook in .claude/settings.json." >&2
   exit 2
 }
 

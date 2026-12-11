@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { formatFindings, parseFindings, readFindings, writeReviewFiles } from "../../src/run/engine/spec-findings.js";
-import type { SpecOutput } from "../../src/run/schemas.js";
+import { formatFindings, parseFindings, readFindings, writeReviewFiles } from "../../src/run/flows/planner/spec-findings.js";
+import type { SpecOutput } from "../../src/run/core/rules/schemas.js";
 
 let dir: string;
 beforeEach(() => {

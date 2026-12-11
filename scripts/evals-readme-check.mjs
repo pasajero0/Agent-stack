@@ -2,8 +2,9 @@
 // Checks that the README eval line matches the result file it links (run in the publish workflow before pnpm pack).
 // Usage: node scripts/evals-readme-check.mjs [path-to-README.md]
 // Exit 1, one line per problem: the README version is not the file's agentStack, the file is dirty, or the README
-// does not name the file's short commit (first 7 characters).
-import { existsSync, readFileSync } from "node:fs";
+// does not name the file's short commit (first 7 characters), the file's agentStack has another major.minor than
+// package.json, or its task count differs from the number of folders in evals/tasks/ (both next to the README).
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -34,6 +35,32 @@ export function checkReadme(readmePath) {
   const short = String(result.commit ?? "").slice(0, 7);
   if (short.length < 7 || !text.includes(short)) {
     errors.push(`evals:check: the README does not name the commit ${short || "(none)"} of ${link[1]}`);
+  }
+  // The result must belong to the package being published and cover every eval task folder.
+  const root = dirname(readmePath);
+  const pkgPath = resolve(root, "package.json");
+  if (!existsSync(pkgPath)) {
+    errors.push("evals:check: package.json is missing next to the README");
+  } else {
+    const minor = (v) => String(v ?? "").split(".").slice(0, 2).join(".");
+    try {
+      const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+      if (minor(result.agentStack) !== minor(pkg.version)) {
+        errors.push(`evals:check: ${link[1]} is from agentStack ${result.agentStack}, package.json is ${pkg.version}`);
+      }
+    } catch {
+      errors.push("evals:check: package.json is not valid JSON");
+    }
+  }
+  const tasksDir = resolve(root, "evals", "tasks");
+  if (!existsSync(tasksDir)) {
+    errors.push("evals:check: evals/tasks/ is missing next to the README");
+  } else {
+    const folders = readdirSync(tasksDir, { withFileTypes: true }).filter((d) => d.isDirectory()).length;
+    const count = Array.isArray(result.tasks) ? result.tasks.length : result.tasks;
+    if (count !== folders) {
+      errors.push(`evals:check: ${link[1]} has ${count ?? "no"} tasks, evals/tasks/ has ${folders} folders`);
+    }
   }
   return errors;
 }

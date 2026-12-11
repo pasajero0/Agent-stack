@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chmodSync, existsSync, readFileSync, utimesSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { startRun } from "../../src/run/engine/index.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 
 const PATH_BEFORE = process.env["PATH"];
@@ -97,6 +97,6 @@ describe("Q1: the task checks build this package first when dist is old", () => 
     expect(log(r), text(r)).toEqual(["test", BUILD, BUILD, BUILD, BUILD]);
     expect(checksOf(r)).toEqual([BUILD]);
     expect(r.out).toContain(`check 2/2: not run · ${TEST}`);
-    expect(r.logged()[1]?.prompt).toContain(`Check failed: \`${BUILD}\` exited 1.`);
+    expect(r.logged()[2]?.prompt).toContain(`Check failed: \`${BUILD}\` exited 1.`);
   });
 });

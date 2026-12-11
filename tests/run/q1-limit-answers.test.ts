@@ -3,10 +3,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cleanupProjects, git } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { limitAnswers } from "../../src/run/engine/gates/limit.js";
-import { readRunStrict, runDir } from "../../src/run/store.js";
-import type { Routing } from "../../src/run/routing.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { limitAnswers } from "../../src/run/flows/gates/limit.js";
+import { readRunStrict, runDir } from "../../src/run/core/run-file/store.js";
+import type { Routing } from "../../src/run/core/types/types.js";
 import { DESC, impl, lines, makeFakeExecutable, quickRepo, repo, review, sh, text, type Json, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -54,10 +54,10 @@ describe("Q1: the human's answers at gate:limit", () => {
     expect(run.tasks[0]?.humanAnswers).toEqual(["the test is right"]);
     expect(run.tasks[0]?.lastFeedback ?? "").not.toContain("FROM THE HUMAN");
     const prompts = r.logged().map((c) => c.prompt ?? "");
-    expect(prompts[1]).toContain("FROM THE HUMAN: the test is right");
-    // Call 4 is the attempt after the review blocked: the review feedback replaced lastFeedback, the answer stays.
-    expect(prompts[3]).toContain("The review blocks");
-    expect(prompts[3]).toContain("FROM THE HUMAN: the test is right");
+    expect(prompts[2]).toContain("FROM THE HUMAN: the test is right");
+    // Call 5 is the attempt after the review blocked: the review feedback replaced lastFeedback, the answer stays.
+    expect(prompts[4]).toContain("The review blocks");
+    expect(prompts[4]).toContain("FROM THE HUMAN: the test is right");
   });
 
   it("v04 AC-91: every answer of a task goes to every later attempt, oldest first", async () => {
@@ -99,7 +99,7 @@ describe("Q1: the human's answers at gate:limit", () => {
     }
     const r = repo({ test: "test ! -f bad.txt" });
     await toAttemptsStop(r);
-    expect(text(r)).toMatch(/v — I fixed it by hand/);
+    expect(text(r)).toMatch(/fixed \(v\) — I fixed it by hand/);
   });
 
   it("v04 AC-93: v after a hand commit goes on to the commit and gate:accept with no implement call and no attempt counted", async () => {
@@ -127,7 +127,7 @@ describe("Q1: the human's answers at gate:limit", () => {
     rmSync(join(r.dir, "bad.txt"));
     writeFileSync(join(r.dir, "README.md"), "# demo\nfixed by hand\n");
     expect(await resumeRun({ ...r.opts({ gate: ["v", "a"] }) }), text(r)).toBe(0);
-    expect(r.logged().length).toBe(2);
+    expect(r.logged().length).toBe(3);
     expect(sh(r.dir, "log", "-1", "--format=%s")).toBe("fix(task): fix the README line");
     expect(sh(r.dir, "show", "HEAD:README.md")).toBe("# demo\nfixed by hand");
   });
@@ -140,7 +140,7 @@ describe("Q1: the human's answers at gate:limit", () => {
     const run = r.run();
     expect(run).toMatchObject({ next: "gate:limit", limitReason: "attempts", returnTo: "implement:task-1" });
     expect(run.tasks[0]?.attempts).toBe(2);
-    expect(r.logged().length).toBe(2);
+    expect(r.logged().length).toBe(3);
     expect(text(r)).toContain("test ! -f bad.txt");
     expect(run.handFix).toBeUndefined();
   });

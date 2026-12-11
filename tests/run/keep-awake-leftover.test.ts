@@ -5,10 +5,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { awakeKiller, leftoverAwake, makeAwake, realAwakeIo, stopAwakeOf, sweepAwake, type AwakeIo, type Killer } from "../../src/run/engine/keep-awake.js";
-import { statusRun } from "../../src/run/engine/status.js";
-import { runDir, writeRun } from "../../src/run/store.js";
-import type { RunFile } from "../../src/run/types.js";
+import { awakeKiller, leftoverAwake, makeAwake, realAwakeIo, stopAwakeOf, sweepAwake, type AwakeIo, type Killer } from "../../src/run/adapters/process/keep-awake.js";
+import { statusRun } from "../../src/run/flows/runner/status.js";
+import { runDir, writeRun } from "../../src/run/core/run-file/store.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
 
 const ID = "r-20260101-000000";
 const dirs: string[] = [];
@@ -127,8 +127,8 @@ describe("defect 131: every keep-awake command has an end", () => {
         const sec = String((gateMin === 0 ? 12 * 60 : gateMin) * 60);
         if (platform === "darwin") {
           expect(spawned).toEqual([
-            ["caffeinate", "-i", "-w", String(process.pid)],
-            ["caffeinate", "-i", "-t", sec],
+            ["caffeinate", "-i", "-s", "-w", String(process.pid)],
+            ["caffeinate", "-i", "-s", "-t", sec],
           ]);
         } else {
           expect(spawned[0]!.slice(-4)).toEqual(["tail", `--pid=${process.pid}`, "-f", "/dev/null"]);

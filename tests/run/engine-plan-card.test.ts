@@ -6,8 +6,8 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, patchGates } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { sha256 } from "../../src/run/engine/card.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { sha256 } from "../../src/run/blocks/gate/card.js";
 import { makeFakeExecutable, repo, text, type Json, type Repo } from "./engine-fixture.js";
 import { clarify, mergeSpec, plan, scout, spec, TASK_DESC, TASKS_PATH, type PlanSubtask } from "./engine-story-fixture.js";
 

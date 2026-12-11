@@ -2,9 +2,9 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { readRunStrict, runDir } from "../../src/run/store.js";
-import { countRun } from "../../src/run/stats/count.js";
-import type { GateRecord, RunFile } from "../../src/run/types.js";
+import { readRunStrict, runDir } from "../../src/run/core/run-file/store.js";
+import { countRun } from "../../src/run/reports/stats/count.js";
+import type { GateRecord, RunFile } from "../../src/run/core/types/types.js";
 
 const ID = "r-20261130-000011";
 let dir: string;

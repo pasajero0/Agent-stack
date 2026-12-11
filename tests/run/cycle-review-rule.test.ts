@@ -14,7 +14,7 @@ vi.mock("node:child_process", async (orig) => {
 });
 
 import { git, write } from "../hooks/fixture.js";
-import { reviewPlan, type ReviewRuleConfig } from "../../src/run/engine/cycle/review-rule.js";
+import { reviewPlan, type ReviewRuleConfig } from "../../src/run/flows/task-cycle/review-rule.js";
 
 const VERIFY = "templates/claude/bin/verify";
 const SPEC = "docs/specs/s1/SPEC.md";

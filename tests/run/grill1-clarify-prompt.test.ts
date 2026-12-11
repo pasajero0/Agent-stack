@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, git } from "../hooks/fixture.js";
-import { startRun } from "../../src/run/engine/index.js";
-import { clarifyPrompt } from "../../src/run/prompts.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
+import { clarifyPrompt } from "../../src/run/adapters/prompts/prompts.js";
 import { makeFakeExecutable, repo, text } from "./engine-fixture.js";
 import { scout, TASK_DESC } from "./engine-story-fixture.js";
 

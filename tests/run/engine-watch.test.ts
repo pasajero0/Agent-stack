@@ -9,10 +9,10 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { abortOnSignals, registerWatch } from "../../src/run/engine/signals.js";
-import { cleanupLine, cleanupOffLine, turnCleanupOff, type CleanupWhen, type ProcEntry, type ProcessIo } from "../../src/run/leftovers.js";
-import { ownSet, startWatch, type ProcessWatch } from "../../src/run/process-watch.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { abortOnSignals, registerWatch } from "../../src/run/adapters/process/signals.js";
+import { cleanupLine, cleanupOffLine, turnCleanupOff, type CleanupWhen, type ProcEntry, type ProcessIo } from "../../src/run/adapters/process/leftovers.js";
+import { ownSet, startWatch, type ProcessWatch } from "../../src/run/adapters/process/process-watch.js";
 import { cleanupProjects, write } from "../hooks/fixture.js";
 import { DESC, impl, makeFakeExecutable, quietProcesses, repo, text, type Json, type Repo } from "./engine-fixture.js";
 
@@ -28,8 +28,8 @@ function scripted(body: string, gates: { lint?: string; run?: Json } = {}): Repo
 
 /** watch1 AC-16: `sandbox.on` makes `callClaude` see an outer sandbox (the refusal case); off for every other test. */
 const sandbox = vi.hoisted(() => ({ on: false }));
-vi.mock("../../src/run/outer-sandbox.js", async (importOriginal) => {
-  const real = await importOriginal<typeof import("../../src/run/outer-sandbox.js")>();
+vi.mock("../../src/run/adapters/process/outer-sandbox.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../src/run/adapters/process/outer-sandbox.js")>();
   return {
     ...real,
     insideOuterSandbox: (env: Readonly<Record<string, string | undefined>>): boolean => sandbox.on || real.insideOuterSandbox(env),
@@ -369,9 +369,9 @@ describe("watch1 AC-6: cleanup after a check", () => {
     const io = markedIo(r, "checks:task-1");
     const code = await startRun({ ...r.opts({ gate: ["a"] }), processes: io, mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
-    // The second call is the second attempt's implementer; it hears of the timeout.
-    expect(r.logged()[1]?.prompt).toContain("You implement one task.");
-    expect(r.logged()[1]?.prompt).toMatch(/timed out after .*checkTimeoutMin/);
+    // The third call (after the plan call and the first attempt) is the second attempt's implementer; it hears of the timeout.
+    expect(r.logged()[2]?.prompt).toContain("You implement one task.");
+    expect(r.logged()[2]?.prompt).toMatch(/timed out after .*checkTimeoutMin/);
     expectRecord(r, io, "check", "checks:task-1");
   });
 
@@ -712,6 +712,74 @@ describe("watch1 AC-7: the first signal ends a check as aborted", () => {
     const interruptedAt = lines.findIndex((l) => l.startsWith("Interrupted at base-check"));
     expect(cleanupAt).toBeGreaterThanOrEqual(0);
     expect(interruptedAt).toBeGreaterThan(cleanupAt);
+  });
+});
+
+describe("list2-4: the first signal reads the process list into each live watch before the group kill", () => {
+  const CHILD = 4_000_200;
+  const WORKER = 4_000_201;
+  const GRANDCHILD = 4_000_202;
+  /** An entry with no visible run mark (on macOS a process that sets its title hides its environment from ps). */
+  const unmarkedEntry = (pid: number, ppid: number): ProcEntry => ({
+    pid,
+    ppid,
+    pgid: pid,
+    zombie: false,
+    ageSec: 1,
+    name: "node",
+    owner: null,
+    start: "Tue Nov 3 04:05:06 2026",
+  });
+
+  /** A live watch whose readings so far saw nothing; the next `read()` shows the check's process, its worker and the grandchild. */
+  async function liveWatch(r: Repo, io: FakeIo): Promise<{ watch: ProcessWatch; remove: () => boolean }> {
+    const watch = startWatch(io, ownSet(CHILD, `${r.run().id}:${process.pid}`), () => undefined);
+    await watch.stop();
+    const remove = registerWatch({ run: r.run(), projectDir: r.dir, io, watch, child: CHILD });
+    io.read.mockImplementation(() => [unmarkedEntry(CHILD, process.pid), unmarkedEntry(WORKER, CHILD), unmarkedEntry(GRANDCHILD, WORKER)]);
+    return { watch, remove };
+  }
+
+  async function firstSignal(): Promise<void> {
+    await alone(["SIGTERM"], async () => {
+      const s = abortOnSignals();
+      try {
+        process.emit("SIGTERM", "SIGTERM");
+        expect(s.signal.aborted).toBe(true);
+      } finally {
+        s.dispose();
+      }
+    });
+  }
+
+  it("list2-4 signal: a worker with no visible mark whose parent the group kill ends joins the set by the parent rule", async () => {
+    const r = await stoppedRun();
+    const io = fakeIo(null);
+    const { watch, remove } = await liveWatch(r, io);
+    try {
+      expect(watch.set.members()).toEqual([]);
+      await firstSignal();
+    } finally {
+      remove();
+    }
+    expect(io.read).toHaveBeenCalledTimes(1);
+    expect(watch.set.members().map((m) => m.pid).sort((a, b) => a - b)).toEqual([CHILD, WORKER, GRANDCHILD]);
+    // The first signal still kills nothing itself: the engine's cleanup does.
+    expect(io.kill).not.toHaveBeenCalled();
+  });
+
+  it("list2-4 signal: a live watch whose io is in the cleanup-off state gets no reading", async () => {
+    const r = await stoppedRun();
+    const io = fakeIo(null);
+    const { watch, remove } = await liveWatch(r, io);
+    turnCleanupOff(io, PS_TIMEOUT);
+    try {
+      await firstSignal();
+    } finally {
+      remove();
+    }
+    expect(io.read).not.toHaveBeenCalled();
+    expect(watch.set.members()).toEqual([]);
   });
 });
 

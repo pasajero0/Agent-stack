@@ -1,3 +1,4 @@
+/** Builds the list of harness files (hooks, gates, agents, skills, settings) to write into a repository. */
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { writeFile, mkdir, chmod, unlink } from "node:fs/promises";
 import { join, dirname, relative, basename, posix, sep } from "node:path";
@@ -7,7 +8,7 @@ import type { HarnessParams } from "../detect/harness-params.js";
 import { detectHarnessParams } from "../detect/harness-params.js";
 import { buildGatesConfig } from "./gates.js";
 import { log } from "../utils/logger.js";
-import { checkRouting } from "../run/routing.js";
+import { checkRouting } from "../shared/routing-check.js";
 import { HOOKS_BLOCK } from "./hooks-block.js";
 import { MANIFEST, manifestContent, sha256, tracked } from "./update-plan.js";
 import { buildSandboxBlock, detectedDomains, detectedWritePaths, generatedSandbox } from "./sandbox.js";
@@ -19,7 +20,6 @@ export {
   keepUserSettings,
   planUpdate,
   SEED_PATHS,
-  toolVersion,
   type UpdatePlan,
 } from "./update-plan.js";
 
@@ -219,7 +219,7 @@ export function buildHarnessFiles(params: HarnessParams, templatesDir?: string):
 }
 
 /** Hooks and harness scripts (`.claude/bin/`) are run directly, so they must be executable. */
-export function isExecutable(path: string): boolean {
+function isExecutable(path: string): boolean {
   return (
     (path.startsWith(".claude/hooks/") && path.endsWith(".sh")) || path.startsWith(".claude/bin/")
   );

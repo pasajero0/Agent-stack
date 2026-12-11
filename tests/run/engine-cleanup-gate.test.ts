@@ -6,8 +6,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { resumeRun, startRun, statusRun } from "../../src/run/engine/index.js";
-import type { ProcessIo } from "../../src/run/leftovers.js";
+import { resumeRun, startRun, statusRun } from "../../src/run/flows/runner/index.js";
+import type { ProcessIo } from "../../src/run/adapters/process/leftovers.js";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 
@@ -68,7 +68,7 @@ describe("Q1: gate:cleanup-off", () => {
     const r = fixed();
     const code = await startRun({ ...r.opts({ gate: ["x", "c"] }), processes: failingPs(), mode: "task", description: DESC });
     expect(code, text(r)).toBe(0);
-    expect(text(r)).toContain("Answer g");
+    expect(text(r)).toContain("Answer go-on (g) or cancel (c).");
     expect(r.logged()).toHaveLength(0);
   });
 

@@ -3,10 +3,11 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildGatesConfig, DEFAULT_STAGE_PATTERN, GATES_SCHEMA_REF, driverTargetDefaults, runSettingDefaults } from "../../src/claude/gates.js";
+import { buildGatesConfig, GATES_SCHEMA_REF, driverTargetDefaults, runSettingDefaults } from "../../src/claude/gates.js";
+import { DEFAULT_STAGE_PATTERN } from "../../src/shared/stage-pattern.js";
 import { buildHarnessFiles } from "../../src/claude/harness.js";
-import { loadRunConfig } from "../../src/run/config.js";
-import { SPEC_FLOWS } from "../../src/run/spec-flow.js";
+import { loadRunConfig } from "../../src/run/core/config/config.js";
+import { SPEC_FLOWS } from "../../src/run/core/config/spec-flow.js";
 import { TS_PARAMS } from "../hooks/fixture.js";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -37,12 +38,12 @@ function files(dir: string): string[] {
   );
 }
 
-/** Keys the code reads, found in the code itself: src/run/config.ts, src/run/targets.ts, scripts/preflight.mjs and the hooks and bin scripts. */
+/** Keys the code reads, found in the code itself: src/run/core/config/config.ts, src/run/core/config/targets.ts, scripts/preflight.mjs and the hooks and bin scripts. */
 function readKeys(): { top: Set<string>; run: Set<string>; commands: Set<string> } {
   const top = new Set<string>();
   const run = new Set<string>();
   const commands = new Set<string>();
-  const config = read("src/run/config.ts") + "\n" + read("src/run/targets.ts");
+  const config = read("src/run/core/config/config.ts") + "\n" + read("src/run/core/config/targets.ts");
   for (const m of config.matchAll(/\((parsed|run|cmds),\s*"(\w+)"/g)) {
     (m[1] === "parsed" ? top : m[1] === "run" ? run : commands).add(m[2]!);
   }
@@ -110,7 +111,7 @@ describe("Q1 gates.json schema", () => {
   it("Q1 AC-4: the run and commands settings are the ones the code reads", () => {
     const read = readKeys();
     const runKeys = new Set([...Object.keys(runSettingDefaults()), ...read.run, "allowedCommands"]);
-    expect(readFileSync(join(ROOT, "src/run/allow-list.ts"), "utf-8")).toContain("allowedCommands");
+    expect(readFileSync(join(ROOT, "src/run/core/config/allow-list.ts"), "utf-8")).toContain("allowedCommands");
     expect(Object.keys(schema.properties.run!.properties!).sort()).toEqual([...runKeys].sort());
     const cmdKeys = new Set([...Object.keys(built.commands as object), ...read.commands]);
     expect(Object.keys(schema.properties.commands!.properties!).sort()).toEqual([...cmdKeys].sort());

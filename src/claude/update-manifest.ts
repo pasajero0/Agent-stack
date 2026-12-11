@@ -1,7 +1,8 @@
+/** The update manifest: hashes of the files the harness wrote, to tell a user edit from a harness file. */
 import { createHash } from "node:crypto";
 import { readFileSync, lstatSync, realpathSync } from "node:fs";
 import { join, dirname, posix, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { toolVersion } from "../shared/tool-version.js";
 import { readGeneratedSandbox } from "./sandbox-read.js";
 import { isRecord } from "../utils/is-record.js";
 import type { GeneratedSandbox } from "./sandbox-read.js";
@@ -55,19 +56,6 @@ export function plainFileInHarness(projectDir: string, path: string): boolean {
   } catch {
     return false;
   }
-}
-
-/** agent-stack's own version (package.json) — the CLI's --version and the deployed harness manifest. */
-export function toolVersion(): string {
-  const thisDir = dirname(fileURLToPath(import.meta.url));
-  for (const c of [join(thisDir, "..", "package.json"), join(thisDir, "..", "..", "package.json")]) {
-    try {
-      return JSON.parse(readFileSync(c, "utf-8")).version ?? "0.0.0";
-    } catch {
-      continue;
-    }
-  }
-  return "0.0.0";
 }
 
 export function manifestContent(

@@ -2,11 +2,11 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { parsePlan } from "../../src/run/engine/plan-file.js";
-import { roleSchemas } from "../../src/run/schemas.js";
+import { parsePlan } from "../../src/run/adapters/run/plan-file.js";
+import { roleSchemas } from "../../src/run/core/rules/schemas.js";
 import { makeFakeExecutable, repo, text } from "./engine-fixture.js";
 import { plan, TASKS_PATH, toPlanApprove, toSpecMerge, mergeSpec } from "./engine-story-fixture.js";
-import { resumeRun } from "../../src/run/engine/index.js";
+import { resumeRun } from "../../src/run/flows/runner/index.js";
 
 beforeAll(makeFakeExecutable);
 afterEach(() => cleanupProjects());

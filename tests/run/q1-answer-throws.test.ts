@@ -2,8 +2,8 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { resumeRun } from "../../src/run/engine/index.js";
-import { runDir } from "../../src/run/store.js";
+import { resumeRun } from "../../src/run/flows/runner/index.js";
+import { runDir } from "../../src/run/core/run-file/store.js";
 import { impl, makeFakeExecutable, repo, text } from "./engine-fixture.js";
 import { plan, toPlanApprove } from "./engine-story-fixture.js";
 

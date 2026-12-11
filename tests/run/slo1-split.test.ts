@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { stepsRows } from "../../src/run/metrics/steps-table.js";
-import { collectStats } from "../../src/run/stats/collect.js";
-import { windowRuns } from "../../src/run/stats/slo.js";
-import { buildSplit, STEP_KINDS } from "../../src/run/stats/split.js";
-import type { RunFile, StepTime } from "../../src/run/types.js";
+import { stepsRows } from "../../src/run/reports/metrics/steps-table.js";
+import { collectStats } from "../../src/run/reports/stats/collect.js";
+import { windowRuns } from "../../src/run/reports/stats/slo.js";
+import { buildSplit, STEP_KINDS } from "../../src/run/reports/stats/split.js";
+import type { RunFile, StepTime } from "../../src/run/core/types/types.js";
 
 const NOW = new Date("2026-01-01T01:00:00Z");
 const at = (m: number, s = 0): string => `2026-01-01T00:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}Z`;

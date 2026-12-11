@@ -3,8 +3,8 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, write } from "../hooks/fixture.js";
-import { startRun } from "../../src/run/engine/index.js";
-import { ownerValue } from "../../src/run/leftovers.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
+import { ownerValue } from "../../src/run/adapters/process/leftovers.js";
 import { DESC, impl, makeFakeExecutable, repo, text } from "./engine-fixture.js";
 
 const RUN = "r-20261128-031500";

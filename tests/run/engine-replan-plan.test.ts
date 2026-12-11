@@ -7,10 +7,10 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { verifyIds } from "../../src/run/engine/accept-card.js";
-import { newTask } from "../../src/run/engine/context.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import type { CycleRecord } from "../../src/run/types.js";
+import { verifyIds } from "../../src/run/flows/task-cycle/accept-card.js";
+import { newTask } from "../../src/run/adapters/run/context.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import type { CycleRecord } from "../../src/run/core/types/types.js";
 import { DEAD_PID, impl, makeFakeExecutable, repo, sh, text, type Json, type Repo } from "./engine-fixture.js";
 import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, twoTasksDone, TWO_TASKS, type PlanSubtask } from "./engine-story-fixture.js";
 

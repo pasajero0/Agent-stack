@@ -8,9 +8,9 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
-import { cancelRun, resumeRun, startRun } from "../../src/run/engine/index.js";
-import { transition } from "../../src/run/engine/transitions.js";
-import type { Prompter } from "../../src/run/gate.js";
+import { cancelRun, resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { transition } from "../../src/run/core/rules/transitions.js";
+import type { Prompter } from "../../src/run/adapters/run/gate.js";
 import { DESC, impl, makeFakeExecutable, repo, review, text, type Repo } from "./engine-fixture.js";
 import { clarify, OLD_TASKS_PATH, plan, scout, spec, TASK_DESC, TASKS_PATH, tasksJson, toPlanApprove, TWO_TASKS, twoTasksDone } from "./engine-story-fixture.js";
 

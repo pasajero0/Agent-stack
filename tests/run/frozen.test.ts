@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { passedConfigChanges, testChanges } from "../../src/run/engine/frozen.js";
+import { passedConfigChanges, testChanges } from "../../src/run/blocks/check/frozen.js";
 import { repo, sh } from "./engine-fixture.js";
 
 afterEach(() => cleanupProjects());

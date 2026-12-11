@@ -3,8 +3,8 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "nod
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { type Cell, METRICS_FORMAT, toCsv } from "../../src/run/metrics/csv.js";
-import { DEFECTS_COLUMNS, defectsTable } from "../../src/run/metrics/defects-table.js";
+import { type Cell, METRICS_FORMAT, toCsv } from "../../src/run/reports/metrics/csv.js";
+import { DEFECTS_COLUMNS, defectsTable } from "../../src/run/reports/metrics/defects-table.js";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -65,13 +65,13 @@ describe("defects table", () => {
         row("6", "20/11", "env (was design: test infra)", "c-four", "0.4.2 `32b71bb`, `9a9ff08`", "—"),
     );
     const t = defectsTable(dir);
-    expect(DEFECTS_COLUMNS).toEqual(["format", "number", "date", "cause", "class", "guarded", "release"]);
+    expect(DEFECTS_COLUMNS).toEqual(["format", "number", "date", "cause", "class", "guarded", "release", "escaped"]);
     expect(t.skipped).toEqual([]);
     expect(t.rows).toEqual([
-      [METRICS_FORMAT, 1, "19/11", "c-one", "design", "yes", "0.4.1"],
-      [METRICS_FORMAT, 6, "20/11", "c-four", "env", "no", "0.4.2"],
-      [METRICS_FORMAT, 7, "20/11", "c-three", "design", "no", null],
-      [METRICS_FORMAT, 15, "20/11", "c-two", "dup", "yes", null],
+      [METRICS_FORMAT, 1, "19/11", "c-one", "design", "yes", "0.4.1", "no"],
+      [METRICS_FORMAT, 6, "20/11", "c-four", "env", "no", "0.4.2", "no"],
+      [METRICS_FORMAT, 7, "20/11", "c-three", "design", "no", null, "no"],
+      [METRICS_FORMAT, 15, "20/11", "c-two", "dup", "yes", null, "no"],
     ]);
   });
 

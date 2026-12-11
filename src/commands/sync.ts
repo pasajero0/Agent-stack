@@ -1,3 +1,4 @@
+/** The `sync` command: it runs detect, then generate or update, depending on what is installed. */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { detectCommand } from "./detect.js";

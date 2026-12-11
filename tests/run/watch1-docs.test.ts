@@ -8,7 +8,7 @@ const read = (rel: string): string => readFileSync(fileURLToPath(new URL(`../../
 
 describe("watch1 docs", () => {
   it("watch1 AC-20: the top comment of process-group.ts names leftovers.ts", () => {
-    const src = read("src/run/process-group.ts");
+    const src = read("src/run/adapters/process/process-group.ts");
     const top = src.slice(0, src.indexOf("*/"));
     expect(top).toContain("leftovers.ts");
   });

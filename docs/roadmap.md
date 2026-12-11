@@ -52,12 +52,43 @@ after item 5):**
 | 10 | Outside review as a habit: after each large release a fresh model reads only code and README | 0.1 |
 | 11 | ADR 0017: agentic-patterns.com as a standing idea source; trust by pattern status (draft ready) | 0.2 |
 
+**List 4 — first in 0.6.13: one rule for all checks (the Owner 09/12, from the analysis of list 3):**
+
+| # | What it does | Now → want | Measure |
+| --- | --- | --- | --- |
+| 1 | `docs/architecture.md` section "Building blocks": brief, document, code, check, review, gate; the cycles (document, task, fix, story, release, night) as their assemblies | the map lives only in the chat → one page every rule refers to | — |
+| 2 | ADR "check ladder": three steps (task · end of a run · before push and CI), each check on one step; one journal of greens (extend `greenRuns`) keyed by command + tree without the files no test names or imports | five reuse rules with their own keys (`greenRuns`, `greenTree`, `fullGreenCommit`, the accept-card skip, `fullRed`) → one rule; closes #146 | checks share of work time (68 % → under 50 %) paired with defects after merge (must not grow) |
+| 3 | One driver story by the accepted ADR | — | as in 2 |
+| 4 | The drive skill: review → gate rule (blocking or a real gap → retry; warning → retry only if it changes behaviour; suggestion → log) | decided per note in the chat → one written rule | review rounds per task |
+
+No more single fixes of check reuse before item 2 (the Owner 09/12); the base check after a metrics commit waits for it.
+Done 10/12: item 1 (`docs/architecture.md` → Building blocks and cycles; GLOSSARY: Building block, Cycle).
+Accepted 10/12: ADR 0019 (five layers, one module per building block, checks one layer; its §3 is the check
+ladder of item 2) from `docs/audit-2026-12-10.md`. No new features from now on. 0.6.13 = ratchets, code map from
+the code, audit as a release step, the two drift bugs, layer debt to 0 (T1–T12). 0.6.14 = folders as layers, the
+check block, the gate block (U1–U20). List 2 items 1, 3, 4, 5 move to 0.7. Plan: `.claude/tmp/blocks-plan.md`.
+
+**List 3 — check speed (0.6.13, the Owner 09/12, from the 0.6.12 retro; in this order; a task brief before each
+run):**
+
+| # | What it does | Now → want | Measure |
+| --- | --- | --- | --- |
+| 1 | The load valve also reaches `pnpm <script>` checks (#134 follow-up) | the valve adds `--maxWorkers=2` only after the word `vitest`; `commands.test` = `pnpm test:fast`, so it never applies here → it applies to a pnpm script too | base-check reds under load |
+| 2 | A cheap related check for a changed `.sh` file (#137 follow-up) | a non-JS file falls back to the whole module graph: 26 min for `guard-bash.sh` → run only the tests whose text names the file; none → skip with a reason in the progress log | related minutes when a `.sh` changes |
+| 3 | The full check runs once at the end of a story | after each fix task `gate:measure` runs the whole suite again: 25 of 38 min in `preflight1` → after a fix task only the related check and the tests that failed before; the whole suite once, before `gate:accept` | check minutes per story |
+| 4 | Gate answers as full words (#99, Owner 01/12; lost in the plan compression, #144) | one-letter keys mean different things at different gates (`a`, `r`, `c`, `d`, `e`, `f`, `g`, `v`) → each gate also takes a word (`accept`, `retry`, `cancel`, `defer`, `edit`, …); the letter stays a short form; the card shows `accept (a)`; the skill and the chat speak words. Before brief1 resumes, so `gate:brief` gets words from the start | a test per gate: the word and the letter give one record in `run.json → gates` |
+
+Done 09/12 on `release/0.6.13`: 1 `5b2ecac` `e69f98d`; 2 `335ef5c` `6f8f3b7`; 3 `6981dac` `79103ed` `dc874db` `9d3b4ba`;
+4 `a5d6ba6` `28b8cb6` `245a147`. List 2 item 2 (factory numbers): `671f2ae` `98383eb`.
+
 ## Next releases
 
 | Release | Theme | Content (candidates, not frozen) |
 | --- | --- | --- |
-| 0.6.13 | trust from outside — the last 0.6.x (Owner 09/12) | List 2 above; proposed from the architecture review, the Owner to confirm: a claude version check, `commands.build` in place of the hard-coded build, docs refresh |
-| 0.7.x | code quality (Owner 09/12) | evals growth to 40–50 tasks, short plan by opus (decision 11), assurance levels, cost per role, the layer debt (ADR 0011) |
+| 0.6.13 | check speed, ratchets, code map, layer debt (Owner 10/12) | Lists 3 and 4, factory numbers, T1–T12 of `.claude/tmp/blocks-plan.md` |
+| 0.6.14 | layers and blocks (Owner 10/12) | U1–U20: folders as layers, the check block and ladder, the gate block; generators run by the driver (G1, `commands.generate`); outside skills are installed the normal way, see GLOSSARY, Install skills, build the line |
+| 0.6.15 | the plan carries the facts and the detail (Owner 11/12; candidates, the Owner picks the theme after 0.6.14) | (1) First commit: start the release and remove the old `hire1` commit scope (commitlint, CONTRIBUTING, its test). (2) A detailed plan: it names the class or hook, where it goes and what it returns, and the reviewer checks the plan before any code; the implementer makes no decision of its own. Measure: runs accepted with no reject (11/12: 2 of 5). (3) Facts for the plan: a script gives the lists that must be complete (importers of a file, tests that name it, checks that pin the flow; cause of defect #158); the small model stays for meaning and for other languages, and its answer is marked "may be incomplete". First measure how often the scout misses on our runs. (4) The limits block and the classes (ADR 0019 §1b, §2a). (5) Metrics tables committed once per work session, not after each run (87 of 265 commits in 0.6.14). (6) `pnpm preflight` before the first push of a branch (it has the version check and commitlint over the branch) |
+| 0.7.x | code quality (Owner 09/12) | List 2 items 1, 3–11; a claude version check, `commands.build`; evals growth to 40–50 tasks, short plan by opus (decision 11), assurance levels, cost per role, the layer debt (ADR 0011) |
 | 0.8.x | the factory (Owner 09/12) | PR at the output, a task queue, night runs as the usual mode |
 | after 0.6.x | first outside project (К1) | a small project on another stack: N tasks at night, a PR in the morning, cost, review minutes |
 | 1.0 | stable tool | all nine criteria below |
@@ -70,7 +101,7 @@ Not now: a second line of work on this machine. First: fast checks, a waiting lo
 | --- | --- | --- |
 | К1 | Runs on 2–3 real outside projects | on each: `init`, one story and one task to the end, no manual settings edits |
 | К2 | Unused parts removed (3.Z1) | nothing left that no driver step and no hook uses; list in CHANGELOG |
-| К3 | Security and sandbox | done in 0.5.4 (К3.1–К3.5); README Limits names what stays open |
+| К3 | Security and sandbox | К3.1–К3.4 done in 0.5.4; К3.5 (one check on Linux) open: CI installs the Linux sandbox tools, but Linux is not checked (0.5.4 CHANGELOG); README Limits names what stays open |
 | К4 | Stable contract | `gates.json`, CLI flags, exit codes, run file frozen and tested; `update` from any 0.4–0.6 |
 | К5 | First 10 minutes | `init` → first run without editing `settings*.json`; each refusal says the next action |
 | К6 | Tests do not depend on the machine | cause `test-depends-on-machine` does not repeat for 2 releases |
@@ -101,6 +132,8 @@ Not now: a second line of work on this machine. First: fast checks, a waiting lo
     draft (`.claude/tmp/adr-task-brief-draft.md`); release 0.6.13.
 
 ## Backlog (one line each; full text in the old plan, see the last section)
+
+Items lost in the 08/12 compression and not yet sorted: `docs/backlog.md` (#144).
 
 Driver speed and stops:
 - Measure harness waste: test reruns without an edit, repeated reads (0.6.10 item 7).
@@ -169,14 +202,10 @@ Harness, docs, reach:
 
 | # | Defect |
 | --- | --- |
-| 125 | vitest hang; a silence limit exists, off by default |
-| 127 | a detector reads all lines instead of names |
-| 130 | a role cannot rename files; the human runs `git mv` |
-| 133 | related check on core files runs almost the whole slow group (partly measured) |
-| 134 | base check red under load: spawn-heavy engine tests hit time limits |
-| 137 | operator command form: an absolute path falls into the sandbox |
-| 138 | the Mac slept during operator tests: no keep-awake outside the driver |
-| 139 | `clean-deprecated` writes a commit body line over 100 characters |
+| 43 | a 3 s time limit fails a fast test on a loaded machine (with #50) |
+| 50 | tests with hard time limits (3–20 s) fail on a loaded machine; the driver counts them as red |
+| 125 | vitest hang; the silence limit is on since 09/12 (`run.checkSilentMin: 5`), not yet seen working live |
+| 144 | backlog items lost in the plan compression; kept in `docs/backlog.md` until sorted |
 
 ## Where the detail lives
 

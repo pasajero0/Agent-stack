@@ -1,5 +1,98 @@
 # Changelog
 
+## 0.6.14 — Ratchets on layers, clones and dead code; the driver in five layer folders; a written plan for every task
+
+This release holds the work prepared as 0.6.13. Version 0.6.13 was never tagged or published.
+
+Run `agent-stack update` after the upgrade: the implementer and the reviewer roles, `bin/allowed` and the gates
+schema changed.
+
+- **Every `run task` writes a plan first** (stage taskplan1, ADR 0018). The order of a task run is base check, plan,
+  implement, checks, review. The plan role writes a task brief: the goal, the size, the files, the new things and
+  the verify command. The driver checks it, writes `docs/tasks/<run-id>.md` and commits it as
+  `docs(task): plan for <run-id>` before any code. The implementer and the reviewer read the brief from that commit.
+  The reviewer also gets the list of added files the brief does not name. The size comes from `--cell`, else from the
+  brief. So a task run makes one more model call and one more commit. On this repo the plan step took 11–31 seconds
+  in 11 runs.
+- **An architecture card at the top of `CODEMAP.md`.** The first section is written from the code: the layers, a
+  table "Where a new thing goes", and the blocks with their entries. The plan, implement and review roles read it.
+  `pnpm codemap` checks the rows of the table against the code; the card has at most 80 lines.
+- **The driver lives in five layer folders** (ADR 0019 §1a): `src/run/core`, `adapters`, `blocks`, `flows`,
+  `reports`. An import goes down only, a block does not import another block, and reports import core only.
+  `scripts/move-layers.mjs` moved 152 files and rewrote 1235 import lines. No behaviour changed. Layer violations
+  went from 20 to 0, and the ratchet keeps them at 0.
+- **Rule lists live once.** Roles, run modes, severities, implement outcomes, review verdicts and step names are in
+  `src/run/core/config/lists.ts`; the schema and the code read them. Duplicate rule list pairs: 27 to 0, with a
+  ratchet.
+- **The dead-export scan counts types honestly.** A type is in use when the signature of an exported declaration
+  of the same file reaches it. Dead exports: 192 at the start of the release, 58 now; all 58 are used by tests only.
+- **The Mac no longer sleeps when a run is resumed** (#155). The driver now starts the new keep-awake hold before it
+  stops the old ones, and on macOS the hold also blocks system sleep on AC power. Before, a resume from a gate left
+  a gap of under a second, and a Mac with the display off slept in it: one run lost 1 hour 34 minutes. Proved by
+  tests; not yet proved on a real idle night.
+- **A test helper is no longer run as a test file** (#156). After a change of a file under a test folder glob, the
+  driver ran it with the test-file command even when the runner does not collect it. Now only a file whose name
+  matches a name glob goes to `commands.testFile`. A helper stays protected and is not run directly.
+- **Outside skills are installed the normal way.** An earlier state of this branch copied four outside files into
+  the harness and pinned them by hash ("hired workers"). It was removed before the release: about 2180 lines.
+  `agent-stack update` deletes `.claude/workers/` if an earlier build of this branch created it.
+- **Ratchets: the code can only get cleaner** (ADR 0019, #147, #148). `pnpm arch-scan` counts layer violations (0),
+  callers of `driverCheck` and `recordGate` outside their allowed files, copied code (60-token clone pairs in
+  `src/run`: 36; data tables are skipped), dead exports (58, all used by tests only), duplicate rule lists (0),
+  blocks without a test (4), files without a header (0), tests that read this repo's `.claude/` (1) and tests that
+  leave temp folders (16). The counts and lists are in `scripts/arch-baseline.json`; a test fails when a count
+  grows, and when it drops until the baseline is lowered.
+- **`CODEMAP.md` is written from the code** (`pnpm codemap`). Folders with their layer, each file with its header
+  line, folder imports, blocks and the ratchet counts. A test fails when it is stale. 37 files got a header.
+- **`pnpm audit:release`** writes `docs/audit/<version>.md` with the ratchet counts, the functions over complexity 10
+  (100) and the code map freshness; exit 1 when a count grew.
+- **One rule for a committed task.** `run --stats` counted a task with an empty commit as committed, so tasks per
+  hour, Owner minutes per change and the norm differed from `runs.csv`. Now every site uses `hasTaskCommit` or
+  `isTaskDone`.
+- **`run --stats` shows three factory numbers** (list 2 item 2). A `Factory` block: the share of gate answers and of
+  runs without a human answer (from `ground` in `gates.csv`), defects found after merge per release (the `Escaped?`
+  column of `docs/defects.md`, now also the `escaped` column of `defects.csv`), and Owner minutes per committed task
+  (waiting time at gates a human answered). `--json` carries the same fields. With no data a number says `no data`.
+  On this repo, 09/12: 53 % of answers and 62 % of runs without a human; 13 defects after merge; 4.9 min per task.
+- **Gate answers as words** (#99). Every gate answer has a word and a letter: `accept (a)`, `reject (r) <text>`,
+  `retry (r) <text>`, `allow (a)`, `defer (d) <reason>`, `fixed (v)`, `cancel (c)` and so on. Before, one letter meant
+  different things at different gates (`r` was reject, retry or restore). The driver takes the word in any case or the
+  letter; the card and the waiting line show the word first. A word the gate does not take is refused, and the message
+  lists the words it takes. Every letter works as before. The drive skill and README speak words. Run
+  `agent-stack update`, so your repo gets the new skill.
+- **The load valve reaches a check started through a package script.** Under high load the driver gives a vitest check
+  two workers. Before, it looked for the word `vitest` in the command, so `pnpm test:fast` never got it. Now
+  `pnpm <script>` or `pnpm run <script>` gets `--maxWorkers=2` when that script in `package.json` is one vitest
+  command. A script that is not vitest, or that joins commands (`&&`, `;`, `|`, a new line), is left as it is.
+- **A changed shell script runs only the tests that name it** (#137 follow-up). Before, a changed `.sh` file made the
+  related check follow the whole module graph: 26 minutes for `guard-bash.sh`. Now the related tests of a `.sh` file
+  are the test files whose text names it (`guard-bash.sh`, not inside a longer name). If no test names it, the progress
+  log says so. Other languages keep the old fallback.
+- **The full check of a story does not rerun after a docs-only fix.** If the last `commands.full` in the run was
+  green and the fix tasks since then changed only `.md`, `.txt` or `.rst` files outside the test folders, gate:measure
+  reuses that green and names its commit. The command must be the same, because `gates.json` can be outside git. In
+  one story this saves 11.5 minutes.
+- **A red full check is retried on its red test files first.** After a fix task, gate:measure first runs the test
+  files the red full check named. If one is still red, the measurement is red and the whole suite does not run. If all
+  are green, the full check runs as before.
+- **`run --resume` kills what a driver killed with `kill -9` left behind** (stop1 AC-5). Such a driver cannot clean
+  up, so the processes of its check or call stay alive. Now `--resume` of that run finds every process with the run's
+  mark and a dead driver pid, and kills it and its children before the first step. It prints
+  `Cleanup after <step> (resume): …` and adds a cleanup record with when `resume`. A process of another run, or of a
+  live driver, stays. A new real-process test (`pnpm test:procs`) ends a run by `--cancel`, by `kill -9` of the
+  driver and by the check timeout, and checks that no process of the run is left.
+- **Ctrl-C no longer leaves a check's detached worker alive** (list 2 item 4). The group kill ended the check's
+  process before the watch saw the worker it started in its own session. On macOS a process that sets its title
+  hides its run mark, so cleanup could not find that worker. Now the first signal reads the process list into each
+  live watch before the group kill, so the worker and its children join by their parent.
+- **Every hook has a known behaviour when it fails itself** (K9). A gate or a guard blocks (exit 2, one line with the
+  cause and the fix) when jq is not on PATH, `gates.json` is not readable JSON, the hook input is empty or broken,
+  `gates-lib.sh` is missing, or the hook stops with an error inside. A helper exits 0 with one line and never blocks.
+  README, "When a hook fails itself", has the table.
+- **A broken `gates.json` now blocks every Bash command and every edit.** Before, the guards read it as "no config"
+  and let everything through. Only a human can fix the file: the agent cannot edit it. Check it with
+  `jq . .claude/gates.json`. Run `agent-stack update`, so your repo gets the new hooks.
+
 ## 0.6.12 — Narrow related check, full check at story end, preflight before push
 
 - **A base check red only by test time limits runs once more** (#134). Before, a loaded machine could stop the run,

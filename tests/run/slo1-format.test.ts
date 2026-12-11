@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { statsRun } from "../../src/run/stats/run.js";
-import type { RunFile } from "../../src/run/types.js";
+import { statsRun } from "../../src/run/reports/stats/run.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
 
 const NOW = new Date("2026-01-01T00:10:00Z");
 
@@ -89,6 +89,11 @@ describe("slo1 format", () => {
       "  error budget: spent — first pass, attempts per task below target; new features wait · based on 1 run",
       "  norm: no norm yet (1 finished run, need 3)",
       "  time per committed task: S — (target ≤ 20 min) · M — (target ≤ 20 min) · L — (target ≤ 20 min) · unknown 12.5 min (2 tasks)",
+      // The Factory block (factory numbers) follows the SLO blocks.
+      "Factory · 1 run (r-20261120-101500 to r-20261120-101500)",
+      "  share without a human: answers: no data · 100% of runs without a human answer (1/1)",
+      "  defects after merge (all releases): no data",
+      "  owner minutes per change: 0.0 min (2 committed tasks)",
     ]);
   });
 

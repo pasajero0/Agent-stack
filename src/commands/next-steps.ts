@@ -1,3 +1,4 @@
+/** The next-steps text that `generate` and `init` print after the harness is written. */
 import { log } from "../utils/logger.js";
 
 /** What to do right after the harness lands in a repo — shared by `generate` and `init`. */

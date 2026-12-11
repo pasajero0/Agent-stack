@@ -5,16 +5,17 @@
  * with `pnpm test:procs` (vitest project `procs`), and fail, not skip, where the list is closed.
  * Spec: docs/specs/watch1/SPEC.md, "Acceptance criteria" and "Constraints" (Tests).
  */
-import { spawn, type ChildProcess } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
+import { spawn } from "../child-env.js";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, appendFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { startRun } from "../../src/run/engine/index.js";
-import { cleanupLine, realProcesses, type CleanupRecord } from "../../src/run/leftovers.js";
-import { lockedRunState } from "../../src/run/store.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
+import { cleanupLine, realProcesses, type CleanupRecord } from "../../src/run/adapters/process/leftovers.js";
+import { lockedRunState } from "../../src/run/core/run-file/store.js";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 

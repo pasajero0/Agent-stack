@@ -2,16 +2,17 @@
  * effort1: implement takes its model and effort from the routing in gates.json; the argv and the head line show them.
  * Spec: docs/specs/effort1/SPEC.md (AC-2, AC-3, AC-4, AC-5, AC-7, AC-13, AC-17, AC-18, AC-24).
  */
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../child-env.js";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { newTask, type TaskInfo } from "../../src/run/engine/context.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { implementRoute } from "../../src/run/engine/plan-helpers.js";
-import { COMPLEXITIES, TIERS, type Routing } from "../../src/run/routing.js";
-import { runDir } from "../../src/run/store.js";
+import { newTask, type TaskInfo } from "../../src/run/adapters/run/context.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { implementRoute } from "../../src/run/flows/planner/plan-helpers.js";
+import type { Routing } from "../../src/run/core/types/types.js";
+import { COMPLEXITIES, TIERS } from "../../src/shared/routing-check.js";
+import { runDir } from "../../src/run/core/run-file/store.js";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { DESC, FAKE, impl, lines, makeFakeExecutable, repo, review, text, type Json, type Repo } from "./engine-fixture.js";
 import { plan, toPlanApprove, type PlanSubtask } from "./engine-story-fixture.js";
@@ -321,7 +322,7 @@ describe("implement route in a run", () => {
     const i = argv.indexOf("--model");
     expect(i).toBeGreaterThanOrEqual(0);
     expect(argv.slice(i, i + 4)).toEqual(["--model", "haiku", "--effort", "medium"]);
-    const head = /-> implement:task-1 · implement · haiku · medium · call 1\/\d+ \.\.\./;
+    const head = /-> implement:task-1 · implement · haiku · medium · call 2\/\d+ \.\.\./;
     expect(text(r)).toMatch(head);
     expect(readFileSync(join(runDir(r.dir, r.run().id), "progress.log"), "utf8")).toMatch(head);
   });

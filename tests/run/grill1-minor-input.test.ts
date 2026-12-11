@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 import { clarify, scout, TASK_DESC } from "./engine-story-fixture.js";
 
@@ -79,6 +79,12 @@ describe("grill1 minor input", () => {
     r.script([scout(), clarify({ minor: MINOR }), SPEC]);
     await resumeRun({ ...r.opts(), answers: ["", "m2 yes, by name", "", "", ""] });
     expect(r.run().answers?.[2]).toEqual({ question: MINOR[1]?.text, answer: "yes, by name", group: "minor", changed: true });
+  });
+
+  it("words1 AC-4: the size words task, story, epic are taken in any case", async () => {
+    const r = await waiting({ size: "story", split: [{ id: "C1", goal: "part one" }] });
+    expect(await resumeRun({ ...r.opts(), answers: ["", "m1 no", "", "EPIC"] }), text(r)).toBe(0);
+    expect(r.run().size).toBe("epic");
   });
 
   it("grill1 AC-21: with epic the minor prompt is read before the size and stored", async () => {

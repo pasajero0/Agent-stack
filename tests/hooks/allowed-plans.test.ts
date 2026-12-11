@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../child-env.js";
 import { cleanupProjects, deployHarness, patchGates } from "./fixture.js";
 
 afterAll(cleanupProjects);
@@ -37,7 +37,7 @@ describe("allowed: the Contract's table for the verifies of three plans (allow1 
     const stop14 = fixture.stop1[13]!;
     const grill10 = fixture.grill1[9]!;
     const expected = new Map<string, string>([
-      [stop14, "refused: not on the list: awk 'END{exit NR>400}' src/run/leftovers.ts\n"],
+      [stop14, "refused: not on the list: awk 'END{exit NR>400}' src/run/adapters/process/leftovers.ts\n"],
       [grill10, `refused: command substitution: ${grill10}\n`],
     ]);
 

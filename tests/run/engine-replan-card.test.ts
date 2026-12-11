@@ -5,8 +5,8 @@
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import type { CycleRecord } from "../../src/run/types.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import type { CycleRecord } from "../../src/run/core/types/types.js";
 import { makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, tasksJson } from "./engine-story-fixture.js";
 
@@ -77,7 +77,7 @@ describe("replan1: the changed-spec card (AC-1)", () => {
     expect(f).toContain("after p: the plan role rebuilds the sub-tasks not done; then gate:plan-approve");
     expect(f.indexOf("after a: back to gate:plan-approve with the same plan")).toBeLessThan(f.indexOf("after p: the plan role rebuilds the sub-tasks not done; then gate:plan-approve"));
     expect(r.run().card?.prompts[0]?.answers.map((a) => a.key)).toEqual(["a", "p", "r", "c"]);
-    expect(r.run().card?.prompts[0]?.answers[1]).toEqual({ key: "p", follows: "text", label: "approve, then rebuild the sub-tasks not done against the new spec" });
+    expect(r.run().card?.prompts[0]?.answers[1]).toEqual({ key: "p", word: "replan", follows: "text", label: "approve, then rebuild the sub-tasks not done against the new spec" });
   });
 
   it("replan1 AC-1: a criterion that changes only in whitespace is not listed as changed", async () => {
@@ -109,8 +109,6 @@ describe("replan1: the texts of a, r and c after a change (AC-9)", () => {
     await editAndShow(r, specMd().replace("SHALL say bye too.", "SHALL say bye twice."));
     r.out.length = 0;
     expect(await resumeRun({ ...r.opts(), answers: ["x"] })).toBe(1);
-    expect(text(r)).toContain(
-      "Answer a <reason> (approve, same plan), p <reason> (approve and rebuild the sub-tasks not done), r (restore the approved spec) or c (cancel)."
-    );
+    expect(text(r)).toContain("Answer approve (a) <text>, replan (p) <text>, restore (r) or cancel (c).");
   });
 });

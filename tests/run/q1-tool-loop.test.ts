@@ -2,8 +2,8 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { startRun } from "../../src/run/engine/index.js";
-import { trackRepeat, type RepeatState } from "../../src/run/model/result.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
+import { trackRepeat, type RepeatState } from "../../src/run/adapters/claude/result.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Json, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -15,7 +15,7 @@ const WARNING = /warning: the implement role made the same Bash call 5 times in 
 const runDirOf = (r: Repo): string => join(r.dir, ".claude/tmp/runs", r.run().id);
 const progress = (r: Repo): string => readFileSync(join(runDirOf(r), "progress.log"), "utf8");
 const callFile = (r: Repo): { loops?: { tool: string; repeats: number }[] } =>
-  JSON.parse(readFileSync(join(runDirOf(r), "calls", "1-implement.json"), "utf8")) as { loops?: { tool: string; repeats: number }[] };
+  JSON.parse(readFileSync(join(runDirOf(r), "calls", "2-implement.json"), "utf8")) as { loops?: { tool: string; repeats: number }[] };
 
 async function runWith(r: Repo, tools: Json[]): Promise<void> {
   r.script([{ ...impl({ writes: { "notes.txt": "n\n" } }), tools }]);

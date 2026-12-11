@@ -6,9 +6,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { loadRunConfig } from "../../src/run/config.js";
-import { cannotAnalyse, directImporters, relatedCommand, relatedSources } from "../../src/run/engine/related-files.js";
-import { startRun } from "../../src/run/engine/index.js";
+import { loadRunConfig } from "../../src/run/core/config/config.js";
+import { cannotAnalyse, directImporters, relatedCommand, relatedSources } from "../../src/run/blocks/check/related-files.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 
@@ -84,6 +84,52 @@ describe("Q1: directImporters", () => {
     git(dir, "add", "-A");
     rmSync(join(dir, "tests/gone.test.ts"));
     expect(directImporters(dir, ["src/a.ts"], globs)).toEqual([]);
+  });
+});
+
+describe("Q1: a changed shell script", () => {
+  let dir: string;
+  const globs = ["tests/*"];
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "q1-shell-"));
+    git(dir, "init", "-q");
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("Q1 sh: a script named by one test gives only that test", () => {
+    write(dir, "tests/guard.test.ts", 'run("guard-bash.sh");\n');
+    write(dir, "tests/other.test.ts", 'run("other.sh");\n');
+    expect(cannotAnalyse(dir, ["hooks/guard-bash.sh"])).toBeNull();
+    expect(directImporters(dir, ["hooks/guard-bash.sh"], globs)).toEqual(["tests/guard.test.ts"]);
+  });
+
+  it("Q1 sh: a script named by no test gives no test", () => {
+    write(dir, "tests/other.test.ts", 'run("other.sh");\n');
+    expect(directImporters(dir, ["hooks/guard-bash.sh"], globs)).toEqual([]);
+  });
+
+  it("Q1 sh: a script and a TS file give both sets", () => {
+    write(dir, "tests/guard.test.ts", 'run("guard-bash.sh");\n');
+    write(dir, "tests/a.test.ts", 'import "../src/a.js";\n');
+    expect(cannotAnalyse(dir, ["hooks/guard-bash.sh", "src/a.ts"])).toBeNull();
+    expect(directImporters(dir, ["hooks/guard-bash.sh", "src/a.ts"], globs)).toEqual(["tests/a.test.ts", "tests/guard.test.ts"]);
+  });
+
+  it("Q1 sh: a helper or a non-test file that names the script is never passed on", () => {
+    write(dir, "tests/guard.test.ts", 'import "./helper.js";\n');
+    write(dir, "tests/helper.ts", 'export const s = "guard-bash.sh";\n');
+    write(dir, "tests/notes.md", "guard-bash.sh\n");
+    expect(directImporters(dir, ["hooks/guard-bash.sh"], globs)).toEqual([]);
+  });
+
+  it("Q1 sh: the script name matches only at a boundary", () => {
+    write(dir, "tests/long.test.ts", 'run("guard-bash.sh");\n');
+    expect(directImporters(dir, ["hooks/bash.sh"], globs)).toEqual([]);
+    expect(directImporters(dir, ["hooks/guard-bash.sh"], globs)).toEqual(["tests/long.test.ts"]);
+  });
+
+  it("Q1 sh: a py file next to a script keeps the fallback", () => {
+    expect(cannotAnalyse(dir, ["hooks/guard-bash.sh", "tool.py"])).toBe("tool.py is not JavaScript or TypeScript");
   });
 });
 
@@ -225,6 +271,14 @@ describe("Q1: the related check item", () => {
     expect(cmds(r)).toEqual(["bash .git/test.sh"]);
     expect(progress(r)).toContain("\trelated:task-1\trelated check skipped: no test file imports a changed source file directly (src/lonely.ts)");
     expect(r.run().tasks[0]?.commit).not.toBeNull();
+  });
+
+  it("Q1 sh: a script no test names adds no test, and the progress log says why", async () => {
+    const r = stubbed(true);
+    r.script([impl({ writes: { "hooks/lonely.sh": "#!/bin/sh\n" } })]);
+    expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
+    expect(cmds(r)).toEqual(["bash .git/test.sh"]);
+    expect(progress(r)).toContain("\trelated:task-1\trelated check skipped: no test file imports or names a changed source file (hooks/lonely.sh)");
   });
 
   it("Q1: a changed file in another language sends every changed source file to the command, and the progress log says so", async () => {

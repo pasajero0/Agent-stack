@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { removedAcTitles } from "../../src/run/listed-changes.js";
+import { removedAcTitles } from "../../src/run/core/rules/listed-changes.js";
 
 /** A full-context diff from marked lines: " " kept, "-" old only, "+" new only. */
 const diff = (...lines: string[]): string => ["--- a/t.test.ts", "+++ b/t.test.ts", "@@ -1 +1 @@", ...lines].join("\n");

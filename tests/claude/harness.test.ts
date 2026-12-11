@@ -74,6 +74,13 @@ describe("buildHarnessFiles", () => {
     expect(rubric).toMatch(/recompute every example/i);
   });
 
+  it("T4d AC-6: the deployed code-reviewer flags a list or rule that already lives in another place", () => {
+    const rubric = byPath(".claude/agents/code-reviewer.md")!.content.replace(/\s+/g, " ");
+    expect(rubric).toContain(
+      "A list or rule the diff adds that already lives in another place (code, gates.json, gates.schema.json, a skill, an agent, a doc) is a **warning**; the finding names both places and which one should be the source.",
+    );
+  });
+
   it("v04 AC-75: ships the drive skill for the operator chat with each instruction the spec lists", () => {
     const f = byPath(".claude/skills/drive/SKILL.md");
     expect(f).toBeDefined();
@@ -83,7 +90,7 @@ describe("buildHarnessFiles", () => {
     expect(t).toContain("--status --json");
     expect(t).toContain("--resume <id> --answer");
     expect(t).toContain('Enter (accept the default) is `--answer ""`');
-    expect(t).toContain("say which key you sent");
+    expect(t).toContain("say which word you sent");
     expect(t).toContain("Do no step's work yourself");
     expect(t).toContain("Do not run `agent-stack update`");
     expect(t).toContain("Never merge, push or open a pull request yourself");

@@ -1,8 +1,8 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { startRun } from "../../src/run/engine/index.js";
-import { limitAnswers } from "../../src/run/engine/gates/limit.js";
-import type { Routing } from "../../src/run/routing.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
+import { limitAnswers } from "../../src/run/flows/gates/limit.js";
+import type { Routing } from "../../src/run/core/types/types.js";
 import { DESC, impl, makeFakeExecutable, repo, text } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

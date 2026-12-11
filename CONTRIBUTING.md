@@ -39,6 +39,7 @@ CI runs on every commit sent to `main`, `release/**` and `hotfix/**`, and on eve
 | `<stage>` | a commit `agent-stack run` makes for a stage with a folder in `docs/specs/`: `feat(c1): …` |
 | `task` | a commit of `agent-stack run task`: one change with no spec, `fix(task): …` |
 | `quick` | an old scope: new commits do not use it. It stays so commits made before ADR 0015 still pass |
+| `hire1` | an old scope: three commits made before the revert of its spec folder use it. New commits must not use it |
 
 Tests take the scope of the code they test: `test(hooks): …`.
 
@@ -102,7 +103,9 @@ For a release, raise the version in `package.json` first, then run the evals: th
 3. Second commit: the result file and the README eval line. The line names the version and the short commit
    (first 7 characters) of the first commit.
 4. Run `pnpm evals:check`. It exits 1, with one line per problem, if the README version is not the file's
-   `agentStack`, the file has `dirty: true`, or the README does not name the short commit. The publish workflow
+   `agentStack`, the file has `dirty: true`, the README does not name the short commit, the file's `agentStack` has
+   another major.minor than `package.json`, or its task count differs from the number of folders in `evals/tasks/`.
+   It also exits 1 if `package.json` or `evals/tasks/` is missing next to the README. The publish workflow
    runs it before `pnpm pack`. `pnpm test` does not run it: the README changes only at release.
 5. Retro: `docs/retro/<version>.md`, before the merge. It answers four questions with numbers that name their
    source: the numbers (wall time, commits, runs, cost, red CI pushes, evals, run speed, `health`), what went well,
@@ -113,6 +116,8 @@ For a release, raise the version in `package.json` first, then run the evals: th
    `baseBranch`). An item with `scope` `"release"` runs only on a `release/<version>` branch.
    `pnpm preflight --skip-slow` leaves out the items marked `slow`. It runs every other item, prints the result of
    each, and exits 1 if an item failed. It proves your OS and Node version only: CI still checks Linux.
+7. Audit: run `pnpm audit:release`. It writes `docs/audit/<version>.md` and exits 1 if a count is above its baseline or `CODEMAP.md` is stale.
+   Add `pnpm audit:release` to `.claude/gates.json → preflight` as the item `audit` (Owner).
 
 ## Defects
 

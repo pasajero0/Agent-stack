@@ -9,9 +9,9 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { transition } from "../../src/run/engine/transitions.js";
-import type { CycleRecord } from "../../src/run/types.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { transition } from "../../src/run/core/rules/transitions.js";
+import type { CycleRecord } from "../../src/run/core/types/types.js";
 import { impl, makeFakeExecutable, repo, review, sh, text, type Json, type Repo } from "./engine-fixture.js";
 import { clarify, patchRun, plan, scout, spec, SPEC_PATH, specMd, TASK_DESC, TASKS_PATH, twoTasksDone, TWO_TASKS, type PlanSubtask } from "./engine-story-fixture.js";
 

@@ -35,6 +35,15 @@ it here first.
   plan card, the operator recommended approval, and the task then ran them 68 times. Now the plan card warns.
 - **Build only from a recorded miss.** A new mechanism needs a failure it would have prevented, or a need of
   the stage. Parts nobody uses are measured (`agent-stack usage`) and removed.
+- **Used twice → one block.** Code used in one place stays where it is. Code with the same shape in two or more
+  places becomes one block with one entry and one test; the places pass their differences as data (a matryoshka:
+  the shared body inside, the differences around it). The plan role names the block a task extends; review
+  blocks a new copy of a block's shape; ratchet tests keep the count of copies and layer violations from growing
+  (ADR 0019). Recorded miss: `rule-in-two-places`, 10 defects (#8 to #148).
+- **Foundation never waits.** An item that stops rot (structure, reuse, one source of truth, a ratchet, decision
+  tracking) goes into the current release plan, never into the backlog. Recorded miss: the layer moves of ADR 0011
+  (planned for 0.6.8, not done by 0.6.13, #147) and the patterns skill approved 01/12 sat in the backlog.
+- **Install skills, build the line.** Outside skills are installed the normal way into `.claude/skills/` (any skill the user wants); the factory owns the pipeline: which task uses which skill (the planner), the contracts and the code checks around them. Replaces "Hire workers" (Owner 10/12 evening). The idea to copy outside skills and agents into the harness and pin them was tried on 9 and 10 December 2026 and dropped, because it took long to build and needed endless checking.
 - **One source of rules.** A rule lives in one place: a skill or an agent. The driver's steps load them and add
   only data and bounds, so a fix to an agent reaches the driver too. Recorded miss: the driver's own review
   text missed the agent's later fixes.
@@ -167,6 +176,9 @@ it here first.
 - **Step** — one unit of the pipeline the driver executes: scout, clarify, spec, plan, base-check, implement, checks,
   review, commit; a gate is a step that waits for the human. Not a *stage*: a stage is planned work with a
   spec.
+- **Generator** — a script that writes a file from the code (`pnpm codemap` writes `CODEMAP.md`). It is listed in
+  `commands.generate`. The driver runs it after implement and commits its output. No role edits its output by
+  hand (ADR 0019 section 4).
 - **Run** — one execution of the pipeline for one piece of work; its state is the **run file**
   (`.claude/tmp/runs/<run id>/run.json`), written only by the driver.
 - **Run environment** — the `env` object of the run file: the OS platform and release, the Node version, the
@@ -205,6 +217,8 @@ it here first.
   title, or has parent PID 1.
 - **Cleanup** — what the driver does after the group kill when a call or a check ends, also when the driver ends
   while one runs: it reads the process list and kills every leftover process. It never kills by name or folder.
+  A driver killed with SIGKILL (`kill -9`) cannot clean up. So `--resume` of its run, before the first step, kills
+  every process with this run's mark token and a dead driver pid, and their children (when `resume`).
   When the process list cannot be read (a closed sandbox), cleanup is off. Then the driver stops at
   gate:cleanup-off at the start of the run and at each resume, before the first step. The gate names the reason.
   `g` goes on without cleanup, and the driver records it in `run.json` `gates`; `c` cancels the run. If the run
@@ -241,6 +255,13 @@ it here first.
   card, passes the human's answer with `--answer`, and reports at the end. It does no step's work itself; the
   driver's roles do. By default (`codeBy` `"driver"`) spec-gate holds this: code edits outside `openPaths` and outside a
   driver call are refused. It speaks `language.chat` (English by default) and keeps terms in `language.terms`.
+- **Name glob** — a `testGlobs` entry whose last segment is a name pattern, such as `*.test.*` or `**/*.test.ts`. The
+  driver passes a changed file to the test file command only when its base name matches a name glob.
+- **Folder glob** — a `testGlobs` entry whose last segment is only `*` or `**`, such as `tests/*`. A file that matches
+  only a folder glob stays protected as a test file, but the driver does not pass it to the test file command.
+- **Test helper** — a file under a folder glob whose base name matches no name glob, such as `tests/arch/card-tree.ts`.
+  The driver does not run it alone; the related check and the full test command cover it. With no name glob in
+  `testGlobs`, no file is a helper.
 - **Related check** — the step that runs `commands.related` on the test files that import a changed source file
   directly (a static import or require of its relative path). It runs after the review passes or is skipped, right
   before the commit. A red one fails the attempt; an attempt the review rejects runs none. No key or no source file: no
@@ -255,6 +276,11 @@ it here first.
 - **Review depth** — how deep the review of a task goes: a **small review** for a diff of at most
   `run.smallReviewLines` (120) with none of the never-skipped files, else a **full review**. Both run on opus with
   the same prompt (Cheapen mechanics, never judgment); the depth is recorded on the task (ADR-0014).
+- **Limit reason** — why a run stops at the limit gate: one value of `LimitReason` (`src/run/core/types/types.ts`),
+  such as `attempts`, `fuse` or `decision`. A new reason extends that type.
+- **Setting** — a number or a list that bounds work, such as a timeout, attempts or allowed commands. It is a key of
+  `gates.json` with its default in `DEFAULTS` (`src/run/core/config/config.ts`), never a constant next to logic. Not
+  `TARGET_RANGE`: that is the table of SLO targets.
 - **Limit gate** — where a run stops when attempts run out, review findings stop shrinking, or the fuse
   blows: one more attempt (on the retry route), raise the fuse (only when the fuse blew), or cancel.
   - **Decision** reason: the spec or plan role asked the human instead of doing its job. The human answers,
@@ -303,6 +329,12 @@ it here first.
   or changes such a title, or an `expect` or `assert` call inside such a test, the driver stops at gate:limit with
   the reason `test-conflict`, and the human decides. Fixture data, comments and new assertions do not stop it. The
   file extension picks the language of the test file. In bats, a line with `[`, `run` or `assert` is an assertion.
+- **Answer word** — the name of a gate answer. Each gate answer has a word and a letter. The card shows the word
+  first, then the letter: `accept (a)`. One shared parser takes either; the word in any case, with its text after
+  it (`retry fix it` is `r fix it`). The words: `approve` (a), `accept` (a), `reject` (r), `retry` (r), `allow`
+  (a), `fix` (f), `limit` (f), `fixed` (v), `defer` (d), `edit` (e), `replan` (p), `restore` (r), `go-on` (g),
+  `cancel` (c). At the size prompt of gate:answers the words are `task`, `story`, `epic`. A card kept by an older
+  driver has no words: they come from the current card definition.
 - **Deferred task** — a plan task the human set aside at the limit gate (`d <reason>`). The driver saves its
   work as a patch in the run folder, resets the tree to the task's base, and goes on with the next task. A
   deferred task is not done: the accept card lists it with its reason, and the final check leaves it out.
@@ -422,6 +454,10 @@ it here first.
 - **Guards** — the blocking hooks that hold single actions: **guard-bash** (no push, no foreign package
   manager, ask before download-and-run or reading secrets), **guard-file** (harness files, lockfiles,
   generated files, `subtasks.json`).
+- **Helpers** — the hooks that never block: **post-edit-lint**, **session-start-context**, **stop-flag-reflect**.
+- **Fail closed / fail open** — what a hook does when it fails itself: jq is not on PATH, `gates.json` is broken,
+  the input is empty or broken, or an error inside. A gate or a guard fails closed: exit 2 and one line with the
+  cause and the fix. A helper fails open: exit 0 and one line. The table is in README, "When a hook fails itself".
 - **`gates.json`** — the project's settings for the gates. Yours: `update` never rewrites it, so new keys
   get defaults in code. One exception: `routing` has no default in code, so `update` adds the block when it is
   missing, and adds a missing top-level key of it (such as `scout`). It never changes a value that is there.
@@ -449,6 +485,13 @@ it here first.
 - **Seed files** — files `init` writes once and `update` leaves alone: `CLAUDE.md`, `CODEMAP.md`,
   `gates.json`, `settings.local.json`. One exception: `update` adds a missing `routing` block, or a missing top-level
   key of it, to `gates.json`.
+- **Factory numbers** — the three numbers of the `Factory` block of `run --stats`. They show how much the owner
+  works for the factory. With nothing to count, a number prints `no data`, never 0.
+  - **Share without a human** — the share of gate answers in the window whose ground is not human, and the share of
+    runs with no human-ground answer. An answer with no ground counts as human.
+  - **Defects after merge** — the defects in `docs/defects.md` whose `Escaped?` column starts with yes, counted per
+    release.
+  - **Owner minutes per change** — the waiting minutes of human-ground gate answers, divided by the committed tasks.
 
 ## Architecture
 
@@ -466,13 +509,32 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
 - **Dependency rule** — one entry of `gates.json → layers`: the files it covers may not add an import that
   matches its `forbid` patterns. arch-guard checks it. The key is named `layers`, but a rule can guard a module,
   a layer or the shared kernel.
+- **Ratchet** — a test that keeps a count of a bad thing (layer violations, callers outside one entry, copied code,
+  dead exports, files without a header, tests that read this repo's `.claude/` or leave temp folders) and its list in
+  `scripts/arch-baseline.json`. A higher count fails the test; a lower count fails it too, until the baseline is
+  lowered. So the count only goes down. Run: `pnpm arch-scan` (ADR 0019).
+- **Code map** — `CODEMAP.md`, written by `pnpm codemap` from the code: folders and their layer, each file with its
+  header line, folder imports, the blocks and the ratchet counts. Never edited by hand; a test fails when it is stale.
+  Roles read it instead of reading the code to find a block.
+- **Hired worker** — (retired 10/12) an outside skill copied into `templates/claude/workers/` and pinned by hash. Replaced by **Installed skill**.
+- **Installed skill** — a skill in `.claude/skills/` that the user installed (for example `npx skills add mattpocock/skills --skill=tdd`). The planner names, per task, the installed skills it uses; driver roles call them with the `Skill` tool; the progress log shows each call (ADR 0019 §4).
+- **Release audit** — `pnpm audit:release`: the ratchet counts, the complexity count and the code map freshness
+  against their baselines, written to `docs/audit/<version>.md`; exit 1 when a count grew or the map is stale.
 - **Quality floor** — the quality measures that must not drop while the driver is made faster: evals with
   traps, zero weakened tests, zero "done" on red, no growth in `health`, green CI. Each speed measure is read
   together with it (`docs/driver-tuning.md`).
-- **Task brief** — (proposed, not built) the short plan every task starts from: type (bug / change / refactor),
-  goal, current → expected behaviour, what must stay, impact (who uses what changes), size with no default, proof
-  by type, verify. Rule: no work without a plan entry. A brief that shows size L, a new contract, wide impact or a
-  critical file escalates the work to a story. Draft ADR: `.claude/tmp/adr-task-brief-draft.md`.
+- **Task brief** — the short plan every task run starts from: the plan role writes it after base-check and before
+  implement; the driver checks it and commits it alone as `docs/tasks/<run-id>.md`. Built (taskplan1): goal, size
+  (S / M / L · complexity, no default; `--cell` wins), the files to change, each new thing with its folder and the
+  list it extends, verify. The review role blocks a new file the brief does not name. Not built yet (ADR 0018): type
+  (bug / change / refactor), current → expected behaviour, what must stay, impact, escalation to a story.
+- **Architecture card** — the first section of `CODEMAP.md`, generated by `scripts/codemap.mjs`: the layers and who
+  may import whom, the table "kind of new thing → folder → list it extends", and the blocks with their entry
+  functions. The plan, implement and review roles get it in their prompts (taskplan1).
+- **Building block** — one of the six parts every piece of work is made of: task brief, document, code, check,
+  review, gate. Each has one description, used by every cycle (`docs/architecture.md` → Building blocks and cycles).
+- **Cycle** — an assembly of building blocks for one kind of work: document, task, fix, story, release, night. A
+  cycle adds no own copy of a block. Not the **Task cycle** alone: that is the task's assembly inside the driver.
 - **Assurance level** — (proposed, not built) how strict the driver is with a piece of code, set by how critical
   that code is: **critical** (for example payments or sign-up), **standard**, **fast**. A level picks the route,
   the review, the scope of checks and the attempts. The rule behind it: quality costs time, so it is bought on

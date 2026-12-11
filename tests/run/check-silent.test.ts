@@ -7,10 +7,10 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cleanupProjects, write } from "../hooks/fixture.js";
-import { runCheck } from "../../src/run/checks.js";
-import { loadRunConfig } from "../../src/run/config.js";
+import { runCheck } from "../../src/run/blocks/check/checks.js";
+import { loadRunConfig } from "../../src/run/core/config/config.js";
 import { runSettingDefaults } from "../../src/claude/gates.js";
-import { startRun } from "../../src/run/engine/index.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
 import { DESC, impl, makeFakeExecutable, quickRepo, text, type Json, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -133,6 +133,6 @@ describe("Q1 silent: a driver check", () => {
     expect(r.run().tasks[0]?.attempts).toBe(2);
     // Two silent runs in the first attempt, one green run in the second.
     expect(runs(r.dir)).toBe(3);
-    expect(r.logged()[1]?.prompt).toMatch(/timed out.*silent 0\.02 min.*checkSilentMin/);
+    expect(r.logged()[2]?.prompt).toMatch(/timed out.*silent 0\.02 min.*checkSilentMin/);
   });
 });

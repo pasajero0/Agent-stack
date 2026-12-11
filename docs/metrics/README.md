@@ -175,6 +175,7 @@ One row per row of the table in `docs/defects.md`. Sorted by `number`.
 | `class` | the defect class |
 | `guarded` | whether a guard now stops it |
 | `release` | the release that fixed it |
+| `escaped` | `yes` when the `Escaped?` column of the defect starts with yes, else `no` |
 
 ## `health.csv`
 

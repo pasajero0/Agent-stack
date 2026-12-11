@@ -2,7 +2,7 @@
  * Q1: the scout call has its own caps: 3 minutes and 20 turns, never above the shared limits.
  */
 import { describe, expect, it } from "vitest";
-import { callLimits } from "../../src/run/engine/call-limits.js";
+import { callLimits } from "../../src/run/blocks/role/call-limits.js";
 
 describe("callLimits (Q1)", () => {
   it("Q1: with the default shared limits the scout gets 3 minutes and 20 turns", () => {

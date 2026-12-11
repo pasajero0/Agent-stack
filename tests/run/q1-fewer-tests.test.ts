@@ -7,9 +7,9 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, patchGates, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { earlierGreenRun, headTree } from "../../src/run/engine/test-files.js";
-import { writeRun } from "../../src/run/store.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { earlierGreenRun, headTree } from "../../src/run/blocks/check/test-files.js";
+import { writeRun } from "../../src/run/core/run-file/store.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -62,12 +62,12 @@ describe("Q1: fewer tests in a driver run", () => {
     expect(skipped(r)).toBe(false);
   });
 
-  it("Q1 AC-1: a green gate:measure records the tree, and the next run's base-check is skipped on that tree", async () => {
+  it("Q1 AC-1: a green run records its tree in greenRuns, and the next run's base-check is skipped on that tree", async () => {
     const r = stubbed();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } }), impl({ writes: { "README.md": "# demo\nfixed again\n" } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
     const first = r.run();
-    expect(first.greenTree).toMatch(/^[0-9a-f]{40}$/);
+    expect(first.greenTree).toBeUndefined();
     const before = log(r).length;
     r.out.length = 0;
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: "Fix the README line again" }), text(r)).toBe(0);
@@ -120,11 +120,14 @@ describe("Q1: fewer tests in a driver run", () => {
     expect(log(r).length - before).toBe(2);
   });
 
-  it("Q1 AC-1: a green gate:measure saves the test command next to the tree", async () => {
+  it("K5: a green gate:measure on a clean tree leaves greenTree and greenTestCmd unset", async () => {
     const r = stubbed();
     r.script([impl({ writes: { "README.md": "# demo\nfixed\n" } })]);
     expect(await startRun({ ...r.opts({ gate: ["a"] }), mode: "task", description: DESC }), text(r)).toBe(0);
-    expect(r.run().greenTestCmd).toBe("bash .git/test.sh");
+    const run = r.run();
+    expect(run.next).toBe("gate:accept");
+    expect(run.greenTree).toBeUndefined();
+    expect(run.greenTestCmd).toBeUndefined();
   });
 
   it("Q1 AC-1: base-check runs the test command when the saved test command is another one or is missing", async () => {

@@ -2,8 +2,8 @@
 // runs one check. Run: node --experimental-transform-types --no-warnings --import ./ts-loader.mjs driver-hup.mjs
 //   <cmd> <cwd> <with-signal|no-signal>
 // with-signal passes the abort signal to runCheck, as the driver does; no-signal leaves only killLiveGroups.
-import { runCheck } from "../../src/run/checks.ts";
-import { abortOnSignals } from "../../src/run/engine/signals.ts";
+import { runCheck } from "../../src/run/blocks/check/checks.ts";
+import { abortOnSignals } from "../../src/run/adapters/process/signals.ts";
 
 const [cmd, cwd, mode] = process.argv.slice(2);
 const s = abortOnSignals();

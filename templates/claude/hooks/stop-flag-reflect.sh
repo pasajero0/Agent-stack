@@ -2,8 +2,17 @@
 # Stop — fires every assistant turn. Keep work tiny.
 # If any memory file changed since session start, raise the /reflect-pending flag.
 set -euo pipefail
+# A helper (gates-lib, K9): when it cannot do its job, one line and exit 0 — exit 2 here would stop the turn ending.
+. "$(dirname "$0")/gates-lib.sh"
+fail_open
+if ! command -v jq >/dev/null 2>&1; then
+  cat >/dev/null
+  note "stop-flag-reflect: jq is not on PATH, so the /reflect check was skipped. Install jq."
+  exit 0
+fi
+read_input || { note "stop-flag-reflect: $INPUT_BROKEN, so the /reflect check was skipped."; exit 0; }
 
-input=$(cat)
+input=$HOOK_INPUT
 session_id=$(echo "$input" | jq -r '.session_id // "unknown"')
 # Same folder as session-start-context.sh; the OS sandbox lets Bash write only under $TMPDIR.
 tmpbase="${TMPDIR:-/tmp}"

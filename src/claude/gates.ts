@@ -1,4 +1,6 @@
-import { SKIP_MARKS } from "../run/engine/skip-marks.js";
+/** The types and the builder of the gates config (`.claude/gates.json`) that the harness deploys. */
+import { SKIP_MARKS } from "../shared/skip-marks.js";
+import { DEFAULT_STAGE_PATTERN } from "../shared/stage-pattern.js";
 import type { HarnessParams } from "../detect/harness-params.js";
 import { detectedDomains } from "./sandbox.js";
 
@@ -96,7 +98,7 @@ export const CHEAT_PATTERNS = [
   "//[[:space:]]*nolint",
 ];
 
-export const INSTALL_PATTERNS = [
+const INSTALL_PATTERNS = [
   // flags may come first: `pnpm add -D vitest`, `npm i --save x`; a flag stops at a shell operator, so
   // `pnpm i --frozen-lockfile; pnpm test` is no package. A bare `pnpm install` is guard-bash's own check.
   "(pnpm|npm|yarn|bun)[[:space:]]+(add|install|i)([[:space:]]+-[^[:space:];&|<>()]+)*[[:space:]]+[^-[:space:];&|<>()]",
@@ -120,9 +122,6 @@ export const INSTALL_PATTERNS = [
 export function monorepoDocsLayout(docsDir: string): string[] {
   return [`${docsDir}*`, "apps/*/README.md", "packages/*/README.md", "packages/*/CHANGELOG.md", ".claude/*", ".github/*"];
 }
-
-/** Default `stagePattern`: the stage id is the leading letters+digits of the branch's last segment. */
-export const DEFAULT_STAGE_PATTERN = "^([A-Za-z]+[0-9]+)([-_.]|$)";
 
 /**
  * The run settings the driver reads, with their defaults (Q1). `generate` writes them into a new gates.json, and

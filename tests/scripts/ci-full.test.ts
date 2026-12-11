@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../child-env.js";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 

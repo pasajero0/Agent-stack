@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { startRun } from "../../src/run/engine/index.js";
+import { startRun } from "../../src/run/flows/runner/index.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -52,7 +52,7 @@ describe("Q1: the checks stop at the first red check", () => {
     expect(r.out).toContain(`check 2/2: not run · ${LINT}`);
     expect(text(r)).not.toContain(RELATED);
     expect(r.run().tasks[0]?.checks.map((c) => c.cmd)).toEqual([TEST]);
-    expect(r.logged()[1]?.prompt).toContain(`Check failed: \`${TEST}\` exited 1.`);
+    expect(r.logged()[2]?.prompt).toContain(`Check failed: \`${TEST}\` exited 1.`);
   });
 
   it("Q1: a green run runs all of the checks, in their order", async () => {

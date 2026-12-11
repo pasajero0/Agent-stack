@@ -7,9 +7,9 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, patchGates, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { allowedList, checkAllowed } from "../../src/run/allow-list.js";
-import { listRuns, readLock } from "../../src/run/store.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { allowedList, checkAllowed } from "../../src/run/core/config/allow-list.js";
+import { listRuns, readLock } from "../../src/run/core/run-file/store.js";
 import { DESC, impl, makeFakeExecutable, repo, sh, text, type Repo } from "./engine-fixture.js";
 import { TASK_DESC } from "./engine-story-fixture.js";
 
@@ -108,7 +108,7 @@ describe("allow1: the start check", () => {
     expect(text(r)).toBe(`gates.json commands.test is refused by the allow list (not on the list: true): true. ${ADD} Allowed: test`);
     expect(runFile(r)).toBe(before.run);
     expect(lockFile(r)).toBe(before.lock);
-    expect(r.logged().length).toBe(1);
+    expect(r.logged().length).toBe(2);
 
     // AC-7: once the check passes, the resumed run at gate:limit shows the gate again.
     writeFileSync(join(r.dir, ".claude/gates.json"), gates);
@@ -116,7 +116,7 @@ describe("allow1: the start check", () => {
     expect(await resumeRun({ ...r.opts() }), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:limit");
     expect(text(r)).toContain("the API key is missing");
-    expect(r.logged().length).toBe(1);
+    expect(r.logged().length).toBe(2);
   });
 });
 

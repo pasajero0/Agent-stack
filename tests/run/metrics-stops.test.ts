@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { collectStats } from "../../src/run/stats/collect.js";
-import { STOP_REASONS } from "../../src/run/stats/count.js";
-import { METRICS_FORMAT, toCsv, type Cell } from "../../src/run/metrics/csv.js";
-import { RUNS_COLUMNS, runsRows } from "../../src/run/metrics/runs-table.js";
-import { STOPS_COLUMNS, stopsRows } from "../../src/run/metrics/stops-table.js";
-import type { GateRecord, RunFile } from "../../src/run/types.js";
+import { collectStats } from "../../src/run/reports/stats/collect.js";
+import { STOP_REASONS } from "../../src/run/reports/stats/count.js";
+import { METRICS_FORMAT, toCsv, type Cell } from "../../src/run/reports/metrics/csv.js";
+import { RUNS_COLUMNS, runsRows } from "../../src/run/reports/metrics/runs-table.js";
+import { STOPS_COLUMNS, stopsRows } from "../../src/run/reports/metrics/stops-table.js";
+import type { GateRecord, RunFile } from "../../src/run/core/types/types.js";
 
 const NOW = new Date("2026-01-05T00:10:00Z");
 

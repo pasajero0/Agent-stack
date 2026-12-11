@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
 import { DESC, impl, makeFakeExecutable, repo, review, sh, text, type Json, type Repo } from "./engine-fixture.js";
 import { patchRun, plan, prompter, SPEC_PATH, toPlanApprove, twoTasksDone } from "./engine-story-fixture.js";
 
@@ -15,7 +15,7 @@ const T2_DONE = (): Json[] => [impl({ writes: { "bye.txt": "bye\n" }, subject: "
 const REFUSED = "The gate keeps waiting; nothing was applied.";
 const NO_REASON = "Answer d and the reason for deferring the task.";
 const BAD_REASON = "The reason must be one line of at most 200 characters.";
-const OLD_INVALID = "Answer r (retry, text may follow), v (fixed by hand) or c (cancel).";
+const OLD_INVALID = "Answer retry (r), fixed (v) or cancel (c).";
 
 const patchRel = (r: Repo, task = "T1"): string => `.claude/tmp/runs/${r.run().id}/deferred-${task}.patch`;
 const t1 = (r: Repo) => {
@@ -174,7 +174,7 @@ describe("defer1: refused d answers", () => {
     await toPlanApprove(r, [plan(), impl({ status: "TEST_CONFLICT", conflict, writes: T1_WORK })]);
     expect(await resumeRun({ ...r.opts({ gate: ["a"] }) }), text(r)).toBe(3);
     expect(r.run()).toMatchObject({ next: "gate:limit", limitReason: "test-conflict" });
-    await expectDeferRefused(r, "d too hard", "Answer r and your answer, or c (cancel).");
+    await expectDeferRefused(r, "d too hard", "Answer retry (r) <text> or cancel (c).");
   });
 
   it("defer1 AC-8: d for a fix task F<k> is refused with today's text", async () => {

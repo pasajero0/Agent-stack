@@ -1,3 +1,4 @@
+/** The `detect` command: it prints the Claude Code install, the sandbox tools and the project facts. */
 import chalk from "chalk";
 import { detect } from "../claude/provider.js";
 import { sandboxReadiness } from "../claude/sandbox.js";

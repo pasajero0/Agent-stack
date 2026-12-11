@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { collectStats } from "../../src/run/stats/collect.js";
-import { METRICS_FORMAT, toCsv, type Cell } from "../../src/run/metrics/csv.js";
-import { STEPS_COLUMNS, stepsRows } from "../../src/run/metrics/steps-table.js";
-import type { RunFile } from "../../src/run/types.js";
+import { collectStats } from "../../src/run/reports/stats/collect.js";
+import { METRICS_FORMAT, toCsv, type Cell } from "../../src/run/reports/metrics/csv.js";
+import { STEPS_COLUMNS, stepsRows } from "../../src/run/reports/metrics/steps-table.js";
+import type { RunFile } from "../../src/run/core/types/types.js";
 
 const NOW = new Date("2026-01-05T00:10:00Z");
 

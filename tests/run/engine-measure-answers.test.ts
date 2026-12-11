@@ -7,9 +7,9 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { chmodSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { fixComment } from "../../src/run/engine/gates/common.js";
-import { overLimitFiles } from "../../src/run/engine/gates/measure.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { fixComment } from "../../src/run/blocks/gate/common.js";
+import { overLimitFiles } from "../../src/run/flows/gates/measure.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -168,7 +168,7 @@ describe("measure2: the answers at gate:measure", () => {
     const r = await stopped();
     const before = r.run().gates.length;
     expect(await resumeRun({ ...r.opts({ gate: ["x"] }) }), text(r)).toBe(3);
-    expect(text(r)).toContain("Answer f (fix, then a text), a (accept, then a reason) or c (cancel).");
+    expect(text(r)).toContain("Answer fix (f) <text>, accept (a) <reason> or cancel (c).");
     expect(r.run().gates.length).toBe(before);
   });
 });

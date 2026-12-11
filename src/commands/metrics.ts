@@ -7,19 +7,20 @@
  */
 import * as nodeFs from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { archiveRuns } from "../run/metrics/archive.js";
-import { type Cell, toCsv } from "../run/metrics/csv.js";
-import { RUNS_COLUMNS, runsRows } from "../run/metrics/runs-table.js";
-import { STEPS_COLUMNS, stepsRows } from "../run/metrics/steps-table.js";
-import { STOPS_COLUMNS, stopsRows } from "../run/metrics/stops-table.js";
-import { GATES_COLUMNS, gatesRows } from "../run/metrics/gates-table.js";
-import { CALLS_COLUMNS, callsRows } from "../run/metrics/calls-table.js";
-import { EVALS_COLUMNS, evalsTable } from "../run/metrics/evals-table.js";
-import { DEFECTS_COLUMNS, defectsTable } from "../run/metrics/defects-table.js";
-import { HEALTH_COLUMNS, healthTable } from "../run/metrics/health-table.js";
-import { TASKS_COLUMNS, tasksRows } from "../run/metrics/tasks-table.js";
-import { collectStats } from "../run/stats/collect.js";
-import { clean } from "../run/stats/format.js";
+import { commitLines } from "../run/adapters/git/git.js";
+import { archiveRuns } from "../run/reports/metrics/archive.js";
+import { type Cell, toCsv } from "../run/reports/metrics/csv.js";
+import { RUNS_COLUMNS, runsRows } from "../run/reports/metrics/runs-table.js";
+import { STEPS_COLUMNS, stepsRows } from "../run/reports/metrics/steps-table.js";
+import { STOPS_COLUMNS, stopsRows } from "../run/reports/metrics/stops-table.js";
+import { GATES_COLUMNS, gatesRows } from "../run/reports/metrics/gates-table.js";
+import { CALLS_COLUMNS, callsRows } from "../run/reports/metrics/calls-table.js";
+import { EVALS_COLUMNS, evalsTable } from "../run/reports/metrics/evals-table.js";
+import { DEFECTS_COLUMNS, defectsTable } from "../run/reports/metrics/defects-table.js";
+import { HEALTH_COLUMNS, healthTable } from "../run/reports/metrics/health-table.js";
+import { TASKS_COLUMNS, tasksRows } from "../run/reports/metrics/tasks-table.js";
+import { collectStats } from "../run/reports/stats/collect.js";
+import { clean } from "../run/reports/stats/format.js";
 import { outOf } from "../utils/out-of.js";
 
 /** The default out folder, relative to the repo. */
@@ -96,7 +97,7 @@ export async function metricsCommand(options: MetricsOptions, io: MetricsIo = {}
   for (const line of [...evals.skipped, ...defects.skipped, ...health.skipped]) out(clean(line));
 
   const tables: [string, readonly string[], Cell[][]][] = [
-    ["runs.csv", RUNS_COLUMNS, runsRows(counted, projectDir)],
+    ["runs.csv", RUNS_COLUMNS, runsRows(counted, (commit) => commitLines(projectDir, commit))],
     ["steps.csv", STEPS_COLUMNS, stepsRows(projectDir, counted)],
     ["stops.csv", STOPS_COLUMNS, stopsRows(counted)],
     ["gates.csv", GATES_COLUMNS, gatesRows(counted)],

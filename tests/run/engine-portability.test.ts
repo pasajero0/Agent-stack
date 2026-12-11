@@ -6,8 +6,8 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git } from "../hooks/fixture.js";
-import { resumeRun, startRun } from "../../src/run/engine/index.js";
-import { listRuns, readLock } from "../../src/run/store.js";
+import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
+import { listRuns, readLock } from "../../src/run/core/run-file/store.js";
 import { DESC, impl, makeFakeExecutable, repo, sh, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
@@ -69,13 +69,13 @@ describe("checks1: the portability skill at the start of a run", () => {
     r.script([impl({ status: "BLOCKED", report: "the API key is missing" }), impl({ model: "opus", writes: { "README.md": "# demo\nok\n" } })]);
     expect(await startTask(r), text(r)).toBe(3);
     expect(r.run().next).toBe("gate:limit");
-    expect(r.logged().length).toBe(1);
+    expect(r.logged().length).toBe(2);
     removeSkill(r);
     r.out.length = 0;
     expect(await resumeRun({ ...r.opts({ gate: ["r"] }) })).toBe(1);
     expect(text(r)).toContain(`skill not found: ${join(r.dir, SKILL)} (run agent-stack update)`);
     expect(r.run().next).toBe("implement:task-1");
-    expect(r.logged().length).toBe(1);
+    expect(r.logged().length).toBe(2);
     expect(existsSync(join(r.dir, LOCK))).toBe(true);
   });
 });
