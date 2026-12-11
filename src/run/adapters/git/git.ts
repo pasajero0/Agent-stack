@@ -35,7 +35,8 @@ export function git(dir: string, args: string[], input?: string, env?: Record<st
   return { ok: code === 0, code, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
 
-function mustGit(dir: string, args: string[]): string {
+/** Runs `git <args>` in `dir` and returns stdout; throws a RunError on a non-zero exit. */
+export function mustGit(dir: string, args: string[]): string {
   const r = git(dir, args);
   if (!r.ok) {
     throw new RunError(`git ${args.join(" ")} failed: ${(r.stderr || r.stdout).trim()}`, 1);

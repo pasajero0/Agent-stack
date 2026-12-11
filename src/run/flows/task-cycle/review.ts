@@ -3,7 +3,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { git, untrackedPaths } from "../../adapters/git/git.js";
+import { git, mustGit, untrackedPaths } from "../../adapters/git/git.js";
 import { unplannedFiles } from "../../core/rules/unplanned.js";
 import { briefFile } from "../planner/steps-brief.js";
 import { isFixId } from "../../core/rules/task-ids.js";
@@ -52,7 +52,7 @@ function taskDiffText(dir: string, base: string, spec: string | null = null): st
  */
 function unplannedOf(ctx: Ctx, dir: string, base: string, taskId: string, brief: { files: string[] } | undefined): string[] {
   if (brief === undefined || isFixId(taskId)) return [];
-  const names = (args: string[]): string[] => git(dir, ["diff", "--name-only", "--no-renames", "-z", ...args, base, "--", ".", ":(exclude).claude/tmp"]).stdout.split("\0").filter((p) => p !== "");
+  const names = (args: string[]): string[] => mustGit(dir, ["diff", "--name-only", "--no-renames", "-z", ...args, base, "--", ".", ":(exclude).claude/tmp"]).split("\0").filter((p) => p !== "");
   const added = [...names(["--diff-filter=A"]), ...untrackedPaths(dir)];
   const file = briefFile(ctx.run.id);
   return unplannedFiles(added, brief, names([]).includes(file) ? file : null);

@@ -2,8 +2,11 @@
  * taskplan1: the review prompt gets the task brief and the unplanned files; the gate:accept card shows the Brief line.
  * Spec: docs/specs/taskplan1/SPEC.md, AC-6, AC-11, AC-12, AC-16.
  */
-import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { spawnSync } from "../child-env.js";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { unplannedFiles } from "../../src/run/core/rules/unplanned.js";
 import { reviewPrompt } from "../../src/run/adapters/prompts/prompts-task.js";
 import { briefCardLine } from "../../src/run/flows/planner/steps-brief.js";
@@ -72,5 +75,31 @@ describe("taskplan1 brief review: accept card", () => {
     expect(briefCardLine("r-1", { goal: "Do the thing", tier: "M", complexity: "medium" })).toBe(
       "Brief: docs/tasks/r-1.md — Do the thing (M · medium)"
     );
+  });
+});
+
+vi.mock("../../src/run/flows/task-cycle/implement.js", async (orig) => ({
+  ...(await orig<typeof import("../../src/run/flows/task-cycle/implement.js")>()),
+  lastImplement: () => ({ report: "done" }),
+}));
+
+describe("taskplan1 brief review: a failing git read", () => {
+  it("taskplan1 AC-11: the review step throws when git cannot read the added paths", async () => {
+    const { review } = await import("../../src/run/flows/task-cycle/review.js");
+    const dir = mkdtempSync(join(tmpdir(), "tp1-review-"));
+    try {
+      spawnSync("git", ["init", "-q"], { cwd: dir });
+      // A base that git does not know: the untracked read works, the diff against the base fails.
+      const task = { id: "task-1", taskBase: "no-such-ref", notes: [], tier: "medium" };
+      const ctx = {
+        projectDir: dir,
+        cfg: {},
+        run: { id: "r-1", mode: "task", stage: null, next: "review", tasks: [task] },
+        mode: { taskInfo: () => ({ desc: "d", criteria: [], verify: "true", brief: { value: brief, text: "brief" } }) },
+      } as unknown as Parameters<typeof review>[0];
+      await expect(review(ctx, "task-1")).rejects.toThrow(/git diff --name-only --no-renames -z --diff-filter=A .* failed/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
