@@ -9,10 +9,11 @@ import { posix, walk } from "./core.mjs";
 
 export const DEAD_ENTRY_FILES = ["src/index.ts", "src/cli.ts"];
 
+const hasMod = (n, kind) => (ts.getModifiers(n) || []).some((m) => m.kind === kind);
+
 /** Names exported by a source file, as written for the outside. Re-exports with `from` are pass-through: not listed. */
 function exportedNames(sf) {
   const names = [];
-  const hasMod = (n, kind) => (ts.getModifiers(n) || []).some((m) => m.kind === kind);
   const bindings = (b) => {
     if (ts.isIdentifier(b)) names.push(b.text);
     else for (const el of b.elements) if (ts.isBindingElement(el)) bindings(el.name);
@@ -38,10 +39,11 @@ const isTypeLike = (st) =>
 /**
  * Exported types, interfaces and enums of a file that an exported declaration of the same file reaches: directly, or
  * through another type of the file. A caller of an exported function never imports the types of its parameters.
- * Roots are the exported declarations that are not types (functions, constants, classes, `export default`).
+ * Roots are the exported declarations that are not types (functions, constants, classes, `export default`). Only the
+ * signature counts: type parameters, parameters, return type, the annotation of a constant, class heritage and public
+ * members. A function body and a constant initializer do not count.
  */
 function typesReachedInFile(sf) {
-  const hasMod = (n, kind) => (ts.getModifiers(n) || []).some((m) => m.kind === kind);
   const typeDecls = new Map(); // name -> declaration node
   const valueDecls = new Map(); // name -> declaration node
   const roots = [];
@@ -51,8 +53,9 @@ function typesReachedInFile(sf) {
     else if (ts.isVariableStatement(st)) {
       for (const d of st.declarationList.declarations) if (ts.isIdentifier(d.name)) valueDecls.set(d.name.text, st);
     } else if ((ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st)) && st.name) valueDecls.set(st.name.text, st);
-    if (ts.isExportAssignment(st)) roots.push(st);
-    else if (ts.isExportDeclaration(st)) {
+    if (ts.isExportAssignment(st)) {
+      if (ts.isIdentifier(st.expression)) clauseNames.push(st.expression.text);
+    } else if (ts.isExportDeclaration(st)) {
       if (!st.moduleSpecifier && st.exportClause && ts.isNamedExports(st.exportClause)) {
         for (const el of st.exportClause.elements) clauseNames.push((el.propertyName ?? el.name).text);
       }
@@ -61,18 +64,62 @@ function typesReachedInFile(sf) {
   for (const n of clauseNames) if (valueDecls.has(n)) roots.push(valueDecls.get(n));
   const reached = new Set();
   const queue = [];
-  const scan = (node) => {
-    const visit = (n) => {
-      if (ts.isIdentifier(n) && typeDecls.has(n.text) && !reached.has(n.text)) {
-        reached.add(n.text);
-        queue.push(typeDecls.get(n.text));
-      }
-      ts.forEachChild(n, visit);
-    };
-    visit(node);
+  const hit = (name, shadow) => {
+    if (shadow.has(name) || reached.has(name) || !typeDecls.has(name)) return;
+    reached.add(name);
+    queue.push(typeDecls.get(name));
   };
-  for (const r of roots) scan(r);
-  while (queue.length) scan(queue.pop());
+  const leftmost = (e) => {
+    let x = e;
+    while (ts.isQualifiedName(x) || ts.isPropertyAccessExpression(x)) x = ts.isQualifiedName(x) ? x.left : x.expression;
+    return ts.isIdentifier(x) ? x.text : null;
+  };
+  const withParams = (node, shadow) => {
+    if (!node.typeParameters || !node.typeParameters.length) return shadow;
+    return new Set([...shadow, ...node.typeParameters.map((p) => p.name.text)]);
+  };
+  // Type positions only: a property name, a local or a value expression with the same text does not count.
+  const visit = (n, shadow) => {
+    const sh = withParams(n, shadow);
+    if (ts.isTypeReferenceNode(n)) {
+      const name = leftmost(n.typeName);
+      if (name) hit(name, sh);
+    } else if (ts.isExpressionWithTypeArguments(n)) {
+      const name = leftmost(n.expression);
+      if (name) hit(name, sh);
+    }
+    ts.forEachChild(n, (c) => visit(c, sh));
+  };
+  const signature = (node, shadow) => {
+    const sh = withParams(node, shadow);
+    for (const p of node.typeParameters ?? []) visit(p, sh);
+    for (const p of node.parameters ?? []) if (p.type) visit(p.type, sh);
+    if (node.type) visit(node.type, sh);
+    return sh;
+  };
+  const isHidden = (m) =>
+    (m.name && ts.isPrivateIdentifier(m.name)) ||
+    hasMod(m, ts.SyntaxKind.PrivateKeyword) ||
+    hasMod(m, ts.SyntaxKind.ProtectedKeyword);
+  const root = (st) => {
+    if (ts.isFunctionDeclaration(st)) signature(st, new Set());
+    else if (ts.isVariableStatement(st)) {
+      for (const d of st.declarationList.declarations) if (d.type) visit(d.type, new Set());
+    } else if (ts.isClassDeclaration(st)) {
+      const sh = withParams(st, new Set());
+      for (const p of st.typeParameters ?? []) visit(p, sh);
+      for (const h of st.heritageClauses ?? []) visit(h, sh);
+      for (const m of st.members) {
+        if (isHidden(m)) continue;
+        if (ts.isConstructorDeclaration(m) || ts.isMethodDeclaration(m) || ts.isGetAccessorDeclaration(m) || ts.isSetAccessorDeclaration(m)) {
+          signature(m, sh);
+        } else if (ts.isPropertyDeclaration(m) && m.type) visit(m.type, sh);
+        else if (ts.isIndexSignatureDeclaration(m)) signature(m, sh);
+      }
+    }
+  };
+  for (const r of roots) root(r);
+  while (queue.length) visit(queue.pop(), new Set());
   return reached;
 }
 
