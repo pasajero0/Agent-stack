@@ -10,7 +10,7 @@ import { checkName, runCheckParts, runCheckStep } from "../../blocks/check/drive
 import { splitListed } from "../../blocks/check/frozen.js";
 import { cutTarget } from "../../adapters/claude/stream-lines.js";
 import { finishReplaceVerify } from "./replace-verify.js";
-import { changedTestFiles, failingTestFiles, noteGreen, testFileCommand, testFileCommands, workTree } from "../../blocks/check/test-files.js";
+import { changedTestFiles, failingTestFiles, noteGreen, testFileCommand, testFileCommands, testFileTargets, workTree } from "../../blocks/check/test-files.js";
 import { baseOf, buildItems, dropVerifyLock,lintItems, taskOf, taskRelatedSources, timeoutWhy } from "../../blocks/check/task-core.js";
 import { toLimit } from "../../core/rules/to-limit.js";
 import { newChanges, newPassedChanges, pinnedTitles, testChangesText } from "../../blocks/check/task-changes.js";
@@ -196,7 +196,7 @@ export const checks: StepHandler = async (ctx, id) => {
   // cycle1 AC-1: the test files this task added or changed run first (Q1: a red new test shows at once), then the
   // task's checkCmd, then lint. Only the build of defect 122 comes before them.
   const items: CheckItem[] = buildItems(ctx);
-  const fileCmds = testFileCommands(ctx.cfg.commands.testFile, changedTestFiles(ctx.projectDir, baseOf(task), ctx.cfg.testGlobs));
+  const fileCmds = testFileCommands(ctx.cfg.commands.testFile, testFileTargets(changedTestFiles(ctx.projectDir, baseOf(task), ctx.cfg.testGlobs), ctx.cfg.testGlobs));
   if (fileCmds.length > 0) items.push(partsItem("test-files", fileCmds));
   // The label tells whatOf and checkFeedback what the command is; an empty command is a verify in story mode.
   const isVerify = info.checkCmd.startsWith(".claude/bin/verify") || (info.checkCmd === "" && ctx.run.mode === "story");

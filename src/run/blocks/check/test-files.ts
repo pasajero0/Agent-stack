@@ -25,6 +25,18 @@ export function changedTestFiles(dir: string, base: string | null, testGlobs: st
   });
 }
 
+/**
+ * Defect 156: the files for the test file command. `testGlobs` holds name globs (no slash, such as `*.test.*`) and
+ * folder globs (with a slash, such as `tests/*`). A file whose base name matches a name glob is a test file; a file
+ * that matches only a folder glob is a helper, which the related step and the full test command cover. With no name
+ * glob, every file is kept (the old behaviour).
+ */
+export function testFileTargets(files: string[], testGlobs: string[]): string[] {
+  const names = testGlobs.filter((g) => !g.includes("/"));
+  if (names.length === 0) return files;
+  return files.filter((p) => isTestFile(names, p.split("/").pop() ?? p));
+}
+
 /** `commands.testFile` followed by the quoted files; "" when there is no testFile command or no file. */
 export function testFileCommand(testFile: string | undefined, files: string[]): string {
   const prefix = testFile?.trim() ?? "";
