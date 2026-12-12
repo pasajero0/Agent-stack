@@ -559,6 +559,11 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
   review, gate. Each has one description, used by every cycle (`docs/architecture.md` → Building blocks and cycles).
 - **Cycle** — an assembly of building blocks for one kind of work: document, task, fix, story, release, night. A
   cycle adds no own copy of a block. Not the **Task cycle** alone: that is the task's assembly inside the driver.
+- **Spec provider** — (proposed, not built) the part that turns a task brief into an approved spec and a task list.
+  The driver talks to it through one interface: make the spec, check it by a program, list the criteria, list the
+  tasks with their verify commands, close the change. Our planner and OpenSpec are two implementations; a third tool
+  can replace them without a change in the task cycle or the gates. It is an implementation of the document
+  building block, and it lives in the adapters layer (ADR 0019). Roadmap open decision 13.
 - **Assurance level** — (proposed, not built) how strict the driver is with a piece of code, set by how critical
   that code is: **critical** (for example payments or sign-up), **standard**, **fast**. A level picks the route,
   the review, the scope of checks and the attempts. The rule behind it: quality costs time, so it is bought on

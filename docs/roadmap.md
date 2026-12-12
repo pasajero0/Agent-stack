@@ -1,7 +1,7 @@
 # Roadmap
 
 The one plan of agent-stack: where we are, what comes next, what is open. Detail and history live in the archive
-files (last section). Done work lives in `CHANGELOG.md` and `docs/retro/`. State: 2026-12-08, `main` = `90ea526`.
+files (last section). Done work lives in `CHANGELOG.md` and `docs/retro/`. State: 2026-12-12, `main` = `2405eb7e` (0.6.14 released).
 
 ## Goal
 
@@ -87,7 +87,7 @@ Done 09/12 on `release/0.6.13`: 1 `5b2ecac` `e69f98d`; 2 `335ef5c` `6f8f3b7`; 3 
 | --- | --- | --- |
 | 0.6.13 | check speed, ratchets, code map, layer debt (Owner 10/12) | Lists 3 and 4, factory numbers, T1–T12 of `.claude/tmp/blocks-plan.md` |
 | 0.6.14 | layers and blocks (Owner 10/12) | U1–U20: folders as layers, the check block and ladder, the gate block; generators run by the driver (G1, `commands.generate`); outside skills are installed the normal way, see GLOSSARY, Install skills, build the line |
-| 0.6.15 | the plan carries the facts and the detail (Owner 11/12; candidates, the Owner picks the theme after 0.6.14) | (1) First commit: start the release and remove the old `hire1` commit scope (commitlint, CONTRIBUTING, its test). (2) A detailed plan: it names the class or hook, where it goes and what it returns, and the reviewer checks the plan before any code; the implementer makes no decision of its own. Measure: runs accepted with no reject (11/12: 2 of 5). (3) Facts for the plan: a script gives the lists that must be complete (importers of a file, tests that name it, checks that pin the flow; cause of defect #158); the small model stays for meaning and for other languages, and its answer is marked "may be incomplete". First measure how often the scout misses on our runs. (4) The limits block and the classes (ADR 0019 §1b, §2a). (5) Metrics tables committed once per work session, not after each run (87 of 265 commits in 0.6.14). (6) `pnpm preflight` before the first push of a branch (it has the version check and commitlint over the branch) |
+| 0.6.15 | simplify: fewer tests, then OpenSpec against our planner (Owner 12/12; analysis and numbers: `.claude/tmp/simplify-analysis-2026-12-12.md`) | In this order. (1) First commit: start the release and remove the old `hire1` commit scope (commitlint, CONTRIBUTING, its test). (2) **Test audit:** a table per test file (group, lines, what it pins: wording, step order or behaviour), the Owner decides by group. First pass 12/12 (`.claude/tmp/test-audit.md`): 29 files check docs wording (2.4K lines) → delete now; 120 files (21.6K) test real rules through the whole runner → no plain delete: the planner part (8.9K) goes with the planner in step 5, the task-cycle part (12.3K) moves down to block tests when a block is touched; report tests (6.3K) go in step 6. Why first: 131 of 198 stops are about tests (test-conflict 91, tests-changed 40) and checks take 33 % of step time. Measure: test-conflict stops per run, check share of time, test lines (51K). (3) **Read OpenSpec 2.x again** against the 18/11 note (`.claude/tmp/sources/openspec-speckit-2026-11-18.md`): schemas, `validate`, `archive`, profiles, lifecycle actions, verify; list the ideas to take. (4) **Spec provider interface** (open decision 13): the driver asks one interface for the spec, its check, the task list and the close; our planner becomes its first implementation, with no change of behaviour. (5) **OpenSpec probe**, 1 day, in `~/projects/sandbox`: OpenSpec as the second implementation, the same story through both. Measure: minutes and $ per spec (now 18.7 min, $3.43), first pass (22 %), runs accepted with no reject (2 of 5), eval pass rate not lower. OpenSpec better → the planner (`flows/planner`, 1.8K lines, our spec and plan skills) is removed. (6) Metrics tables committed once per work session, not after each run (87 of 265 commits in 0.6.14); shrink reports to the numbers a decision used. (7) `pnpm preflight` before the first push of a branch. **Held until step 5 decides** (they improve the planner that may go): (2) A detailed plan: it names the class or hook, where it goes and what it returns, and the reviewer checks the plan before any code; the implementer makes no decision of its own. Measure: runs accepted with no reject (11/12: 2 of 5). (3) Facts for the plan: a script gives the lists that must be complete (importers of a file, tests that name it, checks that pin the flow; cause of defect #158); the small model stays for meaning and for other languages, and its answer is marked "may be incomplete". First measure how often the scout misses on our runs. (4) The limits block and the classes (ADR 0019 §1b, §2a). |
 | 0.7.x | code quality (Owner 09/12) | List 2 items 1, 3–11; a claude version check, `commands.build`; evals growth to 40–50 tasks, short plan by opus (decision 11), assurance levels, cost per role, the layer debt (ADR 0011) |
 | 0.8.x | the factory (Owner 09/12) | PR at the output, a task queue, night runs as the usual mode |
 | after 0.6.x | first outside project (К1) | a small project on another stack: N tasks at night, a PR in the morning, cost, review minutes |
@@ -130,6 +130,18 @@ Not now: a second line of work on this machine. First: fast checks, a waiting lo
     planner at once (more cost, no Owner time). Measure behind it: the preflight task without a plan missed the main
     requirement ($0.48); with the full planner it met all 15 criteria ($10.18, spec 3 rounds). Open: accept the ADR
     draft (`.claude/tmp/adr-task-brief-draft.md`); release 0.6.13.
+12. Pipeline as data — not now (Owner 12/12: "we do not need to build our own framework"). Raised by an outside comment
+    ("no universal pipeline; build one per task, throw it away"). Decided: one fixed pipeline done well — spec, tests,
+    task cycle, gates; two built-in assemblies of the same blocks (short and full). A pipeline file or a block
+    framework waits for a third real pipeline. Sources: `.claude/tmp/sources/pipeline-as-data-2026-12-12.md`. The
+    reviewer measure (planted defects) stays in the backlog under Evals; the Mastra probe (backlog 1508) stays held.
+13. OpenSpec or our planner, behind one interface (Owner 12/12). The spec and plan part sits behind a **Spec provider**
+    interface (GLOSSARY), so OpenSpec can be put in and later swapped for another tool. The interface is cut from what
+    the task cycle needs, not from OpenSpec's shape: make the spec for a brief; check it by a program (exit code); list
+    the criteria; list the tasks, each with a verify command; close the change. Decided by the probe of 0.6.15 step 5,
+    not by argument. Open points the probe must answer: is `tasks.md` exact enough for the task cycle; can `trace` map
+    scenarios to tests; does it run under `claude -p` with our hooks on; which version to pin (schema commands are
+    "experimental").
 
 ## Backlog (one line each; full text in the old plan, see the last section)
 
