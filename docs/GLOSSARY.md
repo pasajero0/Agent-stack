@@ -24,6 +24,30 @@ it here first.
   than the tokens saved (Superpowers measured 0 of 10 defects caught by reviewers on a small model).
   A cheap helper whose output is only a hint to a strong role is allowed: the scout's map only says where
   to read first, the driver checks that its paths exist, and the strong role still reads and judges.
+- **Amdahl's law for review.** The whole job speeds up only as much as the part you did not speed up allows:
+  speedup = 1 / ((1 − p) + p / s), where p is the share of time you made faster and s is how much faster. If the
+  human spends 80 % of the time reading code, even an endless speedup of writing gives at most 1 / 0.8 = 1.25×.
+  So the harness does not aim to write code faster; it aims to cut what the human must read. The human approves
+  the short things — the spec, the acceptance tests, the evidence "criterion → test → green" — and programs check
+  the long thing, the code, against them. The human reads code only where the risk is high (an `ask` path).
+  Measure: human minutes per accepted change, and defects that escaped (proposed, not measured yet). Outside
+  evidence (primary sources read 12/12, notes in `.claude/tmp/sources/review-bottleneck-2026-12-12.md`): a field
+  study of 655 firms (Chen, Stratton, Harvard, 2026) — "AI substantially increases code output but has smaller
+  effects on final software output", "Code review becomes the bottleneck". The way out is the Assurance level
+  (review as deep as the code is critical) and a review whose catch rate is measured, not less review.
+- **Review as triage.** The machine reviews first; the human reads what it found, not the whole diff. Each finding
+  carries a severity (critical / warning / suggestion — red / yellow / green), the place (`file:line`), the excerpt
+  and the reason the reviewer thinks so. Findings come sorted, critical first. The human reads every critical
+  finding with its code, skims the warnings, and may skip the suggestions. The human gate is a decision on findings
+  ("fix", "accept", "the reviewer is wrong"), not a line-by-line read. Same shape as a machine pre-review of legal
+  contracts, where the lawyer reads the flagged clauses with their reasons (our own example:
+  `pasajero0/contract-review`, findings high / medium / low with clause, excerpt and explanation). This is how
+  review speeds work up instead of being the limit (Amdahl's law for review).
+- **The reviewer is measured.** A reviewer the human relies on must have numbers, at least: (1) catch rate — on
+  diffs with defects planted on purpose, how many it finds; (2) false findings — how many of its critical findings
+  the human marks "the reviewer is wrong"; (3) what review buys — evals with review on and off. Without them
+  "the review passed" is a claim, like a model's "done". Not built yet; none of the outside sources read on 12/12
+  measures this either.
 - **`ask` beats `deny` when a legitimate case exists.** In interactive mode a risky action asks the human;
   in autonomous mode, where nobody can answer, the same rule blocks.
 - **A hook catches mistakes; walls come from other layers.** Hooks are a blocklist. Real walls are
