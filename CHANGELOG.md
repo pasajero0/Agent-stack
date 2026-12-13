@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.15 — Standard tools check layers, copied code, dead code and complexity
+
+Not released yet; this section grows with the release.
+
+- **Standard tools in place of our own scanners** (ADR 0019, amendment of 2026-12-13). Four tool checks run as
+  `package.json` scripts, each with the tool's own file of known findings: `pnpm check:deps` (dependency-cruiser:
+  the layer rules, and import cycles as a new check; 0 violations), `pnpm check:clones` (jscpd; 14 known clones in
+  `src/run`), `pnpm check:dead` (knip; 23 known findings, exports and types that only tests use) and `pnpm lint`
+  (ESLint with seven metric rules; 215 known violations). A new finding fails the script. `pnpm arch-scan`,
+  `pnpm audit:release` and one test run all four. Our own scanners for these four measures (568 lines:
+  `scripts/arch/layers.mjs`, `clones.mjs`, `dead.mjs`, `scripts/complexity.mjs`) are marked for deletion. The
+  project's own scans stay: one entry, headers, duplicate rule lists, blocks without a test, test hygiene.
+  New measures that come with the tools: cognitive complexity, nesting depth, parameter count, function and file
+  length, unused files and dependencies.
+- **The old `hire1` commit scope is removed** from commitlint and `CONTRIBUTING.md`.
+
 ## 0.6.14 — Ratchets on layers, clones and dead code; the driver in five layer folders; a written plan for every task
 
 This release holds the work prepared as 0.6.13. Version 0.6.13 was never tagged or published.

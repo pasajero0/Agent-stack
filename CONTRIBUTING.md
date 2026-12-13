@@ -75,6 +75,24 @@ Some lines must name an old word, for example code that reads a legacy file. A n
 the allow list of `tests/docs/glossary-words.test.ts`: the file, an exact part of the line, and the reason. The guard
 does not count that line. If an entry matches no old-word line any more, the test fails: remove the entry.
 
+## Code checks
+
+Four standard tools check the code. Each keeps its known findings in its own file; a new finding fails the command.
+
+| Command | Tool | What it checks | Known findings |
+| --- | --- | --- | --- |
+| `pnpm check:deps` | dependency-cruiser | layer rules and import cycles (`.dependency-cruiser.cjs`) | none |
+| `pnpm check:clones` | jscpd | copied code in `src/run` (`.jscpd.json`) | `.jscpd-baseline.json` |
+| `pnpm check:dead` | knip | unused files, exports, types and dependencies (`knip.json`) | `.knip-suppressions.json` |
+| `pnpm lint` | ESLint | complexity and size of functions (`eslint.config.mjs`) | `eslint-suppressions.json` |
+
+`pnpm arch-scan`, `pnpm audit:release` and `pnpm test` (`tests/arch/tools-gate.test.ts`) run all four.
+
+If you removed a known finding, shrink the tool's file: `pnpm exec eslint src --prune-suppressions`,
+`pnpm exec knip --prune-suppressions`, `pnpm exec jscpd --baseline .jscpd-baseline.json --update-baseline`.
+The checks fail until you do: a known finding that is gone must leave the file. Do not use these commands to accept a
+new finding: fix the code. If a finding must stay, say why in the pull request.
+
 ## Evals
 
 `evals/` holds a regression task set for the driver; it is not shipped. Each `evals/tasks/<id>/` has a
@@ -115,7 +133,7 @@ For a release, raise the version in `package.json` first, then run the evals: th
    `baseBranch`). An item with `scope` `"release"` runs only on a `release/<version>` branch.
    `pnpm preflight --skip-slow` leaves out the items marked `slow`. It runs every other item, prints the result of
    each, and exits 1 if an item failed. It proves your OS and Node version only: CI still checks Linux.
-7. Audit: run `pnpm audit:release`. It writes `docs/audit/<version>.md` and exits 1 if a count is above its baseline or `CODEMAP.md` is stale.
+7. Audit: run `pnpm audit:release`. It writes `docs/audit/<version>.md` and exits 1 if a count is above its baseline, a tool check fails or `CODEMAP.md` is stale.
    Add `pnpm audit:release` to `.claude/gates.json → preflight` as the item `audit` (Owner).
 
 ## Defects

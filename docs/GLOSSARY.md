@@ -156,8 +156,10 @@ it here first.
 - **Complexity** — a sub-task's low / medium / high: how hard its logic is, not how many files it touches. The plan
   sets it from four yes/no questions in the `/plan` skill.
 - **Cyclomatic complexity** — of one function: 1 plus each decision point (if, loop, case, catch, `?:`, `&&`, `||`,
-  `??` and their assignment forms). `scripts/complexity.mjs` measures it with the `typescript` parser and prints how
-  many functions are over 10. Not the same as Complexity, which is a sub-task's size.
+  `??` and their assignment forms). ESLint measures it (rule `complexity`, limit 10; run `pnpm lint`). Not the same
+  as Complexity, which is a sub-task's size.
+- **Cognitive complexity** — of one function: how hard it is to read. Each break in the straight flow counts, and
+  nesting counts more. ESLint measures it (rule `sonarjs/cognitive-complexity`, limit 15; run `pnpm lint`).
 - **Effort** — the level Claude Code thinks at, `claude --effort`: low, medium, high, xhigh or max.
 - **Route** — the model and the effort of one implement or scout call, written `model·effort` (`sonnet·low`).
   For implement the driver picks it from the routing: the retry route for a later attempt, then the risky route,
@@ -533,17 +535,25 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
 - **Dependency rule** — one entry of `gates.json → layers`: the files it covers may not add an import that
   matches its `forbid` patterns. arch-guard checks it. The key is named `layers`, but a rule can guard a module,
   a layer or the shared kernel.
-- **Ratchet** — a test that keeps a count of a bad thing (layer violations, callers outside one entry, copied code,
-  dead exports, files without a header, tests that read this repo's `.claude/` or leave temp folders) and its list in
-  `scripts/arch-baseline.json`. A higher count fails the test; a lower count fails it too, until the baseline is
-  lowered. So the count only goes down. Run: `pnpm arch-scan` (ADR 0019).
+- **Ratchet** — a test that keeps a count of a bad thing (callers outside one entry, duplicate rule lists, blocks
+  without a test, files without a header, tests that read this repo's `.claude/` or leave temp folders) and its list
+  in `scripts/arch-baseline.json`. A higher count fails the test; a lower count fails it too, until the baseline is
+  lowered. So the count only goes down. Run: `pnpm arch-scan` (ADR 0019). Layers, copied code, dead code and
+  complexity are not counted by our own code: a **Tool check** holds each.
+- **Tool check** — one standard tool run as a `package.json` script, with the tool's own file of known findings.
+  A new finding fails the script; a known one passes. The four checks: `check:deps` (dependency-cruiser: layer rules
+  and import cycles, 0 known), `check:clones` (jscpd: copied code in `src/run`, `.jscpd-baseline.json`),
+  `check:dead` (knip: unused files, exports, types and dependencies, `.knip-suppressions.json`), `lint` (ESLint:
+  complexity and size of functions, `eslint-suppressions.json`). `pnpm arch-scan`, `pnpm audit:release` and the test
+  `tests/arch/tools-gate.test.ts` run all four (ADR 0019, amendment of 2026-12-13).
 - **Code map** — `CODEMAP.md`, written by `pnpm codemap` from the code: folders and their layer, each file with its
   header line, folder imports, the blocks and the ratchet counts. Never edited by hand; a test fails when it is stale.
   Roles read it instead of reading the code to find a block.
 - **Hired worker** — (retired 10/12) an outside skill copied into `templates/claude/workers/` and pinned by hash. Replaced by **Installed skill**.
 - **Installed skill** — a skill in `.claude/skills/` that the user installed (for example `npx skills add mattpocock/skills --skill=tdd`). The planner names, per task, the installed skills it uses; driver roles call them with the `Skill` tool; the progress log shows each call (ADR 0019 §4).
-- **Release audit** — `pnpm audit:release`: the ratchet counts, the complexity count and the code map freshness
-  against their baselines, written to `docs/audit/<version>.md`; exit 1 when a count grew or the map is stale.
+- **Release audit** — `pnpm audit:release`: the ratchet counts against their baselines, the four tool checks and
+  the code map freshness, written to `docs/audit/<version>.md`; exit 1 when a count grew, a tool check fails or the
+  map is stale.
 - **Quality floor** — the quality measures that must not drop while the driver is made faster: evals with
   traps, zero weakened tests, zero "done" on red, no growth in `health`, green CI. Each speed measure is read
   together with it (`docs/driver-tuning.md`).

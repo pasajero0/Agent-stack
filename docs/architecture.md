@@ -334,8 +334,9 @@ An arrow means "may import". Imports go down only (ADR 0019).
 | Entry | `commands/`, `cli.ts`, `index.ts` | 14 / 1129 | the CLI; wires the modules | |
 
 The files moved into these folders on 2026-12-10 by a script (`scripts/move-layers.mjs`), with no behaviour change.
-No import goes against the order since 2026-12-11 (five were left after the move; each was removed). The ratchet
-(`pnpm arch-scan`) lets that count only go down.
+No import goes against the order since 2026-12-11 (five were left after the move; each was removed).
+dependency-cruiser holds the rules in `.dependency-cruiser.cjs` and keeps the count at 0 (`pnpm check:deps`); it
+also fails on an import cycle that exists at run time.
 
 Not covered by the rules: the harness (`templates/claude/`, bash). Half of the product's rules live there.
 
