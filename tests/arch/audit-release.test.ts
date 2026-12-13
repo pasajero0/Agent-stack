@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +10,9 @@ const repo = fileURLToPath(new URL("../..", import.meta.url));
 const script = join(repo, "scripts", "audit-release.mjs");
 const mod = (await import(new URL("../../scripts/codemap.mjs", import.meta.url).href)) as {
   buildCodemap: (root?: string) => string;
+};
+const tools = (await import(new URL("../../scripts/arch/tools.mjs", import.meta.url).href)) as {
+  TOOLS: { label: string }[];
 };
 
 let tmp = "";
@@ -29,7 +32,7 @@ function makeRepo(baseline: Record<string, unknown>, source = "/** Adds. */\nexp
   writeFileSync(join(root, "src", "utils", "a.ts"), source);
   writeFileSync(
     join(root, "scripts", "arch-baseline.json"),
-    JSON.stringify({ clones: 0, headerless: 0, dead: 1, deadEntries: [], entries: [], complexOver10: 0, ...baseline }),
+    JSON.stringify({ clones: 0, headerless: 0, dead: 1, deadEntries: [], entries: [], ...baseline }),
   );
   writeFileSync(join(root, "CODEMAP.md"), mod.buildCodemap(root));
   return root;
@@ -43,18 +46,17 @@ describe("audit-release", () => {
     const r = run(tmp);
     expect(r.status, r.stderr).toBe(0);
     const report = readFileSync(join(tmp, "docs", "audit", "9.9.9.md"), "utf8");
-    expect(report).toContain("layer violations");
+    expect(report).toContain(tools.TOOLS[0].label);
     expect(report).toContain("complexity");
     expect(report).toContain("driverCheck");
     expect(report).toContain("CODEMAP.md: fresh");
   });
 
   it("A1 AC-2: a count above its baseline exits 1 and names it", () => {
-    const heavy = `/** Heavy. */\nexport function f(x: number) {\n${"  if (x > 1) x++;\n".repeat(11)}  return x;\n}\n`;
-    tmp = makeRepo({}, heavy);
+    tmp = makeRepo({}, "export const a = 1;\n");
     const r = run(tmp);
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain("functions over complexity 10 in src");
+    expect(r.stderr).toContain("files without a header in src");
     expect(existsSync(join(tmp, "docs", "audit", "9.9.9.md"))).toBe(true);
   });
 
@@ -66,11 +68,15 @@ describe("audit-release", () => {
     expect(r.stderr).toContain("CODEMAP.md is stale");
   });
 
-  it("A1 AC-4: CODEMAP lists scripts/arch/*.mjs from the folder, and the real baseline holds complexOver10", () => {
+  it("A1 AC-4: CODEMAP lists the modules of scripts/arch from the folder", () => {
     const text = mod.buildCodemap(repo);
-    expect(text).toContain("`headers`");
-    const base = JSON.parse(readFileSync(join(repo, "scripts", "arch-baseline.json"), "utf8")) as { complexOver10?: number };
-    expect(typeof base.complexOver10).toBe("number");
+    const dir = join(repo, "scripts", "arch");
+    const live = readdirSync(dir)
+      .filter((f) => f.endsWith(".mjs"))
+      .filter((f) => !readFileSync(join(dir, f), "utf8").split(/\r?\n/).slice(0, 2).some((l) => l.includes("@deprecated delete:")))
+      .map((f) => f.slice(0, -4));
+    expect(live.length).toBeGreaterThan(0);
+    for (const name of live) expect(text, `module ${name}`).toContain(`\`${name}\``);
   });
 
   it("A1 AC-5: pnpm script audit:release exists", () => {

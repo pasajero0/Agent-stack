@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const TIMEOUT_MS = 60_000;
 const TAIL_LINES = 15;
+const SHELL_CHARS = /[&|;<>'"$`]/;
 
 const readJson = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null);
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
@@ -51,6 +52,10 @@ export function runTools(root) {
   return TOOLS.map(({ script, label, known }) => {
     const command = pkg?.scripts?.[script];
     if (!command) return { script, label, status: "not set up", known: 0, tail: "" };
+    // The script runs without a shell, so a shell character would reach the tool as a path and the run would scan nothing.
+    if (SHELL_CHARS.test(command)) {
+      return { script, label, status: "fails", known: known(root), tail: `script "${script}" must be one plain command (no shell characters): ${command}` };
+    }
     const [bin, ...args] = command.split(" ").filter(Boolean);
     const r = spawnSync(path.join(REPO, "node_modules", ".bin", bin), args, { cwd: root, encoding: "utf8", timeout: TIMEOUT_MS });
     return { script, label, status: r.status === 0 && !r.error ? "ok" : "fails", known: known(root), tail: tailOf(r) };

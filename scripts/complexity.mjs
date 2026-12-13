@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @deprecated delete: replaced by ESLint complexity (eslint.config.mjs)
 // Cyclomatic complexity of each function in the given TypeScript files.
 // This is the McCabe measure (decision points), not the sub-task size that "Complexity" means in the glossary.
 // Usage: node scripts/complexity.mjs [--report] <file...>
@@ -11,7 +12,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-export const LIMIT = 10;
+const LIMIT = 10;
 
 const DECISIONS = new Set([
   ts.SyntaxKind.IfStatement,

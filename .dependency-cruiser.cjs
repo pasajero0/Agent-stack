@@ -1,9 +1,9 @@
 // dependency-cruiser rules: the layer rules of src/ and import cycles (ADR 0019).
-// Replaces the table in scripts/arch/layers.mjs. Run: pnpm exec depcruise src --config .dependency-cruiser.cjs
+// Run: pnpm exec depcruise src --config .dependency-cruiser.cjs
 // The arch-guard hook keeps its own rules in .claude/gates.json; this file does not change them.
-// A type-only import is not counted (same as the old scanner), so every rule skips the "type-only" dependency type.
-// New against the old scanner: the driver rules also cover files in sub-folders of a group (src/run/<layer>/<group>/sub/x.ts).
-// New against the old scanner: import cycles are a check (rule no-circular).
+// A type-only import is not counted, so every rule skips the "type-only" dependency type.
+// The driver rules also cover files in sub-folders of a group (src/run/<layer>/<group>/sub/x.ts).
+// Import cycles are a check too (rule no-circular).
 
 const TYPE_ONLY = ["type-only"];
 const LOCAL = ["local"]; // a file of this repo, inside src or outside it (npm and node: modules have other types)
@@ -14,42 +14,42 @@ module.exports = {
   forbidden: [
     {
       name: "helpers-take-nothing",
-      comment: "helpers take nothing: a file in src/utils imports only helpers (src/utils, sub-folders too) and npm or node: modules",
+      comment: "helpers take nothing: src/utils/* imports only helpers",
       severity: "error",
       from: { path: "^src/utils/[^/]+$" },
       to: { pathNot: "^src/utils/", dependencyTypes: LOCAL, dependencyTypesNot: TYPE_ONLY },
     },
     {
       name: "shared-kernel-takes-only-helpers",
-      comment: "shared kernel takes only helpers: a file in src/shared imports only src/utils, src/shared and npm or node: modules",
+      comment: "shared kernel takes only helpers: src/shared/* imports only src/utils and src/shared",
       severity: "error",
       from: { path: "^src/shared/[^/]+$" },
       to: { pathNot: "^src/(?:utils|shared)/", dependencyTypes: LOCAL, dependencyTypesNot: TYPE_ONLY },
     },
     {
       name: "installer-does-not-use-the-driver",
-      comment: "installer does not use the driver: src/claude, detect, mcp, usage never import src/commands or src/run",
+      comment: "installer does not use the driver: src/claude/*, src/detect/*, src/mcp/*, src/usage/*",
       severity: "error",
       from: { path: "^src/(?:claude|detect|mcp|usage)/[^/]+$" },
       to: { path: "^src/(?:commands|run)/", dependencyTypesNot: TYPE_ONLY },
     },
     {
       name: "driver-core-imports-core-only",
-      comment: "driver core imports core only",
+      comment: "driver core imports core only: src/run/core/*/**",
       severity: "error",
       from: { path: "^src/run/core/[^/]+/" },
       to: { path: "^src/run/(?:adapters|blocks|flows|reports)/[^/]+/", dependencyTypesNot: TYPE_ONLY },
     },
     {
       name: "driver-adapters-import-core-and-adapters",
-      comment: "driver adapters import core and adapters",
+      comment: "driver adapters import core and adapters: src/run/adapters/*/**",
       severity: "error",
       from: { path: "^src/run/adapters/[^/]+/" },
       to: { path: "^src/run/(?:blocks|flows|reports)/[^/]+/", dependencyTypesNot: TYPE_ONLY },
     },
     {
       name: "driver-blocks-import-core-adapters-and-own-block",
-      comment: "driver blocks import core, adapters and their own block (the same group folder of blocks)",
+      comment: "driver blocks import core, adapters and their own block: src/run/blocks/*/**",
       severity: "error",
       from: { path: "^src/run/blocks/([^/]+)/" },
       to: {
@@ -60,21 +60,21 @@ module.exports = {
     },
     {
       name: "driver-flows-import-core-adapters-blocks-and-flows",
-      comment: "driver flows import core, adapters, blocks and flows",
+      comment: "driver flows import core, adapters, blocks and flows: src/run/flows/*/**",
       severity: "error",
       from: { path: "^src/run/flows/[^/]+/" },
       to: { path: "^src/run/reports/[^/]+/", dependencyTypesNot: TYPE_ONLY },
     },
     {
       name: "driver-reports-import-core-and-reports",
-      comment: "driver reports import core and reports",
+      comment: "driver reports import core and reports: src/run/reports/*/**",
       severity: "error",
       from: { path: "^src/run/reports/[^/]+/" },
       to: { path: "^src/run/(?:adapters|blocks|flows)/[^/]+/", dependencyTypesNot: TYPE_ONLY },
     },
     {
       name: "driver-does-not-use-the-installer-or-the-entry",
-      comment: "driver does not use the installer or the entry (DRIVER_OUTSIDE): no driver layer imports commands, claude, detect, mcp, usage",
+      comment: "driver does not use the installer or the entry: src/run/*/*/* never imports src/commands, claude, detect, mcp, usage",
       severity: "error",
       from: { path: DRIVER_FILE },
       to: { path: "^src/(?:commands|claude|detect|mcp|usage)(?:/|\\.ts$)", dependencyTypesNot: TYPE_ONLY },

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Audit as a release step (ADR 0019): writes docs/audit/<version>.md and exits 1 when a count is above its baseline.
 // Usage: node scripts/audit-release.mjs [root]   (root defaults to this repo)
-// The counts come from the arch rule modules, scripts/complexity.mjs and scripts/codemap.mjs; nothing is copied.
+// The counts come from the project's own arch rule modules and scripts/codemap.mjs; the four standard tool checks
+// (layers, clones, dead code, complexity) come from scripts/arch/tools.mjs; nothing is copied.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildCodemap } from "./codemap.mjs";
-import { analyze, LIMIT } from "./complexity.mjs";
-import { ENTRY_GUARDS, readBaseline, scan, scanClones, scanDead } from "./arch-scan.mjs";
+import { ENTRY_GUARDS, readBaseline, scan } from "./arch-scan.mjs";
 import { countHeaderless } from "./arch/headers.mjs";
 import { isCommentLine, tsFiles } from "./arch/core.mjs";
 import { scanTests } from "./arch/tests.mjs";
@@ -28,15 +28,6 @@ function placesCalling(root, files, fn) {
   ).length;
 }
 
-/** Counts the functions of src/ over the complexity limit. */
-function complexOver(root, files) {
-  let n = 0;
-  for (const f of files) {
-    for (const fn of analyze(f, fs.readFileSync(path.join(root, f), "utf8"))) if (fn.complexity > LIMIT) n++;
-  }
-  return n;
-}
-
 /** Returns `{ version, rows, stale, failed, report }` for the repo at `root`. */
 export function audit(root) {
   const base = readBaseline(path.join(root, "scripts", "arch-baseline.json"));
@@ -45,21 +36,16 @@ export function audit(root) {
   const found = scan(root);
   const entryBase = base.entries.filter((e) => ENTRY_GUARDS.some((g) => wordOf(g.fn).test(e.import))).length;
   const entryNow = found.filter((v) => ENTRY_GUARDS.some((g) => v.rule.endsWith(`: ${g.fn}`))).length;
-  const { dead, testsOnly } = scanDead(root);
   const tests = scanTests(root);
   const dups = scanDupLists(root);
   const driverGuard = ENTRY_GUARDS.find((g) => g.fn === "driverCheck");
   const rows = [
-    ["layer violations", found.length - entryNow, base.entries.length - entryBase],
     ["one-entry violations", entryNow, entryBase],
-    ["clone pairs in src/run", scanClones(root).count, base.clones ?? 0],
     ["duplicate rule list pairs", dups.count, (base.dupLists ?? []).length],
     ["blocks without a test that names them", scanBlockTests(root).count, (base.blocksWithoutTest ?? []).length],
-    ["dead exports in src", dead.length, base.dead ?? 0],
     ["files without a header in src", countHeaderless(root), base.headerless ?? 0],
     ["test files that read the repo's own .claude/", tests.claude.length, (base.testsReadClaude ?? []).length],
     ["test files that leave temp folders", tests.tmp.length, (base.testsLeakTemp ?? []).length],
-    [`functions over complexity ${LIMIT} in src`, complexOver(root, files), base.complexOver10 ?? 0],
     ["places that call driverCheck", placesCalling(root, files, "driverCheck"), driverGuard.allowed.length],
   ].map(([name, count, baseline]) => ({ name, count, baseline, over: count > baseline }));
 
@@ -82,8 +68,6 @@ export function audit(root) {
     ...(dups.count > 0
       ? ["Duplicate rule lists (same items in two files):", ...dups.pairs.map(([a, b, items]) => `- \`${a}\` and \`${b}\`: ${items.join(", ")}`), ""]
       : []),
-    `Dead exports used by tests only: ${testsOnly.length}`,
-    "",
     `CODEMAP.md: ${stale ? "STALE (run `pnpm codemap`)" : "fresh"}`,
     "",
     over.length === 0 && !stale && toolsFail.length === 0

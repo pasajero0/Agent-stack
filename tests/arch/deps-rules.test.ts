@@ -1,9 +1,9 @@
-import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { spawnSync } from "../child-env.js";
 
 // The layer rules and the cycle rule of .dependency-cruiser.cjs, proved on small temp trees.
 const REPO = fileURLToPath(new URL("../..", import.meta.url));

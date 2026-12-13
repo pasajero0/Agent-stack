@@ -1,3 +1,4 @@
+// @deprecated delete: replaced by knip (knip.json)
 // Dead-code ratchet (ADR 0019). An export of src/**/*.ts that no other file under src/ imports or re-exports is dead.
 // The package entry (src/index.ts and src/cli.ts) is not checked: nothing imports it by design. A name that only
 // tests import is listed apart as "used by tests only", and it still counts as dead.

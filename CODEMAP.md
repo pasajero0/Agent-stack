@@ -6,14 +6,15 @@
 
 ### Layers
 
-- helpers take nothing: src/utils/*
-- shared kernel takes only helpers: src/shared/*
+- helpers take nothing: src/utils/* imports only helpers
+- shared kernel takes only helpers: src/shared/* imports only src/utils and src/shared
 - installer does not use the driver: src/claude/*, src/detect/*, src/mcp/*, src/usage/*
-- driver core imports core only: src/run/core/*/*
-- driver adapters import core and adapters: src/run/adapters/*/*
-- driver blocks import core, adapters and their own block: src/run/blocks/*/*
-- driver flows import core, adapters, blocks and flows: src/run/flows/*/*
-- driver reports import core and reports: src/run/reports/*/*
+- driver core imports core only: src/run/core/*/**
+- driver adapters import core and adapters: src/run/adapters/*/**
+- driver blocks import core, adapters and their own block: src/run/blocks/*/**
+- driver flows import core, adapters, blocks and flows: src/run/flows/*/**
+- driver reports import core and reports: src/run/reports/*/**
+- driver does not use the installer or the entry: src/run/*/*/* never imports src/commands, claude, detect, mcp, usage
 
 ### Where a new thing goes
 
@@ -560,9 +561,7 @@ Files allowed to call `recordGate`:
 - `src/run/flows/task-cycle/defer.ts`
 - `src/run/flows/task-cycle/replace-verify.ts`
 
-- layer violations: 0
 - one-entry violations: 0
-- clone pairs in src/run: 36
 - files without a header: 0
 - duplicate rule list pairs: 0
 - blocks without a test that names them: 4
@@ -573,6 +572,6 @@ Files allowed to call `recordGate`:
 | --- | --- |
 | `templates/claude/` | The deployed harness: `hooks/`, `bin/` (`verify`, `trace`, `health`, `allowed`), `agents/`, `skills/`, `commands/`, `rules/`, `_normative.md` (CLAUDE.md sections). |
 | `evals/` | Regression task set for the driver (not shipped): `tasks/<id>/`, results in `results/`. The runner is `scripts/eval.mjs`. |
-| `scripts/` | Repo tools run by `pnpm`: `arch-scan.mjs` (in `arch/`: one module per rule: `block-tests`, `clones`, `dead`, `dup-lists`, `headers`, `layers`, `tests`, `tools`; shared code: `core`, `entry`), `codemap.mjs`, `eval.mjs`, `preflight.mjs` and others. |
+| `scripts/` | Repo tools run by `pnpm`: `arch-scan.mjs` (in `arch/`: one module per rule: `block-tests`, `dup-lists`, `headers`, `tests`, `tools`; shared code: `core`, `entry`), `codemap.mjs`, `eval.mjs`, `preflight.mjs` and others. |
 | `tests/` | vitest, mirroring `src/`: `hooks/` runs the shell hooks in temp repos, `e2e/` runs `generate` end to end. |
 | `docs/` | `GLOSSARY.md`, `roadmap.md`, `adr/`, `specs/`. |

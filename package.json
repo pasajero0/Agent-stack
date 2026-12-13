@@ -26,7 +26,7 @@
     "lint": "eslint src",
     "check:deps": "depcruise src --config .dependency-cruiser.cjs",
     "check:clones": "jscpd",
-    "check:dead": "knip --no-progress",
+    "check:dead": "knip --no-progress --check-suppressions",
     "arch-scan": "node scripts/arch-scan.mjs",
     "codemap": "node scripts/codemap.mjs",
     "audit:release": "node scripts/audit-release.mjs",

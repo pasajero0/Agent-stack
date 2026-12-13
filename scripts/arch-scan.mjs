@@ -1,40 +1,25 @@
 #!/usr/bin/env node
-// Architecture ratchet (ADR 0019): layers, one entry, clones, dead exports. One module per rule in scripts/arch/.
+// Architecture ratchet (ADR 0019): one entry, headers, tests, duplicate lists, blocks, and the four standard tool
+// checks (layers, clones, dead code, complexity: scripts/arch/tools.mjs). One module per rule in scripts/arch/.
 // A violation that is not in scripts/arch-baseline.json fails the run (exit 1). The baseline may only shrink.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { deadKey, finish, keyOf, printViolations, readBaseline, tsFiles } from "./arch/core.mjs";
+import { finish, keyOf, printViolations, readBaseline, tsFiles } from "./arch/core.mjs";
 import { countHeaderless } from "./arch/headers.mjs";
-import { CLONE_MIN, DATA_FILES, scanClones, tokenize } from "./arch/clones.mjs";
-import { DEAD_ENTRY_FILES, scanDead } from "./arch/dead.mjs";
 import { ENTRY_GUARDS, ENTRY_RULE, scanEntries } from "./arch/entry.mjs";
-import { LAYERS, scanLayers } from "./arch/layers.mjs";
 import { scanTests } from "./arch/tests.mjs";
 import { scanBlockTests } from "./arch/block-tests.mjs";
 import { dupKey, scanDupLists } from "./arch/dup-lists.mjs";
 import { runTools } from "./arch/tools.mjs";
 
-export {
-  CLONE_MIN,
-  DATA_FILES,
-  DEAD_ENTRY_FILES,
-  ENTRY_GUARDS,
-  ENTRY_RULE,
-  LAYERS,
-  deadKey,
-  keyOf,
-  readBaseline,
-  scanClones,
-  scanDead,
-  tokenize,
-};
+export { ENTRY_GUARDS, ENTRY_RULE, keyOf, readBaseline };
 
 /**
- * Scan `<root>/src/**\/*.ts`. Returns [{rule, file, line, import}] with `file` relative to root, with "/" separators.
+ * Scan `<root>/src/**\/*.ts` for the one-entry rule. Returns [{rule, file, line, import}] with `file` relative to root,
+ * with "/" separators.
  */
 export function scan(root = ".") {
-  const files = tsFiles(root, "src");
-  return [...scanLayers(root, files), ...scanEntries(root, files)];
+  return scanEntries(root, tsFiles(root, "src"));
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -43,21 +28,6 @@ function main() {
   const root = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(here, "..");
   const file = readBaseline(path.join(here, "arch-baseline.json"));
   let fresh = printViolations(scan(root), file.entries);
-  const clones = scanClones(root);
-  console.log(`clone pairs of ${CLONE_MIN}+ tokens in src/run: ${clones.count} (baseline ${file.clones})`);
-  for (const p of clones.pairs.slice(0, 5)) console.log(`  ${p.n} tokens: ${p.a}  ${p.b}`);
-  if (clones.count < file.clones) {
-    console.log(`arch-scan: lower "clones" in scripts/arch-baseline.json to ${clones.count}`);
-  }
-  const { dead, testsOnly } = scanDead(root);
-  const deadKnown = new Set((file.deadEntries ?? []).map(deadKey));
-  const freshDead = dead.filter((d) => !deadKnown.has(deadKey(d)));
-  console.log(`dead exports in src: ${dead.length} (baseline ${file.dead ?? 0}), used by tests only: ${testsOnly.length}`);
-  if (dead.length < (file.dead ?? 0)) {
-    console.log(`arch-scan: remove the fixed entries from "deadEntries" in scripts/arch-baseline.json, and set "dead" to ${dead.length}`);
-  }
-  for (const d of freshDead) console.error(`new dead export: ${d.file} ${d.name}`);
-  fresh += freshDead.length;
   const headerless = countHeaderless(root);
   console.log(`files without a header in src: ${headerless} (baseline ${file.headerless ?? 0})`);
   if (headerless > (file.headerless ?? 0)) {
@@ -86,7 +56,7 @@ function main() {
     console.error(`tool check ${t.script} fails (${t.label}):\n${t.tail}`);
     fresh++;
   }
-  finish(fresh, clones.count, file.clones);
+  finish(fresh);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

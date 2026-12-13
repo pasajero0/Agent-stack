@@ -2,11 +2,11 @@
 // .jscpd.json ignores **/core/rules/transitions.ts: it is the step transition table, one row per step,
 // and the rows share one shape (the reason once lived only in scripts/arch/clones.mjs, to be removed).
 // "failOnNewClones": 0 means "fail when there are more than 0 new clones".
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { spawnSync } from "../child-env.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 const JSCPD = path.join(ROOT, "node_modules", ".bin", "jscpd");

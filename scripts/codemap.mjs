@@ -1,19 +1,35 @@
 #!/usr/bin/env node
 // Code map from the code (ADR 0019). Writes CODEMAP.md of this repo; never edit that file by hand.
-// The layer table and the entry guards come from scripts/arch-scan.mjs. The output is sorted and has no dates.
+// The layer list comes from the `forbidden` rules of .dependency-cruiser.cjs, the entry guards from scripts/arch-scan.mjs.
+// The output is sorted and has no dates.
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { countHeaderless, docLine } from "./arch/headers.mjs";
 import { scanBlockTests } from "./arch/block-tests.mjs";
 import { scanDupLists } from "./arch/dup-lists.mjs";
-import { ENTRY_GUARDS, ENTRY_RULE, LAYERS, scan, scanClones } from "./arch-scan.mjs";
+import { ENTRY_GUARDS, ENTRY_RULE, scan } from "./arch-scan.mjs";
 
 /** The most lines the architecture card may have; `buildCodemap` throws when the card is longer. */
 const CARD_MAX_LINES = 80;
 
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-const globToRe = (g) => new RegExp("^" + g.replace(/\./g, "\\.").replace(/\*/g, "[^/]*") + "$");
+
+/**
+ * The layer rules of this repo's `.dependency-cruiser.cjs`: the `forbidden` rules that name a `from.path` (not
+ * `no-circular`). Each is `{ comment, name, from }`; the layer's name is the part of the comment before the first `:`.
+ * `from.path` may be one pattern or an array of them (the parts are joined with `|`). A rule without a comment throws.
+ */
+export function layerRules(config = createRequire(import.meta.url)("../.dependency-cruiser.cjs")) {
+  return config.forbidden
+    .filter((r) => r.from?.path)
+    .map((r) => {
+      if (!r.comment) throw new Error(`Layer rule "${r.name}" in .dependency-cruiser.cjs has no comment; the code map needs it`);
+      const paths = [r.from.path].flat();
+      return { comment: r.comment, name: r.comment.split(":")[0].trim(), from: new RegExp(paths.join("|")) };
+    });
+}
 
 function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -54,7 +70,12 @@ function importsFrom(file, prefix) {
 function archModules(root) {
   const dir = path.join(root, "scripts", "arch");
   if (!fs.existsSync(dir)) return "";
-  const names = fs.readdirSync(dir).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4)).sort(cmp);
+  // A module marked `@deprecated delete:` (first line, second after `#!`) waits for deletion: it is not listed.
+  const marked = (f) => {
+    const [first = "", second = ""] = fs.readFileSync(path.join(dir, f), "utf8").split(/\r?\n/);
+    return (first.startsWith("#!") ? second : first).includes("@deprecated delete:");
+  };
+  const names = fs.readdirSync(dir).filter((f) => f.endsWith(".mjs") && !marked(f)).map((f) => f.slice(0, -4)).sort(cmp);
   const shared = new Set(names.flatMap((n) => [...importsFrom(path.join(dir, `${n}.mjs`), "./")]));
   const scan = importsFrom(path.join(root, "scripts", "arch-scan.mjs"), "./arch/");
   const audit = importsFrom(path.join(root, "scripts", "audit-release.mjs"), "./arch/");
@@ -132,7 +153,7 @@ function checkCardRows(root) {
 /** The lines of the architecture card (first section of CODEMAP.md). */
 function cardLines(root) {
   const out = ["## Architecture card", "", "### Layers", ""];
-  for (const l of LAYERS) out.push(`- ${l.name}: ${l.files.join(", ")}`);
+  for (const l of layerRules()) out.push(`- ${l.comment}`);
   out.push("", "### Where a new thing goes", "", "| Kind | Folder | List it extends |", "| --- | --- | --- |");
   for (const [kind, folder, list] of CARD_ROWS) out.push(`| ${kind} | ${folder} | ${list} |`);
   out.push("", "### Blocks and entry functions", "");
@@ -198,11 +219,14 @@ export function buildCodemap(root = ".") {
 
   // (2) and (3) one section per folder, with its layer
   out.push("## Folders of src/", "");
+  const rules = layerRules();
   for (const dir of folders) {
     out.push(`### ${dir}`, "");
     const probe = `${dir}/x.ts`;
-    const layers = LAYERS.filter((l) => l.files.some((g) => globToRe(g).test(probe))).map((l) => l.name);
-    out.push(`Layer: ${layers.length ? layers.join("; ") : "—"}`, "");
+    // Only the first matching rule: the config lists the layer rules of a folder before the cross rule that covers every
+    // driver layer (that one is a rule, not a layer). The "### Layers" list of the card keeps all rules.
+    const layer = rules.find((l) => l.from.test(probe));
+    out.push(`Layer: ${layer ? layer.name : "—"}`, "");
     for (const f of files.filter((x) => dirOf(x) === dir)) {
       out.push(`- \`${path.posix.basename(f)}\` — ${docLine(texts.get(f)) || "—"}`);
     }
@@ -236,9 +260,7 @@ export function buildCodemap(root = ".") {
   }
   const found = scan(root);
   const entry = found.filter((v) => v.rule.startsWith(`${ENTRY_RULE}:`)).length;
-  out.push(`- layer violations: ${found.length - entry}`);
   out.push(`- one-entry violations: ${entry}`);
-  out.push(`- clone pairs in src/run: ${scanClones(root).count}`);
   out.push(`- files without a header: ${countHeaderless(root)}`);
   out.push(`- duplicate rule list pairs: ${scanDupLists(root).count}`);
   out.push(`- blocks without a test that names them: ${scanBlockTests(root).count}`, "");

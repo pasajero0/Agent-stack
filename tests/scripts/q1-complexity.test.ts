@@ -1,3 +1,4 @@
+// @deprecated delete: tests the old complexity script scripts/complexity.mjs, replaced by ESLint (tests/arch/lint-metrics.test.ts)
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

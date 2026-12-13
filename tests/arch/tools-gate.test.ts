@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -54,6 +54,31 @@ describe("tools-gate", () => {
     expect(r?.status).toBe("fails");
     expect(r?.tail).toContain("unusedThing");
   }, 30_000);
+
+  it("tools-gate: a script with a shell character is a failed check, not a run that scanned nothing", () => {
+    dir = mkdtempSync(join(tmpdir(), "tools-gate-"));
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "tmp-pkg", version: "1.0.0", scripts: { "check:clones": "jscpd && echo done" } }));
+    const r = runTools(dir).find((x) => x.script === "check:clones");
+    expect(r?.status).toBe("fails");
+    expect(r?.tail).toContain("one plain command");
+  });
+
+  it("tools-gate: the clone baseline holds no clone that is gone", () => {
+    dir = mkdtempSync(join(tmpdir(), "tools-gate-"));
+    const copy = join(dir, "baseline-copy.json");
+    copyFileSync(join(repo, ".jscpd-baseline.json"), copy);
+    const r = spawnSync(join(repo, "node_modules", ".bin", "jscpd"), ["--baseline", copy, "--update-baseline", "--no-colors", "--no-tips"], {
+      cwd: repo,
+      encoding: "utf8",
+      timeout: 60_000,
+    });
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+    const keys = (file: string): string[] => Object.keys(JSON.parse(readFileSync(file, "utf8")).fingerprints ?? {}).sort();
+    expect(
+      keys(copy),
+      "the baseline lists a clone that is gone: run `pnpm exec jscpd --baseline .jscpd-baseline.json --update-baseline` and commit .jscpd-baseline.json",
+    ).toEqual(keys(join(repo, ".jscpd-baseline.json")));
+  }, 60_000);
 
   it("tools-gate: arch-scan exits 1 and names the failing check", () => {
     const r = spawnSync(process.execPath, [scanScript, deadPackage()], { encoding: "utf8" });

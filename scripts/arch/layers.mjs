@@ -1,3 +1,4 @@
+// @deprecated delete: replaced by dependency-cruiser (.dependency-cruiser.cjs)
 // Layer rule (ADR 0019). Reads every runtime import line of src/**/*.ts against the layer rules. The table is held
 // here on purpose: .claude/gates.json is ignored by git, so this script must not read it.
 // Two kinds of rule: `forbid` (regex on the import line: helpers, shared kernel, installer) and `allow` (the driver:

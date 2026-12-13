@@ -1,3 +1,4 @@
+// @deprecated delete: replaced by jscpd (.jscpd.json)
 // Clone ratchet (ADR 0019). A clone pair is two places in src/run/**/*.ts with the same CLONE_MIN tokens.
 // Tokens: no comments; identifiers -> I, strings -> S, numbers -> N; keywords and punctuation stay.
 import fs from "node:fs";

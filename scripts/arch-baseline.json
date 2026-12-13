@@ -2,7 +2,6 @@
   "clones": 36,
   "dupLists": [],
   "blocksWithoutTest": ["DEFER_LIMITS", "SIZES", "hasTaskCommit", "isTaskDone"],
-  "complexOver10": 100,
   "headerless": 0,
   "testsReadClaude": [
     "tests/eval/report.test.ts"
