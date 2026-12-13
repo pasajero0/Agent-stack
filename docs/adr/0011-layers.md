@@ -79,6 +79,10 @@ blocked (exit 2), each allowed import passed (exit 0), and an edit next to an ex
   the real `arch-guard.sh` in a scratch copy: 14 of 14 cases as meant. The model adapter goes to
   `run/model/`, not `run/claude/`, because rule 3 reads `../claude/` as the installer.
 
+- 2026-12-13 — **dependency-cruiser checks the layers of this repo** (the Owner: "Standard tool first"). The row
+  "A dependency graph tool" in the alternatives is no longer "for later": see ADR 0019 → Amendments. The `arch-guard`
+  hook and the `layers` block of `.claude/gates.json` stay as they are for repos with no packages.
+
 ## Sources
 
 `.claude/tmp/review/r3-modules.md` §2; `templates/claude/hooks/arch-guard.sh`; plan 0.6.8.

@@ -165,6 +165,19 @@ Principle behind all rows: GLOSSARY → Ideas → **Used twice → one block**.
 - About 140 files move. Old import paths break at once; tests move with their modules.
 - The order and the steps: `.claude/tmp/blocks-plan.md`.
 
+## Amendments
+
+- 2026-12-13 — **Standard tools hold the four general measures** (the Owner: "if a standard tool exists, we use it;
+  its metrics are common practice and we do not invent them"). The row "A graph tool (dependency-cruiser)" in the
+  alternatives is withdrawn: a dev tool is not shipped to users, so "a new dependency" was not a reason to write our
+  own. dependency-cruiser holds the layer rules and the import cycles; jscpd the clones; knip the dead code; ESLint
+  the cyclomatic and the cognitive complexity. Each tool keeps today's count in its own baseline file, so a count
+  still only goes down. Our scripts keep the rules about this project that no tool has: one entry per block, file
+  headers, a test for each block, duplicate rule lists, test hygiene. The `arch-guard` hook stays bash with its rules
+  in `.claude/gates.json`: it runs in repos that have no packages. Numbers of both sides on 13/12:
+  `.claude/tmp/sources/standard-tools-metrics-2026-12-13.md`. The decision is the Owner's (13/12, roadmap rule
+  "Standard tool first"); this text waits for his reading.
+
 ## Sources
 
 `docs/audit-2026-12-10.md`; ADR 0011, 0014, 0016; `run --stats` 10/12.
