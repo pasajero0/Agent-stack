@@ -1,0 +1,628 @@
+{
+  "src/claude/provider.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/claude/sandbox-merge.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 3
+    }
+  },
+  "src/claude/update-gates.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/claude/update-manifest.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/claude/update-plan.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/claude/update-settings.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 4
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/commands/clean-deprecated.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/commands/metrics.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/commands/run.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/commands/update.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/commands/usage.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/detect/harness-params.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/run/adapters/claude/claude.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/adapters/claude/result.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "src/run/adapters/env/deprecated.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/adapters/env/timing.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/adapters/process/keep-awake.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/run/adapters/process/leftovers.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/adapters/process/proc-list.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "src/run/adapters/process/process-group.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/run/adapters/prompts/prompts-task.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/run/adapters/run/plan-file.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-params": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/blocks/check/checks.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/blocks/check/driver-check.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "src/run/blocks/check/frozen-config.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/blocks/check/frozen-manifest.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/blocks/check/frozen.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/blocks/check/related-files.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/run/blocks/check/test-files.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/run/blocks/gate/common.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/blocks/role/call-attempt.ts": {
+    "max-params": {
+      "count": 3
+    }
+  },
+  "src/run/blocks/role/call.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-params": {
+      "count": 3
+    }
+  },
+  "src/run/core/config/allow-list.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/core/config/command.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/core/rules/ac-titles.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/run/core/rules/call-result.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/core/rules/schemas-parse.ts": {
+    "complexity": {
+      "count": 5
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/core/rules/schemas.ts": {
+    "complexity": {
+      "count": 5
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/core/rules/test-timeouts.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/core/rules/transitions.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/run/core/run-file/run-file.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/flows/gates/accept.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/flows/gates/answers.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/flows/gates/cleanup-off.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/run/flows/gates/limit-card.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/run/flows/gates/limit.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/run/flows/gates/measure-tests.ts": {
+    "max-params": {
+      "count": 2
+    }
+  },
+  "src/run/flows/gates/measure.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/flows/gates/plan-approve.ts": {
+    "complexity": {
+      "count": 4
+    },
+    "max-params": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/run/flows/gates/spec-approve.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-params": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/flows/planner/plan-commit.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/run/flows/planner/replan.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/run/flows/planner/spec-change.ts": {
+    "max-params": {
+      "count": 2
+    }
+  },
+  "src/run/flows/planner/steps-scout.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/run/flows/planner/steps-spec.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/run/flows/runner/cancel.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/run/flows/runner/drive.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/run/flows/runner/index.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/flows/runner/loop.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/flows/runner/resume.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/flows/runner/status.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/flows/runner/watch.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "src/run/flows/task-cycle/checks.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-params": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/run/flows/task-cycle/commit.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/run/flows/task-cycle/implement.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/flows/task-cycle/review-rule.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/run/flows/task-cycle/review.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/run/reports/metrics/archive.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/run/reports/metrics/calls-table.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/run/reports/metrics/defects-table.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/reports/metrics/health-table.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/reports/metrics/runs-table.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/run/reports/metrics/steps-table.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/run/reports/metrics/tasks-table.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/reports/stats/calls.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/run/reports/stats/factory.ts": {
+    "complexity": {
+      "count": 3
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/run/reports/stats/size-time.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/run/reports/stats/slo.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/run/reports/stats/split.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/shared/routing-check.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/usage/collect.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/usage/logs.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  }
+}

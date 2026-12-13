@@ -1,0 +1,5 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/index.ts!", "bin/cli.mjs!", "scripts/eval.mjs", "scripts/move-layers.mjs", "tests/run/commitlint.conventional.mjs"],
+  "project": ["src/**/*.ts!", "scripts/**/*.mjs", "bin/**/*.mjs", "tests/**/*.{ts,mjs}"]
+}
