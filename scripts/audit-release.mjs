@@ -13,6 +13,7 @@ import { isCommentLine, tsFiles } from "./arch/core.mjs";
 import { scanTests } from "./arch/tests.mjs";
 import { scanDupLists } from "./arch/dup-lists.mjs";
 import { scanBlockTests } from "./arch/block-tests.mjs";
+import { runTools } from "./arch/tools.mjs";
 
 const wordOf = (fn) => new RegExp(`(^|[^A-Za-z0-9_$])${fn}([^A-Za-z0-9_$]|$)`);
 
@@ -65,12 +66,18 @@ export function audit(root) {
   const mapFile = path.join(root, "CODEMAP.md");
   const stale = !fs.existsSync(mapFile) || fs.readFileSync(mapFile, "utf8") !== buildCodemap(root);
   const over = rows.filter((r) => r.over);
+  const tools = runTools(root);
+  const toolsFail = tools.filter((t) => t.status === "fails");
   const lines = [
     `# Release audit ${version}`,
     "",
     "| Count | Now | Baseline | Status |",
     "| --- | --- | --- | --- |",
     ...rows.map((r) => `| ${r.name} | ${r.count} | ${r.baseline} | ${r.over ? "ABOVE BASELINE" : "ok"} |`),
+    "",
+    "| Tool check | Result | Known findings |",
+    "| --- | --- | --- |",
+    ...tools.map((t) => `| ${t.script} (${t.label}) | ${t.status} | ${t.status === "not set up" ? "-" : t.known} |`),
     "",
     ...(dups.count > 0
       ? ["Duplicate rule lists (same items in two files):", ...dups.pairs.map(([a, b, items]) => `- \`${a}\` and \`${b}\`: ${items.join(", ")}`), ""]
@@ -79,12 +86,16 @@ export function audit(root) {
     "",
     `CODEMAP.md: ${stale ? "STALE (run `pnpm codemap`)" : "fresh"}`,
     "",
-    over.length === 0 && !stale
+    over.length === 0 && !stale && toolsFail.length === 0
       ? "Result: pass."
-      : `Result: fail. ${[...over.map((r) => `${r.name} is above its baseline`), ...(stale ? ["CODEMAP.md is stale"] : [])].join("; ")}.`,
+      : `Result: fail. ${[
+          ...over.map((r) => `${r.name} is above its baseline`),
+          ...(stale ? ["CODEMAP.md is stale"] : []),
+          ...toolsFail.map((t) => `tool check ${t.script} fails`),
+        ].join("; ")}.`,
     "",
   ];
-  return { version, rows, stale, failed: over.length > 0 || stale, report: lines.join("\n") };
+  return { version, rows, tools, stale, failed: over.length > 0 || stale || toolsFail.length > 0, report: lines.join("\n") };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -97,6 +108,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (result.failed) {
     for (const r of result.rows.filter((x) => x.over)) console.error(`audit-release: ${r.name}: ${r.count}, baseline ${r.baseline}`);
     if (result.stale) console.error("audit-release: CODEMAP.md is stale");
+    for (const t of result.tools.filter((x) => x.status === "fails")) console.error(`audit-release: tool check ${t.script} fails:\n${t.tail}`);
     process.exitCode = 1;
   }
 }

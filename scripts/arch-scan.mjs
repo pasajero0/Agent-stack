@@ -12,6 +12,7 @@ import { LAYERS, scanLayers } from "./arch/layers.mjs";
 import { scanTests } from "./arch/tests.mjs";
 import { scanBlockTests } from "./arch/block-tests.mjs";
 import { dupKey, scanDupLists } from "./arch/dup-lists.mjs";
+import { runTools } from "./arch/tools.mjs";
 
 export {
   CLONE_MIN,
@@ -78,6 +79,12 @@ function main() {
       console.error(`new ${label}: ${f}`);
       fresh++;
     }
+  }
+  for (const t of runTools(root)) {
+    console.log(`tool check ${t.script}: ${t.status}${t.status === "not set up" ? "" : ` (known findings ${t.known})`}`);
+    if (t.status !== "fails") continue;
+    console.error(`tool check ${t.script} fails (${t.label}):\n${t.tail}`);
+    fresh++;
   }
   finish(fresh, clones.count, file.clones);
 }
