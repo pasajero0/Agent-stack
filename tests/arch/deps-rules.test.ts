@@ -13,6 +13,12 @@ const BIN = join(REPO, "node_modules", ".bin", "depcruise");
 interface Found {
   rule: string;
   from: string;
+  to: string;
+}
+
+interface Module {
+  source: string;
+  dependencies: { resolved: string; dependencyTypes: string[] }[];
 }
 
 let root: string;
@@ -32,17 +38,36 @@ function put(file: string, text: string): void {
   writeFileSync(join(root, file), text);
 }
 
-/** Runs dependency-cruiser on `src` of the temp tree; returns the violations as [rule, importing file], sorted. */
-function cruise(): Found[] {
+const byFromRule = (a: Found, b: Found): number => (a.from + a.rule + a.to).localeCompare(b.from + b.rule + b.to);
+
+/** Runs dependency-cruiser on `src` of the temp tree; returns the violations (sorted) and the modules it read. */
+function run(): { found: Found[]; modules: Module[] } {
   const res = spawnSync(BIN, ["src", "--config", CONFIG, "--output-type", "json"], {
     cwd: root,
     encoding: "utf8",
+    timeout: 30_000,
   });
+  if (res.error || res.signal) {
+    throw new Error(`depcruise did not finish (${res.error?.message ?? ""} ${res.signal ?? ""}): ${res.stderr}`);
+  }
   if (!res.stdout) throw new Error(`depcruise gave no output: ${res.stderr}`);
-  const out = JSON.parse(res.stdout) as { summary: { violations: { rule: { name: string }; from: string }[] } };
-  return out.summary.violations
-    .map((v) => ({ rule: v.rule.name, from: v.from }))
-    .sort((a, b) => (a.from + a.rule).localeCompare(b.from + b.rule));
+  const out = JSON.parse(res.stdout) as {
+    modules: Module[];
+    summary: { violations: { rule: { name: string }; from: string; to: string }[] };
+  };
+  const found = out.summary.violations
+    .map((v) => ({ rule: v.rule.name, from: v.from, to: v.to }))
+    .sort(byFromRule);
+  return { found, modules: out.modules };
+}
+
+/** The dependency types depcruise read for the import `from` -> `to`; undefined when it never saw it. */
+function depTypes(modules: Module[], from: string, to: string): string[] | undefined {
+  return modules.find((m) => m.source === from)?.dependencies.find((d) => d.resolved === to)?.dependencyTypes;
+}
+
+function cruise(): Found[] {
+  return run().found;
 }
 
 const LAYERS = ["core", "adapters", "blocks", "flows", "reports"] as const;
@@ -70,10 +95,10 @@ describe("deps-rules (dependency-cruiser)", () => {
       for (const to of LAYERS) {
         const file = `src/run/${from}/from_${to}/a.ts`;
         put(file, `import { b } from "../../${to}/g2/b.js";\nexport const a = b;\n`);
-        if (!ALLOWED[from].includes(to)) expected.push({ rule: RULE_OF[from], from: file });
+        if (!ALLOWED[from].includes(to)) expected.push({ rule: RULE_OF[from], from: file, to: `src/run/${to}/g2/b.ts` });
       }
     }
-    expected.sort((a, b) => (a.from + a.rule).localeCompare(b.from + b.rule));
+    expected.sort(byFromRule);
     expect(cruise()).toEqual(expected);
   });
 
@@ -82,7 +107,7 @@ describe("deps-rules (dependency-cruiser)", () => {
     put("src/run/blocks/check/a.ts", 'import { b } from "./b.js";\nexport const a = b;\n');
     put("src/run/blocks/gate/c.ts", 'import { b } from "../check/b.js";\nexport const c = b;\n');
     expect(cruise()).toEqual([
-      { rule: RULE_OF.blocks, from: "src/run/blocks/gate/c.ts" },
+      { rule: RULE_OF.blocks, from: "src/run/blocks/gate/c.ts", to: "src/run/blocks/check/b.ts" },
     ]);
   });
 
@@ -91,7 +116,10 @@ describe("deps-rules (dependency-cruiser)", () => {
     put("src/run/core/rules/r.ts", 'import { t } from "../types/t.js";\nexport const r = t;\n');
     put("src/run/reports/stats/s.ts", "export const s = 1;\n");
     put("src/run/reports/metrics/m.ts", 'import { s } from "../stats/s.js";\nexport const m = s;\n');
-    expect(cruise()).toEqual([]);
+    const { found, modules } = run();
+    expect(depTypes(modules, "src/run/core/rules/r.ts", "src/run/core/types/t.ts")).toBeDefined();
+    expect(depTypes(modules, "src/run/reports/metrics/m.ts", "src/run/reports/stats/s.ts")).toBeDefined();
+    expect(found).toEqual([]);
   });
 
   it("deps-rules: no driver layer imports commands, claude, detect, mcp or usage", () => {
@@ -101,10 +129,10 @@ describe("deps-rules (dependency-cruiser)", () => {
       for (const layer of LAYERS) {
         const file = `src/run/${layer}/g_${outside}/a.ts`;
         put(file, `import { x } from "../../../${outside}/x.js";\nexport const a = x;\n`);
-        expected.push({ rule: OUTSIDE_RULE, from: file });
+        expected.push({ rule: OUTSIDE_RULE, from: file, to: `src/${outside}/x.ts` });
       }
     }
-    expected.sort((a, b) => (a.from + a.rule).localeCompare(b.from + b.rule));
+    expected.sort(byFromRule);
     expect(cruise()).toEqual(expected);
   });
 
@@ -117,7 +145,12 @@ describe("deps-rules (dependency-cruiser)", () => {
         'import { u } from "../../../utils/u.js";\nimport { s } from "../../../shared/s.js";\nexport const a = u + s;\n',
       );
     }
-    expect(cruise()).toEqual([]);
+    const { found, modules } = run();
+    for (const layer of LAYERS) {
+      expect(depTypes(modules, `src/run/${layer}/g/a.ts`, "src/utils/u.ts")).toBeDefined();
+      expect(depTypes(modules, `src/run/${layer}/g/a.ts`, "src/shared/s.ts")).toBeDefined();
+    }
+    expect(found).toEqual([]);
   });
 
   it("deps-rules: helpers take nothing, the shared kernel takes only helpers, the installer avoids the driver", () => {
@@ -131,11 +164,38 @@ describe("deps-rules (dependency-cruiser)", () => {
     put("src/mcp/bad.ts", 'import { r } from "../run/core/g/r.js";\nexport const bad = r;\n');
     put("src/shared/good.ts", 'import { u } from "../utils/u.js";\nexport const good = u;\n');
     expect(cruise()).toEqual([
-      { rule: "installer-does-not-use-the-driver", from: "src/claude/bad.ts" },
-      { rule: "installer-does-not-use-the-driver", from: "src/mcp/bad.ts" },
-      { rule: "shared-kernel-takes-only-helpers", from: "src/shared/bad.ts" },
-      { rule: "helpers-take-nothing", from: "src/utils/bad.ts" },
+      { rule: "installer-does-not-use-the-driver", from: "src/claude/bad.ts", to: "src/commands/c.ts" },
+      { rule: "installer-does-not-use-the-driver", from: "src/mcp/bad.ts", to: "src/run/core/g/r.ts" },
+      { rule: "shared-kernel-takes-only-helpers", from: "src/shared/bad.ts", to: "src/commands/c.ts" },
+      { rule: "helpers-take-nothing", from: "src/utils/bad.ts", to: "src/shared/s.ts" },
     ]);
+  });
+
+  it("deps-rules: a helper takes no file outside src, nor another folder of src; a sub-folder of helpers is fine", () => {
+    put("package.json", "{}\n");
+    put("src/claude/x.ts", "export const x = 1;\n");
+    put("src/utils/sub/x.ts", "export const x = 1;\n");
+    put("src/utils/ok.ts", 'import { x } from "./sub/x.js";\nimport { readFileSync } from "node:fs";\nexport const ok = [x, readFileSync];\n');
+    put("src/utils/out.ts", 'import pkg from "../../package.json";\nexport const out = pkg;\n');
+    put("src/utils/other.ts", 'import { x } from "../claude/x.js";\nexport const other = x;\n');
+    const { found, modules } = run();
+    expect(depTypes(modules, "src/utils/ok.ts", "src/utils/sub/x.ts")).toBeDefined();
+    expect(found).toEqual([
+      { rule: "helpers-take-nothing", from: "src/utils/other.ts", to: "src/claude/x.ts" },
+      { rule: "helpers-take-nothing", from: "src/utils/out.ts", to: "package.json" },
+    ]);
+  });
+
+  it("deps-rules: a shared-kernel file takes no file outside src and no other folder of src", () => {
+    put("package.json", "{}\n");
+    put("src/utils/u.ts", "export const u = 1;\n");
+    put("src/shared/s.ts", "export const s = 1;\n");
+    put("src/commands/c.ts", "export const c = 1;\n");
+    put("src/shared/ok.ts", 'import { u } from "../utils/u.js";\nimport { s } from "./s.js";\nexport const ok = u + s;\n');
+    put("src/shared/out.ts", 'import pkg from "../../package.json";\nexport const out = pkg;\n');
+    const { found, modules } = run();
+    expect(depTypes(modules, "src/shared/ok.ts", "src/utils/u.ts")).toBeDefined();
+    expect(found).toEqual([{ rule: "shared-kernel-takes-only-helpers", from: "src/shared/out.ts", to: "package.json" }]);
   });
 
   it("deps-rules: a type-only import is not checked, also over many lines", () => {
@@ -144,41 +204,85 @@ describe("deps-rules (dependency-cruiser)", () => {
       "src/run/core/types/a.ts",
       'import type { F } from "../../flows/runner/f.js";\nimport type {\n  G,\n} from "../../flows/runner/f.js";\nexport type { H } from "../../flows/runner/f.js";\n',
     );
-    expect(cruise()).toEqual([]);
+    const { found, modules } = run();
+    expect(depTypes(modules, "src/run/core/types/a.ts", "src/run/flows/runner/f.ts")).toContain("type-only");
+    expect(found).toEqual([]);
   });
 
-  it("deps-rules: a re-export, a multi-line import and a dynamic import are checked", () => {
-    put("src/run/flows/runner/f.ts", "export const F = 1;\nexport const G = 1;\n");
-    put("src/run/reports/stats/h.ts", "export const h = 1;\n");
+  it("deps-rules: a module imported as a type and at run time by the same file is a violation", () => {
+    put("src/run/flows/runner/f.ts", "export type T = 1;\nexport const v = 1;\n");
     put(
       "src/run/core/types/a.ts",
-      'export { F } from "../../flows/runner/f.js";\nimport {\n  G,\n} from "../../flows/runner/f.js";\nconst h = await import("../../reports/stats/h.js");\n',
+      'import type { T } from "../../flows/runner/f.js";\nimport { v } from "../../flows/runner/f.js";\nexport const a: T = v;\n',
     );
-    const found = cruise();
-    expect(found).toEqual([{ rule: RULE_OF.core, from: "src/run/core/types/a.ts" }, { rule: RULE_OF.core, from: "src/run/core/types/a.ts" }]);
+    expect(cruise()).toEqual([
+      { rule: RULE_OF.core, from: "src/run/core/types/a.ts", to: "src/run/flows/runner/f.ts" },
+    ]);
+  });
+
+  it("deps-rules: a plain import, a re-export and a multi-line import are each checked", () => {
+    put("src/run/flows/runner/f1.ts", "export const F1 = 1;\n");
+    put("src/run/flows/runner/f2.ts", "export const F2 = 1;\n");
+    put("src/run/flows/runner/f3.ts", "export const F3 = 1;\n");
+    put(
+      "src/run/core/types/a.ts",
+      'import { F1 } from "../../flows/runner/f1.js";\nexport { F2 } from "../../flows/runner/f2.js";\nimport {\n  F3,\n} from "../../flows/runner/f3.js";\nexport const a = [F1, F3];\n',
+    );
+    const from = "src/run/core/types/a.ts";
+    expect(cruise()).toEqual([
+      { rule: RULE_OF.core, from, to: "src/run/flows/runner/f1.ts" },
+      { rule: RULE_OF.core, from, to: "src/run/flows/runner/f2.ts" },
+      { rule: RULE_OF.core, from, to: "src/run/flows/runner/f3.ts" },
+    ]);
+  });
+
+  it("deps-rules: a dynamic import is checked", () => {
+    put("src/run/reports/stats/h.ts", "export const h = 1;\n");
+    put("src/run/core/types/a.ts", 'export const h = await import("../../reports/stats/h.js");\n');
+    expect(cruise()).toEqual([
+      { rule: RULE_OF.core, from: "src/run/core/types/a.ts", to: "src/run/reports/stats/h.ts" },
+    ]);
   });
 
   it("deps-rules: an import is read by the file it resolves to, also over a path that leaves and re-enters", () => {
     put("src/run/blocks/check/b.ts", "export const b = 1;\n");
     put("src/run/blocks/gate/a.ts", 'import { b } from "../gate/../check/b.js";\nexport const a = b;\n');
-    expect(cruise()).toEqual([{ rule: RULE_OF.blocks, from: "src/run/blocks/gate/a.ts" }]);
+    expect(cruise()).toEqual([
+      { rule: RULE_OF.blocks, from: "src/run/blocks/gate/a.ts", to: "src/run/blocks/check/b.ts" },
+    ]);
   });
 
   it("deps-rules: a file outside the five layer folders is not checked by the driver rules", () => {
     put("src/commands/x.ts", "export const x = 1;\n");
     put("src/run/engine/a.ts", 'import { x } from "../../commands/x.js";\nexport const a = x;\n');
-    expect(cruise()).toEqual([]);
+    const { found, modules } = run();
+    expect(depTypes(modules, "src/run/engine/a.ts", "src/commands/x.ts")).toBeDefined();
+    expect(found).toEqual([]);
   });
 
-  it("deps-rules: an import cycle fires no-circular, a cycle of type-only imports does not", () => {
+  it("deps-rules: a cycle of two run-time imports fires no-circular", () => {
     put("src/utils/a.ts", 'import { b } from "./b.js";\nexport const a = 1 + b;\n');
     put("src/utils/b.ts", 'import { a } from "./a.js";\nexport const b = a;\n');
-    put("src/utils/t1.ts", 'import type { T2 } from "./t2.js";\nexport type T1 = T2 | 1;\n');
-    put("src/utils/t2.ts", 'import type { T1 } from "./t1.js";\nexport type T2 = T1 | 2;\n');
     const found = cruise();
     expect(found.length).toBeGreaterThan(0);
     expect(new Set(found.map((v) => v.rule))).toEqual(new Set(["no-circular"]));
-    // One violation per cycle, on one of its files; never on the type-only pair.
     expect(found.every((v) => v.from === "src/utils/a.ts" || v.from === "src/utils/b.ts")).toBe(true);
+  });
+
+  it("deps-rules: a cycle closed by one type-only import is not a run-time cycle", () => {
+    put("src/utils/m1.ts", 'import { x } from "./m2.js";\nexport const y = x;\n');
+    put("src/utils/m2.ts", 'import type { y } from "./m1.js";\nexport const x = 1;\nexport type Z = typeof y;\n');
+    const { found, modules } = run();
+    expect(depTypes(modules, "src/utils/m2.ts", "src/utils/m1.ts")).toContain("type-only");
+    expect(found).toEqual([]);
+  });
+
+  it("deps-rules: a cycle of two type-only imports is not counted", () => {
+    put("src/utils/t1.ts", 'import type { T2 } from "./t2.js";\nexport type T1 = T2 | 1;\n');
+    put("src/utils/t2.ts", 'import type { T1 } from "./t1.js";\nexport type T2 = T1 | 2;\n');
+    const { found, modules } = run();
+    expect(depTypes(modules, "src/utils/t1.ts", "src/utils/t2.ts")).toContain("type-only");
+    expect(depTypes(modules, "src/utils/t2.ts", "src/utils/t1.ts")).toContain("type-only");
+    expect(found).toEqual([]);
   });
 });
