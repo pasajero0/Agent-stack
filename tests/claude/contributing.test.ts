@@ -19,7 +19,7 @@ describe("commit scopes: one list (0.4.5)", () => {
     expect(contributingScopes()).toEqual([...SCOPES].sort());
   });
 
-  it("hire1 stays in SCOPES as an old scope", () => {
-    expect(SCOPES).toContain("hire1");
+  it("hire1 is not in SCOPES any more", () => {
+    expect(SCOPES).not.toContain("hire1");
   });
 });
