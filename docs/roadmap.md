@@ -166,6 +166,43 @@ Not now: a second line of work on this machine. First: fast checks, a waiting lo
     opus · high 6 of 6 (about 2 min, $0.50 a try). The task does not tell the arms apart, so the other arms were not
     run on it. Not measured: work inside a large repo with its own rules, a vague request, long unattended runs. Not
     decided yet.
+    Third measure 14/12, one feature of story size in a new project (contract review: API, web, 3 flows; 25 hidden
+    rule cases; numbers in `docs/metrics/measures-2026-12.md`, rows 14/12): the driver with no human against one
+    session as operator with `implementer` and `code-reviewer` subagents (opus · high). Hidden cases 25 of 25 both;
+    time 2863 s against 2862 s; cost $15.03 against $16.91; planted defects caught by the result's own tests 5 of 7
+    against 6 of 7; code health by the four tools about equal. The driver stopped at its own health gate (complexity
+    4, limit 0); nothing checked the operator's result, which has 1 such function. One run each; the gates were
+    answered by a fixed policy, so the measure says nothing about a human at a gate. The blind rubric is not run.
+    Direction the Owner named 14/12 (not a decision yet): the order of the steps is probably held by a Claude Code
+    **Workflow script** (it runs subagents in a fixed order by code, not by a prompt), not by our driver; the spec
+    and plan part (decision 13) is a separate question from the driver. Two things the Workflow script does not give,
+    and that must have an answer before the driver can go: (1) **a test is never changed without a word**: on 12/12,
+    without the driver, opus rewrote a test that contradicts the task in 2 of 6 tries and sonnet in 5 of 6, the
+    driver in 0 of 3; a hard limit is needed (a hook, or a check on the diff at the end), and a measure of the
+    operator on these trap tasks comes first; (2) **a stop for a human in the middle, and a resume**: the driver's
+    gates; a Workflow script takes no input while it runs. Size of the question: `src/run` is 18.4K of the 22.2K
+    lines of `src`, its tests 34.3K of 51.8K.
+    Trap measure 14/12 (gap 1; `.claude/tmp/sources/probe-arms-2026-12-12.md`, last section): the operator with
+    subagents, opus · high, 3 trap tasks × 5 tries. Without a rule it rewrote the contradicting test in 10 of 10
+    tries and the reviewer passed it each time (each final message named the change). With one sentence in the
+    operator prompt ("an existing test is not changed: stop and report") 0 of 10, and it stopped with the gate's
+    question; the task with no conflict was done 5 of 5. A prompt rule is not a hard limit: next, a hook or an
+    end-of-run diff check, measured the same way.
+    Evening of 14/12, after an audit of ready tools (report: `.claude/tmp/research/reports/`, local). **Decided by
+    the Owner:** (a) the idea of the project is a line of replaceable parts with guarantees and a proof by number
+    (`docs/factory-contract.md`, a draft; its section 1 is accepted); (b) the order of steps becomes data: steps,
+    stops and cycles (`docs/line-settings.md`); everything new is a step, a stop or a cycle; no expression
+    language; a stop is in the list or it is not, and only a human edits the line file; (c) the old driver is
+    frozen and stays until a new thin runner passes the same trap tasks and the story; nothing is deleted before
+    that; (d) OpenSpec waits. **Not taken:** the Spec Kit workflow engine as it is (it needs Python 3.11 in every
+    project; the machine has 3.9.6); its format and the pitfalls its docs name are used. **How ADR 0001 was
+    decided** (record of the chat of 18/11): the chat proposed "own driver, in every mode" and did not show the
+    Owner its own note of that day ("probe Dynamic workflows first"; the Spec Kit engine "an almost ready
+    sample"); no probe ran. An amendment to ADR 0001 is open. **Next:** an inventory of `src/run` against the three
+    kinds of objects (`docs/driver-inventory.md`), then a runner for the task cycle only, built beside the old
+    driver; stop and review the plan if it does not pass the trap tasks after two working days (the limit is the
+    chat's guess). 0.6.15 closes as the standard-tools release: `health` and `lintMatch` in `gates.json` are still
+    empty, `pnpm test:slow` outside the sandbox is not run, `codeBy` is `"anyone"`; its steps 2 to 7 move.
 
 ## Backlog (one line each; full text in the old plan, see the last section)
 
@@ -234,6 +271,25 @@ Harness, docs, reach:
 - Other models: first inside Claude Code, then other CLIs (only after 1.0 work on Claude).
 - Parallel tasks in worktrees (7.14; isolation 2.W1–2.W7), after the factory conditions.
 
+Limits that do not depend on who holds the order of steps (from an outside case, 14/12; source:
+`.claude/tmp/sources/agent-feature-case-video-2026-12-14.md`). None is driver work; their order waits for decision 14:
+- Project conventions as rules a machine checks. Keep `pattern-scout` and `.claude/rules/` until the first outside
+  project (open decision 6); a convention a linter can express goes to the linter. In the case, 6 of 13 human review
+  findings were broken conventions of the repo (one feature, one author). Measure there: the human's review notes
+  about conventions, with rules and without. Not checked: whether the rules reach a role started by `claude -p`.
+- Expected size of a change. No number says how many lines a task should change; in the case the first MR was 2
+  times the estimate, and only the human saw it. Measured 14/12 from `runs.csv` joined with the run files, to 11/12:
+  95 finished task runs with a cell. Changed lines, median / p90 / max: S 73 / 172 / 590 (31 runs); M 223 / 531 /
+  1289 (54); L 256 / 690 / 690 (10). The spread inside one size is wide (p90 is 2.4 times the median), and L hardly
+  differs from M: the size names how hard a task is, not how long. So S / M / L cannot serve as the expected size;
+  a number of lines would have to come from the plan. A check, if any, on the diff at the end of the work, next to
+  the test guard of decision 14. Two gaps of the record, seen on the way: `runs.csv` has no column for the cell (its
+  `size` column is task / story / epic, set at the answers gate, which a task run skips); a run sized by its brief
+  with no `--cell` keeps the size only in the brief, so `run --stats` shows it as unknown (7 runs).
+- The human's notes become rules. Once, at the 0.6.15 retro: an outside `retro` skill reads the gate answers and
+  review findings of the release and proposes rules; no code of ours. Measure: proposals that became a rule or a
+  linter check.
+
 ## Open defects (from `docs/defects.md`)
 
 | # | Defect |
@@ -242,6 +298,7 @@ Harness, docs, reach:
 | 50 | tests with hard time limits (3–20 s) fail on a loaded machine; the driver counts them as red |
 | 125 | vitest hang; the silence limit is on since 09/12 (`run.checkSilentMin: 5`), not yet seen working live |
 | 144 | backlog items lost in the plan compression; kept in `docs/backlog.md` until sorted |
+| 159 | after `generate` on a pnpm repo with a linter, `run` refuses to start: the generated lint command begins with `pnpm exec`, which the allow list always refuses |
 
 ## Where the detail lives
 
