@@ -152,3 +152,5 @@ at fixed gates. The stage order and the engine follow Purple Flow; the safety mo
     roadmap backlog.
   - "An infrastructure failure does not use up an attempt" holds only in part: an environment failure (a proxy
     error) still uses one up (defect #80; fix planned in 0.7.0).
+- 2026-12-15: ADR 0020 — in the new line (`src/line/`) the order of steps is data in the switchboard, not code.
+  This ADR stays in force for `src/run/`.

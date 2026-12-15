@@ -41,3 +41,4 @@ A later change to an accepted ADR goes into its `## Amendments` with a date.
 | [0017](0017-agentic-patterns-source.md) | agentic-patterns.com is a standing source of ideas; trust follows each pattern's status | Accepted |
 | [0018](0018-task-brief.md) | No work without a plan: every task starts from a short plan by opus; escalation to the full Planner by rule | Accepted |
 | [0019](0019-driver-layers-and-blocks.md) | Driver in five layers; each building block is one module; checks are one layer | Accepted |
+| [0020](0020-switchboard-holds-the-workflow.md) | The switchboard holds the workflow; a new line is built beside the old driver | Accepted |

@@ -49,3 +49,8 @@
 ## Sources
 
 Journal 30/11 10:50, commit `6862b4a`; chat 03/12 (Leonid); README `codeBy` row; plan 0.7.1.
+
+## Amendments
+
+- 2026-12-15: ADR 0020 — a subagent writes the new line (`src/line/`) and the Owner accepts each diff; the driver does
+  not build it. The chat itself still writes no code.
