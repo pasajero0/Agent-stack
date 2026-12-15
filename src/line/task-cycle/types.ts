@@ -87,6 +87,14 @@ export interface StepResult {
   commit?: string;
   /** What the call of the role of this step says about itself. */
   call?: CallInfo;
+  /** Notes of the rules of writes that this step made first: they go to the journal line of the step. */
+  warnings?: string[];
+}
+
+/** What one rule of writes found: a line for each reason to stop, and notes that do not stop. */
+export interface WriteFindings {
+  stops: string[];
+  warnings: string[];
 }
 
 export interface StepRecord extends StepResult {

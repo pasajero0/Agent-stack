@@ -4,6 +4,7 @@ import type { CallCommands } from "../../run/adapters/claude/types.js";
 import { codemapBlocks, dataNotice, dataTag, loadAgent, portabilityLines } from "../../run/adapters/prompts/prompt-load.js";
 import type { RoleRequest } from "../task-cycle/types.js";
 import { agentFile } from "./problems.js";
+import { writeRules } from "./write-rules.js";
 
 export interface Facts {
   dir: string;
@@ -71,6 +72,8 @@ export function writerPrompt(f: Facts & { commands: CallCommands }): string {
     ...allowedCommandLines(f.commands),
     "",
     "Create and change files only with the Write and Edit tools, never with Bash.",
+    "",
+    ...writeRules(f.request.role.writes, f.commands.testGlobs ?? []),
     "",
     "End with a report of what you did.",
   ].join("\n");

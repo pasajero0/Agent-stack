@@ -33,6 +33,9 @@ export interface StepLine {
 type CallFacts = { [K in keyof CallInfo]: CallInfo[K] | null };
 const NO_CALL: CallFacts = { model: null, effort: null, turns: null, calls: null, costUsd: null, warnings: [] };
 
+/** The notes of the role, then those of the rules of writes. */
+const notesOf = (call: CallFacts, record: StepRecord): string[] => [...(call.warnings ?? []), ...(record.warnings ?? [])];
+
 export function stepLine(run: Run, step: Step, record: StepRecord, seconds: number): StepLine {
   const call: CallFacts = record.call ?? NO_CALL;
   const role = step.role ?? null;
@@ -55,7 +58,7 @@ export function stepLine(run: Run, step: Step, record: StepRecord, seconds: numb
     reason: record.reason ?? null,
     commands: record.commands ?? [],
     commit: record.commit ?? null,
-    warnings: call.warnings ?? [],
+    warnings: notesOf(call, record),
   };
 }
 

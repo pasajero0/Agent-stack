@@ -1,8 +1,8 @@
 /** What the program watches while a task runs: the files that hold its rules, the branch, HEAD, and a role that must not write. */
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
-import { currentBranch, headSha, mustGit } from "../../run/adapters/git/git.js";
+import { resolve } from "node:path";
+import { currentBranch, git, headSha, mustGit } from "../../run/adapters/git/git.js";
 import { workTree } from "../../run/blocks/check/test-files.js";
 
 /**
@@ -17,7 +17,20 @@ const RULE_PATHS = [
   ".claude/hooks",
   ".claude/agents",
   ".claude/skills",
+  ".claude/rules",
+  ".claude/commands",
+  "CLAUDE.md",
+  "AGENTS.md",
+  ".mcp.json",
 ];
+
+/** The hooks folder and the config file of git, where git says they are (a worktree has them elsewhere). */
+function gitRulePaths(dir: string): string[] {
+  return ["hooks", "config"].flatMap((name) => {
+    const r = git(dir, ["rev-parse", "--git-path", name]);
+    return r.ok && r.stdout.trim() !== "" ? [r.stdout.trim()] : [];
+  });
+}
 
 export interface Watched {
   /** Each rule file to the hash of its content. */
@@ -29,7 +42,8 @@ export interface Watched {
 
 /** A link is followed: some skills are links to `.agents/skills`. */
 function hashFiles(dir: string, rel: string, out: Map<string, string>): void {
-  const path = join(dir, rel);
+  // `resolve` keeps a path that git gives as absolute.
+  const path = resolve(dir, rel);
   if (!existsSync(path)) return;
   if (statSync(path).isDirectory()) for (const name of readdirSync(path)) hashFiles(dir, `${rel}/${name}`, out);
   else out.set(rel, createHash("sha256").update(readFileSync(path)).digest("hex"));
@@ -37,7 +51,7 @@ function hashFiles(dir: string, rel: string, out: Map<string, string>): void {
 
 export function watch(dir: string): Watched {
   const files = new Map<string, string>();
-  for (const rel of RULE_PATHS) hashFiles(dir, rel, files);
+  for (const rel of [...RULE_PATHS, ...gitRulePaths(dir)]) hashFiles(dir, rel, files);
   return { files, branch: currentBranch(dir), lastCommit: headSha(dir) };
 }
 

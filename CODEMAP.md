@@ -105,6 +105,7 @@ Layer: line takes only adapters, helpers and shared
 - `diff.ts` — The work of the task as text for a reader: the changes against the start, then each new file in full.
 - `problems.ts` — What stops a role of roles.json from running with Claude Code; the start of task-cycle refuses on each of these.
 - `prompt.ts` — The prompt of one call.
+- `write-rules.ts` — The lines of a writer's prompt about what it may write; task-cycle checks the same rules after the call.
 
 ### src/line/switchboard
 
@@ -123,12 +124,15 @@ Layer: line takes only adapters, helpers and shared
 Layer: line takes only adapters, helpers and shared
 
 - `commands.ts` — A step with `run`: the named commands one after another, each checked against the allow list first.
+- `configs.ts` — Rule of check configs and manifests: a task does not change what the checks run or which packages it uses.
 - `cycle.ts` — task-cycle: walks the steps of one pipeline in the order of the file; one task in, a commit or a stop with a question out.
 - `guards.ts` — What the program watches while a task runs: the files that hold its rules, the branch, HEAD, and a role that must not write.
 - `journal.ts` — The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing.
+- `old-tests.ts` — Rule of old tests: a test file that exists at the base is not touched at all.
 - `start.ts` — The checks before the first step.
 - `steps.ts` — Runs one step.
 - `types.ts` — What goes into task-cycle (a job and the role call) and what comes out (one answer with the record of each step).
+- `writes.ts` — What a role may write: the kind of each changed file against `writes` of roles.json, then the rules against the base.
 
 ### src/mcp
 
@@ -460,10 +464,11 @@ Layer: helpers take nothing
 - src/line/roles → src/run/core/config: 1
 - src/line/roles → src/run/core/rules: 3
 - src/line/switchboard → src/run/core/config: 1
-- src/line/task-cycle → src/line/switchboard: 4
-- src/line/task-cycle → src/run/adapters/git: 4
-- src/line/task-cycle → src/run/blocks/check: 4
+- src/line/task-cycle → src/line/switchboard: 5
+- src/line/task-cycle → src/run/adapters/git: 7
+- src/line/task-cycle → src/run/blocks/check: 11
 - src/line/task-cycle → src/run/core/config: 2
+- src/line/task-cycle → src/utils: 1
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1
 - src/run/adapters/claude → src/run/adapters/process: 2

@@ -7,6 +7,7 @@ import { answerLine, appendLine, stepLine } from "./journal.js";
 import { start } from "./start.js";
 import { runStep } from "./steps.js";
 import type { Answer, Deps, Job, Run, StepResult } from "./types.js";
+import { beforeCommit, fresh } from "./writes.js";
 
 function stop(run: Run, name: StopName, reason: string): Answer {
   const listed = run.pipeline.stops.find((s) => s.name === name)?.question.trim();
@@ -68,7 +69,15 @@ async function walk(run: Run, deps: Deps): Promise<Answer> {
     if (typeof next !== "number") return next;
     at = next;
   }
-  return done(run);
+  return endCheck(run) ?? done(run);
+}
+
+/** The commit step looks at what commands changed. A pipeline with no commit step has none, so the same look is here, before `done`. */
+function endCheck(run: Run): Answer | null {
+  if (run.pipeline.steps.some((s) => s.role === undefined && s.run === undefined)) return null;
+  const { stop: found, warnings } = beforeCommit(run);
+  fresh(run, warnings);
+  return found === null ? null : stop(run, found.outcome === "old-test" ? "old-test" : "blocked", found.reason ?? "");
 }
 
 export async function taskCycle(job: Job, deps: Deps): Promise<Answer> {

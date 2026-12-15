@@ -5,5 +5,13 @@ export const STOP_NAMES = ["attempts-used", "old-test", "blocked"] as const;
 
 export type StopName = (typeof STOP_NAMES)[number];
 
+/** What a role may write (`writes` of roles.json). An empty list means it only reads. */
+export const WRITE_WORDS = ["code", "new-tests", "docs"] as const;
+
+export type WriteWord = (typeof WRITE_WORDS)[number];
+
+/** The same words by what they mean, so that the code of task-cycle names none of them as a text. */
+export const WRITE = { code: "code", tests: "new-tests", docs: "docs" } as const satisfies Record<string, WriteWord>;
+
 /** The one name in `run` that is not a command of gates.json: the command of the task. */
 export const TASK_VERIFY = "task-verify";

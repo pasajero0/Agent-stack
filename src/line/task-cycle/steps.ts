@@ -4,10 +4,10 @@ import type { Step } from "../switchboard/types.js";
 import { commandStep } from "./commands.js";
 import { changedSince, treeNow } from "./guards.js";
 import type { Deps, RoleAnswer, RoleRequest, Run, StepResult, Task } from "./types.js";
+import { afterRole, beforeCommit, fresh, noted } from "./writes.js";
 
-/** Calls a role. If roles.json lets it write nothing, also says which files it changed. */
+/** Calls a role and says which files it changed during the call. */
 async function callRole(dir: string, request: RoleRequest, deps: Deps): Promise<{ answer: RoleAnswer; wrote: string[] }> {
-  if (request.role.writes.length > 0) return { answer: await deps.callRole(request), wrote: [] };
   const before = treeNow(dir);
   const answer = await deps.callRole(request);
   return { answer, wrote: changedSince(dir, before) };
@@ -24,12 +24,21 @@ async function roleStep(run: Run, name: string, deps: Deps): Promise<StepResult>
   const call = answer.call === undefined ? {} : { call: answer.call };
   // The notes of a role reach the final answer, not only the journal.
   run.warnings.push(...(answer.call?.warnings ?? []));
-  if (wrote.length > 0) {
-    return { outcome: "blocked", reason: `the role "${name}" may write nothing (roles.json), but these files changed during its call: ${wrote.join(", ")}`, ...call };
-  }
-  if (answer.kind !== "ok") return { outcome: answer.kind, reason: answer.reason, ...call };
+  const { stop, warnings } = afterRole(run, name, wrote);
+  return settle(run, answer, stop, { ...call, ...noted(fresh(run, warnings)) });
+}
+
+/** The program's stop wins over the answer of the role; if the role also gave a reason, both stay. */
+function settle(run: Run, answer: RoleAnswer, stop: StepResult | null, extra: Partial<StepResult>): StepResult {
+  if (stop !== null) return { ...stop, ...(answer.kind === "ok" ? {} : { reason: bothReasons(stop, answer) }), ...extra };
+  if (answer.kind !== "ok") return { outcome: answer.kind, reason: answer.reason, ...extra };
   if (answer.commit !== undefined && answer.commit.subject.trim() !== "") run.commitText = answer.commit;
-  return { outcome: "ok", ...call };
+  return { outcome: "ok", ...extra };
+}
+
+/** The reason of the program, and what the role itself answered (BLOCKED, TEST_CONFLICT, red). */
+function bothReasons(stop: StepResult, answer: Exclude<RoleAnswer, { kind: "ok" }>): string {
+  return `${stop.reason ?? ""}\nthe role itself answered (${answer.kind}): ${answer.reason}`;
 }
 
 /** The first line of the task text, or its id, when no role gave a subject. */
@@ -42,6 +51,10 @@ function commitStep(run: Run): StepResult {
   // clean, so nothing was staged before the task, and what is staged now is from a role or from a commit that git
   // refused. Without it, a staged file that is no longer on the disk stays in the index after the commit.
   mustGit(dir, ["reset", "-q"]);
+  // A command (a generating command, for example) may have changed what no role did, so the rules of writes run again here.
+  const { stop, warnings } = beforeCommit(run);
+  const notes = noted(fresh(run, warnings));
+  if (stop !== null) return { ...stop, ...notes };
   const paths = taskDiffPaths(dir, run.watched.lastCommit);
   if (paths.length === 0) return { outcome: "blocked", reason: "the task changed no file; there is nothing to commit" };
   // The scope is that of a single task in the old driver.
@@ -49,7 +62,7 @@ function commitStep(run: Run): StepResult {
   const c = commitPaths(dir, paths, header);
   if (!c.ok || c.sha === null) return { outcome: "red", reason: `git refused the commit "${header}":\n${c.output.trim()}` };
   run.watched.lastCommit = c.sha;
-  return { outcome: "ok", commit: c.sha };
+  return { outcome: "ok", commit: c.sha, ...notes };
 }
 
 /** An error thrown in a step (the role call, git) ends it as blocked, so the records are not lost. */

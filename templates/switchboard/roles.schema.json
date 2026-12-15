@@ -27,7 +27,7 @@
         "writes": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "What the role may write, for example code or new-tests. An empty list: it only reads."
+          "description": "What the role may write. Only these words: code (source and all other files that are not tests or docs), new-tests (test files), docs (*.md files and everything under docs/). An empty list: it only reads."
         },
         "skills": {
           "type": "array",

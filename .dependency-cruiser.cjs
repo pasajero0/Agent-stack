@@ -9,7 +9,7 @@ const TYPE_ONLY = ["type-only"];
 const LOCAL = ["local"]; // a file of this repo, inside src or outside it (npm and node: modules have other types)
 const DRIVER_FILE = "^src/run/(?:core|adapters|blocks|flows|reports)/[^/]+/";
 // The files of blocks and core that src/line/ may import (ADR 0020): by name, never a folder, and none that takes Ctx.
-const LINE_FILES = ["^src/run/blocks/check/(?:checks|related-files|test-files)\\.ts$", "^src/run/core/config/(?:allow-list|config|gates-raw)\\.ts$", "^src/run/core/rules/(?:schemas|schemas-parse)\\.ts$"];
+const LINE_FILES = ["^src/run/blocks/check/(?:checks|frozen-config|frozen-manifest|related-files|test-files)\\.ts$", "^src/run/core/config/(?:allow-list|config|gates-raw)\\.ts$", "^src/run/core/rules/(?:schemas|schemas-parse)\\.ts$"];
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {

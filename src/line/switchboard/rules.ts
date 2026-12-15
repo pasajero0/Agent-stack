@@ -2,7 +2,7 @@
 import { PIPELINES_FILE, ROLES_FILE } from "./load.js";
 import { hint } from "./suggest.js";
 import type { Board, Pipeline, Step, Warning } from "./types.js";
-import { STOP_NAMES, TASK_VERIFY } from "./words.js";
+import { STOP_NAMES, TASK_VERIFY, WRITE_WORDS } from "./words.js";
 
 export interface Findings {
   mistakes: string[];
@@ -103,10 +103,21 @@ function pipelineRules(ctxBoard: Board, name: string, p: Pipeline, out: string[]
   }
 }
 
+/** A word in `writes` that task-cycle does not know would let the role write nothing it can check. */
+function writesRule(board: Board, out: string[]): void {
+  for (const [name, role] of board.roles ?? []) {
+    role.writes.forEach((w, i) => {
+      if (WRITE_WORDS.some((x) => x === w)) return;
+      out.push(`${ROLES_FILE}: ${name}.writes[${i}]: unknown word "${w}"; ${hint(w, WRITE_WORDS)}`);
+    });
+  }
+}
+
 export function checkRules(board: Board): Findings {
   const mistakes: string[] = [];
   const warnings: Warning[] = [];
   gatesRule(board, mistakes);
+  writesRule(board, mistakes);
   for (const [name, p] of board.pipelines) {
     pipelineRules(board, name, p, mistakes);
     warnings.push(...unguarded(name, p, board), ...neverBack(name, p));
