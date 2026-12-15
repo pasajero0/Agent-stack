@@ -1,0 +1,28 @@
+/** The hint at the end of a message about a word that is not allowed: the nearest allowed word, or the list. */
+
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length]!;
+}
+
+/** `did you mean "x"?` when an allowed word is at most 2 edits away (case ignored), else `allowed: a, b`. */
+export function hint(word: string, allowed: string[]): string {
+  const w = word.toLowerCase();
+  let best: string | undefined;
+  let bestDistance = 3;
+  for (const a of allowed) {
+    const d = distance(w, a.toLowerCase());
+    if (d < bestDistance) {
+      best = a;
+      bestDistance = d;
+    }
+  }
+  return best !== undefined ? `did you mean "${best}"?` : `allowed: ${allowed.join(", ")}`;
+}

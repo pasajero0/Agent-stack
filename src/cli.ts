@@ -9,6 +9,7 @@ import { syncCommand } from "./commands/sync.js";
 import { usageCommand } from "./commands/usage.js";
 import { runAction } from "./commands/run.js";
 import { cleanDeprecatedAction } from "./commands/clean-deprecated.js";
+import { switchboardCommand } from "./commands/switchboard.js";
 import { metricsAction, metricsArchiveAction } from "./commands/metrics.js";
 import { toolVersion } from "./shared/tool-version.js";
 
@@ -95,6 +96,12 @@ program
   .option("--yes", "remove the files and commit")
   .option("--message <header>", "commit header instead of 'chore: remove deprecated files' (for a commitlint that needs a scope)")
   .action(cleanDeprecatedAction);
+
+program
+  .command("switchboard")
+  .description("Check .agents/switchboard/pipelines.json and roles.json and print the pipelines; --diagram prints Mermaid (read only)")
+  .option("--diagram", "print the Mermaid diagram of the pipelines")
+  .action(async (options) => process.exit(await switchboardCommand(options)));
 
 const metrics = program
   .command("metrics")

@@ -1,0 +1,18 @@
+{
+  "task-cycle": {
+    "attempts": 2,
+    "steps": [
+      { "step": "code",     "role": "implementer" },
+      { "step": "generate", "run": ["generate"],       "onRed": "code" },
+      { "step": "checks",   "run": ["test", "lint", "task-verify"], "onRed": "code" },
+      { "step": "review",   "role": "code-reviewer",   "onRed": "code" },
+      { "step": "related",  "run": ["related"],        "onRed": "code" },
+      { "step": "commit" }
+    ],
+    "stops": {
+      "attempts-used": "All attempts are used and the checks are still red. What now?",
+      "old-test":      "An old test contradicts the task and is not on the spec's list. Is the code wrong, or the test?",
+      "blocked":       "The agent cannot go on. What does it need?"
+    }
+  }
+}

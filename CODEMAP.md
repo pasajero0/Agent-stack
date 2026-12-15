@@ -15,6 +15,8 @@
 - driver flows import core, adapters, blocks and flows: src/run/flows/*/**
 - driver reports import core and reports: src/run/reports/*/**
 - driver does not use the installer or the entry: src/run/*/*/* never imports src/commands, claude, detect, mcp, usage
+- driver does not use the line: src/run/* never imports src/line
+- line takes only adapters, helpers and shared: src/line/** imports src/line, src/run/adapters, src/utils and src/shared
 
 ### Where a new thing goes
 
@@ -39,7 +41,7 @@
 
 `bin/cli.mjs` → `dist/index.js` → `src/index.ts` → `src/cli.ts` → `src/commands`
 
-Command files wired in `src/cli.ts`: `src/commands/clean-deprecated.ts`, `src/commands/detect.ts`, `src/commands/generate.ts`, `src/commands/init.ts`, `src/commands/mcp.ts`, `src/commands/metrics.ts`, `src/commands/run.ts`, `src/commands/sync.ts`, `src/commands/update.ts`, `src/commands/usage.ts`.
+Command files wired in `src/cli.ts`: `src/commands/clean-deprecated.ts`, `src/commands/detect.ts`, `src/commands/generate.ts`, `src/commands/init.ts`, `src/commands/mcp.ts`, `src/commands/metrics.ts`, `src/commands/run.ts`, `src/commands/switchboard.ts`, `src/commands/sync.ts`, `src/commands/update.ts`, `src/commands/usage.ts`.
 
 ## Folders of src/
 
@@ -81,6 +83,7 @@ Layer: —
 - `metrics.ts` — `agent-stack metrics [--out <dir>]` (spec metrics1, AC-1, AC-8, AC-11, AC-12, AC-14; metrics2, AC-1, AC-13, AC-14): writes nine files: runs.csv, steps.csv, stops.csv, gates.csv, calls.csv, evals.csv, defects.csv, health.csv and tasks.csv (0.6.10).
 - `next-steps.ts` — The next-steps text that `generate` and `init` print after the harness is written.
 - `run.ts` — `agent-stack run`: thin wiring over src/run/engine.
+- `switchboard.ts` — `agent-stack switchboard [--diagram]`: reads `.agents/switchboard/pipelines.json` and `roles.json`, names every mistake, and prints one line per pipeline, or with --diagram the Mermaid text.
 - `sync.ts` — The `sync` command: it runs detect, then generate or update, depending on what is installed.
 - `update.ts` — The `update` command: it plans and applies the changes to an installed harness.
 - `usage.ts` — The `usage` command: it reads the Claude Code logs and reports which harness parts were used.
@@ -91,6 +94,17 @@ Layer: installer does not use the driver
 
 - `harness-params.ts` — Detects the stack, the package manager, the monorepo layout and the forge of a repository.
 - `project.ts` — Detects whether the folder is an existing project, and reads its context.
+
+### src/line/switchboard
+
+Layer: line takes only adapters, helpers and shared
+
+- `diagram.ts` — Draws the Board as Mermaid text: a box per step in order, an arrow back per onRed, a hexagon for the stops.
+- `load.ts` — Reads the switchboard files and gates.json of a project, checks their shape, and builds the Board from what is usable.
+- `rules.ts` — Rules 2 to 8 of the switchboard: the checks that cross two places (a step and a role, a step and gates.json).
+- `shape.ts` — Checks the shape of a switchboard file against its JSON Schema (ajv) and turns each ajv error into one line.
+- `suggest.ts` — The hint at the end of a message about a word that is not allowed: the nearest allowed word, or the list.
+- `types.ts` — The shapes the switchboard files are read into: only what the checks and the diagram need.
 
 ### src/mcp
 
@@ -391,13 +405,14 @@ Layer: helpers take nothing
 
 ## Folder imports (runtime only)
 
-- src → src/commands: 10
+- src → src/commands: 11
 - src → src/shared: 1
 - src/claude → src/detect: 1
 - src/claude → src/shared: 4
 - src/claude → src/utils: 11
 - src/commands → src/claude: 9
 - src/commands → src/detect: 3
+- src/commands → src/line/switchboard: 3
 - src/commands → src/mcp: 4
 - src/commands → src/run/adapters/env: 2
 - src/commands → src/run/adapters/git: 3
@@ -408,7 +423,7 @@ Layer: helpers take nothing
 - src/commands → src/run/reports/stats: 3
 - src/commands → src/shared: 2
 - src/commands → src/usage: 4
-- src/commands → src/utils: 13
+- src/commands → src/utils: 14
 - src/detect → src/utils: 1
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1

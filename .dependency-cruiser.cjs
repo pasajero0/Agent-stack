@@ -80,6 +80,20 @@ module.exports = {
       to: { path: "^src/(?:commands|claude|detect|mcp|usage)(?:/|\\.ts$)", dependencyTypesNot: TYPE_ONLY },
     },
     {
+      name: "driver-does-not-use-the-line",
+      comment: "driver does not use the line: src/run/* never imports src/line",
+      severity: "error",
+      from: { path: "^src/run/" },
+      to: { path: "^src/line/", dependencyTypesNot: TYPE_ONLY },
+    },
+    {
+      name: "line-takes-only-adapters-helpers-and-shared",
+      comment: "line takes only adapters, helpers and shared: src/line/** imports src/line, src/run/adapters, src/utils and src/shared",
+      severity: "error",
+      from: { path: "^src/line/" },
+      to: { path: "^src/", pathNot: "^src/(?:line|utils|shared|run/adapters)/", dependencyTypesNot: TYPE_ONLY },
+    },
+    {
       name: "no-circular",
       comment: "no import cycle that exists at run time: every step of the cycle must be a run-time import (a type-only step breaks it)",
       severity: "error",

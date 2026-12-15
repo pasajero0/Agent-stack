@@ -19,13 +19,13 @@
 ## Decision
 
 1. The workflow is data in `.agents/switchboard/`. Only a human changes it. A program draws the diagram from it.
-2. The core is a box, `task-cycle`: one task in, a commit on the branch or a stop with a question out. It reads its
+2. The core is `task-cycle`: one task in, a commit on the branch or a stop with a question out. It reads its
    steps from the switchboard. It does not push, open a PR or stop for approval before the commit.
-3. The chat and, later, a queue start the same box.
+3. The chat and, later, a queue start the same `task-cycle`.
 4. The new code lives in `src/line/`. It may use adapters of `src/run/`. `src/run/` never uses `src/line/` and is not
    changed for it. No adapter connects the switchboard to the old driver.
-5. A subagent writes the new line and the Owner accepts each diff. The old driver does not build it, and the box does
-   not build itself.
+5. A subagent writes the new line and the Owner accepts each diff. The old driver does not build it, and
+   `task-cycle` does not build itself.
 
 ## Alternatives considered
 
@@ -40,7 +40,7 @@
 
 - For a time there are two places of settings: `gates.json` for the old driver, the switchboard for the new line.
   The switchboard takes the commands from `gates.json` by name, so they are not copied.
-- Work done by a subagent is not in `calls.csv` until the box writes its own journal.
+- Work done by a subagent is not in `calls.csv` until `task-cycle` writes its own journal.
 - **Exit:** after two working days the Owner decides. If the checks of the target fail (a step added with no change in
-  the box, three trap tasks, one usual story), `src/line/` is deleted and the old driver stays. If they pass, the
+  the `task-cycle` code, three trap tasks, one usual story), `src/line/` is deleted and the old driver stays. If they pass, the
   shared modules move and the old driver goes with its tests, in one commit approved by the Owner.
