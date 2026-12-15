@@ -22,7 +22,8 @@
 2. The core is `task-cycle`: one task in, a commit on the branch or a stop with a question out. It reads its
    steps from the switchboard. It does not push, open a PR or stop for approval before the commit.
 3. The chat and, later, a queue start the same `task-cycle`.
-4. The new code lives in `src/line/`. It may use adapters of `src/run/`. `src/run/` never uses `src/line/` and is not
+4. The new code lives in `src/line/`. It may use the adapters of `src/run/`, and files of its blocks and core that do not
+   take the run state; `.dependency-cruiser.cjs` names each such file. `src/run/` never uses `src/line/` and is not
    changed for it. No adapter connects the switchboard to the old driver.
 5. A subagent writes the new line and the Owner accepts each diff. The old driver does not build it, and
    `task-cycle` does not build itself.
