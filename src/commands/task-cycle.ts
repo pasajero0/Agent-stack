@@ -6,8 +6,7 @@
 import { join } from "node:path";
 import { claudeRoles } from "../line/roles/call-role.js";
 import { taskCycle } from "../line/task-cycle/cycle.js";
-import type { StepLine } from "../line/task-cycle/journal.js";
-import type { Answer } from "../line/task-cycle/types.js";
+import type { Answer, StepLine } from "../line/task-cycle/types.js";
 import { abortOnSignals } from "../run/adapters/process/signals.js";
 import { newRunId } from "../run/core/run-file/store.js";
 import { outOf } from "../utils/out-of.js";

@@ -2,32 +2,7 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Step } from "../switchboard/types.js";
-import type { Answer, CallInfo, CommandRecord, Run, StepRecord } from "./types.js";
-
-export interface StepLine {
-  type: "step";
-  time: string;
-  task: string;
-  pipeline: string;
-  step: string;
-  attempt: number;
-  /** The role, or null for a step that runs commands or commits. */
-  role: string | null;
-  /** The program of the role. */
-  agent: string | null;
-  model: string | null;
-  effort: string | null;
-  seconds: number;
-  turns: number | null;
-  /** The number of calls of the role; null for a step with no role. */
-  calls: number | null;
-  cost: number | null;
-  outcome: StepRecord["outcome"];
-  reason: string | null;
-  commands: CommandRecord[];
-  commit: string | null;
-  warnings: string[];
-}
+import type { Answer, CallInfo, Run, StepLine, StepRecord } from "./types.js";
 
 /** A step with no role call says nothing about a model. */
 type CallFacts = { [K in keyof CallInfo]: CallInfo[K] | null };

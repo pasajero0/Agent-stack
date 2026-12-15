@@ -4,7 +4,6 @@ import type { RunConfig } from "../../run/core/types/types-modules.js";
 import type { Pipeline, Role } from "../switchboard/types.js";
 import type { StopName } from "../switchboard/words.js";
 import type { Watched } from "./guards.js";
-import type { StepLine } from "./journal.js";
 
 export interface Task {
   id: string;
@@ -100,6 +99,32 @@ export interface WriteFindings {
 export interface StepRecord extends StepResult {
   step: string;
   attempt: number;
+}
+
+/** The line of the journal for one step. */
+export interface StepLine {
+  type: "step";
+  time: string;
+  task: string;
+  pipeline: string;
+  step: string;
+  attempt: number;
+  /** The role, or null for a step that runs commands or commits. */
+  role: string | null;
+  /** The program of the role. */
+  agent: string | null;
+  model: string | null;
+  effort: string | null;
+  seconds: number;
+  turns: number | null;
+  /** The number of calls of the role; null for a step with no role. */
+  calls: number | null;
+  cost: number | null;
+  outcome: StepRecord["outcome"];
+  reason: string | null;
+  commands: CommandRecord[];
+  commit: string | null;
+  warnings: string[];
 }
 
 export type Answer =
