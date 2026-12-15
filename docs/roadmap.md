@@ -219,6 +219,13 @@ Not now: a second line of work on this machine. First: fast checks, a waiting lo
     another project and works with no driver"; no plan is written yet. **Open:** layers 1 and 2 work on bare
     Claude Code today; layer 3 lives inside the driver (1.2K lines), so how a stop works with no driver is not
     decided (a hook that asks, or an end-of-run check on the diff; neither is probed).
+    **Lock on the line settings** (the Owner, 15/12): the line settings are one block that only a human changes,
+    never the agent. The block holds the pipelines (the order of steps; they replace the order fixed in the
+    driver's code), the gates and stops, the settings (`gates.json`) and the schemas that check these files. The
+    driver only follows the pipeline and watches that it runs. Today `guard-file` refuses an Edit or Write of
+    `.claude/gates.json`, but not a write through Bash (`templates/claude/hooks/guard-file.sh:46`). Next: a probe
+    whether the Claude Code sandbox refuses that Bash write, also for the roles the driver starts; not run yet.
+    **Rule of the Owner:** no work moves until the Owner has a diagram of the line that is clear to him.
 
 ## Backlog (one line each; full text in the old plan, see the last section)
 
