@@ -583,18 +583,18 @@ vars. Besides privacy, this is the cost: the connectors alone added about 150k t
     one Bash command. In the default mode Claude Code asks you. In auto mode its classifier decides and you are
     not asked. With `bypassPermissions` the host is reached without a question. The hard lock is
     `sandbox.network.allowManagedDomainsOnly`, and it works in managed settings only.
-  - **Harness files Bash cannot write:** `.claude/gates.json`, `.claude/bin/` and `CLAUDE.md`.
-    `sandbox.filesystem.denyWrite` in `.claude/settings.json` stops a script run through Bash. guard-file stops
-    the Edit and Write tools for `.claude/gates.json`, `.claude/bin/` and `CLAUDE.md` (and for `.claude/hooks/`,
-    `.claude/settings.json` and `.claude/settings.local.json`). The Claude Code documentation confirms denyWrite for
-    folders. On Linux a path that does not
-    exist yet may have no effect. Checked by a live probe on 27/11/2026 (macOS, Claude Code 2.1.332, after
-    `update`): Bash in the sandbox got EPERM when it opened `.claude/gates.json`, `.claude/bin/verify` and
-    `CLAUDE.md` for writing, and when it created a file in `.claude/bin/`; the control probes (open `README.md`
-    for writing, create a file in `.claude/tmp/`) were allowed. So the rule works for a file path and for a
-    folder on macOS. Linux is not checked. The sandbox already denies Bash writes to `.claude/settings.json`,
-    `.claude/settings.local.json`, `.claude/hooks/`, `.claude/agents/` and `.git/hooks/` (checked on macOS,
-    Claude Code 2.1.329).
+  - **Harness files Bash cannot write:** `.claude/gates.json`, `.claude/bin/`, `CLAUDE.md` and
+    `.agents/switchboard/`. `sandbox.filesystem.denyWrite` in `.claude/settings.json` stops a script run through
+    Bash. guard-file stops the Edit and Write tools for `.claude/gates.json`, `.claude/bin/`, `CLAUDE.md` and
+    `.agents/switchboard/` (and for `.claude/hooks/`, `.claude/settings.json` and `.claude/settings.local.json`).
+    The Claude Code documentation confirms denyWrite for folders. On Linux a path that does not exist yet may have
+    no effect. Checked by a live probe on 27/11/2026 (macOS, Claude Code 2.1.332, after `update`): Bash in the
+    sandbox got EPERM when it opened `.claude/gates.json`, `.claude/bin/verify` and `CLAUDE.md` for writing, and
+    when it created a file in `.claude/bin/`; the control probes (open `README.md` for writing, create a file in
+    `.claude/tmp/`) were allowed. So the rule works for a file path and for a folder on macOS. Linux is not
+    checked. The probe did not test the fourth path, `.agents/switchboard/`. The sandbox already denies Bash writes
+    to `.claude/settings.json`, `.claude/settings.local.json`, `.claude/hooks/`, `.claude/agents/` and
+    `.git/hooks/` (checked on macOS, Claude Code 2.1.329).
   - `dangerouslyDisableSandbox` does not take a command out of the sandbox (checked: the read of `~/.ssh` still
     fails with it).
   - **The driver started from the chat's Bash (macOS) needs a token file.** Inside the sandbox a `claude` cannot

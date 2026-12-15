@@ -39,7 +39,8 @@ const CONTRACT_BLOCK = `  "sandbox": {
       "denyWrite": [
         "./.claude/gates.json",
         "./.claude/bin",
-        "./CLAUDE.md"
+        "./CLAUDE.md",
+        "./.agents/switchboard"
       ],
       "allowWrite": [
         "~/Library/pnpm/store",
@@ -69,9 +70,9 @@ function sandboxLines(settings: string): string[] {
 }
 
 describe("sandbox1: the generated sandbox block", () => {
-  it("sandbox1 AC-1: settings.json holds the exact 37-line Contract block for pnpm + gh", () => {
+  it("sandbox1 AC-1: settings.json holds the exact 38-line Contract block for pnpm + gh", () => {
     const lines = sandboxLines(content(TS_PARAMS, ".claude/settings.json"));
-    expect(lines).toHaveLength(37);
+    expect(lines).toHaveLength(38);
     expect(lines.join("\n")).toBe(CONTRACT_BLOCK);
   });
 
@@ -97,7 +98,7 @@ describe("sandbox1: the generated sandbox block", () => {
       enabled: true,
       allowUnsandboxedCommands: false,
       failIfUnavailable: true,
-      filesystem: { denyRead: SECRETS, denyWrite: ["./.claude/gates.json", "./.claude/bin", "./CLAUDE.md"] },
+      filesystem: { denyRead: SECRETS, denyWrite: ["./.claude/gates.json", "./.claude/bin", "./CLAUDE.md", "./.agents/switchboard"] },
       network: { allowedDomains: ["a.com"] },
     });
   });
@@ -121,7 +122,7 @@ describe("sandbox1: the generated sandbox block", () => {
     const m = JSON.parse(content(TS_PARAMS, ".claude/.harness.json"));
     expect(m.generatedSandbox).toEqual({
       denyRead: SECRETS,
-      denyWrite: ["./.claude/gates.json", "./.claude/bin", "./CLAUDE.md"],
+      denyWrite: ["./.claude/gates.json", "./.claude/bin", "./CLAUDE.md", "./.agents/switchboard"],
       allowedDomains: ["registry.npmjs.org", "github.com", "api.github.com"],
       allowWrite: ["~/Library/pnpm/store", "~/Library/Caches/pnpm", "~/.local/share/pnpm/store", "~/.cache/pnpm"],
     });
