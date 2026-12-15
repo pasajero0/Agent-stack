@@ -103,7 +103,11 @@ Claude-only names outside `adapters/claude/`: the model `"opus"` in two files, t
 - Run state: 47 top-level fields (20 generic, 25 task-specific, 2 deprecated); a task record has 21 (5 generic, 16
   task-specific).
 
-## 7. Open questions for the Owner (nothing here is decided)
+## 7. Open questions for the Owner (question 1 is decided in part, the rest are open)
+
+**Decided by the Owner, 2026-12-15:** the new line drops the two rare answers `defer` and `new verify` (8 uses of
+691). The old driver keeps them until it is removed. The other answers that do work (`allow`, `fixed`) are still
+open in question 1.
 
 The three kinds cover the order of steps. The groups of section 3 need an answer each: model it inside the three
 kinds, or drop the feature.
