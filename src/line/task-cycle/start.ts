@@ -1,5 +1,5 @@
 /** The checks before the first step. They only read: a refusal leaves the folder as it was. */
-import { dirtyPaths } from "../../run/adapters/git/git.js";
+import { dirtyPaths, git } from "../../run/adapters/git/git.js";
 import { loadRunConfig } from "../../run/core/config/config.js";
 import { loadBoard } from "../switchboard/load.js";
 import { checkRules } from "../switchboard/rules.js";
@@ -30,8 +30,18 @@ function roleProblems(board: Board, pipeline: Pipeline, deps: Deps): string[] {
   return [...new Set(found)];
 }
 
+/** Why a start in a sub-folder is refused: the paths of git are then not the paths of the project. Null in the root (a linked worktree has its own), or outside git. */
+function subFolder(dir: string): string | null {
+  const prefix = git(dir, ["rev-parse", "--show-prefix"]);
+  if (!prefix.ok || prefix.stdout.trim() === "") return null;
+  const top = git(dir, ["rev-parse", "--show-toplevel"]);
+  return `${dir} is a sub-folder of the repository; start task-cycle in the root of the repository${top.ok ? `: ${top.stdout.trim()}` : ""}`;
+}
+
 function check(job: Job, deps: Deps): Started {
   const dir = job.projectDir;
+  const inside = subFolder(dir);
+  if (inside !== null) return no(inside);
   // Before the files are read: a change between the two then shows after the first step.
   const watched = watch(dir);
   const { board, mistakes } = loadBoard(dir);

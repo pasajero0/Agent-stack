@@ -4,6 +4,7 @@ import type { Step } from "../switchboard/types.js";
 import type { StopName } from "../switchboard/words.js";
 import { watchedChange } from "./guards.js";
 import { answerLine, appendLine, stepLine } from "./journal.js";
+import { markWarning } from "./marks.js";
 import { start } from "./start.js";
 import { runStep } from "./steps.js";
 import type { Answer, Deps, Job, Run, StepResult } from "./types.js";
@@ -88,11 +89,23 @@ function endCheck(run: Run): Answer | null {
   return found === null ? null : stop(run, found.outcome === "old-test" ? "old-test" : "blocked", found.reason ?? "");
 }
 
+/** The files that this task marked for deletion, as a note of the answer. The answer must not be lost for a note: a throw is a warning. */
+function addMarks(warnings: string[], dir: string, base: string): void {
+  let marks: string[];
+  try {
+    marks = markWarning(dir, base);
+  } catch (e) {
+    marks = [`the marks for deletion could not be read (${e instanceof Error ? e.message : String(e)})`];
+  }
+  warnings.push(...marks.filter((w) => !warnings.includes(w)));
+}
+
 export async function taskCycle(job: Job, deps: Deps): Promise<Answer> {
   const started = start(job, deps);
   if (!started.ok) return { kind: "refused", reasons: started.reasons };
   if (job.signal?.aborted === true) return { kind: "aborted", steps: [], warnings: [] };
   const answer = await walk(started.run, deps);
+  if (answer.kind !== "refused") addMarks(answer.warnings, job.projectDir, started.run.base);
   const lost = job.journal === undefined || answer.kind === "refused" ? null : tryAppend(job.journal, answerLine(job, answer));
   if (lost !== null && answer.kind !== "refused" && !answer.warnings.includes(lost)) answer.warnings.push(lost);
   return answer;

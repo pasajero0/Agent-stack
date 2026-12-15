@@ -120,20 +120,23 @@ describe("a live run of the line opens code to its writer (B1)", () => {
     expect(onBranch(dir, "")).toBe(1);
   });
 
-  it("mode quick (and no mode) matches a run of the line; mode task does not", () => {
-    const dir = repo("off");
+  it("no mode matches a run of the line; mode task does not; the real spec-gate lets its writer edit code", () => {
+    const dir = repo("strict");
     liveRun(dir);
     expect(onBranch(dir, "")).toBe(0);
-    expect(onBranch(dir, "quick")).toBe(0);
     expect(onBranch(dir, "task")).toBe(1);
+    const r = gate(dir, asRun);
+    expect(r.code, r.stderr).toBe(0);
   });
 
-  it("the old driver is as before: its run file is not a run of the line", () => {
-    const dir = repo("off");
+  it("the old driver is as before: its run file is not a run of the line, and a task run is matched by mode task", () => {
+    const dir = repo("strict");
     write(dir, ".claude/tmp/runs/lock", JSON.stringify({ id: ID, pid: LIVE }));
-    write(dir, `.claude/tmp/runs/${ID}/run.json`, JSON.stringify({ id: ID, mode: "quick", status: "running", branch: BRANCH }));
-    expect(onBranch(dir, "quick")).toBe(0);
-    expect(onBranch(dir, "task")).toBe(1);
+    write(dir, `.claude/tmp/runs/${ID}/run.json`, JSON.stringify({ id: ID, mode: "task", status: "running", branch: BRANCH }));
+    expect(onBranch(dir, "task")).toBe(0);
+    expect(onBranch(dir, "")).toBe(0);
+    // the spec-gate hook still opens code only for the old words it knows: a task run on a branch with no stage is not enough
+    expect(gate(dir, asRun).code).toBe(2);
   });
 });
 

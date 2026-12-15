@@ -47,13 +47,34 @@ esac
 # Matched on the resolved path (`.claude/./hooks`, `.claude//hooks`, `x/../.claude/hooks` all resolve) and
 # in lower case: on a case-insensitive filesystem `.Claude/Hooks/…` is the same file.
 rel_lc=$(printf '%s' "$rel" | tr '[:upper:]' '[:lower:]')
-case "$rel_lc" in
-  .claude/hooks/*|.claude/bin/*|.claude/settings.json|.claude/settings.local.json|.claude/gates.json|\
-  */.claude/hooks/*|*/.claude/bin/*|*/.claude/settings.json|*/.claude/settings.local.json|*/.claude/gates.json)
-    echo "Blocked: $rel is part of the harness enforcement layer — only a human edits it, by hand." >&2
-    exit 2
-    ;;
-esac
+# The same path by text (`..` folded, no link followed), relative to the project, in lower case: a link that points out
+# of the folder (`.agents -> /elsewhere`) moves the resolved path out of the project, so both are looked at.
+case "$path" in /*) txt=$path ;; *) txt="$PROJECT_DIR/${path#./}" ;; esac
+txt=$(lex_norm "$txt")
+for root in "$PROJECT_DIR" "$(canon_dir "$PROJECT_DIR")"; do
+  case "$txt" in "$root"/*) txt=${txt#"$root"/}; break ;; esac
+done
+txt_lc=$(printf '%s' "$txt" | tr '[:upper:]' '[:lower:]')
+for cand in "$rel_lc" "$txt_lc"; do
+  case "$cand" in
+    .claude/hooks/*|.claude/bin/*|.claude/settings.json|.claude/settings.local.json|.claude/gates.json|\
+    */.claude/hooks/*|*/.claude/bin/*|*/.claude/settings.json|*/.claude/settings.local.json|*/.claude/gates.json)
+      echo "Blocked: $rel is part of the harness enforcement layer — only a human edits it, by hand." >&2
+      exit 2
+      ;;
+  esac
+done
+
+# The switchboard (pipelines, roles): only a human changes it. No setting turns this off.
+# `.agents/skills/` is not here: a skill may be added by a role.
+for cand in "$rel_lc" "$txt_lc"; do
+  case "$cand" in
+    .agents/switchboard|.agents/switchboard/*|*/.agents/switchboard|*/.agents/switchboard/*)
+      echo "Blocked: $rel is the switchboard — only a human changes it, by hand. Put the proposed change in the report or in the chat as a block to paste." >&2
+      exit 2
+      ;;
+  esac
+done
 
 # CLAUDE.md is the project's rulebook: the human edits it by hand, never a role or a chat.
 case "$rel_lc" in

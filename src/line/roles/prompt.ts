@@ -3,6 +3,7 @@ import { allowedCommandLines } from "../../run/adapters/claude/args.js";
 import type { CallCommands } from "../../run/adapters/claude/types.js";
 import { cleanCommand } from "../../run/core/config/allow-list.js";
 import { codemapBlocks, dataNotice, dataTag, loadAgent, portabilityLines } from "../../run/adapters/prompts/prompt-load.js";
+import { WRITE } from "../switchboard/words.js";
 import type { CommandRecord, RoleRequest } from "../task-cycle/types.js";
 import { agentFile } from "./problems.js";
 import { writeRules } from "./write-rules.js";
@@ -98,6 +99,9 @@ export function writerPrompt(f: Facts & { commands: CallCommands }): string {
     ...allowedCommandLines(f.commands),
     "",
     "Create and change files only with the Write and Edit tools, never with Bash.",
+    ...(f.request.role.writes.includes(WRITE.code) ? [
+      "You cannot delete a file. If the task makes a file of the code unneeded, put `@deprecated delete: <reason>` in a comment on its first line (the second line, after `#!`), and say it in the report. Never mark a test file.",
+    ] : []),
     "",
     ...writeRules(f.request.role.writes, f.commands.testGlobs ?? []),
     "",
