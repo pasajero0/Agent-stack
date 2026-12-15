@@ -120,6 +120,20 @@ describe("switchboard check", () => {
     expect(r.text).toContain('pipelines.json: task-cycle.stops: unknown stop "attempt-used"; did you mean "attempts-used"?');
   });
 
+  it("L1 AC-8: budget is an unknown stop, because task-cycle cannot raise it", async () => {
+    const p = copy(PIPELINES);
+    cycle(p).stops.budget = "Go on?";
+    const r = await board(project({ pipelines: p }));
+    expect(r.code).toBe(1);
+    expect(r.text).toContain('unknown stop "budget"; allowed: attempts-used, old-test, blocked');
+  });
+
+  it("L1 AC-7: a command that is neither a text nor a list of texts is named", async () => {
+    const r = await board(project({ gates: { commands: { test: "x", lint: ["x", 1], related: "x", generate: ["x"] } } }));
+    expect(r.code).toBe(1);
+    expect(r.lines).toEqual(["gates.json: commands.lint must be a text or a list of texts"]);
+  });
+
   it("L1 AC-9: two mistakes at once are both printed", async () => {
     const p = copy(PIPELINES);
     cycle(p).steps[3].role = "reviewer";

@@ -2,12 +2,7 @@
 import { PIPELINES_FILE, ROLES_FILE } from "./load.js";
 import { hint } from "./suggest.js";
 import type { Board, Pipeline, Step, Warning } from "./types.js";
-
-/** The stops the line knows. A pipeline may name only these. */
-const KNOWN_STOPS = ["attempts-used", "old-test", "blocked", "budget"];
-
-/** The run name that is not a command of gates.json: the verify of the task. */
-const TASK_VERIFY = "task-verify";
+import { STOP_NAMES, TASK_VERIFY } from "./words.js";
 
 export interface Findings {
   mistakes: string[];
@@ -37,7 +32,7 @@ function roleRule(ctx: Ctx, s: Step, at: string): void {
 }
 
 function runRule(ctx: Ctx, s: Step, at: string): void {
-  const names = ctx.board.commands;
+  const names = [...ctx.board.commands.keys()];
   for (const r of s.run ?? []) {
     if (r === TASK_VERIFY || names.includes(r) || ctx.board.gatesProblem !== undefined) continue;
     ctx.out.push(`${at} has run "${r}", which is not in gates.json → commands; it has: ${names.length > 0 ? names.join(", ") : "none"}`);
@@ -103,7 +98,8 @@ function pipelineRules(ctxBoard: Board, name: string, p: Pipeline, out: string[]
     out.push(`${PIPELINES_FILE}: ${name}: goes back on red but has no "attempts"; write a whole number from 1`);
   }
   for (const stop of p.stops) {
-    if (!KNOWN_STOPS.includes(stop.name)) out.push(`${PIPELINES_FILE}: ${name}.stops: unknown stop "${stop.name}"; ${hint(stop.name, KNOWN_STOPS)}`);
+    if (STOP_NAMES.some((s) => s === stop.name)) continue;
+    out.push(`${PIPELINES_FILE}: ${name}.stops: unknown stop "${stop.name}"; ${hint(stop.name, STOP_NAMES)}`);
   }
 }
 

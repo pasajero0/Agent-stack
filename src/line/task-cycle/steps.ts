@@ -1,0 +1,62 @@
+/** Runs one step. Its keys in the file decide the kind: `role` calls a role, `run` runs commands, neither commits. */
+import { commitPaths, mustGit, normaliseHeader, taskDiffPaths } from "../../run/adapters/git/git.js";
+import type { Step } from "../switchboard/types.js";
+import { commandStep } from "./commands.js";
+import { changedSince, treeNow } from "./guards.js";
+import type { Deps, RoleAnswer, RoleRequest, Run, StepResult, Task } from "./types.js";
+
+/** Calls a role. If roles.json lets it write nothing, also says which files it changed. */
+async function callRole(dir: string, request: RoleRequest, deps: Deps): Promise<{ answer: RoleAnswer; wrote: string[] }> {
+  if (request.role.writes.length > 0) return { answer: await deps.callRole(request), wrote: [] };
+  const before = treeNow(dir);
+  const answer = await deps.callRole(request);
+  return { answer, wrote: changedSince(dir, before) };
+}
+
+async function roleStep(run: Run, name: string, deps: Deps): Promise<StepResult> {
+  const role = run.roles.get(name);
+  if (role === undefined) throw new Error(`roles.json has no role "${name}"`);
+  const { projectDir, task, signal } = run.job;
+  const { attempt, feedback } = run;
+  run.feedback = null;
+  const { answer, wrote } = await callRole(projectDir, { name, role, task, attempt, feedback, ...(signal ? { signal } : {}) }, deps);
+  if (wrote.length > 0) {
+    return { outcome: "blocked", reason: `the role "${name}" may write nothing (roles.json), but these files changed during its call: ${wrote.join(", ")}` };
+  }
+  if (answer.kind !== "ok") return { outcome: answer.kind, reason: answer.reason };
+  if (answer.commit !== undefined && answer.commit.subject.trim() !== "") run.commitText = answer.commit;
+  return { outcome: "ok" };
+}
+
+/** The first line of the task text, or its id, when no role gave a subject. */
+const defaultSubject = (task: Task): string => task.text.trim().split("\n")[0] || `task ${task.id}`;
+
+/** Commits what changed since the last commit of task-cycle (the start, when it made none). */
+function commitStep(run: Run): StepResult {
+  const { projectDir: dir, task } = run.job;
+  // This resets the whole index to HEAD, and no file on the disk. It is safe here: the start refuses a tree that is not
+  // clean, so nothing was staged before the task, and what is staged now is from a role or from a commit that git
+  // refused. Without it, a staged file that is no longer on the disk stays in the index after the commit.
+  mustGit(dir, ["reset", "-q"]);
+  const paths = taskDiffPaths(dir, run.watched.lastCommit);
+  if (paths.length === 0) return { outcome: "blocked", reason: "the task changed no file; there is nothing to commit" };
+  // The scope is that of a single task in the old driver.
+  const header = normaliseHeader(run.commitText?.type ?? "chore", "task", run.commitText?.subject ?? defaultSubject(task));
+  const c = commitPaths(dir, paths, header);
+  if (!c.ok || c.sha === null) return { outcome: "red", reason: `git refused the commit "${header}":\n${c.output.trim()}` };
+  run.watched.lastCommit = c.sha;
+  return { outcome: "ok", commit: c.sha };
+}
+
+/** An error thrown in a step (the role call, git) ends it as blocked, so the records are not lost. */
+export async function runStep(run: Run, step: Step, deps: Deps): Promise<StepResult> {
+  try {
+    if (step.role !== undefined) return await roleStep(run, step.role, deps);
+    if (step.run !== undefined) return await commandStep(run, step.run);
+    // Only the step with the reserved name "commit" comes here: the start refuses any other step with neither key
+    // (rules.ts), so a step that forgot its role does not become a commit.
+    return commitStep(run);
+  } catch (e) {
+    return { outcome: "blocked", reason: `an error in the step: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}

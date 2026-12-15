@@ -28,9 +28,7 @@ export const PIPELINES: Json = {
     stops: {
       "attempts-used": "All attempts are used and the checks are still red. What now?",
       "old-test": "An old test contradicts the task and is not on the spec's list. Is the code wrong, or the test?",
-      blocked: "The agent cannot go on. What does it need?",
-      budget: "The limit of money or time is reached. Go on?",
-    },
+      blocked: "The agent cannot go on. What does it need?",    },
   },
 };
 

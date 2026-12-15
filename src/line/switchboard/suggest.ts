@@ -13,7 +13,7 @@ function distance(a: string, b: string): number {
 }
 
 /** `did you mean "x"?` when an allowed word is at most 2 edits away (case ignored), else `allowed: a, b`. */
-export function hint(word: string, allowed: string[]): string {
+export function hint(word: string, allowed: readonly string[]): string {
   const w = word.toLowerCase();
   let best: string | undefined;
   let bestDistance = 3;

@@ -53,6 +53,10 @@ describe("layer rules of src/line/", () => {
     ["src/run/blocks/role/r.ts"],
     ["src/run/reports/stats/s.ts"],
     ["src/commands/c.ts"],
+    // Neighbours of the allowed files below: the rule names files, not folders.
+    ["src/run/blocks/check/frozen.ts"],
+    ["src/run/blocks/check/checks-more.ts"],
+    ["src/run/core/config/modes.ts"],
   ])("L1 AC-21: src/line/ importing %s breaks a rule", (target) => {
     put(target, mod("t"));
     const rel = target.replace(/^src\//, "").replace(/\.ts$/, ".js");
@@ -60,7 +64,18 @@ describe("layer rules of src/line/", () => {
     expect(broken()).toContain("line-takes-only-adapters-helpers-and-shared");
   });
 
-  it.each([["src/run/adapters/git/g.ts"], ["src/utils/u.ts"], ["src/shared/s.ts"], ["src/line/other/o.ts"]])(
+  it.each([
+    ["src/run/adapters/git/g.ts"],
+    ["src/utils/u.ts"],
+    ["src/shared/s.ts"],
+    ["src/line/other/o.ts"],
+    ["src/run/blocks/check/checks.ts"],
+    ["src/run/blocks/check/related-files.ts"],
+    ["src/run/blocks/check/test-files.ts"],
+    ["src/run/core/config/allow-list.ts"],
+    ["src/run/core/config/config.ts"],
+    ["src/run/core/config/gates-raw.ts"],
+  ])(
     "L1 AC-21: src/line/ importing %s is allowed",
     (target) => {
       put(target, mod("t"));

@@ -24,7 +24,13 @@ export interface Pipeline {
   stops: Stop[];
 }
 
+/** A role as roles.json has it. */
 export interface Role {
+  agent: string;
+  model: string;
+  effort?: string;
+  /** The model and effort after a red step. */
+  onRetry?: { model?: string; effort?: string };
   writes: string[];
 }
 
@@ -33,8 +39,8 @@ export interface Board {
   pipelines: Map<string, Pipeline>;
   /** Role name to role, in the order of the file. */
   roles: Map<string, Role> | null;
-  /** The names of the commands in gates.json. */
-  commands: string[];
+  /** The commands of gates.json by name; a single text is a list of one. */
+  commands: Map<string, string[]>;
   /** Why gates.json could not be read (missing, not JSON); the commands are then unknown. */
   gatesProblem?: string;
 }

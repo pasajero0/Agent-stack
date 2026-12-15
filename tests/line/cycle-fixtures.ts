@@ -1,0 +1,138 @@
+/** A temp git project with a switchboard, and a fake `callRole`, for the task-cycle tests. */
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { taskCycle } from "../../src/line/task-cycle/cycle.js";
+import type { Answer, RoleAnswer, RoleRequest, Task } from "../../src/line/task-cycle/types.js";
+import { spawnSync } from "../child-env.js";
+import { project, type Json } from "./fixtures.js";
+
+const ALLOWED = fileURLToPath(new URL("../../templates/claude/bin/allowed", import.meta.url));
+
+export const QUESTIONS = {
+  "attempts-used": "Attempts are used. What now?",
+  "old-test": "Is the code wrong, or the test?",
+  blocked: "What does it need?",
+};
+
+/** The steps of most tests: a role writes, two commands check, a role reads, then the commit. */
+export const STEPS: Json[] = [
+  { step: "code", role: "implementer" },
+  { step: "checks", run: ["test", "task-verify"], onRed: "code" },
+  { step: "review", role: "code-reviewer", onRed: "code" },
+  { step: "commit", onRed: "code" },
+];
+
+export const pipelines = (steps: Json[] = STEPS, rest: Json = {}): Json => ({
+  "task-cycle": { attempts: 2, steps, stops: QUESTIONS, ...rest },
+});
+
+/** `mark.sh x` adds the line x to the log; `good.sh` is red, with a text, until work.txt says good. */
+const SCRIPTS: Record<string, string> = {
+  "mark.sh": 'mkdir -p .claude/tmp\necho "$1" >> .claude/tmp/log\n',
+  "good.sh": 'mkdir -p .claude/tmp\necho good >> .claude/tmp/log\nif grep -q good work.txt; then exit 0; fi\necho "FAIL work.txt is not good"\nexit 1\n',
+  "slow.sh": "mkdir -p .claude/tmp\ntouch .claude/tmp/started\nsleep 20\ntouch .claude/tmp/finished\n",
+};
+
+export const GATES: Json = {
+  baseBranch: "main",
+  routing: JSON.parse(readFileSync(new URL("../../templates/claude/_routing.json", import.meta.url), "utf8")) as Json,
+  commands: {
+    test: "sh good.sh",
+    lint: "sh mark.sh lint",
+    generate: ["sh mark.sh gen-1", "sh mark.sh gen-2"],
+    slow: "sh slow.sh",
+    related: "sh mark.sh {files}",
+    each: "sh mark.sh {file}",
+  },
+  lintMatch: ["*.ts"],
+  testGlobs: ["*.test.*"],
+  run: { allowedCommands: ["sh good.sh", "sh mark.sh", "sh slow.sh", "true", "test", "grep"] },
+};
+
+export function git(dir: string, ...args: string[]): string {
+  const r = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+  if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+  return r.stdout.trim();
+}
+
+export function put(dir: string, rel: string, text: string): void {
+  mkdirSync(dirname(join(dir, rel)), { recursive: true });
+  writeFileSync(join(dir, rel), text);
+}
+
+/** On the branch feat/x, clean; `.agents/` and `.claude/` are ignored by git, as on the machine of the Owner. */
+export function repo(files: { pipelines?: Json | string; gates?: Json } = {}): string {
+  const dir = project({ pipelines: files.pipelines ?? pipelines(), gates: files.gates ?? GATES });
+  mkdirSync(join(dir, ".claude", "bin"), { recursive: true });
+  copyFileSync(ALLOWED, join(dir, ".claude", "bin", "allowed"));
+  chmodSync(join(dir, ".claude", "bin", "allowed"), 0o755);
+  put(dir, ".agents/skills/tdd/SKILL.md", "Write the test first.\n");
+  mkdirSync(join(dir, ".claude", "skills"));
+  symlinkSync("../../.agents/skills/tdd", join(dir, ".claude", "skills", "tdd"));
+  for (const [name, text] of Object.entries(SCRIPTS)) put(dir, name, text);
+  put(dir, ".gitignore", ".agents/\n.claude/\n");
+  put(dir, "old.txt", "old\n");
+  git(dir, "init", "-q", "-b", "main");
+  for (const [k, v] of [["user.name", "T"], ["user.email", "t@example.com"], ["commit.gpgsign", "false"], ["core.hooksPath", ".claude/git-hooks"]]) {
+    git(dir, "config", k!, v!);
+  }
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "chore: start");
+  git(dir, "checkout", "-q", "-b", "feat/x");
+  return dir;
+}
+
+/** A git hook of the temp repo. */
+export function hook(dir: string, name: string, body: string): void {
+  put(dir, `.claude/git-hooks/${name}`, `#!/bin/sh\n${body}\n`);
+  chmodSync(join(dir, ".claude/git-hooks", name), 0o755);
+}
+
+export const log = (dir: string): string[] => {
+  const path = join(dir, ".claude", "tmp", "log");
+  return existsSync(path) ? readFileSync(path, "utf8").trim().split("\n") : [];
+};
+
+export const commits = (dir: string): number => Number(git(dir, "rev-list", "--count", "HEAD"));
+export const committedFiles = (dir: string, sha = "HEAD"): string[] =>
+  git(dir, "show", "--name-only", "--no-renames", "--format=", sha).split("\n").filter((l) => l !== "");
+
+/** What a role does in one call: it may write files, and it answers. */
+export type Play = (call: RoleRequest) => RoleAnswer | Promise<RoleAnswer>;
+
+export const ok: RoleAnswer = { kind: "ok" };
+export const writes =
+  (dir: string, text = "good\n", answer: RoleAnswer = { kind: "ok", commit: { type: "feat", subject: "add the work" } }): Play =>
+  () => {
+    put(dir, "work.txt", text);
+    return answer;
+  };
+
+/** Runs the cycle with a list of plays for each role, one per call; a role with no play left answers ok. */
+export async function play(
+  dir: string,
+  plays: Record<string, Play[]>,
+  more: { task?: Partial<Task>; pipeline?: string; signal?: AbortSignal } = {},
+): Promise<{ answer: Answer; calls: RoleRequest[] }> {
+  const calls: RoleRequest[] = [];
+  const left = new Map(Object.entries(plays).map(([role, list]) => [role, [...list]]));
+  const answer = await taskCycle(
+    {
+      projectDir: dir,
+      pipeline: more.pipeline ?? "task-cycle",
+      task: { id: "t1", text: "Write the work file", verify: "grep -q good work.txt", ...more.task },
+      ...(more.signal ? { signal: more.signal } : {}),
+    },
+    {
+      callRole: async (call) => {
+        calls.push(call);
+        return (await left.get(call.name)?.shift()?.(call)) ?? ok;
+      },
+    },
+  );
+  return { answer, calls };
+}
+
+/** The steps of the records as `name#attempt outcome`. */
+export const trail = (a: Answer): string[] => (a.kind === "refused" ? [] : a.steps.map((s) => `${s.step}#${s.attempt} ${s.outcome}`));

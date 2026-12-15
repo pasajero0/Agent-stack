@@ -1,6 +1,7 @@
 /** Reads the switchboard files and gates.json of a project, checks their shape, and builds the Board from what is usable. */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { readGatesRaw } from "../../run/core/config/gates-raw.js";
 import { shapeMistakes } from "./shape.js";
 import type { Board, Pipeline, Role, Step, Stop } from "./types.js";
 
@@ -63,21 +64,41 @@ function mapOf<T>(data: unknown, make: (raw: unknown) => T | null): Map<string, 
   return out;
 }
 
-const roleOf = (raw: unknown): Role | null => (isObj(raw) ? { writes: strings(raw.writes) } : null);
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
 
-/** The names under `commands` of `.claude/gates.json`, or why they are unknown. It copies `readGatesRaw` in
- * src/run/core/config/gates-raw.ts, to be merged when the old driver is removed. */
-function commandNames(dir: string): { names: string[]; problem?: string } {
-  const path = join(dir, ".claude", "gates.json");
-  if (!existsSync(path)) return { names: [], problem: "the file is missing" };
-  let gates: unknown;
-  try {
-    gates = JSON.parse(readFileSync(path, "utf8"));
-  } catch (e) {
-    return { names: [], problem: `it cannot be read (${e instanceof Error ? e.message : String(e)})` };
+/** The keys of `raw` among `keys` that hold a text. */
+function texts<K extends string>(raw: Obj, keys: K[]): Partial<Record<K, string>> {
+  const out: Partial<Record<K, string>> = {};
+  for (const k of keys) if (typeof raw[k] === "string") out[k] = raw[k];
+  return out;
+}
+
+/** A missing or wrong `agent`, `model` or `writes` is named by the shape check; here it becomes empty. */
+function roleOf(raw: unknown): Role | null {
+  if (!isObj(raw)) return null;
+  return {
+    agent: text(raw.agent),
+    model: text(raw.model),
+    ...texts(raw, ["effort"]),
+    ...(isObj(raw.onRetry) ? { onRetry: texts(raw.onRetry, ["model", "effort"]) } : {}),
+    writes: strings(raw.writes),
+  };
+}
+
+type Commands = Pick<Board, "commands" | "gatesProblem">;
+
+/** The `commands` of `.claude/gates.json`, or why they are unknown. `loadRunConfig` keeps only the six names the old
+ * driver knows; a step may use any name. */
+function commandsOf(dir: string, mistakes: string[]): Commands {
+  const commands = new Map<string, string[]>();
+  const raw = readGatesRaw(dir);
+  if (!raw.ok) return { commands, gatesProblem: existsSync(raw.path) ? `it cannot be read (${raw.why})` : "the file is missing" };
+  for (const [name, value] of Object.entries(isObj(raw.value) && isObj(raw.value.commands) ? raw.value.commands : {})) {
+    const list = strings([value].flat());
+    commands.set(name, list);
+    if (list.length < [value].flat().length) mistakes.push(`gates.json: commands.${name} must be a text or a list of texts`);
   }
-  const names = isObj(gates) && isObj(gates.commands) ? Object.keys(gates.commands) : [];
-  return names.length > 0 ? { names } : { names, problem: 'it has no commands under "commands"' };
+  return commands.size > 0 ? { commands } : { commands, gatesProblem: 'it has no commands under "commands"' };
 }
 
 /** A file with no pipeline or no role in it is a mistake: there is nothing to run. */
@@ -101,14 +122,9 @@ export function loadBoard(projectDir: string): Loaded {
   const pData = pRead.ok ? pRead.value : undefined;
   const rData = rRead.ok ? rRead.value : undefined;
   mistakes.push(...emptyMistake(PIPELINES_FILE, pData, "pipeline"), ...emptyMistake(ROLES_FILE, rData, "role"));
-  const gates = commandNames(projectDir);
+  const gates = commandsOf(projectDir, mistakes);
   return {
-    board: {
-      pipelines: mapOf(pData, pipelineOf),
-      roles: isObj(rData) ? mapOf(rData, roleOf) : null,
-      commands: gates.names,
-      ...(gates.problem !== undefined ? { gatesProblem: gates.problem } : {}),
-    },
+    board: { pipelines: mapOf(pData, pipelineOf), roles: isObj(rData) ? mapOf(rData, roleOf) : null, ...gates },
     mistakes,
   };
 }
