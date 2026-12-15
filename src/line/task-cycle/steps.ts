@@ -19,13 +19,17 @@ async function roleStep(run: Run, name: string, deps: Deps): Promise<StepResult>
   const { projectDir, task, signal } = run.job;
   const { attempt, feedback } = run;
   run.feedback = null;
-  const { answer, wrote } = await callRole(projectDir, { name, role, task, attempt, feedback, ...(signal ? { signal } : {}) }, deps);
+  const request = { name, role, task, attempt, feedback, base: run.base, ...(signal ? { signal } : {}) };
+  const { answer, wrote } = await callRole(projectDir, request, deps);
+  const call = answer.call === undefined ? {} : { call: answer.call };
+  // The notes of a role reach the final answer, not only the journal.
+  run.warnings.push(...(answer.call?.warnings ?? []));
   if (wrote.length > 0) {
-    return { outcome: "blocked", reason: `the role "${name}" may write nothing (roles.json), but these files changed during its call: ${wrote.join(", ")}` };
+    return { outcome: "blocked", reason: `the role "${name}" may write nothing (roles.json), but these files changed during its call: ${wrote.join(", ")}`, ...call };
   }
-  if (answer.kind !== "ok") return { outcome: answer.kind, reason: answer.reason };
+  if (answer.kind !== "ok") return { outcome: answer.kind, reason: answer.reason, ...call };
   if (answer.commit !== undefined && answer.commit.subject.trim() !== "") run.commitText = answer.commit;
-  return { outcome: "ok" };
+  return { outcome: "ok", ...call };
 }
 
 /** The first line of the task text, or its id, when no role gave a subject. */

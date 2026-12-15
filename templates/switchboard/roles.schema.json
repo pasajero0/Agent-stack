@@ -28,6 +28,11 @@
           "type": "array",
           "items": { "type": "string" },
           "description": "What the role may write, for example code or new-tests. An empty list: it only reads."
+        },
+        "skills": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "The skills the role uses first, by name. Each one is the file .claude/skills/<name>/SKILL.md."
         }
       }
     }

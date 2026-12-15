@@ -16,7 +16,7 @@
 - driver reports import core and reports: src/run/reports/*/**
 - driver does not use the installer or the entry: src/run/*/*/* never imports src/commands, claude, detect, mcp, usage
 - driver does not use the line: src/run/* never imports src/line
-- line takes only adapters, helpers and shared: src/line/** imports src/line, src/run/adapters, src/utils and src/shared
+- line takes only adapters, helpers and shared: src/line/** imports src/line, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
 
 ### Where a new thing goes
 
@@ -41,7 +41,7 @@
 
 `bin/cli.mjs` → `dist/index.js` → `src/index.ts` → `src/cli.ts` → `src/commands`
 
-Command files wired in `src/cli.ts`: `src/commands/clean-deprecated.ts`, `src/commands/detect.ts`, `src/commands/generate.ts`, `src/commands/init.ts`, `src/commands/mcp.ts`, `src/commands/metrics.ts`, `src/commands/run.ts`, `src/commands/switchboard.ts`, `src/commands/sync.ts`, `src/commands/update.ts`, `src/commands/usage.ts`.
+Command files wired in `src/cli.ts`: `src/commands/clean-deprecated.ts`, `src/commands/detect.ts`, `src/commands/generate.ts`, `src/commands/init.ts`, `src/commands/mcp.ts`, `src/commands/metrics.ts`, `src/commands/run.ts`, `src/commands/switchboard.ts`, `src/commands/sync.ts`, `src/commands/task-cycle.ts`, `src/commands/update.ts`, `src/commands/usage.ts`.
 
 ## Folders of src/
 
@@ -85,6 +85,7 @@ Layer: —
 - `run.ts` — `agent-stack run`: thin wiring over src/run/engine.
 - `switchboard.ts` — `agent-stack switchboard [--diagram]`: reads `.agents/switchboard/pipelines.json` and `roles.json`, names every mistake, and prints one line per pipeline, or with --diagram the Mermaid text.
 - `sync.ts` — The `sync` command: it runs detect, then generate or update, depending on what is installed.
+- `task-cycle.ts` — `agent-stack task-cycle "<task text>"`: runs one task through a pipeline of the switchboard with Claude Code.
 - `update.ts` — The `update` command: it plans and applies the changes to an installed harness.
 - `usage.ts` — The `usage` command: it reads the Claude Code logs and reports which harness parts were used.
 
@@ -94,6 +95,16 @@ Layer: installer does not use the driver
 
 - `harness-params.ts` — Detects the stack, the package manager, the monorepo layout and the forge of a repository.
 - `project.ts` — Detects whether the folder is an existing project, and reads its context.
+
+### src/line/roles
+
+Layer: line takes only adapters, helpers and shared
+
+- `answer.ts` — What a role said, as the answer task-cycle reads.
+- `call-role.ts` — `callRole` for Claude Code: the kind of call follows `writes`; a call with no answer is made once more.
+- `diff.ts` — The work of the task as text for a reader: the changes against the start, then each new file in full.
+- `problems.ts` — What stops a role of roles.json from running with Claude Code; the start of task-cycle refuses on each of these.
+- `prompt.ts` — The prompt of one call.
 
 ### src/line/switchboard
 
@@ -105,6 +116,19 @@ Layer: line takes only adapters, helpers and shared
 - `shape.ts` — Checks the shape of a switchboard file against its JSON Schema (ajv) and turns each ajv error into one line.
 - `suggest.ts` — The hint at the end of a message about a word that is not allowed: the nearest allowed word, or the list.
 - `types.ts` — The shapes the switchboard files are read into: only what the checks and the diagram need.
+- `words.ts` — The words of the switchboard files that the rules check and task-cycle acts on.
+
+### src/line/task-cycle
+
+Layer: line takes only adapters, helpers and shared
+
+- `commands.ts` — A step with `run`: the named commands one after another, each checked against the allow list first.
+- `cycle.ts` — task-cycle: walks the steps of one pipeline in the order of the file; one task in, a commit or a stop with a question out.
+- `guards.ts` — What the program watches while a task runs: the files that hold its rules, the branch, HEAD, and a role that must not write.
+- `journal.ts` — The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing.
+- `start.ts` — The checks before the first step.
+- `steps.ts` — Runs one step.
+- `types.ts` — What goes into task-cycle (a job and the role call) and what comes out (one answer with the record of each step).
 
 ### src/mcp
 
@@ -405,26 +429,41 @@ Layer: helpers take nothing
 
 ## Folder imports (runtime only)
 
-- src → src/commands: 11
+- src → src/commands: 12
 - src → src/shared: 1
 - src/claude → src/detect: 1
 - src/claude → src/shared: 4
 - src/claude → src/utils: 11
 - src/commands → src/claude: 9
 - src/commands → src/detect: 3
+- src/commands → src/line/roles: 1
 - src/commands → src/line/switchboard: 3
+- src/commands → src/line/task-cycle: 1
 - src/commands → src/mcp: 4
 - src/commands → src/run/adapters/env: 2
 - src/commands → src/run/adapters/git: 3
+- src/commands → src/run/adapters/process: 1
 - src/commands → src/run/core/config: 2
-- src/commands → src/run/core/run-file: 1
+- src/commands → src/run/core/run-file: 2
 - src/commands → src/run/flows/runner: 1
 - src/commands → src/run/reports/metrics: 11
 - src/commands → src/run/reports/stats: 3
 - src/commands → src/shared: 2
 - src/commands → src/usage: 4
-- src/commands → src/utils: 14
+- src/commands → src/utils: 15
 - src/detect → src/utils: 1
+- src/line/roles → src/line/switchboard: 1
+- src/line/roles → src/run/adapters/claude: 2
+- src/line/roles → src/run/adapters/git: 1
+- src/line/roles → src/run/adapters/process: 2
+- src/line/roles → src/run/adapters/prompts: 3
+- src/line/roles → src/run/core/config: 1
+- src/line/roles → src/run/core/rules: 3
+- src/line/switchboard → src/run/core/config: 1
+- src/line/task-cycle → src/line/switchboard: 4
+- src/line/task-cycle → src/run/adapters/git: 4
+- src/line/task-cycle → src/run/blocks/check: 4
+- src/line/task-cycle → src/run/core/config: 2
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1
 - src/run/adapters/claude → src/run/adapters/process: 2

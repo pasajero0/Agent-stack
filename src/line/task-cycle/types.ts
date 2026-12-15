@@ -4,6 +4,7 @@ import type { RunConfig } from "../../run/core/types/types-modules.js";
 import type { Pipeline, Role } from "../switchboard/types.js";
 import type { StopName } from "../switchboard/words.js";
 import type { Watched } from "./guards.js";
+import type { StepLine } from "./journal.js";
 
 export interface Task {
   id: string;
@@ -26,21 +27,46 @@ export interface RoleRequest {
   attempt: number;
   /** Why the task came back: the text of the red step, for the first role after it; else null. */
   feedback: string | null;
+  /** The commit the task started from: a role that reads the work reads the diff against it. */
+  base: string;
   /** The call must end soon after the abort; task-cycle waits for it. */
   signal?: AbortSignal;
 }
 
-export type RoleAnswer = { kind: "ok"; commit?: CommitText } | { kind: "red" | "blocked" | "old-test"; reason: string };
+/** What a call of a role says about itself, for the journal. */
+export interface CallInfo {
+  model: string;
+  effort: string | null;
+  /** The sum over the calls; null when the turns of any call are unknown. */
+  turns: number | null;
+  /** How many calls the step made. */
+  calls: number;
+  /** The sum over the calls; null when the cost of any call is unknown. */
+  costUsd: number | null;
+  /** Notes of the role that must not get lost, for example the findings of a review that are not blocking. */
+  warnings: string[];
+}
+
+export type RoleAnswer = (
+  | { kind: "ok"; commit?: CommitText }
+  | { kind: "red" | "blocked" | "old-test" | "aborted"; reason: string }
+) & { call?: CallInfo };
 
 export interface Job {
   projectDir: string;
   pipeline: string;
   task: Task;
   signal?: AbortSignal;
+  /** The file that gets one JSON line per step and one for the answer; not written when absent. */
+  journal?: string;
 }
 
 export interface Deps {
   callRole: (request: RoleRequest) => Promise<RoleAnswer>;
+  /** The problems of one role that the start must refuse; none when absent. */
+  checkRole?: (name: string, role: Role) => string[];
+  /** Called after each step with the line the journal gets. */
+  onStep?: (line: StepLine) => void;
 }
 
 export interface CommandRecord {
@@ -59,9 +85,11 @@ export interface StepResult {
   commands?: CommandRecord[];
   /** The sha of the commit this step made. */
   commit?: string;
+  /** What the call of the role of this step says about itself. */
+  call?: CallInfo;
 }
 
-interface StepRecord extends StepResult {
+export interface StepRecord extends StepResult {
   step: string;
   attempt: number;
 }

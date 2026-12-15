@@ -82,6 +82,7 @@ function roleOf(raw: unknown): Role | null {
     ...texts(raw, ["effort"]),
     ...(isObj(raw.onRetry) ? { onRetry: texts(raw.onRetry, ["model", "effort"]) } : {}),
     writes: strings(raw.writes),
+    ...(Array.isArray(raw.skills) ? { skills: strings(raw.skills) } : {}),
   };
 }
 

@@ -10,6 +10,7 @@ import { usageCommand } from "./commands/usage.js";
 import { runAction } from "./commands/run.js";
 import { cleanDeprecatedAction } from "./commands/clean-deprecated.js";
 import { switchboardCommand } from "./commands/switchboard.js";
+import { DEFAULT_PIPELINE, taskCycleCommand } from "./commands/task-cycle.js";
 import { metricsAction, metricsArchiveAction } from "./commands/metrics.js";
 import { toolVersion } from "./shared/tool-version.js";
 
@@ -102,6 +103,14 @@ program
   .description("Check .agents/switchboard/pipelines.json and roles.json and print the pipelines; --diagram prints Mermaid (read only)")
   .option("--diagram", "print the Mermaid diagram of the pipelines")
   .action(async (options) => process.exit(await switchboardCommand(options)));
+
+program
+  .command("task-cycle")
+  .description("Run one task through a pipeline of .agents/switchboard with Claude Code: a commit on this branch, or a stop with a question")
+  .argument("<text>", "the task")
+  .option("--verify <command>", "the command that proves the task")
+  .option("--pipeline <name>", "the pipeline of pipelines.json", DEFAULT_PIPELINE)
+  .action(async (text: string, options) => process.exit(await taskCycleCommand(text, options)));
 
 const metrics = program
   .command("metrics")

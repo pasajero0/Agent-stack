@@ -32,6 +32,8 @@ export interface Role {
   /** The model and effort after a red step. */
   onRetry?: { model?: string; effort?: string };
   writes: string[];
+  /** Skills the role uses first; each is `.claude/skills/<name>/SKILL.md`. */
+  skills?: string[];
 }
 
 export interface Board {

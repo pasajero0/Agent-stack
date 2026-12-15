@@ -5,7 +5,8 @@ import { loadBoard } from "../switchboard/load.js";
 import { checkRules } from "../switchboard/rules.js";
 import { hint } from "../switchboard/suggest.js";
 import { watch } from "./guards.js";
-import type { Job, Run } from "./types.js";
+import type { Board, Pipeline } from "../switchboard/types.js";
+import type { Deps, Job, Run } from "./types.js";
 
 type Started = { ok: true; run: Run } | { ok: false; reasons: string[] };
 
@@ -19,7 +20,17 @@ function gitProblem(dir: string, branch: string | null, baseBranch: string): str
   return dirty.length > 0 ? `the working tree is not clean; commit or stash: ${dirty.join(", ")}` : null;
 }
 
-function check(job: Job): Started {
+/** The problems of the roles that the steps of the pipeline use; each text once. */
+function roleProblems(board: Board, pipeline: Pipeline, deps: Deps): string[] {
+  const names = new Set(pipeline.steps.flatMap((s) => s.role ?? []));
+  const found = [...names].flatMap((name) => {
+    const role = board.roles?.get(name);
+    return role === undefined ? [] : (deps.checkRole?.(name, role) ?? []);
+  });
+  return [...new Set(found)];
+}
+
+function check(job: Job, deps: Deps): Started {
   const dir = job.projectDir;
   // Before the files are read: a change between the two then shows after the first step.
   const watched = watch(dir);
@@ -29,6 +40,8 @@ function check(job: Job): Started {
   if (all.length > 0) return no(...all);
   const pipeline = board.pipelines.get(job.pipeline);
   if (pipeline === undefined) return no(`pipelines.json has no pipeline "${job.pipeline}"; ${hint(job.pipeline, [...board.pipelines.keys()])}`);
+  const unfit = roleProblems(board, pipeline, deps);
+  if (unfit.length > 0) return no(...unfit);
   const config = loadRunConfig(dir);
   const problem = gitProblem(dir, watched.branch, config.baseBranch);
   if (problem !== null) return no(problem);
@@ -37,9 +50,9 @@ function check(job: Job): Started {
   return { ok: true, run: { job, ...files, base: watched.lastCommit, watched, attempt: 1, feedback: null, commitText: null, records: [], warnings } };
 }
 
-export function start(job: Job): Started {
+export function start(job: Job, deps: Deps): Started {
   try {
-    return check(job);
+    return check(job, deps);
   } catch (e) {
     return no(e instanceof Error ? e.message : String(e));
   }

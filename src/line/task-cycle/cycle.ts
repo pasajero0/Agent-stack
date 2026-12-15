@@ -3,6 +3,7 @@ import { dirtyPaths } from "../../run/adapters/git/git.js";
 import type { Step } from "../switchboard/types.js";
 import type { StopName } from "../switchboard/words.js";
 import { watchedChange } from "./guards.js";
+import { answerLine, appendLine, stepLine } from "./journal.js";
 import { start } from "./start.js";
 import { runStep } from "./steps.js";
 import type { Answer, Deps, Job, Run, StepResult } from "./types.js";
@@ -15,7 +16,8 @@ function stop(run: Run, name: StopName, reason: string): Answer {
 
 function done(run: Run): Answer {
   const left = dirtyPaths(run.job.projectDir);
-  const warnings = left.length > 0 ? [...run.warnings, `changed files are not committed: ${left.join(", ")}`] : run.warnings;
+  const all = left.length > 0 ? [...run.warnings, `changed files are not committed: ${left.join(", ")}`] : run.warnings;
+  const warnings = [...new Set(all)];
   const made = run.records.flatMap((r) => r.commit ?? []);
   return { kind: "done", commit: made.at(-1) ?? null, steps: run.records, warnings };
 }
@@ -40,18 +42,41 @@ function after(run: Run, at: number, step: Step, result: StepResult): number | A
   return result.outcome === "red" ? goBack(run, step, reason) : stop(run, result.outcome, reason);
 }
 
-export async function taskCycle(job: Job, deps: Deps): Promise<Answer> {
-  const started = start(job);
-  if (!started.ok) return { kind: "refused", reasons: started.reasons };
-  const { run } = started;
-  if (job.signal?.aborted === true) return { kind: "aborted", steps: [] };
+/** A journal that cannot be written must not lose the answer: the failure is a warning, never an error. */
+function tryAppend(file: string, line: object): string | null {
+  try {
+    appendLine(file, line);
+    return null;
+  } catch (e) {
+    return `the journal could not be written (${e instanceof Error ? e.message : String(e)})`;
+  }
+}
+
+/** Each step ends with a line in the journal, before anything else can go wrong. */
+async function walk(run: Run, deps: Deps): Promise<Answer> {
   let at = 0;
   for (let step = run.pipeline.steps[at]; step !== undefined; step = run.pipeline.steps[at]) {
+    const began = Date.now();
     const result = await runStep(run, step, deps);
-    run.records.push({ step: step.step, attempt: run.attempt, ...result });
+    const record = { step: step.step, attempt: run.attempt, ...result };
+    run.records.push(record);
+    const line = stepLine(run, step, record, Math.round((Date.now() - began) / 1000));
+    const lost = run.job.journal === undefined ? null : tryAppend(run.job.journal, line);
+    if (lost !== null && !run.warnings.includes(lost)) run.warnings.push(lost);
+    deps.onStep?.(line);
     const next = after(run, at, step, result);
     if (typeof next !== "number") return next;
     at = next;
   }
   return done(run);
+}
+
+export async function taskCycle(job: Job, deps: Deps): Promise<Answer> {
+  const started = start(job, deps);
+  if (!started.ok) return { kind: "refused", reasons: started.reasons };
+  if (job.signal?.aborted === true) return { kind: "aborted", steps: [] };
+  const answer = await walk(started.run, deps);
+  const lost = job.journal === undefined || answer.kind === "refused" ? null : tryAppend(job.journal, answerLine(job, answer));
+  if (lost !== null && answer.kind === "done" && !answer.warnings.includes(lost)) answer.warnings.push(lost);
+  return answer;
 }
