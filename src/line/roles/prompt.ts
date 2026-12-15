@@ -2,7 +2,7 @@
 import { allowedCommandLines } from "../../run/adapters/claude/args.js";
 import type { CallCommands } from "../../run/adapters/claude/types.js";
 import { codemapBlocks, dataNotice, dataTag, loadAgent, portabilityLines } from "../../run/adapters/prompts/prompt-load.js";
-import type { RoleRequest } from "../task-cycle/types.js";
+import type { CommandRecord, RoleRequest } from "../task-cycle/types.js";
 import { agentFile } from "./problems.js";
 import { writeRules } from "./write-rules.js";
 
@@ -55,8 +55,26 @@ function common(f: Facts, header: string[], tags: string[], rules: string): stri
   ];
 }
 
+/** What a writer may run for tests: only what `allowedCommandLines` lists, so the text never names a command the call denies. */
+function testLine(c: CallCommands): string {
+  if (c.test.trim() === "") return "No test command is listed: do not run tests; say so in the report.";
+  if ((c.testFile ?? "").trim() === "" || (c.testGlobs ?? []).length === 0) {
+    return c.verify.trim() === ""
+      ? "No command that runs a test file is allowed to you: do not run tests. Say in the report which tests you wrote and that you did not run them."
+      : "Run the task's verify; no other command that runs a test file is allowed to you. Say in the report which tests you wrote and which of them the verify did not run.";
+  }
+  return "Run the task's verify and the test files of your own changes by file name, never a folder or the whole suite.";
+}
+
+/** The facts of the run for a reader: each command that ran since the last writer, as the program recorded it. */
+function ranLines(ran: CommandRecord[]): string[] {
+  if (ran.length === 0) return ["No command ran since the last change."];
+  const line = (r: CommandRecord): string => (r.exit === null ? `- ${r.name}: skipped (no command to run)` : `- ${r.name}: \`${r.cmd}\`, exit ${r.exit}`);
+  return ["Commands that ran since the last call of a writer (the program's records; exit 0 is green):", ...ran.map(line)];
+}
+
 export function writerPrompt(f: Facts & { commands: CallCommands }): string {
-  const { verify, test } = f.commands;
+  const { verify } = f.commands;
   return [
     ...common(
       f,
@@ -66,7 +84,8 @@ export function writerPrompt(f: Facts & { commands: CallCommands }): string {
     ),
     "",
     verify.trim() === "" ? "This task has no verify command." : `The task's verify: \`${verify}\`.`,
-    test.trim() === "" ? "No test command is listed: do not run tests; say so in the report." : "Run the task's verify and the test files of your own changes by file name, never a folder or the whole suite.",
+    testLine(f.commands),
+    "This task has no stage and no criterion ids; do not invent any; name the tests by behaviour. In TEST_CONFLICT the criterion is the sentence of the task.",
     "",
     "Shell commands you may run (anything else is denied, so do not try it):",
     ...allowedCommandLines(f.commands),
@@ -90,6 +109,8 @@ export function readerPrompt(f: Facts & { diff: string; report: string }): strin
     ),
     "",
     `Verify: ${request.task.verify.trim() === "" ? "(none)" : `\`${request.task.verify}\``}`,
+    "",
+    ...ranLines(request.ran),
     "",
     "Diff (the work since the start of the task):",
     dataTag("diff", f.diff),

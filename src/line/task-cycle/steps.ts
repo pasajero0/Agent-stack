@@ -3,7 +3,7 @@ import { commitPaths, mustGit, normaliseHeader, taskDiffPaths } from "../../run/
 import type { Step } from "../switchboard/types.js";
 import { commandStep } from "./commands.js";
 import { changedSince, treeNow } from "./guards.js";
-import type { Deps, RoleAnswer, RoleRequest, Run, StepResult, Task } from "./types.js";
+import type { CommandRecord, Deps, RoleAnswer, RoleRequest, Run, StepResult, Task } from "./types.js";
 import { afterRole, beforeCommit, fresh, noted } from "./writes.js";
 
 /** Calls a role and says which files it changed during the call. */
@@ -13,13 +13,23 @@ async function callRole(dir: string, request: RoleRequest, deps: Deps): Promise<
   return { answer, wrote: changedSince(dir, before) };
 }
 
+/** The commands of the steps after the last step of a writer, in the order they ran. */
+function ranSinceWriter(run: Run): CommandRecord[] {
+  const isWriter = (step: string): boolean => {
+    const role = run.pipeline.steps.find((s) => s.step === step)?.role;
+    return role !== undefined && (run.roles.get(role)?.writes.length ?? 0) > 0;
+  };
+  const last = run.records.map((r) => isWriter(r.step)).lastIndexOf(true);
+  return run.records.slice(last + 1).flatMap((r) => r.commands ?? []);
+}
+
 async function roleStep(run: Run, name: string, deps: Deps): Promise<StepResult> {
   const role = run.roles.get(name);
   if (role === undefined) throw new Error(`roles.json has no role "${name}"`);
   const { projectDir, task, signal } = run.job;
   const { attempt, feedback } = run;
   run.feedback = null;
-  const request = { name, role, task, attempt, feedback, base: run.base, ...(signal ? { signal } : {}) };
+  const request = { name, role, task, attempt, feedback, base: run.base, ran: ranSinceWriter(run), ...(signal ? { signal } : {}) };
   const { answer, wrote } = await callRole(projectDir, request, deps);
   const call = answer.call === undefined ? {} : { call: answer.call };
   // The notes of a role reach the final answer, not only the journal.

@@ -28,6 +28,8 @@ export interface RoleRequest {
   feedback: string | null;
   /** The commit the task started from: a role that reads the work reads the diff against it. */
   base: string;
+  /** The commands that ran since the last call of a writer, from the records of the run; a reader is told of them. */
+  ran: CommandRecord[];
   /** The call must end soon after the abort; task-cycle waits for it. */
   signal?: AbortSignal;
 }

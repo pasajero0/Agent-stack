@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { git, put } from "./cycle-fixtures.js";
+import { GATES, git, pipelines, put } from "./cycle-fixtures.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { board, cleanProjects, copy, project, ROLES, type Json } from "./fixtures.js";
 import { asRole, cleanFakes, cycle, deps, doneWith, fake, request, reviewWith, roleRepo, valueAfter } from "./role-fixtures.js";
@@ -416,5 +416,82 @@ describe("roles: the fix round", () => {
     expect(answer.kind).toBe("done");
     expect((answer as { warnings: string[] }).warnings.filter((w) => w.includes("journal could not be written"))).toHaveLength(1);
     expect(git(dir, "log", "-1", "--format=%s")).toBe("feat(task): add the work");
+  });
+});
+
+describe("roles: what the first live check found (piece 5)", () => {
+  it("P5-1: a reader is told which commands ran since the last writer, with their exit codes", async () => {
+    const { log } = await cycle(roleRepo(), [doneWith(), reviewWith()]);
+    const prompt = log[1]!.prompt;
+    expect(prompt).toContain("Commands that ran since the last call of a writer");
+    expect(prompt).toContain("- test: `sh good.sh`, exit 0");
+    expect(prompt).toContain("- task-verify: `grep -q good work.txt`, exit 0");
+  });
+
+  it("P5-1: after a red attempt, a reader gets only the commands after the last writer call", async () => {
+    const bad = { ...doneWith(), writes: { "work.txt": "bad\n" } };
+    const { log } = await cycle(roleRepo(), [bad, doneWith(), reviewWith()]);
+    expect(log).toHaveLength(3);
+    const prompt = log[2]!.prompt;
+    expect(prompt).toContain("- test: `sh good.sh`, exit 0");
+    expect(prompt).not.toContain("exit 1");
+    expect(prompt.match(/- test:/g)).toHaveLength(1);
+  });
+
+  it("P5-1: a command that was skipped is named as skipped", async () => {
+    const steps = [
+      { step: "code", role: "implementer" },
+      { step: "checks", run: ["test", "related"], onRed: "code" },
+      { step: "review", role: "code-reviewer", onRed: "code" },
+      { step: "commit", onRed: "code" },
+    ];
+    const { log } = await cycle(roleRepo({ pipelines: pipelines(steps) }), [doneWith(), reviewWith()]);
+    expect(log[1]!.prompt).toMatch(/- related: skipped/);
+  });
+
+  it("P5-1: a reader with no command since the last change is told so", async () => {
+    const { log } = await call({ name: "code-reviewer", responses: [reviewWith()] });
+    expect(log[0]!.prompt).toContain("No command ran since the last change.");
+  });
+
+  it("P5-1: a writer is not given the commands that ran", async () => {
+    const { log } = await call({ responses: [doneWith()] });
+    expect(log[0]!.prompt).not.toContain("Commands that ran since");
+    expect(log[0]!.prompt).not.toContain("No command ran since");
+  });
+
+  it("P5-2: a writer is told there is no stage and no criterion ids", async () => {
+    const { log } = await call({ responses: [doneWith()] });
+    expect(log[0]!.prompt).toContain("This task has no stage and no criterion ids; do not invent any; name the tests by behaviour.");
+    expect(log[0]!.prompt).toContain("the criterion is the sentence of the task");
+  });
+
+  it("P5-3: with no testFile but a verify, the writer runs the verify and says which tests it did not run", async () => {
+    const { log } = await call({ responses: [doneWith()] });
+    const prompt = log[0]!.prompt;
+    expect(prompt).not.toContain("test files of your own changes by file name");
+    expect(prompt).not.toContain("do not run tests");
+    expect(prompt).not.toContain("runs the test command later");
+    expect(prompt).toContain("Run the task's verify; no other command that runs a test file is allowed to you.");
+    expect(prompt).toContain("which of them the verify did not run");
+  });
+
+  it("P5-3: with no testFile and no verify, the writer runs no tests, and no claim is made about the program", async () => {
+    const dir = roleRepo();
+    const f = fake([doneWith()]);
+    await deps(dir, f.env).callRole(request(dir, "implementer", writer, { task: { id: "t1", text: "Write the work file", verify: "" } }));
+    const prompt = f.log()[0]!.prompt;
+    expect(prompt).toContain("No command that runs a test file is allowed to you: do not run tests.");
+    expect(prompt).not.toContain("runs the test command later");
+  });
+
+  it("P5-3: with a testFile, the present text stays and the command is allowed", async () => {
+    const dir = roleRepo();
+    put(dir, ".claude/gates.json", JSON.stringify({ ...GATES, commands: { ...GATES["commands"], testFile: "sh good.sh" } }));
+    const f = fake([doneWith()]);
+    await deps(dir, f.env).callRole(request(dir, "implementer", writer));
+    const prompt = f.log()[0]!.prompt;
+    expect(prompt).toContain("test files of your own changes by file name, never a folder or the whole suite");
+    expect(prompt).toContain("`sh good.sh <file>`");
   });
 });

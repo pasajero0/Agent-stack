@@ -72,6 +72,7 @@ export const request = (dir: string, name: string, role: Role, over: Partial<Rol
   attempt: 1,
   feedback: null,
   base: headSha(dir),
+  ran: [],
   ...over,
 });
 
