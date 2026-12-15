@@ -203,6 +203,22 @@ Not now: a second line of work on this machine. First: fast checks, a waiting lo
     driver; stop and review the plan if it does not pass the trap tasks after two working days (the limit is the
     chat's guess). 0.6.15 closes as the standard-tools release: `health` and `lintMatch` in `gates.json` are still
     empty, `pnpm test:slow` outside the sandbox is not run, `codeBy` is `"anyone"`; its steps 2 to 7 move.
+    15/12, after the inventory (`docs/driver-inventory.md`). **Decided by the Owner:** (a) the new line drops the
+    two rare answers `defer` and `new verify` (8 uses of 691); (b) **the focus narrows to three layers, and the
+    driver is not touched for now.** The layers, from the smallest: (1) a **guard**: a hook that runs before an
+    action of the model and can refuse it (9 files, 1.2K lines); (2) a **check** after the work: a program says
+    pass or fail (6 files, 1.4K lines); (3) a **stop with a question to the human**. The order of steps (the
+    driver, about 14K lines) is layer 4: useful for unattended runs, replaceable, and the least proven. This
+    replaces the "Next" of 14/12: no runner for the task cycle and no move of the order into a line file now;
+    `docs/line-settings.md` and the inventory stay as drafts for a later return. **Why:** on the usual task of
+    14/12 the driver and the operator with subagents gave the same result (25 of 25 hidden cases, 47.7 min, $15
+    against $17); the difference showed only on the trap tasks, and there layers 1 to 3 did the work. Published
+    studies say the same about a lock on the tests, hidden checks and the agent's own report; they say nothing
+    for or against an own order of steps (`.claude/tmp/sources/agent-self-check-studies-2026-12-15.md`, local;
+    search summaries only, mostly models of 2025). **Next:** bring layers 1 to 3 to the state "installs on
+    another project and works with no driver"; no plan is written yet. **Open:** layers 1 and 2 work on bare
+    Claude Code today; layer 3 lives inside the driver (1.2K lines), so how a stop works with no driver is not
+    decided (a hook that asks, or an end-of-run check on the diff; neither is probed).
 
 ## Backlog (one line each; full text in the old plan, see the last section)
 
