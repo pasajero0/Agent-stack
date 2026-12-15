@@ -5,7 +5,7 @@
  */
 import { join } from "node:path";
 import { claudeRoles } from "../line/roles/call-role.js";
-import { taskCycle } from "../line/task-cycle/cycle.js";
+import { LINE_RUNS_DIR, taskCycleLocked } from "../line/task-cycle/lock.js";
 import { totalText } from "../line/task-cycle/journal.js";
 import type { Answer, StepLine } from "../line/task-cycle/types.js";
 import { abortOnSignals } from "../run/adapters/process/signals.js";
@@ -25,8 +25,6 @@ export interface TaskCycleIo {
   /** Tests give their own signal; else SIGINT and SIGTERM abort. */
   signal?: AbortSignal;
 }
-
-const RUNS_DIR = ".claude/tmp/line-runs";
 
 /** The one place the name of the default pipeline is written; cli.ts reads it from here. */
 export const DEFAULT_PIPELINE = "task-cycle";
@@ -57,7 +55,7 @@ const signalOf = (io: TaskCycleIo): { signal: AbortSignal; dispose: () => void }
 async function run(text: string, options: TaskCycleOptions, io: TaskCycleIo, out: (line: string) => void): Promise<0 | 1 | 3> {
   const projectDir = io.projectDir ?? process.cwd();
   const id = newRunId(new Date());
-  const folder = join(RUNS_DIR, id);
+  const folder = join(LINE_RUNS_DIR, id);
   const roles = claudeRoles({ projectDir, runId: id, callsDir: join(projectDir, folder, "calls"), ...(io.env ? { env: io.env } : {}) });
   const own = signalOf(io);
   try {
@@ -69,7 +67,7 @@ async function run(text: string, options: TaskCycleOptions, io: TaskCycleIo, out
       signal: own.signal,
     };
     const seen: StepLine[] = [];
-    const answer = await taskCycle(job, { ...roles, onStep: (l) => {
+    const answer = await taskCycleLocked(job, { ...roles, onStep: (l) => {
         seen.push(l);
         out(stepText(l));
       },

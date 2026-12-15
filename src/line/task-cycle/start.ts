@@ -45,7 +45,7 @@ function check(job: Job, deps: Deps): Started {
   const config = loadRunConfig(dir);
   const problem = gitProblem(dir, watched.branch, config.baseBranch);
   if (problem !== null) return no(problem);
-  const warnings = found.warnings.filter((w) => w.pipeline === job.pipeline).map((w) => w.text);
+  const warnings = [...(job.notes ?? []), ...found.warnings.filter((w) => w.pipeline === job.pipeline).map((w) => w.text)];
   const files = { pipeline, roles: board.roles ?? new Map(), commands: board.commands, config };
   return { ok: true, run: { job, ...files, base: watched.lastCommit, watched, attempt: 1, feedback: null, commitText: null, records: [], warnings } };
 }

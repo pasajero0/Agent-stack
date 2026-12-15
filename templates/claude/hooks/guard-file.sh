@@ -71,6 +71,14 @@ case "$rel_lc" in
     ;;
 esac
 
+# The folder of the new line (run file, journal, call records): the spec-gate bypass trusts it too.
+case "$rel_lc" in
+  .claude/tmp/line-runs/*|*/.claude/tmp/line-runs/*)
+    echo "Blocked: $rel is in the run folder of the line — only agent-stack task-cycle writes there." >&2
+    exit 2
+    ;;
+esac
+
 # A stage plan: only .claude/bin/verify updates `passes`. A new plan may be written, all tasks unproven.
 case "$rel_lc" in
   .claude/tmp/*/subtasks.json|.claude/tmp/*/tasks.json)

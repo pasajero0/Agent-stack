@@ -129,6 +129,7 @@ Layer: line takes only adapters, helpers and shared
 - `cycle.ts` — task-cycle: walks the steps of one pipeline in the order of the file; one task in, a commit or a stop with a question out.
 - `guards.ts` — What the program watches while a task runs: the files that hold its rules, the branch, HEAD, and a role that must not write.
 - `journal.ts` — The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing.
+- `lock.ts` — One run at a time in a repository: a run of the line takes the lock of the old driver (`.claude/tmp/runs/lock`) and writes `.claude/tmp/line-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
 - `old-tests.ts` — Rule of old tests: a test file that exists at the base is not touched at all.
 - `start.ts` — The checks before the first step.
 - `steps.ts` — Runs one step.
@@ -467,9 +468,10 @@ Layer: helpers take nothing
 - src/line/roles → src/utils: 1
 - src/line/switchboard → src/run/core/config: 1
 - src/line/task-cycle → src/line/switchboard: 5
-- src/line/task-cycle → src/run/adapters/git: 7
+- src/line/task-cycle → src/run/adapters/git: 8
 - src/line/task-cycle → src/run/blocks/check: 11
 - src/line/task-cycle → src/run/core/config: 2
+- src/line/task-cycle → src/run/core/run-file: 1
 - src/line/task-cycle → src/utils: 1
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1

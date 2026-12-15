@@ -311,6 +311,26 @@ tasks_file() {
   fi
 }
 
+# line_run_on_branch — true only while AGENT_STACK_RUN names a live run of the new line (agent-stack task-cycle) on this branch:
+#   - the id is a well-formed run id, so it cannot point outside .claude/tmp/line-runs;
+#   - .claude/tmp/runs/lock (the lock the line shares with the driver) holds that id and a live pid;
+#   - .claude/tmp/line-runs/<id>/run.json has that id, status running and the current branch.
+# guard-file blocks Edit/Write to line-runs, so only task-cycle writes there.
+line_run_on_branch() {
+  local id=${AGENT_STACK_RUN:-} tmp pid branch id_re='^r-[0-9]{8}-[0-9]{6}$' pid_re='^[1-9][0-9]*$'
+  [[ "$id" =~ $id_re ]] || return 1
+  tmp="$PROJECT_DIR/.claude/tmp"
+  [ -f "$tmp/runs/lock" ] && [ -f "$tmp/line-runs/$id/run.json" ] || return 1
+  pid=$(jq -r --arg id "$id" 'if .id == $id and (.pid | type) == "number" then .pid else empty end' \
+    "$tmp/runs/lock" 2>/dev/null) || return 1
+  [[ "$pid" =~ $pid_re ]] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  branch=$(git -C "$PROJECT_DIR" symbolic-ref --quiet --short HEAD 2>/dev/null) || return 1
+  [ -n "$branch" ] || return 1
+  jq -e --arg id "$id" --arg b "$branch" '.id == $id and .status == "running" and .branch == $b' \
+    "$tmp/line-runs/$id/run.json" >/dev/null 2>&1
+}
+
 # driver_run_on_branch [mode] — true only while AGENT_STACK_RUN names a live driver run on this branch:
 #   - the id is a well-formed run id (r-<yyyymmdd>-<hhmmss>), so it cannot point outside the runs folder;
 #   - .claude/tmp/runs/lock holds that id and a positive pid that is alive (kill -0; 0 and -1 would
@@ -321,10 +341,12 @@ tasks_file() {
 #     matches a run of mode task, and task matches a run of mode story or plan (the planner of a story, ADR 0016);
 #     any other word matches nothing.
 #     Any other "names" value (null too) fails every mode check. With no <mode>, any mode matches.
-# The variable alone opens nothing. guard-file blocks Edit/Write to the runs folder; forging it with Bash
+#   A live run of the new line (line_run_on_branch) also counts, with no mode or any mode but task; it never matches task.
+# The variable alone opens nothing. guard-file blocks Edit/Write to the runs folder and to line-runs; forging it with Bash
 # is the known blocklist gap.
 driver_run_on_branch() {
   local id=${AGENT_STACK_RUN:-} want=${1:-} runs pid branch id_re='^r-[0-9]{8}-[0-9]{6}$' pid_re='^[1-9][0-9]*$'
+  case "$want" in task) ;; *) line_run_on_branch && return 0 ;; esac
   [[ "$id" =~ $id_re ]] || return 1
   runs="$PROJECT_DIR/.claude/tmp/runs"
   [ -f "$runs/lock" ] && [ -f "$runs/$id/run.json" ] || return 1

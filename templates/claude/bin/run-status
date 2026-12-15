@@ -2,6 +2,7 @@
 # One line for Claude Code's status line: the driver run in this repo, if any (spec AC-80).
 #   live:    run <id> · <step> · <m:ss in the step> · $<cost> · <last line>
 #   waiting: run <id> · waiting at <gate>
+#   a live run of the new line: line run <id> · running
 #   nothing when no run holds the lock, or a file is missing or not valid JSON. Reads only; changes nothing.
 # Turn it on in .claude/settings.local.json: { "statusLine": { "type": "command", "command": ".claude/bin/run-status" } }
 set -u
@@ -17,7 +18,17 @@ id=$(jq -r '.id // empty' "$runs/lock" 2>/dev/null) || exit 0
 id_re='^r-[0-9]{8}-[0-9]{6}$'
 [[ "$id" =~ $id_re ]] || exit 0
 run="$runs/$id/run.json"
-[ -f "$run" ] || exit 0
+if [ ! -f "$run" ]; then
+  # A run of the new line: its run file is in line-runs, and it has no step or cost to show.
+  line="$PROJECT_DIR/.claude/tmp/line-runs/$id/run.json"
+  [ -f "$line" ] || exit 0
+  [ "$(jq -r '.status // empty' "$line" 2>/dev/null)" = "running" ] || exit 0
+  pid=$(jq -r '.pid // empty' "$runs/lock" 2>/dev/null) || exit 0
+  pid_re='^[1-9][0-9]*$'
+  [[ "$pid" =~ $pid_re ]] && kill -0 "$pid" 2>/dev/null || exit 0
+  printf 'line run %s · running\n' "$id"
+  exit 0
+fi
 status=$(jq -r '.status // empty' "$run" 2>/dev/null) || exit 0
 next=$(jq -r '.next // empty' "$run" 2>/dev/null) || exit 0
 

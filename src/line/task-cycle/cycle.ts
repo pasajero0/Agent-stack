@@ -33,10 +33,15 @@ function goBack(run: Run, step: Step, reason: string): number | Answer {
   return to;
 }
 
+/** Why the run no longer holds its lock; null while it does, or when the run has no lock (a test without one). */
+function lockLost(run: Run): string | null {
+  return run.job.held?.() ?? null;
+}
+
 /** What follows a step: the index of the next one, or the answer. Nothing runs between this check and the next step. */
 function after(run: Run, at: number, step: Step, result: StepResult): number | Answer {
   if (run.job.signal?.aborted === true || result.outcome === "aborted") return { kind: "aborted", steps: run.records, warnings: [...new Set(run.warnings)] };
-  const changed = watchedChange(run.job.projectDir, run.watched);
+  const changed = watchedChange(run.job.projectDir, run.watched) ?? lockLost(run);
   if (changed !== null) return stop(run, "blocked", changed);
   if (result.outcome === "ok") return at + 1;
   const reason = result.reason ?? "";
@@ -57,6 +62,9 @@ function tryAppend(file: string, line: object): string | null {
 async function walk(run: Run, deps: Deps): Promise<Answer> {
   let at = 0;
   for (let step = run.pipeline.steps[at]; step !== undefined; step = run.pipeline.steps[at]) {
+    // No step, and so no commit, runs after the lock is lost.
+    const gone = lockLost(run);
+    if (gone !== null) return stop(run, "blocked", gone);
     const began = Date.now();
     const result = await runStep(run, step, deps);
     const record = { step: step.step, attempt: run.attempt, ...result };

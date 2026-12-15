@@ -79,6 +79,10 @@ export interface Job {
   signal?: AbortSignal;
   /** The file that gets one JSON line per step and one for the answer; not written when absent. */
   journal?: string;
+  /** Asked after each step and before the next one: why the run no longer holds the lock, or null. Set by the lock. */
+  held?: () => string | null;
+  /** Notes for the answer that the start knows, for example a dead run whose lock was taken over. */
+  notes?: string[];
 }
 
 export interface Deps {
