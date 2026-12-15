@@ -6,6 +6,7 @@
 import { join } from "node:path";
 import { claudeRoles } from "../line/roles/call-role.js";
 import { taskCycle } from "../line/task-cycle/cycle.js";
+import { totalText } from "../line/task-cycle/journal.js";
 import type { Answer, StepLine } from "../line/task-cycle/types.js";
 import { abortOnSignals } from "../run/adapters/process/signals.js";
 import { newRunId } from "../run/core/run-file/store.js";
@@ -42,9 +43,9 @@ function ending(answer: Answer, journal: string): { lines: string[]; code: 0 | 1
     case "done":
       return { lines: [answer.commit === null ? "done: no commit" : `done: commit ${answer.commit.slice(0, 7)}`, ...answer.warnings.map((w) => `warning: ${w}`), where], code: 0 };
     case "stop":
-      return { lines: [`stop: ${answer.name}`, `question: ${answer.question}`, `reason: ${answer.reason}`, where], code: 3 };
+      return { lines: [`stop: ${answer.name}`, `question: ${answer.question}`, `reason: ${answer.reason}`, ...answer.warnings.map((w) => `warning: ${w}`), where], code: 3 };
     case "aborted":
-      return { lines: ["aborted", where], code: 1 };
+      return { lines: ["aborted", ...answer.warnings.map((w) => `warning: ${w}`), where], code: 1 };
     case "refused":
       return { lines: ["refused: the task did not start, and nothing is changed", ...answer.reasons.map((r) => `- ${r}`)], code: 1 };
   }
@@ -67,8 +68,15 @@ async function run(text: string, options: TaskCycleOptions, io: TaskCycleIo, out
       journal: join(projectDir, folder, "journal.jsonl"),
       signal: own.signal,
     };
-    const end = ending(await taskCycle(job, { ...roles, onStep: (l) => out(stepText(l)) }), join(folder, "journal.jsonl"));
+    const seen: StepLine[] = [];
+    const answer = await taskCycle(job, { ...roles, onStep: (l) => {
+        seen.push(l);
+        out(stepText(l));
+      },
+    });
+    const end = ending(answer, join(folder, "journal.jsonl"));
     for (const l of end.lines) out(l);
+    if (seen.length > 0) out(totalText(seen));
     return end.code;
   } finally {
     own.dispose();

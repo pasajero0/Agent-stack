@@ -13,23 +13,23 @@ async function callRole(dir: string, request: RoleRequest, deps: Deps): Promise<
   return { answer, wrote: changedSince(dir, before) };
 }
 
-/** The commands of the steps after the last step of a writer, in the order they ran. */
-function ranSinceWriter(run: Run): CommandRecord[] {
+/** The commands of the steps after the last step of a writer, in the order they ran; `afterWriter` is false when no writer ran yet. */
+function ranSinceWriter(run: Run): { ran: CommandRecord[]; afterWriter: boolean } {
   const isWriter = (step: string): boolean => {
     const role = run.pipeline.steps.find((s) => s.step === step)?.role;
     return role !== undefined && (run.roles.get(role)?.writes.length ?? 0) > 0;
   };
   const last = run.records.map((r) => isWriter(r.step)).lastIndexOf(true);
-  return run.records.slice(last + 1).flatMap((r) => r.commands ?? []);
+  return { ran: run.records.slice(last + 1).flatMap((r) => r.commands ?? []), afterWriter: last !== -1 };
 }
 
-async function roleStep(run: Run, name: string, deps: Deps): Promise<StepResult> {
+async function roleStep(run: Run, name: string, step: string, deps: Deps): Promise<StepResult> {
   const role = run.roles.get(name);
   if (role === undefined) throw new Error(`roles.json has no role "${name}"`);
   const { projectDir, task, signal } = run.job;
   const { attempt, feedback } = run;
   run.feedback = null;
-  const request = { name, role, task, attempt, feedback, base: run.base, ran: ranSinceWriter(run), ...(signal ? { signal } : {}) };
+  const request = { name, step, role, task, attempt, feedback, base: run.base, ...ranSinceWriter(run), ...(signal ? { signal } : {}) };
   const { answer, wrote } = await callRole(projectDir, request, deps);
   const call = answer.call === undefined ? {} : { call: answer.call };
   // The notes of a role reach the final answer, not only the journal.
@@ -78,7 +78,7 @@ function commitStep(run: Run): StepResult {
 /** An error thrown in a step (the role call, git) ends it as blocked, so the records are not lost. */
 export async function runStep(run: Run, step: Step, deps: Deps): Promise<StepResult> {
   try {
-    if (step.role !== undefined) return await roleStep(run, step.role, deps);
+    if (step.role !== undefined) return await roleStep(run, step.role, step.step, deps);
     if (step.run !== undefined) return await commandStep(run, step.run);
     // Only the step with the reserved name "commit" comes here: the start refuses any other step with neither key
     // (rules.ts), so a step that forgot its role does not become a commit.

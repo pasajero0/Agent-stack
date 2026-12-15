@@ -67,12 +67,14 @@ const task = (over: Partial<Task> = {}): Task => ({ id: "t1", text: "Write the w
 
 export const request = (dir: string, name: string, role: Role, over: Partial<RoleRequest> = {}): RoleRequest => ({
   name,
+  step: "code",
   role,
   task: task(),
   attempt: 1,
   feedback: null,
   base: headSha(dir),
   ran: [],
+  afterWriter: true,
   ...over,
 });
 

@@ -1,6 +1,7 @@
 /** The prompt of one call. The rules of the role are its agent file; the rest is the facts of this task. */
 import { allowedCommandLines } from "../../run/adapters/claude/args.js";
 import type { CallCommands } from "../../run/adapters/claude/types.js";
+import { cleanCommand } from "../../run/core/config/allow-list.js";
 import { codemapBlocks, dataNotice, dataTag, loadAgent, portabilityLines } from "../../run/adapters/prompts/prompt-load.js";
 import type { CommandRecord, RoleRequest } from "../task-cycle/types.js";
 import { agentFile } from "./problems.js";
@@ -57,20 +58,26 @@ function common(f: Facts, header: string[], tags: string[], rules: string): stri
 
 /** What a writer may run for tests: only what `allowedCommandLines` lists, so the text never names a command the call denies. */
 function testLine(c: CallCommands): string {
-  if (c.test.trim() === "") return "No test command is listed: do not run tests; say so in the report.";
-  if ((c.testFile ?? "").trim() === "" || (c.testGlobs ?? []).length === 0) {
-    return c.verify.trim() === ""
-      ? "No command that runs a test file is allowed to you: do not run tests. Say in the report which tests you wrote and that you did not run them."
-      : "Run the task's verify; no other command that runs a test file is allowed to you. Say in the report which tests you wrote and which of them the verify did not run.";
+  // Look at testFile first, then verify, then test: the first that is set decides.
+  if ((c.testFile ?? "").trim() !== "" && (c.testGlobs ?? []).length > 0) {
+    return "Run the task's verify and the test files of your own changes by file name, never a folder or the whole suite.";
   }
-  return "Run the task's verify and the test files of your own changes by file name, never a folder or the whole suite.";
+  if (c.verify.trim() !== "") {
+    return "Run the task's verify; no other command that runs a test file is allowed to you. Say in the report which tests you wrote and which of them the verify did not run.";
+  }
+  if (c.test.trim() === "") return "No test command is listed: do not run tests; say so in the report.";
+  return "No command that runs a test file is allowed to you: do not run tests. Say in the report which tests you wrote and that you did not run them.";
 }
 
 /** The facts of the run for a reader: each command that ran since the last writer, as the program recorded it. */
-function ranLines(ran: CommandRecord[]): string[] {
-  if (ran.length === 0) return ["No command ran since the last change."];
-  const line = (r: CommandRecord): string => (r.exit === null ? `- ${r.name}: skipped (no command to run)` : `- ${r.name}: \`${r.cmd}\`, exit ${r.exit}`);
-  return ["Commands that ran since the last call of a writer (the program's records; exit 0 is green):", ...ran.map(line)];
+function ranLines(request: RoleRequest): string[] {
+  const { ran } = request;
+  const since = request.afterWriter ? "the last call of a writer" : "the start of the task";
+  if (ran.length === 0) return [request.afterWriter ? "No command ran since the last change." : "No command ran since the start of the task."];
+  // `cmd` may hold file names a writer chose, so it is cleaned and sits in a data tag.
+  const line = (r: CommandRecord): string =>
+    r.exit === null ? `- ${cleanCommand(r.name)}: skipped (empty, or no file for it)` : `- ${cleanCommand(r.name)}: \`${cleanCommand(r.cmd)}\`, exit ${r.exit}`;
+  return [`Commands that ran since ${since} (the program's records; exit 0 is green):`, dataTag("commands_ran", ran.map(line).join("\n"))];
 }
 
 export function writerPrompt(f: Facts & { commands: CallCommands }): string {
@@ -104,13 +111,13 @@ export function readerPrompt(f: Facts & { diff: string; report: string }): strin
     ...common(
       f,
       ["# Role: review", "", "task-cycle cut this diff for you. You review only: read and search with Read, Glob and Grep; you must not edit files, run shell commands, commit or branch."],
-      ["task_description", "diff", "writer_report"],
+      ["task_description", ...(request.ran.length > 0 ? ["commands_ran"] : []), "diff", "writer_report"],
       "Review rules",
     ),
     "",
     `Verify: ${request.task.verify.trim() === "" ? "(none)" : `\`${request.task.verify}\``}`,
     "",
-    ...ranLines(request.ran),
+    ...ranLines(request),
     "",
     "Diff (the work since the start of the task):",
     dataTag("diff", f.diff),

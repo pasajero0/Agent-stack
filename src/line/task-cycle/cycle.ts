@@ -12,7 +12,7 @@ import { beforeCommit, fresh } from "./writes.js";
 function stop(run: Run, name: StopName, reason: string): Answer {
   const listed = run.pipeline.stops.find((s) => s.name === name)?.question.trim();
   const question = listed || `The task stopped (${name}) and cannot go on. What now?`;
-  return { kind: "stop", name, question, reason, steps: run.records };
+  return { kind: "stop", name, question, reason, steps: run.records, warnings: [...new Set(run.warnings)] };
 }
 
 function done(run: Run): Answer {
@@ -35,7 +35,7 @@ function goBack(run: Run, step: Step, reason: string): number | Answer {
 
 /** What follows a step: the index of the next one, or the answer. Nothing runs between this check and the next step. */
 function after(run: Run, at: number, step: Step, result: StepResult): number | Answer {
-  if (run.job.signal?.aborted === true || result.outcome === "aborted") return { kind: "aborted", steps: run.records };
+  if (run.job.signal?.aborted === true || result.outcome === "aborted") return { kind: "aborted", steps: run.records, warnings: [...new Set(run.warnings)] };
   const changed = watchedChange(run.job.projectDir, run.watched);
   if (changed !== null) return stop(run, "blocked", changed);
   if (result.outcome === "ok") return at + 1;
@@ -83,9 +83,9 @@ function endCheck(run: Run): Answer | null {
 export async function taskCycle(job: Job, deps: Deps): Promise<Answer> {
   const started = start(job, deps);
   if (!started.ok) return { kind: "refused", reasons: started.reasons };
-  if (job.signal?.aborted === true) return { kind: "aborted", steps: [] };
+  if (job.signal?.aborted === true) return { kind: "aborted", steps: [], warnings: [] };
   const answer = await walk(started.run, deps);
   const lost = job.journal === undefined || answer.kind === "refused" ? null : tryAppend(job.journal, answerLine(job, answer));
-  if (lost !== null && answer.kind === "done" && !answer.warnings.includes(lost)) answer.warnings.push(lost);
+  if (lost !== null && answer.kind !== "refused" && !answer.warnings.includes(lost)) answer.warnings.push(lost);
   return answer;
 }

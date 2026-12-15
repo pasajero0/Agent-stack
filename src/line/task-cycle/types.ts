@@ -20,6 +20,8 @@ interface CommitText {
 export interface RoleRequest {
   /** The name of the role, and the role as roles.json has it. */
   name: string;
+  /** The step that calls the role: the trace says where each tool call came from. */
+  step: string;
   role: Role;
   task: Task;
   /** 1 for the first attempt. */
@@ -30,8 +32,17 @@ export interface RoleRequest {
   base: string;
   /** The commands that ran since the last call of a writer, from the records of the run; a reader is told of them. */
   ran: CommandRecord[];
+  /** False when no writer has run yet: `ran` is then everything since the start of the task. */
+  afterWriter: boolean;
   /** The call must end soon after the abort; task-cycle waits for it. */
   signal?: AbortSignal;
+}
+
+export interface Tokens {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
 }
 
 /** What a call of a role says about itself, for the journal. */
@@ -44,6 +55,14 @@ export interface CallInfo {
   calls: number;
   /** The sum over the calls; null when the cost of any call is unknown. */
   costUsd: number | null;
+  /** How many times each tool was started, over the calls of the step. */
+  tools: Record<string, number>;
+  /** How many times the role started the tool `Skill`. */
+  skillCalls: number;
+  /** The refused tool calls, summed over the calls; null when any call did not report them. */
+  denials: number | null;
+  /** Summed over the calls, from the record of each call; null when any call has no usage. */
+  tokens: Tokens | null;
   /** Notes of the role that must not get lost, for example the findings of a review that are not blocking. */
   warnings: string[];
 }
@@ -122,6 +141,12 @@ export interface StepLine {
   /** The number of calls of the role; null for a step with no role. */
   calls: number | null;
   cost: number | null;
+  /** Tool calls by tool name; null for a step with no role. */
+  tools: Record<string, number> | null;
+  skillCalls: number | null;
+  /** The refused tool calls; null when unknown. */
+  denials: number | null;
+  tokens: Tokens | null;
   outcome: StepRecord["outcome"];
   reason: string | null;
   commands: CommandRecord[];
@@ -132,8 +157,8 @@ export interface StepLine {
 export type Answer =
   /** `commit` is the last commit, null when no step of the file commits. */
   | { kind: "done"; commit: string | null; steps: StepRecord[]; warnings: string[] }
-  | { kind: "stop"; name: StopName; question: string; reason: string; steps: StepRecord[] }
-  | { kind: "aborted"; steps: StepRecord[] }
+  | { kind: "stop"; name: StopName; question: string; reason: string; steps: StepRecord[]; warnings: string[] }
+  | { kind: "aborted"; steps: StepRecord[]; warnings: string[] }
   /** It did not start, and nothing is changed; each reason says what to fix. */
   | { kind: "refused"; reasons: string[] };
 

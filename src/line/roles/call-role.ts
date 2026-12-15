@@ -6,11 +6,13 @@ import { loadRunConfig } from "../../run/core/config/config.js";
 import { roleSchemas, validateOutput } from "../../run/core/rules/schemas.js";
 import type { RunConfig } from "../../run/core/types/types-modules.js";
 import type { CallOutcome } from "../../run/core/types/types-call.js";
-import type { CallInfo, Deps, RoleAnswer, RoleRequest } from "../task-cycle/types.js";
+import { dirname, join } from "node:path";
+import type { CallInfo, Deps, RoleAnswer, RoleRequest, Tokens } from "../task-cycle/types.js";
 import { interpret } from "./answer.js";
 import { taskDiff } from "./diff.js";
 import { asModel, roleProblems } from "./problems.js";
 import { readerPrompt, writerPrompt } from "./prompt.js";
+import { sumTokens, tokensOfCall, tracer, type Seen } from "./trace.js";
 
 export interface RolesOptions {
   projectDir: string;
@@ -58,21 +60,40 @@ function sum(parts: (number | null)[]): number | null {
   return parts.every((p) => p !== null) ? parts.reduce<number>((a, b) => a + (b ?? 0), 0) : null;
 }
 
+/** The turns of one call. The adapter gives 0 for a call that was killed (with an unknown cost): that is unknown, not 0. */
+function turnsOf(o: CallOutcome): number | null {
+  if (!("turns" in o)) return null;
+  return o.turns === 0 && o.costUsd === null ? null : o.turns;
+}
+
 /** What the calls of one step say about themselves. */
-function callInfo(spec: CallSpec, outcomes: CallOutcome[], warnings: string[]): CallInfo {
+function callInfo(spec: CallSpec, outcomes: CallOutcome[], seen: Seen, warnings: string[]): CallInfo {
   return {
     model: spec.model,
     effort: spec.effort ?? null,
-    turns: sum(outcomes.map((o) => ("turns" in o ? o.turns : null))),
+    turns: sum(outcomes.map(turnsOf)),
     calls: outcomes.length,
     costUsd: sum(outcomes.map((o) => o.costUsd)),
+    tools: seen.tools,
+    skillCalls: seen.tools["Skill"] ?? 0,
+    denials: sum(outcomes.map((o) => (o.kind === "ok" ? o.denials.length : null))),
+    tokens: sumTokens(seen.tokens),
     warnings,
   };
+}
+
+/** A note when the role called `Skill` fewer times than roles.json names skills; none when it did enough. */
+function skillNotes(name: string, skills: string[] | undefined, called: number): string[] {
+  const named = skills ?? [];
+  if (called >= named.length) return [];
+  return [`the role "${name}" must use ${named.length} skill${named.length === 1 ? "" : "s"} (${named.join(", ")}) but called ${called}`];
 }
 
 export function claudeRoles(opts: RolesOptions): Deps {
   let callNo = 0;
   let lastReport = "";
+  /** The trace sits beside `calls/`, in the folder of the run. */
+  const traced = tracer(join(dirname(opts.callsDir), "trace.jsonl"));
 
   const ioOf = (request: RoleRequest, cfg: RunConfig, prompt: string, kind: CallSpec["role"]): CallIo => ({
     cwd: opts.projectDir,
@@ -95,22 +116,29 @@ export function claudeRoles(opts: RolesOptions): Deps {
     const hasVerify = request.task.verify.trim() !== "";
     const reasons: string[] = [];
     const outcomes: CallOutcome[] = [];
+    const seen: Seen = { tools: {}, tokens: [] };
+    const notes: string[] = [];
+    const who = { step: request.step, attempt: request.attempt, role: request.name };
     for (let n = 1; n <= CALLS; n++) {
-      if (request.signal?.aborted === true) return { kind: "aborted", reason: "aborted before the call", call: callInfo(spec, outcomes, []) };
+      if (request.signal?.aborted === true) return { kind: "aborted", reason: "aborted before the call", call: callInfo(spec, outcomes, seen, notes) };
       const facts = { dir: opts.projectDir, request, retry: reasons };
       const prompt = writer ? writerPrompt({ ...facts, commands }) : readerPrompt({ ...facts, diff: taskDiff(opts.projectDir, request.base), report: lastReport });
-      const o = await callClaude(spec, ioOf(request, cfg, prompt, spec.role));
+      const base = ioOf(request, cfg, prompt, spec.role);
+      const io = { ...base, onTool: traced(who, { call: n, callNo: base.callNo }, seen, notes) };
+      const o = await callClaude(spec, io);
       outcomes.push(o);
-      if (o.kind === "aborted") return { kind: "aborted", reason: o.message, call: callInfo(spec, outcomes, []) };
+      seen.tokens.push(tokensOfCall(opts.callsDir, io.callNo, spec.role));
+      if (o.kind === "aborted") return { kind: "aborted", reason: o.message, call: callInfo(spec, outcomes, seen, notes) };
       const said = o.kind === "ok" ? interpret(writer, o.output, hasVerify) : `${o.kind}: ${o.message}`;
       if (typeof said === "string") {
         reasons.push(said);
         continue;
       }
       lastReport = said.report ?? lastReport;
-      return { ...said.answer, call: callInfo(spec, outcomes, said.warnings) };
+      const unused = skillNotes(request.name, request.role.skills, seen.tools["Skill"] ?? 0);
+      return { ...said.answer, call: callInfo(spec, outcomes, seen, [...notes, ...said.warnings, ...unused]) };
     }
-    return { kind: "blocked", reason: `the role "${request.name}" gave no answer in ${CALLS} calls: ${reasons.join("; ")}`, call: callInfo(spec, outcomes, []) };
+    return { kind: "blocked", reason: `the role "${request.name}" gave no answer in ${CALLS} calls: ${reasons.join("; ")}`, call: callInfo(spec, outcomes, seen, notes) };
   }
 
   return { callRole, checkRole: (name, role) => roleProblems(opts.projectDir, name, role, opts.env) };

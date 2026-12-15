@@ -105,6 +105,7 @@ Layer: line takes only adapters, helpers and shared
 - `diff.ts` — The work of the task as text for a reader: the changes against the start, then each new file in full.
 - `problems.ts` — What stops a role of roles.json from running with Claude Code; the start of task-cycle refuses on each of these.
 - `prompt.ts` — The prompt of one call.
+- `trace.ts` — The trace of the calls of a run: one JSON line per tool line of a role, written as it happens; and what the call record says about tokens.
 - `write-rules.ts` — The lines of a writer's prompt about what it may write; task-cycle checks the same rules after the call.
 
 ### src/line/switchboard
@@ -442,7 +443,7 @@ Layer: helpers take nothing
 - src/commands → src/detect: 3
 - src/commands → src/line/roles: 1
 - src/commands → src/line/switchboard: 3
-- src/commands → src/line/task-cycle: 1
+- src/commands → src/line/task-cycle: 2
 - src/commands → src/mcp: 4
 - src/commands → src/run/adapters/env: 2
 - src/commands → src/run/adapters/git: 3
@@ -461,8 +462,9 @@ Layer: helpers take nothing
 - src/line/roles → src/run/adapters/git: 1
 - src/line/roles → src/run/adapters/process: 2
 - src/line/roles → src/run/adapters/prompts: 3
-- src/line/roles → src/run/core/config: 1
+- src/line/roles → src/run/core/config: 2
 - src/line/roles → src/run/core/rules: 3
+- src/line/roles → src/utils: 1
 - src/line/switchboard → src/run/core/config: 1
 - src/line/task-cycle → src/line/switchboard: 5
 - src/line/task-cycle → src/run/adapters/git: 7

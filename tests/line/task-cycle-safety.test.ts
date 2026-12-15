@@ -220,7 +220,7 @@ describe("task-cycle: its own limits", () => {
   it("11: a signal that is aborted before the start calls nothing", async () => {
     const dir = repo();
     const { answer, calls } = await play(dir, { implementer: [writes(dir)] }, { signal: AbortSignal.abort() });
-    expect(answer).toEqual({ kind: "aborted", steps: [] });
+    expect(answer).toEqual({ kind: "aborted", steps: [], warnings: [] });
     expect(calls).toEqual([]);
     expect(git(dir, "status", "--porcelain")).toBe("");
   });
