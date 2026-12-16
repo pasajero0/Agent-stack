@@ -30,8 +30,14 @@ export interface TaskCycleIo {
 /** The one place the name of the default pipeline is written; cli.ts reads it from here. */
 export const DEFAULT_PIPELINE = "task-cycle";
 
+/** A command name says "(not run)" when no command of that name has an exit code. */
+function commandsText(commands: StepLine["commands"]): string {
+  const ran = new Set(commands.filter((c) => c.exit !== null).map((c) => c.name));
+  return [...new Set(commands.map((c) => c.name))].map((n) => (ran.has(n) ? n : `${n} (not run)`)).join(", ");
+}
+
 function stepText(l: StepLine): string {
-  const what = l.role ?? (l.commands.length > 0 ? [...new Set(l.commands.map((c) => c.name))].join(", ") : l.step);
+  const what = l.role ?? (l.commands.length > 0 ? commandsText(l.commands) : l.step);
   return `step ${l.step}#${l.attempt} ${what} ${l.outcome} ${l.seconds}s`;
 }
 
