@@ -1,6 +1,7 @@
 /**
  * The switchboard (`.agents/switchboard/`) is changed only by a human (piece B2).
- * guard-file blocks Edit and Write there, on the resolved path and in lower case, like `.claude/hooks`. `.agents/skills/` stays open.
+ * guard-file blocks Edit and Write there, on the resolved path and in lower case, like `.claude/hooks`.
+ * Brief 11, point 3: the zone "line" (role texts, skills, AGENTS.md) is closed the same way; `.claude/rules/` and `.claude/tmp/` stay open.
  */
 import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -103,17 +104,58 @@ describe("guard-file: only a human changes the switchboard (B2)", () => {
     expect(r.code, r.stderr).toBe(2);
   });
 
-  it("a write through a link in .claude/skills passes", () => {
+  it("a write through a link in .claude/skills is blocked by the resolved path, as the link points into .agents/skills", () => {
     const d = deployHarness();
     write(d, ".agents/skills/tdd/SKILL.md", "x\n");
     mkdirSync(join(d, ".claude/skills"), { recursive: true });
     symlinkSync("../../.agents/skills/tdd", join(d, ".claude/skills/tdd"));
     const r = runHook(d, "guard-file.sh", writeTool(join(d, ".claude/skills/tdd/SKILL.md")));
-    expect(r.code, r.stderr).toBe(0);
+    expect(r.code, r.stderr).toBe(2);
   });
 
-  it(".agents/skills/ passes as before", () => {
-    expect(guard(writeTool(join(dir, ".agents/skills/x/SKILL.md"))).code).toBe(0);
-    expect(guard(edit(join(dir, ".agents/skills/x/SKILL.md"))).code).toBe(0);
+  it(".agents/skills/ is blocked: only a human changes a skill", () => {
+    expect(guard(writeTool(join(dir, ".agents/skills/x/SKILL.md"))).code).toBe(2);
+    expect(guard(edit(join(dir, ".agents/skills/x/SKILL.md"))).code).toBe(2);
+  });
+});
+
+describe("guard-file: the zone line is changed only by a human (brief 11, point 3)", () => {
+  it.each([
+    ".claude/agents/implementer.md",
+    ".agents/skills/new/SKILL.md",
+    "AGENTS.md",
+    "Agents.md",
+    "packages/a/AGENTS.md",
+    "docs/AGENTS.md",
+    "packages/a/.claude/agents/x.md",
+    "packages/a/.agents/skills/x/SKILL.md",
+    ".Claude/Agents/X.md",
+    "agents.md",
+    "AGENTS.MD",
+    "src/../.claude/agents/x.md",
+  ])("blocks Edit and Write of %s", (rel) => {
+    for (const input of [edit(join(dir, rel)), writeTool(join(dir, rel))]) {
+      const r = guard(input);
+      expect(r.code, `${rel}: ${r.stderr}`).toBe(2);
+    }
+  });
+
+  it("the message says a human changes it, and to put the proposal in the chat as a block", () => {
+    const r = guard(writeTool(join(dir, ".claude/agents/x.md")));
+    expect(r.stderr).toContain("only a human");
+    expect(r.stderr).toMatch(/chat as a block/);
+    expect(r.stderr).not.toContain("zone");
+  });
+
+  it.each([".claude/rules/new.md", ".claude/tmp/x/notes.md", "docs/AGENTS-notes.md", "docs/agents.md", "packages/a/agents.md", "docs/Agents.md", "src/agents.ts", ".claude/agents-list.txt", ".claude/skills/own/SKILL.md"])(
+    "passes %s",
+    (rel) => {
+      expect(guard(writeTool(join(dir, rel))).code).toBe(0);
+    },
+  );
+
+  // `.claude/skills/` itself waits for the Owner: an accepted older rule (drive1 AC-24) lets a chat edit it.
+  it("Read of a skill is not blocked", () => {
+    expect(guard({ tool_name: "Read", tool_input: { file_path: join(dir, ".agents/skills/x/SKILL.md") } }).code).toBe(0);
   });
 });

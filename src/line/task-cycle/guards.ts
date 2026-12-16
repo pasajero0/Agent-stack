@@ -11,6 +11,7 @@ import { workTree } from "../../run/blocks/check/test-files.js";
  */
 const RULE_PATHS = [
   ".agents/switchboard",
+  ".agents/skills",
   ".claude/gates.json",
   ".claude/settings.json",
   ".claude/bin",

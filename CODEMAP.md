@@ -127,12 +127,15 @@ Layer: line takes only adapters, helpers and shared
 
 - `commands.ts` — A step with `run`: the named commands one after another, each checked against the allow list first.
 - `configs.ts` — Rule of check configs and manifests: a task does not change what the checks run or which packages it uses.
+- `copy.ts` — The copy of the switchboard that a run keeps, and the hash that says which settings the run had.
 - `cycle.ts` — task-cycle: walks the steps of one pipeline in the order of the file; one task in, a commit or a stop for a human out.
+- `guard-check.ts` — Is the guard of the switchboard in force?
 - `guards.ts` — What the program watches while a task runs: the files that hold its rules, the branch, HEAD, and a role that must not write.
 - `journal.ts` — The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing.
 - `lock.ts` — One run at a time in a repository: a run of the line takes the lock of the old driver (`.claude/tmp/runs/lock`) and writes `.claude/tmp/line-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
 - `marks.ts` — Files that this task marked for deletion: a role cannot delete a file, so it marks one, and the answer lists it for the human.
 - `old-tests.ts` — Rule of old tests: a test file that exists at the base is not touched at all.
+- `run-folder.ts` — The folder of the runs of the line, and the folder of one run.
 - `start.ts` — The checks before the first step.
 - `steps.ts` — Runs one step.
 - `types.ts` — What goes into task-cycle (a job and the role call) and what comes out (one answer with the record of each step).
@@ -411,6 +414,7 @@ Layer: driver reports import core and reports
 
 Layer: shared kernel takes only helpers
 
+- `hook-script.ts` — The name of a hook script of the project, read from a hook command of `settings.json`.
 - `routing-check.ts` — The check of the routing block of `.claude/gates.json`, one copy for the installer and the driver.
 - `skip-marks.ts` — Skip marks: the one list of ways a test is skipped or focused (0.4.5, one source of truth).
 - `stage-pattern.ts` — The default stage pattern: the shared kernel's one copy, read by the gates config and by the driver.
@@ -440,13 +444,13 @@ Layer: helpers take nothing
 - src → src/commands: 12
 - src → src/shared: 1
 - src/claude → src/detect: 1
-- src/claude → src/shared: 4
+- src/claude → src/shared: 5
 - src/claude → src/utils: 11
 - src/commands → src/claude: 9
 - src/commands → src/detect: 3
 - src/commands → src/line/roles: 1
 - src/commands → src/line/switchboard: 3
-- src/commands → src/line/task-cycle: 2
+- src/commands → src/line/task-cycle: 3
 - src/commands → src/mcp: 4
 - src/commands → src/run/adapters/env: 2
 - src/commands → src/run/adapters/git: 3
@@ -469,12 +473,13 @@ Layer: helpers take nothing
 - src/line/roles → src/run/core/rules: 3
 - src/line/roles → src/utils: 1
 - src/line/switchboard → src/run/core/config: 1
-- src/line/task-cycle → src/line/switchboard: 5
+- src/line/task-cycle → src/line/switchboard: 7
 - src/line/task-cycle → src/run/adapters/env: 1
 - src/line/task-cycle → src/run/adapters/git: 9
 - src/line/task-cycle → src/run/blocks/check: 11
 - src/line/task-cycle → src/run/core/config: 2
 - src/line/task-cycle → src/run/core/run-file: 1
+- src/line/task-cycle → src/shared: 1
 - src/line/task-cycle → src/utils: 1
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1

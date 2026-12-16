@@ -2,7 +2,8 @@
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import type { GeneratedFile, UpdatePlan } from "./types.js";
-import { HOOKS_BLOCK, hookScript } from "./hooks-block.js";
+import { hookScript } from "../shared/hook-script.js";
+import { HOOKS_BLOCK } from "./hooks-block.js";
 import { builtWritePaths, builtDomains, domainSource } from "./sandbox-read.js";
 import { isRecord } from "../utils/is-record.js";
 import type { GeneratedSandbox } from "./sandbox-read.js";

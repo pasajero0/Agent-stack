@@ -191,6 +191,10 @@ it here first.
   (agent, model, what a role may write). A human edits them; the program decides when the line stops.
 - **Index (`switchboard.json`)** — the one file of the switchboard that names its other files (`pipelines`, `roles`). A
   file in the folder that the index does not name is a mistake.
+- **Run with no guarantees** — a run of the new line that started, or went on, with the guard of the switchboard off:
+  `guard-file.sh` is not registered for Edit and Write, is not executable, is an older version, or hooks are disabled. The
+  run still starts, because taking the guard off is the right of the human. It prints `NO GUARANTEES`, its first warning
+  names what is missing, and its answer and journal say `guaranteed: false`.
 - **Measure gate** — `gate:measure`, before gate:accept in task and story mode. The driver runs the full test
   command, `.claude/bin/health` and, in story mode, `.claude/bin/trace <stage>` on the final tree. All green: the
   run goes on to gate:accept with no stop. Any red: the driver still runs the other measurements, then shows one

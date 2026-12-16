@@ -66,7 +66,6 @@ for cand in "$rel_lc" "$txt_lc"; do
 done
 
 # The switchboard (pipelines, roles): only a human changes it. No setting turns this off.
-# `.agents/skills/` is not here: a skill may be added by a role.
 for cand in "$rel_lc" "$txt_lc"; do
   case "$cand" in
     .agents/switchboard|.agents/switchboard/*|*/.agents/switchboard|*/.agents/switchboard/*)
@@ -75,6 +74,29 @@ for cand in "$rel_lc" "$txt_lc"; do
       ;;
   esac
 done
+
+# Role texts (`.claude/agents/`), skills (`.agents/skills/`) and AGENTS.md: only a human changes them; an agent puts the
+# proposal in the chat. `.claude/rules/` and `.claude/tmp/` stay open: pattern-scout writes drafts of rules, and each tool
+# writes temporary files. Matched on the resolved path and on the text path, so a skill that is a link into `.agents/skills`
+# is closed by its resolved path. `.claude/skills/` itself is not here: an accepted older rule (spec drive1, AC-24) lets a
+# chat edit it. The Owner decides.
+# AGENTS.md: in the project root in any letter case (on a case-insensitive disk it is the same file); in a sub-folder only
+# the exact name, so a page such as `docs/agents.md` stays open.
+blocked_line=""
+for cand in "$rel_lc" "$txt_lc"; do
+  case "$cand" in
+    .claude/agents|.claude/agents/*|*/.claude/agents|*/.claude/agents/*|\
+    .agents/skills|.agents/skills/*|*/.agents/skills|*/.agents/skills/*|\
+    agents.md) blocked_line=1 ;;
+  esac
+done
+for cand in "$rel" "$txt"; do
+  case "$cand" in */AGENTS.md) blocked_line=1 ;; esac
+done
+if [ -n "$blocked_line" ]; then
+  echo "Blocked: $rel is a role text (.claude/agents/), a skill (.agents/skills/) or AGENTS.md — only a human changes it, by hand. Put the proposed change in the chat as a block to paste." >&2
+  exit 2
+fi
 
 # CLAUDE.md is the project's rulebook: the human edits it by hand, never a role or a chat.
 case "$rel_lc" in

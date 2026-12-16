@@ -55,6 +55,42 @@ if printf '%s' "$cmd_unquoted" | grep -Eq "${CMD_START}${DRIVER}" &&
   exit 2
 fi
 
+# `agent-stack init`, `generate`, `update` and `sync` write the switchboard and the generated files: only a human runs
+# them, in their own terminal. Same forms as the driver (the bare name, `node bin/cli.mjs`, `dlx`, `exec`, after
+# `cd … &&`, `;` or a pipe), also a package runner (npx, bunx, or a package manager with the name), `node_modules/.bin/agent-stack`,
+# a flag before `dlx`, a command that ends at `>`, `<` or a backtick, and a line continued with a backslash. A text in
+# quotes that only names the command is cut first, so it passes; a heredoc body that names the command stays refused,
+# as for the driver rule above. An absolute cli.mjs path passes: an older test asks for it; the Owner decides.
+# `--dry-run` and `--help` only read, so they pass. `bin/cli.mjs` counts only in a project whose package.json is agent-stack
+# (any other project has its own CLI), or when the path itself is inside an agent-stack package.
+MUTATE_FLAGS='(-[^[:space:]]+[[:space:]]+)*'
+MUTATE_RUNNER="(((p?npm|yarn|bun)[[:space:]]+${MUTATE_FLAGS}((dlx|exec|x)[[:space:]]+${MUTATE_FLAGS})?|(bunx|p?npx)[[:space:]]+${MUTATE_FLAGS}))?"
+MUTATE_NAME='([^[:space:];&|]*/)?(@[^[:space:];&|/]+/)?agent-stack(@[^[:space:];&|]*)?'
+MUTATE_CLI='(([^[:space:];&|]*/)?node[[:space:]]+)?(\.\.?/|[A-Za-z0-9_.@-]+/)*bin/cli\.mjs'
+MUTATE_END='[[:space:]]+(init|generate|update|sync)([[:space:]);<>`]|$)'
+MUTATE_READONLY='[[:space:]](--dry-run|--help|-h)([[:space:]=]|$)'
+# Is the package.json of the project named agent-stack, with or without a scope?
+agent_stack_project() {
+  [ -f "$PROJECT_DIR/package.json" ] &&
+    [ -n "$(jq -r '.name // empty | select(test("^(@[^/]+/)?agent-stack$"))' "$PROJECT_DIR/package.json" 2>/dev/null)" ]
+}
+# A backslash at the end of a line joins it with the next one; then quotes are cut as for the driver.
+cmd_joined=${cmd_trim//$'\\\n'/ }
+cmd_mutate=$(printf '%s' "$cmd_joined" | tr '\n' '\001' | sed -E "s/\"[^\"]*\"//g; s/'[^']*'//g" | tr '\001' ';')
+while IFS= read -r seg; do
+  hit=""
+  if printf '%s' "$seg" | grep -Eq "${CMD_START}${MUTATE_RUNNER}${MUTATE_NAME}${MUTATE_END}"; then
+    hit=1
+  elif printf '%s' "$seg" | grep -Eq "${CMD_START}${MUTATE_RUNNER}${MUTATE_CLI}${MUTATE_END}"; then
+    if agent_stack_project || printf '%s' "$seg" | grep -Eq 'agent-stack/bin/cli\.mjs'; then hit=1; fi
+  fi
+  if [ -n "$hit" ] && ! printf '%s' "$seg" | grep -Eq "$MUTATE_READONLY"; then
+    seg=${seg#"${seg%%[![:space:](]*}"}
+    echo "Blocked: only a human runs this, in their own terminal: it writes the switchboard and the generated files. Ask the human to run: $seg" >&2
+    exit 2
+  fi
+done < <(printf '%s\n' "$cmd_mutate" | tr ';&|' '\n\n\n')
+
 # An absolute cli.mjs path (also ~ or $VAR) does not match the sandbox exclusion, so that driver runs inside
 # the sandbox too. Only a path inside the project is refused: there the relative form works. A checkout outside
 # the project (agent-stack run on another repo) has no relative form, so it passes.

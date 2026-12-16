@@ -4,6 +4,7 @@ import { loadRunConfig } from "../../run/core/config/config.js";
 import { loadBoard } from "../switchboard/load.js";
 import { checkRules } from "../switchboard/rules.js";
 import { hint } from "../switchboard/suggest.js";
+import { guardProblem, guardWarning } from "./guard-check.js";
 import { watch } from "./guards.js";
 import type { Board, Pipeline } from "../switchboard/types.js";
 import type { Deps, Job, Run } from "./types.js";
@@ -56,9 +57,10 @@ function check(job: Job, deps: Deps): Started {
   const config = loadRunConfig(dir);
   const problem = gitProblem(dir, watched.branch, config.baseBranch);
   if (problem !== null) return no(problem);
-  const warnings = [...(job.notes ?? []), ...found.warnings.filter((w) => w.pipeline === job.pipeline).map((w) => w.text)];
+  const off = guardProblem(dir);
+  const warnings = [...(off === null ? [] : [guardWarning(off)]), ...(job.notes ?? []), ...found.warnings.filter((w) => w.pipeline === job.pipeline).map((w) => w.text)];
   const files = { pipeline, roles: board.roles ?? new Map(), commands: board.commands, config, boardFiles: board.files };
-  return { ok: true, run: { job, ...files, base: watched.lastCommit, watched, attempt: 1, feedback: null, commitText: null, records: [], warnings } };
+  return { ok: true, run: { job, ...files, base: watched.lastCommit, watched, attempt: 1, guaranteed: off === null, switchboard: null, feedback: null, commitText: null, records: [], warnings } };
 }
 
 export function start(job: Job, deps: Deps): Started {

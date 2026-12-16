@@ -30,11 +30,3 @@ export const HOOKS_BLOCK: HooksBlock = {
   Stop: [{ hooks: [hook("stop-flag-reflect.sh")] }],
   PostToolUse: [{ matcher: "Edit|Write|MultiEdit", hooks: [hook("post-edit-lint.sh")] }],
 };
-
-/**
- * A project hook script, quoted or not: `"$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-bash.sh` → `guard-bash.sh`.
- * Anchored on the project dir, so `~/.claude/hooks/guard-bash.sh` is not mistaken for the harness's.
- */
-export function hookScript(command: string): string | null {
-  return /CLAUDE_PROJECT_DIR\}?"?\/\.claude\/hooks\/([\w.-]+\.sh)"?\s*$/.exec(command)?.[1] ?? null;
-}

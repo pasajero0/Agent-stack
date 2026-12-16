@@ -94,6 +94,8 @@ export interface Deps {
   callRole: (request: RoleRequest) => Promise<RoleAnswer>;
   /** The problems of one role that the start must refuse; none when absent. */
   checkRole?: (name: string, role: Role, rolesFile: string) => string[];
+  /** Called once before the first step when the guard of the switchboard is off, with the warning. */
+  onStart?: (warning: string) => void;
   /** Called after each step with the line the journal gets. */
   onStep?: (line: StepLine) => void;
 }
@@ -165,11 +167,19 @@ export interface StepLine {
   warnings: string[];
 }
 
+/** What an answer says about the settings of the run, apart from how it ended. */
+export interface Basis {
+  /** False when the guard of the switchboard was off at the start: the run has no guarantees. */
+  guaranteed: boolean;
+  /** The sha256 of the switchboard files the run ran with; null when they could not be read. */
+  switchboard: string | null;
+}
+
 export type Answer =
   /** `commit` is the last commit, null when no step of the file commits. */
-  | { kind: "done"; commit: string | null; steps: StepRecord[]; warnings: string[] }
-  | { kind: "stop"; name: StopName; questions: string[]; reason: string; steps: StepRecord[]; warnings: string[] }
-  | { kind: "aborted"; steps: StepRecord[]; warnings: string[] }
+  | ({ kind: "done"; commit: string | null; steps: StepRecord[]; warnings: string[] } & Basis)
+  | ({ kind: "stop"; name: StopName; questions: string[]; reason: string; steps: StepRecord[]; warnings: string[] } & Basis)
+  | ({ kind: "aborted"; steps: StepRecord[]; warnings: string[] } & Basis)
   /** It did not start, and nothing is changed; each reason says what to fix. */
   | { kind: "refused"; reasons: string[] };
 
@@ -189,6 +199,10 @@ export interface Run {
   /** What only the program may change while the task runs. */
   watched: Watched;
   attempt: number;
+  /** False when the guard of the switchboard was off at the start. */
+  guaranteed: boolean;
+  /** The hash of the copy of the switchboard; null until the copy is made, or when the files cannot be read. */
+  switchboard: string | null;
   feedback: string | null;
   /** The commit text of the last role that gave one. */
   commitText: CommitText | null;

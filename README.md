@@ -279,7 +279,7 @@ existing `$schema` stays as it is.
 `packages/` folder; e.g. api + web + contracts): project docs (specs, ADRs, guides) under `docs/`, a
 `README.md` in each app or package, package `CHANGELOG.md`s, plus `.claude/` and `.github/`. Keep docs next to the code instead? Change `docsLayout` and record the decision in an ADR.
 
-The agent cannot edit `gates.json`, `settings*.json`, `hooks/` or `bin/` — guard-file blocks it.
+The agent cannot edit `gates.json`, `settings*.json`, `hooks/` or `bin/`, nor the switchboard, role texts in `.claude/agents/`, skills in `.agents/skills/` or `AGENTS.md` — guard-file blocks it.
 
 ## Commands
 

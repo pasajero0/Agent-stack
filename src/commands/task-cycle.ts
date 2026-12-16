@@ -5,7 +5,8 @@
  */
 import { join } from "node:path";
 import { claudeRoles } from "../line/roles/call-role.js";
-import { LINE_RUNS_DIR, taskCycleLocked } from "../line/task-cycle/lock.js";
+import { taskCycleLocked } from "../line/task-cycle/lock.js";
+import { LINE_RUNS_DIR } from "../line/task-cycle/run-folder.js";
 import { totalText } from "../line/task-cycle/journal.js";
 import type { Answer, StepLine } from "../line/task-cycle/types.js";
 import { abortOnSignals } from "../run/adapters/process/signals.js";
@@ -34,8 +35,13 @@ function stepText(l: StepLine): string {
   return `step ${l.step}#${l.attempt} ${what} ${l.outcome} ${l.seconds}s`;
 }
 
-/** The lines of the answer and the exit code. */
+/** The lines of the answer and the exit code. A run that had no guard of the switchboard says so on its own line first. */
 function ending(answer: Answer, journal: string): { lines: string[]; code: 0 | 1 | 3 } {
+  const end = endOf(answer, journal);
+  return answer.kind !== "refused" && !answer.guaranteed ? { ...end, lines: ["NO GUARANTEES", ...end.lines] } : end;
+}
+
+function endOf(answer: Answer, journal: string): { lines: string[]; code: 0 | 1 | 3 } {
   const where = `journal: ${journal}`;
   switch (answer.kind) {
     case "done":
@@ -67,11 +73,15 @@ async function run(text: string, options: TaskCycleOptions, io: TaskCycleIo, out
       signal: own.signal,
     };
     const seen: StepLine[] = [];
-    const answer = await taskCycleLocked(job, { ...roles, onStep: (l) => {
-        seen.push(l);
-        out(stepText(l));
-      },
-    });
+    const onStart = (warning: string): void => {
+      out("NO GUARANTEES");
+      out(`warning: ${warning}`);
+    };
+    const onStep = (l: StepLine): void => {
+      seen.push(l);
+      out(stepText(l));
+    };
+    const answer = await taskCycleLocked(job, { ...roles, onStart, onStep });
     const end = ending(answer, join(folder, "journal.jsonl"));
     for (const l of end.lines) out(l);
     if (seen.length > 0) out(totalText(seen));

@@ -2,11 +2,13 @@
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { HOOKS_BLOCK } from "../../src/claude/hooks-block.js";
 import { taskCycle } from "../../src/line/task-cycle/cycle.js";
 import type { Answer, RoleAnswer, RoleRequest, Task } from "../../src/line/task-cycle/types.js";
 import { spawnSync } from "../child-env.js";
 import { project, type Json } from "./fixtures.js";
 
+const GUARD_FILE = fileURLToPath(new URL("../../templates/claude/hooks/guard-file.sh", import.meta.url));
 const ALLOWED = fileURLToPath(new URL("../../templates/claude/bin/allowed", import.meta.url));
 
 /** The steps of most tests: a role writes, two commands check, a role reads, then the commit. */
@@ -55,6 +57,18 @@ export function put(dir: string, rel: string, text: string): void {
   writeFileSync(join(dir, rel), text);
 }
 
+/**
+ * The guard of the switchboard, registered as `agent-stack generate` registers it: the settings, and the hook file with the
+ * executable bit. Every temp repo has it, so that a test of an older behaviour does not meet the warning "the guard is off".
+ */
+function registerGuard(dir: string): void {
+  mkdirSync(join(dir, ".claude/hooks"), { recursive: true });
+  put(dir, ".claude/settings.json", JSON.stringify({ hooks: { PreToolUse: HOOKS_BLOCK.PreToolUse } }, null, 2));
+  // The real guard file of the template: a guard that does not know the switchboard is not a guard.
+  copyFileSync(GUARD_FILE, join(dir, ".claude/hooks/guard-file.sh"));
+  chmodSync(join(dir, ".claude/hooks/guard-file.sh"), 0o755);
+}
+
 /** On the branch feat/x, clean; `.agents/` and `.claude/` are ignored by git, as on the machine of the Owner. */
 export function repo(files: { pipelines?: Json | string; gates?: Json } = {}): string {
   const dir = project({ pipelines: files.pipelines ?? pipelines(), gates: files.gates ?? GATES });
@@ -67,6 +81,7 @@ export function repo(files: { pipelines?: Json | string; gates?: Json } = {}): s
   for (const [name, text] of Object.entries(SCRIPTS)) put(dir, name, text);
   put(dir, ".gitignore", ".agents/\n.claude/\n");
   put(dir, "old.txt", "old\n");
+  registerGuard(dir);
   git(dir, "init", "-q", "-b", "main");
   for (const [k, v] of [["user.name", "T"], ["user.email", "t@example.com"], ["commit.gpgsign", "false"], ["core.hooksPath", ".claude/git-hooks"]]) {
     git(dir, "config", k!, v!);
@@ -97,9 +112,10 @@ export type Play = (call: RoleRequest) => RoleAnswer | Promise<RoleAnswer>;
 
 export const ok: RoleAnswer = { kind: "ok" };
 export const writes =
-  (dir: string, text = "good\n", answer: RoleAnswer = { kind: "ok", commit: { type: "feat", subject: "add the work" } }): Play =>
+  (dir: string, text = "good\n", answer: RoleAnswer = { kind: "ok", commit: { type: "feat", subject: "add the work" } }, also?: () => void): Play =>
   () => {
     put(dir, "work.txt", text);
+    also?.();
     return answer;
   };
 

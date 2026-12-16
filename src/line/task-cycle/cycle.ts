@@ -2,17 +2,21 @@
 import { dirtyPaths } from "../../run/adapters/git/git.js";
 import type { Step } from "../switchboard/types.js";
 import type { StopName } from "../switchboard/words.js";
+import { guardProblem } from "./guard-check.js";
 import { watchedChange } from "./guards.js";
+import { copySwitchboard } from "./copy.js";
 import { answerLine, appendLine, questionNotes, stepLine } from "./journal.js";
 import { markWarning } from "./marks.js";
 import { start } from "./start.js";
 import { runStep } from "./steps.js";
-import type { Answer, Deps, Job, Run, StepResult } from "./types.js";
+import type { Answer, Basis, Deps, Job, Run, StepResult } from "./types.js";
 import { beforeCommit, fresh } from "./writes.js";
+
+const basis = (run: Run): Basis => ({ guaranteed: run.guaranteed, switchboard: run.switchboard });
 
 /** `questions`: what the role of the step that stopped asked a human; empty when no role asked. */
 function stop(run: Run, name: StopName, reason: string, questions: string[] = []): Answer {
-  return { kind: "stop", name, questions, reason, steps: run.records, warnings: [...new Set(run.warnings)] };
+  return { kind: "stop", name, questions, reason, steps: run.records, warnings: [...new Set(run.warnings)], ...basis(run) };
 }
 
 function done(run: Run): Answer {
@@ -20,7 +24,7 @@ function done(run: Run): Answer {
   const all = left.length > 0 ? [...run.warnings, `changed files are not committed: ${left.join(", ")}`] : run.warnings;
   const warnings = [...new Set(all)];
   const made = run.records.flatMap((r) => r.commit ?? []);
-  return { kind: "done", commit: made.at(-1) ?? null, steps: run.records, warnings };
+  return { kind: "done", commit: made.at(-1) ?? null, steps: run.records, warnings, ...basis(run) };
 }
 
 /** Where the task goes after a red step: the index of the step `onRed` names, or the stop. */
@@ -43,13 +47,25 @@ function lockLost(run: Run): string | null {
   return run.job.held?.() ?? null;
 }
 
+/**
+ * Why the guard of the switchboard went off during the run; null while it is on, or when the run started with it off.
+ * `settings.local.json` is asked, not watched by its bytes: Claude Code writes it when a human approves a permission.
+ */
+function guardLost(run: Run): string | null {
+  if (!run.guaranteed) return null;
+  const problem = guardProblem(run.job.projectDir);
+  if (problem === null) return null;
+  run.guaranteed = false;
+  return `the guard of the switchboard went off during the run (${problem})`;
+}
+
 /** What follows a step: the index of the next one, or the answer. Nothing runs between this check and the next step. */
 function decide(run: Run, at: number, step: Step, result: StepResult): number | Answer {
   if (run.job.signal?.aborted === true || result.outcome === "aborted") {
     run.warnings.push(...questionNotes(result));
-    return { kind: "aborted", steps: run.records, warnings: [...new Set(run.warnings)] };
+    return { kind: "aborted", steps: run.records, warnings: [...new Set(run.warnings)], ...basis(run) };
   }
-  const changed = watchedChange(run.job.projectDir, run.watched) ?? lockLost(run);
+  const changed = watchedChange(run.job.projectDir, run.watched) ?? lockLost(run) ?? guardLost(run);
   if (changed !== null) return stop(run, "blocked", changed, result.questions);
   if (result.outcome === "ok") return at + 1;
   return result.outcome === "red" ? goBack(run, step, result) : stop(run, result.outcome, result.reason ?? "", result.questions);
@@ -113,10 +129,22 @@ function addMarks(warnings: string[], dir: string, base: string): void {
   warnings.push(...marks.filter((w) => !warnings.includes(w)));
 }
 
+/** The guard is off: say it before the first step, on the screen and as the first line of the journal, so a crash does not lose it. */
+function say(run: Run, deps: Deps): void {
+  const warning = run.warnings[0];
+  if (run.guaranteed || warning === undefined) return;
+  const { job } = run;
+  if (job.journal !== undefined) tryAppend(job.journal, { type: "start", time: new Date().toISOString(), task: job.task.id, pipeline: job.pipeline, guaranteed: false, warning });
+  deps.onStart?.(warning);
+}
+
 export async function taskCycle(job: Job, deps: Deps): Promise<Answer> {
   const started = start(job, deps);
   if (!started.ok) return { kind: "refused", reasons: started.reasons };
-  if (job.signal?.aborted === true) return { kind: "aborted", steps: [], warnings: [] };
+  if (job.signal?.aborted === true) return { kind: "aborted", steps: [], warnings: [...new Set(started.run.warnings)], ...basis(started.run) };
+  say(started.run, deps);
+  // After the start checks and before the first step; a copy that fails is a warning.
+  copySwitchboard(started.run);
   const answer = await walk(started.run, deps);
   if (answer.kind !== "refused") addMarks(answer.warnings, job.projectDir, started.run.base);
   const lost = job.journal === undefined || answer.kind === "refused" ? null : tryAppend(job.journal, answerLine(job, answer));

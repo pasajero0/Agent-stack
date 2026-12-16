@@ -7,12 +7,10 @@ import { join } from "node:path";
 import { currentBranch } from "../../run/adapters/git/git.js";
 import { acquireLock, isRunId, pidAlive, readLock, releaseLock, takeOverLock } from "../../run/core/run-file/store.js";
 import { taskCycle } from "./cycle.js";
+import { LINE_RUNS_DIR, runFolder } from "./run-folder.js";
 import type { Answer, Deps, Job } from "./types.js";
 
-/** The one place the folder of the runs of the line is named; the hooks read the same path. */
-export const LINE_RUNS_DIR = join(".claude", "tmp", "line-runs");
-
-const runFileOf = (dir: string, id: string): string => join(dir, LINE_RUNS_DIR, id, "run.json");
+const runFileOf = (dir: string, id: string): string => join(runFolder(dir, id), "run.json");
 
 const COMMANDS = ["agent-stack run --status", "agent-stack run --cancel"];
 
@@ -31,7 +29,7 @@ function writeRunFile(dir: string, id: string, branch: string | null, status: "r
 /** The folder of the run, made exclusively: false when it exists, so the folder of another run is never touched. */
 function makeRunFolder(dir: string, id: string): boolean {
   mkdirSync(join(dir, LINE_RUNS_DIR), { recursive: true });
-  const folder = join(dir, LINE_RUNS_DIR, id);
+  const folder = runFolder(dir, id);
   try {
     mkdirSync(folder);
     return true;
@@ -44,7 +42,7 @@ function makeRunFolder(dir: string, id: string): boolean {
 
 /** A refused start leaves no run file: the folder this start made goes, and `line-runs` with it when it is empty. */
 function forgetRunFolder(dir: string, id: string): void {
-  rmSync(join(dir, LINE_RUNS_DIR, id), { recursive: true, force: true });
+  rmSync(runFolder(dir, id), { recursive: true, force: true });
   try {
     rmdirSync(join(dir, LINE_RUNS_DIR));
   } catch {
