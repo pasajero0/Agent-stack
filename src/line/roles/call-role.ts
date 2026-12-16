@@ -89,6 +89,9 @@ function skillNotes(name: string, skills: string[] | undefined, called: number):
   return [`the role "${name}" must use ${named.length} skill${named.length === 1 ? "" : "s"} (${named.join(", ")}) but called ${called}`];
 }
 
+/** The questions of a role, only when it asked some. */
+const questionsOf = (said: { questions: string[] }): { questions?: string[] } => (said.questions.length > 0 ? { questions: said.questions } : {});
+
 export function claudeRoles(opts: RolesOptions): Deps {
   let callNo = 0;
   let lastReport = "";
@@ -136,10 +139,10 @@ export function claudeRoles(opts: RolesOptions): Deps {
       }
       lastReport = said.report ?? lastReport;
       const unused = skillNotes(request.name, request.role.skills, seen.tools["Skill"] ?? 0);
-      return { ...said.answer, call: callInfo(spec, outcomes, seen, [...notes, ...said.warnings, ...unused]) };
+      return { ...said.answer, ...questionsOf(said), call: callInfo(spec, outcomes, seen, [...notes, ...said.warnings, ...unused]) };
     }
     return { kind: "blocked", reason: `the role "${request.name}" gave no answer in ${CALLS} calls: ${reasons.join("; ")}`, call: callInfo(spec, outcomes, seen, notes) };
   }
 
-  return { callRole, checkRole: (name, role) => roleProblems(opts.projectDir, name, role, opts.env) };
+  return { callRole, checkRole: (name, role, file) => roleProblems(opts.projectDir, name, role, { file, env: opts.env }) };
 }

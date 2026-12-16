@@ -1,8 +1,7 @@
 /** Rules 2 to 8 of the switchboard: the checks that cross two places (a step and a role, a step and gates.json). */
-import { PIPELINES_FILE, ROLES_FILE } from "./load.js";
 import { hint } from "./suggest.js";
 import type { Board, Pipeline, Step, Warning } from "./types.js";
-import { STOP_NAMES, TASK_VERIFY, WRITE_WORDS } from "./words.js";
+import { TASK_VERIFY, WRITE_WORDS } from "./words.js";
 
 export interface Findings {
   mistakes: string[];
@@ -27,7 +26,7 @@ function kindRule(ctx: Ctx, s: Step, at: string): void {
 function roleRule(ctx: Ctx, s: Step, at: string): void {
   const roles = ctx.board.roles;
   if (s.role !== undefined && roles !== null && !roles.has(s.role)) {
-    ctx.out.push(`${at} uses the role "${s.role}"; ${ROLES_FILE} has: ${roles.size > 0 ? [...roles.keys()].join(", ") : "none"}`);
+    ctx.out.push(`${at} uses the role "${s.role}"; ${ctx.board.files.roles} has: ${roles.size > 0 ? [...roles.keys()].join(", ") : "none"}`);
   }
 }
 
@@ -49,7 +48,7 @@ function backRule(ctx: Ctx, s: Step, at: string): void {
 }
 
 function stepRules(ctx: Ctx, name: string, s: Step): void {
-  const at = `${PIPELINES_FILE}: ${name}.steps[${s.index}]: step "${s.step}"`;
+  const at = `${ctx.board.files.pipelines}: ${name}.steps[${s.index}]: step "${s.step}"`;
   kindRule(ctx, s, at);
   roleRule(ctx, s, at);
   runRule(ctx, s, at);
@@ -88,18 +87,15 @@ function gatesRule(board: Board, out: string[]): void {
 }
 
 function pipelineRules(ctxBoard: Board, name: string, p: Pipeline, out: string[]): void {
+  const file = ctxBoard.files.pipelines;
   const seen = new Set<string>();
   for (const s of p.steps) {
-    if (seen.has(s.step)) out.push(`${PIPELINES_FILE}: ${name}.steps[${s.index}]: step "${s.step}" is there twice`);
+    if (seen.has(s.step)) out.push(`${file}: ${name}.steps[${s.index}]: step "${s.step}" is there twice`);
     seen.add(s.step);
     stepRules({ board: ctxBoard, pipeline: p, out }, name, s);
   }
   if (p.steps.some((s) => s.onRed !== undefined) && !p.hasAttempts) {
-    out.push(`${PIPELINES_FILE}: ${name}: goes back on red but has no "attempts"; write a whole number from 1`);
-  }
-  for (const stop of p.stops) {
-    if (STOP_NAMES.some((s) => s === stop.name)) continue;
-    out.push(`${PIPELINES_FILE}: ${name}.stops: unknown stop "${stop.name}"; ${hint(stop.name, STOP_NAMES)}`);
+    out.push(`${file}: ${name}: goes back on red but has no "attempts"; write a whole number from 1`);
   }
 }
 
@@ -108,7 +104,7 @@ function writesRule(board: Board, out: string[]): void {
   for (const [name, role] of board.roles ?? []) {
     role.writes.forEach((w, i) => {
       if (WRITE_WORDS.some((x) => x === w)) return;
-      out.push(`${ROLES_FILE}: ${name}.writes[${i}]: unknown word "${w}"; ${hint(w, WRITE_WORDS)}`);
+      out.push(`${board.files.roles}: ${name}.writes[${i}]: unknown word "${w}"; ${hint(w, WRITE_WORDS)}`);
     });
   }
 }

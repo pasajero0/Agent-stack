@@ -25,7 +25,7 @@ function roleProblems(board: Board, pipeline: Pipeline, deps: Deps): string[] {
   const names = new Set(pipeline.steps.flatMap((s) => s.role ?? []));
   const found = [...names].flatMap((name) => {
     const role = board.roles?.get(name);
-    return role === undefined ? [] : (deps.checkRole?.(name, role) ?? []);
+    return role === undefined ? [] : (deps.checkRole?.(name, role, board.files.roles) ?? []);
   });
   return [...new Set(found)];
 }
@@ -45,18 +45,19 @@ function check(job: Job, deps: Deps): Started {
   // Before the files are read: a change between the two then shows after the first step.
   const watched = watch(dir);
   const { board, mistakes } = loadBoard(dir);
+  if (board === null) return no(...mistakes);
   const found = checkRules(board);
   const all = [...mistakes, ...found.mistakes];
   if (all.length > 0) return no(...all);
   const pipeline = board.pipelines.get(job.pipeline);
-  if (pipeline === undefined) return no(`pipelines.json has no pipeline "${job.pipeline}"; ${hint(job.pipeline, [...board.pipelines.keys()])}`);
+  if (pipeline === undefined) return no(`${board.files.pipelines} has no pipeline "${job.pipeline}"; ${hint(job.pipeline, [...board.pipelines.keys()])}`);
   const unfit = roleProblems(board, pipeline, deps);
   if (unfit.length > 0) return no(...unfit);
   const config = loadRunConfig(dir);
   const problem = gitProblem(dir, watched.branch, config.baseBranch);
   if (problem !== null) return no(problem);
   const warnings = [...(job.notes ?? []), ...found.warnings.filter((w) => w.pipeline === job.pipeline).map((w) => w.text)];
-  const files = { pipeline, roles: board.roles ?? new Map(), commands: board.commands, config };
+  const files = { pipeline, roles: board.roles ?? new Map(), commands: board.commands, config, boardFiles: board.files };
   return { ok: true, run: { job, ...files, base: watched.lastCommit, watched, attempt: 1, feedback: null, commitText: null, records: [], warnings } };
 }
 

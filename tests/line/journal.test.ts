@@ -65,14 +65,14 @@ describe("journal: one JSON line per step (group 8)", () => {
     expect(steps(journal)[2]!.warnings).toEqual([expect.stringContaining("a name is vague")]);
   });
 
-  it("8: a stop has the lines of the steps before it and an answer line with the name, question and reason", async () => {
+  it("8: a stop has the lines of the steps before it and an answer line with the name, questions and reason", async () => {
     const dir = roleRepo();
     const bad = reviewWith({ findings: [{ severity: "critical", text: "wrong" }] });
     const { answer, journal } = await cycle(dir, [doneWith(), bad, doneWith(), bad]);
     expect(answer).toMatchObject({ kind: "stop", name: "attempts-used" });
     expect(steps(journal)).toHaveLength(6);
     expect(steps(journal)[2]).toMatchObject({ step: "review", outcome: "red", reason: expect.stringContaining("wrong") });
-    expect(journal.at(-1)).toMatchObject({ type: "answer", kind: "stop", name: "attempts-used", question: expect.any(String), reason: expect.stringContaining("wrong") });
+    expect(journal.at(-1)).toMatchObject({ type: "answer", kind: "stop", name: "attempts-used", questions: [], reason: expect.stringContaining("wrong") });
   });
 
   it("8: a role that cannot answer stops as blocked, and the line says why", async () => {

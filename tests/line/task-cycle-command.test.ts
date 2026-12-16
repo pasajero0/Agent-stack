@@ -1,11 +1,11 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { taskCycleCommand } from "../../src/commands/task-cycle.js";
 import { cleanEnv, spawnSync } from "../child-env.js";
 import { git, put } from "./cycle-fixtures.js";
-import { cleanProjects } from "./fixtures.js";
+import { cleanProjects, ROLES } from "./fixtures.js";
 import { cleanFakes, doneWith, fake, reviewWith, roleRepo } from "./role-fixtures.js";
 
 afterEach(() => {
@@ -45,16 +45,26 @@ describe("agent-stack task-cycle (group 9)", () => {
     expect(r.text).toContain("`grep -q never work.txt` failed");
   });
 
-  it("9: a stop: exit 3, the name, the question, the reason and the journal path", async () => {
+  it("9: a stop: exit 3, the name, the reason and the journal path, and no question line when no role asked", async () => {
     const dir = roleRepo();
     const bad = reviewWith({ findings: [{ severity: "critical", text: "the sum is wrong" }] });
     const r = await run(dir, [doneWith(), bad, doneWith(), bad]);
     expect(r.code).toBe(3);
     expect(r.text).toContain("stop: attempts-used");
-    expect(r.text).toContain("question: Attempts are used. What now?");
+    expect(r.text).not.toContain("question:");
     expect(r.text).toContain("the sum is wrong");
     expect(r.text).toMatch(/journal: \.claude\/tmp\/line-runs\//);
     expect(git(dir, "rev-list", "--count", "HEAD")).toBe("1");
+  });
+
+  it("9: a stop prints one question line for each question the role asked, between the name and the reason", async () => {
+    const dir = roleRepo();
+    const blocked = { status: "BLOCKED", report: "no key", needsHumanDecision: ["which key?", "which port?"] };
+    const r = await run(dir, [doneWith({ ...blocked })]);
+    expect(r.code).toBe(3);
+    const i = r.lines.indexOf("stop: blocked");
+    expect(r.lines.slice(i, i + 4)).toEqual(["stop: blocked", "question: which key?", "question: which port?", "reason: no key"]);
+    expect(r.lines.some((l) => l.startsWith("warning: question for a human"))).toBe(false);
   });
 
   it("9: a refusal: exit 1, each reason, no call, and no journal folder", async () => {
@@ -134,6 +144,17 @@ describe("agent-stack task-cycle (group 9)", () => {
     const c = cli(refused, [], "Write the work file");
     expect(c.status).toBe(1);
     expect(c.stdout).toContain(".claude/agents/code-reviewer.md");
+  });
+
+  it("9: the messages about a role name the roles file of the index", async () => {
+    const roles = { ...ROLES, implementer: { ...ROLES.implementer, agent: "other-agent" } };
+    const dir = roleRepo({ roles });
+    renameSync(join(dir, ".agents/switchboard/roles.json"), join(dir, ".agents/switchboard/people.json"));
+    put(dir, ".agents/switchboard/switchboard.json", JSON.stringify({ pipelines: "./pipelines.json", roles: "./people.json" }));
+    const r = await run(dir, []);
+    expect(r.code).toBe(1);
+    expect(r.text).toContain('people.json: implementer: no adapter for agent "other-agent"');
+    expect(r.text).not.toContain("roles.json");
   });
 
   it("9: a missing roles.json is a refusal that names the file", async () => {

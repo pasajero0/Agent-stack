@@ -9,12 +9,6 @@ import { project, type Json } from "./fixtures.js";
 
 const ALLOWED = fileURLToPath(new URL("../../templates/claude/bin/allowed", import.meta.url));
 
-export const QUESTIONS = {
-  "attempts-used": "Attempts are used. What now?",
-  "old-test": "Is the code wrong, or the test?",
-  blocked: "What does it need?",
-};
-
 /** The steps of most tests: a role writes, two commands check, a role reads, then the commit. */
 export const STEPS: Json[] = [
   { step: "code", role: "implementer" },
@@ -24,7 +18,7 @@ export const STEPS: Json[] = [
 ];
 
 export const pipelines = (steps: Json[] = STEPS, rest: Json = {}): Json => ({
-  "task-cycle": { attempts: 2, steps, stops: QUESTIONS, ...rest },
+  "task-cycle": { attempts: 2, steps, ...rest },
 });
 
 /** `mark.sh x` adds the line x to the log; `good.sh` is red, with a text, until work.txt says good. */

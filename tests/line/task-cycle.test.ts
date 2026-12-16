@@ -1,8 +1,8 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  GATES, QUESTIONS, STEPS, commits, committedFiles, git, log, ok, pipelines, play, put, repo, trail, writes,
+  GATES, STEPS, commits, committedFiles, git, log, ok, pipelines, play, put, repo, trail, writes,
 } from "./cycle-fixtures.js";
 import { ROLES, cleanProjects, copy, type Json } from "./fixtures.js";
 
@@ -117,22 +117,22 @@ describe("task-cycle: the path", () => {
     expect(calls[2]).toMatchObject({ name: "implementer", attempt: 2, feedback: "work.txt:1 is thin" });
   });
 
-  it("3: no attempt left stops with the question of the file and no commit", async () => {
+  it("3: no attempt left stops, and the reason says the attempts and the red step", async () => {
     const dir = repo();
     const { answer } = await play(dir, {
       implementer: [writes(dir, "bad\n"), writes(dir)],
       "code-reviewer": [() => ({ kind: "red", reason: "still thin" })],
     });
-    expect(answer).toMatchObject({ kind: "stop", name: "attempts-used", question: QUESTIONS["attempts-used"], reason: "still thin" });
+    expect(answer).toMatchObject({ kind: "stop", name: "attempts-used", questions: [], reason: expect.stringContaining("still thin") });
+    expect(answer.kind === "stop" && answer.reason).toMatch(/2 attempts.*"review"/);
     expect(trail(answer).at(-1)).toBe("review#2 red");
     expect(commits(dir)).toBe(1);
   });
 
-  it("3: a stop that the file does not list still stops, with a default question", async () => {
-    const dir = repo({ pipelines: pipelines(STEPS, { attempts: 1, stops: {} }) });
+  it("3: with one attempt a red step stops at once, with no question", async () => {
+    const dir = repo({ pipelines: pipelines(STEPS, { attempts: 1 }) });
     const { answer } = await play(dir, { implementer: [writes(dir, "bad\n")] });
-    expect(answer).toMatchObject({ kind: "stop", name: "attempts-used" });
-    expect(answer.kind === "stop" && answer.question).toMatch(/\?$/);
+    expect(answer).toMatchObject({ kind: "stop", name: "attempts-used", questions: [] });
     expect(commits(dir)).toBe(1);
   });
 
@@ -187,12 +187,78 @@ describe("task-cycle: the path", () => {
 
   it.each(["blocked", "old-test"] as const)("5: the answer %s stops at once", async (kind) => {
     const dir = repo();
-    const { answer, calls } = await play(dir, { implementer: [() => ({ kind, reason: "I need a key" })] });
-    expect(answer).toMatchObject({ kind: "stop", name: kind, question: QUESTIONS[kind], reason: "I need a key" });
+    const { answer, calls } = await play(dir, { implementer: [() => ({ kind, reason: "I need a key", questions: ["which key?"] })] });
+    expect(answer).toMatchObject({ kind: "stop", name: kind, questions: ["which key?"], reason: "I need a key", warnings: [] });
     expect(trail(answer)).toEqual([`code#1 ${kind}`]);
     expect(calls).toHaveLength(1);
     expect(log(dir)).toEqual([]);
     expect(commits(dir)).toBe(1);
+  });
+
+  it("5: the questions of a step that did not stop, and of a done task, stay warnings", async () => {
+    const dir = repo();
+    const asked = { kind: "ok", questions: ["which port?"], commit: { type: "feat", subject: "add the work" } } as const;
+    const { answer } = await play(dir, { implementer: [writes(dir, "good\n", asked)] });
+    expect(answer.kind).toBe("done");
+    expect(answer.warnings).toContain("question for a human: which port?");
+  });
+
+  it("5: the questions of a role are in the stop when the program stops after its answer", async () => {
+    const dir = repo();
+    const { answer } = await play(dir, {
+      implementer: [
+        () => {
+          put(dir, ".claude/settings.json", "{}");
+          return { kind: "ok", questions: ["why this change?"] };
+        },
+      ],
+    });
+    expect(answer).toMatchObject({ kind: "stop", name: "blocked", questions: ["why this change?"] });
+    expect(answer.warnings).not.toContain("question for a human: why this change?");
+  });
+
+  it("5: an early step asks, a later step stops: the early question is a warning, not in the questions", async () => {
+    const dir = repo({ pipelines: pipelines(STEPS, { attempts: 1 }) });
+    const { answer } = await play(dir, { implementer: [writes(dir, "bad\n", { kind: "ok", questions: ["which port?"] })] });
+    expect(answer).toMatchObject({ kind: "stop", name: "attempts-used", questions: [] });
+    expect(answer.warnings).toContain("question for a human: which port?");
+  });
+
+  it("5: an aborted run keeps the questions of its last step as warnings", async () => {
+    const dir = repo();
+    const ctl = new AbortController();
+    const { answer } = await play(
+      dir,
+      { implementer: [() => { ctl.abort(); return { kind: "ok", questions: ["which port?"] }; }] },
+      { signal: ctl.signal },
+    );
+    expect(answer.kind).toBe("aborted");
+    expect(answer.warnings).toContain("question for a human: which port?");
+  });
+
+  it("5: when the checks after a role throw, the stop keeps its questions and its call", async () => {
+    const dir = repo();
+    const { answer } = await play(dir, {
+      implementer: [
+        () => {
+          writeFileSync(join(dir, ".git", "HEAD"), "garbage\n");
+          return { kind: "ok", questions: ["which port?"] };
+        },
+      ],
+    });
+    expect(answer).toMatchObject({ kind: "stop", name: "blocked", questions: ["which port?"] });
+    expect(answer.kind === "stop" && answer.reason).toMatch(/cannot be read|an error in the step/);
+  });
+
+  it("5: the messages of the writes rules name the roles file of the index", async () => {
+    const dir = repo();
+    renameSync(join(dir, ".agents/switchboard/roles.json"), join(dir, ".agents/switchboard/people.json"));
+    put(dir, ".agents/switchboard/switchboard.json", JSON.stringify({ pipelines: "./pipelines.json", roles: "./people.json" }));
+    const { answer } = await play(dir, {
+      implementer: [writes(dir)],
+      "code-reviewer": [() => { put(dir, "x.txt", "x\n"); return { kind: "ok" }; }],
+    });
+    expect(answer.kind === "stop" && answer.reason).toContain("(people.json)");
   });
 
   it("5: a role call that throws stops blocked with the error", async () => {
@@ -207,7 +273,7 @@ describe("task-cycle: the path", () => {
     delete steps[1]!.onRed;
     const dir = repo({ pipelines: pipelines(steps) });
     const { answer } = await play(dir, { implementer: [writes(dir, "bad\n")] });
-    expect(answer).toMatchObject({ kind: "stop", name: "blocked", question: QUESTIONS.blocked });
+    expect(answer).toMatchObject({ kind: "stop", name: "blocked", questions: [] });
     expect(answer.kind === "stop" && answer.reason).toContain("FAIL work.txt is not good");
     expect(trail(answer)).toEqual(["code#1 ok", "checks#1 red"]);
   });

@@ -111,21 +111,12 @@ describe("switchboard check", () => {
     expect(r.text).not.toContain("which is not in gates.json");
   });
 
-  it("L1 AC-8: an unknown stop is named with a hint", async () => {
+  it.each(["stops", "questions"])("L1 AC-8: the key %s is a mistake: the program decides when it stops", async (key) => {
     const p = copy(PIPELINES);
-    cycle(p).stops["attempt-used"] = cycle(p).stops["attempts-used"];
-    delete cycle(p).stops["attempts-used"];
+    cycle(p)[key] = { blocked: "What now?" };
     const r = await board(project({ pipelines: p }));
     expect(r.code).toBe(1);
-    expect(r.text).toContain('pipelines.json: task-cycle.stops: unknown stop "attempt-used"; did you mean "attempts-used"?');
-  });
-
-  it("L1 AC-8: budget is an unknown stop, because task-cycle cannot raise it", async () => {
-    const p = copy(PIPELINES);
-    cycle(p).stops.budget = "Go on?";
-    const r = await board(project({ pipelines: p }));
-    expect(r.code).toBe(1);
-    expect(r.text).toContain('unknown stop "budget"; allowed: attempts-used, old-test, blocked');
+    expect(r.lines).toEqual([`pipelines.json: task-cycle: unknown key "${key}"; remove it, the program decides when it stops`]);
   });
 
   it("L1 AC-7: a command that is neither a text nor a list of texts is named", async () => {
@@ -138,19 +129,21 @@ describe("switchboard check", () => {
     const p = copy(PIPELINES);
     cycle(p).steps[3].role = "reviewer";
     cycle(p).steps[4].step = "checks";
-    cycle(p).stops.oops = "x";
+    cycle(p).stops = {};
     const r = await board(project({ pipelines: p }));
     expect(r.code).toBe(1);
     expect(r.lines).toHaveLength(3);
     expect(r.text).toContain('uses the role "reviewer"');
     expect(r.text).toContain('step "checks" is there twice');
-    expect(r.text).toContain('unknown stop "oops"');
+    expect(r.text).toContain('unknown key "stops"');
   });
 
   it("L1 AC-11: a missing file and a file that is not JSON are named", async () => {
-    const r = await board(project({ pipelines: null, roles: "{ nope" }));
+    const missing = await board(project({ pipelines: null }));
+    expect(missing.code).toBe(1);
+    expect(missing.text).toContain('switchboard.json: pipelines: "./pipelines.json" does not exist');
+    const r = await board(project({ roles: "{ nope" }));
     expect(r.code).toBe(1);
-    expect(r.text).toContain("pipelines.json: the file is missing; write .agents/switchboard/pipelines.json");
     expect(r.text).toContain("roles.json: not valid JSON");
   });
 

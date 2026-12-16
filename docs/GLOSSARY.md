@@ -187,6 +187,10 @@ it here first.
   shows them in the `importCycles` row, limit 0. A runtime cycle (one import stays when the code runs) is red. A
   type-only cycle (closed only by `import type`) is reported, not red. If the check crashes or exits with an unknown
   code, health cannot run and exits 2. Without the `typescript` package or `src/` files, health shows no row.
+- **Switchboard** — the settings of the new line, in `.agents/switchboard/`: the pipelines (steps in order) and the roles
+  (agent, model, what a role may write). A human edits them; the program decides when the line stops.
+- **Index (`switchboard.json`)** — the one file of the switchboard that names its other files (`pipelines`, `roles`). A
+  file in the folder that the index does not name is a mistake.
 - **Measure gate** — `gate:measure`, before gate:accept in task and story mode. The driver runs the full test
   command, `.claude/bin/health` and, in story mode, `.claude/bin/trace <stage>` on the final tree. All green: the
   run goes on to gate:accept with no stop. Any red: the driver still runs the other measurements, then shows one

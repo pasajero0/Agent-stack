@@ -41,7 +41,7 @@ function ending(answer: Answer, journal: string): { lines: string[]; code: 0 | 1
     case "done":
       return { lines: [answer.commit === null ? "done: no commit" : `done: commit ${answer.commit.slice(0, 7)}`, ...answer.warnings.map((w) => `warning: ${w}`), where], code: 0 };
     case "stop":
-      return { lines: [`stop: ${answer.name}`, `question: ${answer.question}`, `reason: ${answer.reason}`, ...answer.warnings.map((w) => `warning: ${w}`), where], code: 3 };
+      return { lines: [`stop: ${answer.name}`, ...answer.questions.map((q) => `question: ${q}`), `reason: ${answer.reason}`, ...answer.warnings.map((w) => `warning: ${w}`), where], code: 3 };
     case "aborted":
       return { lines: ["aborted", ...answer.warnings.map((w) => `warning: ${w}`), where], code: 1 };
     case "refused":

@@ -56,27 +56,26 @@ describe("switchboard --diagram", () => {
     expect(r.text).toContain('uses the role "reviewer"');
   });
 
-  it("L1 AC-22: the stops box is a blue hexagon outside the subgraph, with the questions, and one arrow leads to it", async () => {
+  it("L1 AC-22: the stops box is a blue hexagon outside the subgraph, with the three stops and their short texts, and one arrow leads to it", async () => {
     const r = await board(project(), true);
     const end = r.lines.indexOf("  end");
     const box = r.lines.findIndex((l) => l.includes("p0stops{{"));
     expect(box).toBeGreaterThan(end);
-    expect(r.lines[box]).toContain("STOP: a human answers<br/>attempts-used: All attempts are used");
-    expect(r.lines[box]).toContain("old-test: An old test contradicts the task and is not on the<br/>spec's list. Is the code wrong");
+    expect(r.lines[box]).toContain("STOP: a human answers<br/>attempts-used: all attempts are used, a step is still red<br/>old-test: an old test");
+    expect(r.lines[box]).toContain("changed it<br/>blocked: the task cannot go on");
     expect(r.text).toContain('p0 -.->|"cannot go on"| p0stops');
     expect(r.text).toContain("classDef human fill:#a5d8ff,stroke:#1e1e1e,stroke-width:2px,color:#1e1e1e");
     expect(r.text).toContain("p0stops:::human");
   });
 
-  it("L1 AC-23: a pipeline with no stops has no stops box, no arrow and no class", async () => {
+  it("L1 AC-23: a pipeline with no attempts and no arrow back has the hexagon too", async () => {
     const p = copy(PIPELINES);
-    cycle(p).stops = {};
     delete cycle(p).attempts;
     cycle(p).steps = cycle(p).steps.map((s: { onRed?: string }) => ({ ...s, onRed: undefined }));
     const r = await board(project({ pipelines: p }), true);
     expect(r.code).toBe(0);
-    expect(r.text).not.toMatch(/stops|cannot go on|classDef/);
-    expect(r.text).toContain('subgraph p0["task-cycle"]');
+    expect(r.text).toContain("p0stops{{");
+    expect(r.text).toContain("blocked: the task cannot go on");
   });
 
   it("L1 AC-34: the no-guarantees warning is a node of that pipeline next to its step, not a comment", async () => {

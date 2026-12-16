@@ -7,10 +7,22 @@ import type { CommandRecord, Deps, RoleAnswer, RoleRequest, Run, StepResult, Tas
 import { afterRole, beforeCommit, fresh, noted } from "./writes.js";
 
 /** Calls a role and says which files it changed during the call. */
-async function callRole(dir: string, request: RoleRequest, deps: Deps): Promise<{ answer: RoleAnswer; wrote: string[] }> {
+async function callRole(dir: string, request: RoleRequest, deps: Deps, heard: Heard): Promise<{ answer: RoleAnswer; wrote: string[] }> {
   const before = treeNow(dir);
   const answer = await deps.callRole(request);
+  heard.answer = answer;
   return { answer, wrote: changedSince(dir, before) };
+}
+
+/** The answer of the role, kept as soon as it is there: a failure after it must not lose its questions. */
+interface Heard {
+  answer?: RoleAnswer;
+}
+
+/** What the call of a role gave, for a step that failed after it: the questions and the facts of the call. */
+function heardFacts(heard: Heard): Pick<StepResult, "questions" | "call"> {
+  const { answer } = heard;
+  return { ...(answer?.questions === undefined ? {} : { questions: answer.questions }), ...(answer?.call === undefined ? {} : { call: answer.call }) };
 }
 
 /** The commands of the steps after the last step of a writer, in the order they ran; `afterWriter` is false when no writer ran yet. */
@@ -23,19 +35,21 @@ function ranSinceWriter(run: Run): { ran: CommandRecord[]; afterWriter: boolean 
   return { ran: run.records.slice(last + 1).flatMap((r) => r.commands ?? []), afterWriter: last !== -1 };
 }
 
-async function roleStep(run: Run, name: string, step: string, deps: Deps): Promise<StepResult> {
+async function roleStep(run: Run, who: { name: string; step: string }, deps: Deps, heard: Heard): Promise<StepResult> {
+  const { name, step } = who;
   const role = run.roles.get(name);
-  if (role === undefined) throw new Error(`roles.json has no role "${name}"`);
+  if (role === undefined) throw new Error(`${run.boardFiles.roles} has no role "${name}"`);
   const { projectDir, task, signal } = run.job;
   const { attempt, feedback } = run;
   run.feedback = null;
   const request = { name, step, role, task, attempt, feedback, base: run.base, ...ranSinceWriter(run), ...(signal ? { signal } : {}) };
-  const { answer, wrote } = await callRole(projectDir, request, deps);
+  const { answer, wrote } = await callRole(projectDir, request, deps, heard);
   const call = answer.call === undefined ? {} : { call: answer.call };
   // The notes of a role reach the final answer, not only the journal.
   run.warnings.push(...(answer.call?.warnings ?? []));
   const { stop, warnings } = afterRole(run, name, wrote);
-  return settle(run, answer, stop, { ...call, ...noted(fresh(run, warnings)) });
+  const questions = answer.questions === undefined ? {} : { questions: answer.questions };
+  return settle(run, answer, stop, { ...call, ...questions, ...noted(fresh(run, warnings)) });
 }
 
 /** The program's stop wins over the answer of the role; if the role also gave a reason, both stay. */
@@ -77,13 +91,14 @@ function commitStep(run: Run): StepResult {
 
 /** An error thrown in a step (the role call, git) ends it as blocked, so the records are not lost. */
 export async function runStep(run: Run, step: Step, deps: Deps): Promise<StepResult> {
+  const heard: Heard = {};
   try {
-    if (step.role !== undefined) return await roleStep(run, step.role, step.step, deps);
+    if (step.role !== undefined) return await roleStep(run, { name: step.role, step: step.step }, deps, heard);
     if (step.run !== undefined) return await commandStep(run, step.run);
     // Only the step with the reserved name "commit" comes here: the start refuses any other step with neither key
     // (rules.ts), so a step that forgot its role does not become a commit.
     return commitStep(run);
   } catch (e) {
-    return { outcome: "blocked", reason: `an error in the step: ${e instanceof Error ? e.message : String(e)}` };
+    return { outcome: "blocked", reason: `an error in the step: ${e instanceof Error ? e.message : String(e)}`, ...heardFacts(heard) };
   }
 }

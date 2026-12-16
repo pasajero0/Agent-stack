@@ -70,8 +70,9 @@ function sandboxProblems(env: Record<string, string>): string[] {
   return insideOuterSandbox(merged) && outerSandboxEnv(merged, homedir()) === null ? [`the outer sandbox: ${NO_TOKEN_MESSAGE}`] : [];
 }
 
-export function roleProblems(dir: string, name: string, role: Role, env: Record<string, string> = {}): string[] {
-  const at = `roles.json: ${name}`;
+export function roleProblems(dir: string, name: string, role: Role, where: { file: string; env?: Record<string, string> }): string[] {
+  const at = `${where.file}: ${name}`;
+  const env = where.env ?? {};
   if (role.agent !== AGENT) return [`${at}: no adapter for agent "${role.agent}"; only "${AGENT}" is built`];
   return [...modelProblems(at, role), ...fileProblems(dir, at, name, role), ...effortProblems(at, role), ...portabilityProblems(dir), ...sandboxProblems(env)];
 }

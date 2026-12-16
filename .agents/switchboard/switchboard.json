@@ -1,0 +1,4 @@
+{
+  "pipelines": "./pipelines.json",
+  "roles": "./roles.json"
+}

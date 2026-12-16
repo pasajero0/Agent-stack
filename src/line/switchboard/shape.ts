@@ -5,7 +5,10 @@ import { fileURLToPath } from "node:url";
 import Ajv, { type ErrorObject, type ValidateFunction } from "ajv";
 import { hint } from "./suggest.js";
 
-export type SchemaName = "pipelines" | "roles";
+export type SchemaName = "switchboard" | "pipelines" | "roles";
+
+/** Keys that a pipeline once had and has not now: each is a mistake that says to remove it, and is never read. */
+const REMOVED = ["stops", "questions"];
 
 /** The schema folder: `templates/switchboard`, found from `dist/` (the package) and from `src/line/switchboard/`. */
 function schemaDir(): string {
@@ -53,6 +56,7 @@ const SAY: Record<string, Say> = {
   additionalProperties: (e, p) => {
     const key = String(p.additionalProperty);
     const props = (e.parentSchema as { properties?: Record<string, unknown> } | undefined)?.properties ?? {};
+    if (REMOVED.includes(key) && "steps" in props) return `unknown key "${key}"; remove it, the program decides when it stops`;
     return `unknown key "${key}"; ${hint(key, Object.keys(props))}`;
   },
   required: (_e, p) => `missing key "${String(p.missingProperty)}"; write it`,

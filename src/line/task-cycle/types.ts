@@ -1,6 +1,7 @@
 /** What goes into task-cycle (a job and the role call) and what comes out (one answer with the record of each step). */
 import type { CommitType } from "../../run/core/rules/role-schemas.js";
 import type { RunConfig } from "../../run/core/types/types-modules.js";
+import type { Files } from "../switchboard/index-file.js";
 import type { Pipeline, Role } from "../switchboard/types.js";
 import type { StopName } from "../switchboard/words.js";
 import type { Watched } from "./guards.js";
@@ -70,7 +71,11 @@ export interface CallInfo {
 export type RoleAnswer = (
   | { kind: "ok"; commit?: CommitText }
   | { kind: "red" | "blocked" | "old-test" | "aborted"; reason: string }
-) & { call?: CallInfo };
+) & {
+  call?: CallInfo;
+  /** What the role asked a human (`needsHumanDecision`) in this call. */
+  questions?: string[];
+};
 
 export interface Job {
   projectDir: string;
@@ -88,7 +93,7 @@ export interface Job {
 export interface Deps {
   callRole: (request: RoleRequest) => Promise<RoleAnswer>;
   /** The problems of one role that the start must refuse; none when absent. */
-  checkRole?: (name: string, role: Role) => string[];
+  checkRole?: (name: string, role: Role, rolesFile: string) => string[];
   /** Called after each step with the line the journal gets. */
   onStep?: (line: StepLine) => void;
 }
@@ -111,6 +116,8 @@ export interface StepResult {
   commit?: string;
   /** What the call of the role of this step says about itself. */
   call?: CallInfo;
+  /** What the role of this step asked a human. */
+  questions?: string[];
   /** Notes of the rules of writes that this step made first: they go to the journal line of the step. */
   warnings?: string[];
 }
@@ -161,7 +168,7 @@ export interface StepLine {
 export type Answer =
   /** `commit` is the last commit, null when no step of the file commits. */
   | { kind: "done"; commit: string | null; steps: StepRecord[]; warnings: string[] }
-  | { kind: "stop"; name: StopName; question: string; reason: string; steps: StepRecord[]; warnings: string[] }
+  | { kind: "stop"; name: StopName; questions: string[]; reason: string; steps: StepRecord[]; warnings: string[] }
   | { kind: "aborted"; steps: StepRecord[]; warnings: string[] }
   /** It did not start, and nothing is changed; each reason says what to fix. */
   | { kind: "refused"; reasons: string[] };
@@ -169,6 +176,8 @@ export type Answer =
 /** The state of one run of the cycle. */
 export interface Run {
   job: Job;
+  /** The files of the index, for the lines that name a file. */
+  boardFiles: Files;
   pipeline: Pipeline;
   roles: Map<string, Role>;
   /** The commands of gates.json by name. */

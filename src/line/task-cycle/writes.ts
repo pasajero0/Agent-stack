@@ -1,4 +1,4 @@
-/** What a role may write: the kind of each changed file against `writes` of roles.json, then the rules against the base. */
+/** What a role may write: the kind of each changed file against `writes` in the roles file, then the rules against the base. */
 import { taskDiffPaths } from "../../run/adapters/git/git.js";
 import { isTestFile } from "../../run/blocks/check/frozen-config.js";
 import { named } from "../../run/blocks/check/frozen-manifest.js";
@@ -38,7 +38,7 @@ function notAllowed(run: Run, role: string, wrote: string[]): StepResult | null 
   const wrong = wrote.filter((p) => !allowed.includes(wordOf(run.config.testGlobs, p)));
   if (wrong.length === 0) return null;
   const list = wrong.map((p) => `${named(p)} (${wordOf(run.config.testGlobs, p)})`).join(", ");
-  return { outcome: "blocked", reason: `the role "${role}" may write ${allowed.join(", ")} (roles.json), but it changed files of another kind: ${list}` };
+  return { outcome: "blocked", reason: `the role "${role}" may write ${allowed.join(", ")} (${run.boardFiles.roles}), but it changed files of another kind: ${list}` };
 }
 
 /**
@@ -47,7 +47,7 @@ function notAllowed(run: Run, role: string, wrote: string[]): StepResult | null 
  */
 export function afterRole(run: Run, role: string, wrote: string[]): Checked {
   if ((run.roles.get(role)?.writes.length ?? 0) === 0) {
-    const reason = `the role "${role}" may write nothing (roles.json), but these files changed during its call: ${wrote.join(", ")}`;
+    const reason = `the role "${role}" may write nothing (${run.boardFiles.roles}), but these files changed during its call: ${wrote.join(", ")}`;
     return { stop: wrote.length === 0 ? null : { outcome: "blocked", reason }, warnings: [] };
   }
   const base = againstBase(run);

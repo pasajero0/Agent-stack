@@ -83,7 +83,7 @@ Layer: —
 - `metrics.ts` — `agent-stack metrics [--out <dir>]` (spec metrics1, AC-1, AC-8, AC-11, AC-12, AC-14; metrics2, AC-1, AC-13, AC-14): writes nine files: runs.csv, steps.csv, stops.csv, gates.csv, calls.csv, evals.csv, defects.csv, health.csv and tasks.csv (0.6.10).
 - `next-steps.ts` — The next-steps text that `generate` and `init` print after the harness is written.
 - `run.ts` — `agent-stack run`: thin wiring over src/run/engine.
-- `switchboard.ts` — `agent-stack switchboard [--diagram]`: reads `.agents/switchboard/pipelines.json` and `roles.json`, names every mistake, and prints one line per pipeline, or with --diagram the Mermaid text.
+- `switchboard.ts` — `agent-stack switchboard [--diagram]`: reads `.agents/switchboard/switchboard.json` and the pipelines and roles files it names, names every mistake, and prints one line per pipeline, or with --diagram the Mermaid text.
 - `sync.ts` — The `sync` command: it runs detect, then generate or update, depending on what is installed.
 - `task-cycle.ts` — `agent-stack task-cycle "<task text>"`: runs one task through a pipeline of the switchboard with Claude Code.
 - `update.ts` — The `update` command: it plans and applies the changes to an installed harness.
@@ -113,6 +113,7 @@ Layer: line takes only adapters, helpers and shared
 Layer: line takes only adapters, helpers and shared
 
 - `diagram.ts` — Draws the Board as Mermaid text: a box per step in order, an arrow back per onRed, a hexagon for the stops.
+- `index-file.ts` — The index of the switchboard, `switchboard.json`: which files the switchboard is made of, and the checks of its paths.
 - `load.ts` — Reads the switchboard files and gates.json of a project, checks their shape, and builds the Board from what is usable.
 - `rules.ts` — Rules 2 to 8 of the switchboard: the checks that cross two places (a step and a role, a step and gates.json).
 - `shape.ts` — Checks the shape of a switchboard file against its JSON Schema (ajv) and turns each ajv error into one line.
@@ -126,7 +127,7 @@ Layer: line takes only adapters, helpers and shared
 
 - `commands.ts` — A step with `run`: the named commands one after another, each checked against the allow list first.
 - `configs.ts` — Rule of check configs and manifests: a task does not change what the checks run or which packages it uses.
-- `cycle.ts` — task-cycle: walks the steps of one pipeline in the order of the file; one task in, a commit or a stop with a question out.
+- `cycle.ts` — task-cycle: walks the steps of one pipeline in the order of the file; one task in, a commit or a stop for a human out.
 - `guards.ts` — What the program watches while a task runs: the files that hold its rules, the branch, HEAD, and a role that must not write.
 - `journal.ts` — The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing.
 - `lock.ts` — One run at a time in a repository: a run of the line takes the lock of the old driver (`.claude/tmp/runs/lock`) and writes `.claude/tmp/line-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
@@ -135,7 +136,7 @@ Layer: line takes only adapters, helpers and shared
 - `start.ts` — The checks before the first step.
 - `steps.ts` — Runs one step.
 - `types.ts` — What goes into task-cycle (a job and the role call) and what comes out (one answer with the record of each step).
-- `writes.ts` — What a role may write: the kind of each changed file against `writes` of roles.json, then the rules against the base.
+- `writes.ts` — What a role may write: the kind of each changed file against `writes` in the roles file, then the rules against the base.
 
 ### src/mcp
 

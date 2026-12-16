@@ -328,12 +328,14 @@ describe("roles: the fix round", () => {
     expect(answer.kind).toBe("done");
     const notes = ["question for a human: which port?", "changed an existing test: a.test.ts: counts (the task orders it)"];
     expect(journal[0]!.warnings).toEqual(notes);
-    expect((answer as { warnings: string[] }).warnings).toEqual([...notes, expect.stringContaining("a name is vague")]);
+    expect((answer as { warnings: string[] }).warnings).toEqual([notes[1], notes[0], expect.stringContaining("a name is vague")]);
   });
 
   it("F1: a DONE with questions stays ok", async () => {
     const { answer } = await call({ responses: [doneWith({ needsHumanDecision: ["why?"] })] });
     expect(answer.kind).toBe("ok");
+    expect(answer.questions).toEqual(["why?"]);
+    expect(answer.call?.warnings).not.toContain("question for a human: why?");
   });
 
   it("F2: a writer that is called again is told that its edits are still in the files; a reader is not", async () => {

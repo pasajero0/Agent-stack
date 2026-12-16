@@ -1,19 +1,18 @@
-/** task-cycle: walks the steps of one pipeline in the order of the file; one task in, a commit or a stop with a question out. */
+/** task-cycle: walks the steps of one pipeline in the order of the file; one task in, a commit or a stop for a human out. */
 import { dirtyPaths } from "../../run/adapters/git/git.js";
 import type { Step } from "../switchboard/types.js";
 import type { StopName } from "../switchboard/words.js";
 import { watchedChange } from "./guards.js";
-import { answerLine, appendLine, stepLine } from "./journal.js";
+import { answerLine, appendLine, questionNotes, stepLine } from "./journal.js";
 import { markWarning } from "./marks.js";
 import { start } from "./start.js";
 import { runStep } from "./steps.js";
 import type { Answer, Deps, Job, Run, StepResult } from "./types.js";
 import { beforeCommit, fresh } from "./writes.js";
 
-function stop(run: Run, name: StopName, reason: string): Answer {
-  const listed = run.pipeline.stops.find((s) => s.name === name)?.question.trim();
-  const question = listed || `The task stopped (${name}) and cannot go on. What now?`;
-  return { kind: "stop", name, question, reason, steps: run.records, warnings: [...new Set(run.warnings)] };
+/** `questions`: what the role of the step that stopped asked a human; empty when no role asked. */
+function stop(run: Run, name: StopName, reason: string, questions: string[] = []): Answer {
+  return { kind: "stop", name, questions, reason, steps: run.records, warnings: [...new Set(run.warnings)] };
 }
 
 function done(run: Run): Answer {
@@ -25,10 +24,15 @@ function done(run: Run): Answer {
 }
 
 /** Where the task goes after a red step: the index of the step `onRed` names, or the stop. */
-function goBack(run: Run, step: Step, reason: string): number | Answer {
+function goBack(run: Run, step: Step, result: StepResult): number | Answer {
+  const reason = result.reason ?? "";
   const to = run.pipeline.steps.findIndex((s) => s.step === step.onRed);
-  if (to === -1) return stop(run, "blocked", reason);
-  if (run.attempt >= (run.pipeline.attempts ?? 1)) return stop(run, "attempts-used", reason);
+  if (to === -1) return stop(run, "blocked", reason, result.questions);
+  const attempts = run.pipeline.attempts ?? 1;
+  if (run.attempt >= attempts) {
+    const used = `all ${attempts} attempt${attempts === 1 ? " is" : "s are"} used and the step "${step.step}" is red: ${reason}`;
+    return stop(run, "attempts-used", used, result.questions);
+  }
   run.attempt++;
   run.feedback = reason;
   return to;
@@ -40,13 +44,22 @@ function lockLost(run: Run): string | null {
 }
 
 /** What follows a step: the index of the next one, or the answer. Nothing runs between this check and the next step. */
-function after(run: Run, at: number, step: Step, result: StepResult): number | Answer {
-  if (run.job.signal?.aborted === true || result.outcome === "aborted") return { kind: "aborted", steps: run.records, warnings: [...new Set(run.warnings)] };
+function decide(run: Run, at: number, step: Step, result: StepResult): number | Answer {
+  if (run.job.signal?.aborted === true || result.outcome === "aborted") {
+    run.warnings.push(...questionNotes(result));
+    return { kind: "aborted", steps: run.records, warnings: [...new Set(run.warnings)] };
+  }
   const changed = watchedChange(run.job.projectDir, run.watched) ?? lockLost(run);
-  if (changed !== null) return stop(run, "blocked", changed);
+  if (changed !== null) return stop(run, "blocked", changed, result.questions);
   if (result.outcome === "ok") return at + 1;
-  const reason = result.reason ?? "";
-  return result.outcome === "red" ? goBack(run, step, reason) : stop(run, result.outcome, reason);
+  return result.outcome === "red" ? goBack(run, step, result) : stop(run, result.outcome, result.reason ?? "", result.questions);
+}
+
+/** The questions of a step go into the stop when this step stops the task, and into the aborted answer; when the task goes on they are warnings. */
+function after(run: Run, at: number, step: Step, result: StepResult): number | Answer {
+  const next = decide(run, at, step, result);
+  if (typeof next === "number") run.warnings.push(...questionNotes(result));
+  return next;
 }
 
 /** A journal that cannot be written must not lose the answer: the failure is a warning, never an error. */

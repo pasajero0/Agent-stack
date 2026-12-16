@@ -8,8 +8,11 @@ import type { Answer, CallInfo, Run, StepLine, StepRecord } from "./types.js";
 type CallFacts = { [K in keyof CallInfo]: CallInfo[K] | null };
 const NO_CALL: CallFacts = { model: null, effort: null, turns: null, calls: null, costUsd: null, tools: null, skillCalls: null, denials: null, tokens: null, warnings: [] };
 
-/** The notes of the role, then those of the rules of writes. */
-const notesOf = (call: CallFacts, record: StepRecord): string[] => [...(call.warnings ?? []), ...(record.warnings ?? [])];
+/** One note for each question a role asked a human; the journal line of the step and the warnings of the answer use it. */
+export const questionNotes = (record: { questions?: string[] }): string[] => (record.questions ?? []).map((q) => `question for a human: ${q}`);
+
+/** The questions, then the notes of the role, then those of the rules of writes. */
+const notesOf = (call: CallFacts, record: StepRecord): string[] => [...questionNotes(record), ...(call.warnings ?? []), ...(record.warnings ?? [])];
 
 export function stepLine(run: Run, step: Step, record: StepRecord, seconds: number): StepLine {
   const call: CallFacts = record.call ?? NO_CALL;

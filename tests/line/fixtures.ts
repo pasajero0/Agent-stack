@@ -1,4 +1,4 @@
-/** The draft switchboard (pipelines.json, roles.json) as test data, and a temp project that holds it. */
+/** The draft switchboard (switchboard.json, pipelines.json, roles.json) as test data, and a temp project that holds it. */
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -25,10 +25,6 @@ export const PIPELINES: Json = {
       { step: "related", run: ["related"], onRed: "code" },
       { step: "commit" },
     ],
-    stops: {
-      "attempts-used": "All attempts are used and the checks are still red. What now?",
-      "old-test": "An old test contradicts the task and is not on the spec's list. Is the code wrong, or the test?",
-      blocked: "The agent cannot go on. What does it need?",    },
   },
 };
 
@@ -47,12 +43,17 @@ const GATES: Json = {
   commands: { test: "pnpm test:fast", lint: "pnpm typecheck", related: "x", generate: ["pnpm codemap"] },
 };
 
+/** The index of the drafts: it names the two files by their usual names. */
+const INDEX: Json = { pipelines: "./pipelines.json", roles: "./roles.json" };
+
 export const copy = (o: Json): Json => structuredClone(o);
 
 const dirs: string[] = [];
 
 /** A temp project. A value of a file is JSON data, a string (written as is) or null (the file is not written). */
-export function project(files: { pipelines?: Json | string | null; roles?: Json | string | null; gates?: Json | null } = {}): string {
+export function project(
+  files: { index?: Json | string | null; pipelines?: Json | string | null; roles?: Json | string | null; gates?: Json | null } = {},
+): string {
   const dir = mkdtempSync(join(tmpdir(), "line-board-"));
   dirs.push(dir);
   const put = (rel: string, v: Json | string | null): void => {
@@ -60,6 +61,7 @@ export function project(files: { pipelines?: Json | string | null; roles?: Json 
     mkdirSync(dirname(join(dir, rel)), { recursive: true });
     writeFileSync(join(dir, rel), typeof v === "string" ? v : JSON.stringify(v, null, 2));
   };
+  put(".agents/switchboard/switchboard.json", files.index === undefined ? INDEX : files.index);
   put(".agents/switchboard/pipelines.json", files.pipelines === undefined ? PIPELINES : files.pipelines);
   put(".agents/switchboard/roles.json", files.roles === undefined ? ROLES : files.roles);
   put(".claude/gates.json", files.gates === undefined ? GATES : files.gates);

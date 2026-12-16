@@ -2,12 +2,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readGatesRaw } from "../../run/core/config/gates-raw.js";
+import { BOARD_DIR, filesOf, INDEX_FILE, MISSING_INDEX, type Files } from "./index-file.js";
 import { shapeMistakes } from "./shape.js";
-import type { Board, Pipeline, Role, Step, Stop } from "./types.js";
-
-const BOARD_DIR = ".agents/switchboard";
-export const PIPELINES_FILE = "pipelines.json";
-export const ROLES_FILE = "roles.json";
+import type { Board, Pipeline, Role, Step } from "./types.js";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -41,14 +38,10 @@ function stepOf(raw: unknown, index: number): Step | null {
   return step;
 }
 
-function stopsOf(raw: unknown): Stop[] {
-  return isObj(raw) ? Object.entries(raw).map(([name, q]) => ({ name, question: typeof q === "string" ? q : "" })) : [];
-}
-
 function pipelineOf(raw: unknown): Pipeline | null {
   if (!isObj(raw)) return null;
   const steps = Array.isArray(raw.steps) ? raw.steps.map(stepOf).filter((s): s is Step => s !== null) : [];
-  const p: Pipeline = { hasAttempts: "attempts" in raw, steps, stops: stopsOf(raw.stops) };
+  const p: Pipeline = { hasAttempts: "attempts" in raw, steps };
   if (typeof raw.attempts === "number") p.attempts = raw.attempts;
   return p;
 }
@@ -109,23 +102,36 @@ function emptyMistake(file: string, data: unknown, what: string): string[] {
 }
 
 export interface Loaded {
-  board: Board;
+  /** Null when the index cannot be used: no file is read then, and the mistakes say why. */
+  board: Board | null;
   /** The mistakes of reading and of the shape; the rules add more. */
   mistakes: string[];
 }
 
+/** The files of the index, or null (the mistakes say why). The index is read here once; a run never reads it again. */
+function indexFiles(dir: string, mistakes: string[]): Files | null {
+  if (!existsSync(join(dir, BOARD_DIR, INDEX_FILE))) {
+    mistakes.push(MISSING_INDEX);
+    return null;
+  }
+  const read = readJson(dir, `${BOARD_DIR}/${INDEX_FILE}`, INDEX_FILE, mistakes);
+  return read.ok ? filesOf(dir, read.value, mistakes) : null;
+}
+
 export function loadBoard(projectDir: string): Loaded {
   const mistakes: string[] = [];
-  const pRead = readJson(projectDir, `${BOARD_DIR}/${PIPELINES_FILE}`, PIPELINES_FILE, mistakes);
-  const rRead = readJson(projectDir, `${BOARD_DIR}/${ROLES_FILE}`, ROLES_FILE, mistakes);
-  if (pRead.ok) mistakes.push(...shapeMistakes("pipelines", PIPELINES_FILE, pRead.value));
-  if (rRead.ok) mistakes.push(...shapeMistakes("roles", ROLES_FILE, rRead.value));
+  const files = indexFiles(projectDir, mistakes);
+  if (files === null) return { board: null, mistakes };
+  const pRead = readJson(projectDir, `${BOARD_DIR}/${files.pipelines}`, files.pipelines, mistakes);
+  const rRead = readJson(projectDir, `${BOARD_DIR}/${files.roles}`, files.roles, mistakes);
+  if (pRead.ok) mistakes.push(...shapeMistakes("pipelines", files.pipelines, pRead.value));
+  if (rRead.ok) mistakes.push(...shapeMistakes("roles", files.roles, rRead.value));
   const pData = pRead.ok ? pRead.value : undefined;
   const rData = rRead.ok ? rRead.value : undefined;
-  mistakes.push(...emptyMistake(PIPELINES_FILE, pData, "pipeline"), ...emptyMistake(ROLES_FILE, rData, "role"));
+  mistakes.push(...emptyMistake(files.pipelines, pData, "pipeline"), ...emptyMistake(files.roles, rData, "role"));
   const gates = commandsOf(projectDir, mistakes);
   return {
-    board: { pipelines: mapOf(pData, pipelineOf), roles: isObj(rData) ? mapOf(rData, roleOf) : null, ...gates },
+    board: { files, pipelines: mapOf(pData, pipelineOf), roles: isObj(rData) ? mapOf(rData, roleOf) : null, ...gates },
     mistakes,
   };
 }

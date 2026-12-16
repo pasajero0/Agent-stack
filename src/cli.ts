@@ -100,16 +100,16 @@ program
 
 program
   .command("switchboard")
-  .description("Check .agents/switchboard/pipelines.json and roles.json and print the pipelines; --diagram prints Mermaid (read only)")
+  .description("Check .agents/switchboard/switchboard.json and the files it names, and print the pipelines; --diagram prints Mermaid (read only)")
   .option("--diagram", "print the Mermaid diagram of the pipelines")
   .action(async (options) => process.exit(await switchboardCommand(options)));
 
 program
   .command("task-cycle")
-  .description("Run one task through a pipeline of .agents/switchboard with Claude Code: a commit on this branch, or a stop with a question")
+  .description("Run one task through a pipeline of .agents/switchboard with Claude Code: a commit on this branch, or a stop for a human")
   .argument("<text>", "the task")
   .option("--verify <command>", "the command that proves the task")
-  .option("--pipeline <name>", "the pipeline of pipelines.json", DEFAULT_PIPELINE)
+  .option("--pipeline <name>", "the name of a pipeline in the pipelines file of the switchboard", DEFAULT_PIPELINE)
   .action(async (text: string, options) => process.exit(await taskCycleCommand(text, options)));
 
 const metrics = program

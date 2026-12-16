@@ -1,4 +1,5 @@
 /** The shapes the switchboard files are read into: only what the checks and the diagram need. */
+import type { Files } from "./index-file.js";
 
 export interface Step {
   /** Place in the `steps` list, as the file has it. */
@@ -11,17 +12,11 @@ export interface Step {
   malformed?: boolean;
 }
 
-export interface Stop {
-  name: string;
-  question: string;
-}
-
 export interface Pipeline {
   /** The file has an "attempts" key (its value is checked by the shape). */
   hasAttempts: boolean;
   attempts?: number;
   steps: Step[];
-  stops: Stop[];
 }
 
 /** A role as roles.json has it. */
@@ -37,6 +32,8 @@ export interface Role {
 }
 
 export interface Board {
+  /** The files of the index, as the index names them (a path inside the switchboard folder): the lines name a file so. */
+  files: Files;
   /** Pipeline name to pipeline, in the order of the file. */
   pipelines: Map<string, Pipeline>;
   /** Role name to role, in the order of the file. */

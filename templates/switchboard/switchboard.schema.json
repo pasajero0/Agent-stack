@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "agent-stack switchboard: switchboard.json",
+  "description": "The index of the switchboard: the files it is made of. Each path is a file inside this folder.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pipelines", "roles"],
+  "properties": {
+    "$schema": { "type": "string", "description": "The path of this schema, for editor hints." },
+    "pipelines": { "type": "string", "minLength": 1, "description": "The file of the pipelines, for example ./pipelines.json." },
+    "roles": { "type": "string", "minLength": 1, "description": "The file of the roles, for example ./roles.json." }
+  }
+}

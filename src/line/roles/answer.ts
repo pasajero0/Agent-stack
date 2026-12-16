@@ -13,12 +13,9 @@ function writerAnswer(out: ImplementOutput): RoleAnswer {
   return { kind: "ok", commit: out.commit };
 }
 
-/** What a writer asks of a human, and the tests it changed: a note each, so neither gets lost. */
+/** The tests a writer changed: a note each, so none gets lost. */
 function writerWarnings(out: ImplementOutput): string[] {
-  return [
-    ...out.needsHumanDecision.map((q) => `question for a human: ${q}`),
-    ...(out.testChanges ?? []).map((c) => `changed an existing test: ${c.test} (${c.reason})`),
-  ];
+  return (out.testChanges ?? []).map((c) => `changed an existing test: ${c.test} (${c.reason})`);
 }
 
 /** The notes of a review that do not block; they go to the journal. */
@@ -43,6 +40,8 @@ export interface Said {
   answer: RoleAnswer;
   /** Notes that must not get lost. */
   warnings: string[];
+  /** What the role asked a human; a reader asks none. */
+  questions: string[];
   /** The report of a writer; null for a reader. */
   report: string | null;
 }
@@ -51,8 +50,8 @@ export interface Said {
 export function interpret(writer: boolean, output: unknown, hasVerify: boolean): Said | string {
   if (writer) {
     const out = parseImplement(output);
-    return typeof out === "string" ? `schema: ${out}` : { answer: writerAnswer(out), warnings: writerWarnings(out), report: out.report };
+    return typeof out === "string" ? `schema: ${out}` : { answer: writerAnswer(out), warnings: writerWarnings(out), questions: out.needsHumanDecision, report: out.report };
   }
   const out = parseReview(output);
-  return typeof out === "string" ? `schema: ${out}` : { answer: readerAnswer(out, hasVerify), warnings: readerWarnings(out), report: null };
+  return typeof out === "string" ? `schema: ${out}` : { answer: readerAnswer(out, hasVerify), warnings: readerWarnings(out), questions: [], report: null };
 }

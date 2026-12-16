@@ -1,5 +1,6 @@
 /** Draws the Board as Mermaid text: a box per step in order, an arrow back per onRed, a hexagon for the stops. */
 import type { Board, Pipeline, Step, Warning } from "./types.js";
+import { STOP_NAMES, STOP_TEXTS } from "./words.js";
 
 /** A label for Mermaid: always quoted; a quote inside becomes its entity. */
 const q = (text: string): string => `"${text.replace(/"/g, "#quot;")}"`;
@@ -44,10 +45,8 @@ function pipelineLines(n: number, name: string, p: Pipeline, warnings: Warning[]
     if (to !== undefined) lines.push(`    ${id(s)} -.->|"red"| ${id(to)}`);
   }
   lines.push(...warningLines(n, name, warnings), "  end");
-  if (p.stops.length > 0) {
-    const text = ["STOP: a human answers", ...p.stops.map((s) => wrap(`${s.name}: ${s.question}`))].join("<br/>");
-    lines.push(`  p${n}stops{{${q(text)}}}`, `  p${n}stops:::human`, `  p${n} -.->|"cannot go on"| p${n}stops`);
-  }
+  const text = ["STOP: a human answers", ...STOP_NAMES.map((name) => wrap(`${name}: ${STOP_TEXTS[name]}`))].join("<br/>");
+  lines.push(`  p${n}stops{{${q(text)}}}`, `  p${n}stops:::human`, `  p${n} -.->|"cannot go on"| p${n}stops`);
   return lines;
 }
 
@@ -56,7 +55,7 @@ export function drawBoard(board: Board, warnings: Warning[]): string[] {
   const lines = ["flowchart TD"];
   let n = 0;
   for (const [name, p] of board.pipelines) lines.push(...pipelineLines(n++, name, p, warnings));
-  if ([...board.pipelines.values()].some((p) => p.stops.length > 0)) lines.push(`  ${HUMAN_CLASS}`);
+  if (board.pipelines.size > 0) lines.push(`  ${HUMAN_CLASS}`);
   if (warnings.length > 0) lines.push(`  ${WARN_CLASS}`);
   return lines;
 }
