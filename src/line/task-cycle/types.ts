@@ -169,7 +169,7 @@ export interface StepLine {
 
 /** What an answer says about the settings of the run, apart from how it ended. */
 export interface Basis {
-  /** False when the guard of the switchboard was off at the start: the run has no guarantees. */
+  /** False when the run has no guarantees: the guard of the switchboard was off at the start, it went off during the run, or no check saw the code of a done run. */
   guaranteed: boolean;
   /** The sha256 of the switchboard files the run ran with; null when they could not be read. */
   switchboard: string | null;
@@ -199,7 +199,7 @@ export interface Run {
   /** What only the program may change while the task runs. */
   watched: Watched;
   attempt: number;
-  /** False when the guard of the switchboard was off at the start. */
+  /** False when the run has no guarantees: the guard of the switchboard was off at the start, it went off during the run, or no check saw the code of a done run. */
   guaranteed: boolean;
   /** The hash of the copy of the switchboard; null until the copy is made, or when the files cannot be read. */
   switchboard: string | null;

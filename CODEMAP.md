@@ -140,6 +140,7 @@ Layer: line takes only adapters, helpers and shared
 - `start.ts` — The checks before the first step.
 - `steps.ts` — Runs one step.
 - `types.ts` — What goes into task-cycle (a job and the role call) and what comes out (one answer with the record of each step).
+- `unchecked.ts` — Code that no check saw: the run still ends as done, but it has no guarantees.
 - `work-tree.ts` — The tree of the work tree for the line.
 - `writes.ts` — What a role may write: the kind of each changed file against `writes` in the roles file, then the rules against the base.
 
@@ -475,9 +476,9 @@ Layer: helpers take nothing
 - src/line/roles → src/run/core/rules: 3
 - src/line/roles → src/utils: 1
 - src/line/switchboard → src/run/core/config: 1
-- src/line/task-cycle → src/line/switchboard: 7
+- src/line/task-cycle → src/line/switchboard: 10
 - src/line/task-cycle → src/run/adapters/env: 1
-- src/line/task-cycle → src/run/adapters/git: 12
+- src/line/task-cycle → src/run/adapters/git: 13
 - src/line/task-cycle → src/run/blocks/check: 12
 - src/line/task-cycle → src/run/core/config: 2
 - src/line/task-cycle → src/run/core/run-file: 1

@@ -28,13 +28,11 @@ describe("the screen says which check did not run", () => {
     expect(await checksLine({}, "grep -q good work.txt")).toMatch(/^step checks#1 test, lint, task-verify ok \d+s$/);
   });
 
-  it("one is empty: its name says (not run)", async () => {
-    expect(await checksLine({ lint: "" }, "grep -q good work.txt")).toMatch(/^step checks#1 test, lint \(not run\), task-verify ok \d+s$/);
+  it("one has no file for its {files}: its name says (not run)", async () => {
+    expect(await checksLine({ lint: "sh mark.sh {files}" }, "grep -q good work.txt")).toMatch(/^step checks#1 test, lint \(not run\), task-verify ok \d+s$/);
   });
 
-  it("all that can be empty are empty: each name says (not run)", async () => {
-    expect(await checksLine({ test: "", lint: "" }, "")).toMatch(
-      /^step checks#1 test \(not run\), lint \(not run\), task-verify \(not run\) ok \d+s$/,
-    );
+  it("a {files} command with no file and an absent verify: each name says (not run)", async () => {
+    expect(await checksLine({ lint: "sh mark.sh {files}" }, "")).toMatch(/^step checks#1 test, lint \(not run\), task-verify \(not run\) ok \d+s$/);
   });
 });

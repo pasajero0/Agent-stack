@@ -1,6 +1,6 @@
 /** Rules 2 to 8 of the switchboard: the checks that cross two places (a step and a role, a step and gates.json). */
 import { hint } from "./suggest.js";
-import type { Board, Pipeline, Step, Warning } from "./types.js";
+import type { Board, Pipeline, Role, Step, Warning } from "./types.js";
 import { TASK_VERIFY, WRITE_WORDS } from "./words.js";
 
 export interface Findings {
@@ -33,8 +33,13 @@ function roleRule(ctx: Ctx, s: Step, at: string): void {
 function runRule(ctx: Ctx, s: Step, at: string): void {
   const names = [...ctx.board.commands.keys()];
   for (const r of s.run ?? []) {
-    if (r === TASK_VERIFY || names.includes(r) || ctx.board.gatesProblem !== undefined) continue;
-    ctx.out.push(`${at} has run "${r}", which is not in gates.json → commands; it has: ${names.length > 0 ? names.join(", ") : "none"}`);
+    if (r === TASK_VERIFY || ctx.board.gatesProblem !== undefined) continue;
+    const texts = ctx.board.commands.get(r);
+    if (texts === undefined) {
+      ctx.out.push(`${at} has run "${r}", which is not in gates.json → commands; it has: ${names.length > 0 ? names.join(", ") : "none"}`);
+    } else if (!texts.some((t) => t.trim() !== "")) {
+      ctx.out.push(`${at} has run "${r}", but commands.${r} in gates.json is empty; write the command, or remove "${r}" from the step`);
+    }
   }
 }
 
@@ -55,13 +60,19 @@ function stepRules(ctx: Ctx, name: string, s: Step): void {
   backRule(ctx, s, at);
 }
 
-/** `generate` writes files and checks nothing: a step counts as a check when it runs something else. */
-const checks = (s: Step): boolean => (s.run ?? []).some((r) => r !== "generate");
+/** `generate` writes files and checks nothing: a command counts as a check when it is any other. The one place that says it. */
+export const isCheck = (name: string): boolean => name !== "generate";
+
+/** A role that writes code or tests; a role that writes only documentation is not one. The static rule and the end of a run both use it. */
+export const writesCode = (role: Role | undefined): boolean => role?.writes.some((w) => w !== "docs") === true;
+
+/** A step counts as a check when it runs a check. */
+const checks = (s: Step): boolean => (s.run ?? []).some(isCheck);
 
 /** The step that writes code with no checking `run` step after it. */
 function unguarded(name: string, p: Pipeline, board: Board): Warning[] {
   return p.steps
-    .filter((s) => s.role !== undefined && board.roles?.get(s.role)?.writes.includes("code") === true)
+    .filter((s) => s.role !== undefined && writesCode(board.roles?.get(s.role)))
     .filter((s) => !p.steps.some((x) => x.index > s.index && checks(x)))
     .map((s) => ({
       pipeline: name,

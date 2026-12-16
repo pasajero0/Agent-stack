@@ -194,7 +194,9 @@ it here first.
 - **Run with no guarantees** — a run of the new line that started, or went on, with the guard of the switchboard off:
   `guard-file.sh` is not registered for Edit and Write, is not executable, is an older version, or hooks are disabled. The
   run still starts, because taking the guard off is the right of the human. It prints `NO GUARANTEES`, its first warning
-  names what is missing, and its answer and journal say `guaranteed: false`.
+  names what is missing, and its answer and journal say `guaranteed: false`. A second cause: the task changed a file that
+  is not documentation, and no check ended with exit 0 after the last step of a role that writes code or tests and after
+  the last `generate` that ran. A check is each command other than `generate`. The run is still done, with its commit.
 - **Measure gate** — `gate:measure`, before gate:accept in task and story mode. The driver runs the full test
   command, `.claude/bin/health` and, in story mode, `.claude/bin/trace <stage>` on the final tree. All green: the
   run goes on to gate:accept with no stop. Any red: the driver still runs the other measurements, then shows one

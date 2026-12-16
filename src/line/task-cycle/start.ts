@@ -4,6 +4,7 @@ import { loadRunConfig } from "../../run/core/config/config.js";
 import { loadBoard } from "../switchboard/load.js";
 import { checkRules } from "../switchboard/rules.js";
 import { hint } from "../switchboard/suggest.js";
+import { TASK_VERIFY } from "../switchboard/words.js";
 import { guardProblem, guardWarning } from "./guard-check.js";
 import { watch } from "./guards.js";
 import type { Board, Pipeline } from "../switchboard/types.js";
@@ -31,6 +32,14 @@ function roleProblems(board: Board, pipeline: Pipeline, deps: Deps): string[] {
   return [...new Set(found)];
 }
 
+/** A step that runs only the command of the task can run nothing when the task has no verify. */
+function verifyProblems(pipeline: Pipeline, job: Job): string[] {
+  if (job.task.verify.trim() !== "") return [];
+  return pipeline.steps
+    .filter((s) => s.run !== undefined && s.run.length > 0 && s.run.every((r) => r === TASK_VERIFY))
+    .map((s) => `step "${s.step}" runs only the command of the task (${TASK_VERIFY}), and this task has no verify; give --verify "<command>", or add a command to the step`);
+}
+
 /** Why a start in a sub-folder is refused: the paths of git are then not the paths of the project. Null in the root (a linked worktree has its own), or outside git. */
 function subFolder(dir: string): string | null {
   const prefix = git(dir, ["rev-parse", "--show-prefix"]);
@@ -52,7 +61,7 @@ function check(job: Job, deps: Deps): Started {
   if (all.length > 0) return no(...all);
   const pipeline = board.pipelines.get(job.pipeline);
   if (pipeline === undefined) return no(`${board.files.pipelines} has no pipeline "${job.pipeline}"; ${hint(job.pipeline, [...board.pipelines.keys()])}`);
-  const unfit = roleProblems(board, pipeline, deps);
+  const unfit = [...roleProblems(board, pipeline, deps), ...verifyProblems(pipeline, job)];
   if (unfit.length > 0) return no(...unfit);
   const config = loadRunConfig(dir);
   const problem = gitProblem(dir, watched.branch, config.baseBranch);

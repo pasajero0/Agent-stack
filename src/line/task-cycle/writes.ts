@@ -16,7 +16,7 @@ export interface Checked {
 }
 
 /** The word of `writes` a file needs: a test needs new-tests, `*.md` and `docs/` need docs (case ignored), all the rest needs code. */
-function wordOf(testGlobs: string[], path: string): WriteWord {
+export function wordOf(testGlobs: string[], path: string): WriteWord {
   if (isTestFile(testGlobs, path)) return WRITE.tests;
   const lower = path.toLowerCase();
   return lower.endsWith(".md") || lower.startsWith("docs/") ? WRITE.docs : WRITE.code;

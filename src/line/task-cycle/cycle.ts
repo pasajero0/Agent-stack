@@ -10,6 +10,7 @@ import { markWarning } from "./marks.js";
 import { start } from "./start.js";
 import { runStep } from "./steps.js";
 import type { Answer, Basis, Deps, Job, Run, StepResult } from "./types.js";
+import { uncheckedWarning } from "./unchecked.js";
 import { beforeCommit, fresh } from "./writes.js";
 
 const basis = (run: Run): Basis => ({ guaranteed: run.guaranteed, switchboard: run.switchboard });
@@ -20,6 +21,11 @@ function stop(run: Run, name: StopName, reason: string, questions: string[] = []
 }
 
 function done(run: Run): Answer {
+  const unchecked = uncheckedWarning(run);
+  if (unchecked !== null) {
+    run.guaranteed = false;
+    run.warnings.push(unchecked);
+  }
   const left = dirtyPaths(run.job.projectDir);
   const all = left.length > 0 ? [...run.warnings, `changed files are not committed: ${left.join(", ")}`] : run.warnings;
   const warnings = [...new Set(all)];
