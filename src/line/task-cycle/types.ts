@@ -122,7 +122,7 @@ export interface CommandRecord {
 
 /** How one step ended. */
 export interface StepResult {
-  outcome: "ok" | "red" | "blocked" | "old-test" | "aborted";
+  outcome: "ok" | "red" | "blocked" | "old-test" | "aborted" | "norms";
   /** Why it is not ok. */
   reason?: string;
   commands?: CommandRecord[];
@@ -197,12 +197,20 @@ export type Answer =
   /** It did not start, and nothing is changed; each reason says what to fix. */
   | { kind: "refused"; reasons: string[] };
 
+/** The pipelines of the switchboard by name; `verifying` are those with a step that runs task-verify, the only ones where a Verify of a plan runs. */
+export interface PipelineNames {
+  all: string[];
+  verifying: string[];
+}
+
 /** The state of one run of the cycle. */
 export interface Run {
   job: Job;
   /** The files of the index, for the lines that name a file. */
   boardFiles: Files;
   pipeline: Pipeline;
+  /** The pipelines of the switchboard by name: plan-check tells a task which pipeline exists and runs its Verify. */
+  pipelines: PipelineNames;
   roles: Map<string, Role>;
   /** The commands of gates.json by name. */
   commands: Map<string, string[]>;

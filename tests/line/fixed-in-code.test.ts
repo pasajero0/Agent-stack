@@ -181,6 +181,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/line/task-cycle/guards.ts", kind: "path", text: ".claude/skills", why: RULE_PATH },
   { file: "src/line/task-cycle/guards.ts", kind: "path", text: ".claude/rules", why: RULE_PATH },
   { file: "src/line/task-cycle/guards.ts", kind: "path", text: ".claude/commands", why: RULE_PATH },
+  { file: "src/line/task-cycle/norms.ts", kind: "path", text: ".claude/bin/health", why: "the script of the harness that the built-in run name `norms` runs: the one place that names it" },
   { file: "src/line/task-cycle/cycle.ts", kind: "number", text: "attempts = 1", why: "a pipeline that has no `attempts` gets one try: the first, with no way back" },
   { file: "src/line/task-cycle/start.ts", kind: "number", text: "attempt = 1", why: "the counter of the attempt of a new run: the first try is number 1" },
   { file: "src/line/task-cycle/machine.ts", kind: "number", text: "pollMs = 15_000", why: "while the load is above maxLoad the run reads it every 15 seconds (Owner, 16/12); the hold time is that of the old load guard" },

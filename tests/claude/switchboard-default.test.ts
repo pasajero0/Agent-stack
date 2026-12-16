@@ -67,7 +67,7 @@ describe("adaptPipelines: a name whose command is empty or missing leaves the ru
 
   it("no lint, no generate, no related: only test and task-verify stay, the empty steps go", () => {
     const out = adaptPipelines(defaultPipelines(), { test: "t" });
-    expect(stepsOf(out, "task-cycle").map((s) => s.step)).toEqual(["code", "checks", "review", "commit"]);
+    expect(stepsOf(out, "task-cycle").map((s) => s.step)).toEqual(["code", "checks", "norms", "review", "commit"]);
     expect(stepsOf(out, "task-cycle")[1]!.run).toEqual(["test", "task-verify"]);
   });
 
@@ -134,7 +134,7 @@ describe("defaultFiles", () => {
     const files = defaultFiles({ test: "t" });
     expect(files.map((f) => f.path).sort()).toEqual(BOARD_FILES.map((n) => `.agents/switchboard/${n}`).sort());
     const pipelines = files.find((f) => f.path.endsWith("pipelines.json"))!;
-    expect(stepsOf(JSON.parse(pipelines.content), "task-cycle").map((s) => s.step)).toEqual(["code", "checks", "review", "commit"]);
+    expect(stepsOf(JSON.parse(pipelines.content), "task-cycle").map((s) => s.step)).toEqual(["code", "checks", "norms", "review", "commit"]);
   });
 });
 

@@ -8,7 +8,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { BOARD_DIR, INDEX_FILE, SCHEMA_DIR, isPlainName } from "../line/switchboard/index-file.js";
 import { schemaDir } from "../line/switchboard/shape.js";
-import { TASK_VERIFY } from "../line/switchboard/words.js";
+import { isBuiltIn } from "../line/switchboard/words.js";
 import { isRecord } from "../utils/is-record.js";
 import { log } from "../utils/logger.js";
 import type { GeneratedFile } from "./types.js";
@@ -33,7 +33,7 @@ function roleBefore(steps: Step[], at: number): string | null {
 }
 
 function adaptSteps(steps: Step[], commands: Record<string, unknown>): Step[] {
-  const kept = (name: string): boolean => name === TASK_VERIFY || hasCommand(commands[name]);
+  const kept = (name: string): boolean => isBuiltIn(name) || hasCommand(commands[name]);
   const gone = new Map<string, number>(); // a removed step: its place in the original steps
   const left: Step[] = [];
   steps.forEach((s, at) => {

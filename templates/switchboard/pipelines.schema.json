@@ -37,7 +37,7 @@
           "type": "array",
           "minItems": 1,
           "items": { "type": "string" },
-          "description": "Names of commands in gates.json, or task-verify: the line runs them."
+          "description": "Names of commands in gates.json, or a built-in name that the line runs itself: task-verify (the command of the task), plan-check (checks the PLAN.md of the run), norms (runs .claude/bin/health; a red one always stops for a human, so a step with it has no onRed)."
         },
         "onRed": { "type": "string", "description": "The earlier step the line goes back to when this step is red." }
       }

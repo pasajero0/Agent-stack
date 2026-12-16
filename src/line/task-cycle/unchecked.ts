@@ -1,6 +1,6 @@
 /** Code that no check saw: the run still ends as done, but it has no guarantees. */
-import { isCheck, writesCode } from "../switchboard/rules.js";
-import { WRITE } from "../switchboard/words.js";
+import { writesCode } from "../switchboard/rules.js";
+import { GENERATE, isCheck, WRITE } from "../switchboard/words.js";
 import { taskPaths } from "./task-paths.js";
 import type { CommandRecord, Run } from "./types.js";
 import { wordOf } from "./writes.js";
@@ -14,10 +14,10 @@ function sinceWriter(run: Run): CommandRecord[] {
   return run.records.slice(last + 1).flatMap((r) => r.commands ?? []);
 }
 
-/** A command ended with exit 0 after the last command that only generates and ran: it writes files that an earlier check did not see. Every such command is a check. */
+/** A check ended with exit 0 after the last command that only generates and ran: it writes files that an earlier check did not see. `norms` and `plan-check` are no check. */
 function checkedLast(commands: CommandRecord[]): boolean {
-  const lastGenerate = commands.map((c) => !isCheck(c.name) && c.exit !== null).lastIndexOf(true);
-  return commands.slice(lastGenerate + 1).some((c) => c.exit === 0);
+  const lastGenerate = commands.map((c) => c.name === GENERATE && c.exit !== null).lastIndexOf(true);
+  return commands.slice(lastGenerate + 1).some((c) => isCheck(c.name) && c.exit === 0);
 }
 
 /** The note when the task changed a file that is not documentation and no check saw it; else null. */

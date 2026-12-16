@@ -199,6 +199,21 @@ it here first.
 - **Plan of the line (`PLAN.md`)** — the tasks of a story for the new line, beside `SPEC.md`: for each task its pipeline,
   its criteria, its text and one verify command. A human accepts it and starts the tasks one by one. It is not the
   `subtasks.json` of the driver.
+- **Built-in run name** — a name in a `run` list of a step that is no command of `gates.json`: the line runs it itself.
+  There are three: `task-verify` (the command of the task), `plan-check` and `norms`. A pipeline that uses only these
+  needs no command in `gates.json`, and the default switchboard keeps them when it leaves out empty names.
+- **Plan check (`plan-check`)** — a built-in run name. Between `write` and `review` of the `plan` pipeline, code reads the
+  `PLAN.md` that the run wrote and lists every problem, one line each: a field missing or empty, a pipeline the switchboard
+  has not, a criterion id the spec has not, a criterion in no task, a verify that cannot fail, is not one plain command, is
+  not allowed, names no file, or runs a whole folder. A task names a pipeline that runs `task-verify`. A PLAN.md counts
+  only with a SPEC.md beside it. Red goes back to the writer with these lines; a fault of the environment (the allow list
+  cannot be read, the spec has no criterion id) is the stop `blocked`. No model is called. A verify names one test file:
+  stacks that test by package (`go test ./pkg`) are not covered yet.
+- **Norms (`norms`)** — a built-in run name. It runs `.claude/bin/health` after the checks of a task. Exit 0 is green.
+  Exit 1 with the line `SLO broken:` (a limit is broken) is the stop `norms`: a human decides, and the writer never gets
+  the task back, because it must not split an old file on its own. Any other end (exit 2, exit 1 with no such line, a
+  missing script) is the stop `blocked`: norms could not measure. A step with `norms` may not have `onRed`. Neither
+  `norms` nor `plan-check` counts as a check of the code for the warning "no check ran after the code was written".
 - **Epic file (`EPIC.md`)** — `docs/epics/<name>/EPIC.md`: the stories of an epic in order, each with its stage id.
 - **Index (`switchboard.json`)** — the one file of the switchboard that names its other files (`pipelines`, `roles`, and
   `gates` when there is one). A file in the folder that the index does not name is a mistake.

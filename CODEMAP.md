@@ -140,7 +140,11 @@ Layer: line takes only adapters, helpers and shared
 - `lock.ts` — One run at a time in a repository: a run of the line takes the lock of the old driver (`.claude/tmp/runs/lock`) and writes `.claude/tmp/line-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
 - `machine.ts` — What a run of the line does for the machine: it does not sleep (keep awake), no process of the run lives after it (cleanup), and an overloaded machine is not loaded more (load wait).
 - `marks.ts` — Files that this task marked for deletion: a role cannot delete a file, so it marks one, and the answer lists it for the human.
+- `norms.ts` — The built-in run name `norms`: the harness script `.claude/bin/health` measures the files changed on the branch against the limits of gates.json.
 - `old-tests.ts` — Rule of old tests: a test file that exists at the base is not touched at all.
+- `plan-check.ts` — The built-in run name `plan-check`: the PLAN.md that a run wrote, judged by code before a model reads it.
+- `plan-parse.ts` — The PLAN.md of the line as text: its tasks and their fields, in the form that the plan-writer prescribes.
+- `plan-verify.ts` — The Verify command of a task of a plan: one plain command that names its test file and can fail.
 - `run-folder.ts` — The folder of the runs of the line, and the folder of one run.
 - `start.ts` — The checks before the first step.
 - `steps.ts` — Runs one step.
@@ -489,8 +493,9 @@ Layer: helpers take nothing
 - src/line/task-cycle → src/run/adapters/git: 14
 - src/line/task-cycle → src/run/adapters/load: 1
 - src/line/task-cycle → src/run/adapters/process: 3
+- src/line/task-cycle → src/run/adapters/run: 2
 - src/line/task-cycle → src/run/blocks/check: 12
-- src/line/task-cycle → src/run/core/config: 2
+- src/line/task-cycle → src/run/core/config: 4
 - src/line/task-cycle → src/run/core/run-file: 3
 - src/line/task-cycle → src/shared: 1
 - src/line/task-cycle → src/utils: 3

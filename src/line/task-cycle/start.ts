@@ -9,7 +9,7 @@ import { guardProblem, guardWarning } from "./guard-check.js";
 import { watch, type Watched } from "./guards.js";
 import { acceptedLine, gateCheck, isMarkPath, type Mark } from "./acceptance-mark.js";
 import type { Board, Pipeline } from "../switchboard/types.js";
-import type { Deps, Job, Run } from "./types.js";
+import type { Deps, Job, PipelineNames, Run } from "./types.js";
 
 type Started = { ok: true; run: Run } | { ok: false; reasons: string[] };
 
@@ -82,6 +82,12 @@ interface Checked {
   mark: Mark | null;
 }
 
+/** The names of the pipelines, and those that run the command of the task. */
+function pipelineNames(board: Board): PipelineNames {
+  const all = [...board.pipelines.keys()];
+  return { all, verifying: all.filter((n) => board.pipelines.get(n)?.steps.some((s) => (s.run ?? []).includes(TASK_VERIFY)) === true) };
+}
+
 /** The last checks (git, the guard) and the run itself. The task text names the accepted input, when there is one. */
 function build(job: Job, c: Checked): Started {
   const dir = job.projectDir;
@@ -90,7 +96,7 @@ function build(job: Job, c: Checked): Started {
   if (problem !== null) return no(problem);
   const off = guardProblem(dir);
   const warnings = [...(off === null ? [] : [guardWarning(off)]), ...(job.notes ?? []), ...c.found.warnings.filter((w) => w.pipeline === job.pipeline).map((w) => w.text)];
-  const files = { pipeline: c.pipeline, roles: c.board.roles ?? new Map(), commands: c.board.commands, config, boardFiles: c.board.files };
+  const files = { pipeline: c.pipeline, pipelines: pipelineNames(c.board), roles: c.board.roles ?? new Map(), commands: c.board.commands, config, boardFiles: c.board.files };
   const given = c.mark === null ? job : { ...job, task: { ...job.task, text: `${job.task.text}\n\n${acceptedLine(c.mark)}` } };
   return { ok: true, run: { job: given, ...files, base: c.watched.lastCommit, watched: c.watched, attempt: 1, guaranteed: off === null, switchboard: null, feedback: null, commitText: null, records: [], warnings } };
 }

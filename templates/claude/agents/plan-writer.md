@@ -17,9 +17,21 @@ You split work into parts. The task names a spec (then you write a plan) or an e
    - `Criteria:` the ids of the spec that the task fulfils;
    - `Text:` what to do, so that a person who has not read the spec can do it: the ids with what they say, the files, the new thing and its place, what must stay;
    - `Verify:` one command that is red before the task and green after it.
+
+   Write each field as plain text, one field to a line, with the name and a colon first. The program reads this form. Example:
+
+   ```
+   ## Task 1: add the plan check
+   Pipeline: task-cycle
+   Criteria: AC-1, AC-2
+   Text: what to do, so that a person who has not read the spec can do it.
+   Verify: pnpm vitest run tests/line/plan-check.test.ts
+   ```
+
+   `Pipeline:` is a pipeline that runs the command of the task (`task-cycle` or `docs`). `Criteria:` holds only criterion ids (`AC-<n>`). `Verify:` is one line; a note on the next line is not read.
 3. Each criterion of the spec is in at least one task. A criterion in no task is a mistake.
 4. One task is one commit, and the tests are green after it. A task writes its own new tests, in new files. Use as few tasks as the work allows.
-5. A verify command starts with one of the allowed commands (`run.allowedCommands` in `.claude/gates.json`) and names its test file, never a whole folder. It is one plain command: no `&&`, `;`, `|`. It must fail when its test file is missing.
+5. A verify command starts with one of the allowed commands (`run.allowedCommands` in `.claude/gates.json`) and names its test file, never a whole folder. It is one plain command: no `&&`, `;`, `|`. It must fail when its test file is missing. A verify names one test file: a stack that tests by package (such as `go test ./pkg`) is not covered yet. Do not add `--passWithNoTests`.
 6. A decision that the spec leaves open is not yours: list it in `needsHumanDecision`. Write in the plan which answer the tasks follow until a human says otherwise.
 7. Tests prove criteria by name: each test of a criterion is named `<stage> AC-<n>: <behaviour>` (for example `settings1 AC-6: ...`); `.claude/bin/trace` finds no other form. Say it in the `Text:` of each task that writes tests. A criterion that no test can prove (a text in a README) gets a verify command of its own and is named in the plan.
 8. If a rule of this list cannot be met with the commands that `.claude/gates.json` allows, do not write around it: answer BLOCKED at once and name the command a human could add.

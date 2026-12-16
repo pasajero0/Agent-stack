@@ -5,6 +5,7 @@
       { "step": "code",     "role": "implementer" },
       { "step": "generate", "run": ["generate"],       "onRed": "code" },
       { "step": "checks",   "run": ["test", "lint", "task-verify"], "onRed": "code" },
+      { "step": "norms",    "run": ["norms"] },
       { "step": "review",   "role": "code-reviewer",   "onRed": "code" },
       { "step": "related",  "run": ["related"],        "onRed": "code" },
       { "step": "commit" }
@@ -31,6 +32,7 @@
     "attempts": 3,
     "steps": [
       { "step": "write",    "role": "plan-writer" },
+      { "step": "plan-check", "run": ["plan-check"],  "onRed": "write" },
       { "step": "review",   "role": "plan-reviewer",   "onRed": "write" },
       { "step": "commit" }
     ]

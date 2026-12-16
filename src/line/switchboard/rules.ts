@@ -1,7 +1,7 @@
 /** Rules 2 to 8 of the switchboard: the checks that cross two places (a step and a role, a step and gates.json). */
 import { hint } from "./suggest.js";
 import type { Board, Pipeline, Role, Step, Warning } from "./types.js";
-import { TASK_VERIFY, WRITE_WORDS } from "./words.js";
+import { isBuiltIn, isCheck, NORMS, WRITE_WORDS } from "./words.js";
 
 export interface Findings {
   mistakes: string[];
@@ -33,7 +33,7 @@ function roleRule(ctx: Ctx, s: Step, at: string): void {
 function runRule(ctx: Ctx, s: Step, at: string): void {
   const names = [...ctx.board.commands.keys()];
   for (const r of s.run ?? []) {
-    if (r === TASK_VERIFY || ctx.board.gatesProblem !== undefined) continue;
+    if (isBuiltIn(r) || ctx.board.gatesProblem !== undefined) continue;
     const texts = ctx.board.commands.get(r);
     if (texts === undefined) {
       ctx.out.push(`${at} has run "${r}", which is not in gates.json → commands; it has: ${names.length > 0 ? names.join(", ") : "none"}`);
@@ -52,16 +52,21 @@ function backRule(ctx: Ctx, s: Step, at: string): void {
   }
 }
 
+/** A red `norms` always stops for a human: an arrow back would let the writer split an old file on its own. */
+function normsRule(ctx: Ctx, s: Step, at: string): void {
+  if (s.onRed !== undefined && (s.run ?? []).includes(NORMS)) {
+    ctx.out.push(`${at} runs "${NORMS}", which always stops for a human when it is red; it cannot go back to "${s.onRed}"; remove onRed from this step`);
+  }
+}
+
 function stepRules(ctx: Ctx, name: string, s: Step): void {
   const at = `${ctx.board.files.pipelines}: ${name}.steps[${s.index}]: step "${s.step}"`;
   kindRule(ctx, s, at);
   roleRule(ctx, s, at);
   runRule(ctx, s, at);
   backRule(ctx, s, at);
+  normsRule(ctx, s, at);
 }
-
-/** `generate` writes files and checks nothing: a command counts as a check when it is any other. The one place that says it. */
-export const isCheck = (name: string): boolean => name !== "generate";
 
 /** A role that writes code or tests; a role that writes only documentation is not one. The static rule and the end of a run both use it. */
 export const writesCode = (role: Role | undefined): boolean => role?.writes.some((w) => w !== "docs") === true;
@@ -91,7 +96,7 @@ function neverBack(name: string, p: Pipeline): Warning[] {
 }
 
 function gatesRule(board: Board, out: string[]): void {
-  const needs = [...board.pipelines.values()].some((p) => p.steps.some((s) => (s.run ?? []).some((r) => r !== TASK_VERIFY)));
+  const needs = [...board.pipelines.values()].some((p) => p.steps.some((s) => (s.run ?? []).some((r) => !isBuiltIn(r))));
   if (board.gatesProblem !== undefined && needs) {
     out.push(`gates.json: ${board.gatesProblem}; the "run" names are checked against its "commands": write .claude/gates.json with a "commands" key`);
   }
