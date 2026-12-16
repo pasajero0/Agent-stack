@@ -75,11 +75,10 @@ for cand in "$rel_lc" "$txt_lc"; do
   esac
 done
 
-# Role texts (`.claude/agents/`), skills (`.agents/skills/`) and AGENTS.md: only a human changes them; an agent puts the
-# proposal in the chat. `.claude/rules/` and `.claude/tmp/` stay open: pattern-scout writes drafts of rules, and each tool
-# writes temporary files. Matched on the resolved path and on the text path, so a skill that is a link into `.agents/skills`
-# is closed by its resolved path. `.claude/skills/` itself is not here: an accepted older rule (spec drive1, AC-24) lets a
-# chat edit it. The Owner decides.
+# Role texts (`.claude/agents/`), skills (`.claude/skills/` and `.agents/skills/`) and AGENTS.md: only a human changes them;
+# an agent puts the proposal in the chat. `.claude/rules/` and `.claude/tmp/` stay open: pattern-scout writes drafts of rules,
+# and each tool writes temporary files. Matched on the resolved path and on the text path, so a skill that is a link into
+# `.agents/skills` is closed by its resolved path. `templates/claude/skills/` (no dot) is the source of the harness and stays open.
 # AGENTS.md: in the project root in any letter case (on a case-insensitive disk it is the same file); in a sub-folder only
 # the exact name, so a page such as `docs/agents.md` stays open.
 blocked_line=""
@@ -87,6 +86,7 @@ for cand in "$rel_lc" "$txt_lc"; do
   case "$cand" in
     .claude/agents|.claude/agents/*|*/.claude/agents|*/.claude/agents/*|\
     .agents/skills|.agents/skills/*|*/.agents/skills|*/.agents/skills/*|\
+    .claude/skills|.claude/skills/*|*/.claude/skills|*/.claude/skills/*|\
     agents.md) blocked_line=1 ;;
   esac
 done
@@ -94,7 +94,7 @@ for cand in "$rel" "$txt"; do
   case "$cand" in */AGENTS.md) blocked_line=1 ;; esac
 done
 if [ -n "$blocked_line" ]; then
-  echo "Blocked: $rel is a role text (.claude/agents/), a skill (.agents/skills/) or AGENTS.md — only a human changes it, by hand. Put the proposed change in the chat as a block to paste." >&2
+  echo "Blocked: $rel is a role text (.claude/agents/), a skill (.claude/skills/ or .agents/skills/) or AGENTS.md — only a human changes it, by hand. Put the proposed change in the chat as a block to paste." >&2
   exit 2
 fi
 

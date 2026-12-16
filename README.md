@@ -279,7 +279,7 @@ existing `$schema` stays as it is.
 `packages/` folder; e.g. api + web + contracts): project docs (specs, ADRs, guides) under `docs/`, a
 `README.md` in each app or package, package `CHANGELOG.md`s, plus `.claude/` and `.github/`. Keep docs next to the code instead? Change `docsLayout` and record the decision in an ADR.
 
-The agent cannot edit `gates.json`, `settings*.json`, `hooks/` or `bin/`, nor the switchboard, role texts in `.claude/agents/`, skills in `.agents/skills/` or `AGENTS.md` — guard-file blocks it.
+The agent cannot edit `gates.json`, `settings*.json`, `hooks/` or `bin/`, nor the switchboard, role texts in `.claude/agents/`, skills in `.claude/skills/` and `.agents/skills/` or `AGENTS.md` — guard-file blocks it.
 
 ## Commands
 
@@ -656,8 +656,9 @@ vars. Besides privacy, this is the cost: the connectors alone added about 150k t
 - **Known gaps** (open; first listed in the security review of 0.3; no fix is scheduled yet):
   - irreversible commands (`rm -rf`, `git reset --hard`) are left to Claude Code's own permission prompt;
   - tool results (web pages, MCP output) are not checked for injected instructions;
-  - agent prompts and skills (they are under `.claude/`, which stays open) are editable without a prompt. CI
-    workflows and `package.json` scripts: spec-gate has no rule for them. It treats every edit outside
+  - commands in `.claude/commands/*.md` can be edited without a prompt; a skill or a role text can still be written through
+    Bash, because guard-file sees only the edit tools (Edit, Write, MultiEdit, NotebookEdit);
+  - CI workflows and `package.json` scripts: spec-gate has no rule for them. It treats every edit outside
     `openPaths` as a code edit, and with the default `codeBy: "driver"` it refuses a chat's Edit or Write of any
     such file, but a write through Bash is not caught. A bare install or
     update typed in Bash (`pnpm install`, `pnpm -C x install`, `pnpm up`, `yarn`) asks first; a package script

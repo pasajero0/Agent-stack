@@ -123,6 +123,11 @@ describe("guard-file: the zone line is changed only by a human (brief 11, point 
   it.each([
     ".claude/agents/implementer.md",
     ".agents/skills/new/SKILL.md",
+    ".claude/skills/own/SKILL.md",
+    ".claude/skills",
+    "packages/a/.claude/skills/x/SKILL.md",
+    ".Claude/Skills/X/SKILL.md",
+    "src/../.claude/skills/x/SKILL.md",
     "AGENTS.md",
     "Agents.md",
     "packages/a/AGENTS.md",
@@ -147,15 +152,31 @@ describe("guard-file: the zone line is changed only by a human (brief 11, point 
     expect(r.stderr).not.toContain("zone");
   });
 
-  it.each([".claude/rules/new.md", ".claude/tmp/x/notes.md", "docs/AGENTS-notes.md", "docs/agents.md", "packages/a/agents.md", "docs/Agents.md", "src/agents.ts", ".claude/agents-list.txt", ".claude/skills/own/SKILL.md"])(
+  it.each([".claude/rules/new.md", ".claude/tmp/x/notes.md", "docs/AGENTS-notes.md", "docs/agents.md", "packages/a/agents.md", "docs/Agents.md", "src/agents.ts", ".claude/agents-list.txt", "templates/claude/skills/x/SKILL.md", ".claude/skills-list.txt"])(
     "passes %s",
     (rel) => {
       expect(guard(writeTool(join(dir, rel))).code).toBe(0);
     },
   );
 
-  // `.claude/skills/` itself waits for the Owner: an accepted older rule (drive1 AC-24) lets a chat edit it.
   it("Read of a skill is not blocked", () => {
-    expect(guard({ tool_name: "Read", tool_input: { file_path: join(dir, ".agents/skills/x/SKILL.md") } }).code).toBe(0);
+    for (const rel of [".agents/skills/x/SKILL.md", ".claude/skills/own/SKILL.md"]) {
+      expect(guard({ tool_name: "Read", tool_input: { file_path: join(dir, rel) } }).code).toBe(0);
+    }
+  });
+
+  it.each(["MultiEdit", "NotebookEdit"])("blocks %s of a skill in .claude/skills", (tool) => {
+    const file = join(dir, ".claude/skills/own/SKILL.md");
+    const input = tool === "MultiEdit"
+      ? { tool_name: tool, tool_input: { file_path: file, edits: [] } }
+      : { tool_name: tool, tool_input: { notebook_path: file } };
+    expect(guard(input).code).toBe(2);
+  });
+
+  it("the message for a skill names both folders", () => {
+    const r = guard(writeTool(join(dir, ".claude/skills/own/SKILL.md")));
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain(".claude/skills/");
+    expect(r.stderr).toContain(".agents/skills/");
   });
 });

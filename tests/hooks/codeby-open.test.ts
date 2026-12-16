@@ -187,7 +187,7 @@ describe("spec-gate exits 0 before the codeBy check", () => {
 describe("the generated openPaths keep docs and the harness open with any codeBy", () => {
   const SPEC_AND_GLOSSARY = [`docs/specs/${STAGE}/SPEC.md`, "docs/GLOSSARY.md"];
   const CHAT_MD = ["README.md", "notes/todo.md", "src/README.md"];
-  const CHAT_CLAUDE = [".claude/rules/api.md", `.claude/tmp/${STAGE}/notes.txt`, ".claude/skills/own/SKILL.md"];
+  const CHAT_CLAUDE = [".claude/rules/api.md", `.claude/tmp/${STAGE}/notes.txt`];
 
   it("drive1 AC-24: the fixture uses the openPaths that generate writes", () => {
     const g = JSON.parse(readFileSync(join(deployHarness(), ".claude/gates.json"), "utf-8"));
@@ -226,6 +226,8 @@ describe("the generated openPaths keep docs and the harness open with any codeBy
       }
       // Partner: a code edit in the same chat is refused (by codeBy, or by the stage check with "anyone").
       expect(gate(dir, edit(join(dir, "src/app.ts"))).code).toBe(2);
+      // A skill is under .claude/, but guard-file refuses it: only a human changes a skill.
+      expect(runHook(dir, "guard-file.sh", edit(join(dir, ".claude/skills/own/SKILL.md")), NO_ENV).code, "skill").toBe(2);
     }
   );
 });

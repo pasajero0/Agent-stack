@@ -62,7 +62,8 @@ never by compression.
 | 803–806 | — | Container / VM as a "full isolation" mode, to revisit if К1 (outside projects) shows the need | Conditional item, not in new plan; К1 is next after 0.6.x | — |
 | 190–192, 813 | — | Revisit the version rule before 1.0 | Not in new plan; 1.0 is the goal | — |
 | 820–822 | — | Read 20 specs against the code, with measures (`trace` checks only test names) | Not in new plan (input `.claude/tmp/review/r10-trace.md`) | — |
-| 838–840, 262 | V6, README Known gaps | Gaps "without a plan": agent prompts and skills editable without a prompt; CI workflows and package scripts (Bash writes not caught; a script that runs an install); manifests other than `package.json`; lockfile edited through Bash | README:650–661 still lists them as "no fix is scheduled"; new plan names V8, V9 only | — |
+| 838–840, 262 | V6, README Known gaps | Gaps "without a plan": commands in `.claude/commands/` editable without a prompt, and a skill or role text written through Bash (guard-file sees only the edit tools); CI workflows and package scripts (Bash writes not caught; a script that runs an install); manifests other than `package.json`; lockfile edited through Bash | README:650–661 still lists them as "no fix is scheduled"; new plan names V8, V9 only | — |
+| — | brief 13 | Left open on purpose in guard-bash (`agent-stack init/generate/update/sync`): from another project `cd <checkout of agent-stack> && node bin/cli.mjs update` passes; only the first `bin/cli.mjs` path of one command part is looked at; a `"` inside single quotes hides what follows up to the next `"` (`echo 'a"b' && agent-stack update && echo "c d"`), older than brief 13 | Blocklist, not a sandbox; closing it needs the cwd of each part | — |
 | 841 | — | Probe README claim about the host list in modes default and `bypassPermissions` | Never probed; README facts must be checked (List 2 #5 is "Limits vs code", not a live probe) | — |
 
 ### Unsure
