@@ -4,6 +4,7 @@ import { isTestFile } from "../../run/blocks/check/frozen-config.js";
 import { named } from "../../run/blocks/check/frozen-manifest.js";
 import { WRITE, type WriteWord } from "../switchboard/words.js";
 import { configChanges } from "./configs.js";
+import { putBack } from "./deletions.js";
 import { oldTestChanges } from "./old-tests.js";
 import type { Run, StepResult } from "./types.js";
 
@@ -45,14 +46,18 @@ function notAllowed(run: Run, role: string, wrote: string[]): StepResult | null 
  * After a call of any role; `wrote` is what changed during the call. A role that may write nothing must change nothing.
  * For a role that may write, the rules of old tests come before the kind of the files.
  */
-export function afterRole(run: Run, role: string, wrote: string[]): Checked {
+export function afterRole(run: Run, role: string, wrote: string[], before: string): Checked {
   if ((run.roles.get(role)?.writes.length ?? 0) === 0) {
     const reason = `the role "${role}" may write nothing (${run.boardFiles.roles}), but these files changed during its call: ${wrote.join(", ")}`;
     return { stop: wrote.length === 0 ? null : { outcome: "blocked", reason }, warnings: [] };
   }
+  // A file that the call deleted is back before the rest is checked, so it is no longer among what the role changed.
+  const put = putBack(run.job.projectDir, { base: run.base, before, testGlobs: run.config.testGlobs, role, wrote });
+  if (put.failure !== null) return { stop: { outcome: "blocked", reason: put.failure }, warnings: put.warnings };
   const base = againstBase(run);
-  if (base.stop?.outcome === "old-test") return base;
-  return { stop: notAllowed(run, role, wrote) ?? base.stop, warnings: base.warnings };
+  const warnings = [...base.warnings, ...put.warnings];
+  if (base.stop?.outcome === "old-test") return { stop: base.stop, warnings };
+  return { stop: notAllowed(run, role, wrote.filter((p) => !put.back.includes(p))) ?? base.stop, warnings };
 }
 
 /** At the start of the commit step, and before the answer of a pipeline with no commit step: a command may have changed what no role did. */

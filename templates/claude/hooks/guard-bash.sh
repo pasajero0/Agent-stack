@@ -41,6 +41,79 @@ DRIVER='(agent-stack|(node[[:space:]]+)?[^[:space:];&|]*bin/cli\.mjs)[[:space:]]
 cmd_trim=$cmd
 while [ "${cmd_trim%$'\n'}" != "$cmd_trim" ]; do cmd_trim=${cmd_trim%$'\n'}; done
 cmd_unquoted=$(printf '%s' "$cmd_trim" | tr '\n' '\001' | sed -E "s/\"[^\"]*\"//g; s/'[^']*'//g" | tr '\001' ';')
+# A subagent (agent_id in the hook input) or a role of the driver or the line (AGENT_STACK_RUN) does not delete: it marks the
+# file "@deprecated delete: <reason>", and a human deletes all marked files at the end, in one step. Refused: rm, rmdir, unlink,
+# git rm, git clean (not -n / --dry-run), find -delete, find -exec rm, where a command starts. A text in quotes that only names
+# the command passes; the text of `bash -c '…'` is read. The chat is not touched. Each refusal adds one line to
+# .claude/tmp/delete-later.txt (the list for the one question at the end); a line that cannot be written changes nothing.
+DEL_WORD='([^[:space:];&|]*/)?(rm|rmdir|unlink)([[:space:]]|$)'
+DEL_GIT="git${GIT_OPTS}[[:space:]]+(rm|clean)([[:space:]]|\$)"
+DEL_FIND='find[[:space:]]([^;&|]*[[:space:]])?(-delete([[:space:]]|$)|-exec(dir)?[[:space:]]+([^[:space:];&|]*/)?(rm|rmdir|unlink)([[:space:]]|$))'
+DEL_XARGS='xargs([[:space:]]+(-[IPnLsdEaJSR][[:space:]]+[^[:space:]]+|-[^[:space:]]+))*[[:space:]]+(([^[:space:];&|]*/)?(rm|rmdir|unlink)|git[[:space:]]+(rm|clean))([[:space:]]|$)'
+# Words that stand before a command and run it: elif, eval, timeout N, nice, and sudo / env with their flags.
+DEL_WRAP='((elif|eval|timeout[[:space:]]+[0-9.]+[smhd]?|nice([[:space:]]+-n[[:space:]]+[0-9]+)?|(sudo|env)([[:space:]]+-[^[:space:]]+([[:space:]]+[A-Za-z_][A-Za-z0-9_]*)?)*)[[:space:]]+)*'
+DEL_DRY='[[:space:]](-[a-zA-Z]*n[a-zA-Z]*|--dry-run)([[:space:]=]|$)'
+# Not covered (a blocklist): a `$(…)` or backticks inside single quotes, and a backtick text inside double quotes of a `bash -c` text.
+delete_command() {
+  local text seg soh=$'\001'
+  # One cut of the quotes, as cmd_unquoted, with the texts that are run opened first: `bash -c '…'`, `eval '…'`, `find -exec sh -c '…'`,
+  # and `$(…)` or backticks inside double quotes. A newline is \001 until the end, so a text on a later line is read too.
+  text=$(printf '%s' "$cmd_trim" | tr '\n' '\001' |
+    sed -E \
+      -e "s/(^|[;&|({\`${soh}])[[:space:]]*(sudo[[:space:]]+(-[^[:space:]]+[[:space:]]+)*)?(((ba|z)?sh[[:space:]]+-[a-zA-Z]*c)|eval)[[:space:]]+['\"]/\1 ; /g" \
+      -e "s/-exec(dir)?[[:space:]]+(ba|z)?sh[[:space:]]+-c[[:space:]]+['\"]/ ; /g" \
+      -e 's/"[^"]*\$\(([^)]*)\)[^"]*"/ ; \1 ; /g' \
+      -e 's/"[^"]*`([^`]*)`[^"]*"/ ; \1 ; /g' \
+      -e "s/[\"'](rm|rmdir|unlink)[\"']/\1/g" \
+      -e 's/\\(rm|rmdir|unlink)([[:space:]]|$)/\1\2/g' \
+      -e 's/"[^"]*"//g' -e "s/'[^']*'//g" | tr '\001' ';')
+  while IFS= read -r seg; do
+    # A part with none of the four words starts no grep: a long heredoc must not start thousands of processes.
+    case "$seg" in *rm* | *unlink* | *clean* | *-delete*) ;; *) continue ;; esac
+    if grep -Eq "${CMD_START}${DEL_WRAP}(${DEL_WORD}|${DEL_FIND}|${DEL_XARGS})" <<<"$seg"; then return 0; fi
+    if grep -Eq "${CMD_START}${DEL_WRAP}${DEL_GIT}" <<<"$seg"; then
+      if grep -Eq "${CMD_START}${DEL_WRAP}git${GIT_OPTS}[[:space:]]+clean([[:space:]]|\$)" <<<"$seg" &&
+        grep -Eq "$DEL_DRY" <<<"$seg"; then continue; fi
+      return 0
+    fi
+  done < <(printf '%s\n' "$text" | tr ';&|(`' '\n\n\n\n\n')
+  return 1
+}
+remember_delete() { # remember_delete <who> — one line for a command, none twice
+  local dirp="$PROJECT_DIR/.claude/tmp" file="$PROJECT_DIR/.claude/tmp/delete-later.txt" one t w c
+  # Only a real folder (or none yet) and a regular file (or none yet): a link would let a command text into another file,
+  # and a pipe would hang this hook. Then the refusal happens without the list.
+  [ -L "$dirp" ] && return 0
+  [ -e "$dirp" ] && [ ! -d "$dirp" ] && return 0
+  [ -L "$file" ] && return 0
+  [ -e "$file" ] && [ ! -f "$file" ] && return 0
+  one=${cmd//$'\n'/ }
+  one=${one//$'\t'/ }
+  one=${one:0:300}
+  if [ -f "$file" ]; then
+    while IFS=$'\t' read -r t w c; do
+      [ "$c" = "$one" ] && return 0
+    done <"$file"
+  fi
+  mkdir -p "$PROJECT_DIR/.claude/tmp"
+  printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$one" >>"$file"
+}
+case "$cmd" in
+  *rm* | *unlink* | *clean* | *-delete*)
+    del_who=""
+    if [ -n "${AGENT_STACK_RUN:-}" ]; then
+      del_who=role
+    elif [ -n "$(printf '%s' "$HOOK_INPUT" | jq -r '.agent_id // empty')" ]; then
+      del_who=$(printf '%s' "$HOOK_INPUT" | jq -r '.agent_type // empty')
+      del_who=${del_who:-subagent}
+    fi
+    if [ -n "$del_who" ] && delete_command; then
+      remember_delete "$del_who" 2>/dev/null || true
+      echo 'Blocked: an agent does not delete; the deletion comes at the end, in one step by a human. A file in the project, a temporary one too: put "@deprecated delete: <reason>" on its first line (the second after "#!"); if it cannot hold a comment, name it in your report. A file outside the project: leave it. Then go on with the work.' >&2
+      exit 2
+    fi ;;
+esac
+
 # Read-only forms start no run (--status, --stats, --watch): they may be piped. --resume starts one.
 DRIVER_READONLY='[[:space:]]--(status|stats|watch)([[:space:]=]|$|[;&|<>])'
 driver_readonly() {

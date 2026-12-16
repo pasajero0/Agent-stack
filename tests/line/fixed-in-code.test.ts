@@ -163,6 +163,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/line/roles/diff.ts", kind: "path", text: ":(exclude).claude/tmp", why: "the diff that a reader gets leaves out the temporary files of the tools" },
   { file: "src/line/switchboard/index-file.ts", kind: "path", text: ".agents/switchboard", why: "the folder of the switchboard: the one place that names it" },
   { file: "src/line/switchboard/index-file.ts", kind: "path", text: ".agents", why: "the check that the parent folder of the switchboard is not a link" },
+  { file: "src/line/task-cycle/work-tree.ts", kind: "path", text: ":(exclude).claude/tmp", why: "the tree of the work tree leaves out the temporary files of the line, as the old driver does" },
   { file: "src/line/task-cycle/lock.ts", kind: "path", text: ".claude", why: "the lock and the run folders of the old driver, `.claude/tmp/runs`: the line shares its lock" },
   { file: "src/line/task-cycle/run-folder.ts", kind: "path", text: ".claude", why: "the folder of the runs of the line, `.claude/tmp/line-runs`: the one place that names it; the hooks read the same path" },
   { file: "src/line/task-cycle/guard-check.ts", kind: "path", text: ".claude/settings.json", why: "the settings where the guard of the switchboard must be registered" },

@@ -27,9 +27,14 @@ describe("task-cycle: the path", () => {
     });
     expect(trail(answer)).toEqual(["code#1 ok", "generate#1 ok", "checks#1 ok", "review#1 ok", "commit#1 ok"]);
     expect(log(dir)).toEqual(["gen-1", "gen-2", "good", "lint"]);
-    expect(answer).toMatchObject({ kind: "done", commit: git(dir, "rev-parse", "HEAD"), warnings: [] });
+    // The role removed old.txt: the program put it back, so the commit does not hold the deletion, and the answer says so.
+    expect(answer).toMatchObject({
+      kind: "done",
+      commit: git(dir, "rev-parse", "HEAD"),
+      warnings: ['the role "implementer" deleted old.txt: the file was put back; to delete it, a human does it at the end'],
+    });
     expect(commits(dir)).toBe(2);
-    expect(committedFiles(dir)).toEqual(["old.txt", "src/new.ts", "work.txt"]);
+    expect(committedFiles(dir)).toEqual(["src/new.ts", "work.txt"]);
     expect(git(dir, "log", "-1", "--format=%s")).toBe("feat(task): add the work");
     expect(git(dir, "status", "--porcelain")).toBe("");
     expect(calls.map((c) => c.name)).toEqual(["implementer", "code-reviewer"]);

@@ -31,7 +31,7 @@ const MORE_CONFIGS: readonly string[] = [
   ".npmrc",
 ];
 
-const isMoreConfig = (path: string): boolean => MORE_CONFIGS.some((g) => globMatch(g, g.includes("/") ? path : basename(path)));
+export const isMoreConfig = (path: string): boolean => MORE_CONFIGS.some((g) => globMatch(g, g.includes("/") ? path : basename(path)));
 
 /** The dependency sections of a manifest, as in frozen-manifest.ts (to be merged with it too). */
 const DEP_SECTIONS: readonly (readonly string[])[] = [

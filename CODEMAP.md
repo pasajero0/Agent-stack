@@ -129,6 +129,7 @@ Layer: line takes only adapters, helpers and shared
 - `configs.ts` — Rule of check configs and manifests: a task does not change what the checks run or which packages it uses.
 - `copy.ts` — The copy of the switchboard that a run keeps, and the hash that says which settings the run had.
 - `cycle.ts` — task-cycle: walks the steps of one pipeline in the order of the file; one task in, a commit or a stop for a human out.
+- `deletions.ts` — Rule of deletion: a role does not delete or rename a file.
 - `guard-check.ts` — Is the guard of the switchboard in force?
 - `guards.ts` — What the program watches while a task runs: the files that hold its rules, the branch, HEAD, and a role that must not write.
 - `journal.ts` — The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing.
@@ -139,6 +140,7 @@ Layer: line takes only adapters, helpers and shared
 - `start.ts` — The checks before the first step.
 - `steps.ts` — Runs one step.
 - `types.ts` — What goes into task-cycle (a job and the role call) and what comes out (one answer with the record of each step).
+- `work-tree.ts` — The tree of the work tree for the line.
 - `writes.ts` — What a role may write: the kind of each changed file against `writes` in the roles file, then the rules against the base.
 
 ### src/mcp
@@ -475,8 +477,8 @@ Layer: helpers take nothing
 - src/line/switchboard → src/run/core/config: 1
 - src/line/task-cycle → src/line/switchboard: 7
 - src/line/task-cycle → src/run/adapters/env: 1
-- src/line/task-cycle → src/run/adapters/git: 9
-- src/line/task-cycle → src/run/blocks/check: 11
+- src/line/task-cycle → src/run/adapters/git: 12
+- src/line/task-cycle → src/run/blocks/check: 12
 - src/line/task-cycle → src/run/core/config: 2
 - src/line/task-cycle → src/run/core/run-file: 1
 - src/line/task-cycle → src/shared: 1

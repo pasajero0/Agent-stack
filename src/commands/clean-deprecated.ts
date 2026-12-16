@@ -1,8 +1,11 @@
 /**
  * `agent-stack clean-deprecated [--yes] [--message <header>]` (Q1): lists the files marked `@deprecated delete:`; with --yes removes them
  * in one commit `chore: remove deprecated files` whose body names each file and its reason, so `git revert` brings
- * them back. Refuses on a dirty tree and when a marked file is still imported. Only a human runs it.
+ * them back. Refuses on a dirty tree and when a marked file is still imported. Only a human runs it. It also prints the delete
+ * commands that agents asked for (`.claude/tmp/delete-later.txt`, written by guard-bash), and with --yes empties that list.
  */
+import { lstatSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { outOf } from "../utils/out-of.js";
 import { commitPaths, dirtyPaths, git } from "../run/adapters/git/git.js";
 import { markedFiles, markedLine, stillImported } from "../run/adapters/env/deprecated.js";
@@ -44,15 +47,63 @@ function bodyEntry(path: string, reason: string): string {
   return [...lines, line].join("\n");
 }
 
+/**
+ * The list of delete commands that guard-bash refused (`.claude/tmp/delete-later.txt`), or null when it is not a regular file
+ * in a real folder: a link is neither read nor emptied.
+ */
+function delayedFile(dir: string): string | null {
+  const folder = join(dir, ".claude", "tmp");
+  const file = join(folder, "delete-later.txt");
+  try {
+    return lstatSync(folder).isDirectory() && lstatSync(file).isFile() ? file : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The lines of the list as one text each: a tab is a space, other control characters are taken out. Empty when there is no list. */
+function delayedLines(dir: string): string[] {
+  const file = delayedFile(dir);
+  if (file === null) return [];
+  try {
+    return readFileSync(file, "utf8")
+      .split("\n")
+      .map((l) => l.replace(/\t/g, " ").replace(/[\u0000-\u001f\u007f-\u009f]/g, ""))
+      .filter((l) => l.trim() !== "");
+  } catch {
+    return [];
+  }
+}
+
+/** The list is empty after the human saw it and the work went through; the program never runs these commands. */
+function emptyDelayed(dir: string): void {
+  const file = delayedFile(dir);
+  if (file === null) return;
+  try {
+    writeFileSync(file, "");
+  } catch {
+    // A list that cannot be emptied stays; it is only a note.
+  }
+}
+
 export async function cleanDeprecatedCommand(options: CleanOptions, io: CleanIo = {}): Promise<0 | 1> {
   const dir = io.projectDir ?? process.cwd();
   const out = outOf(io);
   const marked = markedFiles(dir);
+  const asked = delayedLines(dir);
+  const showAsked = (): void => {
+    if (asked.length === 0) return;
+    out("agents asked to delete (not run):");
+    for (const l of asked) out(l);
+  };
   if (marked.length === 0) {
     out("no file is marked for deletion");
+    showAsked();
+    if (options.yes === true) emptyDelayed(dir);
     return 0;
   }
   for (const m of marked) out(markedLine(m));
+  showAsked();
   if (options.yes !== true) {
     out("nothing removed; run with --yes to remove these files in one commit");
     return 0;
@@ -83,6 +134,7 @@ export async function cleanDeprecatedCommand(options: CleanOptions, io: CleanIo 
     return 1;
   }
   out(`removed ${paths.length} file(s) in one commit; git revert ${(c.sha ?? "").slice(0, 7)} brings them back`);
+  emptyDelayed(dir);
   return 0;
 }
 

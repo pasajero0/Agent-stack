@@ -228,8 +228,10 @@ describe("writes: old tests (rule 4)", () => {
     const gates = copy(GATES);
     gates.testGlobs = [];
     const dir = setup({ gates, writes: ["code"] });
-    const a = await run(dir, (d) => rmSync(join(d, "a.test.js")));
+    // The deleted file is put back (a role does not delete), so the role also writes a file for the commit to hold.
+    const a = await run(dir, (d) => { rmSync(join(d, "a.test.js")); put(d, "work.txt", "good\n"); });
     expect(a.kind).toBe("done");
+    expect(existsSync(join(dir, "a.test.js"))).toBe(true);
   });
 });
 

@@ -176,3 +176,12 @@ never by compression.
 | 1523 | — | Spec step budget 15 min / 80 actions with stop and report | 0.6.1 cut the spec step 38 → 15 min; no explicit budget found |
 | 1618 | — | ThinkRail open questions (can a pi extension block a tool call; their "N calls, M files" summary) | Research questions, no owner action stated |
 | 1658 | — | Move "Under the driver" sections from skills into a role contract in the driver; "decide in the architecture review" | Review done in 0.6.7; not checked whether it decided this |
+
+## Left open on purpose (brief 14, deletion at the end)
+
+| Code | What it is | Why it stays open |
+| --- | --- | --- |
+| — | Deletes that guard-bash does not see: `node -e`, `python -c`, `rimraf`, `rsync --delete` | A blocklist names commands, not every program that can delete; the put-back after a role call of `task-cycle` still covers a file of the base |
+| — | A heredoc line that starts with `rm` is refused although it only writes a text | The quote cut does not read heredoc bodies; a false refusal costs one retry |
+| — | On macOS a rename that changes only the letter case is not seen | The file system is case-insensitive, so the tree shows no deletion |
+| — | A file replaced by a folder is not put back | `kindOf` says "other", not "gone"; the rule of the base does not cover it |

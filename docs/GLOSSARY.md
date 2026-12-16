@@ -382,6 +382,7 @@ it here first.
   In a file that starts with `#!`, the marker is on the second line.
   The implement role cannot delete a file, so it marks one and goes on (its rule is in `.claude/agents/implementer.md`).
   A file that cannot hold a comment stays unmarked: the role names it in its report.
+  guard-bash refuses a delete command of a subagent or a role and writes it to `.claude/tmp/delete-later.txt`; `clean-deprecated` prints that list and, with `--yes`, empties it.
   To rename or move a file, the role writes the full content at the new path, updates every reference, and marks the old file `@deprecated delete: renamed to <new path>`.
   The old file keeps its content, never an empty stub.
   The accept card lists every marked file of the working tree with its reason and the files that still import it.

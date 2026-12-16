@@ -6,12 +6,12 @@ import { changedSince, treeNow } from "./guards.js";
 import type { CommandRecord, Deps, RoleAnswer, RoleRequest, Run, StepResult, Task } from "./types.js";
 import { afterRole, beforeCommit, fresh, noted } from "./writes.js";
 
-/** Calls a role and says which files it changed during the call. */
-async function callRole(dir: string, request: RoleRequest, deps: Deps, heard: Heard): Promise<{ answer: RoleAnswer; wrote: string[] }> {
+/** Calls a role and says which files it changed during the call, and the tree before the call. */
+async function callRole(dir: string, request: RoleRequest, deps: Deps, heard: Heard): Promise<{ answer: RoleAnswer; wrote: string[]; before: string }> {
   const before = treeNow(dir);
   const answer = await deps.callRole(request);
   heard.answer = answer;
-  return { answer, wrote: changedSince(dir, before) };
+  return { answer, wrote: changedSince(dir, before), before };
 }
 
 /** The answer of the role, kept as soon as it is there: a failure after it must not lose its questions. */
@@ -43,11 +43,11 @@ async function roleStep(run: Run, who: { name: string; step: string }, deps: Dep
   const { attempt, feedback } = run;
   run.feedback = null;
   const request = { name, step, role, task, attempt, feedback, base: run.base, ...ranSinceWriter(run), ...(signal ? { signal } : {}) };
-  const { answer, wrote } = await callRole(projectDir, request, deps, heard);
+  const { answer, wrote, before } = await callRole(projectDir, request, deps, heard);
   const call = answer.call === undefined ? {} : { call: answer.call };
   // The notes of a role reach the final answer, not only the journal.
   run.warnings.push(...(answer.call?.warnings ?? []));
-  const { stop, warnings } = afterRole(run, name, wrote);
+  const { stop, warnings } = afterRole(run, name, wrote, before);
   const questions = answer.questions === undefined ? {} : { questions: answer.questions };
   return settle(run, answer, stop, { ...call, ...questions, ...noted(fresh(run, warnings)) });
 }

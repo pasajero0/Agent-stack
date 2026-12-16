@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { currentBranch, git, headSha, mustGit } from "../../run/adapters/git/git.js";
-import { workTree } from "../../run/blocks/check/test-files.js";
+import { lineWorkTree } from "./work-tree.js";
 
 /**
  * The files that decide the steps, the allowed commands and the rules of the roles. Read from the disk, not from git:
@@ -73,7 +73,7 @@ export function watchedChange(dir: string, was: Watched): string | null {
 
 /** The files of the work tree as one git tree; files that git ignores are not in it. */
 export function treeNow(dir: string): string {
-  const tree = workTree(dir);
+  const tree = lineWorkTree(dir);
   if (tree === null) throw new Error("git cannot read the state of the work tree");
   return tree;
 }
