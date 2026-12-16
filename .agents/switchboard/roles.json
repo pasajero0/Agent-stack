@@ -10,5 +10,33 @@
     "agent": "claude-code",
     "model": "opus",
     "writes": []
+  },
+  "doc-writer": {
+    "agent": "claude-code",
+    "model": "sonnet",
+    "effort": "medium",
+    "writes": ["docs"]
+  },
+  "spec-writer": {
+    "agent": "claude-code",
+    "model": "opus",
+    "effort": "high",
+    "writes": ["docs"]
+  },
+  "line-spec-reviewer": {
+    "agent": "claude-code",
+    "model": "opus",
+    "writes": []
+  },
+  "plan-writer": {
+    "agent": "claude-code",
+    "model": "opus",
+    "effort": "high",
+    "writes": ["docs"]
+  },
+  "plan-reviewer": {
+    "agent": "claude-code",
+    "model": "opus",
+    "writes": []
   }
 }
