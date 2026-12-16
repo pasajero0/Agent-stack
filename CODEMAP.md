@@ -142,6 +142,7 @@ Layer: line takes only adapters, helpers and shared
 - `run-folder.ts` — The folder of the runs of the line, and the folder of one run.
 - `start.ts` — The checks before the first step.
 - `steps.ts` — Runs one step.
+- `task-paths.ts` — The files of a task: the one rule for every place of the line that lists them.
 - `types.ts` — What goes into task-cycle (a job and the role call) and what comes out (one answer with the record of each step).
 - `unchecked.ts` — Code that no check saw: the run still ends as done, but it has no guarantees.
 - `work-tree.ts` — The tree of the work tree for the line.
@@ -471,6 +472,7 @@ Layer: helpers take nothing
 - src/commands → src/utils: 16
 - src/detect → src/utils: 1
 - src/line/roles → src/line/switchboard: 4
+- src/line/roles → src/line/task-cycle: 1
 - src/line/roles → src/run/adapters/claude: 2
 - src/line/roles → src/run/adapters/git: 1
 - src/line/roles → src/run/adapters/process: 2
@@ -481,7 +483,7 @@ Layer: helpers take nothing
 - src/line/switchboard → src/run/core/config: 1
 - src/line/task-cycle → src/line/switchboard: 10
 - src/line/task-cycle → src/run/adapters/env: 1
-- src/line/task-cycle → src/run/adapters/git: 15
+- src/line/task-cycle → src/run/adapters/git: 14
 - src/line/task-cycle → src/run/blocks/check: 12
 - src/line/task-cycle → src/run/core/config: 2
 - src/line/task-cycle → src/run/core/run-file: 3

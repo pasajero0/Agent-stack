@@ -1,7 +1,7 @@
 /** Code that no check saw: the run still ends as done, but it has no guarantees. */
-import { taskDiffPaths } from "../../run/adapters/git/git.js";
 import { isCheck, writesCode } from "../switchboard/rules.js";
 import { WRITE } from "../switchboard/words.js";
+import { taskPaths } from "./task-paths.js";
 import type { CommandRecord, Run } from "./types.js";
 import { wordOf } from "./writes.js";
 
@@ -22,7 +22,7 @@ function checkedLast(commands: CommandRecord[]): boolean {
 
 /** The note when the task changed a file that is not documentation and no check saw it; else null. */
 function uncheckedNote(run: Run): string | null {
-  const changed = taskDiffPaths(run.job.projectDir, run.base).some((p) => wordOf(run.config.testGlobs, p) !== WRITE.docs);
+  const changed = taskPaths(run.job.projectDir, run.base).some((p) => wordOf(run.config.testGlobs, p) !== WRITE.docs);
   return changed && !checkedLast(sinceWriter(run)) ? UNCHECKED : null;
 }
 

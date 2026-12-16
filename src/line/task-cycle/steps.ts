@@ -1,8 +1,9 @@
 /** Runs one step. Its keys in the file decide the kind: `role` calls a role, `run` runs commands, neither commits. */
-import { commitPaths, mustGit, normaliseHeader, taskDiffPaths } from "../../run/adapters/git/git.js";
+import { commitPaths, mustGit, normaliseHeader } from "../../run/adapters/git/git.js";
 import type { Step } from "../switchboard/types.js";
 import { commandStep } from "./commands.js";
 import { changedSince, treeNow } from "./guards.js";
+import { taskPaths } from "./task-paths.js";
 import type { CommandRecord, Deps, RoleAnswer, RoleRequest, Run, StepResult, Task } from "./types.js";
 import { afterRole, beforeCommit, fresh, noted } from "./writes.js";
 
@@ -79,7 +80,7 @@ function commitStep(run: Run): StepResult {
   const { stop, warnings } = beforeCommit(run);
   const notes = noted(fresh(run, warnings));
   if (stop !== null) return { ...stop, ...notes };
-  const paths = taskDiffPaths(dir, run.watched.lastCommit);
+  const paths = taskPaths(dir, run.watched.lastCommit);
   if (paths.length === 0) return { outcome: "blocked", reason: "the task changed no file; there is nothing to commit" };
   // The scope is that of a single task in the old driver.
   const header = normaliseHeader(run.commitText?.type ?? "chore", "task", run.commitText?.subject ?? defaultSubject(task));

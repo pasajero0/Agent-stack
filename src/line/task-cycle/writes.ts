@@ -1,11 +1,11 @@
 /** What a role may write: the kind of each changed file against `writes` in the roles file, then the rules against the base. */
-import { taskDiffPaths } from "../../run/adapters/git/git.js";
 import { isTestFile } from "../../run/blocks/check/frozen-config.js";
 import { named } from "../../run/blocks/check/frozen-manifest.js";
 import { WRITE, type WriteWord } from "../switchboard/words.js";
 import { configChanges } from "./configs.js";
 import { putBack } from "./deletions.js";
 import { oldTestChanges } from "./old-tests.js";
+import { taskPaths } from "./task-paths.js";
 import type { Run, StepResult } from "./types.js";
 
 /** A stop (or none) and the notes that this check made first. */
@@ -25,7 +25,7 @@ export function wordOf(testGlobs: string[], path: string): WriteWord {
 /** The rules against the base: old tests (stop `old-test`), then check configs and manifests (stop `blocked`). */
 function againstBase(run: Run): Checked {
   const { projectDir: dir } = run.job;
-  const diff = taskDiffPaths(dir, run.base);
+  const diff = taskPaths(dir, run.base);
   const tests = oldTestChanges(dir, run.base, run.config.testGlobs, diff);
   if (tests.length > 0) return { stop: { outcome: "old-test", reason: tests.join("\n") }, warnings: [] };
   const configs = configChanges(dir, run.base, run.config.testGlobs, diff);
