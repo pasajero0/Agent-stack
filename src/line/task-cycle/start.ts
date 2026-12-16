@@ -34,7 +34,11 @@ function roleProblems(board: Board, pipeline: Pipeline, deps: Deps): string[] {
 
 /** A step that runs only the command of the task can run nothing when the task has no verify. */
 function verifyProblems(pipeline: Pipeline, job: Job): string[] {
-  if (job.task.verify.trim() !== "") return [];
+  if (job.task.verify.trim() !== "") {
+    // A verify that no step runs would be a guarantee that nothing gives.
+    const used = pipeline.steps.some((s) => (s.run ?? []).includes(TASK_VERIFY));
+    return used ? [] : [`the pipeline "${job.pipeline}" has no step that runs the command of the task (${TASK_VERIFY}); leave out --verify, or add "${TASK_VERIFY}" to a step`];
+  }
   return pipeline.steps
     .filter((s) => s.run !== undefined && s.run.length > 0 && s.run.every((r) => r === TASK_VERIFY))
     .map((s) => `step "${s.step}" runs only the command of the task (${TASK_VERIFY}), and this task has no verify; give --verify "<command>", or add a command to the step`);

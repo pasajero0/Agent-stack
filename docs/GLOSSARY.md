@@ -189,6 +189,10 @@ it here first.
   code, health cannot run and exits 2. Without the `typescript` package or `src/` files, health shows no row.
 - **Switchboard** — the settings of the new line, in `.agents/switchboard/`: the pipelines (steps in order) and the roles
   (agent, model, what a role may write). A human edits them; the program decides when the line stops.
+- **Plan of the line (`PLAN.md`)** — the tasks of a story for the new line, beside `SPEC.md`: for each task its pipeline,
+  its criteria, its text and one verify command. A human accepts it and starts the tasks one by one. It is not the
+  `subtasks.json` of the driver.
+- **Epic file (`EPIC.md`)** — `docs/epics/<name>/EPIC.md`: the stories of an epic in order, each with its stage id.
 - **Index (`switchboard.json`)** — the one file of the switchboard that names its other files (`pipelines`, `roles`). A
   file in the folder that the index does not name is a mistake.
 - **Run with no guarantees** — a run of the new line that started, or went on, with the guard of the switchboard off:

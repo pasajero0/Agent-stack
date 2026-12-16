@@ -3,6 +3,7 @@ import { allowedCommandLines } from "../../run/adapters/claude/args.js";
 import type { CallCommands } from "../../run/adapters/claude/types.js";
 import { cleanCommand } from "../../run/core/config/allow-list.js";
 import { codemapBlocks, dataNotice, dataTag, loadAgent, portabilityLines } from "../../run/adapters/prompts/prompt-load.js";
+import { writesCode } from "../switchboard/rules.js";
 import { WRITE } from "../switchboard/words.js";
 import type { CommandRecord, RoleRequest } from "../task-cycle/types.js";
 import { agentFile } from "./problems.js";
@@ -83,6 +84,7 @@ function ranLines(request: RoleRequest): string[] {
 
 export function writerPrompt(f: Facts & { commands: CallCommands }): string {
   const { verify } = f.commands;
+  const code = writesCode(f.request.role);
   return [
     ...common(
       f,
@@ -92,8 +94,12 @@ export function writerPrompt(f: Facts & { commands: CallCommands }): string {
     ),
     "",
     verify.trim() === "" ? "This task has no verify command." : `The task's verify: \`${verify}\`.`,
-    testLine(f.commands),
-    "This task has no stage and no criterion ids; do not invent any; name the tests by behaviour. In TEST_CONFLICT the criterion is the sentence of the task.",
+    ...(code
+      ? [
+        testLine(f.commands),
+        "If the text of the task names criterion ids (AC-1), put them into the names of the tests that prove them; else name the tests by behaviour. Never invent an id. In TEST_CONFLICT the criterion is the id, or the sentence of the task.",
+      ]
+      : [`You write documentation only: do not run test files.${verify.trim() === "" ? "" : " You may run the task's verify."}`]),
     "",
     "Shell commands you may run (anything else is denied, so do not try it):",
     ...allowedCommandLines(f.commands),
@@ -103,7 +109,7 @@ export function writerPrompt(f: Facts & { commands: CallCommands }): string {
       "You cannot delete a file. If the task makes a file of the code unneeded, put `@deprecated delete: <reason>` in a comment on its first line (the second line, after `#!`), and say it in the report. Never mark a test file.",
     ] : []),
     "",
-    ...writeRules(f.request.role.writes, f.commands.testGlobs ?? []),
+    ...writeRules(f.request.role.writes, f.commands.testGlobs ?? [], code),
     "",
     "End with a report of what you did.",
   ].join("\n");

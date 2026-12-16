@@ -119,6 +119,22 @@ export const writes =
     return answer;
   };
 
+/**
+ * The verify a test gives by default: the one of most tests, unless the pipeline has no step that runs `task-verify`;
+ * the start refuses a verify that no step would run, so a pipeline of that kind gets none.
+ */
+export function defaultVerify(dir: string, pipeline: string): string {
+  const verify = "grep -q good work.txt";
+  try {
+    const all = JSON.parse(readFileSync(join(dir, ".agents/switchboard/pipelines.json"), "utf8")) as Record<string, { steps?: { run?: string[] }[] }>;
+    const steps = all[pipeline]?.steps;
+    if (steps === undefined) return verify;
+    return steps.some((s) => (s.run ?? []).includes("task-verify")) ? verify : "";
+  } catch {
+    return verify;
+  }
+}
+
 /** Runs the cycle with a list of plays for each role, one per call; a role with no play left answers ok. */
 export async function play(
   dir: string,
@@ -131,7 +147,7 @@ export async function play(
     {
       projectDir: dir,
       pipeline: more.pipeline ?? "task-cycle",
-      task: { id: "t1", text: "Write the work file", verify: "grep -q good work.txt", ...more.task },
+      task: { id: "t1", text: "Write the work file", verify: defaultVerify(dir, more.pipeline ?? "task-cycle"), ...more.task },
       ...(more.signal ? { signal: more.signal } : {}),
     },
     {

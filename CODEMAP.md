@@ -467,7 +467,7 @@ Layer: helpers take nothing
 - src/commands → src/usage: 4
 - src/commands → src/utils: 15
 - src/detect → src/utils: 1
-- src/line/roles → src/line/switchboard: 2
+- src/line/roles → src/line/switchboard: 4
 - src/line/roles → src/run/adapters/claude: 2
 - src/line/roles → src/run/adapters/git: 1
 - src/line/roles → src/run/adapters/process: 2

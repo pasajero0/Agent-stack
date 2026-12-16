@@ -7,6 +7,7 @@ import { roleSchemas, validateOutput } from "../../run/core/rules/schemas.js";
 import type { RunConfig } from "../../run/core/types/types-modules.js";
 import type { CallOutcome } from "../../run/core/types/types-call.js";
 import { dirname, join } from "node:path";
+import { writesCode } from "../switchboard/rules.js";
 import type { CallInfo, Deps, RoleAnswer, RoleRequest, Tokens } from "../task-cycle/types.js";
 import { interpret } from "./answer.js";
 import { taskDiff } from "./diff.js";
@@ -41,8 +42,9 @@ function specOf(request: RoleRequest, cfg: RunConfig): { spec: CallSpec; command
     test: cfg.commands.test,
     lint: cfg.commands.lint,
     verify: request.task.verify,
-    ...(cfg.commands.testFile === undefined ? {} : { testFile: cfg.commands.testFile }),
-    testGlobs: cfg.testGlobs,
+    // A role that writes no code has no test to run: it gets no test-file command.
+    ...(cfg.commands.testFile === undefined || !writesCode(request.role) ? {} : { testFile: cfg.commands.testFile }),
+    testGlobs: writesCode(request.role) ? cfg.testGlobs : [],
   };
   const schema = (kind: "implement" | "review"): Record<string, unknown> => {
     const { type, required, properties } = roleSchemas[kind];

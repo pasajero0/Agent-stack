@@ -8,7 +8,7 @@ import { claudeRoles } from "../../src/line/roles/call-role.js";
 import { taskCycle } from "../../src/line/task-cycle/cycle.js";
 import type { Answer, Deps, RoleRequest, Task } from "../../src/line/task-cycle/types.js";
 import type { Role } from "../../src/line/switchboard/types.js";
-import { git, put, repo } from "./cycle-fixtures.js";
+import { defaultVerify, git, put, repo } from "./cycle-fixtures.js";
 import { ROLES, type Json } from "./fixtures.js";
 
 const FAKE = fileURLToPath(new URL("../run/fake-claude.mjs", import.meta.url));
@@ -107,7 +107,7 @@ export async function cycle(
     {
       projectDir: dir,
       pipeline: "task-cycle",
-      task: task(),
+      task: task({ verify: defaultVerify(dir, "task-cycle") }),
       ...(more.journal === false ? {} : { journal: journalFile }),
       ...(more.signal ? { signal: more.signal } : {}),
     },

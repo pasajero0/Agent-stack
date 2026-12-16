@@ -462,10 +462,10 @@ describe("roles: what the first live check found (piece 5)", () => {
     expect(log[0]!.prompt).not.toContain("No command ran since");
   });
 
-  it("P5-2: a writer is told there is no stage and no criterion ids", async () => {
+  it("P5-2: a writer puts criterion ids of the task into test names, never invents one", async () => {
     const { log } = await call({ responses: [doneWith()] });
-    expect(log[0]!.prompt).toContain("This task has no stage and no criterion ids; do not invent any; name the tests by behaviour.");
-    expect(log[0]!.prompt).toContain("the criterion is the sentence of the task");
+    expect(log[0]!.prompt).toContain("If the text of the task names criterion ids (AC-1), put them into the names of the tests that prove them; else name the tests by behaviour. Never invent an id.");
+    expect(log[0]!.prompt).toContain("In TEST_CONFLICT the criterion is the id, or the sentence of the task.");
   });
 
   it("P5-3: with no testFile but a verify, the writer runs the verify and says which tests it did not run", async () => {

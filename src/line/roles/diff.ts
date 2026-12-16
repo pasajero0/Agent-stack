@@ -12,7 +12,8 @@ export function taskDiff(dir: string, base: string): string {
   const fresh = untrackedPaths(dir).map((p) => {
     let body: string;
     try {
-      body = readFileSync(join(dir, p), "utf8").slice(0, MAX_FILE_CHARS);
+      const text = readFileSync(join(dir, p), "utf8");
+      body = text.length > MAX_FILE_CHARS ? `${text.slice(0, MAX_FILE_CHARS)}\n(cut at ${MAX_FILE_CHARS} characters; read ${p} for the rest)` : text;
     } catch {
       body = "(unreadable)";
     }
