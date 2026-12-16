@@ -10,6 +10,9 @@
  * `AGENT_STACK_OWNER`; cleanup does not find it. On macOS a process that changed its title after its marked parent died is
  * not found either, because the line has no 2-second watch of the process list (the old driver has one).
  * `caffeinate -s` holds the machine awake only on AC power.
+ * On macOS `ps -E` hides the environment of Apple-signed programs (/bin/sleep, /bin/sh, tail): such a process is found only
+ * through a marked parent that is still alive, and an orphan of it is not found (defect 193); the 2-second process watch of the
+ * old driver is deferred together with the container idea.
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { keepAwake, type Spawner } from "../../run/adapters/process/keep-awake.js";

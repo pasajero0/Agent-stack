@@ -206,9 +206,9 @@ describe("machine: a real process that leaves the group of the check (18a, 3)", 
   const job = (dir: string) => ({ projectDir: dir, pipeline: "task-cycle", task: { id: ID, text: "Leave a process", verify: "" } });
   const pids: number[] = [];
 
-  /** `sleep 300` in a new session (it is in no process group of a check), with the mark of the run in its environment. */
+  /** A `node` that waits 300 s, in a new session (in no process group of a check), with the mark of the run. Not `sleep`: on macOS `ps -E` hides the environment of Apple-signed programs (defect 193). */
   function leave(): number {
-    const child = spawn("sleep", ["300"], { detached: true, stdio: "ignore", env: cleanEnv({ AGENT_STACK_OWNER: ownerMark(ID) }) });
+    const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 300000)"], { detached: true, stdio: "ignore", env: cleanEnv({ AGENT_STACK_OWNER: ownerMark(ID) }) });
     child.unref();
     const pid = child.pid ?? 0;
     pids.push(pid);
@@ -226,7 +226,7 @@ describe("machine: a real process that leaves the group of the check (18a, 3)", 
     }
   });
 
-  it("3: (a) `sleep 300` started in a new session with the mark is gone after the step", async () => {
+  it("3: (a) a `node` started in a new session with the mark is gone after the step", async () => {
     const dir = machineRepo([{ step: "noop", run: ["noop"] }]);
     const lines: string[][] = [];
     const reason = realProcesses.markCheck();
@@ -241,8 +241,8 @@ describe("machine: a real process that leaves the group of the check (18a, 3)", 
     const answer = await taskCycleLocked(job(dir), deps);
     expect(answer.kind).toBe("done");
     if (reason !== null) return;
-    expect(lines).toEqual([["cleanup: killed 1: sleep"]]);
-    expect(warningsOf(answer)).toContain("cleanup: killed 1: sleep");
+    expect(lines).toEqual([["cleanup: killed 1: node"]]);
+    expect(warningsOf(answer)).toContain("cleanup: killed 1: node");
     // SIGKILL is sent before the answer; the system takes the process away a moment later.
     for (let i = 0; i < 40 && alive(pid); i++) await new Promise((r) => setTimeout(r, 50));
     expect(alive(pid)).toBe(false);

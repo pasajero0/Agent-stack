@@ -276,6 +276,8 @@ it here first.
   gate:cleanup-off at the start of the run and at each resume, before the first step. The gate names the reason.
   A run of the line (`task-cycle`) cleans up after each step and at its end, and when it takes over the lock of a dead
   run. The switch `AGENT_STACK_SWEEP=0` turns off this job only; the answer then has one warning that names the switch.
+  Limit on macOS: `ps -E` hides the environment of Apple-signed programs (`sleep`, `sh`, `tail`), so an orphan of such a
+  program is not found (defect 193); it is found only through a marked parent that is still alive.
   `g` goes on without cleanup, and the driver records it in `run.json` `gates`; `c` cancels the run. If the run
   waits at another gate, `--answer g` comes first, then the answer for that gate.
 - **Stop mark** — the file `.claude/tmp/runs/<run id>/STOP`, written by `run --stop`. A live driver that sees it
