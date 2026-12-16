@@ -34,9 +34,14 @@ function warningLines(n: number, name: string, warnings: Warning[]): string[] {
     .flatMap((w, k) => [`    p${n}w${k}[${q(`WARNING: ${w.short}`)}]`, `    p${n}w${k}:::warn`, `    p${n}s${w.step} -.- p${n}w${k}`]);
 }
 
-function pipelineLines(n: number, name: string, p: Pipeline, warnings: Warning[]): string[] {
+/** The name of a pipeline, with its gate when it has one: `plan (after: spec)`. The one place that says it. */
+export const gatedName = (name: string, after: string[] | undefined): string => (after === undefined || after.length === 0 ? name : `${name} (after: ${after.join(", ")})`);
+
+function pipelineLines(n: number, name: string, p: Pipeline, around: { warnings: Warning[]; after: string[] | undefined }): string[] {
+  const { warnings } = around;
   const id = (s: Step): string => `p${n}s${s.index}`;
-  const title = p.attempts !== undefined ? `${name} · attempts in all: ${p.attempts}` : name;
+  const shown = gatedName(name, around.after);
+  const title = p.attempts !== undefined ? `${shown} · attempts in all: ${p.attempts}` : shown;
   const lines = [`  subgraph p${n}[${q(title)}]`];
   for (const s of p.steps) lines.push(`    ${id(s)}[${q(boxLabel(s))}]`);
   p.steps.slice(1).forEach((s, i) => lines.push(`    ${id(p.steps[i]!)} --> ${id(s)}`));
@@ -54,7 +59,7 @@ function pipelineLines(n: number, name: string, p: Pipeline, warnings: Warning[]
 export function drawBoard(board: Board, warnings: Warning[]): string[] {
   const lines = ["flowchart TD"];
   let n = 0;
-  for (const [name, p] of board.pipelines) lines.push(...pipelineLines(n++, name, p, warnings));
+  for (const [name, p] of board.pipelines) lines.push(...pipelineLines(n++, name, p, { warnings, after: board.gates.get(name) }));
   if (board.pipelines.size > 0) lines.push(`  ${HUMAN_CLASS}`);
   if (warnings.length > 0) lines.push(`  ${WARN_CLASS}`);
   return lines;

@@ -7,11 +7,14 @@ import { updateCommand } from "../../src/commands/update.js";
 import { buildHarnessFiles } from "../../src/claude/harness.js";
 import { buildSandboxBlock, HARNESS_WRITE_PATHS, SECRET_FOLDERS } from "../../src/claude/sandbox.js";
 import { TS_PARAMS } from "../hooks/fixture.js";
+import { EXPECTED_HARNESS_WRITE_PATHS } from "./harness-paths.js";
 import { pinPlatform } from "./pin-platform.js";
 
 pinPlatform();
 
-const HARNESS = ["./.claude/gates.json", "./.claude/bin", "./CLAUDE.md", "./.agents/switchboard"];
+const HARNESS = [...EXPECTED_HARNESS_WRITE_PATHS];
+/** A deliberate subset: the user took `./.claude/bin` out, and it stays out. */
+const WITHOUT_BIN = HARNESS.filter((p) => p !== "./.claude/bin");
 const KEPT = "  kept your setting in settings.json — ";
 const writable = (entry: string): string =>
   `${entry} is writable by Bash inside the sandbox: it is not in sandbox.filesystem.denyWrite`;
@@ -54,8 +57,8 @@ function filesystemWith(fs: unknown): void {
 }
 
 describe("Q1: the built block", () => {
-  it("Q1: the constant holds the four harness places in order", () => {
-    expect([...HARNESS_WRITE_PATHS]).toEqual(HARNESS);
+  it("Q1: the constant is the expected list of harness places, in order", () => {
+    expect([...HARNESS_WRITE_PATHS]).toEqual([...EXPECTED_HARNESS_WRITE_PATHS]);
   });
 
   it("Q1: denyWrite holds the four entries between denyRead and allowWrite", () => {
@@ -114,13 +117,13 @@ describe("Q1: update and denyWrite", () => {
   });
 
   it("Q1: a removed harness entry stays removed and warns on every run", async () => {
-    filesystemWith({ denyRead: [...SECRET_FOLDERS], denyWrite: ["./.claude/gates.json", "./CLAUDE.md", "./.agents/switchboard"] });
+    filesystemWith({ denyRead: [...SECRET_FOLDERS], denyWrite: WITHOUT_BIN });
     await updateCommand();
-    expect(fsOf().denyWrite).toEqual(["./.claude/gates.json", "./CLAUDE.md", "./.agents/switchboard"]);
+    expect(fsOf().denyWrite).toEqual(WITHOUT_BIN);
     expect(warnings()).toEqual([writable("./.claude/bin")]);
     capture();
     await updateCommand();
-    expect(fsOf().denyWrite).toEqual(["./.claude/gates.json", "./CLAUDE.md", "./.agents/switchboard"]);
+    expect(fsOf().denyWrite).toEqual(WITHOUT_BIN);
     expect(warnings()).toEqual([writable("./.claude/bin")]);
     expect(manifestSandbox().denyWrite).toEqual(HARNESS);
   });

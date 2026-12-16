@@ -2,6 +2,7 @@
 import { dirtyPaths } from "../../run/adapters/git/git.js";
 import type { Step } from "../switchboard/types.js";
 import type { StopName } from "../switchboard/words.js";
+import { isMarkPath } from "./acceptance-mark.js";
 import { guardProblem } from "./guard-check.js";
 import { watchedChange } from "./guards.js";
 import { copySwitchboard } from "./copy.js";
@@ -26,7 +27,7 @@ function done(run: Run): Answer {
     run.guaranteed = false;
     run.warnings.push(unchecked);
   }
-  const left = dirtyPaths(run.job.projectDir);
+  const left = dirtyPaths(run.job.projectDir).filter((p) => !isMarkPath(p));
   const all = left.length > 0 ? [...run.warnings, `changed files are not committed: ${left.join(", ")}`] : run.warnings;
   const warnings = [...new Set(all)];
   const made = run.records.flatMap((r) => r.commit ?? []);

@@ -5,12 +5,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { generateCommand } from "../../src/commands/generate.js";
 import { updateCommand } from "../../src/commands/update.js";
+import { EXPECTED_HARNESS_WRITE_PATHS } from "./harness-paths.js";
 import { pinPlatform } from "./pin-platform.js";
 
 pinPlatform();
 
+/** A deliberate subset: what a project made before the switchboard path had. */
 const OLD = ["./.claude/gates.json", "./.claude/bin", "./CLAUDE.md"];
+const ALL = [...EXPECTED_HARNESS_WRITE_PATHS];
+/** What `update` adds to such a project. */
+const ADDED = ALL.filter((p) => !OLD.includes(p));
 const FOURTH = "./.agents/switchboard";
+const WITHOUT_FOURTH = ALL.filter((p) => p !== FOURTH);
 const COLOUR = new RegExp("\\u001b\\[[0-9;]*m", "g");
 
 const dirs: string[] = [];
@@ -64,15 +70,15 @@ describe("the fourth harness path", () => {
   it("a project made before it (three entries, three recorded) gets the fourth in both, with no warning", async () => {
     setLists(OLD, OLD);
     await updateCommand();
-    expect(fsOf().denyWrite).toEqual([...OLD, FOURTH]);
-    expect(manifestSandbox().denyWrite).toEqual([...OLD, FOURTH]);
+    expect(fsOf().denyWrite).toEqual([...OLD, ...ADDED]);
+    expect(manifestSandbox().denyWrite).toEqual([...OLD, ...ADDED]);
     expect(warnings()).toEqual([]);
   });
 
   it("the user removed it after it was recorded: update keeps it removed and warns", async () => {
-    setLists(OLD, [...OLD, FOURTH]);
+    setLists(WITHOUT_FOURTH, ALL);
     await updateCommand();
-    expect(fsOf().denyWrite).toEqual(OLD);
+    expect(fsOf().denyWrite).toEqual(WITHOUT_FOURTH);
     expect(warnings()).toEqual([`${FOURTH} is writable by Bash inside the sandbox: it is not in sandbox.filesystem.denyWrite`]);
   });
 });

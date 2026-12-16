@@ -3,6 +3,7 @@ import { buildHarnessFiles } from "../../src/claude/harness.js";
 import { buildSandboxBlock, detectedDomains, SECRET_FOLDERS } from "../../src/claude/sandbox.js";
 import type { HarnessParams } from "../../src/detect/harness-params.js";
 import { TS_PARAMS } from "../hooks/fixture.js";
+import { EXPECTED_HARNESS_WRITE_PATHS } from "./harness-paths.js";
 
 // The Contract's secret folders, in order (docs/specs/sandbox1/SPEC.md).
 const SECRETS = [
@@ -37,10 +38,7 @@ const CONTRACT_BLOCK = `  "sandbox": {
         "~/.config/gh"
       ],
       "denyWrite": [
-        "./.claude/gates.json",
-        "./.claude/bin",
-        "./CLAUDE.md",
-        "./.agents/switchboard"
+${EXPECTED_HARNESS_WRITE_PATHS.map((p) => `        "${p}"`).join(",\n")}
       ],
       "allowWrite": [
         "~/Library/pnpm/store",
@@ -70,9 +68,10 @@ function sandboxLines(settings: string): string[] {
 }
 
 describe("sandbox1: the generated sandbox block", () => {
-  it("sandbox1 AC-1: settings.json holds the exact 38-line Contract block for pnpm + gh", () => {
+  it("sandbox1 AC-1: settings.json holds the exact Contract block for pnpm + gh", () => {
     const lines = sandboxLines(content(TS_PARAMS, ".claude/settings.json"));
-    expect(lines).toHaveLength(38);
+    // The 34 fixed lines of the block, plus one line per harness write path.
+    expect(lines).toHaveLength(34 + EXPECTED_HARNESS_WRITE_PATHS.length);
     expect(lines.join("\n")).toBe(CONTRACT_BLOCK);
   });
 
@@ -98,7 +97,7 @@ describe("sandbox1: the generated sandbox block", () => {
       enabled: true,
       allowUnsandboxedCommands: false,
       failIfUnavailable: true,
-      filesystem: { denyRead: SECRETS, denyWrite: ["./.claude/gates.json", "./.claude/bin", "./CLAUDE.md", "./.agents/switchboard"] },
+      filesystem: { denyRead: SECRETS, denyWrite: [...EXPECTED_HARNESS_WRITE_PATHS] },
       network: { allowedDomains: ["a.com"] },
     });
   });
@@ -122,7 +121,7 @@ describe("sandbox1: the generated sandbox block", () => {
     const m = JSON.parse(content(TS_PARAMS, ".claude/.harness.json"));
     expect(m.generatedSandbox).toEqual({
       denyRead: SECRETS,
-      denyWrite: ["./.claude/gates.json", "./.claude/bin", "./CLAUDE.md", "./.agents/switchboard"],
+      denyWrite: [...EXPECTED_HARNESS_WRITE_PATHS],
       allowedDomains: ["registry.npmjs.org", "github.com", "api.github.com"],
       allowWrite: ["~/Library/pnpm/store", "~/Library/Caches/pnpm", "~/.local/share/pnpm/store", "~/.cache/pnpm"],
     });

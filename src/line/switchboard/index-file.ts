@@ -10,9 +10,12 @@ export const INDEX_FILE = "switchboard.json";
 export interface Files {
   pipelines: string;
   roles: string;
+  /** The file of the gates; absent when the index has no `gates` key: then no pipeline waits for a human. */
+  gates?: string;
 }
 
-const KEYS = ["pipelines", "roles"] as const;
+const KEYS = ["pipelines", "roles", "gates"] as const;
+type Key = (typeof KEYS)[number];
 
 /** What a missing index tells: the two keys to write. */
 export const MISSING_INDEX = `${INDEX_FILE}: the file is missing; write ${BOARD_DIR}/${INDEX_FILE} with {"pipelines": "./pipelines.json", "roles": "./roles.json"}`;
@@ -53,17 +56,22 @@ function pathOf(key: string, name: string, listed: Set<string>): { rel: string }
 }
 
 /** The mistakes of the files of the index, given the listing; the files when each key is usable. */
-function checkFiles(dir: string, given: Record<(typeof KEYS)[number], string>, listed: Listed): { files: Files | null; mistakes: string[] } {
-  const found = KEYS.map((k) => ({ key: k, path: pathOf(k, given[k], listed.files) }));
+function checkFiles(dir: string, given: Partial<Record<Key, string>>, listed: Listed): { files: Files | null; mistakes: string[] } {
+  // `pipelines` and `roles` are required by the shape; `gates` is named only when the index has the key.
+  const found = KEYS.flatMap((k) => (given[k] === undefined ? [] : [{ key: k, path: pathOf(k, given[k], listed.files) }]));
   const mistakes = found.flatMap((f) => ("why" in f.path ? [f.path.why] : []));
   if (mistakes.length > 0) return { files: null, mistakes };
-  const named = found.map((f) => ("rel" in f.path ? f.path.rel : ""));
-  const [p = "", r = ""] = named;
-  if (p === r) mistakes.push(say(`pipelines and roles name the same file "${p}"; each key needs its own file`));
-  for (const rel of named) if (statSync(join(dir, BOARD_DIR, rel)).nlink > 1) mistakes.push(say(`"${rel}" has more than one hard link; keep one name for it`));
-  const lone = [...listed.files].filter((f) => f !== INDEX_FILE && !named.includes(f)).sort();
+  const named = found.map((f) => ({ key: f.key, rel: "rel" in f.path ? f.path.rel : "" }));
+  named.forEach((a, i) => {
+    for (const b of named.slice(i + 1)) if (a.rel === b.rel) mistakes.push(say(`${a.key} and ${b.key} name the same file "${a.rel}"; each key needs its own file`));
+  });
+  for (const { rel } of named) if (statSync(join(dir, BOARD_DIR, rel)).nlink > 1) mistakes.push(say(`"${rel}" has more than one hard link; keep one name for it`));
+  const rels = named.map((n) => n.rel);
+  const lone = [...listed.files].filter((f) => f !== INDEX_FILE && !rels.includes(f)).sort();
   mistakes.push(...lone.map((f) => say(`"${f}" lies in the folder and the index does not name it; name it, or move it away`)));
-  return { files: { pipelines: p, roles: r }, mistakes };
+  const relOf = (key: Key): string | undefined => named.find((n) => n.key === key)?.rel;
+  const gates = relOf("gates");
+  return { files: { pipelines: relOf("pipelines") ?? "", roles: relOf("roles") ?? "", ...(gates === undefined ? {} : { gates }) }, mistakes };
 }
 
 /** The paths of a valid index; every mistake goes to `mistakes`, and null means the files cannot be read. */
@@ -86,7 +94,7 @@ export function filesOf(dir: string, value: unknown, mistakes: string[]): Files 
       mistakes.push(say(`the index must be named exactly ${INDEX_FILE}`));
       return null;
     }
-    const checked = checkFiles(dir, value as Record<(typeof KEYS)[number], string>, listed);
+    const checked = checkFiles(dir, value as Partial<Record<Key, string>>, listed);
     mistakes.push(...checked.mistakes);
     return checked.files;
   } catch (e) {

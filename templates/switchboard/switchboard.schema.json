@@ -8,6 +8,7 @@
   "properties": {
     "$schema": { "type": "string", "description": "The path of this schema, for editor hints." },
     "pipelines": { "type": "string", "minLength": 1, "description": "The file of the pipelines, for example ./pipelines.json." },
-    "roles": { "type": "string", "minLength": 1, "description": "The file of the roles, for example ./roles.json." }
+    "roles": { "type": "string", "minLength": 1, "description": "The file of the roles, for example ./roles.json." },
+    "gates": { "type": "string", "minLength": 1, "description": "Optional. The file of the gates, for example ./gates.json. Without it no pipeline waits for a human." }
   }
 }

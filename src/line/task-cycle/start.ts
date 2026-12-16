@@ -2,11 +2,12 @@
 import { dirtyPaths, git } from "../../run/adapters/git/git.js";
 import { loadRunConfig } from "../../run/core/config/config.js";
 import { loadBoard } from "../switchboard/load.js";
-import { checkRules } from "../switchboard/rules.js";
+import { checkRules, type Findings } from "../switchboard/rules.js";
 import { hint } from "../switchboard/suggest.js";
 import { TASK_VERIFY } from "../switchboard/words.js";
 import { guardProblem, guardWarning } from "./guard-check.js";
-import { watch } from "./guards.js";
+import { watch, type Watched } from "./guards.js";
+import { acceptedLine, gateCheck, isMarkPath, type Mark } from "./acceptance-mark.js";
 import type { Board, Pipeline } from "../switchboard/types.js";
 import type { Deps, Job, Run } from "./types.js";
 
@@ -18,7 +19,7 @@ const no = (...reasons: string[]): Started => ({ ok: false, reasons });
 function gitProblem(dir: string, branch: string | null, baseBranch: string): string | null {
   if (branch === null) return "HEAD is detached; check out the branch of the task";
   if (branch === baseBranch) return `the current branch is the base branch "${baseBranch}"; check out a branch for the task`;
-  const dirty = dirtyPaths(dir);
+  const dirty = dirtyPaths(dir).filter((p) => !isMarkPath(p));
   return dirty.length > 0 ? `the working tree is not clean; commit or stash: ${dirty.join(", ")}` : null;
 }
 
@@ -65,15 +66,33 @@ function check(job: Job, deps: Deps): Started {
   if (all.length > 0) return no(...all);
   const pipeline = board.pipelines.get(job.pipeline);
   if (pipeline === undefined) return no(`${board.files.pipelines} has no pipeline "${job.pipeline}"; ${hint(job.pipeline, [...board.pipelines.keys()])}`);
-  const unfit = [...roleProblems(board, pipeline, deps), ...verifyProblems(pipeline, job)];
+  const gate = gateCheck(dir, job.pipeline, board.gates.get(job.pipeline), job.after);
+  const unfit = [...("problems" in gate ? gate.problems : []), ...roleProblems(board, pipeline, deps), ...verifyProblems(pipeline, job)];
   if (unfit.length > 0) return no(...unfit);
+  return build(job, { board, pipeline, found, watched, mark: "mark" in gate ? gate.mark : null });
+}
+
+/** What the checks of the start found, for the run that follows. */
+interface Checked {
+  board: Board;
+  pipeline: Pipeline;
+  found: Findings;
+  watched: Watched;
+  /** The accepted run the start builds on; null for a pipeline with no gate. */
+  mark: Mark | null;
+}
+
+/** The last checks (git, the guard) and the run itself. The task text names the accepted input, when there is one. */
+function build(job: Job, c: Checked): Started {
+  const dir = job.projectDir;
   const config = loadRunConfig(dir);
-  const problem = gitProblem(dir, watched.branch, config.baseBranch);
+  const problem = gitProblem(dir, c.watched.branch, config.baseBranch);
   if (problem !== null) return no(problem);
   const off = guardProblem(dir);
-  const warnings = [...(off === null ? [] : [guardWarning(off)]), ...(job.notes ?? []), ...found.warnings.filter((w) => w.pipeline === job.pipeline).map((w) => w.text)];
-  const files = { pipeline, roles: board.roles ?? new Map(), commands: board.commands, config, boardFiles: board.files };
-  return { ok: true, run: { job, ...files, base: watched.lastCommit, watched, attempt: 1, guaranteed: off === null, switchboard: null, feedback: null, commitText: null, records: [], warnings } };
+  const warnings = [...(off === null ? [] : [guardWarning(off)]), ...(job.notes ?? []), ...c.found.warnings.filter((w) => w.pipeline === job.pipeline).map((w) => w.text)];
+  const files = { pipeline: c.pipeline, roles: c.board.roles ?? new Map(), commands: c.board.commands, config, boardFiles: c.board.files };
+  const given = c.mark === null ? job : { ...job, task: { ...job.task, text: `${job.task.text}\n\n${acceptedLine(c.mark)}` } };
+  return { ok: true, run: { job: given, ...files, base: c.watched.lastCommit, watched: c.watched, attempt: 1, guaranteed: off === null, switchboard: null, feedback: null, commitText: null, records: [], warnings } };
 }
 
 export function start(job: Job, deps: Deps): Started {

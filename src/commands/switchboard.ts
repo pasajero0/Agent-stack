@@ -3,7 +3,7 @@
  * mistake, and prints one line per pipeline, or with --diagram the Mermaid text. It only reads; it writes no file.
  */
 import { outOf } from "../utils/out-of.js";
-import { drawBoard } from "../line/switchboard/diagram.js";
+import { drawBoard, gatedName } from "../line/switchboard/diagram.js";
 import { loadBoard } from "../line/switchboard/load.js";
 import { checkRules } from "../line/switchboard/rules.js";
 
@@ -31,7 +31,7 @@ export async function switchboardCommand(options: SwitchboardOptions, io: Switch
     for (const l of drawBoard(board, found.warnings)) out(l);
     return 0;
   }
-  for (const [name, p] of board.pipelines) out(`${name}: ${p.steps.map((s) => s.step).join(" → ")}`);
+  for (const [name, p] of board.pipelines) out(`${gatedName(name, board.gates.get(name))}: ${p.steps.map((s) => s.step).join(" → ")}`);
   for (const w of found.warnings) out(`warning: ${board.files.pipelines}: ${w.pipeline}: ${w.text}`);
   return 0;
 }

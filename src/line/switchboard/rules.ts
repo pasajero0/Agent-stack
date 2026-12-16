@@ -120,10 +120,60 @@ function writesRule(board: Board, out: string[]): void {
   }
 }
 
+/** The commit step is the one with no role and no run: it commits what the steps before it made. */
+const isCommitStep = (s: Step): boolean => s.role === undefined && s.run === undefined;
+
+/** A run with no commit cannot be accepted, so a gate that waits only for pipelines with no commit step never opens. */
+function neverOpens(board: Board, after: string[]): boolean {
+  const waits = after.flatMap((a) => board.pipelines.get(a) ?? []);
+  return waits.length > 0 && waits.every((p) => !p.steps.some(isCommitStep));
+}
+
+/** The gates that wait in a loop, each loop once, as `a → b → a`: a pipeline that waits for itself, through others, never starts. */
+function cycles(gates: Map<string, string[]>): string[] {
+  const found = new Map<string, string>();
+  const walk = (name: string, path: string[]): void => {
+    const at = path.indexOf(name);
+    if (at >= 0) {
+      const loop = path.slice(at);
+      // The same loop is found from each of its members: it is kept once, under its sorted names.
+      const key = [...loop].sort().join(",");
+      if (!found.has(key)) found.set(key, [...loop, name].join(" → "));
+      return;
+    }
+    for (const next of gates.get(name) ?? []) if (next !== name && gates.has(next)) walk(next, [...path, name]);
+  };
+  for (const name of gates.keys()) walk(name, []);
+  return [...found.values()];
+}
+
+function openRule(board: Board, file: string, name: string, after: string[]): string[] {
+  if (!neverOpens(board, after)) return [];
+  return [`${file}: ${name}.after: ${after.join(", ")} has no commit step, so no run of it can be accepted and the gate never opens; name a pipeline with a commit step`];
+}
+
+/** The rules of the gates file: a name that is not a pipeline, a pipeline that waits for itself, a loop of gates. */
+function gateRules(board: Board, out: string[]): void {
+  const file = board.files.gates;
+  if (file === undefined) return;
+  const known = [...board.pipelines.keys()];
+  const has = known.length > 0 ? known.join(", ") : "none";
+  for (const [name, after] of board.gates) {
+    if (!board.pipelines.has(name)) out.push(`${file}: ${name}: is not a pipeline of ${board.files.pipelines}; it has: ${has}; fix the name, or remove the gate`);
+    for (const a of after) {
+      if (a === name) out.push(`${file}: ${name}.after: names the pipeline itself; a pipeline cannot wait for its own run`);
+      else if (!board.pipelines.has(a)) out.push(`${file}: ${name}.after: "${a}" is not a pipeline of ${board.files.pipelines}; it has: ${has}; fix the name`);
+    }
+  }
+  for (const [name, after] of board.gates) out.push(...openRule(board, file, name, after));
+  for (const loop of cycles(board.gates)) out.push(`${file}: the gates make a cycle: ${loop}; no pipeline of it could start, remove one name from an \`after\``);
+}
+
 export function checkRules(board: Board): Findings {
   const mistakes: string[] = [];
   const warnings: Warning[] = [];
   gatesRule(board, mistakes);
+  gateRules(board, mistakes);
   writesRule(board, mistakes);
   for (const [name, p] of board.pipelines) {
     pipelineRules(board, name, p, mistakes);

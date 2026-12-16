@@ -41,7 +41,7 @@
 
 `bin/cli.mjs` → `dist/index.js` → `src/index.ts` → `src/cli.ts` → `src/commands`
 
-Command files wired in `src/cli.ts`: `src/commands/clean-deprecated.ts`, `src/commands/detect.ts`, `src/commands/generate.ts`, `src/commands/init.ts`, `src/commands/mcp.ts`, `src/commands/metrics.ts`, `src/commands/run.ts`, `src/commands/switchboard.ts`, `src/commands/sync.ts`, `src/commands/task-cycle.ts`, `src/commands/update.ts`, `src/commands/usage.ts`.
+Command files wired in `src/cli.ts`: `src/commands/accept.ts`, `src/commands/clean-deprecated.ts`, `src/commands/detect.ts`, `src/commands/generate.ts`, `src/commands/init.ts`, `src/commands/mcp.ts`, `src/commands/metrics.ts`, `src/commands/run.ts`, `src/commands/switchboard.ts`, `src/commands/sync.ts`, `src/commands/task-cycle.ts`, `src/commands/update.ts`, `src/commands/usage.ts`.
 
 ## Folders of src/
 
@@ -74,6 +74,7 @@ Layer: installer does not use the driver
 
 Layer: —
 
+- `accept.ts` — `agent-stack accept <run-id> [--yes]`: a human accepts a finished run of the line; the mark `.agents/accepted/<run-id>.json` lets a gated pipeline start with `--after <run-id>`.
 - `clean-deprecated.ts` — `agent-stack clean-deprecated [--yes] [--message <header>]` (Q1): lists the files marked `@deprecated delete:`; with --yes removes them in one commit `chore: remove deprecated files` whose body names each file and its reason, so `git revert` brings them back.
 - `detect.ts` — The `detect` command: it prints the Claude Code install, the sandbox tools and the project facts.
 - `generate.ts` — The `generate` command: it writes the harness files into the repository.
@@ -125,6 +126,8 @@ Layer: line takes only adapters, helpers and shared
 
 Layer: line takes only adapters, helpers and shared
 
+- `accept.ts` — `agent-stack accept <run-id>`: reads the journal of a finished run, shows what it made, and writes the acceptance mark of a human.
+- `acceptance-mark.ts` — The acceptance mark of a run (`.agents/accepted/<run-id>.json`, written only by `agent-stack accept`) and the checks of a gated start against it.
 - `commands.ts` — A step with `run`: the named commands one after another, each checked against the allow list first.
 - `configs.ts` — Rule of check configs and manifests: a task does not change what the checks run or which packages it uses.
 - `copy.ts` — The copy of the switchboard that a run keeps, and the hash that says which settings the run had.
@@ -444,7 +447,7 @@ Layer: helpers take nothing
 
 ## Folder imports (runtime only)
 
-- src → src/commands: 12
+- src → src/commands: 13
 - src → src/shared: 1
 - src/claude → src/detect: 1
 - src/claude → src/shared: 5
@@ -453,7 +456,7 @@ Layer: helpers take nothing
 - src/commands → src/detect: 3
 - src/commands → src/line/roles: 1
 - src/commands → src/line/switchboard: 3
-- src/commands → src/line/task-cycle: 3
+- src/commands → src/line/task-cycle: 4
 - src/commands → src/mcp: 4
 - src/commands → src/run/adapters/env: 2
 - src/commands → src/run/adapters/git: 3
@@ -465,7 +468,7 @@ Layer: helpers take nothing
 - src/commands → src/run/reports/stats: 3
 - src/commands → src/shared: 2
 - src/commands → src/usage: 4
-- src/commands → src/utils: 15
+- src/commands → src/utils: 16
 - src/detect → src/utils: 1
 - src/line/roles → src/line/switchboard: 4
 - src/line/roles → src/run/adapters/claude: 2
@@ -478,12 +481,12 @@ Layer: helpers take nothing
 - src/line/switchboard → src/run/core/config: 1
 - src/line/task-cycle → src/line/switchboard: 10
 - src/line/task-cycle → src/run/adapters/env: 1
-- src/line/task-cycle → src/run/adapters/git: 13
+- src/line/task-cycle → src/run/adapters/git: 15
 - src/line/task-cycle → src/run/blocks/check: 12
 - src/line/task-cycle → src/run/core/config: 2
-- src/line/task-cycle → src/run/core/run-file: 1
+- src/line/task-cycle → src/run/core/run-file: 3
 - src/line/task-cycle → src/shared: 1
-- src/line/task-cycle → src/utils: 1
+- src/line/task-cycle → src/utils: 3
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1
 - src/run/adapters/claude → src/run/adapters/process: 2

@@ -97,7 +97,7 @@ export function writerPrompt(f: Facts & { commands: CallCommands }): string {
     ...(code
       ? [
         testLine(f.commands),
-        "If the text of the task names criterion ids (AC-1), put them into the names of the tests that prove them; else name the tests by behaviour. Never invent an id. In TEST_CONFLICT the criterion is the id, or the sentence of the task.",
+        "If the text of the task names criterion ids (AC-1), name each test that proves one `<stage> AC-<n>: <behaviour>`, with the stage id of the spec (for example `settings1 AC-6: ...`); the trace check finds a test only by that form. Else name the tests by behaviour. Never invent an id. In TEST_CONFLICT the criterion is the id, or the sentence of the task.",
       ]
       : [`You write documentation only: do not run test files.${verify.trim() === "" ? "" : " You may run the task's verify."}`]),
     "",

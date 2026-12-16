@@ -9,6 +9,7 @@ import { syncCommand } from "./commands/sync.js";
 import { usageCommand } from "./commands/usage.js";
 import { runAction } from "./commands/run.js";
 import { cleanDeprecatedAction } from "./commands/clean-deprecated.js";
+import { acceptCommand } from "./commands/accept.js";
 import { switchboardCommand } from "./commands/switchboard.js";
 import { DEFAULT_PIPELINE, taskCycleCommand } from "./commands/task-cycle.js";
 import { metricsAction, metricsArchiveAction } from "./commands/metrics.js";
@@ -110,7 +111,15 @@ program
   .argument("<text>", "the task")
   .option("--verify <command>", "the command that proves the task")
   .option("--pipeline <name>", "the name of a pipeline in the pipelines file of the switchboard", DEFAULT_PIPELINE)
+  .option("--after <run-id>", "the run a human accepted (agent-stack accept); a pipeline with a gate starts only with it")
   .action(async (text: string, options) => process.exit(await taskCycleCommand(text, options)));
+
+program
+  .command("accept")
+  .description("Accept a finished run of the line, so a gated pipeline can start after it; a human runs it in their own terminal")
+  .argument("<run-id>", "the id of a run that ended done with a commit")
+  .option("--yes", "do not ask: the human has read what the run made (needed when there is no terminal)")
+  .action(async (runId: string, options) => process.exit(await acceptCommand(runId, options)));
 
 const metrics = program
   .command("metrics")

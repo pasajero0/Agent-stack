@@ -128,8 +128,8 @@ if printf '%s' "$cmd_unquoted" | grep -Eq "${CMD_START}${DRIVER}" &&
   exit 2
 fi
 
-# `agent-stack init`, `generate`, `update` and `sync` write the switchboard and the generated files: only a human runs
-# them, in their own terminal. Same forms as the driver (the bare name, `node bin/cli.mjs`, `dlx`, `exec`, after
+# `agent-stack init`, `generate`, `update` and `sync` write the switchboard and the generated files, and `accept` writes the
+# mark of a human on a run (`.agents/accepted/`): only a human runs them, in their own terminal. Same forms as the driver (the bare name, `node bin/cli.mjs`, `dlx`, `exec`, after
 # `cd … &&`, `;` or a pipe), also a package runner (npx, bunx, or a package manager with the name), `node_modules/.bin/agent-stack`,
 # a flag before `dlx`, a command that ends at `>`, `<` or a backtick, and a line continued with a backslash. A text in
 # quotes that only names the command is cut first, so it passes; a heredoc body that names the command stays refused,
@@ -145,7 +145,7 @@ MUTATE_FLAGS='(-[^[:space:]]+[[:space:]]+)*'
 MUTATE_RUNNER="(((p?npm|yarn|bun)[[:space:]]+${MUTATE_FLAGS}((dlx|exec|x)[[:space:]]+${MUTATE_FLAGS})?|(bunx|p?npx)[[:space:]]+${MUTATE_FLAGS}))?"
 MUTATE_NAME='([^[:space:];&|]*/)?(@[^[:space:];&|/]+/)?agent-stack(@[^[:space:];&|]*)?'
 MUTATE_CLI='(([^[:space:];&|]*/)?node[[:space:]]+)?([^[:space:];&|]*/)?bin/cli\.mjs'
-MUTATE_END='[[:space:]]+(init|generate|update|sync)([[:space:]);<>`]|$)'
+MUTATE_END='[[:space:]]+(init|generate|update|sync|accept)([[:space:]);<>`]|$)'
 MUTATE_READONLY='[[:space:]](--dry-run|--help|-h)([[:space:]=]|$)'
 STX=$'\002'
 # expand_word <path word> — sets XP: ~, $HOME, $PWD, $(pwd) and $CLAUDE_PROJECT_DIR opened; STX back to a space. Another
@@ -209,7 +209,11 @@ while IFS= read -r seg; do
     seg=${seg#"${seg%%[![:space:](]*}"}
     # A path with spaces was one word with \002 in it: show it in quotes, with its spaces back.
     case "$seg" in *"$STX"*) seg=$(printf '%s' "$seg" | sed -E "s/[^[:space:]]*${STX}[^[:space:]]*/\"&\"/g" | tr "$STX" ' ') ;; esac
-    echo "Blocked: only a human runs this, in their own terminal: it writes the switchboard and the generated files. Ask the human to run: $seg" >&2
+    # One message per kind: `accept` writes a mark, the others write the switchboard and the generated files.
+    what="the switchboard and the generated files"
+    verb=$(printf '%s' "$seg" | grep -oE "$MUTATE_END" | head -1)
+    case "$verb" in *accept*) what="the acceptance mark of a human" ;; esac
+    echo "Blocked: only a human runs this, in their own terminal: it writes $what. Ask the human to run: $seg" >&2
     exit 2
   fi
 done < <(printf '%s\n' "$cmd_mutate" | tr ';&|' '\n\n\n')

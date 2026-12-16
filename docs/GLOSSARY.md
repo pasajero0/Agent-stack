@@ -193,8 +193,14 @@ it here first.
   its criteria, its text and one verify command. A human accepts it and starts the tasks one by one. It is not the
   `subtasks.json` of the driver.
 - **Epic file (`EPIC.md`)** — `docs/epics/<name>/EPIC.md`: the stories of an epic in order, each with its stage id.
-- **Index (`switchboard.json`)** — the one file of the switchboard that names its other files (`pipelines`, `roles`). A
-  file in the folder that the index does not name is a mistake.
+- **Index (`switchboard.json`)** — the one file of the switchboard that names its other files (`pipelines`, `roles`, and
+  `gates` when there is one). A file in the folder that the index does not name is a mistake.
+- **Gate of the line** — an entry of `gates` in the switchboard: `{ "plan": { "after": ["spec"] } }` means the pipeline
+  `plan` starts only with a run of `spec` that a human accepted. A start with no `--after <run-id>` of that kind is
+  refused before any model call. It is not a gate of the old driver and not `.claude/gates.json`.
+- **Acceptance mark** — `.agents/accepted/<run-id>.json`: the run, its pipeline, its commits, the files they changed and the
+  time. Only `agent-stack accept <run-id>`, run by a human in their own terminal, writes it. A gated start reads it and
+  refuses when a commit of it is not in the history of HEAD, or a file of it changed after the yes.
 - **Run with no guarantees** — a run of the new line that started, or went on, with the guard of the switchboard off:
   `guard-file.sh` is not registered for Edit and Write, is not executable, is an older version, or hooks are disabled. The
   run still starts, because taking the guard off is the right of the human. It prints `NO GUARANTEES`, its first warning

@@ -75,6 +75,16 @@ for cand in "$rel_lc" "$txt_lc"; do
   esac
 done
 
+# The acceptance marks (`.agents/accepted/`): only a human accepts a run, and `agent-stack accept` writes the mark. No setting turns this off.
+for cand in "$rel_lc" "$txt_lc"; do
+  case "$cand" in
+    .agents/accepted|.agents/accepted/*|*/.agents/accepted|*/.agents/accepted/*)
+      echo "Blocked: $rel is an acceptance mark — only a human accepts a run, in their own terminal: agent-stack accept <run-id>. Say in the report which run waits." >&2
+      exit 2
+      ;;
+  esac
+done
+
 # Role texts (`.claude/agents/`), skills (`.claude/skills/` and `.agents/skills/`) and AGENTS.md: only a human changes them;
 # an agent puts the proposal in the chat. `.claude/rules/` and `.claude/tmp/` stay open: pattern-scout writes drafts of rules,
 # and each tool writes temporary files. Matched on the resolved path and on the text path, so a skill that is a link into

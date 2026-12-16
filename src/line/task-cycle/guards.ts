@@ -11,6 +11,7 @@ import { lineWorkTree } from "./work-tree.js";
  */
 const RULE_PATHS = [
   ".agents/switchboard",
+  ".agents/accepted",
   ".agents/skills",
   ".claude/gates.json",
   ".claude/settings.json",

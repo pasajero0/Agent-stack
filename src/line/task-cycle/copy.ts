@@ -14,11 +14,12 @@ interface Piece {
   bytes: Buffer;
 }
 
-/** The files in a fixed order: the index, the file of the pipelines, the file of the roles, then the commands of `gates.json`. */
+/** The files in a fixed order: the index, the file of the pipelines, the file of the roles, the file of the gates (when the index names one), then the commands of `gates.json`. */
 function pieces(run: Run): Piece[] {
   const read = (name: string): Piece => ({ path: `switchboard/${name}`, bytes: readFileSync(join(run.job.projectDir, BOARD_DIR, name)) });
   const commands = JSON.stringify(Object.fromEntries(run.commands), null, 2) + "\n";
-  return [read(INDEX_FILE), read(run.boardFiles.pipelines), read(run.boardFiles.roles), { path: COMMANDS_FILE, bytes: Buffer.from(commands) }];
+  const gates = run.boardFiles.gates === undefined ? [] : [read(run.boardFiles.gates)];
+  return [read(INDEX_FILE), read(run.boardFiles.pipelines), read(run.boardFiles.roles), ...gates, { path: COMMANDS_FILE, bytes: Buffer.from(commands) }];
 }
 
 /** The sha256 of the path and the bytes of each file, in the order given. */

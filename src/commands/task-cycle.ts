@@ -16,6 +16,8 @@ import { outOf } from "../utils/out-of.js";
 export interface TaskCycleOptions {
   verify?: string;
   pipeline?: string;
+  /** The run a human accepted; a pipeline with a gate starts only with it. */
+  after?: string;
 }
 
 export interface TaskCycleIo {
@@ -77,6 +79,7 @@ async function run(text: string, options: TaskCycleOptions, io: TaskCycleIo, out
       task: { id, text, verify: options.verify ?? "" },
       journal: join(projectDir, folder, "journal.jsonl"),
       signal: own.signal,
+      ...(options.after === undefined ? {} : { after: options.after }),
     };
     const seen: StepLine[] = [];
     const onStart = (warning: string): void => {

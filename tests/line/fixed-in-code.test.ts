@@ -170,6 +170,8 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/line/task-cycle/guard-check.ts", kind: "path", text: ".claude/settings.local.json", why: "the personal settings: `disableAllHooks` may be set there" },
   { file: "src/line/task-cycle/guard-check.ts", kind: "path", text: ".claude/hooks/guard-file.sh", why: "the file of the guard of the switchboard" },
   { file: "src/line/task-cycle/guards.ts", kind: "path", text: ".agents/switchboard", why: RULE_PATH },
+  { file: "src/line/task-cycle/guards.ts", kind: "path", text: ".agents/accepted", why: RULE_PATH },
+  { file: "src/line/task-cycle/acceptance-mark.ts", kind: "path", text: ".agents/accepted", why: "the folder of the acceptance marks: the one place that names it; the hooks and the sandbox close the same path" },
   { file: "src/line/task-cycle/guards.ts", kind: "path", text: ".agents/skills", why: RULE_PATH },
   { file: "src/line/task-cycle/guards.ts", kind: "path", text: ".claude/gates.json", why: RULE_PATH },
   { file: "src/line/task-cycle/guards.ts", kind: "path", text: ".claude/settings.json", why: RULE_PATH },

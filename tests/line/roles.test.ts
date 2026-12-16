@@ -464,7 +464,8 @@ describe("roles: what the first live check found (piece 5)", () => {
 
   it("P5-2: a writer puts criterion ids of the task into test names, never invents one", async () => {
     const { log } = await call({ responses: [doneWith()] });
-    expect(log[0]!.prompt).toContain("If the text of the task names criterion ids (AC-1), put them into the names of the tests that prove them; else name the tests by behaviour. Never invent an id.");
+    expect(log[0]!.prompt).toContain("If the text of the task names criterion ids (AC-1), name each test that proves one `<stage> AC-<n>: <behaviour>`, with the stage id of the spec (for example `settings1 AC-6: ...`)");
+    expect(log[0]!.prompt).toContain("Else name the tests by behaviour. Never invent an id.");
     expect(log[0]!.prompt).toContain("In TEST_CONFLICT the criterion is the id, or the sentence of the task.");
   });
 

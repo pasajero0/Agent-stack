@@ -88,6 +88,8 @@ export interface Job {
   held?: () => string | null;
   /** Notes for the answer that the start knows, for example a dead run whose lock was taken over. */
   notes?: string[];
+  /** `--after`: the id of an accepted run; a pipeline with a gate starts only with it. */
+  after?: string;
 }
 
 export interface Deps {

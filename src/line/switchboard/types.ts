@@ -38,6 +38,8 @@ export interface Board {
   pipelines: Map<string, Pipeline>;
   /** Role name to role, in the order of the file. */
   roles: Map<string, Role> | null;
+  /** The gates of the line: a pipeline to the pipelines whose run a human must accept first. Empty when the index has no `gates` key. */
+  gates: Map<string, string[]>;
   /** The commands of gates.json by name; a single text is a list of one. */
   commands: Map<string, string[]>;
   /** Why gates.json could not be read (missing, not JSON); the commands are then unknown. */

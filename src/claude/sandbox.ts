@@ -32,7 +32,7 @@ export const SECRET_FOLDERS: readonly string[] = [
  * guard-file stops the Edit and Write tools there; this stops a script run through Bash. `generate` and `update`
  * still write them: the human runs those from a terminal, outside the sandbox.
  */
-export const HARNESS_WRITE_PATHS: readonly string[] = ["./.claude/gates.json", "./.claude/bin", "./CLAUDE.md", "./.agents/switchboard"];
+export const HARNESS_WRITE_PATHS: readonly string[] = ["./.claude/gates.json", "./.claude/bin", "./CLAUDE.md", "./.agents/switchboard", "./.agents/accepted"];
 
 const NPM = ["registry.npmjs.org"];
 const PYPI = ["pypi.org", "files.pythonhosted.org"];

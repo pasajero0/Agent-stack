@@ -79,6 +79,9 @@ function roleOf(raw: unknown): Role | null {
   };
 }
 
+/** The gate of one pipeline; a wrong shape is named by the shape check, here it becomes an empty list. */
+const gateOf = (raw: unknown): string[] | null => (isObj(raw) ? strings(raw.after) : null);
+
 type Commands = Pick<Board, "commands" | "gatesProblem">;
 
 /** The `commands` of `.claude/gates.json`, or why they are unknown. `loadRunConfig` keeps only the six names the old
@@ -118,6 +121,15 @@ function indexFiles(dir: string, mistakes: string[]): Files | null {
   return read.ok ? filesOf(dir, read.value, mistakes) : null;
 }
 
+/** The gates file, when the index names one: read, checked for its shape, and made a map. */
+function gatesOf(dir: string, files: Files, mistakes: string[]): Map<string, string[]> {
+  if (files.gates === undefined) return new Map();
+  const read = readJson(dir, `${BOARD_DIR}/${files.gates}`, files.gates, mistakes);
+  if (!read.ok) return new Map();
+  mistakes.push(...shapeMistakes("gates", files.gates, read.value));
+  return mapOf(read.value, gateOf);
+}
+
 export function loadBoard(projectDir: string): Loaded {
   const mistakes: string[] = [];
   const files = indexFiles(projectDir, mistakes);
@@ -131,7 +143,7 @@ export function loadBoard(projectDir: string): Loaded {
   mistakes.push(...emptyMistake(files.pipelines, pData, "pipeline"), ...emptyMistake(files.roles, rData, "role"));
   const gates = commandsOf(projectDir, mistakes);
   return {
-    board: { files, pipelines: mapOf(pData, pipelineOf), roles: isObj(rData) ? mapOf(rData, roleOf) : null, ...gates },
+    board: { files, pipelines: mapOf(pData, pipelineOf), roles: isObj(rData) ? mapOf(rData, roleOf) : null, gates: gatesOf(projectDir, files, mistakes), ...gates },
     mistakes,
   };
 }

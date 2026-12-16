@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import Ajv, { type ErrorObject, type ValidateFunction } from "ajv";
 import { hint } from "./suggest.js";
 
-export type SchemaName = "switchboard" | "pipelines" | "roles";
+export type SchemaName = "switchboard" | "pipelines" | "roles" | "gates";
 
 /** Keys that a pipeline once had and has not now: each is a mistake that says to remove it, and is never read. */
 const REMOVED = ["stops", "questions"];

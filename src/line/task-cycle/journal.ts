@@ -9,7 +9,8 @@ type CallFacts = { [K in keyof CallInfo]: CallInfo[K] | null };
 const NO_CALL: CallFacts = { model: null, effort: null, turns: null, calls: null, costUsd: null, tools: null, skillCalls: null, denials: null, tokens: null, warnings: [] };
 
 /** One note for each question a role asked a human; the journal line of the step and the warnings of the answer use it. */
-export const questionNotes = (record: { questions?: string[] }): string[] => (record.questions ?? []).map((q) => `question for a human: ${q}`);
+export const QUESTION_PREFIX = "question for a human: ";
+export const questionNotes = (record: { questions?: string[] }): string[] => (record.questions ?? []).map((q) => `${QUESTION_PREFIX}${q}`);
 
 /** The questions, then the notes of the role, then those of the rules of writes. */
 const notesOf = (call: CallFacts, record: StepRecord): string[] => [...questionNotes(record), ...(call.warnings ?? []), ...(record.warnings ?? [])];
@@ -45,9 +46,11 @@ export function stepLine(run: Run, step: Step, record: StepRecord, seconds: numb
 }
 
 /** The last line: how the run ended. A refusal has none: nothing ran. */
-export function answerLine(job: { task: { id: string }; pipeline: string }, answer: Exclude<Answer, { kind: "refused" }>): object {
+export function answerLine(job: { task: { id: string }; pipeline: string; after?: string }, answer: Exclude<Answer, { kind: "refused" }>): object {
   const { steps, ...rest } = answer;
-  return { type: "answer", time: new Date().toISOString(), task: job.task.id, pipeline: job.pipeline, ...rest, steps: steps.length };
+  // `after`: the accepted run this run was started with; a run with no gate has no such key.
+  const after = job.after === undefined ? {} : { after: job.after };
+  return { type: "answer", time: new Date().toISOString(), task: job.task.id, pipeline: job.pipeline, ...after, ...rest, steps: steps.length };
 }
 
 /** The seconds, the cost and the number of role calls of the whole run; an unknown cost is said in words. */
