@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { taskCycleCommand } from "../../src/commands/task-cycle.js";
-import { git, play, put, repo, writes } from "./cycle-fixtures.js";
+import { git, play, put, quiet, repo, writes } from "./cycle-fixtures.js";
 import { cleanProjects } from "./fixtures.js";
 import { cleanFakes, doneWith, fake, reviewWith, roleRepo } from "./role-fixtures.js";
 
@@ -123,7 +123,7 @@ describe("the copy of the switchboard in the run folder", () => {
     const dir = roleRepo();
     const f = fake([doneWith(), reviewWith()]);
     const lines: string[] = [];
-    await taskCycleCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env });
+    await taskCycleCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
     const journal = /journal: (\S+)/.exec(lines.join("\n"))?.[1] ?? "";
     const folder = join(dir, journal, "..");
     expect(existsSync(join(folder, "switchboard", "pipelines.json"))).toBe(true);

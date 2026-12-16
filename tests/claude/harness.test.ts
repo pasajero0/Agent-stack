@@ -147,6 +147,11 @@ describe("buildHarnessFiles", () => {
       "pattern-scout": "opus",
       implementer: "sonnet",
       researcher: "haiku",
+      "doc-writer": "sonnet",
+      "spec-writer": "opus",
+      "line-spec-reviewer": "opus",
+      "plan-writer": "opus",
+      "plan-reviewer": "opus",
     };
     expect(agents.map((a) => a.path.replace(/^.*\/|\.md$/g, "")).sort()).toEqual(
       Object.keys(expected).sort()

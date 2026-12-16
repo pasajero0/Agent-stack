@@ -13,6 +13,7 @@ import { HOOKS_BLOCK } from "./hooks-block.js";
 import { MANIFEST, manifestContent, sha256, tracked } from "./update-plan.js";
 import { buildSandboxBlock, detectedDomains, detectedWritePaths, generatedSandbox } from "./sandbox.js";
 import { ASK_ENTRIES, DENY_ENTRIES } from "./permissions.js";
+import { installSwitchboard, writeSchemas } from "./switchboard-default.js";
 
 // The update planning lives in update-plan.ts; these names stay importable from here.
 export {
@@ -258,5 +259,8 @@ export async function emitHarness(projectDir: string, templatesDir?: string): Pr
   const params = await detectHarnessParams(projectDir);
   const files = buildHarnessFiles(params, templatesDir);
   await writeHarnessFiles(projectDir, files);
+  // The default switchboard comes after gates.json, whose commands it follows; an existing folder is the human's.
+  for (const p of await installSwitchboard(projectDir)) log.success(p);
+  for (const p of await writeSchemas(projectDir)) log.success(p); // the schema folder is the package's: rewritten when it differs
   return files;
 }

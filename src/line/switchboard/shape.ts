@@ -11,7 +11,7 @@ export type SchemaName = "switchboard" | "pipelines" | "roles" | "gates";
 const REMOVED = ["stops", "questions"];
 
 /** The schema folder: `templates/switchboard`, found from `dist/` (the package) and from `src/line/switchboard/`. */
-function schemaDir(): string {
+export function schemaDir(): string {
   const here = dirname(fileURLToPath(import.meta.url));
   for (const up of [["..", "templates", "switchboard"], ["..", "..", "..", "templates", "switchboard"]]) {
     const dir = join(here, ...up);

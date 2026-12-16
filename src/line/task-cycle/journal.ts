@@ -15,7 +15,7 @@ export const questionNotes = (record: { questions?: string[] }): string[] => (re
 /** The questions, then the notes of the role, then those of the rules of writes. */
 const notesOf = (call: CallFacts, record: StepRecord): string[] => [...questionNotes(record), ...(call.warnings ?? []), ...(record.warnings ?? [])];
 
-export function stepLine(run: Run, step: Step, record: StepRecord, seconds: number): StepLine {
+export function stepLine(run: Run, step: Step, record: StepRecord, took: { seconds: number; load: number | null }): StepLine {
   const call: CallFacts = record.call ?? NO_CALL;
   const role = step.role ?? null;
   return {
@@ -29,7 +29,8 @@ export function stepLine(run: Run, step: Step, record: StepRecord, seconds: numb
     agent: role === null ? null : (run.roles.get(role)?.agent ?? null),
     model: call.model,
     effort: call.effort,
-    seconds,
+    seconds: took.seconds,
+    load: took.load,
     turns: call.turns,
     calls: call.calls,
     cost: call.costUsd,

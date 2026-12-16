@@ -1,4 +1,6 @@
 /** What goes into task-cycle (a job and the role call) and what comes out (one answer with the record of each step). */
+import type { LoadIo } from "../../run/adapters/load/load-source.js";
+import type { ProcessIo } from "../../run/adapters/process/proc-list.js";
 import type { CommitType } from "../../run/core/rules/role-schemas.js";
 import type { RunConfig } from "../../run/core/types/types-modules.js";
 import type { Files } from "../switchboard/index-file.js";
@@ -100,6 +102,14 @@ export interface Deps {
   onStart?: (warning: string) => void;
   /** Called after each step with the line the journal gets. */
   onStep?: (line: StepLine) => void;
+  /** Keeps the machine awake; `note` gets a line when the tool is missing. Returns the stop. Default: the real tool. */
+  keepAwake?: (note: (line: string) => void) => () => void;
+  /** The process list and the kill of the leftover processes. Default: the real one. */
+  processes?: ProcessIo;
+  /** The 1-minute load, the waits and the hold time. Default: the real one, read every 15 s. */
+  load?: LoadIo;
+  /** Where the three switches AGENT_STACK_KEEP_AWAKE, AGENT_STACK_SWEEP and AGENT_STACK_LOAD_WAIT are read. Default: the environment. */
+  env?: NodeJS.ProcessEnv;
 }
 
 export interface CommandRecord {
@@ -152,6 +162,8 @@ export interface StepLine {
   model: string | null;
   effort: string | null;
   seconds: number;
+  /** The 1-minute load before the step; null when the platform has none. */
+  load: number | null;
   turns: number | null;
   /** The number of calls of the role; null for a step with no role. */
   calls: number | null;
@@ -195,7 +207,7 @@ export interface Run {
   /** The commands of gates.json by name. */
   commands: Map<string, string[]>;
   /** The other keys of gates.json that task-cycle uses. */
-  config: Pick<RunConfig, "lintMatch" | "testGlobs" | "checkTimeoutMin" | "checkSilentMin">;
+  config: Pick<RunConfig, "lintMatch" | "testGlobs" | "checkTimeoutMin" | "checkSilentMin" | "loadWarn" | "maxLoad" | "loadResume">;
   /** The commit the task started from. */
   base: string;
   /** What only the program may change while the task runs. */

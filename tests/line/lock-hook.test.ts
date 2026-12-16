@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { buildHarnessFiles } from "../../src/claude/harness.js";
 import { taskCycleCommand } from "../../src/commands/task-cycle.js";
 import { TS_PARAMS } from "../hooks/fixture.js";
+import { quiet } from "./cycle-fixtures.js";
 import { cleanProjects } from "./fixtures.js";
 import { cleanFakes, doneWith, fake, reviewWith, roleRepo } from "./role-fixtures.js";
 
@@ -38,7 +39,7 @@ describe("task-cycle with the template hooks (B1)", () => {
     ].join("; ");
     const f = fake([{ ...doneWith(), exec: probe }, reviewWith()]);
     const lines: string[] = [];
-    const code = await taskCycleCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env });
+    const code = await taskCycleCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
     expect(code, lines.join("\n")).toBe(0);
     const read = (name: string): string => readFileSync(join(dir, ".claude", "tmp", name), "utf8").trim();
     expect(read("with-run.code"), read("with-run.out")).toBe("0");

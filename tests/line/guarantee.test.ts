@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { taskCycleCommand } from "../../src/commands/task-cycle.js";
 import { taskCycle } from "../../src/line/task-cycle/cycle.js";
-import { play, put, repo, writes } from "./cycle-fixtures.js";
+import { play, put, quiet, repo, writes } from "./cycle-fixtures.js";
 import { cleanProjects } from "./fixtures.js";
 import { cleanFakes, doneWith, fake, reviewWith, roleRepo } from "./role-fixtures.js";
 
@@ -236,6 +236,7 @@ describe("the warning is loud at the start", () => {
     await taskCycle(
       { projectDir: dir, pipeline: "task-cycle", task: { id: "t1", text: "x", verify: "" } },
       {
+        ...quiet(),
         onStart: (w) => seen.push(`start: ${w}`),
         callRole: async () => {
           seen.push("call");
@@ -250,7 +251,7 @@ describe("the warning is loud at the start", () => {
   it("3: with the guard on, onStart is not called", async () => {
     const dir = repo();
     const seen: string[] = [];
-    await taskCycle({ projectDir: dir, pipeline: "task-cycle", task: { id: "t1", text: "x", verify: "" } }, { onStart: (w) => seen.push(w), callRole: async () => ({ kind: "ok" }) });
+    await taskCycle({ projectDir: dir, pipeline: "task-cycle", task: { id: "t1", text: "x", verify: "" } }, { ...quiet(), onStart: (w) => seen.push(w), callRole: async () => ({ kind: "ok" }) });
     expect(seen).toEqual([]);
   });
 
@@ -259,7 +260,7 @@ describe("the warning is loud at the start", () => {
     rmSync(join(dir, ".claude/settings.json"));
     const f = fake([doneWith(), reviewWith()]);
     const lines: string[] = [];
-    await taskCycleCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env });
+    await taskCycleCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
     const first = lines.findIndex((l) => l.startsWith("step "));
     expect(lines.indexOf("NO GUARANTEES")).toBeGreaterThanOrEqual(0);
     expect(lines.indexOf("NO GUARANTEES")).toBeLessThan(first);
@@ -277,7 +278,7 @@ describe("the command prints NO GUARANTEES and the journal says guaranteed", () 
   async function command(dir: string) {
     const f = fake([doneWith(), reviewWith()]);
     const lines: string[] = [];
-    const code = await taskCycleCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env });
+    const code = await taskCycleCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
     return { code, lines };
   }
 
@@ -299,7 +300,7 @@ describe("the command prints NO GUARANTEES and the journal says guaranteed", () 
     rmSync(join(dir, ".claude/settings.json"));
     const f = fake([doneWith({ status: "BLOCKED", report: "no key", needsHumanDecision: ["which key?"] })]);
     const lines: string[] = [];
-    await taskCycleCommand("x", {}, { projectDir: dir, out: (l) => lines.push(l), env: f.env });
+    await taskCycleCommand("x", {}, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
     expect(lines.lastIndexOf("NO GUARANTEES")).toBeGreaterThanOrEqual(0);
     expect(lines[lines.lastIndexOf("NO GUARANTEES") + 1]).toMatch(/^stop: /);
   });

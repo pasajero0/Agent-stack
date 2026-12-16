@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { taskCycle } from "../../src/line/task-cycle/cycle.js";
 import { watch, watchedChange } from "../../src/line/task-cycle/guards.js";
-import { GATES, commits, git, pipelines, play, put, repo, type Play } from "./cycle-fixtures.js";
+import { GATES, commits, git, pipelines, play, put, quiet, repo, type Play } from "./cycle-fixtures.js";
 import { board, cleanProjects, copy, project, ROLES, type Json } from "./fixtures.js";
 import { asRole, cleanFakes, deps, fake, request, roleRepo } from "./role-fixtures.js";
 
@@ -447,7 +447,7 @@ describe("writes: the call of the role and the order of the answer", () => {
     };
     const answer = await taskCycle(
       { projectDir: dir, pipeline: "task-cycle", task: { id: "t1", text: "x", verify: "" } },
-      { callRole: async () => change(), onStep: (l) => lines.push(l) },
+      { ...quiet(), callRole: async () => change(), onStep: (l) => lines.push(l) },
     );
     expect(answer.kind).toBe("done");
     const note = "test config change passed: vitest.config.ts lists new test file(s) b.test.js";

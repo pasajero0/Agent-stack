@@ -4,6 +4,7 @@ import { cannotAnalyse, directImporters, relatedCommand, relatedSources } from "
 import { changedFiles, splitFileCommand } from "../../run/blocks/check/test-files.js";
 import { checkAllowed } from "../../run/core/config/allow-list.js";
 import { TASK_VERIFY } from "../switchboard/words.js";
+import { ownerMark } from "./machine.js";
 import type { CommandRecord, Run, StepResult } from "./types.js";
 
 /**
@@ -62,7 +63,7 @@ export async function commandStep(run: Run, names: string[]): Promise<StepResult
     for (const cmd of cmds) {
       const why = refusal(dir, cmd);
       if (why !== null) return { outcome: "blocked", reason: why, commands };
-      const r = await runCheck(cmd, dir, checkTimeoutMin * 60_000, signal, {}, undefined, checkSilentMin * 60_000);
+      const r = await runCheck(cmd, dir, checkTimeoutMin * 60_000, signal, { AGENT_STACK_OWNER: ownerMark(run.job.task.id) }, undefined, checkSilentMin * 60_000);
       commands.push({ name, cmd, exit: r.exit });
       const end = verdict(run, cmd, r);
       if (end !== null) return { ...end, commands };

@@ -1,13 +1,13 @@
 /** `callRole` for Claude Code: the kind of call follows `writes`; a call with no answer is made once more. */
 import { callClaude } from "../../run/adapters/claude/claude.js";
 import type { CallCommands, CallIo, CallSpec, Model } from "../../run/adapters/claude/types.js";
-import { ownerValue } from "../../run/adapters/process/leftovers.js";
 import { loadRunConfig } from "../../run/core/config/config.js";
 import { roleSchemas, validateOutput } from "../../run/core/rules/schemas.js";
 import type { RunConfig } from "../../run/core/types/types-modules.js";
 import type { CallOutcome } from "../../run/core/types/types-call.js";
 import { dirname, join } from "node:path";
 import { writesCode } from "../switchboard/rules.js";
+import { ownerMark } from "../task-cycle/machine.js";
 import type { CallInfo, Deps, RoleAnswer, RoleRequest, Tokens } from "../task-cycle/types.js";
 import { interpret } from "./answer.js";
 import { taskDiff } from "./diff.js";
@@ -104,7 +104,7 @@ export function claudeRoles(opts: RolesOptions): Deps {
     cwd: opts.projectDir,
     prompt,
     runId: opts.runId,
-    owner: ownerValue(process.env["AGENT_STACK_OWNER"], opts.runId, process.pid),
+    owner: ownerMark(opts.runId),
     callsDir: opts.callsDir,
     callNo: ++callNo,
     timeoutMs: cfg.stepTimeoutMin * 60_000,

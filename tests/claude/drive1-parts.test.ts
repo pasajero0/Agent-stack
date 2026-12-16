@@ -24,10 +24,17 @@ describe("drive1 generated harness", () => {
     expect(hits).toEqual([]);
   });
 
-  it("drive1 AC-8: .claude/agents/ holds exactly the five agents", () => {
-    const agents = paths.filter((p) => p.startsWith(".claude/agents/")).sort();
+  it("drive1 AC-8: .claude/agents/ holds exactly the five agents of the driver, besides the roles of the line", () => {
+    const driver = ["code-reviewer", "implementer", "pattern-scout", "researcher", "spec-reviewer"];
+    // The roles of the line are the names of the default roles file that the driver does not use; they are read, not typed out.
+    const roles = JSON.parse(readFileSync(join(TEMPLATES, "switchboard", "default", "roles.json"), "utf-8")) as Record<string, unknown>;
+    const line = Object.keys(roles).filter((n) => n !== "$schema" && !driver.includes(n));
+    const agents = paths
+      .filter((p) => p.startsWith(".claude/agents/"))
+      .filter((p) => !line.some((r) => p === `.claude/agents/${r}.md`))
+      .sort();
     expect(agents).toEqual(
-      ["code-reviewer", "implementer", "pattern-scout", "researcher", "spec-reviewer"].map(
+      driver.map(
         (a) => `.claude/agents/${a}.md`
       )
     );

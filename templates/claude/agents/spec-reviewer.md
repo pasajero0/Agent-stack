@@ -1,6 +1,6 @@
 ---
 name: spec-reviewer
-description: Use after writing or changing a stage spec (SPEC.md), before its MR — reviews it with a fresh context against a fixed rubric (EARS criteria, unhappy paths, edge cases, numeric NFRs, testability, contradictions) in two modes, full pass and point check, and returns findings with the severities critical, warning and suggestion.
+description: Use after writing or changing a stage spec (SPEC.md), before its MR — reviews it with a fresh context against a fixed rubric (EARS criteria, unhappy paths, edge cases, numeric NFRs, testability, contradictions) in two modes, full pass and point check, and returns findings with the severities critical, warning and suggestion. task-cycle uses line-spec-reviewer for story specs.
 model: opus
 effort: high
 tools: Read, Glob, Grep

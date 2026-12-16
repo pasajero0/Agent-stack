@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { taskCycle } from "../../src/line/task-cycle/cycle.js";
 import { LINE_RUNS_DIR } from "../../src/line/task-cycle/run-folder.js";
 import type { Answer, RoleRequest } from "../../src/line/task-cycle/types.js";
-import { git, ok, put, repo, writes, type Play } from "./cycle-fixtures.js";
+import { git, ok, put, quiet, repo, writes, type Play } from "./cycle-fixtures.js";
 import type { Json } from "./fixtures.js";
 
 const CODE_STEPS: Json[] = [
@@ -55,6 +55,7 @@ export async function runLine(dir: string, pipeline: string, id: string, over: {
   const answer = await taskCycle(
     { projectDir: dir, pipeline, task: { id, text: "Write the work file", verify: "" }, journal, ...(over.after === undefined ? {} : { after: over.after }) },
     {
+      ...quiet(),
       callRole: async (call) => {
         calls.push(call);
         return (await left.shift()?.(call)) ?? ok;

@@ -64,6 +64,7 @@ Layer: installer does not use the driver
 - `sandbox-merge.ts` — The merge of the user's `sandbox` object of settings.json with the harness block (docs/specs/sandbox1/SPEC.md, Model table).
 - `sandbox-read.ts` — What `update` reads about the sandbox (docs/specs/sandbox1/SPEC.md): the manifest's `generatedSandbox`, the domain source in gates.json, and the lists inside a built settings.json.
 - `sandbox.ts` — The OS sandbox for the Bash tool (docs/specs/sandbox1/SPEC.md): the secret folders, the detected domain list and the sandbox block the harness writes into `.claude/settings.json`.
+- `switchboard-default.ts` — The default switchboard: the files of `templates/switchboard/default/` that `generate` and `init` write to `.agents/switchboard/` of a project, and that `update` writes when the folder is missing.
 - `types.ts` — The shared types of the claude layer: provider info, generated files and the update plan.
 - `update-gates.ts` — The update step for `.claude/gates.json`: it plans the changes to the gates config of an installed harness.
 - `update-manifest.ts` — The update manifest: hashes of the files the harness wrote, to tell a user edit from a harness file.
@@ -137,6 +138,7 @@ Layer: line takes only adapters, helpers and shared
 - `guards.ts` — What the program watches while a task runs: the files that hold its rules, the branch, HEAD, and a role that must not write.
 - `journal.ts` — The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing.
 - `lock.ts` — One run at a time in a repository: a run of the line takes the lock of the old driver (`.claude/tmp/runs/lock`) and writes `.claude/tmp/line-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
+- `machine.ts` — What a run of the line does for the machine: it does not sleep (keep awake), no process of the run lives after it (cleanup), and an overloaded machine is not loaded more (load wait).
 - `marks.ts` — Files that this task marked for deletion: a role cannot delete a file, so it marks one, and the answer lists it for the human.
 - `old-tests.ts` — Rule of old tests: a test file that exists at the base is not touched at all.
 - `run-folder.ts` — The folder of the runs of the line, and the folder of one run.
@@ -451,9 +453,10 @@ Layer: helpers take nothing
 - src → src/commands: 13
 - src → src/shared: 1
 - src/claude → src/detect: 1
+- src/claude → src/line/switchboard: 3
 - src/claude → src/shared: 5
-- src/claude → src/utils: 11
-- src/commands → src/claude: 9
+- src/claude → src/utils: 13
+- src/commands → src/claude: 10
 - src/commands → src/detect: 3
 - src/commands → src/line/roles: 1
 - src/commands → src/line/switchboard: 3
@@ -472,10 +475,10 @@ Layer: helpers take nothing
 - src/commands → src/utils: 16
 - src/detect → src/utils: 1
 - src/line/roles → src/line/switchboard: 4
-- src/line/roles → src/line/task-cycle: 1
+- src/line/roles → src/line/task-cycle: 2
 - src/line/roles → src/run/adapters/claude: 2
 - src/line/roles → src/run/adapters/git: 1
-- src/line/roles → src/run/adapters/process: 2
+- src/line/roles → src/run/adapters/process: 1
 - src/line/roles → src/run/adapters/prompts: 3
 - src/line/roles → src/run/core/config: 2
 - src/line/roles → src/run/core/rules: 3
@@ -484,6 +487,8 @@ Layer: helpers take nothing
 - src/line/task-cycle → src/line/switchboard: 10
 - src/line/task-cycle → src/run/adapters/env: 1
 - src/line/task-cycle → src/run/adapters/git: 14
+- src/line/task-cycle → src/run/adapters/load: 1
+- src/line/task-cycle → src/run/adapters/process: 3
 - src/line/task-cycle → src/run/blocks/check: 12
 - src/line/task-cycle → src/run/core/config: 2
 - src/line/task-cycle → src/run/core/run-file: 3

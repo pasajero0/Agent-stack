@@ -11,6 +11,7 @@ import {
   type UpdatePlan,
 } from "../claude/harness.js";
 import { missingSandboxTools, toolsLine } from "../claude/sandbox.js";
+import { boardExists, commandsOf, defaultFiles, installSwitchboard, schemaPlan, unnamedLines, writeSchemas } from "../claude/switchboard-default.js";
 import { banner, log } from "../utils/logger.js";
 import { commandExists } from "../utils/shell.js";
 
@@ -68,6 +69,10 @@ export async function updateCommand(
       )
     );
     plan.edited.forEach((p) => console.log(`  = ${p} (you changed it — kept; --force overwrites)`));
+    if (!boardExists(projectDir)) defaultFiles(commandsOf(projectDir)).forEach((f) => console.log(`  + ${f.path}`));
+    const schemas = schemaPlan(projectDir);
+    schemas.created.forEach((p) => console.log(`  + ${p}`));
+    schemas.changed.forEach((p) => console.log(`  ~ ${p}`));
     reportExtras(projectDir, plan, missing);
     console.log();
     log.dim(`  ${plan.unchanged} unchanged. rules/ and tmp/ are preserved (not emitter-owned).`);
@@ -77,11 +82,18 @@ export async function updateCommand(
   log.step("Updating the Claude harness...");
   await writeHarnessFiles(projectDir, plan.gatesWithRouting ? [...plan.toWrite, plan.gatesWithRouting] : plan.toWrite);
   await removeHarnessFiles(projectDir, plan.removed);
+  // A folder that is there is the human's: only a missing one gets the whole default.
+  const schemas = schemaPlan(projectDir);
+  for (const p of await installSwitchboard(projectDir)) log.success(p);
+  // The schema folder is the package's: its files are written when missing or different, and only those are said.
+  const written = await writeSchemas(projectDir);
+  written.forEach((p) => log.success(p));
 
   console.log();
   log.success(
-    `Harness updated: ${plan.created.length} added, ${plan.changed.length} changed, ` +
-      `${plan.removed.length} removed, ${plan.unchanged} unchanged, ` +
+    `Harness updated: ${plan.created.length + schemas.created.filter((p) => written.includes(p)).length} added, ` +
+      `${plan.changed.length + schemas.changed.filter((p) => written.includes(p)).length} changed, ` +
+      `${plan.removed.length} removed, ${plan.unchanged + schemas.unchanged} unchanged, ` +
       `${plan.kept.length + plan.edited.length} kept as yours.`
   );
   if (plan.routingAdded) log.dim("  added the routing block to .claude/gates.json");
@@ -117,6 +129,7 @@ function gatesLacksCodeBy(projectDir: string): boolean {
 }
 
 function reportExtras(projectDir: string, plan: UpdatePlan, missingTools: readonly string[]): void {
+  unnamedLines(projectDir).forEach((l) => log.dim(`  ${l}`));
   plan.customHooks.forEach((h) => log.dim(`  kept your hook in settings.json — ${h}`));
   plan.customSettings.forEach((s) => log.dim(`  kept your setting in settings.json — ${s}`));
   plan.retiredHooks.forEach((h) => {

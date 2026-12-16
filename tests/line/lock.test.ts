@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { taskCycleLocked } from "../../src/line/task-cycle/lock.js";
 import type { Answer, Deps, RoleAnswer, RoleRequest } from "../../src/line/task-cycle/types.js";
-import { commits, ok, put, repo, writes } from "./cycle-fixtures.js";
+import { commits, ok, put, quiet, repo, writes } from "./cycle-fixtures.js";
 import { cleanProjects } from "./fixtures.js";
 import { cleanFakes, deps, doneWith, fake, reviewWith, roleRepo } from "./role-fixtures.js";
 
@@ -59,6 +59,7 @@ interface Over {
 function go(dir: string, over: Over = {}): Promise<Answer> {
   const write = writes(dir);
   const calls: Deps = {
+    ...quiet(),
     callRole: async (call) => (over.role ? over.role(call) : call.name === "implementer" ? write(call) : ok),
     ...(over.onStep ? { onStep: over.onStep } : {}),
   };

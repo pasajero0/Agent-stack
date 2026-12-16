@@ -5,6 +5,13 @@ import { shapeMistakes } from "./shape.js";
 
 export const BOARD_DIR = ".agents/switchboard";
 export const INDEX_FILE = "switchboard.json";
+/** The folder of the schema files that `generate`, `init` and `update` write: the package owns it, the index does not name its files, and the check skips it. */
+export const SCHEMA_DIR = "schema";
+
+/** True when a path of the index is plain: not absolute, and with no `..`. */
+export function isPlainName(name: string): boolean {
+  return !isAbsolute(name) && !name.split(/[\\/]/).includes("..");
+}
 
 /** The two files of the index, as paths inside the switchboard folder. */
 export interface Files {
@@ -32,6 +39,7 @@ function list(root: string, rel: string, out: Listed): void {
   for (const e of readdirSync(join(root, rel), { withFileTypes: true })) {
     const path = rel === "" ? e.name : `${rel}/${e.name}`;
     if (e.name.startsWith(".")) continue;
+    if (rel === "" && e.name === SCHEMA_DIR && e.isDirectory()) continue; // the schemas of the package, not a file of the switchboard
     if (e.isSymbolicLink()) out.mistakes.push(say(`"${path}" is a link; put the file itself here`));
     else if (e.isDirectory()) list(root, path, out);
     else out.files.add(path);
@@ -46,10 +54,11 @@ function linkMistake(dir: string): string | null {
 
 /** The path of a key made plain, or why it is not allowed. */
 function pathOf(key: string, name: string, listed: Set<string>): { rel: string } | { why: string } {
-  if (isAbsolute(name) || name.split(/[\\/]/).includes("..")) {
+  if (!isPlainName(name)) {
     return { why: say(`${key}: "${name}" is not allowed; write the path without ".." and not absolute`) };
   }
   const rel = normalize(name);
+  if (rel.split(/[\\/]/)[0] === SCHEMA_DIR) return { why: say(`${key}: "${name}" is in ${SCHEMA_DIR}/; ${SCHEMA_DIR}/ is the package's folder; put the file elsewhere`) };
   if (rel === INDEX_FILE) return { why: say(`${key}: names ${INDEX_FILE} itself; name another file`) };
   if (!listed.has(rel)) return { why: say(`${key}: "${name}" does not exist; write the file, or change the path`) };
   return { rel };

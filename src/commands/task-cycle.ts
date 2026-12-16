@@ -8,7 +8,7 @@ import { claudeRoles } from "../line/roles/call-role.js";
 import { taskCycleLocked } from "../line/task-cycle/lock.js";
 import { LINE_RUNS_DIR } from "../line/task-cycle/run-folder.js";
 import { totalText } from "../line/task-cycle/journal.js";
-import type { Answer, StepLine } from "../line/task-cycle/types.js";
+import type { Answer, Deps, StepLine } from "../line/task-cycle/types.js";
 import { abortOnSignals } from "../run/adapters/process/signals.js";
 import { newRunId } from "../run/core/run-file/store.js";
 import { outOf } from "../utils/out-of.js";
@@ -27,6 +27,8 @@ export interface TaskCycleIo {
   env?: Record<string, string>;
   /** Tests give their own signal; else SIGINT and SIGTERM abort. */
   signal?: AbortSignal;
+  /** Tests give fakes of keep awake, the process list and the load source; else the real ones. */
+  machine?: Pick<Deps, "keepAwake" | "processes" | "load" | "env">;
 }
 
 /** The one place the name of the default pipeline is written; cli.ts reads it from here. */
@@ -90,7 +92,7 @@ async function run(text: string, options: TaskCycleOptions, io: TaskCycleIo, out
       seen.push(l);
       out(stepText(l));
     };
-    const answer = await taskCycleLocked(job, { ...roles, onStart, onStep });
+    const answer = await taskCycleLocked(job, { ...roles, ...io.machine, onStart, onStep });
     const end = ending(answer, join(folder, "journal.jsonl"));
     for (const l of end.lines) out(l);
     if (seen.length > 0) out(totalText(seen));

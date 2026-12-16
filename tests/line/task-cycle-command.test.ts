@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { taskCycleCommand } from "../../src/commands/task-cycle.js";
 import { cleanEnv, spawnSync } from "../child-env.js";
-import { git, put } from "./cycle-fixtures.js";
+import { git, put, quiet } from "./cycle-fixtures.js";
 import { cleanProjects, ROLES } from "./fixtures.js";
 import { cleanFakes, doneWith, fake, reviewWith, roleRepo } from "./role-fixtures.js";
 
@@ -16,7 +16,7 @@ afterEach(() => {
 async function run(dir: string, responses: unknown[], text = "Write the work file", options: { verify?: string; pipeline?: string } = {}) {
   const f = fake(responses);
   const lines: string[] = [];
-  const code = await taskCycleCommand(text, { verify: "grep -q good work.txt", ...options }, { projectDir: dir, out: (l) => lines.push(l), env: f.env });
+  const code = await taskCycleCommand(text, { verify: "grep -q good work.txt", ...options }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
   return { code, lines, text: lines.join("\n"), log: f.log() };
 }
 
@@ -106,7 +106,7 @@ describe("agent-stack task-cycle (group 9)", () => {
     const ctl = new AbortController();
     setTimeout(() => ctl.abort(), 700);
     const lines: string[] = [];
-    const code = await taskCycleCommand("x", { verify: "" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, signal: ctl.signal });
+    const code = await taskCycleCommand("x", { verify: "" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet(), signal: ctl.signal });
     expect(code).toBe(1);
     expect(lines).toContain("aborted");
     const file = join(dir, lines.find((l) => l.startsWith("journal: "))!.slice("journal: ".length));

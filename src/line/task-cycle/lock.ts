@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { currentBranch } from "../../run/adapters/git/git.js";
 import { acquireLock, isRunId, pidAlive, readLock, releaseLock, takeOverLock } from "../../run/core/run-file/store.js";
 import { taskCycle } from "./cycle.js";
+import { cleanDead, startAwake } from "./machine.js";
 import { LINE_RUNS_DIR, runFolder } from "./run-folder.js";
 import type { Answer, Deps, Job } from "./types.js";
 
@@ -79,7 +80,7 @@ const working = (id: string, pid: number): Answer =>
   );
 
 /** Takes the lock, or says why not; touches nothing when it refuses. */
-function take(dir: string, id: string): Taken {
+function take(dir: string, id: string, deps: Deps): Taken {
   if (acquireLock(dir, id, process.pid)) return { ok: true, notes: [] };
   const lock = readLock(dir);
   if (lock === null) return { ok: false, answer: refuse(`an unreadable lock is in .claude/tmp/runs/lock; nothing is changed`, `see the run with ${COMMANDS[0]}; end it with ${COMMANDS[1]}:`, ...COMMANDS) };
@@ -98,7 +99,9 @@ function take(dir: string, id: string): Taken {
     return { ok: false, answer: refuse(message(e)) };
   }
   endDeadRun(dir, lock.id);
-  return { ok: true, notes: [`the lock of run ${lock.id} (pid ${lock.pid}) was left by a dead run of the line; it was taken over`] };
+  // What the dead run left alive carries its mark `<run id>:<pid>`: it is cleaned now, as the old driver does at a resume.
+  const left = cleanDead(deps, `${lock.id}:${lock.pid}`);
+  return { ok: true, notes: [`the lock of run ${lock.id} (pid ${lock.pid}) was left by a dead run of the line; it was taken over`, ...left] };
 }
 
 /** What this start has done so far, for the end. */
@@ -130,12 +133,32 @@ function close(dir: string, id: string, p: Progress): void {
   if (lostReason(dir, id) === null) releaseLock(dir);
 }
 
+/**
+ * `taskCycle` while the machine is kept awake; the tool is stopped when the run ends in any way. A note of the tool (it
+ * is missing) is a warning of the run: the start has the ones that came at once, the answer the ones that came later.
+ */
+async function awakeCycle(job: Job, deps: Deps, taken: string[], held: () => string | null): Promise<Answer> {
+  const notes: string[] = [];
+  const stopAwake = startAwake(deps, (line) => {
+    if (!notes.includes(line)) notes.push(line);
+  });
+  try {
+    const answer = await taskCycle({ ...job, held, notes: [...(job.notes ?? []), ...taken, ...notes] }, deps);
+    // A refusal of the start has no run of its own to put the note in: the reasons carry it.
+    if (answer.kind === "refused") answer.reasons.push(...taken);
+    else answer.warnings.push(...notes.filter((n) => !answer.warnings.includes(n)));
+    return answer;
+  } finally {
+    stopAwake();
+  }
+}
+
 /** `taskCycle` with the lock: the id of the task is the id of the run. */
 export async function taskCycleLocked(job: Job, deps: Deps): Promise<Answer> {
   const dir = job.projectDir;
   const id = job.task.id;
   if (!isRunId(id)) return refuse(`the run id ${JSON.stringify(id)} is not of the form r-<yyyymmdd>-<hhmmss>`);
-  const taken = take(dir, id);
+  const taken = take(dir, id, deps);
   if (!taken.ok) return taken.answer;
   const p: Progress = { made: false, wrote: false, answer: null };
   try {
@@ -143,10 +166,7 @@ export async function taskCycleLocked(job: Job, deps: Deps): Promise<Answer> {
     if (!p.made) return (p.answer = refuse(`the folder of run ${id} exists; wait a second and start again`, ...taken.notes));
     writeRunFile(dir, id, currentBranch(dir), "running");
     p.wrote = true;
-    const answer = await taskCycle({ ...job, held: () => lostReason(dir, id), notes: [...(job.notes ?? []), ...taken.notes] }, deps);
-    // A refusal of the start has no run of its own to put the note in: the reasons carry it.
-    if (answer.kind === "refused") answer.reasons.push(...taken.notes);
-    return (p.answer = answer);
+    return (p.answer = await awakeCycle(job, deps, taken.notes, () => lostReason(dir, id)));
   } finally {
     close(dir, id, p);
   }

@@ -1,0 +1,4 @@
+{
+  "$schema": "./schema/gates.schema.json",
+  "plan": { "after": ["spec"] }
+}

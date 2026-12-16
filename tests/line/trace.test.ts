@@ -7,7 +7,7 @@ import { taskCycle } from "../../src/line/task-cycle/cycle.js";
 import type { CallInfo, StepLine } from "../../src/line/task-cycle/types.js";
 import { copy, cleanProjects, ROLES, type Json } from "./fixtures.js";
 import { cleanFakes, cycle, deps, doneWith, fake, reviewWith, roleRepo } from "./role-fixtures.js";
-import { play, put } from "./cycle-fixtures.js";
+import { play, put, quiet } from "./cycle-fixtures.js";
 
 afterEach(() => {
   cleanProjects();
@@ -156,7 +156,7 @@ describe("trace: the last output line (point 5)", () => {
   async function run(dir: string, responses: unknown[]): Promise<string[]> {
     const f = fake(responses);
     const lines: string[] = [];
-    await taskCycleCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env });
+    await taskCycleCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
     return lines;
   }
 
@@ -190,7 +190,7 @@ describe("trace: the warnings of a stop and of an abort (fix round, point 3)", (
     const dir = roleRepo({ roles: withSkill(), skills: ["tdd"] });
     const f = fake([doneWith(), redReview, doneWith(), redReview]);
     const lines: string[] = [];
-    const code = await taskCycleCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env });
+    const code = await taskCycleCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
     expect(code).toBe(3);
     expect(lines.filter((l) => l === `warning: ${note}`)).toHaveLength(1);
     const journal = /journal: (\S+)/.exec(lines.join("\n"))![1]!;

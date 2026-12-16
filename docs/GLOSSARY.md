@@ -189,6 +189,13 @@ it here first.
   code, health cannot run and exits 2. Without the `typescript` package or `src/` files, health shows no row.
 - **Switchboard** — the settings of the new line, in `.agents/switchboard/`: the pipelines (steps in order) and the roles
   (agent, model, what a role may write). A human edits them; the program decides when the line stops.
+- **Default switchboard** — the switchboard in `templates/switchboard/default/`. `generate` and `init` write it to a
+  project; `update` writes it only when `.agents/switchboard/` is missing. A name in a `run` list with no command in
+  the project's `gates.json` is left out. A folder that exists is the human's: no command writes into it, except
+  `schema/`.
+- **Schema folder (`.agents/switchboard/schema/`)** — the four JSON Schema files of the switchboard. The package owns it:
+  `generate`, `init` and `update` rewrite a file of it when its bytes differ, also when the switchboard exists. The index
+  does not name its files, and the check skips the folder. A human does not edit it.
 - **Plan of the line (`PLAN.md`)** — the tasks of a story for the new line, beside `SPEC.md`: for each task its pipeline,
   its criteria, its text and one verify command. A human accepts it and starts the tasks one by one. It is not the
   `subtasks.json` of the driver.
@@ -267,6 +274,8 @@ it here first.
   every process with this run's mark token and a dead driver pid, and their children (when `resume`).
   When the process list cannot be read (a closed sandbox), cleanup is off. Then the driver stops at
   gate:cleanup-off at the start of the run and at each resume, before the first step. The gate names the reason.
+  A run of the line (`task-cycle`) cleans up after each step and at its end, and when it takes over the lock of a dead
+  run. The switch `AGENT_STACK_SWEEP=0` turns off this job only; the answer then has one warning that names the switch.
   `g` goes on without cleanup, and the driver records it in `run.json` `gates`; `c` cancels the run. If the run
   waits at another gate, `--answer g` comes first, then the answer for that gate.
 - **Stop mark** — the file `.claude/tmp/runs/<run id>/STOP`, written by `run --stop`. A live driver that sees it
@@ -365,7 +374,9 @@ it here first.
   check or stop a process, its pid stays in `awake.pid`. `run --status` and the session-start hint name such a
   **leftover keep-awake** with the line `kill PID`. If the process list gives no answer for the pid, they say it was
   not checked, and to confirm first that it is `caffeinate` or `systemd-inhibit`. If no tool exists, the driver writes
-  one line in `progress.log` and goes on.
+  one line in `progress.log` and goes on. A run of the line keeps the machine awake while it works; the switch
+  `AGENT_STACK_KEEP_AWAKE=0` turns off this job only (the answer has one warning that names it). The switch
+  `AGENT_STACK_LOAD_WAIT=0` turns off only the load wait of the line, and has the same warning.
 - **Listed change** — a change to an existing test that the task's text or a criterion orders. The implementer
   lists it in `testChanges` with the test (`file:test name`) and the reason. The driver does not stop for it: a
   listed test covers a deleted or replaced test file, and fewer tests or assertions, in its whole file. A listed

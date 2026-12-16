@@ -4,12 +4,24 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { HOOKS_BLOCK } from "../../src/claude/hooks-block.js";
 import { taskCycle } from "../../src/line/task-cycle/cycle.js";
-import type { Answer, RoleAnswer, RoleRequest, Task } from "../../src/line/task-cycle/types.js";
+import type { Answer, Deps, RoleAnswer, RoleRequest, Task } from "../../src/line/task-cycle/types.js";
 import { spawnSync } from "../child-env.js";
 import { project, type Json } from "./fixtures.js";
 
 const GUARD_FILE = fileURLToPath(new URL("../../templates/claude/hooks/guard-file.sh", import.meta.url));
 const ALLOWED = fileURLToPath(new URL("../../templates/claude/bin/allowed", import.meta.url));
+
+/**
+ * The machine of a test that is not about the machine: no keep awake, an empty process list, no load. Fakes through `Deps`,
+ * so the test does not depend on the environment, on `ps` or on the load of the computer.
+ */
+export function quiet(): Pick<Deps, "keepAwake" | "processes" | "load"> {
+  return {
+    keepAwake: () => () => undefined,
+    processes: { read: () => [], readAsync: () => Promise.resolve([]), kill: () => undefined, markCheck: () => null },
+    load: { read: () => null, sleep: () => Promise.resolve(), minuteMs: 60_000, pollMs: 15_000, holdMs: 60_000 },
+  };
+}
 
 /** The steps of most tests: a role writes, two commands check, a role reads, then the commit. */
 export const STEPS: Json[] = [
@@ -151,6 +163,7 @@ export async function play(
       ...(more.signal ? { signal: more.signal } : {}),
     },
     {
+      ...quiet(),
       callRole: async (call) => {
         calls.push(call);
         return (await left.get(call.name)?.shift()?.(call)) ?? ok;

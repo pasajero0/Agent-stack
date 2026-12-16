@@ -8,6 +8,7 @@ import { watchedChange } from "./guards.js";
 import { copySwitchboard } from "./copy.js";
 import { answerLine, appendLine, questionNotes, stepLine } from "./journal.js";
 import { markWarning } from "./marks.js";
+import { beforeStep, cleanRun } from "./machine.js";
 import { start } from "./start.js";
 import { runStep } from "./steps.js";
 import type { Answer, Basis, Deps, Job, Run, StepResult } from "./types.js";
@@ -102,19 +103,34 @@ async function walk(run: Run, deps: Deps): Promise<Answer> {
     // No step, and so no commit, runs after the lock is lost.
     const gone = lockLost(run);
     if (gone !== null) return stop(run, "blocked", gone);
-    const began = Date.now();
-    const result = await runStep(run, step, deps);
-    const record = { step: step.step, attempt: run.attempt, ...result };
-    run.records.push(record);
-    const line = stepLine(run, step, record, Math.round((Date.now() - began) / 1000));
-    const lost = run.job.journal === undefined ? null : tryAppend(run.job.journal, line);
-    if (lost !== null && !run.warnings.includes(lost)) run.warnings.push(lost);
-    deps.onStep?.(line);
-    const next = after(run, at, step, result);
+    const next = await oneStep(run, at, step, deps);
     if (typeof next !== "number") return next;
     at = next;
   }
   return endCheck(run) ?? done(run);
+}
+
+/** The load before a step, the step, the cleanup after it, its line in the journal; then what follows. */
+async function oneStep(run: Run, at: number, step: Step, deps: Deps): Promise<number | Answer> {
+  // The machine: one reading of the load; a load above maxLoad waits, or stops the run before the step.
+  const before = await beforeStep(run, deps);
+  if (before.kind === "aborted") return { kind: "aborted", steps: run.records, warnings: [...new Set(run.warnings)], ...basis(run) };
+  if (before.kind === "blocked") return stop(run, "blocked", before.reason);
+  // The wait may have been long: no step, and so no commit, runs when the lock was lost during it.
+  const gone = lockLost(run);
+  if (gone !== null) return stop(run, "blocked", gone);
+  const began = Date.now();
+  const ran = await runStep(run, step, deps);
+  // What the step left alive is killed before anything else can start.
+  const notes = [...before.warnings, ...cleanRun(run, deps, "check")];
+  const result = notes.length === 0 ? ran : { ...ran, warnings: [...(ran.warnings ?? []), ...notes] };
+  const record = { step: step.step, attempt: run.attempt, ...result };
+  run.records.push(record);
+  const line = stepLine(run, step, record, { seconds: Math.round((Date.now() - began) / 1000), load: before.load });
+  const lost = run.job.journal === undefined ? null : tryAppend(run.job.journal, line);
+  if (lost !== null && !run.warnings.includes(lost)) run.warnings.push(lost);
+  deps.onStep?.(line);
+  return after(run, at, step, result);
 }
 
 /** The commit step looks at what commands changed. A pipeline with no commit step has none, so the same look is here, before `done`. */
@@ -145,6 +161,29 @@ function say(run: Run, deps: Deps): void {
   deps.onStart?.(warning);
 }
 
+/**
+ * The steps, then the end of the run in any way (done, stop, aborted by a signal, a throw): what is still alive with the
+ * mark of the run is killed, and what this says is in the answer.
+ */
+async function walkAndClean(run: Run, deps: Deps): Promise<Answer> {
+  // A second Ctrl-C ends the program at once: the `exit` event is the last chance for the cleanup.
+  const onExit = (): void => void cleanRun(run, deps, "end");
+  process.once("exit", onExit);
+  let answer: Answer;
+  try {
+    answer = await walk(run, deps);
+  } catch (e) {
+    cleanRun(run, deps, "end");
+    throw e;
+  } finally {
+    process.off("exit", onExit);
+  }
+  const ended = cleanRun(run, deps, "end");
+  // The end cleanup may have added a warning to the run (the list that cannot be read).
+  if (answer.kind !== "refused") answer.warnings.push(...[...new Set([...ended, ...run.warnings])].filter((w) => !answer.warnings.includes(w)));
+  return answer;
+}
+
 export async function taskCycle(job: Job, deps: Deps): Promise<Answer> {
   const started = start(job, deps);
   if (!started.ok) return { kind: "refused", reasons: started.reasons };
@@ -152,7 +191,7 @@ export async function taskCycle(job: Job, deps: Deps): Promise<Answer> {
   say(started.run, deps);
   // After the start checks and before the first step; a copy that fails is a warning.
   copySwitchboard(started.run);
-  const answer = await walk(started.run, deps);
+  const answer = await walkAndClean(started.run, deps);
   if (answer.kind !== "refused") addMarks(answer.warnings, job.projectDir, started.run.base);
   const lost = job.journal === undefined || answer.kind === "refused" ? null : tryAppend(job.journal, answerLine(job, answer));
   if (lost !== null && answer.kind !== "refused" && !answer.warnings.includes(lost)) answer.warnings.push(lost);

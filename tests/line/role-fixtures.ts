@@ -8,7 +8,7 @@ import { claudeRoles } from "../../src/line/roles/call-role.js";
 import { taskCycle } from "../../src/line/task-cycle/cycle.js";
 import type { Answer, Deps, RoleRequest, Task } from "../../src/line/task-cycle/types.js";
 import type { Role } from "../../src/line/switchboard/types.js";
-import { defaultVerify, git, put, repo } from "./cycle-fixtures.js";
+import { defaultVerify, git, put, quiet, repo } from "./cycle-fixtures.js";
 import { ROLES, type Json } from "./fixtures.js";
 
 const FAKE = fileURLToPath(new URL("../run/fake-claude.mjs", import.meta.url));
@@ -92,7 +92,7 @@ export const reviewWith = (over: Json = {}): Json => ({
 });
 
 export function deps(dir: string, env: Record<string, string>): Deps {
-  return claudeRoles({ projectDir: dir, runId: "r-20261215-120000", callsDir: join(dir, ".claude", "tmp", "line-runs", "r-20261215-120000", "calls"), env });
+  return { ...claudeRoles({ projectDir: dir, runId: "r-20261215-120000", callsDir: join(dir, ".claude", "tmp", "line-runs", "r-20261215-120000", "calls"), env }), ...quiet() };
 }
 
 /** The whole cycle with the fake `claude`. */
