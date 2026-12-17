@@ -15,6 +15,7 @@ import { STATE_FILE } from "../runner/state.js";
 import type { Deps, StepLine } from "../runner/types.js";
 import { askHuman } from "../utils/ask-human.js";
 import { outOf } from "../utils/out-of.js";
+import { shown } from "../utils/shown.js";
 import { ending, signalOf, stepText } from "./line-output.js";
 
 export interface ResumeOptions {
@@ -53,9 +54,10 @@ const refusal = (reasons: string[]): string[] => [`refused: ${REFUSAL}`, ...reas
 /** A change of rule files may be the reason of the stop: only a human at a terminal goes on, with a yes. Null when the human said yes. */
 async function rulesYes(id: string, files: string[], io: ResumeIo, out: (line: string) => void): Promise<string[] | null> {
   out("these rule files differ from the start of the run:");
-  for (const f of files) out(`rule file: ${f}`);
-  if (notAHuman(io.human ?? process.env)) return [`${ownTerminal(`agent-stack resume ${id}`, io.human ?? process.env)} (a rule file changed: ${files.join(", ")})`];
-  if ((io.tty ?? process.stdin.isTTY) !== true) return [`there is no terminal to ask in; a rule file changed (${files.join(", ")}): run agent-stack resume ${id} in your own terminal`];
+  const names = files.map(shown);
+  for (const f of names) out(`rule file: ${f}`);
+  if (notAHuman(io.human ?? process.env)) return [`${ownTerminal(`agent-stack resume ${id}`, io.human ?? process.env)} (a rule file changed: ${names.join(", ")})`];
+  if ((io.tty ?? process.stdin.isTTY) !== true) return [`there is no terminal to ask in; a rule file changed (${names.join(", ")}): run agent-stack resume ${id} in your own terminal`];
   const answer = await (io.ask ?? askHuman)(`Go on with run ${id} and these rule files? Type yes: `);
   return answer.trim() === "yes" ? null : [`not confirmed: run ${id} did not go on; nothing is written`];
 }

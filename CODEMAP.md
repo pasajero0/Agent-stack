@@ -487,6 +487,7 @@ Layer: helpers take nothing
 - `logger.ts` — The console output helpers: coloured log lines, the banner and the spinner.
 - `out-of.ts` — The line writer of a command: its `out` option, else `console.log`.
 - `shell.ts` — Helpers to run shell commands and to check that a command exists.
+- `shown.ts` — A control character, a line break or a bidi control: they must never reach a terminal as they are.
 - `write-atomic.ts` — Writes a file so that a reader never sees half of it: a temp file, then a rename.
 
 ## Folder imports (runtime only)
@@ -521,7 +522,7 @@ Layer: helpers take nothing
 - src/commands → src/shared: 3
 - src/commands → src/switchboard: 5
 - src/commands → src/usage: 4
-- src/commands → src/utils: 19
+- src/commands → src/utils: 20
 - src/detect → src/utils: 1
 - src/guards → src/run/adapters/git: 9
 - src/guards → src/run/adapters/load: 1
@@ -530,7 +531,7 @@ Layer: helpers take nothing
 - src/guards → src/run/core/run-file: 1
 - src/guards → src/shared: 3
 - src/guards → src/switchboard: 5
-- src/guards → src/utils: 6
+- src/guards → src/utils: 7
 - src/journal → src/run/adapters/env: 1
 - src/journal → src/run/adapters/git: 1
 - src/journal → src/switchboard: 1

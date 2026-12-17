@@ -38,7 +38,7 @@ Run `agent-stack update` after the upgrade: the hooks, five new role files and t
   that are still open, and the number of the older ones.
 - **Guards around each step.** The runner compares the files before and after a step: a role writes only what its
   `writes` allows, an old test does not change without a human, the switchboard and check configs stay the same, one
-  run at a time. Hooks and the sandbox close the switchboard, the role texts and the human-only commands for agents.
+  run at a time. `.git/config` is compared key by key, and the notes of GitLens, VS Code and the GitHub extension do not count. Hooks and the sandbox close the switchboard, the role texts and the human-only commands for agents.
 - **Checks without a model**: `plan-check` judges a plan before its reviewer (each criterion in a task, each task with
   a command that can fail); `norms` runs the code limits after a task, and a broken limit stops for a human.
 - **The machine**: a run keeps the computer awake, waits while the load is high, and stops the processes it left.
