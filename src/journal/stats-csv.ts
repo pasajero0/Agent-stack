@@ -1,61 +1,98 @@
 /** The CSV of `agent-stack stats --csv`: one line per counted run, and the safe write of the file. */
-import { existsSync, realpathSync, writeFileSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { countRuns } from "./stats-count.js";
-import { isUnknown } from "./stats-cost.js";
+import { accessSync, closeSync, constants, fchmodSync, lstatSync, openSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { commitsOf, costOf } from "./stats-cost.js";
 import { WORKFLOW_RUNS_DIR } from "./run-folder.js";
-import type { StatsLine, StatsRun } from "./stats-read.js";
+import { summarize } from "./stats-count.js";
+import type { StatsRun } from "./stats-read.js";
 
 const HEADER = "run,workflow,end,stops,work_seconds,wait_seconds,cost_usd,unknown_cost_steps,commits";
 
-/** How the run ends: the kind of its last answer line, or `open` with none. */
-function endOf(run: StatsRun): string {
-  const answers = run.lines.filter((l): l is Extract<StatsLine, { type: "answer" }> => l.type === "answer");
-  return answers[answers.length - 1]?.kind ?? "open";
-}
+/** A field as RFC 4180 has it: in quotes, with each quote doubled, when it holds a comma, a quote or a line end. */
+const field = (v: string | number): string => (/[",\r\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
+/** The CSV line of one run: the same summary the table counts. */
 function lineOf(run: StatsRun): string {
-  const groups = countRuns([run]);
-  const all = groups[groups.length - 1];
-  const steps = all?.costSteps ?? [];
-  const unknown = steps.filter(isUnknown).length;
-  const sum = steps.reduce((n, s) => (s.role !== null && !isUnknown(s) ? n + (s.cost ?? 0) : n), 0);
-  const stops = run.lines.filter((l) => l.type === "answer" && l.kind === "stop").length;
-  const commits = new Set(steps.map((s) => s.commit).filter((c) => c !== null)).size;
+  const s = summarize(run);
+  const cost = costOf(s.costSteps);
   return [
-    run.id, groups[0]?.name ?? "", endOf(run), stops, Math.round(all?.work ?? 0), Math.round(all?.wait ?? 0),
-    unknown > 0 ? "unknown" : sum.toFixed(2), unknown, commits,
-  ].join(",");
+    s.id, s.workflow, s.end, s.stops.length, Math.round(s.work), Math.round(s.wait),
+    cost.unknown > 0 ? "unknown" : cost.sum.toFixed(2), cost.unknown, commitsOf(s.costSteps),
+  ].map(field).join(",");
 }
 
 /** The CSV text of the runs, which come oldest first. */
-function csvText(runs: StatsRun[]): string {
-  return `${[HEADER, ...runs.map(lineOf)].join("\n")}\n`;
+const csvText = (runs: StatsRun[]): string => `${[HEADER, ...runs.map(lineOf)].join("\n")}\n`;
+
+/** Is `dir` the folder `runs`, or inside it? Compared by what the folders are (device and inode), so a link, or another case of a name on a disk that ignores case, cannot get past. */
+function isInside(runs: { dev: number; ino: number }, dir: string): boolean {
+  for (let d = dir; ; d = dirname(d)) {
+    const st = statSync(d);
+    if (st.dev === runs.dev && st.ino === runs.ino) return true;
+    if (dirname(d) === d) return false;
+  }
 }
 
-/** Is `dir` the folder `base` or inside it? Compared at a folder boundary. */
-function isInside(base: string, dir: string): boolean {
-  const rel = relative(base, dir);
-  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
-}
-
-/** The real path of `p`; when `p` is missing, the real path of its nearest folder that exists plus the rest. */
-function realOrNear(p: string): string {
-  if (existsSync(p)) return realpathSync(p);
-  return join(realOrNear(dirname(p)), basename(p));
-}
-
-/** Writes the CSV in one call. Returns null, or the reason it was not written. Nothing is written when the path is refused. */
-export function writeCsv(file: string, runs: StatsRun[], projectDir: string): string | null {
+/** The runs folder as `dev` and `ino`, or null when it does not exist. */
+function runsFolder(projectDir: string): { dev: number; ino: number } | null {
   try {
-    const target = resolve(projectDir, file);
-    const dir = realpathSync(dirname(target));
-    const runsDir = realOrNear(join(resolve(projectDir), WORKFLOW_RUNS_DIR));
-    const real = existsSync(target) ? realpathSync(target) : join(dir, basename(target));
-    if (isInside(runsDir, dir) || isInside(runsDir, real)) return "the file is inside .claude/tmp/workflow-runs/";
-    writeFileSync(target, csvText(runs));
+    const { dev, ino } = statSync(join(resolve(projectDir), WORKFLOW_RUNS_DIR));
+    return { dev, ino };
+  } catch {
+    return null;
+  }
+}
+
+/** The older file at `target`: its mode, or null when there is none. Throws when it cannot be looked at. */
+function olderMode(target: string): number | null {
+  try {
+    return lstatSync(target).mode & 0o777;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw e;
+  }
+}
+
+/** Why the file may not be written, or null. Nothing is written when there is a reason. */
+function refusal(target: string, projectDir: string): string | null {
+  if (lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink() === true) return "the file is a symbolic link";
+  try {
+    accessSync(target, constants.W_OK);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") return "the older file cannot be written";
+  }
+  const runs = runsFolder(projectDir);
+  return runs !== null && isInside(runs, realpathSync(dirname(target))) ? "the file is inside .claude/tmp/workflow-runs/" : null;
+}
+
+/** Writes the CSV to a temp file in the same folder, then renames it, so a failed write leaves an older file whole and with its mode. Returns null, or the reason it was not written. */
+export function writeCsv(file: string, runs: StatsRun[], projectDir: string): string | null {
+  const target = resolve(projectDir, file);
+  const tmp = join(dirname(target), `.${basename(target)}.${process.pid}.tmp`);
+  let made = false;
+  try {
+    const bad = refusal(target, projectDir);
+    if (bad !== null) return bad;
+    const mode = olderMode(target);
+    // "wx": it fails when the name is taken, so a temp file of someone else is never touched, and never removed.
+    const fd = openSync(tmp, "wx", mode ?? 0o666);
+    made = true;
+    try {
+      if (mode !== null) {
+        try {
+          fchmodSync(fd, mode);
+        } catch {
+          // Some disks (exFAT, SMB) keep no mode: the write goes on with the mode they give.
+        }
+      }
+      writeFileSync(fd, csvText(runs));
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(tmp, target);
     return null;
   } catch (e) {
+    if (made) rmSync(tmp, { force: true });
     return e instanceof Error ? e.message : String(e);
   }
 }

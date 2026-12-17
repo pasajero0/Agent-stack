@@ -100,14 +100,14 @@ describe("runstats1 count", () => {
     expect(cells(out, "task")[8]).toBe("at least $1.00");
     expect(cells(out, "docs")[7]).toBe("unknown (2 steps)");
     expect(cells(out, "all")[7]).toBe("at least $0.50");
-    expect(section(out, "cost by role:", "task")).toContain("reviewer unknown (1 steps)/run · unknown (1 steps)/commit");
-    expect(out).toContain("unknown cost: 3 step(s) (r-20261203-100000 reviewer, r-20261203-110000 writer, r-20261203-110000 editor)");
+    expect(section(out, "cost by role:", "task")).toContain("reviewer unknown (1 step)/run · unknown (1 step)/commit");
+    expect(out).toContain("unknown cost: 3 steps (r-20261203-100000 reviewer, r-20261203-110000 writer, r-20261203-110000 editor)");
   });
 
   it("runstats1 AC-6: a step with a role and a null calls is unknown; a step with no role costs 0", async () => {
     journal("r-20261203-100000", step("task", "implement", "10:00:05", { role: "implementer", cost: 2, calls: null }), step("task", "gate", "10:00:06"));
     const out = await run();
-    expect(cells(out, "task")[7]).toBe("unknown (1 steps)");
-    expect(out.at(-1)).toBe("unknown cost: 1 step(s) (r-20261203-100000 implement)");
+    expect(cells(out, "task")[7]).toBe("unknown (1 step)");
+    expect(out.at(-1)).toBe("unknown cost: 1 step (r-20261203-100000 implement)");
   });
 });

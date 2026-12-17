@@ -1,6 +1,7 @@
-/** Prints the table of `agent-stack stats`: runs, ends, stops, the steps green at the first attempt, the lines skipped and the folders left out. */
+/** The text of `agent-stack stats`: the table, the steps green at the first attempt, the costs, the unknown costs, the lines skipped and the folders left out. */
 import type { Group } from "./stats-count.js";
-import { breakdown, costCells, isUnknown } from "./stats-cost.js";
+import { isUnknownCost } from "./journal.js";
+import { breakdown, costCells, stepsText } from "./stats-cost.js";
 import type { StatsRead } from "./stats-read.js";
 
 /** `<k>/<n> (<p>%)`, the percent rounded to a whole number. */
@@ -13,7 +14,7 @@ const stopsText = (g: Group): string =>
 
 /** The cells of a row, in the order of the header; more columns go at the end. */
 const rowOf = (g: Group): string[] => [
-  g.name, String(g.runs), share(g.done, g.runs), share(g.noStop, g.runs), stopsText(g),
+  g.label, String(g.runs), share(g.done, g.runs), share(g.noStop, g.runs), stopsText(g),
   `${Math.round(g.work)}s`, `${Math.round(g.wait)}s`, ...costCells(g.costSteps, g.runs),
 ];
 const HEADER = ["workflow", "runs", "done", "no stop", "stops", "work", "wait", "cost/run", "cost/commit"];
@@ -28,14 +29,14 @@ export function tableLines(groups: Group[], found: StatsRead, since: string | un
   out.push(...aligned([HEADER, ...groups.map(rowOf)]));
   out.push("green at first attempt:");
   for (const g of groups) {
-    out.push(`  ${g.name}: ${g.steps.length === 0 ? "—" : g.steps.map((s) => `${s.step} ${share(s.green, s.runs)}`).join(" · ")}`);
+    out.push(`  ${g.label}: ${g.steps.length === 0 ? "—" : g.steps.map((s) => `${s.step} ${share(s.green, s.runs)}`).join(" · ")}`);
   }
   for (const key of ["role", "model"] as const) {
     out.push(`cost by ${key}:`);
-    for (const g of groups) out.push(`  ${g.name}: ${breakdown(g.costSteps, key, g.runs)}`);
+    for (const g of groups) out.push(`  ${g.label}: ${breakdown(g.costSteps, key, g.runs)}`);
   }
-  const unknown = (groups[groups.length - 1]?.costSteps ?? []).filter(isUnknown);
-  if (unknown.length > 0) out.push(`unknown cost: ${unknown.length} step(s) (${unknown.map((s) => `${s.run} ${s.step}`).join(", ")})`);
+  const unknown = (groups[groups.length - 1]?.costSteps ?? []).filter(isUnknownCost);
+  if (unknown.length > 0) out.push(`unknown cost: ${stepsText(unknown.length)} (${unknown.map((s) => `${s.run} ${s.step}`).join(", ")})`);
   out.push(...found.skipped, ...found.leftOut);
   return out;
 }

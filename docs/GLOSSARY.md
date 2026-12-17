@@ -530,6 +530,8 @@ The word "orchestrator" is not used: in the industry it names who decides the or
   the human's comment.
 - **Run stats** — `agent-stack run --stats`: a summary over every run folder of the repo, read only from the run
   files, the call files and the lock. It measures how the driver works; it changes nothing.
+- **`agent-stack stats`** — the command of the runner: it reads the journals under `.claude/tmp/workflow-runs/` and prints one table for each workflow and for all runs. It differs from **Run stats** (`agent-stack run --stats`), which reads the run folders of the old driver. It changes no journal; with `--csv` it writes that one file.
+- **Green at first attempt** — a column of `agent-stack stats`: for a step, the share of runs whose first line of that step has `outcome` `ok`. It differs from **First-pass success**, which is a share of whole tasks of the old driver committed after one attempt: this one is counted per step, from the journals of the runner, and does not read `attempt`, because `attempt` is the round of the whole run.
 - **First-pass success** — the share of started tasks that were committed after one attempt (`attempts == 1`).
   A fix task fix-*k* counts like any task.
 - **Iterations per task** — the mean `attempts` of the started tasks. 1.0 means every task passed the first time.

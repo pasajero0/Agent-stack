@@ -145,11 +145,11 @@ Layer: journal takes switchboard
 - `journal.ts` — The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing.
 - `marks.ts` — Files that this task marked for deletion: a role cannot delete a file, so it marks one, and the answer lists it for the human.
 - `run-folder.ts` — The folder of the runs of the runner, and the folder of one run.
-- `stats-cost.ts` — Costs for `agent-stack stats`: cost per run and per commit of a group, a role or a model, and the steps whose cost is unknown.
-- `stats-count.ts` — Counts the runs of the runner for each workflow and for all: ends, stops and the steps green at the first attempt.
+- `stats-cost.ts` — Costs for `agent-stack stats`: the sum of the known costs, the commits, cost per run and per commit, and the steps whose cost is unknown.
+- `stats-count.ts` — Counts the runs of the runner: one summary for each run, then one group for each workflow and for all.
 - `stats-csv.ts` — The CSV of `agent-stack stats --csv`: one line per counted run, and the safe write of the file.
 - `stats-read.ts` — Reads the journals of the runner for `agent-stack stats`: the valid lines of each counted run, the broken lines and the folders left out.
-- `stats-table.ts` — Prints the table of `agent-stack stats`: runs, ends, stops, the steps green at the first attempt, the lines skipped and the folders left out.
+- `stats-table.ts` — The text of `agent-stack stats`: the table, the steps green at the first attempt, the costs, the unknown costs, the lines skipped and the folders left out.
 
 ### src/mcp
 
@@ -540,6 +540,7 @@ Layer: helpers take nothing
 - src/guards → src/utils: 7
 - src/journal → src/run/adapters/env: 1
 - src/journal → src/run/adapters/git: 1
+- src/journal → src/run/core/run-file: 1
 - src/journal → src/switchboard: 1
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1

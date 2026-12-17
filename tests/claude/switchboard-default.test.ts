@@ -58,6 +58,17 @@ describe("the default switchboard in the templates", () => {
   });
 });
 
+describe("the order of the checks in the default workflows", () => {
+  it("the full test is the last name of its step: the runner stops at the first red command, so lint and task-verify must be tried before the long test", () => {
+    for (const [name, wf] of Object.entries(defaultWorkflows() as Record<string, { steps: Steps }>)) {
+      if (name === "$schema") continue;
+      for (const s of wf.steps) {
+        if (s.run?.includes("test")) expect(s.run[s.run.length - 1], `${name}/${s.step}`).toBe("test");
+      }
+    }
+  });
+});
+
 describe("adaptWorkflows: a name whose command is empty or missing leaves the run list", () => {
   const full = { test: "t", lint: "l {file}", generate: ["g"], related: "r {files}" };
 
@@ -68,7 +79,7 @@ describe("adaptWorkflows: a name whose command is empty or missing leaves the ru
   it("no lint, no generate, no related: only test and task-verify stay, the empty steps go", () => {
     const out = adaptWorkflows(defaultWorkflows(), { test: "t" });
     expect(stepsOf(out, "task").map((s) => s.step)).toEqual(["code", "checks", "norms", "review", "commit"]);
-    expect(stepsOf(out, "task")[1]!.run).toEqual(["test", "task-verify"]);
+    expect(stepsOf(out, "task")[1]!.run).toEqual(["task-verify", "test"]);
   });
 
   it("an empty text, a list of empty texts and an empty list count as empty", () => {

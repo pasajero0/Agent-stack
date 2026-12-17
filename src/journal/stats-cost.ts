@@ -1,4 +1,5 @@
-/** Costs for `agent-stack stats`: cost per run and per commit of a group, a role or a model, and the steps whose cost is unknown. */
+/** Costs for `agent-stack stats`: the sum of the known costs, the commits, cost per run and per commit, and the steps whose cost is unknown. */
+import { isRoleStep, isUnknownCost } from "./journal.js";
 
 export interface CostStep {
   run: string;
@@ -10,7 +11,7 @@ export interface CostStep {
   calls: number | null;
 }
 
-interface Cost {
+export interface Cost {
   /** The sum of the known costs. */
   sum: number;
   /** Role steps with a known cost. */
@@ -19,29 +20,30 @@ interface Cost {
   unknown: number;
 }
 
-/** A step with a role whose cost or calls is null. */
-export const isUnknown = (s: CostStep): boolean => s.role !== null && (s.cost === null || s.calls === null);
-
-function costOf(steps: CostStep[]): Cost {
+/** The sum of the known costs, and the numbers of role steps with a known and an unknown cost. A step with no role is not counted. */
+export function costOf(steps: CostStep[]): Cost {
   const c: Cost = { sum: 0, known: 0, unknown: 0 };
   for (const s of steps) {
-    if (s.role === null) continue;
-    if (s.cost === null || s.calls === null) c.unknown++;
+    if (!isRoleStep(s)) continue;
+    if (isUnknownCost(s)) c.unknown++;
     else {
       c.known++;
-      c.sum += s.cost;
+      c.sum += s.cost ?? 0;
     }
   }
   return c;
 }
 
 /** The number of distinct commits of the steps. */
-const commitsOf = (steps: CostStep[]): number => new Set(steps.map((s) => s.commit).filter((c) => c !== null)).size;
+export const commitsOf = (steps: CostStep[]): number => new Set(steps.map((s) => s.commit).filter((c) => c !== null)).size;
+
+/** `1 step`, `2 steps`. */
+export const stepsText = (n: number): string => `${n} step${n === 1 ? "" : "s"}`;
 
 /** The cost shared by `n`; `—` when `n` is 0. */
 function per(c: Cost, n: number): string {
   if (n === 0) return "—";
-  if (c.unknown > 0 && c.known === 0) return `unknown (${c.unknown} steps)`;
+  if (c.unknown > 0 && c.known === 0) return `unknown (${stepsText(c.unknown)})`;
   return `${c.unknown > 0 ? "at least " : ""}$${(c.sum / n).toFixed(2)}`;
 }
 
@@ -56,9 +58,11 @@ export function breakdown(steps: CostStep[], key: "role" | "model", runs: number
   const commits = commitsOf(steps);
   const by = new Map<string, CostStep[]>();
   for (const s of steps) {
-    if (s.role === null) continue;
+    if (!isRoleStep(s)) continue;
     const name = (key === "role" ? s.role : s.model) ?? "unknown model";
-    by.set(name, [...(by.get(name) ?? []), s]);
+    const list = by.get(name) ?? [];
+    list.push(s);
+    by.set(name, list);
   }
   const names = [...by.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   if (names.length === 0) return "—";

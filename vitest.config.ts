@@ -28,6 +28,8 @@ const SLOW = [
   // Q1: run-stdout-flush spawns node; the abort signal test spawns the fake claude and a grandchild.
   "tests/run/run-stdout-flush.test.ts",
   "tests/run/claude-abort.test.ts",
+  // runstats1: builds the command with tsup and runs it in a child that is killed after 8 s (a FIFO must not hang it).
+  "tests/journal/runstats1-fifo.test.ts",
   "tests/eval/**/*.test.ts",
   "tests/scripts/defect-causes-cli.test.ts",
   // blocks plan step 3: move-layers builds git repos in temp folders and spawns node and git.

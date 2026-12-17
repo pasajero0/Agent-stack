@@ -23,7 +23,7 @@ and for all runs together it shows:
 5. the cost of a run and of a commit, also by role and by model.
 
 `--since <date>` takes only the runs from that day on. `--csv <file>` also writes one line per run. The command
-only reads: it changes no journal.
+changes no journal; it only reads them. With `--csv` it writes that one file, and nothing else.
 
 ## Decisions
 
@@ -38,13 +38,14 @@ Decided in the task text:
 
 ## Terms
 
-Shared words are in [docs/GLOSSARY.md](../../GLOSSARY.md): run, workflow, runner, step, role, attempt, resume.
+Shared words are in [docs/GLOSSARY.md](../../GLOSSARY.md): run, workflow, runner, step, role, attempt, resume, green at first attempt.
 
 - **Journal** (local): `.claude/tmp/workflow-runs/<run-id>/journal.jsonl`, as the runner writes it today.
 - **Run folder** (local): a folder `.claude/tmp/workflow-runs/<run-id>/` whose name has the form `r-YYYYMMDD-hhmmss`.
   The date in the name is the local day the run started (`newRunId`).
 - **Counted run** (local): a run folder with a journal that has at least one valid line. Only counted runs give
-  numbers.
+  numbers. A journal with only a `start` line is a counted run whose end is `open`.
+- **Workflow of a run** (local): the `workflow` of its first line that has one; `unknown workflow` when no line has one.
 - **Valid line** (local): a journal line that is JSON and has the fields of its type in the Contract.
 - **Broken line** (local): any other line, also a half-written last line. AC-11.
 - **Stop** (local): an `answer` line with `kind: "stop"`. Its name is the field `name`
@@ -55,6 +56,7 @@ Shared words are in [docs/GLOSSARY.md](../../GLOSSARY.md): run, workflow, runner
 - **Wait seconds** (local): for each stop that has a later valid line, the start of that next line minus the
   `time` of the stop. The start of a step line is its `time` minus its `seconds`, because the runner writes a step
   line when the step ends. The start of any other line is its `time`.
+- **Attempt field** (local): the field `attempt` of a step line is the number of the round of the whole run (`run.attempt` in `src/runner/cycle.ts`), not of the step. A step that first runs in round 2 has `attempt` 2 and may still be green at its first run.
 - **Unknown cost step** (local): a step line with a role (`role` not null) whose `cost` or `calls` is null. A step
   line with no role has no call and costs $0.00. This is the rule of `totalText` today.
 
@@ -80,7 +82,7 @@ agent-stack stats [--since <YYYY-MM-DD>] [--csv <file>]    exit 0; exit 1 on a b
 **Fields read.** A valid `step` line has: `type`, `time` (ISO date), `workflow`, `step` (strings), `attempt`
 (integer ≥ 1), `seconds` (number ≥ 0), `outcome` (string), `role`, `model`, `commit` (string or null), `cost`,
 `calls` (number or null). A valid `answer` line has `type`, `time`, `workflow`, and `kind` (`done`, `stop` or
-`aborted`); a stop also has `name` (string). A valid `start` line has `type` and `time`. Other fields are not read.
+`aborted`); a stop also has `name` (string). A valid `start` line has `type` and `time`, and may have `workflow` (a string; another kind makes the line broken). Other fields are not read.
 
 **Text output.** Column widths are free; the fields, their order and the words are fixed:
 
@@ -104,7 +106,7 @@ skipped line: r-20261205-090000/journal.jsonl:14: not JSON
 left out: r-20261206-120000 — no journal.jsonl
 ```
 
-- Rows: one per workflow, A to Z, then `all`. `—` when a column has nothing to count.
+- Rows: one per workflow, A to Z, then `all`. `—` when a column has nothing to count. A workflow that is itself named `all` is printed as `all (workflow)`, so it is never taken for the row of all runs; the CSV keeps its real name.
 - A share is `<k>/<n> (<p>%)`, the percent rounded to a whole number.
 - A cost is `$` with 2 decimals. Cost per run is the cost of the group divided by its runs. Cost per commit is the
   cost of the group divided by its commits: the distinct non-null `commit` values of its step lines.
@@ -118,7 +120,7 @@ r-20261203-101500,task,done,0,512,0,unknown,1,1
 ```
 
 `stops` is the number of stops. `cost_usd` has 2 decimals, or the word `unknown` when the run has an unknown cost
-step.
+step. A field with a comma, a quote or a line end is in double quotes, and each quote in it is doubled (RFC 4180).
 
 ## Constraints
 
@@ -134,8 +136,8 @@ step.
 ### Happy path
 
 - **AC-1:** WHEN `agent-stack stats` runs and counted runs exist, THE SYSTEM SHALL print the table of the Contract: per workflow and `all`, the number of runs and the share whose end of a run is `done`; and exit 0.
-- **AC-2:** WHEN a journal has stops, THE SYSTEM SHALL count each stop once under its name, and count the run in `no stop` only when its journal has no stop; a run that stopped and then ended `done` after a resume counts as `done` and not as `no stop`.
-- **AC-3:** WHEN step lines exist, THE SYSTEM SHALL print for each workflow and step `<step> g/r (p%)`, where r is the runs with a line of that step and g the runs whose first line of that step has `attempt` 1 and `outcome` `ok`; the `all` line joins steps of the same name.
+- **AC-2:** WHEN a journal has stops, THE SYSTEM SHALL count each stop once under its name, and count the run in `no stop` only when its end is `done` and its journal has no stop (k = such runs, n = all runs); a run that stopped and then ended `done` after a resume, an aborted run and an open run are not `no stop`.
+- **AC-3:** WHEN step lines exist, THE SYSTEM SHALL print for each workflow and step `<step> g/r (p%)`, where r is the runs with a line of that step and g the runs whose first line of that step has `outcome` `ok` (`attempt` is not read); the `all` line joins steps of the same name.
 - **AC-4:** WHEN a run has stops, THE SYSTEM SHALL print its work seconds and its wait seconds apart, by the rules of Terms; a stop with no later line adds 0 wait seconds.
 - **AC-5:** WHEN all step lines of a group have a known cost, THE SYSTEM SHALL print cost per run and cost per commit for each workflow and `all`, and the same two numbers for each role and each model (a null `model` of a role step counts as `unknown model`).
 - **AC-7:** WHEN `--since 2026-12-01` is given, THE SYSTEM SHALL count only run folders whose date in the name is 2026-12-01 or later, and print `since 2026-12-01` in the first line.
@@ -143,15 +145,15 @@ step.
 
 ### Unhappy path
 
-- **AC-6:** IF a group has an unknown cost step, THEN THE SYSTEM SHALL print its costs as `at least $x.xx` (only the known costs), print `unknown (<k> steps)` when no cost of the group is known, name each unknown cost step in the line `unknown cost:`, and write `unknown` in `cost_usd` of its run (partner of AC-5).
+- **AC-6:** IF a group has an unknown cost step, THEN THE SYSTEM SHALL print its costs as `at least $x.xx` (only the known costs), print `unknown (1 step)` or `unknown (<k> steps)` when no cost of the group is known, name each unknown cost step in the line `unknown cost:` (`1 step`, `<k> steps`), and write `unknown` in `cost_usd` of its run (partner of AC-5).
 - **AC-8:** IF `--since` is not a real date `YYYY-MM-DD`, THEN THE SYSTEM SHALL print `error: --since needs a date like 2026-12-17`, print no table, write no CSV, and exit 1 (partner of AC-7).
-- **AC-10:** IF the CSV file cannot be written, or its real path (after `realpath` of its folder) is inside `.claude/tmp/workflow-runs/`, THEN THE SYSTEM SHALL still print the table, print `error: csv not written: <reason>`, change no file, and exit 1 (partner of AC-9).
+- **AC-10:** IF the CSV file cannot be written, or its folder is `.claude/tmp/workflow-runs/` or inside it (folders are compared by device and inode, so a link or another case of the name does not get past), or the target is a symbolic link (dangling or not), or an older file there may not be written by this user (root may write a read-only file, so it is not refused there), THEN THE SYSTEM SHALL still print the table, print `error: csv not written: <reason>`, change no file, and exit 1 (partner of AC-9). A good write goes to a temp file in the same folder and is renamed onto the target, so a failed write leaves the older file whole, and the new file keeps the mode of the older one.
 - **AC-11:** IF a journal line is not JSON, lacks a field of the Contract, or has a `type` other than `step`, `answer` or `start`, THEN THE SYSTEM SHALL print `skipped line: <run-id>/journal.jsonl:<line number>: <reason>`, count the other lines of that journal, and exit 0; lines end with LF or CRLF.
 
 ### Edge cases
 
-- **AC-12:** IF `.claude/tmp/workflow-runs/` is missing or no counted run is left after `--since`, THEN THE SYSTEM SHALL print one line, `no runs of the runner in .claude/tmp/workflow-runs/` (with ` since <date>` when given), write no CSV, and exit 0.
-- **AC-13:** IF a folder under `.claude/tmp/workflow-runs/` has a name not of the form `r-YYYYMMDD-hhmmss`, has no `journal.jsonl`, or has no valid line, THEN THE SYSTEM SHALL leave it out and print `left out: <name> — <reason>`.
+- **AC-12:** IF `.claude/tmp/workflow-runs/` is missing or no counted run is left after `--since`, THEN THE SYSTEM SHALL print the `skipped line:` and `left out:` lines it has, then one line, `no runs of the runner in .claude/tmp/workflow-runs/` (with ` since <date>` when given), write no CSV, and exit 0. IF `.claude/tmp/workflow-runs` is a file and not a folder, THEN it is like a missing one, and a line `left out: .claude/tmp/workflow-runs — not a folder` comes first.
+- **AC-13:** IF a folder under `.claude/tmp/workflow-runs/` has a name not of the form `r-YYYYMMDD-hhmmss`, has no `journal.jsonl`, has a `journal.jsonl` that is no regular file (a folder, a FIFO) or cannot be read, is a symbolic link, or has no valid line, THEN THE SYSTEM SHALL leave it out and print `left out: <name> — <reason>`, and never crash or hang. A plain file in the runs folder is ignored.
 - **AC-14:** WHEN the command ends in any way, THE SYSTEM SHALL have changed no file under `.claude/tmp/workflow-runs/`: same files, same bytes, same modification times.
 
 ## Non-functional requirements
@@ -191,4 +193,11 @@ Each test is named `runstats1 AC-<n>: ...`.
 
 ## Changes
 
-None yet: first version.
+- **2026-12-17** (review of the whole story, first real run of the runner). Same intent, tighter edges:
+  - AC-10: any symbolic link as the target is refused; an older file that cannot be written is refused; folders are compared by device and inode; the write is a temp file and a rename, with the older mode kept. Reason: proved live that a case change of the folder name and a dangling link wrote into the runs folder.
+  - AC-12: the `skipped line:` and `left out:` lines come before the one line; a runs folder that is a file. Reason: a run folder with only broken lines hid its reasons.
+  - AC-13: a symbolic link, a journal that is no regular file or cannot be read, and a journal with only a `start` line (now a counted run, end `open`). Reason: ENOTDIR and EISDIR crashes with a stack; a FIFO hung the command.
+  - AC-6: `1 step` and `<k> steps`, never `step(s)` or `1 steps`.
+  - Contract: a `start` line may have `workflow`; `unknown workflow`; the label `all (workflow)`; CSV fields quoted by RFC 4180. Reason: a workflow named `all` gave two rows `all`.
+  - AC-2: `no stop` is k/n with k = runs that ended `done` and have no stop. Reason: an aborted or open run was counted as `no stop`, which flattered the number. Approved by the human on 2026-12-17.
+  - AC-3: green is the `outcome` of the first line of the step; `attempt` is not read. Reason: `attempt` is the round of the whole run, so `norms`, `review` and `commit` showed 0/3 after a red `checks`, though each passed the first time it ran. Approved by the human on 2026-12-17. The Contract example still fits.

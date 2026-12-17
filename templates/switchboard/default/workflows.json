@@ -5,7 +5,7 @@
     "steps": [
       { "step": "code",     "role": "implementer" },
       { "step": "generate", "run": ["generate"],       "onRed": "code" },
-      { "step": "checks",   "run": ["test", "lint", "task-verify"], "onRed": "code" },
+      { "step": "checks",   "run": ["lint", "task-verify", "test"], "onRed": "code" },
       { "step": "norms",    "run": ["norms"] },
       { "step": "review",   "role": "code-reviewer",   "onRed": "code" },
       { "step": "related",  "run": ["related"],        "onRed": "code" },
@@ -16,7 +16,7 @@
     "attempts": 2,
     "steps": [
       { "step": "write",    "role": "doc-writer" },
-      { "step": "checks",   "run": ["test", "task-verify"], "onRed": "write" },
+      { "step": "checks",   "run": ["task-verify", "test"], "onRed": "write" },
       { "step": "review",   "role": "code-reviewer",   "onRed": "write" },
       { "step": "commit" }
     ]

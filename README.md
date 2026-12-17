@@ -94,13 +94,17 @@ With `--diagram` it prints a Mermaid diagram. It writes nothing. `update` and `s
 for all runs together, it shows five things:
 
 1. the number of runs, and the share that ended `done`;
-2. the share of runs with no stop, and the stops counted by name;
-3. for each step, the share that was green at the first attempt;
+2. the share of runs that ended `done` with no stop, and the stops counted by name;
+3. for each step, the share of runs whose first line of that step was `ok` (green at first attempt);
 4. the seconds of work and, apart from them, the seconds a run waited for a human;
 5. the cost of a run and of a commit, also by role and by model.
 
-`--since <YYYY-MM-DD>` takes only the runs from that day on. `--csv <file>` also writes one line per run. The command only reads
-the journals and changes none. If a cost is not known, it is printed in words (`at least $x.xx` or `unknown`), never as 0.
+The waiting seconds also hold the time the runner waited for a lower load of the machine after a resume.
+
+`--since <YYYY-MM-DD>` takes only the runs from that day on. `--csv <file>` also writes one line per run. The command
+changes no journal; with `--csv` it writes that one file. `--csv` refuses a symbolic link, any path inside
+`.claude/tmp/workflow-runs/`, and an older file that this user may not write.
+If a cost is not known, it is printed in words (`at least $x.xx` or `unknown`), never as 0.
 
 The old driver `agent-stack run` still works, as described below. It will be removed in a later release.
 
@@ -373,6 +377,7 @@ The agent cannot edit `gates.json`, `settings*.json`, `hooks/` or `bin/`, nor th
 | `agent-stack resume <run-id>` | Go on with a stopped run: `--comment <text>`, `--allow-test <path>` (repeat), `--accept-norm <reason>` |
 | `agent-stack switchboard` | Check the switchboard and print one line for each workflow; `--diagram` prints Mermaid. Writes nothing |
 | `agent-stack run` | Experimental pipeline driver (the old driver): `task` / `plan` / `story` modes, `--resume`, `--status`, `--cancel`, `--watch`, `--stats`. See [Driving the pipeline](#driving-the-pipeline-agent-stack-run-experimental) |
+| `agent-stack stats` | How the runner worked, read from the journals of its runs: runs, ends, stops, steps green at the first attempt, work and wait seconds, costs. `--since <YYYY-MM-DD>`, `--csv <file>`. It changes no journal; with `--csv` it writes that one file. See [The runner](#the-runner-agent-stack-start) |
 | `agent-stack metrics` | Write the eight metrics tables of the driver runs (runs, steps, stops, gates, calls, evals, defects, health) as CSV into `docs/metrics/`; `--out <dir>` for another folder. What each column means: [docs/metrics/README.md](docs/metrics/README.md) |
 | `agent-stack metrics archive <version>` | Pack the run records of a release into `docs/metrics/runs/` |
 

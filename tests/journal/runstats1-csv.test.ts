@@ -81,6 +81,20 @@ describe("runstats1 csv", () => {
     );
   });
 
+  it("runstats1 AC-9: wait_seconds of a run with a stop is the seconds to the start of the next line", async () => {
+    const at = (hms: string): string => `2026-12-03T${hms}.000Z`;
+    journal("r-20261203-100000", lines(
+      JSON.stringify({ type: "step", time: at("10:00:10"), workflow: "task", step: "implement", attempt: 1, seconds: 10, outcome: "ok", role: null, model: null, commit: null, cost: null, calls: null }),
+      JSON.stringify({ type: "answer", time: at("10:01:00"), workflow: "task", kind: "stop", name: "blocked" }),
+      JSON.stringify({ type: "step", time: at("10:03:00"), workflow: "task", step: "implement", attempt: 2, seconds: 30, outcome: "ok", role: null, model: null, commit: null, cost: null, calls: null }),
+      JSON.stringify({ type: "answer", time: at("10:03:01"), workflow: "task", kind: "done" }),
+    ));
+    const file = join(outDir, "w.csv");
+    await run({ csv: file });
+    // The next step line starts at 10:02:30; the stop was at 10:01:00.
+    expect(readFileSync(file, "utf8").split("\n")[1]).toBe("r-20261203-100000,task,done,1,40,90,0.00,0,0");
+  });
+
   it("runstats1 AC-6: writes unknown in cost_usd of a run with an unknown cost step", async () => {
     journal("r-20261203-101500", lines(step("task", 512, { role: "implementer", commit: "abc" }), answer("task", "done")));
     const file = join(outDir, "u.csv");

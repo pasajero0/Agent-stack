@@ -4,7 +4,7 @@
  */
 import { countRuns } from "../journal/stats-count.js";
 import { writeCsv } from "../journal/stats-csv.js";
-import { readRuns } from "../journal/stats-read.js";
+import { readRuns, type StatsRead } from "../journal/stats-read.js";
 import { tableLines } from "../journal/stats-table.js";
 import { outOf } from "../utils/out-of.js";
 
@@ -27,6 +27,12 @@ function isRealDay(s: string): boolean {
   return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d;
 }
 
+/** No run is counted: the lines left out and skipped come first, then the one line that says so. */
+function sayNoRuns(found: StatsRead, since: string | undefined, out: (line: string) => void): void {
+  for (const l of [...found.skipped, ...found.leftOut]) out(l);
+  out(`no runs of the runner in .claude/tmp/workflow-runs/${since === undefined ? "" : ` since ${since}`}`);
+}
+
 export async function statsCommand(options: StatsOptions, io: StatsIo = {}): Promise<0 | 1> {
   const out = outOf(io);
   const since = options.since;
@@ -37,7 +43,7 @@ export async function statsCommand(options: StatsOptions, io: StatsIo = {}): Pro
   const projectDir = io.projectDir ?? process.cwd();
   const found = readRuns(projectDir, since);
   if (found.runs.length === 0) {
-    out(`no runs of the runner in .claude/tmp/workflow-runs/${since === undefined ? "" : ` since ${since}`}`);
+    sayNoRuns(found, since, out);
     return 0;
   }
   for (const l of tableLines(countRuns(found.runs), found, since)) out(l);

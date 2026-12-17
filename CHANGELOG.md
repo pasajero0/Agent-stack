@@ -44,9 +44,14 @@ Run `agent-stack update` after the upgrade: the hooks, five new role files and t
 - **The machine**: a run keeps the computer awake, waits while the load is high, and stops the processes it left.
   Three switches: `AGENT_STACK_KEEP_AWAKE`, `AGENT_STACK_SWEEP`, `AGENT_STACK_LOAD_WAIT`.
 - **`agent-stack stats`** shows how the runner worked, from its journals, for each workflow and for all runs together. It
-  only reads. `--since <YYYY-MM-DD>` takes only the runs from that day on; `--csv <file>` also writes one line per run.
+  changes no journal; with `--csv` it writes that one file. `--since <YYYY-MM-DD>` takes only the runs from that day on;
+  `--csv <file>` also writes one line per run.
+- **The order of the checks.** In the default `workflows.json`, the step `checks` of `task` runs `lint`,
+  `task-verify`, `test`, and that of `docs` runs `task-verify`, `test`. The runner stops at the first red command, so
+  a lint error is found in seconds and not after the full tests. A project that already has `.agents/switchboard/`
+  keeps its order; a human changes it.
 - **Known limits.** The runner does not start inside the Bash sandbox of Claude Code; it says so, and you start it in a
-  terminal. On macOS a leftover process of a system program (`sleep`, `tail`, `sh`) is not found. The reports
+  terminal. On macOS a leftover process of a system program (`sleep`, `tail`, `sh`) is not found.
   `agent-stack stats` reads the runs of the runner; `run --stats` still does not.
 - **Standard tools in place of our own scanners** (ADR 0019, amendment of 2026-12-13). Four tool checks run as
   `package.json` scripts, each with the tool's own file of known findings: `pnpm check:deps` (dependency-cruiser:

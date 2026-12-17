@@ -54,14 +54,19 @@ export function answerLine(job: { task: { id: string }; workflow: string; after?
   return { type: "answer", time: new Date().toISOString(), task: job.task.id, workflow: job.workflow, ...after, ...rest, steps: steps.length };
 }
 
+/** A step with a role made a call; a step with no role has no call and costs nothing. */
+export const isRoleStep = (l: { role: string | null }): boolean => l.role !== null;
+
+/** A role step whose cost or calls is null has an unknown cost. */
+export const isUnknownCost = (l: { role: string | null; cost: number | null; calls: number | null }): boolean => isRoleStep(l) && (l.cost === null || l.calls === null);
+
 /** The seconds, the cost and the number of role calls of the whole run; an unknown cost is said in words. */
 export function totalText(lines: StepLine[]): string {
   // A role step that threw after its call has a role and no number of calls: its calls and cost are unknown.
-  const roleSteps = lines.filter((l) => l.role !== null);
+  const roleSteps = lines.filter(isRoleStep);
   const calls = roleSteps.reduce((a, l) => a + (l.calls ?? 0), 0);
   const seconds = lines.reduce((a, l) => a + l.seconds, 0);
-  const costs = roleSteps.map((l) => (l.calls === null ? null : l.cost));
-  const cost = costs.some((c) => c === null) ? "not known for some calls" : `$${costs.reduce<number>((a, c) => a + (c ?? 0), 0).toFixed(2)}`;
+  const cost = roleSteps.some(isUnknownCost) ? "not known for some calls" : `$${roleSteps.reduce((a, l) => a + (l.cost ?? 0), 0).toFixed(2)}`;
   const atLeast = roleSteps.some((l) => l.calls === null) ? "at least " : "";
   return `total: ${seconds}s, ${atLeast}${calls} role call${calls === 1 ? "" : "s"}, cost ${cost}`;
 }

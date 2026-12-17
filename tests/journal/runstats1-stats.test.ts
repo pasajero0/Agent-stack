@@ -46,6 +46,14 @@ describe("runstats1 stats", () => {
     expect(out[1]).toMatch(/^workflow\s+runs\s+done\s+no stop\s+stops/);
   });
 
+  it("runstats1 AC-1: the rows are the workflows A to Z, then all, whatever the order of the runs", async () => {
+    journal("r-20261203-100000", lines(step("zeta", "implement", 1, "ok"), answer("zeta", "done")));
+    journal("r-20261203-110000", lines(step("beta", "implement", 1, "ok"), answer("beta", "done")));
+    journal("r-20261203-120000", lines(step("alpha", "implement", 1, "ok"), answer("alpha", "done")));
+    const { out } = await run();
+    expect(out.slice(2, 6).map((l) => l.split(/\s{2,}/)[0])).toEqual(["alpha", "beta", "zeta", "all"]);
+  });
+
   it("runstats1 AC-2: counts each stop once and a resumed run as done, not no stop", async () => {
     journal("r-20261203-100000", lines(step("task", "implement", 1, "ok"), answer("task", "stop", "blocked"), answer("task", "stop", "blocked")));
     journal("r-20261203-110000", lines(step("task", "implement", 1, "ok"), answer("task", "stop", "norms"), step("task", "implement", 2, "ok"), answer("task", "done")));
@@ -68,12 +76,50 @@ describe("runstats1 stats", () => {
     expect(out).toContain("  all: implement 2/3 (67%) · review 1/1 (100%) · write 1/1 (100%)");
   });
 
+  it("runstats1 AC-2: no stop counts only the runs that ended done with no stop; an aborted or an open run does not", async () => {
+    journal("r-20261203-100000", lines(step("task", "implement", 1, "ok"), answer("task", "done")));
+    journal("r-20261203-110000", lines(step("task", "implement", 1, "ok"), answer("task", "aborted")));
+    journal("r-20261203-120000", lines(step("task", "implement", 1, "ok")));
+    journal("r-20261203-130000", lines(step("task", "implement", 1, "ok"), answer("task", "stop", "blocked"), answer("task", "done")));
+    const { out } = await run();
+    expect(row(out, "task")).toMatch(/\s2\/4 \(50%\)\s+1\/4 \(25%\)\s+blocked 1/);
+    expect(row(out, "all")).toMatch(/\s2\/4 \(50%\)\s+1\/4 \(25%\)\s+blocked 1/);
+  });
+
+  it("runstats1 AC-3: green is the outcome of the FIRST line of the step; attempt is the round of the run and is not read", async () => {
+    journal("r-20261203-100000", lines(
+      step("task", "code", 1, "ok"), step("task", "checks", 1, "failed"),
+      step("task", "code", 2, "ok"), step("task", "checks", 2, "ok"), step("task", "review", 2, "ok"), answer("task", "done"),
+    ));
+    const { out } = await run();
+    expect(out).toContain("  task: code 1/1 (100%) · checks 0/1 (0%) · review 1/1 (100%)");
+  });
+
+  it("runstats1 AC-3: a step that was red first and ok later is not green (any line ok is the wrong rule)", async () => {
+    journal("r-20261203-100000", lines(step("task", "checks", 1, "failed"), step("task", "checks", 2, "ok"), answer("task", "done")));
+    journal("r-20261203-110000", lines(step("task", "checks", 2, "ok"), answer("task", "done")));
+    const { out } = await run();
+    expect(out).toContain("  task: checks 1/2 (50%)");
+  });
+
   it("runstats1 AC-7: --since takes only runs from that day and names it in the first line", async () => {
     journal("r-20261130-100000", lines(step("task", "implement", 1, "ok"), answer("task", "done")));
     journal("r-20261201-100000", lines(step("task", "implement", 1, "ok"), answer("task", "done")));
     const { out } = await run("2026-12-01");
     expect(out[0]).toBe("runs of the runner: 1 since 2026-12-01");
     expect(row(out, "all")).toMatch(/^all\s+1\s/);
+  });
+
+  it("runstats1 AC-7: a broken line or a bad folder from before --since is not named", async () => {
+    journal("r-20261101-100000", "garbage\n");
+    journal("r-20261102-100000", lines(step("task", "implement", 1, "ok"), "not json"));
+    journal("r-20261201-100000", lines(step("task", "implement", 1, "ok"), answer("task", "done")));
+    const { out } = await run("2026-12-01");
+    expect(out).toEqual(expect.not.arrayContaining([expect.stringMatching(/r-202611/)]));
+    expect(out.some((l) => l.startsWith("skipped line:") || l.startsWith("left out:"))).toBe(false);
+    const all = await run();
+    expect(all.out).toContain("skipped line: r-20261102-100000/journal.jsonl:2: not JSON");
+    expect(all.out).toContain("left out: r-20261101-100000 — no valid line");
   });
 
   it("runstats1 AC-8: a date that is not real prints the error, no table, exit 1", async () => {
