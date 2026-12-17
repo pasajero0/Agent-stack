@@ -6,6 +6,7 @@ import { isRunId } from "../run/core/run-file/store.js";
 import { isRecord } from "../utils/is-record.js";
 import { notAHuman, ownTerminal } from "../guards/human.js";
 import { QUESTION_PREFIX } from "../journal/journal.js";
+import { isReviewNote } from "../switchboard/words.js";
 import { ACCEPTED_DIR, markPath, readMark, resolveCommit, type Mark } from "../guards/acceptance-mark.js";
 import { WORKFLOW_RUNS_DIR } from "../journal/run-folder.js";
 
@@ -39,10 +40,25 @@ function commitsOf(read: Read): string[] {
   return [...new Set(all)];
 }
 
-/** The questions of the run for a human: the warnings of the steps and of the answer that are one. */
-function questionsOf(read: Read): string[] {
-  const all = [...read.steps, ...(read.answer === null ? [] : [read.answer])].flatMap((l) => textsOf(l.warnings));
-  return [...new Set(all.filter((w) => w.startsWith(QUESTION_PREFIX)))];
+/** The notes of the last answer line that are questions: still open, so the card shows their texts. */
+const openQuestions = (read: Read): string[] => [...new Set(textsOf(read.answer?.warnings).filter((w) => w.startsWith(QUESTION_PREFIX)))];
+
+/** What a step line has of one kind, and the last answer line has not: it came before the answer of a human (`--comment`). */
+function before(read: Read, kind: (w: string) => boolean): number {
+  const last = textsOf(read.answer?.warnings);
+  return new Set(read.steps.flatMap((l) => textsOf(l.warnings)).filter((w) => kind(w) && !last.includes(w))).size;
+}
+
+/**
+ * The questions of the run for a human: the open ones in full. A question or a review note that only a step line has came before
+ * the last answer of a human: one line with the numbers and the journal, so nothing is lost and the card does not show it as open.
+ */
+function questionsOf(read: Read, id: string): string[] {
+  const asked = before(read, (w) => w.startsWith(QUESTION_PREFIX));
+  const notes = before(read, isReviewNote);
+  const parts = [...(asked === 0 ? [] : [`${asked} ${asked === 1 ? "question" : "questions"}`]), ...(notes === 0 ? [] : [`${notes} review ${notes === 1 ? "note" : "notes"}`])];
+  const line = `${parts.join(" and ")} came before the last answer of a human; see ${WORKFLOW_RUNS_DIR}/${id}/journal.jsonl`;
+  return [...openQuestions(read), ...(parts.length === 0 ? [] : [line])];
 }
 
 /** What the run said about itself, as `start` printed it: `NO GUARANTEES` first, then each warning of the answer line that is no question (the questions are shown on their own). */
@@ -113,7 +129,7 @@ function prepared(dir: string, id: string, read: Read): Prepared {
     ...commits.map((c) => `commit: ${c}`),
     ...changed.files.map((f) => `file: ${f}`),
     ...warningsOf(read),
-    ...questionsOf(read),
+    ...questionsOf(read, id),
   ];
   return { kind: "ready", lines, mark };
 }

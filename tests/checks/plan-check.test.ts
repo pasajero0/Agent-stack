@@ -1,5 +1,6 @@
 /** Brief 19, part 1: the built-in run name `plan-check`, a hard refusal of a bad PLAN.md before the plan reviewer. */
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { planCheck } from "../../src/checks/plan-check.js";
 import { headSha } from "../../src/run/adapters/git/git.js";
@@ -10,7 +11,7 @@ afterEach(cleanProjects);
 
 const SPEC = "# Spec\n\n## Criteria\n\n- **AC-1:** the first thing works\n- **AC-2:** the second thing works\n";
 const DIR = "docs/specs/x1";
-const NAMES = { all: ["task", "docs", "epic"], verifying: ["task", "docs"] };
+const NAMES = { all: ["task", "docs", "epic"], verifying: ["task", "docs"], writing: ["task"] };
 
 /** gates.json whose allow list takes the commands of the plans below. */
 const gates = (): Json => ({ ...copy(GATES), run: { allowedCommands: ["pnpm vitest run", "pnpm test", "grep", "true"] } });
@@ -33,7 +34,7 @@ function task(n: number, f: Fields): string {
 }
 
 const GOOD1: Fields = { workflow: "task", criteria: "AC-1", text: "do it", verify: "pnpm vitest run tests/a.test.ts" };
-const GOOD2: Fields = { workflow: "docs", criteria: "AC-2", text: "write it", verify: "grep -q second docs/b.md" };
+const GOOD2: Fields = { workflow: "task", criteria: "AC-2", text: "write it", verify: "grep -q second docs/b.md" };
 
 /** A repo with a spec committed and a folder that exists; `plan` is written after the base, as a writer does. */
 function setup(plan: string | null, spec: string | null = SPEC): { dir: string; base: string } {
@@ -65,12 +66,13 @@ const STEP_PLAN: Json = {
       { step: "commit" },
     ],
   },
-  "task": { steps: [{ step: "checks", run: ["task-verify"] }, { step: "commit" }] },
+  "task": { steps: [{ step: "code", role: "implementer" }, { step: "checks", run: ["task-verify"] }, { step: "commit" }] },
   docs: { steps: [{ step: "checks", run: ["task-verify"] }, { step: "commit" }] },
 };
 const STEP_ROLES: Json = {
   "plan-writer": { agent: "claude-code", model: "opus", writes: ["docs"] },
   "plan-reviewer": { agent: "claude-code", model: "opus", writes: [] },
+  implementer: { agent: "claude-code", model: "sonnet", writes: ["code", "new-tests"] },
 };
 
 function planRepo2(spec: string): string {
@@ -238,12 +240,13 @@ describe("brief 19: plan-check as a step of a workflow", () => {
       ],
     },
     // The workflows that the tasks of a plan name.
-    "task": { steps: [{ step: "checks", run: ["task-verify"] }, { step: "commit" }] },
+    "task": { steps: [{ step: "code", role: "implementer" }, { step: "checks", run: ["task-verify"] }, { step: "commit" }] },
     docs: { steps: [{ step: "checks", run: ["task-verify"] }, { step: "commit" }] },
   };
   const ROLES: Json = {
     "plan-writer": { agent: "claude-code", model: "opus", writes: ["docs"] },
     "plan-reviewer": { agent: "claude-code", model: "opus", writes: [] },
+    implementer: { agent: "claude-code", model: "sonnet", writes: ["code", "new-tests"] },
   };
 
   it("plan-check needs no command in gates.json, and the board accepts it", async () => {
@@ -318,6 +321,58 @@ describe("brief 19: plan-check as a step of a workflow", () => {
     };
     const { answer } = await play(dir, { "plan-writer": [stray, writer(dir, two(GOOD1, GOOD2))] }, { workflow: "plan" });
     expect(trail(answer)).toEqual(["write#1 ok", "plan-check#1 red", "write#2 ok", "plan-check#2 ok", "review#2 ok", "commit#2 ok"]);
+  });
+});
+
+describe("brief 24 item 2: Criteria: none", () => {
+  const DOCS: Fields = { workflow: "docs", criteria: "none", text: "state the facts", verify: "grep -q second docs/b.md" };
+  const ALL: Fields = { ...GOOD1, criteria: "AC-1, AC-2" };
+
+  it("a docs task with Criteria: none is no problem", () => {
+    expect(check(two(ALL, DOCS))).toEqual([]);
+  });
+
+  it("none is read as the word alone: any case, a full stop, backticks", () => {
+    for (const c of ["None", "none.", "`none`"]) expect(check(two(ALL, { ...DOCS, criteria: c }))).toEqual([]);
+  });
+
+  it("a task of a workflow that writes code with Criteria: none is a problem that says what to write", () => {
+    const p = check(two(ALL, { ...GOOD1, criteria: "none" }));
+    expect(p).toEqual([expect.stringMatching(/^Task 2: Criteria: none .*writes code or tests.*name the criterion ids/)]);
+  });
+
+  it("a criterion that only a docs task names is a problem that names the criterion and what to do", () => {
+    const p = check(two(GOOD1, { ...DOCS, criteria: "AC-2" }));
+    expect(p).toEqual([expect.stringMatching(/^Criterion AC-2 .*only .*Task 2.*writes no code or tests.*no test of it can exist.*Criteria: none/)]);
+  });
+
+  it("a criterion that a code task and a docs task both name is fine", () => {
+    expect(check(two(ALL, { ...DOCS, criteria: "AC-2" }))).toEqual([]);
+  });
+
+  it("the form that the plan-writer text names for a docs task is accepted", () => {
+    const text = readFileSync(join(import.meta.dirname, "../../templates/claude/agents/plan-writer.md"), "utf-8");
+    const form = /(?<=`)Criteria: none(?=`)/.exec(text)?.[0];
+    expect(form, "plan-writer.md names no `Criteria: none`").toBeDefined();
+    expect(check(two(ALL, { ...DOCS, criteria: form!.replace("Criteria: ", "") }))).toEqual([]);
+  });
+
+  it("the line of a criterion that only docs tasks name says what an older spec needs: BLOCKED, and a human moves it to ## Documents", () => {
+    const p = check(two(GOOD1, { ...DOCS, criteria: "AC-2" }));
+    expect(p[0]).toContain("BLOCKED");
+    expect(p[0]).toContain("## Documents");
+  });
+
+  it("the hint of a task with no criterion id also names none", () => {
+    expect(check(two({ ...GOOD1, criteria: "see the spec" }, GOOD2))).toContainEqual(expect.stringMatching(/Task 1: Criteria: names no criterion id.*none/));
+  });
+
+  it("a criterion in no task is still the old line", () => {
+    expect(check(two({ ...GOOD1, criteria: "AC-1" }, DOCS))).toEqual(["Criterion AC-2 of the spec is in no task"]);
+  });
+
+  it("none with a workflow that does not exist gives only the workflow problem", () => {
+    expect(check(two(ALL, { ...DOCS, workflow: "nope" }))).toEqual([expect.stringContaining('Workflow "nope" is not a workflow')]);
   });
 });
 
@@ -452,6 +507,43 @@ describe("brief 19 review S6: a task runs in a workflow that runs its Verify", (
   });
 
   it("a workflow that runs task-verify is fine", () => {
-    expect(check(two({ ...GOOD1, workflow: "docs" }, GOOD2))).toEqual([]);
+    expect(check(two({ ...GOOD1, criteria: "AC-1, AC-2" }, { ...GOOD2, workflow: "docs", criteria: "none" }))).toEqual([]);
+  });
+});
+
+describe("brief 24 item 2: `writing` comes from the writes of the roles, never from the name", () => {
+  const STEPS = (role: string): Json[] => [{ step: "write", role }, { step: "checks", run: ["task-verify"] }, { step: "commit" }];
+  const BOARD: Json = {
+    plan: { attempts: 1, steps: [{ step: "write", role: "plan-writer" }, { step: "plan-check", run: ["plan-check"] }, { step: "commit" }] },
+    // A workflow named docs whose role writes code, and one named notes whose role writes docs only.
+    docs: { steps: STEPS("coder") },
+    notes: { steps: STEPS("scribe") },
+  };
+  const ROLES6: Json = {
+    "plan-writer": { agent: "claude-code", model: "opus", writes: ["docs"] },
+    coder: { agent: "claude-code", model: "sonnet", writes: ["code", "new-tests"] },
+    scribe: { agent: "claude-code", model: "sonnet", writes: ["docs"] },
+  };
+
+  async function verdict(tasks: Fields[]): Promise<string> {
+    const dir = repo({ workflows: BOARD, gates: gates() });
+    put(dir, ".agents/switchboard/roles.json", JSON.stringify(ROLES6));
+    put(dir, `${DIR}/SPEC.md`, SPEC);
+    put(dir, "tests/line/keep.txt", "keep\n");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "chore: spec");
+    const plan: Play = () => (put(dir, `${DIR}/PLAN.md`, `# Plan\n\n${two(...tasks)}\n`), { kind: "ok" });
+    const { answer } = await play(dir, { "plan-writer": [plan] }, { workflow: "plan" });
+    return trail(answer).find((t) => t.startsWith("plan-check")) ?? "";
+  }
+
+  it("a workflow named docs that writes code takes criteria and refuses none", async () => {
+    expect(await verdict([{ ...GOOD1, workflow: "docs", criteria: "AC-1, AC-2" }])).toBe("plan-check#1 ok");
+    expect(await verdict([{ ...GOOD1, workflow: "docs", criteria: "none" }])).toBe("plan-check#1 red");
+  });
+
+  it("a workflow named notes that writes docs only takes none, and no criterion that only it names", async () => {
+    expect(await verdict([{ ...GOOD1, workflow: "notes", criteria: "none" }, { ...GOOD2, workflow: "docs", criteria: "AC-1, AC-2" }])).toBe("plan-check#1 ok");
+    expect(await verdict([{ ...GOOD1, workflow: "notes", criteria: "AC-1, AC-2" }])).toBe("plan-check#1 red");
   });
 });

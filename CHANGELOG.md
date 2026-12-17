@@ -23,17 +23,19 @@ Run `agent-stack update` after the upgrade: the hooks, five new role files and t
 - **Role texts.** `implementer.md` says how it tells the runner from the old driver (the first lines of its prompt), and that
   under the runner an old test never changes (TEST_CONFLICT), except the files that a human allowed on `resume --allow-test`, and documentation is the work of the workflow `docs`.
   `spec-writer` writes each criterion as a line `- **AC-n:** …`, the only form the program reads, and `line-spec-reviewer` calls
-  another form critical.
+  another form critical. No criterion is about the text of a document: the spec names the file and its facts under
+  `## Documents`, a `docs` task of the plan has `Criteria: none`, and its review checks the facts.
 - **guard-bash** sees `agent-stack` behind an option with a value: `pnpm -C . exec agent-stack update`, `pnpm --filter x exec
   agent-stack sync`, `yarn --cwd . agent-stack accept x`. The options are the list the install check already used. Still not
   seen: `$(which agent-stack)` and `xargs`.
-- **Five workflows in the default switchboard**: `task`, `docs`, `spec`, `plan`, `epic`. `task`, `spec` and `plan` ran
-  with the real Claude Code; `docs` and `epic` did not.
+- **Five workflows in the default switchboard**: `task`, `docs`, `spec`, `plan`, `epic`. `task`, `docs`,
+  `spec` and `plan` ran with the real Claude Code; `epic` did not.
 - **A gate needs a yes of a human.** `agent-stack accept <run-id>` shows the commits and files of a run and asks.
   `agent-stack start plan --after <run-id>` is refused without that yes, or when an accepted file changed after it.
 - **A stopped run goes on**: `agent-stack resume <run-id>` with `--comment`, `--allow-test <path>` or
   `--accept-norm "<reason>"`. A stop prints the exact command. The last two options need a human at a terminal. Code
-  that a human changed after the stop is checked again.
+  that a human changed after the stop is checked again. After `--comment`, the card of `accept` shows only the questions
+  that are still open, and the number of the older ones.
 - **Guards around each step.** The runner compares the files before and after a step: a role writes only what its
   `writes` allows, an old test does not change without a human, the switchboard and check configs stay the same, one
   run at a time. Hooks and the sandbox close the switchboard, the role texts and the human-only commands for agents.

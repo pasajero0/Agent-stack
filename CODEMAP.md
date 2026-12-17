@@ -497,7 +497,7 @@ Layer: helpers take nothing
 - src/checks → src/run/adapters/run: 2
 - src/checks → src/run/blocks/check: 4
 - src/checks → src/run/core/config: 3
-- src/checks → src/switchboard: 1
+- src/checks → src/switchboard: 2
 - src/claude → src/detect: 1
 - src/claude → src/guards: 1
 - src/claude → src/shared: 5
@@ -536,14 +536,14 @@ Layer: helpers take nothing
 - src/journal → src/switchboard: 1
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1
-- src/roles → src/guards: 2
+- src/roles → src/guards: 3
 - src/roles → src/run/adapters/claude: 2
-- src/roles → src/run/adapters/git: 1
+- src/roles → src/run/adapters/git: 2
 - src/roles → src/run/adapters/process: 1
 - src/roles → src/run/adapters/prompts: 3
 - src/roles → src/run/core/config: 2
 - src/roles → src/run/core/rules: 3
-- src/roles → src/switchboard: 4
+- src/roles → src/switchboard: 5
 - src/roles → src/utils: 1
 - src/run/adapters/claude → src/run/adapters/process: 2
 - src/run/adapters/claude → src/run/core/rules: 1
@@ -673,7 +673,7 @@ Layer: helpers take nothing
 - src/runner → src/run/core/config: 1
 - src/runner → src/run/core/run-file: 3
 - src/runner → src/shared: 2
-- src/runner → src/switchboard: 9
+- src/runner → src/switchboard: 10
 - src/runner → src/utils: 3
 - src/shared → src/utils: 1
 - src/switchboard → src/run/core/config: 1

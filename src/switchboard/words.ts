@@ -43,3 +43,17 @@ export const isCheck = (name: string): boolean => name !== GENERATE && !NOT_CHEC
 const BUILT_IN_RUNS: readonly string[] = [TASK_VERIFY, PLAN_CHECK, NORMS];
 
 export const isBuiltIn = (name: string): boolean => BUILT_IN_RUNS.includes(name);
+
+/** What the notes of a review that does not block start with (`review <severity>: ...`, `review: ...`); a resume that answers a stop drops the ones from before the answer. */
+export const REVIEW_NOTE = "review";
+export const isReviewNote = (note: string): boolean => note.startsWith(`${REVIEW_NOTE} `) || note.startsWith(`${REVIEW_NOTE}:`);
+
+/** `none` as the whole value of `Criteria:`: the task is for a document and has no criterion (a plain `docs` task of the plan). */
+export const isNoCriteria = (value: string): boolean => /^`?none`?\.?$/i.test(value.trim());
+
+/** The text of a task has a line `Criteria: none` (the field may be bold, in a list or in backticks, as the plan parser reads it). */
+export const hasNoCriteriaLine = (text: string): boolean =>
+  text.split("\n").some((l) => {
+    const value = /^\s*(?:[-*]\s+)?[*`]*Criteria[*`]*\s*:[*`]*\s*(.*)$/.exec(l)?.[1];
+    return value !== undefined && isNoCriteria(value);
+  });

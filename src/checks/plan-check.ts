@@ -9,6 +9,7 @@ import { allowedList } from "../run/core/config/allow-list.js";
 import { parseTasks, type Task } from "./plan-parse.js";
 import { verifyProblems } from "./plan-verify.js";
 import type { WorkflowNames } from "../runner/types.js";
+import { isNoCriteria } from "../switchboard/words.js";
 import { taskPaths } from "../guards/task-paths.js";
 
 const PLAN_NAME = "PLAN.md";
@@ -31,11 +32,14 @@ function workflowProblems(at: string, workflow: string, names: WorkflowNames): s
 }
 
 /** The criterion ids a task names, and the problems with them. */
-function criteriaProblems(at: string, text: string, ids: string[]): { named: string[]; problems: string[] } {
+function criteriaProblems(at: string, text: string, ids: string[], writes: boolean): { named: string[]; problems: string[] } {
+  if (isNoCriteria(text)) {
+    return { named: [], problems: writes ? [`${at} Criteria: none is for a task that writes no code or tests, and this workflow writes code or tests; name the criterion ids that it fulfils`] : [] };
+  }
   const named = [...new Set(text.match(/\bAC-\d+\b/g) ?? [])];
   const unknown = named.filter((id) => !ids.includes(id));
   const problems: string[] = [];
-  if (text !== "" && named.length === 0) problems.push(`${at} Criteria: names no criterion id; write ids such as ${ids[0] ?? "AC-1"}`);
+  if (text !== "" && named.length === 0) problems.push(`${at} Criteria: names no criterion id; write ids such as ${ids[0] ?? "AC-1"}, or none for a docs task`);
   if (unknown.length > 0) problems.push(`${at} Criteria names ${unknown.join(", ")}, which the spec does not have; the spec has: ${ids.join(", ") || "none"}`);
   return { named, problems };
 }
@@ -44,12 +48,17 @@ interface TaskResult {
   problems: string[];
   blocked: string[];
   covers: string[];
+  /** A task of a workflow that writes no code or tests: it can have no test of a criterion. */
+  docs: boolean;
 }
 
 function taskProblems(dir: string, t: Task, ctx: { workflows: WorkflowNames; ids: string[]; allowed: string[] }): TaskResult {
   const at = `Task ${t.n}:`;
   const workflow = t.fields.Workflow ?? "";
-  const criteria = criteriaProblems(at, t.fields.Criteria ?? "", ctx.ids);
+  const writes = ctx.workflows.writing.includes(workflow);
+  const criteria = criteriaProblems(at, t.fields.Criteria ?? "", ctx.ids, writes);
+  // A workflow that is missing or runs no task-verify has its own problem; it is no docs task, so it adds no second line.
+  const docs = ctx.workflows.verifying.includes(workflow) && !writes;
   const verify = t.fields.Verify ?? "";
   const judged = verify === "" ? { problems: [], blocked: [] } : verifyProblems(dir, verify, ctx.allowed);
   const problems = [
@@ -58,7 +67,7 @@ function taskProblems(dir: string, t: Task, ctx: { workflows: WorkflowNames; ids
     ...criteria.problems,
     ...judged.problems.map((p) => `${at} ${p}`),
   ];
-  return { problems, blocked: judged.blocked, covers: criteria.named.filter((id) => ctx.ids.includes(id)) };
+  return { problems, blocked: judged.blocked, covers: criteria.named.filter((id) => ctx.ids.includes(id)), docs };
 }
 
 /** The PLAN.md that the run wrote or changed, with a SPEC.md beside it: one path, or the reason there is not exactly one. A stray PLAN.md is no plan. */
@@ -95,6 +104,11 @@ export function planCheck(dir: string, base: string, workflows: WorkflowNames): 
   if (tasks.length === 0) return red(`${plan.path} has no task; each task is a heading "## Task <n>: <what changes>" with the fields Workflow:, Criteria:, Text: and Verify:`);
   const results = tasks.map((t) => taskProblems(dir, t, { workflows, ids, allowed: list.entries }));
   const covered = new Set(results.flatMap((r) => r.covers));
+  const tested = new Set(results.filter((r) => !r.docs).flatMap((r) => r.covers));
   const lost = ids.filter((id) => !covered.has(id)).map((id) => `Criterion ${id} of the spec is in no task`);
-  return { blocked: results.flatMap((r) => r.blocked), problems: [...results.flatMap((r) => r.problems), ...lost] };
+  const untestable = ids.filter((id) => covered.has(id) && !tested.has(id)).map((id) => {
+    const by = tasks.filter((_, i) => results[i]!.covers.includes(id)).map((t) => `Task ${t.n}`).join(", ");
+    return `Criterion ${id} is named only by ${by}, which writes no code or tests, so no test of it can exist; name it in a task that writes code and tests, and put what a document must say in a docs task with Criteria: none; if it is about the text of a document, answer BLOCKED: a human moves it to ## Documents of the spec`;
+  });
+  return { blocked: results.flatMap((r) => r.blocked), problems: [...results.flatMap((r) => r.problems), ...lost, ...untestable] };
 }

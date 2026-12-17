@@ -10,8 +10,8 @@ You review a plan or a list of stories with fresh eyes. Read the file itself, no
 
 A finding is **critical** only in these cases, with the place and what does not hold:
 
-1. a criterion of the spec is in no task, or a part of the epic is in no story;
-2. a verify command cannot fail, is not an allowed command (`run.allowedCommands` in `.claude/gates.json`), is more than one plain command, runs a whole folder, or does not show that the task is done;
+1. a criterion of the spec is in no task, a line of `## Documents` of the spec is in no task, or a part of the epic is in no story;
+2. a verify command cannot fail, is not an allowed command (`run.allowedCommands` in `.claude/gates.json`), is more than one plain command, runs a whole folder, or does not show that the task is done. For a `docs` task with `Criteria: none`, a verify that finds one new string is no finding: the review of the text reads the rest;
 3. a task or a story needs something that only a later one makes;
 4. a task cannot end with green tests;
 5. a task mixes code and documentation, or names the wrong workflow for its files;

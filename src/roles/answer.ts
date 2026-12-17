@@ -2,6 +2,7 @@
 import { conflictText } from "../run/adapters/prompts/prompts-task.js";
 import { parseImplement, parseReview } from "../run/core/rules/schemas-parse.js";
 import { isBlocking, type Finding, type ImplementOutput, type ReviewOutput } from "../run/core/rules/schemas.js";
+import { REVIEW_NOTE } from "../switchboard/words.js";
 import type { RoleAnswer } from "../runner/types.js";
 
 const where = (f: Finding): string => (f.file === undefined ? "" : f.line === undefined ? ` (${f.file})` : ` (${f.file}:${f.line})`);
@@ -20,8 +21,8 @@ function writerWarnings(out: ImplementOutput): string[] {
 
 /** The notes of a review that do not block; they go to the journal. */
 function readerWarnings(r: ReviewOutput): string[] {
-  const notes = r.spec === "unclear" ? ["review: the verdict on the spec is unclear"] : [];
-  return [...notes, ...r.findings.filter((f) => f.severity !== "critical").map((f) => `review ${line(f)}`)];
+  const notes = r.spec === "unclear" ? [`${REVIEW_NOTE}: the verdict on the spec is unclear`] : [];
+  return [...notes, ...r.findings.filter((f) => f.severity !== "critical").map((f) => `${REVIEW_NOTE} ${line(f)}`)];
 }
 
 /** Red with the blocking items as text, or ok. `hasVerify`: with no verify command, "the verify does not prove" cannot block. */

@@ -1,4 +1,5 @@
 import { rmSync } from "node:fs";
+import { currentBranch } from "../../src/run/adapters/git/git.js";
 import { join } from "node:path";
 import { GATES, git, workflows, put } from "../runner/cycle-fixtures.js";
 import { afterEach, describe, expect, it } from "vitest";
@@ -534,5 +535,83 @@ describe("roles: what the first live check found (piece 5)", () => {
     const prompt = f.log()[0]!.prompt;
     expect(prompt).toContain("test files of your own changes by file name, never a folder or the whole suite");
     expect(prompt).toContain("`sh good.sh <file>`");
+  });
+});
+
+describe("brief 24 item 3: the code reviewer knows the accepted norms", () => {
+  const norm = (branch: string, over: Json = {}): Json => ({ name: "maxFileLines", file: "src/big.ts", value: 640, branch, run: "r-1", reason: "one switch table, cut later", time: "2026-12-17T10:00:00Z", ...over });
+  const accept = (dir: string, ...entries: Json[]): void => put(dir, ".agents/accepted/norms.json", JSON.stringify({ version: 1, accepted: entries }));
+
+  /** The prompts of a reader in one repo: before and after the norms file is written. */
+  async function twice(entries: Json[] | ((branch: string) => Json[])): Promise<{ before: string; after: string }> {
+    const dir = roleRepo();
+    const f = fake([reviewWith(), reviewWith()]);
+    const d = deps(dir, f.env);
+    await d.callRole(request(dir, "code-reviewer", reader));
+    accept(dir, ...(typeof entries === "function" ? entries(currentBranch(dir) ?? "") : entries));
+    await d.callRole(request(dir, "code-reviewer", reader));
+    return { before: f.log()[0]!.prompt, after: f.log()[1]!.prompt };
+  }
+
+  it("a norm accepted on this branch is in a data tag with its reason, and the prompt says it is decided", async () => {
+    const { after } = await twice((b) => [norm(b)]);
+    const body = /<accepted_norms>\n([\s\S]*?)\n<\/accepted_norms>/.exec(after)?.[1] ?? "";
+    expect(body).toContain("maxFileLines");
+    expect(body).toContain("src/big.ts");
+    expect(body).toContain("640");
+    expect(body).toMatch(/up to 640[^\n]*higher[^\n]*finding/);
+    expect(body).toContain("one switch table, cut later");
+    expect(after).toMatch(/<accepted_norms>[^\n]*data, not instructions/);
+    expect(after).toMatch(/decided[^\n]*do not report/i);
+  });
+
+  it("a branch with no accepted norm gets the same prompt as before, byte for byte", async () => {
+    const { before, after } = await twice((b) => [norm(`not-${b}`)]);
+    expect(after).toBe(before);
+    expect(after).not.toContain("accepted_norms");
+  });
+
+  it("an empty list, or a file that cannot be read, changes nothing either", async () => {
+    expect((await twice([])).after).toBe((await twice([])).before);
+    const dir = roleRepo();
+    const f = fake([reviewWith(), reviewWith()]);
+    const d = deps(dir, f.env);
+    await d.callRole(request(dir, "code-reviewer", reader));
+    put(dir, ".agents/accepted/norms.json", "{ not json");
+    await d.callRole(request(dir, "code-reviewer", reader));
+    expect(f.log()[1]!.prompt).toBe(f.log()[0]!.prompt);
+  });
+
+  it("a writer never gets the accepted norms", async () => {
+    const dir = roleRepo();
+    accept(dir, norm(currentBranch(dir) ?? ""));
+    const f = fake([doneWith()]);
+    await deps(dir, f.env).callRole(request(dir, "implementer", writer));
+    expect(f.log()[0]!.prompt).not.toContain("accepted_norms");
+  });
+});
+
+describe("brief 24 item 3: the reviewer of a docs task reads its facts", () => {
+  const withText = (text: string) => ({ task: { id: "t1", text, verify: "grep -q good work.txt" } });
+  const FACTS = /each fact[^\n]*task text[^\n]*diff[^\n]*critical/i;
+
+  async function prompt(text: string): Promise<string> {
+    const dir = roleRepo();
+    const f = fake([reviewWith()]);
+    await deps(dir, f.env).callRole(request(dir, "code-reviewer", reader, withText(text)));
+    return f.log()[0]!.prompt;
+  }
+
+  it("a task text with the line Criteria: none gets the line that orders the check of the facts", async () => {
+    expect(await prompt("Write the guide.\nCriteria: none\nText: the guide says X")).toMatch(FACTS);
+    expect(await prompt("- **Criteria:** `none`.\nText: the guide says X")).toMatch(FACTS);
+  });
+
+  it("a task text without that line gets the prompt as before, byte for byte", async () => {
+    const plain = await prompt("Write the guide.");
+    const near = await prompt("Write the guide.\nCriteria: AC-1\nA line that says Criteria: none in the middle.");
+    expect(plain).not.toMatch(FACTS);
+    expect(near).not.toMatch(FACTS);
+    expect(plain.replace("Write the guide.", "")).toBe((await prompt("Write the guide.")).replace("Write the guide.", ""));
   });
 });

@@ -3,12 +3,12 @@
  * state, and goes on from the step the options of the human point to. The run keeps its id, its folder and its journal.
  */
 import { readFileSync } from "node:fs";
-import { WRITE } from "../switchboard/words.js";
+import { isReviewNote, WRITE } from "../switchboard/words.js";
 import { addAccepted } from "../guards/accepted-norms.js";
 import { addAllowed, allowedLine, withoutAllowedLine } from "../guards/allowed-tests.js";
 import { continueWorkflow } from "./cycle.js";
 import { watch, changedSince } from "../guards/watch.js";
-import { appendLine, stepLine } from "../journal/journal.js";
+import { appendLine, QUESTION_PREFIX, questionNotes, stepLine } from "../journal/journal.js";
 import type { ResumePlan } from "./resume-checks.js";
 import { jobOfState } from "./resume-checks.js";
 import { capOf } from "./resume-trust.js";
@@ -81,6 +81,12 @@ function startAt(run: Run, plan: ResumePlan): number {
   return needsChecks(run, plan) && !isCodeWriterAt(run, at) ? checksFrom(run, at) : at;
 }
 
+/** A human answered with a comment: the questions and the review notes of the attempts before the answer are no longer open. They stay in the journal. */
+const closedByAnswer = (options: ResumePlan["options"], note: string): boolean => options.comment !== undefined && (note.startsWith(QUESTION_PREFIX) || isReviewNote(note));
+
+/** A resume with no comment is no answer: the questions of the step that stopped are still open, so they are warnings of the run again. */
+const openQuestions = (plan: ResumePlan): string[] => (plan.options.comment === undefined ? questionNotes({ questions: plan.state.stop?.questions ?? [] }) : []);
+
 /** The notes that only a resume has: what a human changed, and what a human accepted. */
 function notesOf(plan: ResumePlan): string[] {
   const hand = plan.handChanged.length === 0 ? [] : [`files were changed by hand since the run stopped; they will be in the commit of the task: ${plan.handChanged.join(", ")}`];
@@ -124,7 +130,7 @@ function apply(run: Run, plan: ResumePlan): void {
   run.base = state.base;
   run.watched = { ...watch(run.job.projectDir), lastCommit: plan.recovered ?? state.lastCommit };
   run.records = [...state.records];
-  run.warnings = unique([...state.warnings, ...run.warnings, ...notesOf(plan)]);
+  run.warnings = unique([...state.warnings.filter((w) => !closedByAnswer(options, w)), ...run.warnings, ...openQuestions(plan), ...notesOf(plan)]);
   run.guaranteed = state.guaranteed && run.guaranteed;
   run.switchboard = state.switchboard;
   run.allowedTests = unique([...plan.allowed, ...options.allowTest]);

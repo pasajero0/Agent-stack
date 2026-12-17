@@ -2,14 +2,14 @@
 import { dirtyPaths, git, headSha } from "../run/adapters/git/git.js";
 import { loadRunConfig } from "../run/core/config/config.js";
 import { loadBoard } from "../switchboard/load.js";
-import { checkRules, type Findings } from "../switchboard/rules.js";
+import { checkRules, writesCode, type Findings } from "../switchboard/rules.js";
 import { unknownWorkflow } from "../switchboard/suggest.js";
 import { TASK_VERIFY } from "../switchboard/words.js";
 import { guardProblem, guardWarning, libProblem } from "../guards/guard-check.js";
 import { watch, type Watched } from "../guards/watch.js";
 import { acceptedLine, gateCheck, isMarkPath, type Mark } from "../guards/acceptance-mark.js";
 import { stoppedRun } from "./stopped-runs.js";
-import type { Board, Workflow } from "../switchboard/types.js";
+import type { Board, Step, Workflow } from "../switchboard/types.js";
 import type { Deps, Job, WorkflowNames, Run } from "./types.js";
 
 type Started = { ok: true; run: Run } | { ok: false; reasons: string[] };
@@ -98,10 +98,15 @@ interface Checked {
   mark: Mark | null;
 }
 
-/** The names of the workflows, and those that run the command of the task. */
+/** The names of the workflows, those that run the command of the task, and those that have a role that writes code or tests. */
 function workflowNames(board: Board): WorkflowNames {
   const all = [...board.workflows.keys()];
-  return { all, verifying: all.filter((n) => board.workflows.get(n)?.steps.some((s) => (s.run ?? []).includes(TASK_VERIFY)) === true) };
+  const has = (n: string, f: (s: Step) => boolean): boolean => board.workflows.get(n)?.steps.some(f) === true;
+  return {
+    all,
+    verifying: all.filter((n) => has(n, (s) => (s.run ?? []).includes(TASK_VERIFY))),
+    writing: all.filter((n) => has(n, (s) => s.role !== undefined && writesCode(board.roles?.get(s.role)))),
+  };
 }
 
 /** The last checks (git, the guard) and the run itself. The task text names the accepted input, when there is one. */

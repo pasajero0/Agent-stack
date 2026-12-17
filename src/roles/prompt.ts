@@ -3,8 +3,10 @@ import { allowedCommandLines } from "../run/adapters/claude/args.js";
 import type { CallCommands } from "../run/adapters/claude/types.js";
 import { cleanCommand } from "../run/core/config/allow-list.js";
 import { codemapBlocks, dataNotice, dataTag, loadAgent, portabilityLines } from "../run/adapters/prompts/prompt-load.js";
+import { currentBranch } from "../run/adapters/git/git.js";
+import { readAccepted } from "../guards/accepted-norms.js";
 import { writesCode } from "../switchboard/rules.js";
-import { WRITE } from "../switchboard/words.js";
+import { hasNoCriteriaLine, WRITE } from "../switchboard/words.js";
 import type { CommandRecord, RoleRequest } from "../runner/types.js";
 import { agentFile } from "./problems.js";
 import { writeRules } from "./write-rules.js";
@@ -115,13 +117,22 @@ export function writerPrompt(f: Facts & { commands: CallCommands }): string {
   ].join("\n");
 }
 
+/** The norms that a human accepted on this branch, one line each with the reason; none when there are none or the file cannot be read (it then accepts nothing). */
+function acceptedNormLines(dir: string): string[] {
+  const read = readAccepted(dir);
+  const branch = currentBranch(dir);
+  if ("why" in read || branch === null) return [];
+  return read.entries.filter((e) => e.branch === branch).map((e) => `- ${e.name}${e.file === undefined ? "" : ` ${e.file}`}: accepted up to ${e.value}, a higher value is a finding: ${e.reason}`);
+}
+
 export function readerPrompt(f: Facts & { diff: string; report: string }): string {
   const { request } = f;
+  const norms = acceptedNormLines(f.dir);
   return [
     ...common(
       f,
       ["# Role: review", "", "The runner cut this diff for you. You review only: read and search with Read, Glob and Grep; you must not edit files, run shell commands, commit or branch."],
-      ["task_description", ...(request.ran.length > 0 ? ["commands_ran"] : []), "diff", "writer_report"],
+      ["task_description", ...(request.ran.length > 0 ? ["commands_ran"] : []), "diff", "writer_report", ...(norms.length > 0 ? ["accepted_norms"] : [])],
       "Review rules",
     ),
     "",
@@ -135,6 +146,10 @@ export function readerPrompt(f: Facts & { diff: string; report: string }): strin
     "UNVERIFIED CLAIMS FROM THE WRITER (check them against the diff, do not trust them):",
     dataTag("writer_report", f.report === "" ? "(no report)" : f.report),
     "",
+    ...(norms.length === 0
+      ? []
+      : ["A human accepted these norms on this branch. They are decided: do not report them.", dataTag("accepted_norms", norms.join("\n")), ""]),
+    ...(hasNoCriteriaLine(request.task.text) ? ["This is a task of a document. Check each fact that the task text orders against the diff: a missing or wrong fact is a critical finding.", ""] : []),
     "Return two verdicts (spec, quality) and whether the task's verify proves the task.",
   ].join("\n");
 }

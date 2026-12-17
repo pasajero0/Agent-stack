@@ -198,14 +198,19 @@ it here first.
   does not name its files, and the check skips the folder. A human does not edit it.
 - **Plan of a story (`PLAN.md`)** — the tasks of a story for the runner, beside `SPEC.md`: for each task its workflow,
   its criteria, its text and one verify command. A human accepts it and starts the tasks one by one. It is not the
-  `subtasks.json` of the driver.
+  `subtasks.json` of the driver. A `docs` task has `Criteria: none`: no test proves a text.
+- **Documents section (`## Documents`)** — a section of a spec of the runner. It has one line for each file that the story
+  changes: the file and the facts it must state. These lines have no criterion id. Each line is in a `docs` task of the plan,
+  and the review of that task checks the facts. A criterion never says what a document says.
 - **Built-in run name** — a name in a `run` list of a step that is no command of `gates.json`: the runner runs it itself.
   There are three: `task-verify` (the command of the task), `plan-check` and `norms`. A workflow that uses only these
   needs no command in `gates.json`, and the default switchboard keeps them when it leaves out empty names.
 - **Plan check (`plan-check`)** — a built-in run name. Between `write` and `review` of the `plan` workflow, code reads the
   `PLAN.md` that the run wrote and lists every problem, one line each: a field missing or empty, a workflow the switchboard
   has not, a criterion id the spec has not, a criterion in no task, a verify that cannot fail, is not one plain command, is
-  not allowed, names no file, or runs a whole folder. A task names a workflow that runs `task-verify`. A PLAN.md counts
+  not allowed, names no file, or runs a whole folder. A task names a workflow that runs `task-verify`. `Criteria: none` is
+  right for a task whose workflow writes no code or tests (from the `writes` of its roles), and wrong for any other. A
+  criterion that only such a task names is a problem: no test of it can exist. A PLAN.md counts
   only with a SPEC.md beside it. Red goes back to the writer with these lines; a fault of the environment (the allow list
   cannot be read, the spec has no criterion id) is the stop `blocked`. No model is called. A verify names one test file:
   stacks that test by package (`go test ./pkg`) are not covered yet.
@@ -229,7 +234,9 @@ it here first.
   fixed something by hand). `--comment` is an answer for the roles: the run goes back to the `onRed` step of the step that
   stopped (else the nearest writer), and gets as many new attempts as the workflow has. `--allow-test <path>` allows one old
   test file to change. `--accept-norm "<reason>"` accepts the broken norm, and the step `norms` runs again and passes by the
-  acceptance. The last two are for a human at a terminal. A file that is not documentation and was changed by hand since the stop
+  acceptance. The last two are for a human at a terminal. With `--comment`, the questions and the review notes of the
+  attempts before the answer are no longer open: the card of `accept` shows one line with their numbers, and the journal
+  keeps them. With no comment, the questions of the step that stopped stay open. A file that is not documentation and was changed by hand since the stop
   needs the checks again: the run goes on at the first step after the nearest writer; a writer that stopped runs again
   first. A run that was killed in a role step (the state says a step is at work) keeps the rules of writes: what the role
   changed is judged before the step runs again. The files that a role wrote against the rules of writes are in the state; a

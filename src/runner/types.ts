@@ -208,10 +208,11 @@ export type Answer =
   /** It did not start, and nothing is changed; each reason says what to fix. */
   | { kind: "refused"; reasons: string[] };
 
-/** The workflows of the switchboard by name; `verifying` are those with a step that runs task-verify, the only ones where a Verify of a plan runs. */
+/** The workflows of the switchboard by name; `verifying` are those with a step that runs task-verify, the only ones where a Verify of a plan runs; `writing` are those with a step whose role writes code or tests (from `writes` of the roles), the only ones where a test of a criterion can be written. */
 export interface WorkflowNames {
   all: string[];
   verifying: string[];
+  writing: string[];
 }
 
 /** The files a role wrote against the rules of writes: a human puts them back (`git checkout <before> -- <paths>`) before the run goes on. */
