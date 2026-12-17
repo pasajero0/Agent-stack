@@ -67,6 +67,7 @@ Layer: checks takes guards, switchboard
 - `plan-check.ts` — The built-in run name `plan-check`: the PLAN.md that a run wrote, judged by code before a model reads it.
 - `plan-parse.ts` — The PLAN.md of the runner as text: its tasks and their fields, in the form that the plan-writer prescribes.
 - `plan-verify.ts` — The Verify command of a task of a plan: one plain command that names its test file and can fail.
+- `step-commands.ts` — What a step runs, and what a role and a `{files}` command see, for one job.
 
 ### src/claude
 
@@ -509,7 +510,7 @@ Layer: helpers take nothing
 - src/checks → src/run/adapters/run: 2
 - src/checks → src/run/blocks/check: 4
 - src/checks → src/run/core/config: 3
-- src/checks → src/switchboard: 2
+- src/checks → src/switchboard: 3
 - src/claude → src/detect: 1
 - src/claude → src/guards: 1
 - src/claude → src/shared: 5
@@ -679,14 +680,14 @@ Layer: helpers take nothing
 - src/run/reports/stats → src/run/reports/metrics: 5
 - src/run/reports/stats → src/shared: 3
 - src/run/reports/stats → src/utils: 3
-- src/runner → src/checks: 3
-- src/runner → src/guards: 27
+- src/runner → src/checks: 5
+- src/runner → src/guards: 28
 - src/runner → src/journal: 9
 - src/runner → src/run/adapters/git: 7
 - src/runner → src/run/core/config: 1
 - src/runner → src/run/core/run-file: 3
 - src/runner → src/shared: 2
-- src/runner → src/switchboard: 10
+- src/runner → src/switchboard: 11
 - src/runner → src/utils: 3
 - src/shared → src/utils: 1
 - src/switchboard → src/run/core/config: 1

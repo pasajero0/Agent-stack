@@ -40,3 +40,22 @@ export function capOf(state: RunState, attempts: number): { attempt: number; cap
   const attempt = Math.max(1, state.attempt);
   return { attempt, cap: Math.min(state.attemptCap, attempt + attempts) };
 }
+
+/**
+ * The two facts of a story that the state may carry. The review base is a commit of this repository and an ancestor of the base of
+ * the run (git says so; `resolveCommit` makes the text safe first). Each left-out name is a name that the story file leaves to the
+ * end now: a state cannot make a run skip a command that a human did not put in `atEnd`. `atEnd` is empty when there is no story.
+ */
+export function storyProblems(dir: string, state: RunState, atEnd: readonly string[]): string[] {
+  const out: string[] = [];
+  if (state.reviewBase !== undefined) {
+    const seen = resolveCommit(dir, state.reviewBase);
+    const base = resolveCommit(dir, state.base);
+    if (seen === null) out.push(`the review base ${state.reviewBase.slice(0, 40)} of the state is not a commit of this repository; the state is not the state of this run`);
+    else if (base === null || !git(dir, ["merge-base", "--is-ancestor", seen, base]).ok) out.push(`the review base ${seen.slice(0, 7)} of the state is not an ancestor of the base of the run; the state is not the state of this run`);
+  }
+  for (const name of state.leaveOut ?? []) {
+    if (!atEnd.includes(name)) out.push(`the state leaves out "${name}", and the story file does not list it in atEnd (${atEnd.join(", ") || "it lists nothing, or there is no story file"}); the state is not the state of this run`);
+  }
+  return out;
+}

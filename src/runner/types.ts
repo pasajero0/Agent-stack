@@ -31,8 +31,12 @@ export interface RoleRequest {
   attempt: number;
   /** Why the task came back: the text of the red step, for the first role after it; else null. */
   feedback: string | null;
-  /** The commit the task started from: a role that reads the work reads the diff against it. */
+  /** The commit from which a role that reads the work reads the diff: the start of the task, or the review base of the job (`fromReviewBase`). */
   base: string;
+  /** The commands that this workflow leaves to the end of the story; absent for a usual run. A reader is told. */
+  leftToEnd?: string[];
+  /** True when `base` is the review base of the job: the diff that a reader gets is then cut at a file border when it is very long. */
+  fromReviewBase?: boolean;
   /** The commands that ran since the last call of a writer, from the records of the run; a reader is told of them. */
   ran: CommandRecord[];
   /** False when no writer has run yet: `ran` is then everything since the start of the task. */
@@ -100,6 +104,10 @@ export interface Job {
   notes?: string[];
   /** `--after`: the id of an accepted run; a workflow with a gate starts only with it. */
   after?: string;
+  /** Names of commands that no step of this run runs (the rule is `stepNames`). Only the program gives it, never `start`. */
+  leaveOut?: string[];
+  /** The commit from which a role that reads sees the work and `{files}` are filled; the guards keep the start of the run. Only the program gives it. */
+  reviewBase?: string;
 }
 
 export interface Deps {

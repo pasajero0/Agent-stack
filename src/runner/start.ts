@@ -5,6 +5,7 @@ import { loadBoard } from "../switchboard/load.js";
 import { checkRules, writesCode, type Findings } from "../switchboard/rules.js";
 import { unknownWorkflow } from "../switchboard/suggest.js";
 import { TASK_VERIFY } from "../switchboard/words.js";
+import { stepNames } from "../checks/step-commands.js";
 import { guardProblem, guardWarning, libProblem } from "../guards/guard-check.js";
 import { watch, type Watched } from "../guards/watch.js";
 import { acceptedLine, gateCheck, isMarkPath, type Mark } from "../guards/acceptance-mark.js";
@@ -53,11 +54,11 @@ function roleProblems(board: Board, workflow: Workflow, deps: Deps): string[] {
 function verifyProblems(workflow: Workflow, job: Job): string[] {
   if (job.task.verify.trim() !== "") {
     // A verify that no step runs would be a guarantee that nothing gives.
-    const used = workflow.steps.some((s) => (s.run ?? []).includes(TASK_VERIFY));
+    const used = workflow.steps.some((s) => stepNames(s.run ?? [], job).includes(TASK_VERIFY));
     return used ? [] : [`the workflow "${job.workflow}" has no step that runs the command of the task (${TASK_VERIFY}); leave out --verify, or add "${TASK_VERIFY}" to a step`];
   }
   return workflow.steps
-    .filter((s) => s.run !== undefined && s.run.length > 0 && s.run.every((r) => r === TASK_VERIFY))
+    .filter((s) => s.run !== undefined && s.run.length > 0 && stepNames(s.run, job).every((r) => r === TASK_VERIFY))
     .map((s) => `step "${s.step}" runs only the command of the task (${TASK_VERIFY}), and this task has no verify; give --verify "<command>", or add a command to the step`);
 }
 

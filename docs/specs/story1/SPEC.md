@@ -78,9 +78,9 @@ Settings:
 
 One run as a part of a story:
 
-- **AC-5:** A job can name commands to leave out. A step does not run them, and the journal does not list them. A step keeps all its commands when leaving them out would leave it nothing to run: no name at all, or only `task-verify` for a task with no verify command.
+- **AC-5:** A job can name commands to leave out. A step does not run them, and the journal does not list them. A role that only reads is told which commands of the workflow wait for the end. A step keeps all its commands when leaving them out would leave it nothing to run: no name at all, or only `task-verify` for a task with no verify command.
 - **AC-6:** A job can name a review base. A role that only reads gets the diff from it, and a command with `{files}` or `{file}` gets the files that changed since it. The guards of the run still compare with the start of the run.
-- **AC-7:** A run that stopped and goes on with `agent-stack resume` keeps the commands it leaves out and its review base. A state of 0.7.0, which has neither, still goes on. The resume is refused when the review base of the state is not a commit of this repository or not an ancestor of the base of the run, and when a left-out name of the state is not in `atEnd` of the story file now.
+- **AC-7:** A run that stopped and goes on with `agent-stack resume` keeps the commands it leaves out and its review base. A state of 0.7.0, which has neither, still goes on. The resume is refused when the review base of the state is not a commit of this repository or not an ancestor of the base of the run, and when a left-out name of the state is not in `atEnd` of the story file now. A resume that carries one of these facts says it in a warning of the run: the state is a file, so a human must see what it takes away.
 - **AC-8:** A diff from a review base of more than 400 000 characters is cut at a file border. The text then names each file that is left out and says to read it. A diff of 400 000 characters or less is whole.
 
 Start of a story:
@@ -99,7 +99,7 @@ The tasks:
 
 Going on:
 
-- **AC-17:** The same command goes on with a story. A task whose run is done is not run again. Its run is done when the state of the run says `done` and each commit of it is in the history of HEAD. The task text in that state may be longer than the text that the story gave: `resume` adds the answers of a human.
+- **AC-17:** The same command goes on with a story. A task whose run is done is not run again. Its run is done when the state of the run says `done` and each commit of it is in the history of HEAD. The task text in that state may be longer than the text that the story gave: `resume` adds the answers of a human. A done run of a task or of the end counts only when its state leaves out what the story gave and has the review base that the story gave; else the command names the difference and counts it as not done: a task by the way of AC-20, an end run by a new end run.
 - **AC-18:** A task whose run left no state (the start was refused, or the run was killed before its state was first written) counts as not started: the next call starts it with a new run. The same holds for a fix run; then a new end run comes first.
 - **AC-19:** When the last run of the story is the run of a task or a fix run that stopped, was aborted or was killed, and nobody went on with it, the command starts nothing, prints the `resume` command of that run, then the way of AC-21, and ends with exit 3. When that run is at work in another process, it is refused with the pid.
 - **AC-20:** When the state of a task says `done` and a commit of it is not in the history of HEAD, the command starts nothing, names the task and the commit, prints the way of AC-21 and ends with exit 1.

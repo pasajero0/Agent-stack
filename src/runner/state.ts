@@ -51,6 +51,10 @@ export interface RunState {
   wrongFiles: Wrong | null;
   /** The files of the work tree at the end of the last step, as a git tree: a resume names what a human changed since. */
   treeNow: string;
+  /** The commands the job leaves out (the story of 0.7.1); absent in the state of 0.7.0 and of a usual run. */
+  leaveOut?: string[];
+  /** The review base of the job; absent in the state of 0.7.0 and of a usual run. A resume checks it before it gives it to git. */
+  reviewBase?: string;
 }
 
 const isText = (v: unknown): v is string => typeof v === "string";
@@ -90,9 +94,12 @@ const hasCounters = (v: Fields): boolean =>
 const hasLists = (v: Fields): boolean =>
   isRecordOfTexts(v.watched) && Array.isArray(v.records) && v.records.every(isStepRecord) && isTexts(v.warnings) && isNullable(v.stop, isStop) && isNullable(v.commitText, isCommitText) && isNullable(v.wrongFiles, isWrong);
 
+/** The two keys of a story: both may be absent (a state of 0.7.0), and when they are there they are a list of texts and a text. */
+const hasStory = (v: Fields): boolean => (v.leaveOut === undefined || isTexts(v.leaveOut)) && (v.reviewBase === undefined || isText(v.reviewBase));
+
 /** Does the value have the shape of a state of the run `id`? Each key is checked, so a hand-made or old file is refused. */
 function isState(v: unknown, id: string): v is RunState {
-  return isRecord(v) && v.version === 1 && v.id === id && hasTexts(v) && hasNullable(v) && hasCounters(v) && hasLists(v);
+  return isRecord(v) && v.version === 1 && v.id === id && hasTexts(v) && hasNullable(v) && hasCounters(v) && hasLists(v) && hasStory(v);
 }
 
 /** The state of a run, or why it cannot be used. The one reader of `state.json`. */
@@ -147,6 +154,8 @@ function buildState(run: Run, at: number, answer: Answer | null): RunState {
     atWork: run.atWork,
     wrongFiles: run.wrong,
     treeNow: treeNow(job.projectDir),
+    ...(job.leaveOut === undefined ? {} : { leaveOut: job.leaveOut }),
+    ...(job.reviewBase === undefined ? {} : { reviewBase: job.reviewBase }),
   };
 }
 

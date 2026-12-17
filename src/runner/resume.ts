@@ -91,7 +91,11 @@ const openQuestions = (plan: ResumePlan): string[] => (plan.options.comment === 
 function notesOf(plan: ResumePlan): string[] {
   const hand = plan.handChanged.length === 0 ? [] : [`files were changed by hand since the run stopped; they will be in the commit of the task: ${plan.handChanged.join(", ")}`];
   const norms = plan.measures.map((m) => `a human accepted a broken norm: ${m.name}${m.file === undefined ? "" : ` ${m.file}`} is ${m.value}: ${plan.options.acceptNorm ?? ""}`);
-  return [...hand, ...norms];
+  // The state is a file that a role may have changed: a human sees what it takes away from the checks and from the reader.
+  const { leaveOut = [], reviewBase } = plan.state;
+  const left = leaveOut.length === 0 ? [] : [`the state says this run does not run these commands (they wait for the end of a story): ${leaveOut.join(", ")}`];
+  const seen = reviewBase === undefined ? [] : [`the state says the reviewer sees the work from the review base ${reviewBase.slice(0, 7)}, not from the start of the run`];
+  return [...hand, ...norms, ...left, ...seen];
 }
 
 /** The commit step made its commit, and the run was killed before its state was written: the record, and the line of the journal, are made now. */

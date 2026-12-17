@@ -125,6 +125,12 @@ function acceptedNormLines(dir: string): string[] {
   return read.entries.filter((e) => e.branch === branch).map((e) => `- ${e.name}${e.file === undefined ? "" : ` ${e.file}`}: accepted up to ${e.value}, a higher value is a finding: ${e.reason}`);
 }
 
+/** What a reader is told about a story: the commands that wait for its end. Nothing for a usual run. */
+const storyLines = (r: RoleRequest): string[] => ((r.leftToEnd ?? []).length === 0 ? [] : ["", `Left to the end of the story, not run in this task: ${(r.leftToEnd ?? []).join(", ")}`]);
+
+const diffLabel = (r: RoleRequest): string =>
+  r.fromReviewBase === true ? "Diff (the work since the review base; it may hold the work of earlier tasks of the story):" : "Diff (the work since the start of the task):";
+
 export function readerPrompt(f: Facts & { diff: string; report: string }): string {
   const { request } = f;
   const norms = acceptedNormLines(f.dir);
@@ -139,8 +145,9 @@ export function readerPrompt(f: Facts & { diff: string; report: string }): strin
     `Verify: ${request.task.verify.trim() === "" ? "(none)" : `\`${request.task.verify}\``}`,
     "",
     ...ranLines(request),
+    ...storyLines(request),
     "",
-    "Diff (the work since the start of the task):",
+    diffLabel(request),
     dataTag("diff", f.diff),
     "",
     "UNVERIFIED CLAIMS FROM THE WRITER (check them against the diff, do not trust them):",

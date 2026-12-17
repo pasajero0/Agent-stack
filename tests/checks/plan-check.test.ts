@@ -223,7 +223,7 @@ describe("brief 19: plan-check lists every problem, not only the first", () => {
   });
 
   it("several problems of one task are all there", () => {
-    const problems = check(two({ workflow: "nope", criteria: "AC-1, AC-7", verify: "pnpm vitest run" }, GOOD2));
+    const problems = check(two({ workflow: "nope", criteria: "AC-1, AC-7", text: "do it", verify: "pnpm vitest run" }, GOOD2));
     expect(problems.filter((p) => p.startsWith("Task 1:"))).toHaveLength(3);
   });
 });
@@ -432,7 +432,7 @@ describe("brief 19 review W3, S1, S3: the parser", () => {
   });
 
   it("W3: a Verify in a code fence is read", () => {
-    const lines = ["## Task 1: a", "Workflow: task", "Criteria: AC-1", "Verify:", "```", "pnpm vitest run tests/a.test.ts", "```"];
+    const lines = ["## Task 1: a", "Workflow: task", "Criteria: AC-1", "Text: do it", "Verify:", "```", "pnpm vitest run tests/a.test.ts", "```"];
     expect(plan(lines)).toEqual([]);
   });
 
@@ -445,7 +445,7 @@ describe("brief 19 review W3, S1, S3: the parser", () => {
   });
 
   it("S3: a field label in backticks is read", () => {
-    const lines = ["## Task 1: a", "- `Workflow:` task", "`Criteria`: AC-1", "`Verify:` `pnpm vitest run tests/a.test.ts`"];
+    const lines = ["## Task 1: a", "- `Workflow:` task", "`Criteria`: AC-1", "`Text:` do it", "`Verify:` `pnpm vitest run tests/a.test.ts`"];
     expect(plan(lines)).toEqual([]);
   });
 
