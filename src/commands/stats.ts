@@ -1,14 +1,16 @@
 /**
- * `agent-stack stats [--since <YYYY-MM-DD>]`: reads the journals of the runner under `.claude/tmp/workflow-runs/` and prints one table.
- * It only reads; it writes no file.
+ * `agent-stack stats [--since <YYYY-MM-DD>] [--csv <file>]`: reads the journals of the runner under `.claude/tmp/workflow-runs/` and prints one table.
+ * It writes only the `--csv` file, never under `.claude/tmp/workflow-runs/`.
  */
 import { countRuns } from "../journal/stats-count.js";
+import { writeCsv } from "../journal/stats-csv.js";
 import { readRuns } from "../journal/stats-read.js";
 import { tableLines } from "../journal/stats-table.js";
 import { outOf } from "../utils/out-of.js";
 
 export interface StatsOptions {
   since?: string;
+  csv?: string;
 }
 
 export interface StatsIo {
@@ -32,11 +34,19 @@ export async function statsCommand(options: StatsOptions, io: StatsIo = {}): Pro
     out("error: --since needs a date like 2026-12-17");
     return 1;
   }
-  const found = readRuns(io.projectDir ?? process.cwd(), since);
+  const projectDir = io.projectDir ?? process.cwd();
+  const found = readRuns(projectDir, since);
   if (found.runs.length === 0) {
     out(`no runs of the runner in .claude/tmp/workflow-runs/${since === undefined ? "" : ` since ${since}`}`);
     return 0;
   }
   for (const l of tableLines(countRuns(found.runs), found, since)) out(l);
+  if (options.csv === undefined) return 0;
+  const bad = writeCsv(options.csv, found.runs, projectDir);
+  if (bad !== null) {
+    out(`error: csv not written: ${bad}`);
+    return 1;
+  }
+  out(`csv: ${options.csv} (${found.runs.length} runs)`);
   return 0;
 }

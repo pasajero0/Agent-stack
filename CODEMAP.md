@@ -105,7 +105,7 @@ Layer: —
 - `resume.ts` — `agent-stack resume <run-id> [--comment "<text>"] [--allow-test <path>]...
 - `run.ts` — `agent-stack run`: thin wiring over src/run/engine.
 - `start.ts` — `agent-stack start <workflow> "<task text>"`: runs one task through the named workflow of the switchboard with Claude Code.
-- `stats.ts` — `agent-stack stats [--since <YYYY-MM-DD>]`: reads the journals of the runner under `.claude/tmp/workflow-runs/` and prints one table.
+- `stats.ts` — `agent-stack stats [--since <YYYY-MM-DD>] [--csv <file>]`: reads the journals of the runner under `.claude/tmp/workflow-runs/` and prints one table.
 - `switchboard.ts` — `agent-stack switchboard [--diagram]`: reads `.agents/switchboard/switchboard.json` and the workflows and roles files it names, names every mistake, and prints one line per workflow, or with --diagram the Mermaid text.
 - `sync.ts` — The `sync` command: it runs detect, then generate or update, depending on what is installed.
 - `update.ts` — The `update` command: it plans and applies the changes to an installed harness.
@@ -147,6 +147,7 @@ Layer: journal takes switchboard
 - `run-folder.ts` — The folder of the runs of the runner, and the folder of one run.
 - `stats-cost.ts` — Costs for `agent-stack stats`: cost per run and per commit of a group, a role or a model, and the steps whose cost is unknown.
 - `stats-count.ts` — Counts the runs of the runner for each workflow and for all: ends, stops and the steps green at the first attempt.
+- `stats-csv.ts` — The CSV of `agent-stack stats --csv`: one line per counted run, and the safe write of the file.
 - `stats-read.ts` — Reads the journals of the runner for `agent-stack stats`: the valid lines of each counted run, the broken lines and the folders left out.
 - `stats-table.ts` — Prints the table of `agent-stack stats`: runs, ends, stops, the steps green at the first attempt, the lines skipped and the folders left out.
 
@@ -512,7 +513,7 @@ Layer: helpers take nothing
 - src/commands → src/claude: 13
 - src/commands → src/detect: 3
 - src/commands → src/guards: 1
-- src/commands → src/journal: 7
+- src/commands → src/journal: 8
 - src/commands → src/mcp: 4
 - src/commands → src/roles: 2
 - src/commands → src/run/adapters/env: 2

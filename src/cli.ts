@@ -111,6 +111,7 @@ program
   .command("stats")
   .description("Print the runs, ends, stops and green steps of the runner, from its journals (read only)")
   .option("--since <date>", "count only the runs from this day on, YYYY-MM-DD")
+  .option("--csv <file>", "also write one line per run to this file")
   .action(async (options) => process.exit(await statsCommand(options)));
 
 program
