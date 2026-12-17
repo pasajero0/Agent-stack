@@ -1,4 +1,5 @@
 /** Counts the runs of the runner for each workflow and for all: ends, stops and the steps green at the first attempt. */
+import type { CostStep } from "./stats-cost.js";
 import type { StatsLine, StatsRun } from "./stats-read.js";
 
 interface StepCount {
@@ -19,11 +20,35 @@ export interface Group {
   /** Each stop once, by name. */
   stops: Map<string, number>;
   steps: StepCount[];
+  /** Sum of `seconds` of the step lines. */
+  work: number;
+  /** Seconds between each stop and the start of the next line. */
+  wait: number;
+  /** Every step line of the group, for the costs. */
+  costSteps: CostStep[];
 }
 
 type StepLineOf = Extract<StatsLine, { type: "step" }>;
 
-const newGroup = (name: string): Group => ({ name, runs: 0, done: 0, noStop: 0, stops: new Map(), steps: [] });
+const newGroup = (name: string): Group => ({ name, runs: 0, done: 0, noStop: 0, stops: new Map(), steps: [], work: 0, wait: 0, costSteps: [] });
+
+/** The start of a line in ms: a step line is written when the step ends. */
+const startOf = (l: StatsLine): number => Date.parse(l.time) - (l.type === "step" ? l.seconds * 1000 : 0);
+
+/** Adds the work seconds, the wait seconds and the step lines of a run. */
+function addTime(g: Group, run: StatsRun): void {
+  run.lines.forEach((l, i) => {
+    if (l.type === "step") {
+      g.work += l.seconds;
+      const { role, model, commit, cost, calls } = l;
+      g.costSteps.push({ run: run.id, step: l.step, role, model, commit, cost, calls });
+    }
+    const next = run.lines[i + 1];
+    if (l.type === "answer" && l.kind === "stop" && next !== undefined) {
+      g.wait += Math.max(0, (startOf(next) - Date.parse(l.time)) / 1000);
+    }
+  });
+}
 
 /** The first step line of each step name of a run: step name → was it green. */
 function firstLines(run: StatsRun): Map<string, boolean> {
@@ -66,6 +91,7 @@ function addRun(g: Group, run: StatsRun): void {
   g.runs++;
   addEnd(g, run);
   addSteps(g, run);
+  addTime(g, run);
 }
 
 /** The workflow of a run: that of its first step or answer line. */

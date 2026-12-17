@@ -145,6 +145,7 @@ Layer: journal takes switchboard
 - `journal.ts` — The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing.
 - `marks.ts` — Files that this task marked for deletion: a role cannot delete a file, so it marks one, and the answer lists it for the human.
 - `run-folder.ts` — The folder of the runs of the runner, and the folder of one run.
+- `stats-cost.ts` — Costs for `agent-stack stats`: cost per run and per commit of a group, a role or a model, and the steps whose cost is unknown.
 - `stats-count.ts` — Counts the runs of the runner for each workflow and for all: ends, stops and the steps green at the first attempt.
 - `stats-read.ts` — Reads the journals of the runner for `agent-stack stats`: the valid lines of each counted run, the broken lines and the folders left out.
 - `stats-table.ts` — Prints the table of `agent-stack stats`: runs, ends, stops, the steps green at the first attempt, the lines skipped and the folders left out.
