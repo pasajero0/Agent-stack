@@ -214,6 +214,38 @@ it here first.
   the task back, because it must not split an old file on its own. Any other end (exit 2, exit 1 with no such line, a
   missing script) is the stop `blocked`: norms could not measure. A step with `norms` may not have `onRed`. Neither
   `norms` nor `plan-check` counts as a check of the code for the warning "no check ran after the code was written".
+- **State of a run (`state.json`)** — `.claude/tmp/line-runs/<run-id>/state.json`: what a run of the line cannot read again, so
+  a human can go on with it: the task, the base, the last commit, the branch, the hash of each rule file, the step that stopped
+  or runs next, how the run ended, the attempt, the feedback, the records, the warnings, the report of the last writer, and
+  the tree of the files. It is written before the first step and after each step, atomically. A state that cannot be written
+  is a warning. A state that cannot be read is a refusal of a resume. Roles cannot write there: Edit and Write by the hook
+  guard-file, Bash by the sandbox (`denyWrite`). The gap: where the sandbox is off, a role can write the state file with Bash.
+  The line itself needs the folder, so it does not start inside the sandbox of Claude Code: it refuses and says so. A resume still trusts it only for the place of the run (the step) and for
+  facts that git can check (the base is an ancestor of the last commit, and the commits between them are the commits of the
+  records); the attempts are cut to what the pipeline allows. A decision of a human never comes from the state: an allowed old
+  test is in `.agents/accepted/<run-id>.tests.json`, an accepted norm in `.agents/accepted/norms.json`.
+- **Resume of the line (`agent-stack resume <run-id>`)** — a run of the line that stopped (or was killed, or aborted) goes on with
+  the answer of a human. The run keeps its id, its folder and its journal. With no option, the step that stopped runs again (a human
+  fixed something by hand). `--comment` is an answer for the roles: the run goes back to the `onRed` step of the step that
+  stopped (else the nearest writer), and gets as many new attempts as the pipeline has. `--allow-test <path>` allows one old
+  test file to change. `--accept-norm "<reason>"` accepts the broken norm, and the step `norms` runs again and passes by the
+  acceptance. The last two are for a human at a terminal. A file that is not documentation and was changed by hand since the stop
+  needs the checks again: the run goes on at the first step after the nearest writer; a writer that stopped runs again
+  first. A run that was killed in a role step (the state says a step is at work) keeps the rules of writes: what the role
+  changed is judged before the step runs again. The files that a role wrote against the rules of writes are in the state; a
+  resume is refused until a human puts them back (`git checkout <tree> -- <files>`). A resume is refused when HEAD or the branch is not where the run left it, when the run is done,
+  or when the switchboard no longer passes the checks of a start. A rule file that differs from the start of the run needs a
+  `yes` of a human at a terminal. It is not `run --resume` of the old driver.
+- **Allowed old test** — an old test file that a human allowed one run to change (`--allow-test`). The rule of old tests skips
+  exactly these paths, and only while the path is an ordinary file. Deleting or replacing one still stops the run: the
+  permission is to change. The paths are in `.agents/accepted/<run-id>.tests.json`. The answer of a done run has the warning
+  `old test files changed with the permission of a human`.
+- **Accepted norms (`.agents/accepted/norms.json`)** — the broken norms that a human accepted (`--accept-norm`): the name of
+  the measure, the file (for `maxFileLines`), the accepted value, the branch, the run, the reason and the time. They are read
+  from the output of `.claude/bin/health`, never from `health.jsonl`. The step `norms` is ok when each broken measure is
+  accepted on this branch with a value not smaller than the value now; the answer then has a warning with the file, the value and
+  the reason. A file that cannot be read accepts nothing, and the stop says so. A name of the line `SLO broken:` that no measure
+  was read for (an `over limit:` line counts only for a file of the work tree, with ` base ` once) is never accepted.
 - **Epic file (`EPIC.md`)** — `docs/epics/<name>/EPIC.md`: the stories of an epic in order, each with its stage id.
 - **Index (`switchboard.json`)** — the one file of the switchboard that names its other files (`pipelines`, `roles`, and
   `gates` when there is one). A file in the folder that the index does not name is a mistake.

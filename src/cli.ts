@@ -10,6 +10,7 @@ import { usageCommand } from "./commands/usage.js";
 import { runAction } from "./commands/run.js";
 import { cleanDeprecatedAction } from "./commands/clean-deprecated.js";
 import { acceptCommand } from "./commands/accept.js";
+import { resumeCommand } from "./commands/resume.js";
 import { switchboardCommand } from "./commands/switchboard.js";
 import { DEFAULT_PIPELINE, taskCycleCommand } from "./commands/task-cycle.js";
 import { metricsAction, metricsArchiveAction } from "./commands/metrics.js";
@@ -120,6 +121,15 @@ program
   .argument("<run-id>", "the id of a run that ended done with a commit")
   .option("--yes", "do not ask: the human has read what the run made (needed when there is no terminal)")
   .action(async (runId: string, options) => process.exit(await acceptCommand(runId, options)));
+
+program
+  .command("resume")
+  .description("Go on with a run of the line that stopped, with the answer of a human; the run keeps its id, its folder and its journal")
+  .argument("<run-id>", "the id of a run that stopped or was interrupted (it is in the output of task-cycle)")
+  .option("--comment <text>", "an answer or an instruction for the roles; it gives the run new attempts")
+  .option("--allow-test <path>", "this run may change this old test file; repeat it for more files (a human at a terminal)", (v: string, all: string[]) => [...all, v], [] as string[])
+  .option("--accept-norm <reason>", "the broken code norm is accepted on this branch, with a reason (a human at a terminal)")
+  .action(async (runId: string, options) => process.exit(await resumeCommand(runId, { allowTest: options.allowTest, ...(options.comment === undefined ? {} : { comment: options.comment }), ...(options.acceptNorm === undefined ? {} : { acceptNorm: options.acceptNorm }) })));
 
 const metrics = program
   .command("metrics")

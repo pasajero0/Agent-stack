@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { git } from "../../run/adapters/git/git.js";
 import { isRunId } from "../../run/core/run-file/store.js";
 import { isRecord } from "../../utils/is-record.js";
+import { insideClaudeCode, ownTerminal } from "./human.js";
 import { QUESTION_PREFIX } from "./journal.js";
 import { ACCEPTED_DIR, markPath, readMark, resolveCommit, type Mark } from "./acceptance-mark.js";
 import { LINE_RUNS_DIR } from "./run-folder.js";
@@ -66,7 +67,7 @@ function problem(id: string, read: Read | null): string | null {
 
 /** `env` is the environment of the caller: the mark must come from a human at a terminal, never from inside Claude Code. */
 export function prepareAccept(dir: string, id: string, env: Record<string, string | undefined>): Prepared {
-  if (env.CLAUDECODE !== undefined && env.CLAUDECODE !== "") return refused(`run it in your own terminal: agent-stack accept ${id}`);
+  if (insideClaudeCode(env)) return refused(ownTerminal(`agent-stack accept ${id}`));
   const file = join(dir, LINE_RUNS_DIR, id, "journal.jsonl");
   const read = isRunId(id) && existsSync(file) ? readJournal(file) : null;
   const why = problem(id, read);

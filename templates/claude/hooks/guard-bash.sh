@@ -145,8 +145,14 @@ MUTATE_FLAGS='(-[^[:space:]]+[[:space:]]+)*'
 MUTATE_RUNNER="(((p?npm|yarn|bun)[[:space:]]+${MUTATE_FLAGS}((dlx|exec|x)[[:space:]]+${MUTATE_FLAGS})?|(bunx|p?npx)[[:space:]]+${MUTATE_FLAGS}))?"
 MUTATE_NAME='([^[:space:];&|]*/)?(@[^[:space:];&|/]+/)?agent-stack(@[^[:space:];&|]*)?'
 MUTATE_CLI='(([^[:space:];&|]*/)?node[[:space:]]+)?([^[:space:];&|]*/)?bin/cli\.mjs'
-MUTATE_END='[[:space:]]+(init|generate|update|sync|accept)([[:space:]);<>`]|$)'
+# `resume` is for anyone, but with `--allow-test` or `--accept-norm` it carries a decision of a human (an old test that may
+# change, a code norm that is accepted): that form is refused like `accept`. A text in quotes is cut first, so a comment that
+# only names the option passes.
+MUTATE_END='[[:space:]]+((init|generate|update|sync|accept)([[:space:]);<>`]|$)|resume[[:space:]]([^;&|<>]*[[:space:]])?--(allow-test|accept-norm)([[:space:]=]|$))'
 MUTATE_READONLY='[[:space:]](--dry-run|--help|-h)([[:space:]=]|$)'
+# Options and assignments of `env` (`env -u CLAUDECODE agent-stack accept`, `env -i …`, `env --unset=X …`, `env -i A=1 …`) are
+# skipped here, for these commands only: they must not hide a decision of a human. `-u NAME` is the one option with a word.
+MUTATE_ENVOPTS='((-u|--unset)[[:space:]]+[A-Za-z_][A-Za-z0-9_]*[[:space:]]+|-[^[:space:]]+[[:space:]]+|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*'
 STX=$'\002'
 # expand_word <path word> — sets XP: ~, $HOME, $PWD, $(pwd) and $CLAUDE_PROJECT_DIR opened; STX back to a space. Another
 # variable stays as it is (unknown).
@@ -196,23 +202,30 @@ cmd_mutate=$(printf '%s' "$cmd_joined" | tr '\n' '\001' |
   tr '\001' ';')
 while IFS= read -r seg; do
   hit=""
-  if printf '%s' "$seg" | grep -Eq "${CMD_START}${MUTATE_RUNNER}${MUTATE_NAME}${MUTATE_END}"; then
+  if printf '%s' "$seg" | grep -Eq "${CMD_START}${MUTATE_ENVOPTS}${MUTATE_RUNNER}${MUTATE_NAME}${MUTATE_END}"; then
     hit=1
   else
     case "$seg" in
       *bin/cli.mjs*)
-        m=$(printf '%s' "$seg" | grep -oE "${CMD_START}${MUTATE_RUNNER}${MUTATE_CLI}${MUTATE_END}" || true)
+        m=$(printf '%s' "$seg" | grep -oE "${CMD_START}${MUTATE_ENVOPTS}${MUTATE_RUNNER}${MUTATE_CLI}${MUTATE_END}" || true)
         if [ -n "$m" ] && cli_ours "$seg" "${m%%$'\n'*}"; then hit=1; fi ;;
     esac
   fi
-  if [ -n "$hit" ] && ! printf '%s' "$seg" | grep -Eq "$MUTATE_READONLY"; then
+  verb=""
+  [ -n "$hit" ] && verb=$(printf '%s' "$seg" | grep -oE "$MUTATE_END" | head -1)
+  # `--help` and `--dry-run` only read, so they pass; but a `resume` with `--allow-test` or `--accept-norm` is judged by its options.
+  readonly_form=""
+  case "$verb" in *resume*) ;; *) printf '%s' "$seg" | grep -Eq "$MUTATE_READONLY" && readonly_form=1 ;; esac
+  if [ -n "$hit" ] && [ -z "$readonly_form" ]; then
     seg=${seg#"${seg%%[![:space:](]*}"}
     # A path with spaces was one word with \002 in it: show it in quotes, with its spaces back.
     case "$seg" in *"$STX"*) seg=$(printf '%s' "$seg" | sed -E "s/[^[:space:]]*${STX}[^[:space:]]*/\"&\"/g" | tr "$STX" ' ') ;; esac
     # One message per kind: `accept` writes a mark, the others write the switchboard and the generated files.
     what="the switchboard and the generated files"
-    verb=$(printf '%s' "$seg" | grep -oE "$MUTATE_END" | head -1)
-    case "$verb" in *accept*) what="the acceptance mark of a human" ;; esac
+    case "$verb" in
+      *resume*) what="a decision of a human on a stopped run (an old test that may change, or a code norm that is accepted)" ;;
+      *accept*) what="the acceptance mark of a human" ;;
+    esac
     echo "Blocked: only a human runs this, in their own terminal: it writes $what. Ask the human to run: $seg" >&2
     exit 2
   fi

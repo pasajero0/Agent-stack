@@ -52,9 +52,14 @@ export function copySwitchboard(run: Run): void {
     run.warnings.push(`the switchboard could not be read for the copy (${message(e)})`);
     return;
   }
+  const first = run.switchboard;
   run.switchboard = hashOf(list);
+  // A resume with other settings keeps the first copy, and writes the new one beside it.
+  const changed = first !== null && first !== run.switchboard;
+  const folder = runFolder(run.job.projectDir, run.job.task.id);
   try {
-    write(runFolder(run.job.projectDir, run.job.task.id), list);
+    write(changed ? join(folder, `resume-${run.switchboard.slice(0, 8)}`) : folder, list);
+    if (changed) run.warnings.push(`the switchboard changed since the start of the run (${first.slice(0, 8)}, now ${run.switchboard.slice(0, 8)}); the first copy stays in switchboard/, the new one is in resume-${run.switchboard.slice(0, 8)}/`);
   } catch (e) {
     run.warnings.push(`the copy of the switchboard could not be written (${message(e)})`);
   }

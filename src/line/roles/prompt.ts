@@ -109,7 +109,7 @@ export function writerPrompt(f: Facts & { commands: CallCommands }): string {
       "You cannot delete a file. If the task makes a file of the code unneeded, put `@deprecated delete: <reason>` in a comment on its first line (the second line, after `#!`), and say it in the report. Never mark a test file.",
     ] : []),
     "",
-    ...writeRules(f.request.role.writes, f.commands.testGlobs ?? [], code),
+    ...writeRules(f.request.role.writes, f.commands.testGlobs ?? [], code, f.request.allowedTests ?? []),
     "",
     "End with a report of what you did.",
   ].join("\n");

@@ -8,6 +8,8 @@ import { currentBranch } from "../../run/adapters/git/git.js";
 import { acquireLock, isRunId, pidAlive, readLock, releaseLock, takeOverLock } from "../../run/core/run-file/store.js";
 import { taskCycle } from "./cycle.js";
 import { cleanDead, startAwake } from "./machine.js";
+import { resumeCycle } from "./resume.js";
+import { planProblems, type ResumePlan } from "./resume-checks.js";
 import { LINE_RUNS_DIR, runFolder } from "./run-folder.js";
 import type { Answer, Deps, Job } from "./types.js";
 
@@ -133,23 +135,111 @@ function close(dir: string, id: string, p: Progress): void {
   if (lostReason(dir, id) === null) releaseLock(dir);
 }
 
+/** What the lock gives the cycle: the notes of a taken-over lock, and the check that the run still holds it. */
+interface Held {
+  taken: string[];
+  held: () => string | null;
+}
+
 /**
  * `taskCycle` while the machine is kept awake; the tool is stopped when the run ends in any way. A note of the tool (it
  * is missing) is a warning of the run: the start has the ones that came at once, the answer the ones that came later.
  */
-async function awakeCycle(job: Job, deps: Deps, taken: string[], held: () => string | null): Promise<Answer> {
+async function awakeCycle(job: Job, deps: Deps, lock: Held, go: (job: Job, deps: Deps) => Promise<Answer> = taskCycle): Promise<Answer> {
   const notes: string[] = [];
   const stopAwake = startAwake(deps, (line) => {
     if (!notes.includes(line)) notes.push(line);
   });
   try {
-    const answer = await taskCycle({ ...job, held, notes: [...(job.notes ?? []), ...taken, ...notes] }, deps);
+    const answer = await go({ ...job, held: lock.held, notes: [...(job.notes ?? []), ...lock.taken, ...notes] }, deps);
     // A refusal of the start has no run of its own to put the note in: the reasons carry it.
-    if (answer.kind === "refused") answer.reasons.push(...taken);
+    if (answer.kind === "refused") answer.reasons.push(...lock.taken);
     else answer.warnings.push(...notes.filter((n) => !answer.warnings.includes(n)));
     return answer;
   } finally {
     stopAwake();
+  }
+}
+
+/** The run file as it is now: a refused resume puts it back byte for byte. Null when there is none. */
+function runFileBytes(dir: string, id: string): string | null {
+  try {
+    return readFileSync(runFileOf(dir, id), "utf8");
+  } catch {
+    return null;
+  }
+}
+
+/** The end of a resume: the run file says ended (a refusal puts the old one back), and the lock goes when it is still ours. */
+function closeResume(dir: string, id: string, answer: Answer | null, before: string | null): void {
+  let lost: string | null = null;
+  try {
+    if (answer?.kind === "refused" && before !== null) writeFileSync(runFileOf(dir, id), before);
+    else writeRunFile(dir, id, currentBranch(dir), "ended");
+  } catch (e) {
+    lost = `the run file ${join(LINE_RUNS_DIR, id, "run.json")} could not be set to ended (${message(e)})`;
+  }
+  if (lost !== null && answer !== null && answer.kind !== "refused" && !answer.warnings.includes(lost)) answer.warnings.push(lost);
+  if (lostReason(dir, id) === null) releaseLock(dir);
+}
+
+/**
+ * `resumeCycle` with the lock. The run keeps its id, its folder and its journal: the folder is not made again, and a
+ * refusal leaves it as it was. The checks have passed before (`prepareResume` only reads).
+ */
+export async function resumeLocked(job: Job, deps: Deps, plan: ResumePlan): Promise<Answer> {
+  const dir = job.projectDir;
+  const id = job.task.id;
+  if (!isRunId(id)) return refuse(`the run id ${JSON.stringify(id)} is not of the form r-<yyyymmdd>-<hhmmss>`);
+  // Before the lock is taken: the takeover of a dead lock writes the run file, and a refusal must put back what was there.
+  const before = runFileBytes(dir, id);
+  const taken = take(dir, id, deps);
+  if (!taken.ok) return taken.answer;
+  let answer: Answer | null = null;
+  try {
+    const changed = planProblems(dir, plan);
+    if (changed.length > 0) return (answer = refuse(...changed));
+    const closed = markRunning(dir, id);
+    if (closed !== null) return (answer = closed);
+    answer = await awakeCycle(job, deps, { taken: taken.notes, held: () => lostReason(dir, id) }, (j, d) => resumeCycle(j, d, plan));
+    return answer;
+  } finally {
+    closeResume(dir, id, answer, before);
+  }
+}
+
+const SANDBOX = "the line cannot write .claude/tmp/line-runs: it does not run inside the sandbox of Claude Code; start it in your own terminal";
+
+/** The refusal for an error that says the folder is closed (EPERM, EACCES, EROFS: the sandbox closes it to Bash); null for any other error. */
+function closedFolder(e: unknown): Answer | null {
+  const errno = (e as NodeJS.ErrnoException | null)?.code;
+  return errno === "EPERM" || errno === "EACCES" || errno === "EROFS" ? refuse(SANDBOX) : null;
+}
+
+/** The run file says `running` for a resume; a refusal when the folder is closed. */
+function markRunning(dir: string, id: string): Answer | null {
+  try {
+    writeRunFile(dir, id, currentBranch(dir), "running");
+    return null;
+  } catch (e) {
+    const closed = closedFolder(e);
+    if (closed === null) throw e;
+    return closed;
+  }
+}
+
+/** The folder of a new run and its first run file: a refusal when it exists or when the folder is closed; null when both are made. */
+function openRun(dir: string, id: string, p: Progress, notes: string[]): Answer | null {
+  try {
+    p.made = makeRunFolder(dir, id);
+    if (!p.made) return refuse(`the folder of run ${id} exists; wait a second and start again`, ...notes);
+    writeRunFile(dir, id, currentBranch(dir), "running");
+    p.wrote = true;
+    return null;
+  } catch (e) {
+    const closed = closedFolder(e);
+    if (closed === null) throw e;
+    return closed;
   }
 }
 
@@ -162,11 +252,9 @@ export async function taskCycleLocked(job: Job, deps: Deps): Promise<Answer> {
   if (!taken.ok) return taken.answer;
   const p: Progress = { made: false, wrote: false, answer: null };
   try {
-    p.made = makeRunFolder(dir, id);
-    if (!p.made) return (p.answer = refuse(`the folder of run ${id} exists; wait a second and start again`, ...taken.notes));
-    writeRunFile(dir, id, currentBranch(dir), "running");
-    p.wrote = true;
-    return (p.answer = await awakeCycle(job, deps, taken.notes, () => lostReason(dir, id)));
+    const opened = openRun(dir, id, p, taken.notes);
+    if (opened !== null) return (p.answer = opened);
+    return (p.answer = await awakeCycle(job, deps, { taken: taken.notes, held: () => lostReason(dir, id) }));
   } finally {
     close(dir, id, p);
   }

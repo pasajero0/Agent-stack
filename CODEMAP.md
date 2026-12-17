@@ -41,7 +41,7 @@
 
 `bin/cli.mjs` → `dist/index.js` → `src/index.ts` → `src/cli.ts` → `src/commands`
 
-Command files wired in `src/cli.ts`: `src/commands/accept.ts`, `src/commands/clean-deprecated.ts`, `src/commands/detect.ts`, `src/commands/generate.ts`, `src/commands/init.ts`, `src/commands/mcp.ts`, `src/commands/metrics.ts`, `src/commands/run.ts`, `src/commands/switchboard.ts`, `src/commands/sync.ts`, `src/commands/task-cycle.ts`, `src/commands/update.ts`, `src/commands/usage.ts`.
+Command files wired in `src/cli.ts`: `src/commands/accept.ts`, `src/commands/clean-deprecated.ts`, `src/commands/detect.ts`, `src/commands/generate.ts`, `src/commands/init.ts`, `src/commands/mcp.ts`, `src/commands/metrics.ts`, `src/commands/resume.ts`, `src/commands/run.ts`, `src/commands/switchboard.ts`, `src/commands/sync.ts`, `src/commands/task-cycle.ts`, `src/commands/update.ts`, `src/commands/usage.ts`.
 
 ## Folders of src/
 
@@ -80,10 +80,12 @@ Layer: —
 - `detect.ts` — The `detect` command: it prints the Claude Code install, the sandbox tools and the project facts.
 - `generate.ts` — The `generate` command: it writes the harness files into the repository.
 - `init.ts` — The `init` command: an interactive setup that installs Claude Code if needed and generates the harness.
+- `line-output.ts` — What `task-cycle` and `resume` print: a line per step, the end of the run, and how a human goes on after a stop.
 - `mcp.ts` — The `mcp` command: it lists the MCP catalog and installs the servers the user picks.
 - `metrics-end.ts` — Q1: the driver's end-of-run step.
 - `metrics.ts` — `agent-stack metrics [--out <dir>]` (spec metrics1, AC-1, AC-8, AC-11, AC-12, AC-14; metrics2, AC-1, AC-13, AC-14): writes nine files: runs.csv, steps.csv, stops.csv, gates.csv, calls.csv, evals.csv, defects.csv, health.csv and tasks.csv (0.6.10).
 - `next-steps.ts` — The next-steps text that `generate` and `init` print after the harness is written.
+- `resume.ts` — `agent-stack resume <run-id> [--comment "<text>"] [--allow-test <path>]...
 - `run.ts` — `agent-stack run`: thin wiring over src/run/engine.
 - `switchboard.ts` — `agent-stack switchboard [--diagram]`: reads `.agents/switchboard/switchboard.json` and the pipelines and roles files it names, names every mistake, and prints one line per pipeline, or with --diagram the Mermaid text.
 - `sync.ts` — The `sync` command: it runs detect, then generate or update, depending on what is installed.
@@ -129,6 +131,8 @@ Layer: line takes only adapters, helpers and shared
 
 - `accept.ts` — `agent-stack accept <run-id>`: reads the journal of a finished run, shows what it made, and writes the acceptance mark of a human.
 - `acceptance-mark.ts` — The acceptance mark of a run (`.agents/accepted/<run-id>.json`, written only by `agent-stack accept`) and the checks of a gated start against it.
+- `accepted-norms.ts` — The norms a human accepted: `.agents/accepted/norms.json`.
+- `allowed-tests.ts` — The old test files that a human allowed a task to change: `.agents/accepted/<run-id>.tests.json`, written only by `agent-stack resume --allow-test`.
 - `commands.ts` — A step with `run`: the named commands one after another, each checked against the allow list first.
 - `configs.ts` — Rule of check configs and manifests: a task does not change what the checks run or which packages it uses.
 - `copy.ts` — The copy of the switchboard that a run keeps, and the hash that says which settings the run had.
@@ -136,18 +140,25 @@ Layer: line takes only adapters, helpers and shared
 - `deletions.ts` — Rule of deletion: a role does not delete or rename a file.
 - `guard-check.ts` — Is the guard of the switchboard in force?
 - `guards.ts` — What the program watches while a task runs: the files that hold its rules, the branch, HEAD, and a role that must not write.
+- `human.ts` — The one check that a command is run by a human at a terminal: `accept` and `resume` share it.
 - `journal.ts` — The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing.
 - `lock.ts` — One run at a time in a repository: a run of the line takes the lock of the old driver (`.claude/tmp/runs/lock`) and writes `.claude/tmp/line-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
 - `machine.ts` — What a run of the line does for the machine: it does not sleep (keep awake), no process of the run lives after it (cleanup), and an overloaded machine is not loaded more (load wait).
 - `marks.ts` — Files that this task marked for deletion: a role cannot delete a file, so it marks one, and the answer lists it for the human.
+- `norms-run.ts` — Runs `.claude/bin/health` and keeps its whole output: `runCheck` keeps only the last lines, and a broken line may be above them.
 - `norms.ts` — The built-in run name `norms`: the harness script `.claude/bin/health` measures the files changed on the branch against the limits of gates.json.
 - `old-tests.ts` — Rule of old tests: a test file that exists at the base is not touched at all.
 - `plan-check.ts` — The built-in run name `plan-check`: the PLAN.md that a run wrote, judged by code before a model reads it.
 - `plan-parse.ts` — The PLAN.md of the line as text: its tasks and their fields, in the form that the plan-writer prescribes.
 - `plan-verify.ts` — The Verify command of a task of a plan: one plain command that names its test file and can fail.
+- `resume-checks.ts` — `agent-stack resume`: the checks before a stopped run goes on.
+- `resume-trust.ts` — What `agent-stack resume` trusts the state file for.
+- `resume.ts` — The second half of `agent-stack resume`, after the checks (`resume-checks.ts`) and the lock: the run is built again from its state, and goes on from the step the options of the human point to.
 - `run-folder.ts` — The folder of the runs of the line, and the folder of one run.
 - `start.ts` — The checks before the first step.
+- `state.ts` — The state of a run: `state.json` in the run folder.
 - `steps.ts` — Runs one step.
+- `stopped-runs.ts` — Finds the run that a human can go on with: not done, on this branch, with HEAD where the run left it.
 - `task-paths.ts` — The files of a task: the one rule for every place of the line that lists them.
 - `types.ts` — What goes into task-cycle (a job and the role call) and what comes out (one answer with the record of each step).
 - `unchecked.ts` — Code that no check saw: the run still ends as done, but it has no guarantees.
@@ -446,15 +457,17 @@ Layer: installer does not use the driver
 
 Layer: helpers take nothing
 
+- `ask-human.ts` — Asks the human one question at the terminal and gives the answer.
 - `driver-targets.ts` — The targets of the driver (`gates.json → driverTargets`, slo1 D3).
 - `is-record.ts` — A plain object: not null, not an array.
 - `logger.ts` — The console output helpers: coloured log lines, the banner and the spinner.
 - `out-of.ts` — The line writer of a command: its `out` option, else `console.log`.
 - `shell.ts` — Helpers to run shell commands and to check that a command exists.
+- `write-atomic.ts` — Writes a file so that a reader never sees half of it: a temp file, then a rename.
 
 ## Folder imports (runtime only)
 
-- src → src/commands: 13
+- src → src/commands: 14
 - src → src/shared: 1
 - src/claude → src/detect: 1
 - src/claude → src/line/switchboard: 3
@@ -462,9 +475,9 @@ Layer: helpers take nothing
 - src/claude → src/utils: 13
 - src/commands → src/claude: 10
 - src/commands → src/detect: 3
-- src/commands → src/line/roles: 1
+- src/commands → src/line/roles: 2
 - src/commands → src/line/switchboard: 3
-- src/commands → src/line/task-cycle: 4
+- src/commands → src/line/task-cycle: 11
 - src/commands → src/mcp: 4
 - src/commands → src/run/adapters/env: 2
 - src/commands → src/run/adapters/git: 3
@@ -476,7 +489,7 @@ Layer: helpers take nothing
 - src/commands → src/run/reports/stats: 3
 - src/commands → src/shared: 2
 - src/commands → src/usage: 4
-- src/commands → src/utils: 16
+- src/commands → src/utils: 19
 - src/detect → src/utils: 1
 - src/line/roles → src/line/switchboard: 4
 - src/line/roles → src/line/task-cycle: 2
@@ -488,17 +501,17 @@ Layer: helpers take nothing
 - src/line/roles → src/run/core/rules: 3
 - src/line/roles → src/utils: 1
 - src/line/switchboard → src/run/core/config: 1
-- src/line/task-cycle → src/line/switchboard: 10
+- src/line/task-cycle → src/line/switchboard: 12
 - src/line/task-cycle → src/run/adapters/env: 1
-- src/line/task-cycle → src/run/adapters/git: 14
+- src/line/task-cycle → src/run/adapters/git: 17
 - src/line/task-cycle → src/run/adapters/load: 1
 - src/line/task-cycle → src/run/adapters/process: 3
 - src/line/task-cycle → src/run/adapters/run: 2
-- src/line/task-cycle → src/run/blocks/check: 12
+- src/line/task-cycle → src/run/blocks/check: 14
 - src/line/task-cycle → src/run/core/config: 4
-- src/line/task-cycle → src/run/core/run-file: 3
+- src/line/task-cycle → src/run/core/run-file: 4
 - src/line/task-cycle → src/shared: 1
-- src/line/task-cycle → src/utils: 3
+- src/line/task-cycle → src/utils: 9
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1
 - src/run/adapters/claude → src/run/adapters/process: 2

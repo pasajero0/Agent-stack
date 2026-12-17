@@ -11,7 +11,8 @@ const UNCHECKED = "no check ran after the code was written: this run has no guar
 function sinceWriter(run: Run): CommandRecord[] {
   const writer = (step: string): boolean => writesCode(run.roles.get(run.pipeline.steps.find((s) => s.step === step)?.role ?? ""));
   const last = run.records.map((r) => writer(r.step)).lastIndexOf(true);
-  return run.records.slice(last + 1).flatMap((r) => r.commands ?? []);
+  // Records before `checksFrom` ran before a human changed code by hand: they are no check of this code.
+  return run.records.slice(Math.max(last + 1, run.checksFrom)).flatMap((r) => r.commands ?? []);
 }
 
 /** A check ended with exit 0 after the last command that only generates and ran: it writes files that an earlier check did not see. `norms` and `plan-check` are no check. */

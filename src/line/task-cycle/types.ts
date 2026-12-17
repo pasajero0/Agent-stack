@@ -1,7 +1,6 @@
 /** What goes into task-cycle (a job and the role call) and what comes out (one answer with the record of each step). */
 import type { LoadIo } from "../../run/adapters/load/load-source.js";
 import type { ProcessIo } from "../../run/adapters/process/proc-list.js";
-import type { CommitType } from "../../run/core/rules/role-schemas.js";
 import type { RunConfig } from "../../run/core/types/types-modules.js";
 import type { Files } from "../switchboard/index-file.js";
 import type { Pipeline, Role } from "../switchboard/types.js";
@@ -16,7 +15,8 @@ export interface Task {
 }
 
 interface CommitText {
-  type: CommitType;
+  /** One of the commit types of the schema of the writer; the state of a run keeps it as text. */
+  type: string;
   subject: string;
 }
 
@@ -37,6 +37,10 @@ export interface RoleRequest {
   ran: CommandRecord[];
   /** False when no writer has run yet: `ran` is then everything since the start of the task. */
   afterWriter: boolean;
+  /** The report of the last writer, from the state of the run; the reader reads it. Absent: the roles' own memory of the process. */
+  report?: string;
+  /** The old test files a human allowed this task to change; empty for most tasks. */
+  allowedTests?: string[];
   /** The call must end soon after the abort; task-cycle waits for it. */
   signal?: AbortSignal;
 }
@@ -77,6 +81,8 @@ export type RoleAnswer = (
   call?: CallInfo;
   /** What the role asked a human (`needsHumanDecision`) in this call. */
   questions?: string[];
+  /** The report of a writer; task-cycle keeps it in the state of the run for the reviewer. */
+  report?: string;
 };
 
 export interface Job {
@@ -86,6 +92,8 @@ export interface Job {
   signal?: AbortSignal;
   /** The file that gets one JSON line per step and one for the answer; not written when absent. */
   journal?: string;
+  /** The file of the state of the run (`state.json`), written before the first step and after each one; not written when absent. */
+  stateFile?: string;
   /** Asked after each step and before the next one: why the run no longer holds the lock, or null. Set by the lock. */
   held?: () => string | null;
   /** Notes for the answer that the start knows, for example a dead run whose lock was taken over. */
@@ -134,6 +142,8 @@ export interface StepResult {
   questions?: string[];
   /** Notes of the rules of writes that this step made first: they go to the journal line of the step. */
   warnings?: string[];
+  /** The old test files that the program found changed (from the diff of git, never from a text of a role): a human may allow them. */
+  oldTests?: string[];
 }
 
 /** What one rule of writes found: a line for each reason to stop, and notes that do not stop. */
@@ -192,7 +202,8 @@ export interface Basis {
 export type Answer =
   /** `commit` is the last commit, null when no step of the file commits. */
   | ({ kind: "done"; commit: string | null; steps: StepRecord[]; warnings: string[] } & Basis)
-  | ({ kind: "stop"; name: StopName; questions: string[]; reason: string; steps: StepRecord[]; warnings: string[] } & Basis)
+  /** `oldTests`: the old test files the program found changed, for the line that tells a human how to go on. */
+  | ({ kind: "stop"; name: StopName; questions: string[]; reason: string; steps: StepRecord[]; warnings: string[]; oldTests?: string[] } & Basis)
   | ({ kind: "aborted"; steps: StepRecord[]; warnings: string[] } & Basis)
   /** It did not start, and nothing is changed; each reason says what to fix. */
   | { kind: "refused"; reasons: string[] };
@@ -201,6 +212,14 @@ export type Answer =
 export interface PipelineNames {
   all: string[];
   verifying: string[];
+}
+
+/** The files a role wrote against the rules of writes: a human puts them back (`git checkout <before> -- <paths>`) before the run goes on. */
+export interface Wrong {
+  role: string;
+  /** The git tree of the work tree right before the call. */
+  before: string;
+  paths: string[];
 }
 
 /** The state of one run of the cycle. */
@@ -221,6 +240,22 @@ export interface Run {
   /** What only the program may change while the task runs. */
   watched: Watched;
   attempt: number;
+  /** The last attempt: a red step on it is the stop `attempts-used`. A human who answers after a stop gets new attempts. */
+  attemptCap: number;
+  /** The old test files that a human allowed this task to change (`agent-stack resume --allow-test`). */
+  allowedTests: string[];
+  /** The report of the last writer: the reviewer reads it, also in a part of the run that began after a stop. */
+  lastReport: string;
+  /** Where a run that stops goes on, when that is not the step that ran last; set by the program. */
+  restartAt?: number;
+  /** The files that the last role call wrote against the rules of writes (not old tests), with the tree from before that call; null when none. */
+  wrong: Wrong | null;
+  /** True while a step is at work: only then are the changes of a killed run the changes of that role. */
+  atWork: boolean;
+  /** The records before this index do not count as checks of the code: a human changed code by hand after them. */
+  checksFrom: number;
+  /** A stop that a resume found before any step runs: a role that was killed had broken the rules of writes. */
+  earlyStop?: { name: StopName; reason: string; oldTests?: string[] };
   /** False when the run has no guarantees: the guard of the switchboard was off at the start, it went off during the run, or no check saw the code of a done run. */
   guaranteed: boolean;
   /** The hash of the copy of the switchboard; null until the copy is made, or when the files cannot be read. */

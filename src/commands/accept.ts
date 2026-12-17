@@ -3,8 +3,8 @@
  * gated pipeline start with `--after <run-id>`. It prints what the run made, then asks `Type yes:` (a terminal) or needs `--yes` (no
  * terminal). It refuses inside Claude Code. Exit codes: 0 accepted (or already), 1 refused or not accepted.
  */
-import { createInterface } from "node:readline/promises";
 import { prepareAccept, writeMark } from "../line/task-cycle/accept.js";
+import { askHuman } from "../utils/ask-human.js";
 import { outOf } from "../utils/out-of.js";
 
 export interface AcceptIo {
@@ -18,15 +18,6 @@ export interface AcceptIo {
   tty?: boolean;
   /** Asks the human one question and gives the answer; tests give their own. */
   ask?: (question: string) => Promise<string>;
-}
-
-async function askHuman(question: string): Promise<string> {
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    return await rl.question(question);
-  } finally {
-    rl.close();
-  }
 }
 
 /** The yes of the human: `--yes`, or the word `yes` typed at a terminal. A line says why not, when it is not given. */

@@ -1,5 +1,5 @@
 /** The checks before the first step. They only read: a refusal leaves the folder as it was. */
-import { dirtyPaths, git } from "../../run/adapters/git/git.js";
+import { dirtyPaths, git, headSha } from "../../run/adapters/git/git.js";
 import { loadRunConfig } from "../../run/core/config/config.js";
 import { loadBoard } from "../switchboard/load.js";
 import { checkRules, type Findings } from "../switchboard/rules.js";
@@ -8,6 +8,7 @@ import { TASK_VERIFY } from "../switchboard/words.js";
 import { guardProblem, guardWarning } from "./guard-check.js";
 import { watch, type Watched } from "./guards.js";
 import { acceptedLine, gateCheck, isMarkPath, type Mark } from "./acceptance-mark.js";
+import { stoppedRun } from "./stopped-runs.js";
 import type { Board, Pipeline } from "../switchboard/types.js";
 import type { Deps, Job, PipelineNames, Run } from "./types.js";
 
@@ -15,12 +16,25 @@ type Started = { ok: true; run: Run } | { ok: false; reasons: string[] };
 
 const no = (...reasons: string[]): Started => ({ ok: false, reasons });
 
+/** How a start differs from the first start of a task: a resume goes on with the files that a stop left. */
+export interface StartOptions {
+  /** The working tree may hold changes: the files of the stopped run, and what a human changed by hand. */
+  resume?: boolean;
+}
+
+/** The words that tell a human who meets a tree that is not clean: a stopped run of this branch and HEAD is there to go on with. */
+function resumeHint(dir: string, branch: string): string {
+  const id = stoppedRun(dir, branch, headSha(dir));
+  return id === null ? "" : `; the files may be those of the stopped run ${id}: agent-stack resume ${id}`;
+}
+
 /** Why the state of git does not let a task start; null when it does. */
-function gitProblem(dir: string, branch: string | null, baseBranch: string): string | null {
+function gitProblem(dir: string, branch: string | null, baseBranch: string, resume: boolean): string | null {
   if (branch === null) return "HEAD is detached; check out the branch of the task";
   if (branch === baseBranch) return `the current branch is the base branch "${baseBranch}"; check out a branch for the task`;
+  if (resume) return null;
   const dirty = dirtyPaths(dir).filter((p) => !isMarkPath(p));
-  return dirty.length > 0 ? `the working tree is not clean; commit or stash: ${dirty.join(", ")}` : null;
+  return dirty.length > 0 ? `the working tree is not clean; commit or stash: ${dirty.join(", ")}${resumeHint(dir, branch)}` : null;
 }
 
 /** The problems of the roles that the steps of the pipeline use; each text once. */
@@ -53,7 +67,7 @@ function subFolder(dir: string): string | null {
   return `${dir} is a sub-folder of the repository; start task-cycle in the root of the repository${top.ok ? `: ${top.stdout.trim()}` : ""}`;
 }
 
-function check(job: Job, deps: Deps): Started {
+function check(job: Job, deps: Deps, options: StartOptions): Started {
   const dir = job.projectDir;
   const inside = subFolder(dir);
   if (inside !== null) return no(inside);
@@ -69,7 +83,7 @@ function check(job: Job, deps: Deps): Started {
   const gate = gateCheck(dir, job.pipeline, board.gates.get(job.pipeline), job.after);
   const unfit = [...("problems" in gate ? gate.problems : []), ...roleProblems(board, pipeline, deps), ...verifyProblems(pipeline, job)];
   if (unfit.length > 0) return no(...unfit);
-  return build(job, { board, pipeline, found, watched, mark: "mark" in gate ? gate.mark : null });
+  return build(job, { board, pipeline, found, watched, mark: "mark" in gate ? gate.mark : null }, options);
 }
 
 /** What the checks of the start found, for the run that follows. */
@@ -89,21 +103,21 @@ function pipelineNames(board: Board): PipelineNames {
 }
 
 /** The last checks (git, the guard) and the run itself. The task text names the accepted input, when there is one. */
-function build(job: Job, c: Checked): Started {
+function build(job: Job, c: Checked, options: StartOptions): Started {
   const dir = job.projectDir;
   const config = loadRunConfig(dir);
-  const problem = gitProblem(dir, c.watched.branch, config.baseBranch);
+  const problem = gitProblem(dir, c.watched.branch, config.baseBranch, options.resume === true);
   if (problem !== null) return no(problem);
   const off = guardProblem(dir);
   const warnings = [...(off === null ? [] : [guardWarning(off)]), ...(job.notes ?? []), ...c.found.warnings.filter((w) => w.pipeline === job.pipeline).map((w) => w.text)];
   const files = { pipeline: c.pipeline, pipelines: pipelineNames(c.board), roles: c.board.roles ?? new Map(), commands: c.board.commands, config, boardFiles: c.board.files };
   const given = c.mark === null ? job : { ...job, task: { ...job.task, text: `${job.task.text}\n\n${acceptedLine(c.mark)}` } };
-  return { ok: true, run: { job: given, ...files, base: c.watched.lastCommit, watched: c.watched, attempt: 1, guaranteed: off === null, switchboard: null, feedback: null, commitText: null, records: [], warnings } };
+  return { ok: true, run: { job: given, ...files, base: c.watched.lastCommit, watched: c.watched, attempt: 1, attemptCap: c.pipeline.attempts ?? 1, allowedTests: [], wrong: null, atWork: false, checksFrom: 0, lastReport: "", guaranteed: off === null, switchboard: null, feedback: null, commitText: null, records: [], warnings } };
 }
 
-export function start(job: Job, deps: Deps): Started {
+export function start(job: Job, deps: Deps, options: StartOptions = {}): Started {
   try {
-    return check(job, deps);
+    return check(job, deps, options);
   } catch (e) {
     return no(e instanceof Error ? e.message : String(e));
   }

@@ -5,7 +5,7 @@ import { commandStep } from "./commands.js";
 import { changedSince, treeNow } from "./guards.js";
 import { taskPaths } from "./task-paths.js";
 import type { CommandRecord, Deps, RoleAnswer, RoleRequest, Run, StepResult, Task } from "./types.js";
-import { afterRole, beforeCommit, fresh, noted } from "./writes.js";
+import { afterRole, beforeCommit, fresh, noted, wrongFiles } from "./writes.js";
 
 /** Calls a role and says which files it changed during the call, and the tree before the call. */
 async function callRole(dir: string, request: RoleRequest, deps: Deps, heard: Heard): Promise<{ answer: RoleAnswer; wrote: string[]; before: string }> {
@@ -33,7 +33,9 @@ function ranSinceWriter(run: Run): { ran: CommandRecord[]; afterWriter: boolean 
     return role !== undefined && (run.roles.get(role)?.writes.length ?? 0) > 0;
   };
   const last = run.records.map((r) => isWriter(r.step)).lastIndexOf(true);
-  return { ran: run.records.slice(last + 1).flatMap((r) => r.commands ?? []), afterWriter: last !== -1 };
+  // Records before `checksFrom` ran before a human changed code by hand: they are no check of this code.
+  const from = Math.max(last + 1, run.checksFrom);
+  return { ran: run.records.slice(from).flatMap((r) => r.commands ?? []), afterWriter: last !== -1 || run.checksFrom > 0 };
 }
 
 async function roleStep(run: Run, who: { name: string; step: string }, deps: Deps, heard: Heard): Promise<StepResult> {
@@ -43,12 +45,16 @@ async function roleStep(run: Run, who: { name: string; step: string }, deps: Dep
   const { projectDir, task, signal } = run.job;
   const { attempt, feedback } = run;
   run.feedback = null;
-  const request = { name, step, role, task, attempt, feedback, base: run.base, ...ranSinceWriter(run), ...(signal ? { signal } : {}) };
+  const allowed = run.allowedTests.length === 0 ? {} : { allowedTests: run.allowedTests };
+  const request = { name, step, role, task, attempt, feedback, base: run.base, report: run.lastReport, ...allowed, ...ranSinceWriter(run), ...(signal ? { signal } : {}) };
   const { answer, wrote, before } = await callRole(projectDir, request, deps, heard);
+  if (answer.report !== undefined) run.lastReport = answer.report;
   const call = answer.call === undefined ? {} : { call: answer.call };
   // The notes of a role reach the final answer, not only the journal.
   run.warnings.push(...(answer.call?.warnings ?? []));
-  const { stop, warnings } = afterRole(run, name, wrote, before);
+  const checked = afterRole(run, name, wrote, before);
+  const { stop, warnings } = checked;
+  run.wrong = wrongFiles(name, before, checked);
   const questions = answer.questions === undefined ? {} : { questions: answer.questions };
   return settle(run, answer, stop, { ...call, ...questions, ...noted(fresh(run, warnings)) });
 }

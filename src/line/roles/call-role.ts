@@ -5,6 +5,7 @@ import { loadRunConfig } from "../../run/core/config/config.js";
 import { roleSchemas, validateOutput } from "../../run/core/rules/schemas.js";
 import type { RunConfig } from "../../run/core/types/types-modules.js";
 import type { CallOutcome } from "../../run/core/types/types-call.js";
+import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { writesCode } from "../switchboard/rules.js";
 import { ownerMark } from "../task-cycle/machine.js";
@@ -91,13 +92,25 @@ function skillNotes(name: string, skills: string[] | undefined, called: number):
   return [`the role "${name}" must use ${named.length} skill${named.length === 1 ? "" : "s"} (${named.join(", ")}) but called ${called}`];
 }
 
+/** The report of a writer, only when there is one: task-cycle keeps it for the reviewer. */
+const reportOf = (said: { report: string | null }): { report?: string } => (said.report === null ? {} : { report: said.report });
+
 /** The questions of a role, only when it asked some. */
 const questionsOf = (said: { questions: string[] }): { questions?: string[] } => (said.questions.length > 0 ? { questions: said.questions } : {});
 
+/** The highest number of a record in `calls/` (`<number>-<role>.json`); 0 when there is none. A run that goes on after a stop numbers on from it. */
+function highestCall(callsDir: string): number {
+  try {
+    return Math.max(0, ...readdirSync(callsDir).map((name) => Number(/^(\d+)-/.exec(name)?.[1] ?? 0)));
+  } catch {
+    return 0;
+  }
+}
+
 export function claudeRoles(opts: RolesOptions): Deps {
-  let callNo = 0;
-  let lastReport = "";
+  let callNo = highestCall(opts.callsDir);
   /** The trace sits beside `calls/`, in the folder of the run. */
+  let lastReport = "";
   const traced = tracer(join(dirname(opts.callsDir), "trace.jsonl"));
 
   const ioOf = (request: RoleRequest, cfg: RunConfig, prompt: string, kind: CallSpec["role"]): CallIo => ({
@@ -114,6 +127,13 @@ export function claudeRoles(opts: RolesOptions): Deps {
     ...(request.signal ? { signal: request.signal } : {}),
   });
 
+  /** The prompt of a writer, or of a reader with the diff and the report of the last writer (the cycle gives it in the request: from the state of the run after a resume; the closure is for a caller that gives none, as the tests of the roles). */
+  const promptOf = (request: RoleRequest, retry: string[], commands: CallCommands): string => {
+    const facts = { dir: opts.projectDir, request, retry };
+    if (request.role.writes.length > 0) return writerPrompt({ ...facts, commands });
+    return readerPrompt({ ...facts, diff: taskDiff(opts.projectDir, request.base), report: request.report ?? lastReport });
+  };
+
   async function callRole(request: RoleRequest): Promise<RoleAnswer> {
     const writer = request.role.writes.length > 0;
     const cfg = loadRunConfig(opts.projectDir);
@@ -126,9 +146,7 @@ export function claudeRoles(opts: RolesOptions): Deps {
     const who = { step: request.step, attempt: request.attempt, role: request.name };
     for (let n = 1; n <= CALLS; n++) {
       if (request.signal?.aborted === true) return { kind: "aborted", reason: "aborted before the call", call: callInfo(spec, outcomes, seen, notes) };
-      const facts = { dir: opts.projectDir, request, retry: reasons };
-      const prompt = writer ? writerPrompt({ ...facts, commands }) : readerPrompt({ ...facts, diff: taskDiff(opts.projectDir, request.base), report: lastReport });
-      const base = ioOf(request, cfg, prompt, spec.role);
+      const base = ioOf(request, cfg, promptOf(request, reasons, commands), spec.role);
       const io = { ...base, onTool: traced(who, { call: n, callNo: base.callNo }, seen, notes) };
       const o = await callClaude(spec, io);
       outcomes.push(o);
@@ -141,7 +159,7 @@ export function claudeRoles(opts: RolesOptions): Deps {
       }
       lastReport = said.report ?? lastReport;
       const unused = skillNotes(request.name, request.role.skills, seen.tools["Skill"] ?? 0);
-      return { ...said.answer, ...questionsOf(said), call: callInfo(spec, outcomes, seen, [...notes, ...said.warnings, ...unused]) };
+      return { ...said.answer, ...questionsOf(said), ...reportOf(said), call: callInfo(spec, outcomes, seen, [...notes, ...said.warnings, ...unused]) };
     }
     return { kind: "blocked", reason: `the role "${request.name}" gave no answer in ${CALLS} calls: ${reasons.join("; ")}`, call: callInfo(spec, outcomes, seen, notes) };
   }
