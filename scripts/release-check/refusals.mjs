@@ -47,7 +47,7 @@ export function childLine(read) {
 const MACHINE_VARIABLES = ["CLAUDECODE", "AGENT_STACK_OWNER", "AGENT_STACK_RUN"];
 
 /** The paths of `git status --porcelain -z`: a rename entry is followed by its source path. */
-function statusPaths(text) {
+export function statusPaths(text) {
   const parts = text.split("\0");
   const paths = [];
   for (let i = 0; i < parts.length; i++) {

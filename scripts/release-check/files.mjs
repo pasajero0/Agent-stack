@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stamp } from "../eval/common.mjs";
 
 /** The repository root: the folder above `scripts/`. */
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -54,7 +55,7 @@ function writeFailed(path, e) {
 }
 
 /** Appends one line to the log; the folder is made when needed. */
-function appendLog(line) {
+export function appendLog(line) {
   try {
     mkdirSync(DIR, { recursive: true });
     appendFileSync(LOG, `${line}\n`);
@@ -100,12 +101,37 @@ export function readResult() {
   return { result: data };
 }
 
-/** AC-6: the result file is written by a temp file in the same folder and a rename. */
-function writeResult(result) {
+/** The result of this call, as the Contract of the spec says; `saveResult` writes it. */
+export const run = { result: null };
+
+/** A part that did not run: its numbers and paths are null, its lists empty. */
+export const notStarted = {
+  story: () => ({
+    end: "not started", reason: null, costUsd: null, unknownCostSteps: null, seconds: null,
+    project: null, stage: null, runs: { spec: null, plan: null }, checks: [],
+  }),
+  evals: () => ({
+    end: "not started", reason: null, costUsd: null, costUnknownCalls: null, seconds: null,
+    results: null, tries: null, passed: null, notPassed: [],
+  }),
+};
+
+/** A new result: both parts `not started`. */
+export function newResult({ agentStack, commit, claude, limitUsd, estimateUsd }) {
+  const now = stamp(new Date());
+  return {
+    version: 1, agentStack, commit, clean: true, claude, startedAt: now, updatedAt: now, limitUsd, estimateUsd,
+    child: null, story: notStarted.story(), evals: notStarted.evals(),
+  };
+}
+
+/** AC-6: writes `run.result` by a temp file in the same folder and a rename. */
+export function saveResult() {
+  run.result.updatedAt = stamp(new Date());
   const temp = join(DIR, `result.json.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
   try {
     mkdirSync(DIR, { recursive: true });
-    writeFileSync(temp, `${JSON.stringify(result, null, 2)}\n`);
+    writeFileSync(temp, `${JSON.stringify(run.result, null, 2)}\n`);
     renameSync(temp, RESULT);
   } catch (e) {
     rmSync(temp, { force: true });

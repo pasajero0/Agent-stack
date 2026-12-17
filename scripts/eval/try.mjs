@@ -20,7 +20,7 @@ const DRIVER_COMMIT = [
 ];
 
 /** Makes the temp copy; `failed` names the prepare part that failed, else null; `timedOut` when the try timeout passed. */
-async function prepare(cli, taskDir, fixture, deadline, runner) {
+export async function prepare(cli, taskDir, fixture, deadline, runner) {
   let dir = null;
   try {
     dir = mkdtempSync(join(tmpdir(), "agent-stack-eval-"));

@@ -1,6 +1,7 @@
 // Children of the eval runner and how they stop (AC-14, AC-16). Plain Node ESM, built-ins only.
 import { spawn } from "node:child_process";
 import { rmSync } from "node:fs";
+import { StringDecoder } from "node:string_decoder";
 
 const DROPPED_ENV = ["AGENT_STACK_GATE_INPUT", "AGENT_STACK_RUN", "AGENT_STACK_EVAL_TTY"];
 const DRIVER_GRACE_MS = 10_000;
@@ -8,6 +9,33 @@ const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 };
 
 /** `current` is the child that runs; `currentDir` the temp copy of the try that runs; `stopSignal` the signal that came. */
 export const state = { current: null, currentDir: null, stopSignal: null };
+
+/** The line hook of the release check: the command of each child, then each line of its output as it comes. */
+let childLog = null;
+
+export function setChildLog(fn) {
+  childLog = fn;
+}
+
+/** Splits the chunks of one stream of a child into lines for the line hook; `end` gives a last line with no newline. */
+function lineFeed(hook) {
+  const decoder = new StringDecoder("utf8");
+  let rest = "";
+  return {
+    push(chunk) {
+      rest += decoder.write(chunk);
+      for (let at = rest.indexOf("\n"); at >= 0; at = rest.indexOf("\n")) {
+        hook(rest.slice(0, at));
+        rest = rest.slice(at + 1);
+      }
+    },
+    end() {
+      rest += decoder.end();
+      if (rest !== "") hook(rest);
+      rest = "";
+    },
+  };
+}
 
 /** The eval runner's env minus the driver's seams and every GIT_* variable, so git never acts on this repo. */
 function childEnv() {
@@ -94,6 +122,8 @@ export function runChild(cmd, args, cwd, { kind = "other", deadline = null } = {
       done(r);
     };
     let child;
+    const hook = childLog;
+    if (hook !== null) hook(`$ ${[cmd, ...args].join(" ")}`);
     try {
       child = spawn(cmd, args, { cwd, env: childEnv(), detached: true, stdio: ["ignore", "pipe", "pipe"] });
     } catch (e) {
@@ -103,15 +133,25 @@ export function runChild(cmd, args, cwd, { kind = "other", deadline = null } = {
     }
     let closed;
     const closedPromise = new Promise((c) => (closed = c));
-    child.stdout.on("data", (d) => (r.stdout += d));
-    child.stderr.on("data", (d) => (r.stderr += d));
+    const feeds = hook === null ? null : [lineFeed(hook), lineFeed(hook)];
+    const flush = () => feeds?.forEach((f) => f.end());
+    child.stdout.on("data", (d) => {
+      r.stdout += d;
+      feeds?.[0].push(d);
+    });
+    child.stderr.on("data", (d) => {
+      r.stderr += d;
+      feeds?.[1].push(d);
+    });
     child.on("error", (e) => {
       r.stderr += String(e);
+      flush();
       closed();
       if (!r.timedOut) end();
     });
     child.on("close", (code) => {
       r.code = code;
+      flush();
       closed();
       if (!r.timedOut) end();
     });

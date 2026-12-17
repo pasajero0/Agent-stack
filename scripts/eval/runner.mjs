@@ -42,7 +42,7 @@ export function runnerSpec(task) {
 }
 
 /** The run folders of the runner in the temp copy `dir`: their names. */
-function runFolders(dir) {
+export function runFolders(dir) {
   try {
     return readdirSync(join(dir, ".claude", "tmp", "workflow-runs"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
   } catch {
@@ -51,7 +51,7 @@ function runFolders(dir) {
 }
 
 /** The lines of the journal of one run folder: `{ lines }`, or `{ error }` when it is missing or has a broken line. */
-function readJournal(dir, id) {
+export function readJournal(dir, id) {
   let text;
   try {
     text = readFileSync(join(dir, ".claude", "tmp", "workflow-runs", id, "journal.jsonl"), "utf8");
@@ -78,7 +78,7 @@ function readJournal(dir, id) {
  * A role step with `calls: null` is one that threw with no word from the call (the runner cannot tell whether a model
  * was called): its cost is unknown, and it is no call that was seen.
  */
-function costOf(steps) {
+export function costOf(steps) {
   const roleSteps = steps.filter((l) => typeof l.role === "string");
   const known = roleSteps.filter((l) => typeof l.cost === "number" && Number.isFinite(l.cost));
   return {
