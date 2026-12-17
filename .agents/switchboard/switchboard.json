@@ -1,5 +1,5 @@
 {
-  "pipelines": "./pipelines.json",
+  "workflows": "./workflows.json",
   "roles": "./roles.json",
   "gates": "./gates.json"
 }

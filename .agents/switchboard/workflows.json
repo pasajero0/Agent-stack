@@ -1,5 +1,5 @@
 {
-  "task-cycle": {
+  "task": {
     "attempts": 2,
     "steps": [
       { "step": "code",     "role": "implementer" },
