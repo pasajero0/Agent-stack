@@ -4,6 +4,12 @@
 
 The live checks of a release run with one command.
 
+- **`node scripts/release-check.mjs [--again] [--limit-usd <n>]`** runs the live checks of a release with the real
+  `claude` and asks nothing. Part `story` makes a spec, a plan of two small tasks and a story in a temp project, then
+  checks the result. Part `evals` runs the eval set through the runner. It writes a result file and a log under
+  `.claude/tmp/release-check/`. A second call on the same commit runs only the parts that did not pass; `--again` runs
+  both. `--limit-usd` sets the limit of part `story`, $5.00 by default.
+
 ## 0.7.1 — The runner runs a whole story: the tasks of a plan one after the other, then one review and the full tests
 
 Run `agent-stack update` after the upgrade. It names what is missing in the switchboard for a story.
