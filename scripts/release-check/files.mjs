@@ -7,7 +7,7 @@ import { stamp } from "../eval/common.mjs";
 
 /** The repository root: the folder above `scripts/`. */
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const DIR = join(ROOT, ".claude", "tmp", "release-check");
+export const DIR = join(ROOT, ".claude", "tmp", "release-check");
 export const RESULT = join(DIR, "result.json");
 const LOG = join(DIR, "log.txt");
 export const LOCK = join(DIR, "lock");
@@ -65,7 +65,7 @@ export function appendLog(line) {
 }
 
 /** Empties the log: a new start (AC-8, AC-9). */
-function emptyLog() {
+export function emptyLog() {
   try {
     mkdirSync(DIR, { recursive: true });
     writeFileSync(LOG, "");
@@ -140,7 +140,7 @@ export function saveResult() {
 }
 
 /** Removes the result file: a new start. */
-function removeResult() {
+export function removeResult() {
   rmSync(RESULT, { force: true });
 }
 

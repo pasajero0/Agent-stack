@@ -125,7 +125,7 @@ function sampleLines() {
 }
 
 /** The eval tasks that the eval runner picks for `--runner`, and their problems. */
-function evalTasks() {
+export function evalTasks() {
   const dir = join(ROOT, "evals", "tasks");
   const { picked, problems } = pickTasks(dir, []);
   return { picked, problems: problems.length > 0 ? problems : checkTasks(dir, picked, true) };
