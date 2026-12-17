@@ -9,6 +9,7 @@ import { MCP_CATALOG } from "../mcp/catalog.js";
 import type { McpServerDefinition } from "../mcp/types.js";
 import { installMcpServers } from "../mcp/installer.js";
 import { emitHarness } from "../claude/harness.js";
+import { warnNotRoot } from "../claude/repo-root.js";
 import { banner, log } from "../utils/logger.js";
 import { printNextSteps } from "./next-steps.js";
 
@@ -54,6 +55,7 @@ export async function initCommand(): Promise<void> {
   } else {
     log.step("Generating the Claude harness...");
     await emitHarness(process.cwd());
+    await warnNotRoot(process.cwd());
   }
 
   // ── Step 3: MCP servers (optional) ────────────────────────────

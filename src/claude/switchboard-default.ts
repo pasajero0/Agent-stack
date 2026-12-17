@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { oldNameMistake } from "../switchboard/old-names.js";
 import { BOARD_DIR, INDEX_FILE, SCHEMA_DIR, isPlainName } from "../switchboard/index-file.js";
 import { schemaDir } from "../switchboard/shape.js";
+import { ACCEPTED_DIR } from "../guards/acceptance-mark.js";
 import { isBuiltIn } from "../switchboard/words.js";
 import { isRecord } from "../utils/is-record.js";
 import { log } from "../utils/logger.js";
@@ -243,4 +244,57 @@ export function schemaPlan(projectDir: string): { created: string[]; changed: st
 /** Writes the schema files that are missing or differ, also into a folder that exists: they are package files, not the human's. Returns the written paths. */
 export async function writeSchemas(projectDir: string): Promise<string[]> {
   return writeUnlinked(projectDir, schemaFiles(), true);
+}
+
+/** The names in the `run` lists of the steps of a workflows object, by workflow, in the order of first sight; the built-in names are left out. */
+function runNames(workflows: Record<string, unknown>): Map<string, string[]> {
+  const by = new Map<string, string[]>();
+  for (const [workflow, w] of Object.entries(workflows)) {
+    for (const name of stepRuns(w)) {
+      const list = by.get(name) ?? [];
+      if (!list.includes(workflow)) by.set(name, [...list, workflow]);
+    }
+  }
+  return by;
+}
+
+/** The names in the `run` lists of the steps of one workflow, the built-in names left out. */
+function stepRuns(workflow: unknown): string[] {
+  const steps = isRecord(workflow) && Array.isArray(workflow["steps"]) ? workflow["steps"].filter(isRecord) : [];
+  return steps.flatMap((s) => (Array.isArray(s["run"]) ? s["run"] : [])).filter((n): n is string => typeof n === "string" && !isBuiltIn(n));
+}
+
+const quoted = (names: string[]): string => names.map((n) => `"${n}"`).join(", ");
+
+/**
+ * One line for each command of `.claude/gates.json` that is filled, that a default workflow runs, and that no workflow of the
+ * project runs: the command, the workflows of the default that run it, and that the human adds it by hand. A command that was
+ * empty at `init` is left out of the switchboard, and nothing puts it back. It writes nothing and never throws.
+ */
+export function laterCommandLines(projectDir: string): string[] {
+  try {
+    const index = readObject(join(projectDir, BOARD_DIR, INDEX_FILE));
+    const file = index?.["workflows"];
+    if (typeof file !== "string" || !isPlainName(file)) return [];
+    const mine = readObject(join(projectDir, BOARD_DIR, file));
+    const theirs = readObject(join(defaultDir(), "workflows.json"));
+    if (mine === null || theirs === null) return [];
+    const have = runNames(mine);
+    const commands = commandsOf(projectDir);
+    return [...runNames(theirs)].flatMap(([name, workflows]) => {
+      if (!hasCommand(commands[name]) || have.has(name)) return [];
+      const many = workflows.length > 1;
+      return [
+        `switchboard: the command "${name}" in gates.json is filled; the default ${many ? "workflows" : "workflow"} ${quoted(workflows)} ${many ? "run" : "runs"} it, and none of yours does — add "${name}" to the run list of a step in ${file} by hand`,
+      ];
+    });
+  } catch {
+    return [];
+  }
+}
+
+/** Makes the empty folder `.agents/accepted/` (the sandbox closes a path only when it exists, on Linux); a link in the way is left alone. */
+export async function ensureAcceptedDir(projectDir: string): Promise<void> {
+  if (linkIn(projectDir, ACCEPTED_DIR) !== null) return;
+  await mkdir(join(projectDir, ACCEPTED_DIR), { recursive: true });
 }

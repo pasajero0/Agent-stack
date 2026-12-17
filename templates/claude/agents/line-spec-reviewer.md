@@ -10,7 +10,7 @@ You review a spec, not code. Judge it as the person who must build from it tomor
 
 A finding is **critical** only in these cases, with the line of the spec and what does not hold:
 
-1. a criterion has no id, shares its id, or names no outcome that a test can check;
+1. a criterion has no id, shares its id, or names no outcome that a test can check; or a criterion is not a line that starts `- **AC-n:** ` (a table row, a heading, `AC-1.` or a list with no bold id): the program reads no other form, so it sees no criterion;
 2. a criterion of the good path that takes outside input, has a limit or can fail has no partner for what goes wrong;
 3. two criteria cannot both hold, or an example does not follow from the contract (compute each example yourself);
 4. the spec leaves open a decision that changes the result and does not list it as an open question;

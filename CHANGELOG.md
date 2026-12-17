@@ -12,7 +12,21 @@ Run `agent-stack update` after the upgrade: the hooks, five new role files and t
 - **The switchboard**: `switchboard.json` (the index), `workflows.json`, `roles.json` (model, effort and what a role
   may write) and `gates.json` (which workflow waits for a human), each with a schema. `agent-stack switchboard` checks
   them and draws the steps. `generate`, `init` and `update` write the default one when the project has none, and never
-  change yours; `update` names what yours lacks.
+  change yours; `update` names what yours lacks. One exception: `schema/` in the switchboard belongs to the package, and
+  every `generate`, `init` and `update` writes its files again when they differ. The other files are never changed.
+- **What another project gets.** `update` and `agent-stack switchboard` print one line for each command of `gates.json` that
+  you filled in later (an empty project leaves `test`, `lint` and `related` out) when a default workflow runs it and none of
+  yours does; they write nothing. `generate` and `init` warn when the folder is not the root of its git repository, because
+  `start` refuses a harness in a sub-folder. `generate`, `init` and `update` make the empty folder `.agents/accepted/`, because
+  on Linux a closed path that does not exist is not closed. The next steps and the README name `/.agents/` beside `/.claude/` and
+  `/CLAUDE.md` for a personal harness, and the README has a section for the runner.
+- **Role texts.** `implementer.md` says how it tells the runner from the old driver (the first lines of its prompt), and that
+  under the runner an old test never changes (TEST_CONFLICT), except the files that a human allowed on `resume --allow-test`, and documentation is the work of the workflow `docs`.
+  `spec-writer` writes each criterion as a line `- **AC-n:** …`, the only form the program reads, and `line-spec-reviewer` calls
+  another form critical.
+- **guard-bash** sees `agent-stack` behind an option with a value: `pnpm -C . exec agent-stack update`, `pnpm --filter x exec
+  agent-stack sync`, `yarn --cwd . agent-stack accept x`. The options are the list the install check already used. Still not
+  seen: `$(which agent-stack)` and `xargs`.
 - **Five workflows in the default switchboard**: `task`, `docs`, `spec`, `plan`, `epic`. `task`, `spec` and `plan` ran
   with the real Claude Code; `docs` and `epic` did not.
 - **A gate needs a yes of a human.** `agent-stack accept <run-id>` shows the commits and files of a run and asks.

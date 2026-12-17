@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { emitHarness, RoutingTemplateError } from "../claude/harness.js";
+import { warnNotRoot } from "../claude/repo-root.js";
 import { missingSandboxTools, toolsLine } from "../claude/sandbox.js";
 import { banner, log } from "../utils/logger.js";
 import { commandExists, run } from "../utils/shell.js";
@@ -63,6 +64,7 @@ export async function generateCommand(
   console.log();
   if (!wrote) log.warn(NO_ALLOWED_WARNING);
   log.success(`Generated ${files.length} harness file(s).`);
+  await warnNotRoot(projectDir);
   const missing = await missingSandboxTools(options.platform ?? process.platform, options.exists ?? commandExists);
   if (missing.length > 0) log.warn(toolsLine(missing));
   printNextSteps();

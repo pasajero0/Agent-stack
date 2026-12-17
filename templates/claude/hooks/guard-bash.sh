@@ -141,7 +141,11 @@ fi
 # CLI (its package.json has another name) passes. A relative path is read from the project folder; in an agent-stack project
 # it is refused for any bin/cli.mjs, also another package's. The text check looks at the whole part of the command (between
 # ; & |), not only at the path word. Only the first bin/cli.mjs word of a part is judged.
-MUTATE_FLAGS='(-[^[:space:]]+[[:space:]]+)*'
+# Options of a package manager that take a word (`-C .`, `--filter x`, `-p pkg`) come from PM_VALUE_FLAGS: the one list that the
+# install check below reads too. A known gap: `$(which agent-stack)` and `xargs` hide the name, so no pattern here sees it.
+PM_VALUE_FLAGS='|-C|--dir|--filter|-F|--prefix|--cwd|--workspace|-w|-p|--package|'
+PM_VALUE_RE=${PM_VALUE_FLAGS#|}; PM_VALUE_RE=${PM_VALUE_RE%|}
+MUTATE_FLAGS="((${PM_VALUE_RE})[[:space:]]+[^[:space:]]+[[:space:]]+|-[^[:space:]]+[[:space:]]+)*"
 MUTATE_RUNNER="(((p?npm|yarn|bun)[[:space:]]+${MUTATE_FLAGS}((dlx|exec|x)[[:space:]]+${MUTATE_FLAGS})?|(bunx|p?npx)[[:space:]]+${MUTATE_FLAGS}))?"
 MUTATE_NAME='([^[:space:];&|]*/)?(@[^[:space:];&|/]+/)?agent-stack(@[^[:space:];&|]*)?'
 MUTATE_CLI='(([^[:space:];&|]*/)?node[[:space:]]+)?([^[:space:];&|]*/)?bin/cli\.mjs'
@@ -380,12 +384,15 @@ while IFS= read -r seg; do
       --frozen-lockfile|--frozen-lockfile=true) frozen=lock ;;
       --immutable) frozen=immutable ;;
       -v|--version|-h|--help) info=1 ;;
-      -C|--dir|--filter|-F|--prefix|--cwd|--workspace|-w)
-        # The value of a global flag, unless it is the subcommand itself (`-w install`).
-        if [ "$i" -lt "$n" ]; then
-          case "$(js_word "${words[$i]}")" in install|i|add|up|update|upgrade|ci) ;; *) i=$((i + 1)) ;; esac
-        fi ;;
-      -*) ;;
+      -*)
+        # The value of a global flag (the list is PM_VALUE_FLAGS, above), unless it is the subcommand itself (`-w install`).
+        # `-p` and `--package` name a package for a runner before the subcommand; after it they are no global flag.
+        case "$PM_VALUE_FLAGS" in
+          *"|$w|"*)
+            if [ "$i" -lt "$n" ] && { [ -z "$sub" ] || { [ "$w" != -p ] && [ "$w" != --package ]; }; }; then
+              case "$(js_word "${words[$i]}")" in install|i|add|up|update|upgrade|ci) ;; *) i=$((i + 1)) ;; esac
+            fi ;;
+        esac ;;
       *) if [ -z "$sub" ]; then sub=$w; else pkgs=$((pkgs + 1)); fi ;;
     esac
   done

@@ -11,7 +11,7 @@ import {
   type UpdatePlan,
 } from "../claude/harness.js";
 import { missingSandboxTools, toolsLine } from "../claude/sandbox.js";
-import { boardExists, commandsOf, defaultFiles, installSwitchboard, schemaPlan, unnamedLines, writeSchemas } from "../claude/switchboard-default.js";
+import { boardExists, commandsOf, defaultFiles, ensureAcceptedDir, installSwitchboard, laterCommandLines, schemaPlan, unnamedLines, writeSchemas } from "../claude/switchboard-default.js";
 import { banner, log } from "../utils/logger.js";
 import { commandExists } from "../utils/shell.js";
 
@@ -88,6 +88,7 @@ export async function updateCommand(
   // The schema folder is the package's: its files are written when missing or different, and only those are said.
   const written = await writeSchemas(projectDir);
   written.forEach((p) => log.success(p));
+  await ensureAcceptedDir(projectDir);
 
   console.log();
   log.success(
@@ -130,6 +131,7 @@ function gatesLacksCodeBy(projectDir: string): boolean {
 
 function reportExtras(projectDir: string, plan: UpdatePlan, missingTools: readonly string[]): void {
   unnamedLines(projectDir).forEach((l) => log.dim(`  ${l}`));
+  laterCommandLines(projectDir).forEach((l) => log.dim(`  ${l}`));
   plan.customHooks.forEach((h) => log.dim(`  kept your hook in settings.json — ${h}`));
   plan.customSettings.forEach((s) => log.dim(`  kept your setting in settings.json — ${s}`));
   plan.retiredHooks.forEach((h) => {
