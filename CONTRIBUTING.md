@@ -95,20 +95,26 @@ new finding: fix the code. If a finding must stay, say why in the pull request.
 
 ## Evals
 
-`evals/` holds a regression task set for the driver; it is not shipped. Each `evals/tasks/<id>/` has a
+`evals/` holds a regression task set for the driver and the runner; it is not shipped. Each `evals/tasks/<id>/` has a
 `task.json` (a task-mode description, the expected outcome, the gate answers, a `check` command) and a tiny
 `fixture/` repo. Spec: [docs/specs/evals1/SPEC.md](docs/specs/evals1/SPEC.md).
 
 ```text
 pnpm build
-node scripts/eval.mjs [--k 3] [--task <id>]…
+node scripts/eval.mjs [--k 3] [--task <id>]… [--runner]
 ```
 
-The runner copies each fixture to a temp folder, deploys the harness, runs `run task` with the **real** `claude`
+The eval script copies each fixture to a temp folder, deploys the harness, runs `run task` with the **real** `claude`
 k times, then runs the `check`. It prints pass@1 and pass^k per task and in total, with the cost, and writes
 `evals/results/<date>-<time>.json`; commit that file. A full run costs money (about $1.50 for 5 tasks × 3), so
 it asks first. Run it after a change to the prompts, the roles or the checks, and compare with the last results
 file. The tests (`tests/eval/`) use the fake `claude` only.
+
+With `--runner` each try runs `agent-stack start <workflow> "<description>"` instead of `run task`, on a branch
+`work` (`main` stays the fixture commit, and the switchboard is committed in it). The task needs a `runner` object
+in its `task.json`: the expected outcome (`done` or `stop <name>`) and, when the task's own `check` is a check of
+the driver, its own `check`. The outcome is read from the journal of the run. A try passes only when the outcome and
+the `check` both fit; a refusal, an abort, no journal or an exit code that does not fit the answer is an error.
 
 For a release, raise the version in `package.json` first, then run the evals: the results file records
 `agentStack` from `package.json` next to the commit, and the README quotes that file (defect #48).

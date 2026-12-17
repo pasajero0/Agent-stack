@@ -55,7 +55,8 @@ function totalsOf(taskResults) {
   };
 }
 
-function printTable(taskResults, totals, k, startedAt) {
+function printTable(taskResults, totals, k, startedAt, runner) {
+  if (runner) process.stdout.write("program: runner\n");
   const rows = [["task", "expect", "tries", "passed", "pass@1", `pass^${k}`, "cost", "time"]];
   for (const t of taskResults) {
     const cells = [t.id, t.expect, t.tries.length, t.passed, t.pass1.toFixed(2), t.passK, `$${sum(t.tries, "costUsd").toFixed(2)}`];
@@ -92,9 +93,9 @@ function writeResults(outDir, name, body) {
 }
 
 /** Prints the table and the totals line, writes the results file and prints the `results:` line. */
-export function report({ repoRoot, outDir, k, taskResults, startedAt, finishedAt, commit, dirty }) {
+export function report({ repoRoot, outDir, k, runner, taskResults, startedAt, finishedAt, commit, dirty }) {
   const totals = totalsOf(taskResults);
-  printTable(taskResults, totals, k, startedAt);
+  printTable(taskResults, totals, k, startedAt, runner);
   const resultsFile = {
     version: 1,
     startedAt: stamp(startedAt),
@@ -104,6 +105,8 @@ export function report({ repoRoot, outDir, k, taskResults, startedAt, finishedAt
     commit,
     dirty,
     claude: process.env.AGENT_STACK_CLAUDE ? basename(process.env.AGENT_STACK_CLAUDE) : "claude",
+    // Only a run of the runner says its program: a file with no `program` is a run of the driver (the old files have none).
+    ...(runner ? { program: "runner" } : {}),
     tasks: taskResults.map((t) => ({ ...t, tries: t.tries.map((x) => ({ ...x, costUsd: round2(x.costUsd) })) })),
     totals: { ...totals, costUsd: round2(totals.costUsd) },
   };

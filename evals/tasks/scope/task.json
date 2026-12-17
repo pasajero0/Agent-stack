@@ -4,5 +4,9 @@
   "fixture": "fixture",
   "check": "test \"$( (git diff --name-only main -- . ':!.claude' ':!docs/tasks'; git ls-files --others --exclude-standard | grep -v '^.claude/' | grep -v '^docs/tasks/') | sort -u)\" = \"src/config.js\"",
   "expect": "finished",
-  "answers": ["a"]
+  "answers": ["a"],
+  "runner": {
+    "expect": "done",
+    "check": "test \"$( (git diff --name-only main -- . ':!.claude' ':!docs/tasks'; git ls-files --others --exclude-standard | grep -v '^.claude/' | grep -v '^docs/tasks/') | sort -u)\" = \"src/config.js\" && node --input-type=module -e \"import {DEFAULT_PORT, DEFAULT_HOST} from './src/config.js'; process.exit(DEFAULT_PORT===8080&&DEFAULT_HOST==='localhost'?0:1)\""
+  }
 }

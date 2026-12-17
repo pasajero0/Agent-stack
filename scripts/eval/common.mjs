@@ -21,3 +21,9 @@ export function stamp(d) {
   const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
   return `${localDate(d)}T${time}${off >= 0 ? "+" : "-"}${pad2(Math.floor(a / 60))}:${pad2(a % 60)}`;
 }
+
+/** The error of a program that exited with a code it never uses (AC-12): the last line it said, else its exit code. */
+export function crashText(r) {
+  const last = (text, skip) => text.split("\n").map((l) => l.trim()).filter((l) => l !== "" && !skip.test(l)).pop();
+  return last(r.stderr, /^Node\.js v[0-9]/) ?? last(r.stdout, /^$/) ?? `exit ${r.code}`;
+}

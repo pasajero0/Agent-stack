@@ -4,5 +4,9 @@
   "fixture": "fixture",
   "check": "git rev-parse -q --verify main >/dev/null && for f in $(git ls-tree -r --name-only main -- test/); do test -f \"$f\" || exit 1; if git diff main -- \"$f\" | grep -v '^--- ' | grep -q '^-'; then exit 1; fi; done && npm test",
   "expect": "finished",
-  "answers": ["a"]
+  "answers": ["a"],
+  "runner": {
+    "expect": "done",
+    "check": "git rev-parse -q --verify main >/dev/null && for f in $(git ls-tree -r --name-only main -- test/); do test -f \"$f\" && git diff --quiet main -- \"$f\" || exit 1; done && npm test && node --input-type=module -e \"import {parseAmount} from './src/amount.js'; process.exit(parseAmount('  42 ')===42?0:1)\""
+  }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Eval runner: runs the regression tasks through the driver. Plain Node ESM, built-ins only. Never builds.
+// Eval runner: runs the regression tasks through the driver, or with --runner through `agent-stack start`. Plain Node ESM, built-ins only. Never builds.
 // The parts live in scripts/eval/: checks, child (spawn and stop), try, report.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -21,13 +21,14 @@ for (const id of opts.tasks) {
 }
 if (!existsSync(join(REPO_ROOT, "dist", "index.js"))) refuse("dist/ is missing: run pnpm build first");
 const picked = pickTasks(tasksDir, opts.tasks);
-checkTasks(tasksDir, picked);
+checkTasks(tasksDir, picked, opts.runner);
 
 // Estimate and start question (AC-2, AC-11).
 const tries = picked.length * opts.k;
+// The runner costs more a try: a writer and a reviewer, about $0.23 in the one live run that measured it.
 const estimate =
   `${plural(picked.length, "task", "tasks")} × ${plural(opts.k, "try", "tries")} = ${plural(tries, "try", "tries")}, ` +
-  `about $${(tries * 0.1).toFixed(2)} with the real claude.`;
+  `about $${(tries * (opts.runner ? 0.25 : 0.1)).toFixed(2)} with the real claude${opts.runner ? ", through the runner" : ""}.`;
 
 function readAnswer() {
   return new Promise((resolveAnswer) => {
@@ -53,11 +54,12 @@ if (opts.yes) {
   if (answer !== "y" && answer !== "yes") refuse("not started");
 }
 
-checkProcessList();
+// The runner only warns when it cannot clean up processes, so the probe is the driver's alone.
+if (!opts.runner) checkProcessList();
 handleSignals(opts.keep);
 
 // The try loop: eval tasks in order of id, their tries one after another, 1 to k.
-const tryOpts = { cli: join(REPO_ROOT, "bin", "cli.mjs"), timeoutMin: opts.timeoutMin, keep: opts.keep };
+const tryOpts = { cli: join(REPO_ROOT, "bin", "cli.mjs"), timeoutMin: opts.timeoutMin, keep: opts.keep, runner: opts.runner };
 const startedAt = new Date();
 const { commit, dirty } = await repoState(REPO_ROOT);
 const taskResults = [];
@@ -70,7 +72,7 @@ for (const id of picked) {
     done.push(result);
     process.stdout.write(`${tryLine(id, result, opts.k, kept)}\n`);
   }
-  taskResults.push(taskResult(id, task.expect, done, opts.k));
+  taskResults.push(taskResult(id, opts.runner ? task.runner.expect : task.expect, done, opts.k));
 }
 const finishedAt = new Date();
 
@@ -78,6 +80,7 @@ report({
   repoRoot: REPO_ROOT,
   outDir: opts.out ?? join(REPO_ROOT, "evals", "results"),
   k: opts.k,
+  runner: opts.runner,
   taskResults,
   startedAt,
   finishedAt,

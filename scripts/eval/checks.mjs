@@ -4,12 +4,13 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { ID_PATTERN, refuse } from "./common.mjs";
+import { runnerProblems } from "./runner.mjs";
 
 const VALUE_FLAGS = new Set(["--k", "--task", "--tasks-dir", "--out", "--timeout-min"]);
-const BOOL_FLAGS = new Set(["--yes", "--keep"]);
+const BOOL_FLAGS = new Set(["--yes", "--keep", "--runner"]);
 
 export function parseArgs(argv) {
-  const o = { k: 3, tasks: [], tasksDir: null, out: null, timeoutMin: null, yes: false, keep: false };
+  const o = { k: 3, tasks: [], tasksDir: null, out: null, timeoutMin: null, yes: false, keep: false, runner: false };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
     if (BOOL_FLAGS.has(flag)) {
@@ -42,7 +43,7 @@ export function parseArgs(argv) {
 }
 
 const EXPECT_REASONS = ["attempts", "blocked", "review-loop", "fuse", "decision", "test-conflict", "tests-changed", "refused-command"];
-const KNOWN_KEYS = ["mode", "description", "fixture", "check", "expect", "answers", "cell"];
+const KNOWN_KEYS = ["mode", "description", "fixture", "check", "expect", "answers", "cell", "runner"];
 const CELLS = ["S·low", "S·medium", "S·high", "M·low", "M·medium", "M·high", "L·low", "L·medium", "L·high"];
 
 const isText = (v) => typeof v === "string" && v.trim() !== "";
@@ -73,7 +74,7 @@ function fixtureOk(taskDir, fixture) {
 }
 
 /** Every problem of one task.json, as lines. */
-function validateTask(id, taskDir) {
+function validateTask(id, taskDir, runner) {
   const at = `${id}/task.json`;
   let data;
   try {
@@ -104,6 +105,7 @@ function validateTask(id, taskDir) {
     problems.push(`${at}: answers: must be a list of texts`);
   }
   if (Object.hasOwn(data, "cell") && !CELLS.includes(data.cell)) problems.push(`${at}: cell: must be one of ${CELLS.join(", ")}`);
+  problems.push(...runnerProblems(at, data.runner, runner));
   for (const key of Object.keys(data)) {
     if (!KNOWN_KEYS.includes(key)) problems.push(`${at}: unknown key ${key.replace(/[\u0000-\u001f\u007f-\u009f]/g, "?")}`);
   }
@@ -196,14 +198,14 @@ export function checkProcessList() {
 }
 
 /** Refuses with every problem of every picked eval task, one line each. */
-export function checkTasks(tasksDir, picked) {
+export function checkTasks(tasksDir, picked, runner = false) {
   const problems = [];
   for (const id of picked) {
     if (!ID_PATTERN.test(id)) {
       problems.push(`${tasksDir}/${id}: not a valid eval task id`);
       continue;
     }
-    problems.push(...validateTask(id, join(tasksDir, id)));
+    problems.push(...validateTask(id, join(tasksDir, id), runner));
   }
   if (problems.length > 0) refuse(problems.join("\n"));
 }
