@@ -14,11 +14,14 @@ const SCRIPT_DIR = fileURLToPath(new URL("../../scripts/release-check/", import.
 /**
  * The stub `bin/cli.mjs`. Plain Node ESM, built-ins only, no template literals (this file holds it in one).
  * Its call name comes from its arguments; the STUB_* variables say what it does (see the plan of relcheck1, Task 2).
+ * Later switches: STUB_GRANDCHILD (a member of its group that ignores SIGTERM), STUB_BREAK_AT (the call of
+ * STUB_BREAK_LOG), STUB_LOCKED_DIR (a folder of the temp project that cannot be removed), STUB_RED=no-story-done and
+ * STUB_RED=state-bytes (the second story call writes the same state in other bytes).
  * The stub is a program on disk, not test code: it loads the child process module by a built name, so the guard of
  * tests/child-env.test.ts does not read its text as an import of this file.
  */
-export const STUB = String.raw`const { spawnSync } = await import("node:" + "child_process");
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+export const STUB = String.raw`const { spawn, spawnSync } = await import("node:" + "child_process");
+import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 const a = process.argv.slice(2);
 const env = process.env;
@@ -49,15 +52,32 @@ if (env.STUB_SNAPSHOTS && call !== "generate") {
 }
 let out = "";
 const say = (line) => (out += line + "\n");
+function hang() {
+  process.on("SIGTERM", () => {
+    if (env.STUB_IGNORE_TERM !== "1") process.exit(143);
+  });
+  if (env.STUB_HANG_FILE) writeFileSync(env.STUB_HANG_FILE, process.pid + " " + process.cwd());
+  setInterval(() => {}, 1000);
+}
+const GRANDCHILD = "process.on('SIGTERM', () => {}); require('fs').writeFileSync(process.argv[1], String(process.pid)); setInterval(() => {}, 1000);";
 function finish(code) {
   process.stdout.write(out, () => {
     if (env.STUB_HANG !== call) process.exit(code);
-    process.on("SIGTERM", () => {
-      if (env.STUB_IGNORE_TERM !== "1") process.exit(143);
-    });
-    if (env.STUB_HANG_FILE) writeFileSync(env.STUB_HANG_FILE, process.pid + " " + process.cwd());
-    setInterval(() => {}, 1000);
+    if (!env.STUB_GRANDCHILD) return hang();
+    // A child in the group of the stub that ignores SIGTERM; the stub hangs once it is ready.
+    spawn(process.execPath, ["-e", GRANDCHILD, env.STUB_GRANDCHILD], { stdio: "ignore" });
+    const ready = setInterval(() => {
+      if (!existsSync(env.STUB_GRANDCHILD)) return;
+      clearInterval(ready);
+      hang();
+    }, 20);
   });
+}
+function breakLog() {
+  if (!env.STUB_BREAK_LOG || (env.STUB_BREAK_AT ?? "start-spec") !== call) return;
+  rmSync(env.STUB_BREAK_LOG, { force: true });
+  mkdirSync(env.STUB_BREAK_LOG, { recursive: true });
+  say("log broken");
 }
 function gitq(args) {
   spawnSync("git", args, { stdio: "ignore" });
@@ -89,6 +109,7 @@ function run() {
     writeFileSync(join(".claude", "gates.json"), JSON.stringify({ commands: { test: red === "tests-red" ? "false" : "true" } }));
     const trace = red === "trace" ? "echo \"trace $1: 1/2 criteria have tests\"\nexit 1\n" : "echo \"trace $1: 2/2 criteria have tests\"\n";
     writeFileSync(join(".claude", "bin", "trace"), "#!/bin/sh\n" + trace, { mode: 0o755 });
+    breakLog();
     return finish(0);
   }
   if (call === "start-spec" || call === "start-plan") {
@@ -106,11 +127,7 @@ function run() {
     gitq(["commit", "-q", "--no-verify", "-m", spec ? "spec" : "plan"]);
     say("run " + id + ": done");
     if (spec && red === "no-guarantees") say("NO GUARANTEES");
-    if (spec && env.STUB_BREAK_LOG) {
-      rmSync(env.STUB_BREAK_LOG, { force: true });
-      mkdirSync(env.STUB_BREAK_LOG, { recursive: true });
-      say("log broken");
-    }
+    breakLog();
     return finish(0);
   }
   if (call === "accept") {
@@ -139,12 +156,23 @@ function run() {
       gitq(["commit", "-q", "--no-verify", "-m", "package"]);
     }
     if (red === "dirty") writeFileSync("notes.txt", "notes\n");
-    say("story done");
+    if (env.STUB_LOCKED_DIR === "1") {
+      // A folder that the release check cannot empty; git does not see it.
+      mkdirSync(join(".git", "relcheck-locked"));
+      writeFileSync(join(".git", "relcheck-locked", "x"), "x\n");
+      chmodSync(join(".git", "relcheck-locked"), 0o500);
+    }
+    if (red !== "no-story-done") say("story done");
     if (red === "story-no-guarantees") say("no guarantees: " + endId + "; the guard of the switchboard was off in these runs");
     return finish(0);
   }
   if (call === "story-again") {
     if (red === "second-run") writeRun([step("implementer"), done]);
+    if (red === "state-bytes") {
+      // The same data in other bytes.
+      const file = join(RUNS, "story-" + a[1] + ".json");
+      writeFileSync(file, JSON.stringify(JSON.parse(readFileSync(file, "utf8"))) + "\n");
+    }
     say("story done");
     return finish(0);
   }

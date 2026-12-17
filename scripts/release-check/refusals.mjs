@@ -1,5 +1,5 @@
 // The options of the release check and its refusals before the first paid command (AC-11 to AC-14, AC-23).
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { checkTasks, pickTasks } from "../eval/checks.mjs";
 import { groupAlive } from "../eval/child.mjs";
@@ -44,7 +44,8 @@ export function childLine(read) {
   );
 }
 
-const MACHINE_VARIABLES = ["CLAUDECODE", "AGENT_STACK_OWNER", "AGENT_STACK_RUN"];
+/** The same list as `MACHINE_VARIABLES` in src/guards/human.ts (a test compares the two). */
+export const MACHINE_VARIABLES = ["CLAUDECODE", "AGENT_STACK_OWNER", "AGENT_STACK_RUN"];
 
 /** The paths of `git status --porcelain -z`: a rename entry is followed by its source path. */
 export function statusPaths(text) {
@@ -58,25 +59,24 @@ export function statusPaths(text) {
   return paths;
 }
 
-/** The newest modification time of a file under `dir` and its path; none when there is no file. */
-function newestUnder(dir, rel) {
+/**
+ * The newest modification time of a file under src/ that git knows, and its path; none when there is no file. A file
+ * that git does not know (.DS_Store, a file of an editor) is no source of the build.
+ */
+function newestSource() {
   let best = { ms: -1, path: null };
-  let entries = [];
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return best;
-  }
-  for (const e of entries) {
-    const path = join(dir, e.name);
-    const shown = `${rel}/${e.name}`;
-    if (e.isDirectory()) {
-      const inner = newestUnder(path, shown);
-      if (inner.ms > best.ms) best = inner;
-    } else if (e.isFile()) {
-      const ms = statSync(path).mtimeMs;
-      if (ms > best.ms) best = { ms, path: shown };
+  const listed = git(["ls-files", "-z", "--", "src"]);
+  if (listed.code !== 0) return best;
+  for (const path of listed.stdout.split("\0")) {
+    if (path === "") continue;
+    let ms;
+    try {
+      ms = statSync(join(ROOT, path)).mtimeMs;
+    } catch {
+      // Deleted in the tree: git status refuses it.
+      continue;
     }
+    if (ms > best.ms) best = { ms, path };
   }
   return best;
 }
@@ -86,7 +86,7 @@ function buildLine() {
   const head = git(["log", "-1", "--format=%ct %h"]);
   const [ct, short] = head.stdout.trim().split(" ");
   const candidates = [{ ms: Number(ct) * 1000, what: `the commit ${short}` }];
-  const src = newestUnder(join(ROOT, "src"), "src");
+  const src = newestSource();
   if (src.path !== null) candidates.push({ ms: src.ms, what: src.path });
   try {
     candidates.push({ ms: statSync(join(ROOT, "package.json")).mtimeMs, what: "package.json" });
@@ -107,6 +107,17 @@ function buildLine() {
 }
 
 const isText = (v) => typeof v === "string" && v.trim() !== "";
+
+/** The version in package.json: `{ version }`, or `{ why }` when the file is missing, not JSON or has no version. */
+export function packageVersion() {
+  let data;
+  try {
+    data = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+  } catch (e) {
+    return { why: e instanceof SyntaxError ? "not JSON" : (e?.code ?? String(e)) };
+  }
+  return isText(data?.version) ? { version: data.version } : { why: "no version" };
+}
 
 /** AC-14: the story sample has its two texts and its fixture. */
 function sampleLines() {
@@ -145,6 +156,8 @@ export function otherRefusals(env = process.env) {
   }
   const build = buildLine();
   if (build !== null) lines.push(build);
+  const pkg = packageVersion();
+  if (pkg.why !== undefined) lines.push(`refused: cannot read the version in package.json (${pkg.why})`);
   if (process.platform !== "darwin" && process.platform !== "linux") {
     lines.push(`refused: the platform ${process.platform} is not macOS or Linux`);
   }

@@ -13,7 +13,9 @@ import {
   resultOf,
   resultPath,
   runRelcheck,
+  startRelcheck,
   stubCalls,
+  waitForFile,
 } from "./release-check-helpers.js";
 
 const made: string[] = [];
@@ -28,6 +30,23 @@ const repo = (): string => {
 const lines = (s: string): string[] => s.split("\n").filter((l) => l !== "");
 const shortHead = (root: string): string => execFileSync("git", ["rev-parse", "--short=7", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
 const specCalls = (root: string): number => stubCalls(root).filter((c) => c.args[0] === "start" && c.args[1] === "spec").length;
+/**
+ * Puts a fake eval runner in place of scripts/eval.mjs of `root` and commits it. `body` runs after the folder
+ * evals/results/ is made; `out` is the path of its results file, `print` writes a line to stdout.
+ */
+function fakeEvalRunner(root: string, body: string): void {
+  writeFileSync(
+    join(root, "scripts", "eval.mjs"),
+    `import { mkdirSync, writeFileSync } from "node:fs";\n` +
+      `mkdirSync("evals/results", { recursive: true });\n` +
+      `const out = process.cwd() + "/evals/results/2026-12-18-1000.json";\n` +
+      `const print = (line) => process.stdout.write(line + "\\n");\n` +
+      body,
+  );
+  commitAll(root, "fake eval runner");
+}
+const releaseDir = (root: string): string => join(realpathSync(root), ".claude", "tmp", "release-check");
+
 const resultsFiles = (root: string): string[] => {
   const dir = join(root, "evals", "results");
   return existsSync(dir) ? readdirSync(dir) : [];
@@ -92,6 +111,10 @@ describe("relcheck1: part evals and the second call", () => {
       `evals: pass on ${shortHead(root)}, not run again`,
       "release check: pass",
     ]);
+    expect(stubCalls(root)).toHaveLength(calls);
+    const bad = await runRelcheck(root, ["--x"], relcheckEnv(root));
+    expect(bad.code).toBe(1);
+    expect(lines(bad.stdout)).toEqual(["refused: unknown option --x"]);
     expect(stubCalls(root)).toHaveLength(calls);
   }, 120_000);
 
@@ -182,6 +205,85 @@ describe("relcheck1: part evals and the second call", () => {
     expect(resultOf(root)?.evals.end).toBe("fail");
     expect(resultOf(root)?.evals.reason).toContain("cannot write");
     expect(lines(r.stdout).at(-1)).toBe("release check: fail");
+  }, 120_000);
+
+  it("relcheck1 AC-17: a results file that cannot be read fails the part and is moved", async () => {
+    const root = repo();
+    fakeEvalRunner(root, `writeFileSync(out, "{");\nprint("results: " + out);\n`);
+    const r = await runRelcheck(root, [], relcheckEnv(root));
+    expect(r.code, r.stdout + r.stderr).toBe(2);
+    const evals = resultOf(root)?.evals;
+    expect(evals?.end).toBe("fail");
+    expect(evals?.reason?.startsWith("the results file cannot be read (not JSON) · results moved to ")).toBe(true);
+    expect(evals?.results).toBe(join(releaseDir(root), "2026-12-18-1000.json"));
+    expect(resultsFiles(root)).toEqual([]);
+    expect(gitStatus(root)).toEqual([]);
+  }, 120_000);
+
+  it("relcheck1 AC-17: an eval runner that ends with no results line still has its results file moved", async () => {
+    const root = repo();
+    fakeEvalRunner(root, `writeFileSync(out, "{}\\n");\nprint("error: the fake eval runner breaks");\nprocess.exit(1);\n`);
+    const r = await runRelcheck(root, [], relcheckEnv(root));
+    expect(r.code, r.stdout + r.stderr).toBe(2);
+    const evals = resultOf(root)?.evals;
+    expect(evals?.end).toBe("fail");
+    expect(evals?.reason).toContain(` · results moved to ${join(releaseDir(root), "2026-12-18-1000.json")}`);
+    expect(evals?.results).toBe(join(releaseDir(root), "2026-12-18-1000.json"));
+    expect(resultsFiles(root)).toEqual([]);
+    expect(gitStatus(root)).toEqual([]);
+  }, 120_000);
+
+  it("relcheck1 AC-5: a try with the outcome error fails the part even when it says pass", async () => {
+    const root = repo();
+    const file = {
+      k: 1,
+      tasks: [{ id: "t1", tries: [{ n: 1, outcome: "error", pass: true }] }],
+      totals: { tries: 1, passed: 1, costUsd: 0, costUnknownCalls: 0 },
+    };
+    fakeEvalRunner(root, `writeFileSync(out, ${JSON.stringify(JSON.stringify(file))});\nprint("results: " + out);\n`);
+    const r = await runRelcheck(root, [], relcheckEnv(root));
+    expect(r.code, r.stdout + r.stderr).toBe(2);
+    expect(resultOf(root)?.evals.end).toBe("fail");
+    expect(resultOf(root)?.evals.reason?.startsWith("a try has the outcome error · results moved to ")).toBe(true);
+  }, 120_000);
+
+  it("relcheck1 AC-20: a signal during part evals stops the eval runner, ends the part stopped and leaves the tree clean", async () => {
+    const root = repo();
+    const hang = `${root}-tmp/hang`;
+    const { child, done } = startRelcheck(root, [], relcheckEnv(root, { STUB_HANG: "eval-start", STUB_HANG_FILE: hang }));
+    expect(await waitForFile(hang, 60_000)).toBe(true);
+    child.kill("SIGINT");
+    const r = await done;
+    expect(r.code, r.stdout + r.stderr).toBe(130);
+    expect(resultOf(root)?.story.end).toBe("pass");
+    expect(resultOf(root)?.evals.end).toBe("stopped");
+    expect(resultOf(root)?.evals.reason?.startsWith("SIGINT")).toBe(true);
+    expect(resultOf(root)?.child).toBeNull();
+    expect(lines(r.stdout).at(-1)).toBe("release check: stopped");
+    expect(gitStatus(root)).toEqual([]);
+  }, 120_000);
+
+  it("relcheck1 AC-20: a signal during part evals moves the results file that the eval runner had written", async () => {
+    const root = repo();
+    const hang = `${root}-tmp/hang`;
+    fakeEvalRunner(
+      root,
+      `writeFileSync(out, "{}\\n");\nprint("results: " + out);\n` +
+        `writeFileSync(${JSON.stringify(hang)}, String(process.pid));\nsetInterval(() => {}, 1000);\n`,
+    );
+    const { child, done } = startRelcheck(root, [], relcheckEnv(root));
+    expect(await waitForFile(hang, 60_000)).toBe(true);
+    child.kill("SIGINT");
+    const r = await done;
+    expect(r.code, r.stdout + r.stderr).toBe(130);
+    const evals = resultOf(root)?.evals;
+    const moved = join(releaseDir(root), "2026-12-18-1000.json");
+    expect(evals?.end).toBe("stopped");
+    expect(evals?.reason).toBe(`SIGINT · results moved to ${moved}`);
+    expect(evals?.results).toBe(moved);
+    expect(existsSync(moved)).toBe(true);
+    expect(resultsFiles(root)).toEqual([]);
+    expect(gitStatus(root)).toEqual([]);
   }, 120_000);
 
   it("relcheck1 AC-24: a call leaves the tree as it was, but the results file of a passed part evals", async () => {

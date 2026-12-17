@@ -99,6 +99,7 @@ export async function runPaid(program, args, command, cwd, { deadline = null, li
           const cost = knownCost(limit.project);
           if (cost.usd >= limit.usd) {
             hit = cost;
+            // `pending` ends only when the whole group is gone, so `child` is never null while a member lives.
             void stopCurrent();
           }
         }, LIMITS.pollSec * 1000);

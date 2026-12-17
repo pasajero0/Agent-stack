@@ -1,5 +1,5 @@
 // The second call of the release check (which parts run, AC-7 to AC-9) and the estimate line (AC-10). Built-ins only.
-import { estimateOf, plural, round2 } from "../eval/common.mjs";
+import { DEFAULT_K, estimateOf, plural, round2 } from "../eval/common.mjs";
 
 /** The estimate of part story: the last live run, $1.64 (spec $0.56, plan $0.44, story $0.64). */
 const STORY_USD = 1.64;
@@ -34,8 +34,8 @@ export function estimate(parts, limitUsd, taskCount) {
     estimateUsd.story = STORY_USD;
   }
   if (parts.evals) {
-    const e = estimateOf(taskCount, 3, true);
-    words.push(`evals about ${usd(e.usd)} (${plural(taskCount, "task", "tasks")} × ${plural(3, "try", "tries")})`);
+    const e = estimateOf(taskCount, DEFAULT_K, true);
+    words.push(`evals about ${usd(e.usd)} (${plural(taskCount, "task", "tasks")} × ${plural(DEFAULT_K, "try", "tries")})`);
     estimateUsd.evals = round2(e.usd);
   }
   const sum = (estimateUsd.story ?? 0) + (estimateUsd.evals ?? 0);

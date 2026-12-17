@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { execFileSync, spawn, spawnSync } from "../child-env.js";
 import { takeOver } from "../../scripts/release-check/files.mjs";
+import { MACHINE_VARIABLES } from "../../scripts/release-check/refusals.mjs";
 import { addRunnerTask } from "./runner-helpers.js";
 import {
   cleanup,
@@ -118,6 +119,36 @@ describe("relcheck1: the refusals of the release check", () => {
     setTime(join(root, "dist", "index.js"), Date.now() - DAY);
     const r = await refused(root, []);
     expect(lines(r.stdout)).toContain(`refused: the build is missing or older than the commit ${shortHead(root)}: run pnpm build`);
+  });
+
+  it("relcheck1 AC-12: a file under src/ that git does not know is no build refusal", async () => {
+    const root = repo();
+    mkdirSync(join(root, "src"), { recursive: true });
+    writeFileSync(join(root, "src", "a.ts"), "export const a = 1;\n");
+    writeFileSync(join(root, ".gitignore"), "/.claude/\n/dist/\n.DS_Store\n");
+    commitAll(root, "src");
+    writeFileSync(join(root, "src", ".DS_Store"), "x");
+    setTime(join(root, "src", ".DS_Store"), Date.now() + 2 * DAY);
+    await passes(root);
+  }, 120_000);
+
+  for (const [name, change, why] of [
+    ["not JSON", (root: string) => writeFileSync(join(root, "package.json"), "{"), "not JSON"],
+    ["missing", (root: string) => rmSync(join(root, "package.json")), "ENOENT"],
+  ] as const) {
+    it(`relcheck1 AC-14: a package.json that is ${name} is refused, and the old result file and log stay`, async () => {
+      const root = repo();
+      change(root);
+      commitAll(root, `package.json ${name}`);
+      const r = await refused(root, []);
+      expect(lines(r.stdout)).toContain(`refused: cannot read the version in package.json (${why})`);
+    });
+  }
+
+  it("relcheck1 AC-13: the machine variables are the list of src/guards/human.ts", () => {
+    const text = readFileSync(new URL("../../src/guards/human.ts", import.meta.url), "utf8");
+    const list = /const MACHINE_VARIABLES = \[([^\]]*)\]/.exec(text)?.[1] ?? "";
+    expect([...MACHINE_VARIABLES]).toEqual([...list.matchAll(/"([A-Z_]+)"/g)].map((m) => m[1]));
   });
 
   for (const name of ["CLAUDECODE", "AGENT_STACK_OWNER", "AGENT_STACK_RUN"]) {

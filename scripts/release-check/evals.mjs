@@ -89,9 +89,13 @@ export async function evalsPart() {
     say(`evals: pass · ${part.passed} of ${part.tries} tries passed · ${cost} · ${clock(part.seconds)} · ${path}`);
   } else {
     // AC-17: a results file of a part that did not pass leaves evals/results/, so a repeat starts on a clean tree.
+    // With no results line (a crash after the file was written) the new file of this call is moved.
+    let moved = null;
     if (path !== null && existsSync(path)) {
-      const moved = join(DIR, basename(path));
+      moved = join(DIR, basename(path));
       renameSync(path, moved);
+    } else if (path === null) moved = moveNewResults();
+    if (moved !== null) {
       part.results = moved;
       reason += ` · results moved to ${moved}`;
     }

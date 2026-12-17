@@ -144,20 +144,22 @@ export function runChild(cmd, args, cwd, { kind = "other", deadline = null, grac
       r.stderr += d;
       feeds?.[1].push(d);
     });
+    // After a timeout or a `stopCurrent` (`held`) the call ends only when the stop is done: the group is gone.
+    const waits = () => r.timedOut || entry?.held === true;
     child.on("error", (e) => {
       r.stderr += String(e);
       flush();
       closed();
-      if (!r.timedOut) end();
+      if (!waits()) end();
     });
     child.on("close", (code) => {
       r.code = code;
       flush();
       closed();
-      if (!r.timedOut) end();
+      if (!waits()) end();
     });
     if (child.pid === undefined) return;
-    entry = { child, kind, closed: closedPromise, stopped: null, graceMs };
+    entry = { child, kind, closed: closedPromise, stopped: null, graceMs, held: false, end };
     state.current = entry;
     if (deadline !== null) {
       // setTimeout takes at most 2^31-1 ms.
@@ -171,10 +173,16 @@ export function runChild(cmd, args, cwd, { kind = "other", deadline = null, grac
   });
 }
 
-/** Stops the child that runs now, as a signal would; resolves when it closed and its group is gone (at once with none). */
+/**
+ * Stops the child that runs now, as a signal would; resolves when it closed and its group is gone (at once with none).
+ * Its call to `runChild` ends only then, and until then it stays `state.current`, so a signal that comes in between
+ * waits for the same group.
+ */
 export function stopCurrent() {
   const c = state.current;
-  return c !== null ? stopChild(c) : Promise.resolve();
+  if (c === null) return Promise.resolve();
+  c.held = true;
+  return stopChild(c).then(c.end);
 }
 
 /**

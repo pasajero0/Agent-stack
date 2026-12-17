@@ -1,5 +1,6 @@
 // The stops of the release check: a signal, an uncaught error and a failed write stop the paid child, and the handler
 // alone writes the end (AC-19, AC-20). Built-ins only.
+import { rmSync } from "node:fs";
 import { handleSignals, state, stopCurrent } from "../eval/child.mjs";
 import { round2 } from "../eval/common.mjs";
 import { moveNewResults } from "./evals.mjs";
@@ -55,23 +56,37 @@ async function stopAll() {
 }
 
 /**
- * An uncaught error or a failed write: stop every child, end the running part `fail`, and exit 2. Before the first
- * paid command a failed write is the refusal of AC-19 instead: `refused: <line>` and exit 1.
+ * An uncaught error, or a failed write after the first paid command: stop every child, end the running part `fail`,
+ * and exit 2.
  */
-export async function stopFor(reason, refusal = false) {
+export async function stopFor(reason) {
   if (halt.why !== null) return;
   halt.why = reason;
   halt.byError = true;
   await stopAll();
   const name = runningPart();
   if (name !== null) endPart(name, "fail", reason);
-  if (refusal) {
-    toTerminal(`refused: ${reason}`);
-    process.exit(1);
-  }
   if (name === null) say(reason);
   say("release check: fail");
   process.exit(2);
+}
+
+/**
+ * AC-19: a failed write before the first paid command refuses at once: the free child of the moment (git, generate)
+ * gets SIGKILL to its group (`stopCurrent` sends it at once), the temp project goes, and the call exits 1 with
+ * `refused: <line>` and no part line.
+ */
+function refuseWrite(line) {
+  void stopCurrent();
+  if (state.currentDir !== null) {
+    try {
+      rmSync(state.currentDir, { recursive: true, force: true });
+    } catch {
+      // The refusal line still comes.
+    }
+  }
+  toTerminal(`refused: ${line}`);
+  process.exit(1);
 }
 
 /** Puts the handlers in place, once, before anything else of the call. */
@@ -94,5 +109,5 @@ export function installStops() {
   });
   process.on("uncaughtException", (e) => void stopFor(`error: ${message(e)}`));
   process.on("unhandledRejection", (e) => void stopFor(`error: ${message(e)}`));
-  onWriteFail((line) => void stopFor(line, !paid.started));
+  onWriteFail((line) => (paid.started ? void stopFor(line) : refuseWrite(line)));
 }

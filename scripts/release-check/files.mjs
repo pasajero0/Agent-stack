@@ -30,14 +30,8 @@ export function toTerminal(line) {
   }
 }
 
-/**
- * What happens when a file of the release check cannot be written (AC-19). Before the first paid command the call is
- * refused; `onWriteFail` puts another handler in place once paid commands may run.
- */
-let writeFailHandler = (line) => {
-  toTerminal(`refused: ${line}`);
-  process.exit(1);
-};
+/** What happens when a file of the release check cannot be written (AC-19): `onWriteFail` of the stops sets it. */
+let writeFailHandler = null;
 let failing = false;
 
 export function onWriteFail(handler) {
@@ -45,6 +39,7 @@ export function onWriteFail(handler) {
 }
 
 function writeFailed(path, e) {
+  if (writeFailHandler === null) throw e;
   if (failing) return;
   failing = true;
   try {
@@ -147,7 +142,11 @@ export function saveResult() {
 
 /** Removes the result file: a new start. */
 export function removeResult() {
-  rmSync(RESULT, { force: true });
+  try {
+    rmSync(RESULT, { force: true });
+  } catch (e) {
+    writeFailed(RESULT, e);
+  }
 }
 
 /** git in `cwd` with no GIT_* variable, so it acts on that folder only: `{ code, stdout, stderr }`. */

@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 // The release check: one command for the live checks of a release, part story then part evals. Built-ins only.
 // It never reads stdin, never builds, commits or pushes. The parts live in scripts/release-check/.
-import { readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 import { setChildLog } from "./eval/child.mjs";
 import { evalsPart } from "./release-check/evals.mjs";
 import {
-  appendLog, emptyLog, git, LOCK, newResult, notStarted, readResult, removeResult, ROOT, run, saveResult, say, SHOWN, takeLock,
+  appendLog, emptyLog, git, LOCK, newResult, notStarted, readResult, removeResult, run, saveResult, say, SHOWN, takeLock,
 } from "./release-check/files.mjs";
-import { childLine, evalTasks, lockLine, otherRefusals, parseOptions } from "./release-check/refusals.mjs";
+import { childLine, evalTasks, lockLine, otherRefusals, packageVersion, parseOptions } from "./release-check/refusals.mjs";
 import { bothPassed, estimate, partsToRun } from "./release-check/repeat.mjs";
 import { installStops, stopFor } from "./release-check/stops.mjs";
 import { storyPart } from "./release-check/story.mjs";
@@ -58,7 +57,7 @@ if (parts.start !== null) {
   removeResult();
   emptyLog();
 }
-const agentStack = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
+const agentStack = packageVersion().version;
 const claude = process.env.AGENT_STACK_CLAUDE ? basename(process.env.AGENT_STACK_CLAUDE) : "claude";
 say(`release check ${agentStack} at ${short} · clean tree · claude: ${claude}`);
 say(`result: ${SHOWN.result}`);

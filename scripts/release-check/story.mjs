@@ -98,23 +98,32 @@ async function firstChecks(part, kids, sample) {
   return storyCheck(part, kids, planId);
 }
 
-/** The end of part story: the cost, the time, the line; a passed part removes its temp project, a failed one keeps it. */
+/**
+ * The end of part story: the cost, the time, the line. The result file is written first; then a passed part removes
+ * its temp project (a removal that fails keeps the path and gives a warning), and a failed one keeps it.
+ */
 function endStory(part, started, reason) {
   const cost = knownCost(part.project);
   part.costUsd = round2(cost.usd);
   part.unknownCostSteps = cost.unknown;
   part.seconds = Math.round((Date.now() - started) / 1000);
-  if (reason === null) {
-    part.end = "pass";
+  part.end = reason === null ? "pass" : "fail";
+  part.reason = reason;
+  saveResult();
+  if (reason !== null) {
+    say(`story: fail · ${reason}${part.project === null ? "" : ` · kept ${part.project}`}`);
+    return;
+  }
+  let notRemoved = null;
+  try {
     rmSync(part.project, { recursive: true, force: true });
     part.project = null;
-    say(`story: pass · ${money(cost)} · ${clock(part.seconds)}`);
-  } else {
-    part.end = "fail";
-    part.reason = reason;
-    say(`story: fail · ${reason}${part.project === null ? "" : ` · kept ${part.project}`}`);
+    saveResult();
+  } catch (e) {
+    notRemoved = e?.code ?? (e instanceof Error ? e.message : String(e));
   }
-  saveResult();
+  say(`story: pass · ${money(cost)} · ${clock(part.seconds)}`);
+  if (notRemoved !== null) say(`warning: cannot remove the temp project ${part.project} (${notRemoved})`);
 }
 
 /** Part story (AC-2): prepare the temp project, run checks 1 to 12, end the part. */
@@ -142,5 +151,10 @@ export async function storyPart(limitUsd) {
   const firstRed = part.checks.find((c) => c.result === "red");
   const why = stop ?? `after the red check ${firstRed?.name}`;
   for (const name of CHECKS.slice(part.checks.length)) record(part, name, "not run", why);
-  return endStory(part, started, stop ?? (firstRed === undefined ? null : `${firstRed.name}: ${firstRed.detail}`));
+  // The part passes only with its 12 checks, each ok.
+  const allOk = part.checks.length === CHECKS.length && part.checks.every((c) => c.result === "ok");
+  let reason = stop;
+  if (reason === null && firstRed !== undefined) reason = `${firstRed.name}: ${firstRed.detail}`;
+  if (reason === null && !allOk) reason = "not all 12 checks are ok";
+  return endStory(part, started, reason);
 }

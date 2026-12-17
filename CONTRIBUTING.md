@@ -138,7 +138,7 @@ For a release, raise the version in `package.json` first, then run the evals: th
    both. `--limit-usd <n>` sets the limit of part `story` (default $5.00). When part `evals` fails, its results file
    moves to `.claude/tmp/release-check/`. If you accept a result with failed tries, move that file back to
    `evals/results/` by hand. The eval results file is still committed in step 3.
-3. Second commit: the result file and the README eval line. The line names the version and the short commit
+3. Second commit: the eval results file and the README eval line. The line names the version and the short commit
    (first 7 characters) of the first commit.
 4. Run `pnpm evals:check`. It exits 1, with one line per problem, if the README version is not the file's
    `agentStack`, the file has `dirty: true`, the README does not name the short commit, the file's `agentStack` has

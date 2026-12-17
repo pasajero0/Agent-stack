@@ -1,5 +1,5 @@
 /** relcheck1 Task 5: the limit, the timeout, a signal, an error and a failed write stop the paid child. */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { readJournal } from "../../scripts/eval/runner.mjs";
@@ -8,6 +8,7 @@ import {
   logOf,
   logPath,
   relcheckEnv,
+  resultPath,
   relcheckRepo,
   resultOf,
   runRelcheck,
@@ -38,6 +39,34 @@ function groupGone(pid: number): boolean {
     return true;
   }
 }
+
+/** True when the process `pid` runs. */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Waits until `check` is true; false after `ms`. */
+async function until(check: () => boolean, ms: number): Promise<boolean> {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(25)) if (check()) return true;
+  return check();
+}
+
+/** The `child` of the result file; undefined when the file is not there or cannot be read. */
+function childOf(root: string): { group: number } | null | undefined {
+  try {
+    return (JSON.parse(readFileSync(resultPath(root), "utf8")) as { child: { group: number } | null }).child;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The temp projects of part story that are left in the TMPDIR of the calls of `root`. */
+const projectsLeft = (root: string): string[] => readdirSync(`${root}-tmp`).filter((n) => n.startsWith("agent-stack-eval-"));
 
 /** The pid of the hanging stub, from its hang file. */
 const hangPid = (root: string): number => Number(readFileSync(hangFile(root), "utf8").split(" ")[0]);
@@ -80,16 +109,47 @@ describe("relcheck1: the stops of the release check", () => {
 
   it("relcheck1 AC-16: a half-written last line of a journal is left out of the reading", async () => {
     const root = repo();
-    const env = relcheckEnv(root, { STUB_HALF_LINE: "1", STUB_HANG: "start-spec", STUB_HANG_FILE: hangFile(root), STUB_COST: "1" });
-    const { child, done } = startRelcheck(root, [], env);
-    expect(await waitForFile(hangFile(root), 60_000)).toBe(true);
-    await sleep(3000);
-    child.kill("SIGTERM");
-    const r = await done;
-    expect(r.code).toBe(143);
-    expect(resultOf(root)?.story.end).toBe("stopped");
+    // Two whole lines of $3 reach the limit; the half line (cost 99) neither adds nor makes the cost unknown.
+    const env = relcheckEnv(root, {
+      STUB_HALF_LINE: "1",
+      STUB_HANG: "start-spec",
+      STUB_HANG_FILE: hangFile(root),
+      STUB_COST: "3",
+      AGENT_STACK_RELCHECK_TIMEOUT_SEC: "20",
+    });
+    const r = await runRelcheck(root, [], env);
+    expect(r.code, r.stdout + r.stderr).toBe(2);
+    expect(r.stdout).toContain("story: fail · limit $5.00 reached: $6.00 spent · kept ");
+    expect(resultOf(root)?.story.unknownCostSteps).toBe(0);
     expect(logOf(root)).not.toMatch(/^error:/m);
-    expect(r.stdout).not.toContain(" reached: ");
+  }, 120_000);
+
+  it("relcheck1 AC-16: after the limit the result file shows no child only when the whole group of the child is gone", async () => {
+    const root = repo();
+    const grandchild = `${root}-tmp/grandchild`;
+    const env = relcheckEnv(root, {
+      STUB_HANG: "start-spec",
+      STUB_HANG_FILE: hangFile(root),
+      STUB_COST: "6",
+      STUB_GRANDCHILD: grandchild,
+      AGENT_STACK_RELCHECK_GRACE_SEC: "3",
+    });
+    const { done } = startRelcheck(root, [], env);
+    let pid = 0;
+    try {
+      expect(await until(() => typeof childOf(root)?.group === "number", 60_000)).toBe(true);
+      expect(await until(() => childOf(root) === null, 60_000)).toBe(true);
+      pid = Number(readFileSync(grandchild, "utf8"));
+      expect(pid).toBeGreaterThan(0);
+      // The grace time is 3 s: a member of the group that still lives now was left out of the stop.
+      expect(await until(() => !alive(pid), 500)).toBe(true);
+      const r = await done;
+      expect(r.code, r.stdout + r.stderr).toBe(2);
+      expect(r.stdout).toContain("story: fail · limit $5.00 reached: $12.00 spent");
+    } finally {
+      if (pid > 0 && alive(pid)) process.kill(pid, "SIGKILL");
+      await done;
+    }
   }, 120_000);
 
   it("relcheck1 AC-16: readJournal with partial leaves out only a half-written last line", () => {
@@ -126,6 +186,41 @@ describe("relcheck1: the stops of the release check", () => {
     expect(r.code).toBe(1);
     expect(lines(r.stdout).some((l) => l.startsWith("refused: cannot write "))).toBe(true);
     expect(stubCalls(root)).toEqual([]);
+  }, 120_000);
+
+  it("relcheck1 AC-19: a result file that cannot be written is refused before any paid command", async () => {
+    const root = repo();
+    mkdirSync(join(resultPath(root), "inner"), { recursive: true });
+    const r = await runRelcheck(root, [], relcheckEnv(root));
+    expect(r.code, r.stdout + r.stderr).toBe(1);
+    const result = join(realpathSync(root), ".claude", "tmp", "release-check", "result.json");
+    expect(lines(r.stdout).at(-1)?.startsWith(`refused: cannot write ${result}: `), r.stdout).toBe(true);
+    expect(r.stdout).not.toContain("release check: fail");
+    expect(stubCalls(root)).toEqual([]);
+    expect(projectsLeft(root)).toEqual([]);
+  }, 120_000);
+
+  it("relcheck1 AC-19: a log that cannot be written is refused before any paid command", async () => {
+    const root = repo();
+    mkdirSync(join(logPath(root), "inner"), { recursive: true });
+    const r = await runRelcheck(root, [], relcheckEnv(root));
+    expect(r.code, r.stdout + r.stderr).toBe(1);
+    const log = join(realpathSync(root), ".claude", "tmp", "release-check", "log.txt");
+    expect(lines(r.stdout).at(-1)?.startsWith(`refused: cannot write ${log}: `), r.stdout).toBe(true);
+    expect(r.stdout).not.toContain("release check: fail");
+    expect(stubCalls(root)).toEqual([]);
+  }, 120_000);
+
+  it("relcheck1 AC-19: a log that breaks before the first paid command refuses at once and keeps no temp project", async () => {
+    const root = repo();
+    const r = await runRelcheck(root, [], relcheckEnv(root, { STUB_BREAK_LOG: logPath(root), STUB_BREAK_AT: "generate" }));
+    expect(r.code, r.stdout + r.stderr).toBe(1);
+    expect(lines(r.stdout).at(-1)?.startsWith("refused: cannot write "), r.stdout).toBe(true);
+    expect(r.stdout).not.toContain("story: fail");
+    expect(r.stdout).not.toContain("release check: fail");
+    expect(stubCalls(root).map((c) => c.call)).toEqual(["generate"]);
+    expect(projectsLeft(root)).toEqual([]);
+    expect(existsSync(join(root, ".claude", "tmp", "release-check", "lock"))).toBe(false);
   }, 120_000);
 
   it("relcheck1 AC-19: a log that cannot be written during a paid child stops it and fails the part", async () => {

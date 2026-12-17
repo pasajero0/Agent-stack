@@ -3,14 +3,14 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve, sep } from "node:path";
-import { ID_PATTERN, refuse } from "./common.mjs";
+import { DEFAULT_K, ID_PATTERN, refuse } from "./common.mjs";
 import { runnerProblems } from "./runner.mjs";
 
 const VALUE_FLAGS = new Set(["--k", "--task", "--tasks-dir", "--out", "--timeout-min"]);
 const BOOL_FLAGS = new Set(["--yes", "--keep", "--runner"]);
 
 export function parseArgs(argv) {
-  const o = { k: 3, tasks: [], tasksDir: null, out: null, timeoutMin: null, yes: false, keep: false, runner: false };
+  const o = { k: DEFAULT_K, tasks: [], tasksDir: null, out: null, timeoutMin: null, yes: false, keep: false, runner: false };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
     if (BOOL_FLAGS.has(flag)) {

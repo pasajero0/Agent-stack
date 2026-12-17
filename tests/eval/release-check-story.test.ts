@@ -1,5 +1,5 @@
 /** relcheck1 Task 3: part story makes a temp project, runs the story with checks 1 to 12, and writes the result file and the log. */
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { chmodSync, existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { execFileSync } from "../child-env.js";
@@ -105,27 +105,74 @@ describe("relcheck1: part story", () => {
     expect(lines(r.stdout).at(-1)).toBe("release check: pass");
   }, 120_000);
 
-  const RED: [string, string][] = [
+  const RED: [string, string, string?][] = [
     ["no-at-end", "tasks left out the end commands"],
     ["task-ran-end", "tasks left out the end commands"],
     ["end-skipped", "end run ran the end commands"],
     ["second-run", "second call starts no run"],
+    ["state-bytes", "second call starts no run", "the story state changed"],
     ["trace", "each criterion has a test"],
     ["tests-red", "all tests green"],
     ["package", "package.json unchanged"],
     ["dirty", "nothing uncommitted"],
   ];
-  for (const [red, check] of RED) {
+  for (const [red, check, detail] of RED) {
     it(`relcheck1 AC-4: STUB_RED=${red} makes the check ${check} red, and checks 6 to 12 all run`, async () => {
       const root = repo();
       const r = await runRelcheck(root, [], relcheckEnv(root, { STUB_RED: red }));
       expect(r.code, r.stdout + r.stderr).toBe(2);
       expect(checkResult(r.stdout, check)).toBe("red");
+      if (detail !== undefined) expect(lines(r.stdout)).toContain(`story: ${check}: red · ${detail}`);
       for (const name of CHECKS.slice(5)) expect(checkResult(r.stdout, name), name).not.toBe("not run");
       expect(resultOf(root)?.story.end).toBe("fail");
       expect(lines(r.stdout).some((l) => l.startsWith("story: fail · "))).toBe(true);
     }, 120_000);
   }
+
+  const FIRST_RED: [string, string, string][] = [
+    ["no-guarantees", "spec run", "NO GUARANTEES"],
+    ["story-no-guarantees", "story done", "no guarantees: "],
+    ["no-story-done", "story done", "no line story done"],
+  ];
+  for (const [red, check, detail] of FIRST_RED) {
+    it(`relcheck1 AC-4: STUB_RED=${red} makes the check ${check} red with ${detail.trim()}, and the later checks do not run`, async () => {
+      const root = repo();
+      const r = await runRelcheck(root, [], relcheckEnv(root, { STUB_RED: red }));
+      expect(r.code, r.stdout + r.stderr).toBe(2);
+      const line = lines(r.stdout).find((l) => l.startsWith(`story: ${check}: `)) ?? "";
+      expect(line.startsWith(`story: ${check}: red · ${detail}`), line).toBe(true);
+      const at = CHECKS.indexOf(check);
+      for (const name of CHECKS.slice(at + 1)) expect(checkResult(r.stdout, name), name).toBe("not run");
+      expect(resultOf(root)?.story.end).toBe("fail");
+      expect(resultOf(root)?.evals.end).toBe("not started");
+    }, 120_000);
+  }
+
+  it("relcheck1 AC-4: a temp project that cannot be removed leaves the part pass, with the project named", async () => {
+    const root = repo();
+    const r = await runRelcheck(root, [], relcheckEnv(root, { STUB_LOCKED_DIR: "1" }));
+    const project = stubCalls(root)[0].cwd;
+    try {
+      expect(r.code, r.stdout + r.stderr).toBe(0);
+      const story = resultOf(root)?.story;
+      expect(story?.end).toBe("pass");
+      expect(real(story?.project ?? "-")).toBe(real(project));
+      expect(lines(r.stdout)).toContain(`warning: cannot remove the temp project ${story?.project} (EACCES)`);
+      expect(lines(r.stdout).at(-1)).toBe("release check: pass");
+    } finally {
+      chmodSync(join(project, ".git", "relcheck-locked"), 0o700);
+    }
+  }, 120_000);
+
+  it("relcheck1 AC-6: the result file is replaced by a rename, never written in place", async () => {
+    const root = repo();
+    expect((await runRelcheck(root, [], relcheckEnv(root, { STUB_EVAL: "stop" }))).code).toBe(2);
+    // A write to the final name fails on a read-only file; a rename over it works.
+    chmodSync(resultPath(root), 0o444);
+    const r = await runRelcheck(root, [], relcheckEnv(root));
+    expect(r.code, r.stdout + r.stderr).toBe(0);
+    expect(resultOf(root)?.evals.end).toBe("pass");
+  }, 120_000);
 
   it("relcheck1 AC-6: the result file names the paid child while it works, by a temp file and a rename; the log has it all", async () => {
     const root = repo();

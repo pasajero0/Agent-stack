@@ -102,4 +102,11 @@ describe("relcheck1: the eval runner parts and the story sample", () => {
       expect(String(sample[key]).trim()).not.toBe("");
     }
   });
+
+  it("relcheck1: the plan of the story sample names the test files that the test script of the fixture runs", () => {
+    const sample = JSON.parse(readFileSync(join(STORY, "sample.json"), "utf8")) as { plan: string };
+    const pkg = JSON.parse(readFileSync(join(STORY, "fixture", "package.json"), "utf8")) as { scripts: { test: string } };
+    expect(pkg.scripts.test).toBe("node --test test/*.test.js");
+    expect(sample.plan).toContain("test/<name>.test.js");
+  });
 });

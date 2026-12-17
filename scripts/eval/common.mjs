@@ -7,6 +7,9 @@ export function refuse(message) {
   process.exit(1);
 }
 
+/** The tries of each task when no --k is given; the release check counts its estimate with it too. */
+export const DEFAULT_K = 3;
+
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /**
