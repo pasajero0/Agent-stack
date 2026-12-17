@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1 (unreleased)
+
+The runner runs a whole story: the tasks of a plan one after the other, then one review and the full tests.
+
 ## 0.7.0 — The runner: workflows as data, guards around each step, a stop that waits for a human
 
 The content prepared as 0.6.15 is part of this release. Version 0.6.15 was never tagged or published.
