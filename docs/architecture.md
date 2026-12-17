@@ -4,7 +4,7 @@ What agent-stack is made of, how one run goes, and where the architecture is goi
 `docs/GLOSSARY.md`. Decisions are in `docs/adr/`.
 
 State: release 0.6.7, 2026-12-03; the driver's blocks, how work enters and the task cycle (§1 to §3): 0.6.11,
-2026-12-07; "The blocks" (the new section below): 0.7.0, 2026-12-17, checked against the folders of `src/` and the rules of
+2026-12-07; "The blocks" (the new section below): 0.7.1, 2026-12-17, checked against the folders of `src/` and the rules of
 `.dependency-cruiser.cjs` for `src/runner`, `guards`, `checks`, `roles`, `switchboard` and `journal`. Facts are checked against the code; each section names its source.
 
 ## The blocks
@@ -20,7 +20,7 @@ flowchart TB
   operator["Operator: the chat<br/>starts workflows and reports"]
 
   board["1. Switchboard<br/>which workflow, which steps, which role"]
-  runner["2. Runner<br/>leads a run through the steps of its workflow"]
+  runner["2. Runner<br/>leads a run through the steps of its workflow;<br/>a story is a list of such runs, then an end run"]
   roles["3. Roles<br/>models: write code, spec, plan; review"]
   checks["4. Checks<br/>code, no model: tests, lint, norms, plan check"]
   guards["5. Guards<br/>allowed or stop, around every step"]
@@ -80,9 +80,9 @@ One block is one folder. An import goes only where `.dependency-cruiser.cjs` all
 
 ```text
 src/
-├── commands/      start, accept, resume, init, update
+├── commands/      start, story, accept, resume, init, update
 ├── switchboard/   1. reads and checks the settings
-├── runner/        2. leads a run, stops it, goes on
+├── runner/        2. leads a run, stops it, goes on; the story: a list of runs
 ├── roles/         3. calls a model, reads its answer
 ├── checks/        4. tests, norms, the plan check
 ├── guards/        5. allowed or stop
@@ -94,6 +94,16 @@ commands ──► runner ──► checks ──► guards ──► switchboar
     │            └────► journal      ▲
     └──────► roles ──────────────────┘
 ```
+
+### 4. The story in the runner
+
+`agent-stack story` adds no block. It is a command that starts usual runs of the runner one after the other (ADR 0021): one for
+each task of an accepted plan, one end run that judges the whole story, and a fix run when the end run is red. Each run has its
+own id, folder and journal, and each stop is answered with `resume`. `accept` and the guards are not changed. The program keeps
+the ids of the runs, the branch, the commit where the story began and the tasks done by hand in the story state; whether a task is done is read from the
+state of its run and from git. The settings are one more file of the switchboard, `story.json`, so the choice of where the full
+tests run is data: a human changes it, the program never does. The story never pushes. Words: **Story (runner)**, **End run**,
+**Fix run**, **Review base** in `docs/GLOSSARY.md`.
 
 ## 1. The product: three parts
 

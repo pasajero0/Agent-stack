@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { spawnSync } from "../child-env.js";
-import { unnamedLines } from "../../src/claude/switchboard-default.js";
+import { unnamedLines } from "../../src/claude/switchboard-missing.js";
 import { startCommand } from "../../src/commands/start.js";
 import { loadBoard } from "../../src/switchboard/load.js";
 import { board, cleanProjects, project, ROLES, WORKFLOWS } from "../runner/fixtures.js";

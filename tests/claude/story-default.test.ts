@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { installSwitchboard, unnamedLines } from "../../src/claude/switchboard-default.js";
+import { installSwitchboard } from "../../src/claude/switchboard-default.js";
+import { unnamedLines } from "../../src/claude/switchboard-missing.js";
 import { generateCommand } from "../../src/commands/generate.js";
 import { updateCommand } from "../../src/commands/update.js";
+import { onlyVerifySteps } from "../../src/checks/step-commands.js";
 import { loadBoard } from "../../src/switchboard/load.js";
 import { checkRules } from "../../src/switchboard/rules.js";
 import { snapshot } from "../runner/fixtures.js";
@@ -124,5 +126,25 @@ describe("story1 AC-4: update", () => {
   it("story1 AC-4: a switchboard that has the key and the workflow gets no line about them", async () => {
     await generateCommand();
     expect(unnamedLines(project)).toEqual([]);
+  });
+});
+
+describe("story1 AC-10: the default switchboard is not refused for its fix workflow", () => {
+  it("story1 AC-10: the board that generate and update write for a project with a test command has no step in the fix workflow that runs only task-verify, with the commands of atEnd left out", async () => {
+    withCommands({ test: "pnpm test" });
+    await installSwitchboard(project);
+    const loaded = loadBoard(project).board;
+    expect(loaded?.story).not.toBeNull();
+    const story = loaded!.story!;
+    const fix = loaded!.workflows.get(story.fix)!;
+    expect(onlyVerifySteps(fix, { leaveOut: story.atEnd, task: { verify: "" } })).toEqual([]);
+    expect(checkRules(loaded!).mistakes).toEqual([]);
+  });
+
+  it("story1 AC-10: the board of this repository, when it has a story, is not refused either", () => {
+    const loaded = loadBoard(ROOT).board;
+    if (loaded?.story === null || loaded === null) return;
+    const fix = loaded.workflows.get(loaded.story.fix)!;
+    expect(onlyVerifySteps(fix, { leaveOut: loaded.story.atEnd, task: { verify: "" } })).toEqual([]);
   });
 });

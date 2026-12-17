@@ -93,7 +93,7 @@ describe("story1 AC-7: the state keeps the two facts", () => {
 });
 
 describe("story1 AC-7: a resume says what the state takes away", () => {
-  const says = (dir: string): string[] => (stateOf(dir).warnings as string[]).filter((w) => w.startsWith("the state says"));
+  const says = (dir: string): string[] => (stateOf(dir).warnings as string[]).filter((w) => w.includes("end of the story") || w.includes("review base"));
 
   it("story1 AC-7: a resume that carries both facts warns, with the commands and the short sha of the review base", async () => {
     const { dir, reviewBase } = storyRepo();

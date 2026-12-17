@@ -197,7 +197,7 @@ describe("story1 AC-2: the rules of the story file", () => {
   it("story1 AC-2: a workflow of `after` with no commit step", async () => {
     const workflows = { ...copy(WORKFLOWS), bare: { steps: [{ step: "write", role: "implementer" }] } };
     const text = await said(withStory(mine({ after: ["plan", "bare"] }), { workflows }));
-    expect(text).toContain('story.json: after: "bare" has no commit step, so its work is never committed; name a workflow with a commit step');
+    expect(text).toContain('story.json: after: the workflow "bare" has no commit step, so the work of a task is never committed; name a workflow with a commit step');
     expect(text).not.toContain('after: "plan"');
   });
 
@@ -205,20 +205,21 @@ describe("story1 AC-2: the rules of the story file", () => {
     const workflows = copy(WORKFLOWS);
     workflows["task"].steps = workflows["task"].steps.filter((s: Json) => s.step !== "commit");
     const text = await said(withStory(GOOD, { workflows }));
-    expect(text).toContain('story.json: fix: "task" has no commit step, so its work is never committed; name a workflow with a commit step');
+    expect(text).toContain('story.json: fix: the workflow "task" has no commit step, so the work of a task is never committed; name a workflow that can run a task of a story, or change this one');
   });
 
   it("story1 AC-2: the workflow `fix` with no step that runs task-verify", async () => {
     const workflows = copy(WORKFLOWS);
     workflows["task"].steps[1].run = ["test"];
     const text = await said(withStory(GOOD, { workflows }));
-    expect(text).toContain('story.json: fix: "task" has no step that runs "task-verify"; name a workflow that has one, or add it to a step');
+    expect(text).toContain('story.json: fix: the workflow "task" does not run task-verify, so the Verify of a task would never run; name a workflow that can run a task of a story, or change this one');
   });
 
   it.each(["end", "fix"])("story1 AC-2: the workflow `%s` that has a gate", async (key) => {
     const name = key === "end" ? "story-end" : "task";
     const text = await said(withStory(GOOD, { gates: { [name]: { after: ["plan"] } } }));
-    expect(text).toContain(`story.json: ${key}: "${name}" has a gate in gates.json (after plan); a story starts it with no accepted run; remove the gate`);
+    const fault = `the workflow "${name}" has a gate in gates.json (after plan), and a story starts it with no accepted run`;
+    expect(text).toContain(`story.json: ${key}: ${fault}; ${key === "end" ? "remove the gate" : "name a workflow that can run a task of a story, or change this one"}`);
   });
 
   it("story1 AC-2: the workflow `end` with a commit step", async () => {

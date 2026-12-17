@@ -3,18 +3,13 @@
  * Thin: it connects the runner, the roles and the journal. It does not push, open a PR or ask anything.
  * Exit codes: 0 done, 3 stop (a human answers), 1 refused or aborted.
  */
-import { join } from "node:path";
 import { loadBoard } from "../switchboard/load.js";
 import { START_EXAMPLE, unknownWorkflow } from "../switchboard/suggest.js";
-import { claudeRoles } from "../roles/call-role.js";
-import { runWorkflowLocked } from "../runner/lock.js";
-import { WORKFLOW_RUNS_DIR } from "../journal/run-folder.js";
-import { totalText } from "../journal/journal.js";
-import { STATE_FILE } from "../runner/state.js";
-import type { Deps, StepLine } from "../runner/types.js";
+import type { Deps } from "../runner/types.js";
 import { newRunId } from "../run/core/run-file/store.js";
 import { outOf } from "../utils/out-of.js";
-import { ending, signalOf, stepText } from "./line-output.js";
+import { oneRun } from "./one-run.js";
+import { signalOf } from "./line-output.js";
 
 export interface StartOptions {
   verify?: string;
@@ -34,35 +29,10 @@ export interface StartIo {
 }
 
 async function run(what: { workflow: string; text: string }, options: StartOptions, io: StartIo, out: (line: string) => void): Promise<0 | 1 | 3> {
-  const projectDir = io.projectDir ?? process.cwd();
-  const id = newRunId(new Date());
-  const folder = join(WORKFLOW_RUNS_DIR, id);
-  const roles = claudeRoles({ projectDir, runId: id, callsDir: join(projectDir, folder, "calls"), ...(io.env ? { env: io.env } : {}) });
   const own = signalOf(io.signal);
   try {
-    const job = {
-      projectDir,
-      workflow: what.workflow,
-      task: { id, text: what.text, verify: options.verify ?? "" },
-      journal: join(projectDir, folder, "journal.jsonl"),
-      stateFile: join(projectDir, folder, STATE_FILE),
-      signal: own.signal,
-      ...(options.after === undefined ? {} : { after: options.after }),
-    };
-    const seen: StepLine[] = [];
-    const onStart = (warning: string): void => {
-      out("NO GUARANTEES");
-      out(`warning: ${warning}`);
-    };
-    const onStep = (l: StepLine): void => {
-      seen.push(l);
-      out(stepText(l));
-    };
-    const answer = await runWorkflowLocked(job, { ...roles, ...io.machine, onStart, onStep });
-    const end = ending(answer, join(folder, "journal.jsonl"), id);
-    for (const l of end.lines) out(l);
-    if (seen.length > 0) out(totalText(seen));
-    return end.code;
+    const task = { ...what, verify: options.verify ?? "", id: newRunId(new Date()), after: options.after };
+    return (await oneRun(task, { projectDir: io.projectDir ?? process.cwd(), out, signal: own.signal, env: io.env, machine: io.machine })).code;
   } finally {
     own.dispose();
   }

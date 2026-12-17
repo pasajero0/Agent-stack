@@ -20,6 +20,7 @@ import { shellWord } from "../shared/shell-word.js";
 import { isCommitStep } from "../switchboard/words.js";
 import { WORKFLOW_RUNS_DIR, runFolder } from "../journal/run-folder.js";
 import { start } from "./start.js";
+import { storyOfRun } from "./story-state.js";
 import { readState, STATE_FILE, type RunState } from "./state.js";
 import type { Deps, Job, Run } from "./types.js";
 
@@ -179,6 +180,8 @@ function stateOfRun(dir: string, id: string): { state: RunState } | { why: strin
   if (read.state.status !== "done") return read;
   // `accept` refuses a run with no commit: it is no advice there.
   const made = read.state.records.some((r) => r.commit !== undefined);
+  const story = storyOfRun(dir, id);
+  if (story !== undefined) return { why: `run ${id} is done; there is nothing to go on with. It is a run of a story: agent-stack story ${story}` };
   return { why: `run ${id} is done; there is nothing to go on with. ${made ? `Accept it with: agent-stack accept ${id}` : "It made no commit, so there is nothing to accept either; start a new task"}` };
 }
 

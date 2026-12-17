@@ -8,7 +8,7 @@ import { generateCommand } from "../../src/commands/generate.js";
 import { updateCommand } from "../../src/commands/update.js";
 import { switchboardCommand } from "../../src/commands/switchboard.js";
 import { printNextSteps } from "../../src/commands/next-steps.js";
-import { laterCommandLines } from "../../src/claude/switchboard-default.js";
+import { laterCommandLines } from "../../src/claude/switchboard-missing.js";
 import { specAcIds } from "../../src/run/adapters/run/plan-file.js";
 import { pinPlatform } from "./pin-platform.js";
 

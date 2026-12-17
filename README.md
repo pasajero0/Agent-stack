@@ -72,7 +72,8 @@ It prints one line for each step. It ends with `done: commit <sha>` (exit code 0
 3. `agent-stack start plan "<text>" --after <run-id>`, with the run id of the accepted spec. It writes `PLAN.md` beside the spec.
    Without `--after` the start is refused.
 4. Read the plan. Run `agent-stack accept <run-id>` again, with the run id of the plan.
-5. Each task of `PLAN.md` has the fields `Workflow:`, `Text:` and `Verify:`. Run the tasks one at a time, and wait for `done`:
+5. Each task of `PLAN.md` has the fields `Workflow:`, `Text:` and `Verify:`. Run all tasks with one command,
+   `agent-stack story <run-id>` (see **A whole story** below), or one at a time, and wait for `done`:
    `agent-stack start <Workflow> "<Text>" --verify "<Verify>"`.
 
 **A stop.** The runner stops when it needs a human, for example when all attempts are used or a role wants to change an old
@@ -86,6 +87,81 @@ test. The output names the stop and prints the commands to go on, each after `ne
 
 `--allow-test` and `--accept-norm` need a human at a terminal. Plain `agent-stack resume <run-id>` goes on without an answer;
 code that you changed after the stop is checked again.
+
+**A whole story.** `agent-stack story <plan-run-id>` runs the tasks of an accepted plan, one after the other. The id is the
+run of the workflow `plan` that you accepted (step 4 above). One call does this:
+
+1. It takes the tasks from `PLAN.md` as it is in the last accepted commit, not from your work tree.
+2. It runs each task as a usual run, in the workflow that the task names, with the verify of the task. Each run has its own id,
+   folder and journal. A task leaves out the commands that the story file names in `atEnd`.
+3. After the last task it starts one **end run**. A reviewer reads the whole story, from the last accepted commit of the plan run.
+4. If the end run is red and a fix is left, it starts one **fix run** with what the end run found, then a new end run.
+
+The command never pushes, never opens a pull request, never accepts a run and never answers a stop. It does not start in the
+Bash of a Claude Code chat, as `start`. One story command works at a time in a repository. Ctrl-C ends the run that works and
+starts no later one. The state of the story is `.claude/tmp/workflow-runs/story-<plan-run-id>.json`; only the program writes it.
+
+The command is refused, and writes nothing, when the plan run is not accepted, is not a run of a workflow in `after`, or has no
+single `PLAN.md`. It is also refused when the branch is the base branch or HEAD is detached, when the accepted files changed
+since the last accepted commit (with `--from` this is only a warning), or when the accepted commits are no longer in the history
+of HEAD, for example after a rebase. A task is refused when it has no workflow, text or verify, when its number is there twice, or
+when its workflow has a gate, has no commit step or does not run `task-verify`. `plan-check` finds such a task before you accept.
+
+**The story file.** `story.json` is named by the key `story` of `switchboard.json`. A switchboard with no such key works as
+before, but `agent-stack story` is refused. The default file:
+
+```json
+{
+  "$schema": "./schema/story.schema.json",
+  "after": ["plan"],
+  "atEnd": ["test"],
+  "end": "story-end",
+  "fix": "task",
+  "fixes": 1
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `after` | The workflows whose accepted run is the plan of a story |
+| `atEnd` | The commands of `gates.json` that a task leaves out; may be empty. The end run runs them, if a step of its workflow does |
+| `end` | The workflow of the end run. The default `story-end` has the step `review` (role `code-reviewer`), then the step `checks` (`run: ["test"]`) |
+| `fix` | The workflow of a fix run |
+| `fixes` | How many fix runs one call may start; 0 or more |
+
+Only a human changes these files. `agent-stack switchboard` checks them and prints one line for the story.
+
+**Where the full tests run.** You choose with the workflow of the end run. If `test` is in a step of `story-end`, the full tests
+run on this machine, once, at the end. If it is not, they are left to CI: the last lines of the command name each command of
+`atEnd` that did not run and say that you push the branch and CI decides. The tasks leave out the commands of `atEnd` in both
+cases. A command in `atEnd` that no task runs and no step of `story-end` runs is never run here.
+
+**What happens at the end.** If the end run is done, the story is done. The command prints the number of tasks, runs and fix
+runs, the commits, the minutes of work and the cost. A cost that is not known is printed as not known, never as 0. Then it exits
+with 0. If the end run is red and no fix is left, the command prints what was found and exits with 3. You mend it and commit,
+and call the command again. The lines also name what did not run because the review stopped the end run before it, for example
+`test`. If a review was red and you do not agree, answer it with
+`agent-stack resume <end-run-id> --comment "<answer>"`, then call the command again. Each call has the number of fixes of
+`story.json`. A story that is done is not run again, but when HEAD is not the commit that the last end run saw, the call starts a
+new end run.
+
+**Going on after a stop.** If a task or a fix run stops, the story stops with exit 3 and starts no later run. It prints the
+stop as `start` does, then how to go on. Answer the stop with `agent-stack resume <run-id>` (see **A stop**), then call
+`agent-stack story <plan-run-id>` again. A task whose run is done is not run again. A run that was refused or aborted ends the
+story with exit 1; the command prints the reasons.
+
+If a done task has a commit that is no longer in the history of HEAD, the command starts nothing and ends with exit 1. The same
+happens when the state of the story cannot be read: move that file away first. Then you tell the command what is done:
+
+- `agent-stack story <plan-run-id> --from <n>` says that you did the tasks before number `n` by hand. The command warns about
+  each such task, and the end run is told about them. It forgets each run that is not done of task `n` and of the later tasks,
+  and goes on with the first task that is not done. A task that is done stays done.
+- `agent-stack story <plan-run-id> --from end` says that you did all tasks by hand. The command starts a new end run.
+
+`--from` changes no commit and no file of the work tree. A number that is not a task of the plan is refused.
+
+**Exit codes of `story`.** 0: the story is done, or was done before. 1: refused, aborted, or a state that needs `--from`. 3: a
+run stopped, or the end run is red; a human answers.
 
 **The switchboard.** `agent-stack switchboard` checks the files in `.agents/switchboard/` and prints one line for each workflow.
 With `--diagram` it prints a Mermaid diagram. It writes nothing. `update` and `switchboard` also say when a command of
@@ -375,6 +451,7 @@ The agent cannot edit `gates.json`, `settings*.json`, `hooks/` or `bin/`, nor th
 | `agent-stack detect` | Report project context + whether Claude Code is installed |
 | `agent-stack mcp install` / `list` | MCP servers from the catalog |
 | `agent-stack start <workflow> "<text>"` | The runner: run one task through a workflow of the switchboard. `--verify <command>` proves the task; `--after <run-id>` is the accepted run that a gated workflow (`plan`) needs. See [The runner](#the-runner-agent-stack-start) |
+| `agent-stack story <plan-run-id>` | The runner: run all tasks of an accepted plan, then one end run (a review of the whole story, and the full tests if the settings say so). Goes on after a stop with the same command. `--from <n>` or `--from end`: you did the earlier tasks by hand. See [The runner](#the-runner-agent-stack-start) |
 | `agent-stack accept <run-id>` | A human accepts a finished run: shows its commits and files, asks for `yes` (`--yes` when there is no terminal) and writes the mark in `.agents/accepted/` |
 | `agent-stack resume <run-id>` | Go on with a stopped run: `--comment <text>`, `--allow-test <path>` (repeat), `--accept-norm <reason>` |
 | `agent-stack switchboard` | Check the switchboard and print one line for each workflow; `--diagram` prints Mermaid. Writes nothing |

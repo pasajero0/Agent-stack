@@ -210,8 +210,8 @@ export interface Basis {
 export type Answer =
   /** `commit` is the last commit, null when no step of the file commits. */
   | ({ kind: "done"; commit: string | null; steps: StepRecord[]; warnings: string[] } & Basis)
-  /** `oldTests`: the old test files the program found changed, for the line that tells a human how to go on. */
-  | ({ kind: "stop"; name: StopName; questions: string[]; reason: string; steps: StepRecord[]; warnings: string[]; oldTests?: string[] } & Basis)
+  /** `oldTests`: the old test files the program found changed, for the line that tells a human how to go on. `red`: the stop is the end of the run at a red step (a story tells it from a stop for another reason). */
+  | ({ kind: "stop"; name: StopName; questions: string[]; reason: string; steps: StepRecord[]; warnings: string[]; oldTests?: string[]; red?: true } & Basis)
   | ({ kind: "aborted"; steps: StepRecord[]; warnings: string[] } & Basis)
   /** It did not start, and nothing is changed; each reason says what to fix. */
   | { kind: "refused"; reasons: string[] };
@@ -221,6 +221,8 @@ export interface WorkflowNames {
   all: string[];
   verifying: string[];
   writing: string[];
+  /** Workflow to the reasons why it cannot run a task of a story (a gate, no commit step, no task-verify); an empty list when it can. */
+  faults: Record<string, string[]>;
 }
 
 /** The files a role wrote against the rules of writes: a human puts them back (`git checkout <before> -- <paths>`) before the run goes on. */

@@ -2,7 +2,7 @@
  * `agent-stack switchboard [--diagram]`: reads `.agents/switchboard/switchboard.json` and the workflows and roles files it names, names every
  * mistake, and prints one line per workflow, or with --diagram the Mermaid text. It only reads; it writes no file.
  */
-import { laterCommandLines } from "../claude/switchboard-default.js";
+import { laterCommandLines } from "../claude/switchboard-missing.js";
 import { outOf } from "../utils/out-of.js";
 import { drawBoard, gatedName } from "../switchboard/diagram.js";
 import { loadBoard } from "../switchboard/load.js";

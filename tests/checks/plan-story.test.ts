@@ -10,7 +10,7 @@ import { cleanProjects, copy, type Json } from "../runner/fixtures.js";
 afterEach(cleanProjects);
 
 const SPEC = "# Spec\n\n## Criteria\n\n- **AC-1:** the first thing works\n- **AC-2:** the second thing works\n";
-const NAMES = { all: ["task"], verifying: ["task"], writing: ["task"] };
+const NAMES = { all: ["task"], verifying: ["task"], writing: ["task"], faults: {} };
 const gates = (): Json => ({ ...copy(GATES), run: { allowedCommands: ["pnpm vitest run", "grep", "true"] } });
 
 const body = (heading: string, id: string, text: string | null): string =>

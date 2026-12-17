@@ -95,7 +95,8 @@ it here first.
   - **Story** — a feature: requirements (clarify, ✋ answers) → spec + critic → ✋ approve → plan split into
     sub-tasks → ✋ approve → sub-tasks, each a task cycle → measure → ✋ accept. One branch. Command:
     `agent-stack run story`. `agent-stack run plan` does the part up to the approved plan, and
-    `agent-stack run story --from-plan <stage>` does the rest later.
+    `agent-stack run story --from-plan <stage>` does the rest later. In the runner the word has a second meaning, see
+    **Story (runner)**.
   - **Epic** — work that does not fit one story; made of stories. Today: `run story` proposes a split into
     stories and stops.
   - **Run** — one execution of the driver for a task, a story or the plan of a story. Today: id `r-<date>-<time>`.
@@ -193,11 +194,11 @@ it here first.
   project; `update` writes it only when `.agents/switchboard/` is missing. A name in a `run` list with no command in
   the project's `gates.json` is left out. A folder that exists is the human's: no command writes into it, except
   `schema/`.
-- **Schema folder (`.agents/switchboard/schema/`)** — the four JSON Schema files of the switchboard. The package owns it:
+- **Schema folder (`.agents/switchboard/schema/`)** — the JSON Schema files of the switchboard, one for each kind of file. The package owns it:
   `generate`, `init` and `update` rewrite a file of it when its bytes differ, also when the switchboard exists. The index
   does not name its files, and the check skips the folder. A human does not edit it.
 - **Plan of a story (`PLAN.md`)** — the tasks of a story for the runner, beside `SPEC.md`: for each task its workflow,
-  its criteria, its text and one verify command. A human accepts it and starts the tasks one by one. It is not the
+  its criteria, its text and one verify command. A human accepts it; then `agent-stack story` runs all tasks, or a human starts them one by one. It is not the
   `subtasks.json` of the driver. A `docs` task has `Criteria: none`: no test proves a text.
 - **Documents section (`## Documents`)** — a section of a spec of the runner. It has one line for each file that the story
   changes: the file and the facts it must state. These lines have no criterion id. Each line is in a `docs` task of the plan,
@@ -207,7 +208,7 @@ it here first.
   needs no command in `gates.json`, and the default switchboard keeps them when it leaves out empty names.
 - **Plan check (`plan-check`)** — a built-in run name. Between `write` and `review` of the `plan` workflow, code reads the
   `PLAN.md` that the run wrote and lists every problem, one line each: a field missing or empty, a workflow the switchboard
-  has not, a criterion id the spec has not, a criterion in no task, a verify that cannot fail, is not one plain command, is
+  has not, a task with no text, two tasks with one number (a story refuses both), a criterion id the spec has not, a criterion in no task, a verify that cannot fail, is not one plain command, is
   not allowed, names no file, or runs a whole folder. A task names a workflow that runs `task-verify`. `Criteria: none` is
   right for a task whose workflow writes no code or tests (from the `writes` of its roles), and wrong for any other. A
   criterion that only such a task names is a problem: no test of it can exist. A PLAN.md counts
@@ -242,7 +243,10 @@ it here first.
   changed is judged before the step runs again. The files that a role wrote against the rules of writes are in the state; a
   resume is refused until a human puts them back (`git checkout <tree> -- <files>`). A resume is refused when HEAD or the branch is not where the run left it, when the run is done,
   or when the switchboard no longer passes the checks of a start. A rule file that differs from the start of the run needs a
-  `yes` of a human at a terminal. It is not `run --resume` of the old driver.
+  `yes` of a human at a terminal. A run of a story keeps two facts over a resume: the commands it leaves out and its
+  **Review base**. The resume says so in a warning, and is refused when the review base is not a commit of the repository or
+  not an ancestor of the base of the run, or when a left-out command is not in `atEnd` of the story file now. It is not
+  `run --resume` of the old driver.
 - **Allowed old test** — an old test file that a human allowed one run to change (`--allow-test`). The rule of old tests skips
   exactly these paths, and only while the path is an ordinary file. Deleting or replacing one still stops the run: the
   permission is to change. The paths are in `.agents/accepted/<run-id>.tests.json`. The answer of a done run has the warning
@@ -255,7 +259,7 @@ it here first.
   was read for (an `over limit:` line counts only for a file of the work tree, with ` base ` once) is never accepted.
 - **Epic file (`EPIC.md`)** — `docs/epics/<name>/EPIC.md`: the stories of an epic in order, each with its stage id.
 - **Index (`switchboard.json`)** — the one file of the switchboard that names its other files (`workflows`, `roles`, and
-  `gates` when there is one). A file in the folder that the index does not name is a mistake.
+  `gates` and `story` when there are such files). A file in the folder that the index does not name is a mistake.
 - **Gate of a workflow** — an entry of `gates` in the switchboard: `{ "plan": { "after": ["spec"] } }` means the workflow
   `plan` starts only with a run of `spec` that a human accepted. A start with no `--after <run-id>` of that kind is
   refused before any model call. It is not a gate of the old driver and not `.claude/gates.json`.
@@ -282,7 +286,7 @@ The words of the runner. The old driver keeps its own words (**Task cycle** (old
 The word "orchestrator" is not used: in the industry it names who decides the order, and here that is the runner.
 
 - **Workflow** (рабочий процесс) — the order of steps, written in the switchboard (`workflows.json`): `task`, `spec`, `plan`,
-  `docs`, `epic`. A workflow is a name and a list of steps. Not "pipeline", and not "task cycle". The command that
+  `docs`, `epic`, and `story-end` (the end run of a story). A workflow is a name and a list of steps. Not "pipeline", and not "task cycle". The command that
   runs one is `agent-stack start <workflow> "<text>"`.
 - **Runner** (линия) — the program that leads a run through the steps of its workflow: it stops, goes on after a human,
   and holds every guard. It is the folders `src/runner/`, `guards/`, `checks/`, `roles/`, `switchboard/` and `journal/`.
@@ -290,6 +294,20 @@ The word "orchestrator" is not used: in the industry it names who decides the or
 - **Operator** (оператор) — the chat: it talks to the human, starts workflows and reports; it never decides the order of
   steps. See **Operator chat**.
 - **Step, run, role** — see the entries **Step**, **Run** and **Role**.
+- **Story (runner)** — the tasks of an accepted plan, run one after the other by `agent-stack story <plan-run-id>`, then one
+  end run. Each task is a usual run. The plan run (the accepted run of a workflow named in `after`) gives the story its id. The
+  settings are the story file `story.json` of the switchboard. The old driver has its own **Story**.
+- **Story state** — `.claude/tmp/workflow-runs/story-<plan-run-id>.json`: the ids of the runs of a story, its branch, the commit
+  where it began and the tasks that a human did by hand (`--from`). Only the program writes it. Whether a task is done is read
+  from the state of its run and from git, not from this file.
+- **End run** — the run of the workflow named by `end` in `story.json` (default `story-end`) that judges the whole story:
+  it has a review and may have the full tests. It writes no file and makes no commit. It sees the work from its **review
+  base**. It ends as a stop when it is red.
+- **Fix run** — the run of the workflow named by `fix` in `story.json` that mends what a red end run found. A new end run
+  follows it. One call of the command starts at most `fixes` of them.
+- **Review base** — the commit from which a role that only reads sees the work. For a usual run it is the start of the run. For
+  an end run it is the last accepted commit of the plan run, so work that a human did by hand is seen too. A guard of the run
+  still compares files with the start of the run. A run that goes on with **Resume** keeps its review base.
 
 ## Driver (ADR-0001)
 

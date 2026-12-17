@@ -1,17 +1,19 @@
 /** The hint of `agent-stack switchboard` for a command that the default leaves to the end of a story and the story file of the project does not. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { schemaDir } from "./shape.js";
+import { commandFault } from "./command-check.js";
+import { defaultDir } from "./shape.js";
 import { storyOf } from "./story.js";
 import type { Board } from "./types.js";
 
 /** The names of `atEnd` in the default story file of the package. */
 function defaultAtEnd(): string[] {
-  const story = storyOf(JSON.parse(readFileSync(join(schemaDir(), "default", "story.json"), "utf-8")) as unknown);
+  const story = storyOf(JSON.parse(readFileSync(join(defaultDir(), "story.json"), "utf-8")) as unknown);
   return story?.atEnd ?? [];
 }
 
-const filled = (board: Board, name: string): boolean => (board.commands.get(name) ?? []).some((t) => t.trim() !== "");
+/** A filled command of gates.json: known, not built-in, not empty. */
+const filled = (board: Board, name: string): boolean => board.commands.has(name) && commandFault(board, name) === null;
 
 /**
  * One line for each filled command that the default has in `atEnd` and the story file of the project has not: a command that was

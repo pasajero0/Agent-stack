@@ -9,7 +9,7 @@ import { allowedList } from "../run/core/config/allow-list.js";
 import { FIELDS, numberOf, parseTasks, type Task } from "./plan-parse.js";
 import { verifyProblems } from "./plan-verify.js";
 import type { WorkflowNames } from "../runner/types.js";
-import { isNoCriteria } from "../switchboard/words.js";
+import { isNoCriteria, TASK_VERIFY } from "../switchboard/words.js";
 import { taskPaths } from "../guards/task-paths.js";
 
 const PLAN_NAME = "PLAN.md";
@@ -24,18 +24,18 @@ function missingFields(at: string, t: Task): string[] {
 }
 
 /** Tasks that share one number (Task 02 and Task 2 are one): one line for each number, with the headings as written. */
-function sameNumber(tasks: Task[]): string[] {
+export function sameNumber(tasks: Task[]): string[] {
   const seen = new Map<string, string[]>();
   for (const t of tasks) seen.set(numberOf(t.n), [...(seen.get(numberOf(t.n)) ?? []), `Task ${t.n}`]);
   return [...seen.entries()].filter(([, heads]) => heads.length > 1).map(([n, heads]) => `Task ${n}: the number ${n} is used by more than one task (${heads.join(", ")}); give each task its own number`);
 }
 
-/** A workflow must exist, and must run task-verify: else the Verify of the task would never run. */
+/** A workflow must exist, and must be able to run a task of a story: the reasons come from the switchboard (`faults`), the one place for them. */
 function workflowProblems(at: string, workflow: string, names: WorkflowNames): string[] {
   if (workflow === "") return [];
   if (!names.all.includes(workflow)) return [`${at} Workflow "${workflow}" is not a workflow of the switchboard; it has: ${names.all.join(", ")}`];
-  if (!names.verifying.includes(workflow)) return [`${at} Workflow "${workflow}" does not run task-verify, so its Verify would never run; use one that does: ${names.verifying.join(", ") || "none"}`];
-  return [];
+  const alternatives = names.verifying.length > 0 ? names.verifying.join(", ") : "none";
+  return (names.faults[workflow] ?? []).map((f) => `${at} ${f}${f.includes(`does not run ${TASK_VERIFY}`) ? `; use one that does: ${alternatives}` : ""}`);
 }
 
 /** The criterion ids a task names, and the problems with them. */

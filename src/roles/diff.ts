@@ -16,7 +16,7 @@ interface Part {
   name: string | null;
 }
 
-// A copy of taskDiffText in src/run/flows/task-cycle/review.ts (the runner and its blocks may not import a flow); merge the two when the old driver goes.
+// Started as a copy of taskDiffText in src/run/flows/task-cycle/review.ts (the runner and its blocks may not import a flow). It is no copy now: it keeps a whole new file up to MAX_FILE_CHARS with a note when cut, leaves out acceptance marks, and cuts a diff from a review base at a file border (AC-8). Do not merge the two without those.
 
 function newFile(dir: string, p: string): Part {
   let body: string;

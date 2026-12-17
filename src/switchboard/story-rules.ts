@@ -6,11 +6,6 @@ import type { Board, Step, Workflow } from "./types.js";
 /** One mistake line: the story file, the key, what is wrong and what to write. */
 const say = (board: Board, key: string, text: string): string => `${board.files.story ?? "story.json"}: ${key}: ${text}`;
 
-interface Ctx {
-  board: Board;
-  out: string[];
-}
-
 /** A role "may write" when its `writes` list is not empty; an unknown role is the business of the role rule. */
 const mayWrite = (board: Board, s: Step): boolean => s.role !== undefined && (board.roles?.get(s.role)?.writes.length ?? 0) > 0;
 
@@ -30,13 +25,30 @@ function workflowOf(board: Board, key: string, name: string, out: string[]): Wor
   return null;
 }
 
-function commitRule(c: Ctx, key: string, name: string, w: Workflow): void {
-  if (!w.steps.some(isCommitStep)) c.out.push(say(c.board, key, `"${name}" has no commit step, so its work is never committed; name a workflow with a commit step`));
-}
+/** The one rule "the workflow runs the command of the task": a step has `task-verify` in its `run`. */
+export const runsTaskVerify = (w: Workflow): boolean => w.steps.some(runsVerify);
 
-function gateRule(board: Board, key: string, name: string, out: string[]): void {
+const noCommit = (name: string): string => `the workflow "${name}" has no commit step, so the work of a task is never committed`;
+
+const gateFault = (board: Board, name: string): string | null => {
   const gate = board.gates.get(name);
-  if (gate !== undefined) out.push(say(board, key, `"${name}" has a gate in ${board.files.gates ?? "gates.json"} (after ${gate.join(", ")}); a story starts it with no accepted run; remove the gate`));
+  return gate === undefined ? null : `the workflow "${name}" has a gate in ${board.files.gates ?? "gates.json"} (after ${gate.join(", ")}), and a story starts it with no accepted run`;
+};
+
+/**
+ * Why a workflow cannot run a task of a story, one line each, with no prefix: it has a gate, it has no commit step, it runs no
+ * `task-verify`. None when it can, and none for a name that is no workflow (the caller says that). The one place for the three rules:
+ * the `fix` of the story file and the check of a plan use it.
+ */
+export function taskWorkflowFaults(board: Board, name: string): string[] {
+  const w = board.workflows.get(name);
+  if (w === undefined) return [];
+  const gate = gateFault(board, name);
+  return [
+    ...(gate === null ? [] : [gate]),
+    ...(w.steps.some(isCommitStep) ? [] : [noCommit(name)]),
+    ...(runsTaskVerify(w) ? [] : [`the workflow "${name}" does not run ${TASK_VERIFY}, so the Verify of a task would never run`]),
+  ];
 }
 
 function endRules(board: Board, name: string, w: Workflow, out: string[]): void {
@@ -61,19 +73,17 @@ function atEndRules(board: Board, names: string[], out: string[]): void {
 export function storyRules(board: Board, out: string[]): void {
   const story = board.story;
   if (story === null) return;
-  const c: Ctx = { board, out };
   for (const n of story.after) {
     const w = workflowOf(board, "after", n, out);
-    if (w !== null) commitRule(c, "after", n, w);
+    if (w !== null && !w.steps.some(isCommitStep)) out.push(say(board, "after", `${noCommit(n)}; name a workflow with a commit step`));
   }
   const end = workflowOf(board, "end", story.end, out);
   if (end !== null) endRules(board, story.end, end, out);
-  const fix = workflowOf(board, "fix", story.fix, out);
-  if (fix !== null) {
-    commitRule(c, "fix", story.fix, fix);
-    if (!fix.steps.some(runsVerify)) out.push(say(board, "fix", `"${story.fix}" has no step that runs "${TASK_VERIFY}"; name a workflow that has one, or add it to a step`));
+  if (workflowOf(board, "fix", story.fix, out) !== null) {
+    for (const fault of taskWorkflowFaults(board, story.fix)) out.push(say(board, "fix", `${fault}; name a workflow that can run a task of a story, or change this one`));
   }
-  for (const [key, name] of [["end", story.end], ["fix", story.fix]] as const) if (board.workflows.has(name)) gateRule(board, key, name, out);
+  const endGate = gateFault(board, story.end);
+  if (endGate !== null) out.push(say(board, "end", `${endGate}; remove the gate`));
   out.push(...twice(board, "after", story.after), ...twice(board, "atEnd", story.atEnd));
   atEndRules(board, story.atEnd, out);
 }

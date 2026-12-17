@@ -4,6 +4,23 @@
 
 The runner runs a whole story: the tasks of a plan one after the other, then one review and the full tests.
 
+- **`agent-stack story <plan-run-id> [--from <n>|end]`** (ADR 0021). It runs the tasks of an accepted plan one after the other,
+  each as a usual run. Then an end run reviews the whole story. If the end run is red, a fix run follows, up to `fixes` times.
+  The same command goes on after a stop. `--from` says which tasks a human did by hand; it is refused while files are not committed. Exit codes: 0 done, 1 refused or
+  aborted, 3 a stop. It never pushes, opens no pull request, accepts no run and answers no stop. Not in this release: the
+  program does not watch the build of CI, and does not run the test of a task before the code.
+- **The settings of a story**: `story.json` (named by the key `story` of `switchboard.json`; keys `after`, `atEnd`, `end`,
+  `fix`, `fixes`) and the workflow `story-end` (the steps `review` and `checks`). `generate` and `init` write them; `update`
+  writes only `schema/` and names what is missing. `agent-stack switchboard` checks the file and prints one line for it. A
+  switchboard with no key `story` stays valid. Run `agent-stack update` after the upgrade.
+- **`plan-check` is stricter.** A task with no text is red, and so are two tasks with one number, and a task whose workflow
+  has a gate, makes no commit or does not run `task-verify`.
+- **A run keeps two facts and says it.** A run that goes on with `resume` keeps the commands it leaves out and its review base.
+  A state of 0.7.0 still goes on. A resume that carries one of them says it in a warning. It is refused when the review base is not an ancestor of
+  the base of the run or a left-out command is not in `atEnd` now.
+- **The diff of the end run is cut** at a file border above 400 000 characters; the text names the files left out. The diff of a
+  usual run stays whole.
+
 ## 0.7.0 — The runner: workflows as data, guards around each step, a stop that waits for a human
 
 The content prepared as 0.6.15 is part of this release. Version 0.6.15 was never tagged or published.

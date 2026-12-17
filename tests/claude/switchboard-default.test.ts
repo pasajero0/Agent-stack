@@ -3,7 +3,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { defaultFiles, installSwitchboard, unnamedLines, writeSchemas } from "../../src/claude/switchboard-default.js";
+import { defaultFiles, installSwitchboard, writeSchemas } from "../../src/claude/switchboard-default.js";
+import { unnamedLines } from "../../src/claude/switchboard-missing.js";
 import { loadBoard } from "../../src/switchboard/load.js";
 import { generateCommand } from "../../src/commands/generate.js";
 import { updateCommand } from "../../src/commands/update.js";
@@ -50,9 +51,10 @@ describe("the default switchboard in the templates", () => {
   const parsed = (path: string): Record<string, unknown> => JSON.parse(readFileSync(path, "utf-8")) as Record<string, unknown>;
 
   it.each(BOARD_FILES)("%s is the same as in this repo, but for its $schema key", (name) => {
-    // The story key and the workflow story-end are not in this repo's own switchboard yet.
-    const { $schema: _s, story: _story, "story-end": _end, ...template } = parsed(join(ROOT, "templates/switchboard/default", name));
-    expect(template).toEqual(parsed(join(ROOT, ".agents/switchboard", name)));
+    // This repository leaves the full tests to CI, so its `story-end` differs on purpose: the key `story` and the workflow `story-end`
+    // are left out on both sides. The test is green before and after they are added to this repository's own switchboard.
+    const leave = ({ $schema: _s, story: _story, "story-end": _end, ...rest }: Record<string, unknown>): Record<string, unknown> => rest;
+    expect(leave(parsed(join(ROOT, "templates/switchboard/default", name)))).toEqual(leave(parsed(join(ROOT, ".agents/switchboard", name))));
   });
 
   it.each(BOARD_FILES)("%s has $schema as its first key, pointing into the schema folder", (name) => {

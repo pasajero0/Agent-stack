@@ -22,6 +22,9 @@ export function schemaDir(): string {
   throw new Error("Could not find templates/switchboard; reinstall agent-stack.");
 }
 
+/** The folder of the default switchboard: `default/` inside the schema folder of the package. The one place that builds it. */
+export const defaultDir = (): string => join(schemaDir(), "default");
+
 const ajv = new Ajv({ allErrors: true, verbose: true });
 const compiled = new Map<SchemaName, ValidateFunction>();
 

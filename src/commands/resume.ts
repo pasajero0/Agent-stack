@@ -12,6 +12,7 @@ import { resumeLocked } from "../runner/lock.js";
 import { jobOfState, prepareResume, type ResumePlan } from "../runner/resume-checks.js";
 import { WORKFLOW_RUNS_DIR } from "../journal/run-folder.js";
 import { STATE_FILE } from "../runner/state.js";
+import { storyOfRun } from "../runner/story-state.js";
 import type { Deps, StepLine } from "../runner/types.js";
 import { askHuman } from "../utils/ask-human.js";
 import { outOf } from "../utils/out-of.js";
@@ -107,6 +108,9 @@ async function goOn(id: string, plan: ResumePlan, g: Going, out: (line: string) 
   const end = ending(answer, join(g.folder, "journal.jsonl"), id, REFUSAL);
   for (const l of end.lines) out(l);
   if (seen.length > 0) out(totalText(seen));
+  // A run of a story that is done goes on with the story, not with `accept`.
+  const story = answer.kind === "done" ? storyOfRun(g.dir, id) : undefined;
+  if (story !== undefined) out(`next: agent-stack story ${story}`);
   return end.code;
 }
 
