@@ -45,5 +45,11 @@
       { "step": "review",   "role": "plan-reviewer",   "onRed": "split" },
       { "step": "commit" }
     ]
+  },
+  "story-end": {
+    "steps": [
+      { "step": "review",   "role": "code-reviewer" },
+      { "step": "checks",   "run": ["test"] }
+    ]
   }
 }

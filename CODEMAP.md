@@ -464,12 +464,17 @@ Layer: shared kernel takes only helpers
 
 Layer: switchboard takes nothing of the runner
 
+- `command-check.ts` — What is wrong with a command name that a step (`run`) or the story file (`atEnd`) uses: the one place that decides it.
 - `diagram.ts` — Draws the Board as Mermaid text: a box per step in order, an arrow back per onRed, a hexagon for the stops.
 - `index-file.ts` — The index of the switchboard, `switchboard.json`: which files the switchboard is made of, and the checks of its paths.
 - `load.ts` — Reads the switchboard files and gates.json of a project, checks their shape, and builds the Board from what is usable.
 - `old-names.ts` — The names of the switchboard before 0.7.0: a switchboard that still has one is refused with one line that says what to rename.
 - `rules.ts` — Rules 2 to 8 of the switchboard: the checks that cross two places (a step and a role, a step and gates.json).
 - `shape.ts` — Checks the shape of a switchboard file against its JSON Schema (ajv) and turns each ajv error into one line.
+- `story-hint.ts` — The hint of `agent-stack switchboard` for a command that the default leaves to the end of a story and the story file of the project does not.
+- `story-rules.ts` — The rules of the story file: each name must be a workflow or a command that suits its place, and each line says what to write.
+- `story.ts` — The story file of the switchboard (`story.json`): what the shape check let through becomes a `Story`, and the line the command prints.
+- `strings.ts` — The texts of a list; anything else in it, or no list at all, gives none.
 - `suggest.ts` — The hint at the end of a message about a word that is not allowed: the nearest allowed word, or the list.
 - `types.ts` — The shapes the switchboard files are read into: only what the checks and the diagram need.
 - `words.ts` — The words of the switchboard files that the rules check and the runner acts on.
@@ -526,7 +531,7 @@ Layer: helpers take nothing
 - src/commands → src/run/reports/stats: 3
 - src/commands → src/runner: 6
 - src/commands → src/shared: 3
-- src/commands → src/switchboard: 5
+- src/commands → src/switchboard: 7
 - src/commands → src/usage: 4
 - src/commands → src/utils: 21
 - src/detect → src/utils: 1
@@ -536,7 +541,7 @@ Layer: helpers take nothing
 - src/guards → src/run/blocks/check: 10
 - src/guards → src/run/core/run-file: 1
 - src/guards → src/shared: 3
-- src/guards → src/switchboard: 5
+- src/guards → src/switchboard: 4
 - src/guards → src/utils: 7
 - src/journal → src/run/adapters/env: 1
 - src/journal → src/run/adapters/git: 1
@@ -685,7 +690,7 @@ Layer: helpers take nothing
 - src/runner → src/utils: 3
 - src/shared → src/utils: 1
 - src/switchboard → src/run/core/config: 1
-- src/switchboard → src/utils: 1
+- src/switchboard → src/utils: 3
 - src/usage → src/utils: 2
 
 ## Blocks

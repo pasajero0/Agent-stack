@@ -7,6 +7,9 @@ import { outOf } from "../utils/out-of.js";
 import { drawBoard, gatedName } from "../switchboard/diagram.js";
 import { loadBoard } from "../switchboard/load.js";
 import { checkRules } from "../switchboard/rules.js";
+import { storyHintLines } from "../switchboard/story-hint.js";
+import { storyLine } from "../switchboard/story.js";
+import type { Board, Warning } from "../switchboard/types.js";
 
 export interface SwitchboardOptions {
   diagram?: boolean;
@@ -33,8 +36,15 @@ export async function switchboardCommand(options: SwitchboardOptions, io: Switch
     for (const l of drawBoard(board, found.warnings)) out(l);
     return 0;
   }
-  for (const [name, p] of board.workflows) out(`${gatedName(name, board.gates.get(name))}: ${p.steps.map((s) => s.step).join(" → ")}`);
-  for (const w of found.warnings) out(`warning: ${board.files.workflows}: ${w.workflow}: ${w.text}`);
-  laterCommandLines(dir).forEach(out);
+  printBoard(board, found.warnings, dir, out);
   return 0;
+}
+
+/** One line per workflow, the line of the story when there is one, the warnings, then the hints for commands that were filled later. */
+function printBoard(board: Board, warnings: Warning[], dir: string, out: (line: string) => void): void {
+  for (const [name, p] of board.workflows) out(`${gatedName(name, board.gates.get(name))}: ${p.steps.map((s) => s.step).join(" → ")}`);
+  if (board.story !== null) out(storyLine(board.story));
+  for (const w of warnings) out(`warning: ${board.files.workflows}: ${w.workflow}: ${w.text}`);
+  laterCommandLines(dir).forEach(out);
+  storyHintLines(board).forEach(out);
 }

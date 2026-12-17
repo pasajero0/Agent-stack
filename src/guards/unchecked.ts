@@ -1,6 +1,5 @@
 /** Code that no check saw: the run still ends as done, but it has no guarantees. */
-import { isCommitStep } from "../switchboard/rules.js";
-import { GENERATE, isCheck, WRITE } from "../switchboard/words.js";
+import { GENERATE, isCheck, isCommitStep, WRITE } from "../switchboard/words.js";
 import { taskPaths } from "./task-paths.js";
 import type { CommandRecord, Run } from "../runner/types.js";
 import { stepWritesCode, wordOf } from "./writes.js";

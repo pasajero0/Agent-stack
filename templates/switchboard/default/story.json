@@ -1,0 +1,8 @@
+{
+  "$schema": "./schema/story.schema.json",
+  "after": ["plan"],
+  "atEnd": ["test"],
+  "end": "story-end",
+  "fix": "task",
+  "fixes": 1
+}

@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { startCommand } from "../../src/commands/start.js";
-import { git, play, put, quiet, repo, writes } from "../runner/cycle-fixtures.js";
+import { git, play, put, quiet, repo, workflows, writes } from "../runner/cycle-fixtures.js";
 import { cleanProjects } from "../runner/fixtures.js";
 import { cleanFakes, doneWith, fake, reviewWith, roleRepo } from "../runner/role-fixtures.js";
 
@@ -61,6 +61,29 @@ describe("the copy of the switchboard in the run folder", () => {
       const { answer } = await play(dir, { implementer: [writes(dir)] });
       if (answer.kind === "refused") throw new Error(answer.reasons.join(";"));
       expect(answer.switchboard).toMatch(/^[0-9a-f]{64}$/);
+      hashes.push(answer.switchboard ?? "");
+    }
+    expect(hashes[0]).toBe(hashes[1]);
+    expect(hashes[2]).not.toBe(hashes[0]);
+  });
+
+  it("story1 AC-1: the copy and the hash hold the story file when the index names one", async () => {
+    const story = JSON.stringify({ after: ["plan"], atEnd: [], end: "story-end", fix: "task", fixes: 0 });
+    const flows = { ...workflows(), plan: { steps: [{ step: "write", role: "implementer" }, { step: "commit" }] }, "story-end": { steps: [{ step: "review", role: "code-reviewer" }] } };
+    const hashes: string[] = [];
+    for (const text of [story, story, story.replace('"fixes":0', '"fixes":2')]) {
+      const dir = repo({ workflows: flows });
+      put(dir, `${BOARD}/switchboard.json`, JSON.stringify({ workflows: "./workflows.json", roles: "./roles.json", story: "./story.json" }));
+      put(dir, `${BOARD}/story.json`, text);
+      const { answer } = await play(dir, { implementer: [writes(dir)] });
+      if (answer.kind === "refused") throw new Error(answer.reasons.join(";"));
+      expect(readdirSync(join(dir, FOLDER)).sort()).toEqual(["roles.json", "story.json", "switchboard.json", "workflows.json"]);
+      expect(readFileSync(join(dir, FOLDER, "story.json"), "utf8")).toBe(text);
+      const sha = createHash("sha256");
+      for (const f of ["switchboard/switchboard.json", "switchboard/workflows.json", "switchboard/roles.json", "switchboard/story.json", "commands.json"]) {
+        sha.update(`${f}\0`).update(readFileSync(join(dir, RUN, f))).update("\0");
+      }
+      expect(answer.switchboard).toBe(sha.digest("hex"));
       hashes.push(answer.switchboard ?? "");
     }
     expect(hashes[0]).toBe(hashes[1]);

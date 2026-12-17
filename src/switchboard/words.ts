@@ -57,3 +57,6 @@ export const hasNoCriteriaLine = (text: string): boolean =>
     const value = /^\s*(?:[-*]\s+)?[*`]*Criteria[*`]*\s*:[*`]*\s*(.*)$/.exec(l)?.[1];
     return value !== undefined && isNoCriteria(value);
   });
+
+/** The commit step is the one with no role and no run: it commits what the steps before it made. The one place that says it. */
+export const isCommitStep = (s: { role?: string; run?: string[] }): boolean => s.role === undefined && s.run === undefined;

@@ -1,6 +1,6 @@
 /** The runner: walks the steps of one workflow in the order of the file; one task in, a commit or a stop for a human out. */
 import { dirtyPaths } from "../run/adapters/git/git.js";
-import { isCommitStep } from "../switchboard/rules.js";
+import { isCommitStep } from "../switchboard/words.js";
 import type { Step } from "../switchboard/types.js";
 import type { StopName } from "../switchboard/words.js";
 import { isMarkPath } from "../guards/acceptance-mark.js";

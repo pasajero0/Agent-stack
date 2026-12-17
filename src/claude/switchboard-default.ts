@@ -8,7 +8,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { oldNameMistake } from "../switchboard/old-names.js";
 import { BOARD_DIR, INDEX_FILE, SCHEMA_DIR, isPlainName } from "../switchboard/index-file.js";
-import { schemaDir } from "../switchboard/shape.js";
+import { SCHEMA_NAMES, schemaDir } from "../switchboard/shape.js";
 import { ACCEPTED_DIR } from "../guards/acceptance-mark.js";
 import { isBuiltIn } from "../switchboard/words.js";
 import { isRecord } from "../utils/is-record.js";
@@ -69,11 +69,24 @@ function adaptWorkflows(workflows: unknown, commands: Record<string, unknown>): 
   return out;
 }
 
-/** The default files, ready to write: the workflows adapted to `commands` of the project, the others as they are. `dir` is a test seam: where the default is read from. */
+/** The default story file with every name in `atEnd` left out whose command is empty or missing: the same rule as for a `run` list. Input is not changed. */
+function adaptStory(story: unknown, commands: Record<string, unknown>): unknown {
+  if (!isRecord(story) || !Array.isArray(story["atEnd"])) return story;
+  return { ...story, atEnd: story["atEnd"].filter((n) => typeof n === "string" && !isBuiltIn(n) && hasCommand(commands[n])) };
+}
+
+/** What each default file becomes for the commands of the project; a file with no entry is written as it is. */
+const ADAPT: Record<string, (value: unknown, commands: Record<string, unknown>) => unknown> = {
+  "workflows.json": adaptWorkflows,
+  "story.json": adaptStory,
+};
+
+/** The default files, ready to write: the workflows and the story file adapted to `commands` of the project, the others as they are. `dir` is a test seam: where the default is read from. */
 export function defaultFiles(commands: Record<string, unknown>, dir: string = defaultDir()): GeneratedFile[] {
-  return ["switchboard.json", "workflows.json", "roles.json", "gates.json"].map((name) => {
+  return ["switchboard.json", "workflows.json", "roles.json", "gates.json", "story.json"].map((name) => {
     const text = readFileSync(join(dir, name), "utf-8");
-    const content = name === "workflows.json" ? JSON.stringify(adaptWorkflows(JSON.parse(text), commands), null, 2) + "\n" : text;
+    const adapt = ADAPT[name];
+    const content = adapt === undefined ? text : JSON.stringify(adapt(JSON.parse(text), commands), null, 2) + "\n";
     return { path: `${BOARD_DIR}/${name}`, content, action: "create" };
   });
 }
@@ -160,6 +173,9 @@ const DESCRIBE: Record<Key, (name: string, entry: unknown) => string> = {
 
 const ADD = "add it by hand if you want it";
 
+/** The key `story` of the index has no entries to compare: only the key itself can be missing. */
+const STORY_WHAT = "a story file (the key story, with the workflow story-end)";
+
 /** The workflows that a default gate waits for. */
 const afterOf = (entry: unknown): string[] =>
   isRecord(entry) && Array.isArray(entry["after"]) ? entry["after"].filter((n): n is string => typeof n === "string") : [];
@@ -211,17 +227,16 @@ export function unnamedLines(projectDir: string): string[] {
       if (typeof file !== "string") return [`switchboard: the default has ${what}; your ${INDEX_FILE} names none — ${ADD}`];
       return missingEntries(projectDir, key, file, have);
     });
+    if (typeof index["story"] !== "string") lines.push(`switchboard: the default has ${STORY_WHAT}; your ${INDEX_FILE} names none — ${ADD}`);
     return lines.length === 0 ? [] : [...lines, `schema: ${BOARD_DIR}/${SCHEMA_DIR}/ — read it to see every field`];
   } catch {
     return [];
   }
 }
 
-const SCHEMAS = ["switchboard", "workflows", "roles", "gates"];
-
 /** The schema files of the package, as files of the project: `.agents/switchboard/schema/<name>.schema.json`. */
 function schemaFiles(): GeneratedFile[] {
-  return SCHEMAS.map((n) => ({
+  return SCHEMA_NAMES.map((n) => ({
     path: `${BOARD_DIR}/${SCHEMA_DIR}/${n}.schema.json`,
     content: readFileSync(join(schemaDir(), `${n}.schema.json`), "utf-8"),
     action: "create",

@@ -5,7 +5,9 @@ import { fileURLToPath } from "node:url";
 import Ajv, { type ErrorObject, type ValidateFunction } from "ajv";
 import { hint } from "./suggest.js";
 
-export type SchemaName = "switchboard" | "workflows" | "roles" | "gates";
+/** The names of the schema files, one per file of the switchboard. */
+export const SCHEMA_NAMES = ["switchboard", "workflows", "roles", "gates", "story"] as const;
+export type SchemaName = (typeof SCHEMA_NAMES)[number];
 
 /** Keys that a workflow once had and has not now: each is a mistake that says to remove it, and is never read. */
 const REMOVED = ["stops", "questions"];

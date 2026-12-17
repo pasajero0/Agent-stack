@@ -21,7 +21,7 @@ function installed(commands: Record<string, unknown>): unknown {
   const dir = mkdtempSync(join(tmpdir(), "plan-norms-default-"));
   made.push(dir);
   mkdirSync(dir, { recursive: true });
-  for (const n of ["switchboard.json", "workflows.json", "roles.json", "gates.json"]) writeFileSync(join(dir, n), readFileSync(join(DEFAULT, n)));
+  for (const n of ["switchboard.json", "workflows.json", "roles.json", "gates.json", "story.json"]) writeFileSync(join(dir, n), readFileSync(join(DEFAULT, n)));
   const file = defaultFiles(commands, dir).find((f) => f.path.endsWith("/workflows.json"))!;
   return JSON.parse(file.content);
 }

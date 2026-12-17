@@ -15,7 +15,7 @@ import { HEALTH_SCRIPT, isBroken } from "../checks/norms.js";
 import { runHealth } from "../checks/norms-run.js";
 import { baseProblem, stepProblem } from "./resume-trust.js";
 import { shellWord } from "../shared/shell-word.js";
-import { isCommitStep } from "../switchboard/rules.js";
+import { isCommitStep } from "../switchboard/words.js";
 import { WORKFLOW_RUNS_DIR, runFolder } from "../journal/run-folder.js";
 import { start } from "./start.js";
 import { readState, STATE_FILE, type RunState } from "./state.js";

@@ -1,7 +1,9 @@
 /** Rules 2 to 8 of the switchboard: the checks that cross two places (a step and a role, a step and gates.json). */
+import { commandFault, commandNames } from "./command-check.js";
 import { hint } from "./suggest.js";
 import type { Board, Workflow, Role, Step, Warning } from "./types.js";
-import { isBuiltIn, isCheck, NORMS, WRITE_WORDS } from "./words.js";
+import { storyRules } from "./story-rules.js";
+import { isBuiltIn, isCheck, isCommitStep, NORMS, WRITE_WORDS } from "./words.js";
 
 export interface Findings {
   mistakes: string[];
@@ -31,15 +33,10 @@ function roleRule(ctx: Ctx, s: Step, at: string): void {
 }
 
 function runRule(ctx: Ctx, s: Step, at: string): void {
-  const names = [...ctx.board.commands.keys()];
   for (const r of s.run ?? []) {
-    if (isBuiltIn(r) || ctx.board.gatesProblem !== undefined) continue;
-    const texts = ctx.board.commands.get(r);
-    if (texts === undefined) {
-      ctx.out.push(`${at} has run "${r}", which is not in gates.json → commands; it has: ${names.length > 0 ? names.join(", ") : "none"}`);
-    } else if (!texts.some((t) => t.trim() !== "")) {
-      ctx.out.push(`${at} has run "${r}", but commands.${r} in gates.json is empty; write the command, or remove "${r}" from the step`);
-    }
+    const fault = commandFault(ctx.board, r);
+    if (fault === "missing") ctx.out.push(`${at} has run "${r}", which is not in gates.json → commands; it has: ${commandNames(ctx.board)}`);
+    else if (fault === "empty") ctx.out.push(`${at} has run "${r}", but commands.${r} in gates.json is empty; write the command, or remove "${r}" from the step`);
   }
 }
 
@@ -101,9 +98,11 @@ function neverBack(name: string, p: Workflow): Warning[] {
 }
 
 function gatesRule(board: Board, out: string[]): void {
-  const needs = [...board.workflows.values()].some((p) => p.steps.some((s) => (s.run ?? []).some((r) => !isBuiltIn(r))));
-  if (board.gatesProblem !== undefined && needs) {
-    out.push(`gates.json: ${board.gatesProblem}; the "run" names are checked against its "commands": write .claude/gates.json with a "commands" key`);
+  const runs = [...board.workflows.values()].some((p) => p.steps.some((s) => (s.run ?? []).some((r) => !isBuiltIn(r))));
+  const atEnd = (board.story?.atEnd ?? []).some((n) => !isBuiltIn(n));
+  if (board.gatesProblem !== undefined && (runs || atEnd)) {
+    const names = atEnd ? `the "run" names and the names in atEnd of ${board.files.story ?? "the story file"}` : 'the "run" names';
+    out.push(`gates.json: ${board.gatesProblem}; ${names} are checked against its "commands": write .claude/gates.json with a "commands" key`);
   }
 }
 
@@ -129,9 +128,6 @@ function writesRule(board: Board, out: string[]): void {
     });
   }
 }
-
-/** The commit step is the one with no role and no run: it commits what the steps before it made. The one place that says it. */
-export const isCommitStep = (s: Pick<Step, "role" | "run">): boolean => s.role === undefined && s.run === undefined;
 
 /** A run with no commit cannot be accepted, so a gate that waits only for workflows with no commit step never opens. */
 function neverOpens(board: Board, after: string[]): boolean {
@@ -185,6 +181,7 @@ export function checkRules(board: Board): Findings {
   gatesRule(board, mistakes);
   gateRules(board, mistakes);
   writesRule(board, mistakes);
+  storyRules(board, mistakes);
   for (const [name, p] of board.workflows) {
     workflowRules(board, name, p, mistakes);
     warnings.push(...unguarded(name, p, board), ...neverBack(name, p));

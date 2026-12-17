@@ -75,6 +75,7 @@ describe("a new project: no linter, no generator", () => {
     expect(readdirSync(join(dir, ".agents/switchboard/schema")).sort()).toEqual([
       "gates.schema.json",
       "roles.schema.json",
+      "story.schema.json",
       "switchboard.schema.json",
       "workflows.schema.json",
     ]);
@@ -83,6 +84,7 @@ describe("a new project: no linter, no generator", () => {
     expect(readdirSync(join(dir, ".claude/tmp/workflow-runs/t1/switchboard")).sort()).toEqual([
       "gates.json",
       "roles.json",
+      "story.json",
       "switchboard.json",
       "workflows.json",
     ]);
