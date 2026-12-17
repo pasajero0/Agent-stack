@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2 (unreleased)
+
+The live checks of a release run with one command.
+
 ## 0.7.1 — The runner runs a whole story: the tasks of a plan one after the other, then one review and the full tests
 
 Run `agent-stack update` after the upgrade. It names what is missing in the switchboard for a story.
