@@ -3,6 +3,7 @@
  * `agent-stack resume`. It is written before the first step and after each step, so a crash or a kill is covered too.
  */
 import { readFileSync } from "node:fs";
+import { isTexts } from "../shared/is-texts.js";
 import { isRecord } from "../utils/is-record.js";
 import { writeAtomic } from "../utils/write-atomic.js";
 import { STOP_NAMES, type StopName } from "../switchboard/words.js";
@@ -52,7 +53,6 @@ export interface RunState {
   treeNow: string;
 }
 
-const isTexts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 const isText = (v: unknown): v is string => typeof v === "string";
 const isNullable = (v: unknown, is: (x: unknown) => boolean): boolean => v === null || is(v);
 

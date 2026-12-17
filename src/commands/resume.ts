@@ -6,7 +6,7 @@
  */
 import { join } from "node:path";
 import { claudeRoles } from "../roles/call-role.js";
-import { insideClaudeCode, ownTerminal } from "../guards/human.js";
+import { notAHuman, ownTerminal } from "../guards/human.js";
 import { totalText } from "../journal/journal.js";
 import { resumeLocked } from "../runner/lock.js";
 import { jobOfState, prepareResume, type ResumePlan } from "../runner/resume-checks.js";
@@ -35,7 +35,7 @@ export interface ResumeIo {
   signal?: AbortSignal;
   /** Tests give fakes of keep awake, the process list and the load source; else the real ones. */
   machine?: Pick<Deps, "keepAwake" | "processes" | "load" | "env">;
-  /** The environment the check of `CLAUDECODE` reads; tests give their own. */
+  /** The environment the check of a human reads; tests give their own. */
   human?: Record<string, string | undefined>;
   /** Is stdin a terminal; tests say. */
   tty?: boolean;
@@ -54,7 +54,7 @@ const refusal = (reasons: string[]): string[] => [`refused: ${REFUSAL}`, ...reas
 async function rulesYes(id: string, files: string[], io: ResumeIo, out: (line: string) => void): Promise<string[] | null> {
   out("these rule files differ from the start of the run:");
   for (const f of files) out(`rule file: ${f}`);
-  if (insideClaudeCode(io.human ?? process.env)) return [`${ownTerminal(`agent-stack resume ${id}`)} (a rule file changed: ${files.join(", ")})`];
+  if (notAHuman(io.human ?? process.env)) return [`${ownTerminal(`agent-stack resume ${id}`, io.human ?? process.env)} (a rule file changed: ${files.join(", ")})`];
   if ((io.tty ?? process.stdin.isTTY) !== true) return [`there is no terminal to ask in; a rule file changed (${files.join(", ")}): run agent-stack resume ${id} in your own terminal`];
   const answer = await (io.ask ?? askHuman)(`Go on with run ${id} and these rule files? Type yes: `);
   return answer.trim() === "yes" ? null : [`not confirmed: run ${id} did not go on; nothing is written`];

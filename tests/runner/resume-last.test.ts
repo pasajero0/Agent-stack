@@ -21,10 +21,11 @@ describe("N2 and W-c: a hidden commit needs a run that was `running` at the comm
     expect(text).toContain(`git reset --soft ${last}`);
   });
 
+  // Brief 23a, item 7: a run killed in the commit step was at work (`atWork: true`); the old forged state said false, and a commit of a human then passed for its own.
   it("a run that was killed at the commit step, with the commit after it, still goes on (W2)", async () => {
     const dir = repo({ workflows: workflows([{ step: "code", role: "implementer" }, { step: "commit" }, { step: "review", role: "code-reviewer" }]) });
     await launch(dir, { implementer: [writes(dir)], "code-reviewer": [blocked] }, { task: { verify: "" } });
-    forge(dir, { lastCommit: git(dir, "rev-parse", "HEAD~1"), at: 1, step: "commit", status: "running", stop: null, records: stateOf(dir).records.slice(0, 1) });
+    forge(dir, { lastCommit: git(dir, "rev-parse", "HEAD~1"), at: 1, step: "commit", status: "running", stop: null, atWork: true, records: stateOf(dir).records.slice(0, 1) });
     put(dir, ".claude/tmp/runs/lock", JSON.stringify({ id: RID, pid: 2 ** 22 + 12345 }));
     expect((await resume(dir, {})).code).toBe(0);
   });

@@ -1,4 +1,4 @@
-/** Last fix round of brief 20: the acceptance marks are no hand change, and no change of rule files, at a resume. */
+/** Last fix round of brief 20: the acceptance marks are no hand change at a resume. Brief 23a: they are a change of rule files, and need the yes of a human. */
 import { afterEach, describe, expect, it } from "vitest";
 import { git, put, repo, writes, type Play } from "./cycle-fixtures.js";
 import { cleanProjects } from "./fixtures.js";
@@ -28,19 +28,22 @@ describe("W-a: the acceptance marks are no hand change", () => {
     const r = await resume(dir, {});
     expect(r.code).toBe(0);
     expect(r.text).not.toContain("by hand");
-    expect(r.text).not.toContain("r-20261215-100000.json");
+    // Brief 23a: a mark is a rule file (a role could forge it), so it is named as one, and not as a file changed by hand.
+    expect(r.text).toContain(`rule file: ${MARK}`);
+    expect(r.text).not.toMatch(/warning: .*r-20261215-100000\.json/);
     expect(r.calls.map((c) => c.name)).toEqual(["code-reviewer"]);
     expect(r.text.match(/step checks/g)).toBeNull();
   });
 });
 
-describe("W-b: `.agents/accepted/` is no change of rule files at a resume", () => {
-  it("a mark of another run after the stop: the resume needs no yes", async () => {
+describe("W-b: `.agents/accepted/` is a change of rule files at a resume (brief 23a, item 1)", () => {
+  it("a mark of another run after the stop: the resume needs the yes of a human at a terminal", async () => {
     const dir = await stopped(false);
     put(dir, MARK, "{}\n");
     const asked: string[] = [];
     const r = await resume(dir, {}, {}, { io: { ask: (q) => (asked.push(q), Promise.resolve("yes")), tty: false } });
-    expect(r.code).toBe(0);
+    expect(r.code).toBe(1);
+    expect(r.text).toContain(MARK);
     expect(asked).toEqual([]);
   });
 

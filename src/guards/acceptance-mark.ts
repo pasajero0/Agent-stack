@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { git } from "../run/adapters/git/git.js";
 import { isRunId } from "../run/core/run-file/store.js";
+import { isTexts } from "../shared/is-texts.js";
 import { isRecord } from "../utils/is-record.js";
 
 export const ACCEPTED_DIR = ".agents/accepted";
@@ -23,8 +24,6 @@ export const markPath = (dir: string, id: string): string => join(dir, ACCEPTED_
 
 /** A path as a literal git pathspec (`[` and `*` are not globs). The same rule as `lit` in src/run/adapters/git/git.ts; the two merge when the old driver goes. */
 const literal = (path: string): string => `:(literal)${path}`;
-
-const isTexts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 
 /** A commit is hex only, so that a mark cannot put an option into a git command. */
 const isSha = (v: string): boolean => /^[0-9a-f]{7,64}$/.test(v);
@@ -57,8 +56,11 @@ export function readMark(dir: string, id: string): { mark: Mark } | { why: strin
   return { mark: data };
 }
 
-/** Why the accepted result is no longer what the human saw; null when HEAD has every commit and the files are the same. */
-function changedAfter(dir: string, mark: Mark): string | null {
+/** `until` comes from a state file that a role can write: only HEAD or a real commit reaches git; else null. */
+const commitOf = (dir: string, until: string): string | null => (until === "HEAD" ? "HEAD" : resolveCommit(dir, until));
+
+/** Why the accepted result is no longer what the human saw; null when HEAD has every commit and the files are the same at `until`. */
+function changedAfter(dir: string, mark: Mark, until: string): string | null {
   for (const c of mark.commits) {
     const full = resolveCommit(dir, c);
     if (full === null) return `the accepted commit ${c.slice(0, 7)} of run ${mark.run} is not a commit of this repository; the mark is not usable`;
@@ -68,23 +70,34 @@ function changedAfter(dir: string, mark: Mark): string | null {
   }
   const last = mark.commits.at(-1) ?? "";
   if (mark.files.length === 0) return null;
+  const full = commitOf(dir, until);
+  if (full === null) return `the base ${until.slice(0, 40)} of the run is not a commit of this repository; the accepted result of run ${mark.run} cannot be compared`;
   // `-z`: a name with a non-ASCII byte or a quote is not C-quoted; `lit`: a name with `[` or `*` is a path, not a glob.
-  const diff = git(dir, ["diff", "--name-only", "--no-renames", "-z", last, "HEAD", "--", ...mark.files.map(literal)]);
+  const diff = git(dir, ["diff", "--name-only", "--no-renames", "-z", last, full, "--", ...mark.files.map(literal)]);
   if (!diff.ok) return `git could not compare the accepted files of run ${mark.run} with HEAD (${diff.stderr.trim()})`;
   const changed = diff.stdout.split("\0").filter((l) => l !== "");
-  return changed.length === 0 ? null : `the accepted result of run ${mark.run} changed after the yes: ${changed.join(", ")} differ between ${last.slice(0, 7)} and HEAD; accept a new run, or restore the files`;
+  return changed.length === 0 ? null : `the accepted result of run ${mark.run} changed after the yes: ${changed.join(", ")} differ between ${last.slice(0, 7)} and ${until === "HEAD" ? "HEAD" : until.slice(0, 7)}; accept a new run, or restore the files`;
 }
 
 /** The line that tells the task what it builds on. */
 export const acceptedLine = (mark: Mark): string => `Accepted input (run ${mark.run}, workflow ${mark.workflow}, accepted by a human): ${mark.files.join(", ")}.`;
+
+/** What the start was given for the gate: `run` is `--after`; `until` is the commit the accepted files are compared at (HEAD when absent). */
+export interface Given {
+  run: string | undefined;
+  until?: string;
+}
 
 export type GateCheck = { problems: string[] } | { mark: Mark | null };
 
 /**
  * The gate of a start. `after` is the list of the gate of the workflow (undefined: no gate); `given` is the run id of `--after`.
  * Nothing is written. `mark` is the accepted run when the start may go on, and null when the workflow has no gate.
+ * `until`: the commit the accepted files are compared at; a resume gives the base of the run, because the commits of the run itself
+ * may touch an accepted file. A first start compares at HEAD, which is its base.
  */
-export function gateCheck(dir: string, workflow: string, after: string[] | undefined, given: string | undefined): GateCheck {
+export function gateCheck(dir: string, workflow: string, after: string[] | undefined, asked: Given): GateCheck {
+  const { run: given, until = "HEAD" } = asked;
   if (after === undefined) {
     return given === undefined ? { mark: null } : { problems: [`--after is given, but the workflow "${workflow}" has no gate; leave out --after`] };
   }
@@ -97,6 +110,6 @@ export function gateCheck(dir: string, workflow: string, after: string[] | undef
   if (!after.includes(read.mark.workflow)) {
     return { problems: [`run ${given} is a run of "${read.mark.workflow}"; the workflow "${workflow}" waits for a run of: ${after.join(", ")}`] };
   }
-  const changed = changedAfter(dir, read.mark);
+  const changed = changedAfter(dir, read.mark, until);
   return changed === null ? { mark: read.mark } : { problems: [changed] };
 }

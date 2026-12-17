@@ -77,7 +77,7 @@ function noText(projectDir: string, workflow: string, out: (line: string) => voi
     return;
   }
   if (!board.workflows.has(workflow)) {
-    out(`refused: ${unknownWorkflow(board, workflow)}`);
+    out(`refused: ${unknownWorkflow(board.files.workflows, [...board.workflows.keys()], workflow)}`);
     return;
   }
   out(`refused: give the task text after the workflow name "${workflow}"; the workflows: ${[...board.workflows.keys()].join(", ")}; ${START_EXAMPLE}`);

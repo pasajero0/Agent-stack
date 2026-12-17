@@ -1,11 +1,12 @@
 /** Runs one step. Its keys in the file decide the kind: `role` calls a role, `run` runs commands, neither commits. */
 import { commitPaths, mustGit, normaliseHeader } from "../run/adapters/git/git.js";
+import { isCommitStep } from "../switchboard/rules.js";
 import type { Step } from "../switchboard/types.js";
 import { commandStep } from "../checks/commands.js";
 import { changedSince, treeNow } from "../guards/watch.js";
 import { taskPaths } from "../guards/task-paths.js";
 import type { CommandRecord, Deps, RoleAnswer, RoleRequest, Run, StepResult, Task } from "./types.js";
-import { afterRole, beforeCommit, fresh, noted, wrongFiles } from "../guards/writes.js";
+import { afterRole, beforeCommit, fresh, noted, stepWritesCode, wrongFiles } from "../guards/writes.js";
 
 /** Calls a role and says which files it changed during the call, and the tree before the call. */
 async function callRole(dir: string, request: RoleRequest, deps: Deps, heard: Heard): Promise<{ answer: RoleAnswer; wrote: string[]; before: string }> {
@@ -26,13 +27,9 @@ function heardFacts(heard: Heard): Pick<StepResult, "questions" | "call"> {
   return { ...(answer?.questions === undefined ? {} : { questions: answer.questions }), ...(answer?.call === undefined ? {} : { call: answer.call }) };
 }
 
-/** The commands of the steps after the last step of a writer, in the order they ran; `afterWriter` is false when no writer ran yet. */
+/** The commands of the steps after the last step that writes code, in the order they ran; `afterWriter` is false when no such step ran yet. A step that writes only docs does not reset them. */
 function ranSinceWriter(run: Run): { ran: CommandRecord[]; afterWriter: boolean } {
-  const isWriter = (step: string): boolean => {
-    const role = run.workflow.steps.find((s) => s.step === step)?.role;
-    return role !== undefined && (run.roles.get(role)?.writes.length ?? 0) > 0;
-  };
-  const last = run.records.map((r) => isWriter(r.step)).lastIndexOf(true);
+  const last = run.records.map((r) => stepWritesCode(run, r.step)).lastIndexOf(true);
   // Records before `checksFrom` ran before a human changed code by hand: they are no check of this code.
   const from = Math.max(last + 1, run.checksFrom);
   return { ran: run.records.slice(from).flatMap((r) => r.commands ?? []), afterWriter: last !== -1 || run.checksFrom > 0 };
@@ -100,11 +97,11 @@ function commitStep(run: Run): StepResult {
 export async function runStep(run: Run, step: Step, deps: Deps): Promise<StepResult> {
   const heard: Heard = {};
   try {
+    // Only the step with the reserved name "commit" has neither key: the start refuses any other one (rules.ts), so a step
+    // that forgot its role does not become a commit.
+    if (isCommitStep(step)) return commitStep(run);
     if (step.role !== undefined) return await roleStep(run, { name: step.role, step: step.step }, deps, heard);
-    if (step.run !== undefined) return await commandStep(run, step.run);
-    // Only the step with the reserved name "commit" comes here: the start refuses any other step with neither key
-    // (rules.ts), so a step that forgot its role does not become a commit.
-    return commitStep(run);
+    return await commandStep(run, step.run ?? []);
   } catch (e) {
     return { outcome: "blocked", reason: `an error in the step: ${e instanceof Error ? e.message : String(e)}`, ...heardFacts(heard) };
   }

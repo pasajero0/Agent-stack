@@ -77,6 +77,7 @@ Layer: installer does not use the driver
 - `hooks-block.ts` — The hooks block of settings.json: which hook script runs on which Claude Code event.
 - `permissions.ts` — The channels that go past the OS sandbox (Bash only): Claude in Chrome tools, WebFetch and MCP tools; and the release branch push, the one push guard-bash lets through to these rules.
 - `provider.ts` — The Claude Code provider: it detects the install and adds or removes MCP servers through the `claude` command.
+- `repo-root.ts` — Is the folder the root of its git repository?
 - `sandbox-merge.ts` — The merge of the user's `sandbox` object of settings.json with the harness block (docs/specs/sandbox1/SPEC.md, Model table).
 - `sandbox-read.ts` — What `update` reads about the sandbox (docs/specs/sandbox1/SPEC.md): the manifest's `generatedSandbox`, the domain source in gates.json, and the lists inside a built settings.json.
 - `sandbox.ts` — The OS sandbox for the Bash tool (docs/specs/sandbox1/SPEC.md): the secret folders, the detected domain list and the sandbox block the harness writes into `.claude/settings.json`.
@@ -446,7 +447,9 @@ Layer: runner takes checks, guards, journal, switchboard
 Layer: shared kernel takes only helpers
 
 - `hook-script.ts` — The name of a hook script of the project, read from a hook command of `settings.json`.
+- `is-texts.ts` — Is the value a list of texts?
 - `routing-check.ts` — The check of the routing block of `.claude/gates.json`, one copy for the installer and the driver.
+- `shell-word.ts` — A word for a shell: left as it is when it is plain, else in single quotes.
 - `skip-marks.ts` — Skip marks: the one list of ways a test is skipped or focused (0.4.5, one source of truth).
 - `stage-pattern.ts` — The default stage pattern: the shared kernel's one copy, read by the gates config and by the driver.
 - `tool-version.ts` — agent-stack's own version (package.json): the shared kernel's one reader, used by the installer and the driver.
@@ -461,7 +464,7 @@ Layer: switchboard takes nothing of the runner
 - `old-names.ts` — The names of the switchboard before 0.7.0: a switchboard that still has one is refused with one line that says what to rename.
 - `rules.ts` — Rules 2 to 8 of the switchboard: the checks that cross two places (a step and a role, a step and gates.json).
 - `shape.ts` — Checks the shape of a switchboard file against its JSON Schema (ajv) and turns each ajv error into one line.
-- `suggest.ts` — —
+- `suggest.ts` — The hint at the end of a message about a word that is not allowed: the nearest allowed word, or the list.
 - `types.ts` — The shapes the switchboard files are read into: only what the checks and the diagram need.
 - `words.ts` — The words of the switchboard files that the rules check and the runner acts on.
 
@@ -496,10 +499,11 @@ Layer: helpers take nothing
 - src/checks → src/run/core/config: 3
 - src/checks → src/switchboard: 1
 - src/claude → src/detect: 1
+- src/claude → src/guards: 1
 - src/claude → src/shared: 5
 - src/claude → src/switchboard: 4
-- src/claude → src/utils: 13
-- src/commands → src/claude: 10
+- src/claude → src/utils: 15
+- src/commands → src/claude: 13
 - src/commands → src/detect: 3
 - src/commands → src/guards: 1
 - src/commands → src/journal: 4
@@ -514,7 +518,7 @@ Layer: helpers take nothing
 - src/commands → src/run/reports/metrics: 11
 - src/commands → src/run/reports/stats: 3
 - src/commands → src/runner: 6
-- src/commands → src/shared: 2
+- src/commands → src/shared: 3
 - src/commands → src/switchboard: 5
 - src/commands → src/usage: 4
 - src/commands → src/utils: 19
@@ -524,8 +528,8 @@ Layer: helpers take nothing
 - src/guards → src/run/adapters/process: 3
 - src/guards → src/run/blocks/check: 10
 - src/guards → src/run/core/run-file: 1
-- src/guards → src/shared: 1
-- src/guards → src/switchboard: 4
+- src/guards → src/shared: 3
+- src/guards → src/switchboard: 5
 - src/guards → src/utils: 6
 - src/journal → src/run/adapters/env: 1
 - src/journal → src/run/adapters/git: 1
@@ -663,12 +667,13 @@ Layer: helpers take nothing
 - src/run/reports/stats → src/shared: 3
 - src/run/reports/stats → src/utils: 3
 - src/runner → src/checks: 3
-- src/runner → src/guards: 28
+- src/runner → src/guards: 27
 - src/runner → src/journal: 9
 - src/runner → src/run/adapters/git: 7
 - src/runner → src/run/core/config: 1
 - src/runner → src/run/core/run-file: 3
-- src/runner → src/switchboard: 6
+- src/runner → src/shared: 2
+- src/runner → src/switchboard: 9
 - src/runner → src/utils: 3
 - src/shared → src/utils: 1
 - src/switchboard → src/run/core/config: 1
@@ -701,7 +706,7 @@ Files allowed to call `recordGate`:
 - `src/run/flows/task-cycle/replace-verify.ts`
 
 - one-entry violations: 0
-- files without a header: 1
+- files without a header: 0
 - duplicate rule list pairs: 0
 - blocks without a test that names them: 4
 

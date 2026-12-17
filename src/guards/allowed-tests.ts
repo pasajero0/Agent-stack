@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { git } from "../run/adapters/git/git.js";
 import { isTestFile } from "../run/blocks/check/frozen-config.js";
+import { isTexts } from "../shared/is-texts.js";
 import { isRecord } from "../utils/is-record.js";
 import { writeAtomic } from "../utils/write-atomic.js";
 import { ACCEPTED_DIR } from "./acceptance-mark.js";
@@ -15,8 +16,6 @@ import type { Run } from "../runner/types.js";
 
 /** The path of the permission file of a run, from the root of the repository. */
 const permitFile =(id: string): string => `${ACCEPTED_DIR}/${id}.tests.json`;
-
-const isTexts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 
 /** The files allowed for run `id`; a file that is not there allows nothing, and is no problem. A file that cannot be read says why. */
 export function readAllowed(dir: string, id: string): { paths: string[] } | { why: string } {
@@ -66,8 +65,14 @@ function modeProblem(mode: string | null, path: string, base: string): string | 
   return mode === "100644" || mode === "100755" ? null : `--allow-test ${path}: it is a folder or a submodule at the start of the task; only an ordinary file may be allowed`;
 }
 
+const ALLOWED_START = "A human allowed this task to change these old test files: ";
+
 /** The line that the roles read in the task text. */
-export const allowedLine = (paths: string[]): string => `A human allowed this task to change these old test files: ${paths.join(", ")}`;
+export const allowedLine = (paths: string[]): string => `${ALLOWED_START}${paths.join(", ")}`;
+
+/** The task text without an earlier line of `allowedLine`: a resume says the whole list again, once. */
+export const withoutAllowedLine = (text: string): string =>
+  text.split("\n\n").filter((paragraph) => !paragraph.startsWith(ALLOWED_START)).join("\n\n");
 
 /** The warning of a done run: the allowed old test files that the task changed. None when no allowed file changed. */
 export function allowedWarning(run: Run): string[] {

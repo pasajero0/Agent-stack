@@ -5,7 +5,7 @@ import { loadBoard } from "../switchboard/load.js";
 import { checkRules, type Findings } from "../switchboard/rules.js";
 import { unknownWorkflow } from "../switchboard/suggest.js";
 import { TASK_VERIFY } from "../switchboard/words.js";
-import { guardProblem, guardWarning } from "../guards/guard-check.js";
+import { guardProblem, guardWarning, libProblem } from "../guards/guard-check.js";
 import { watch, type Watched } from "../guards/watch.js";
 import { acceptedLine, gateCheck, isMarkPath, type Mark } from "../guards/acceptance-mark.js";
 import { stoppedRun } from "./stopped-runs.js";
@@ -20,6 +20,8 @@ const no = (...reasons: string[]): Started => ({ ok: false, reasons });
 export interface StartOptions {
   /** The working tree may hold changes: the files of the stopped run, and what a human changed by hand. */
   resume?: boolean;
+  /** The base of the run that goes on: the accepted files of a gate are compared at it, not at HEAD, which holds the commits of the run. */
+  base?: string;
 }
 
 /** The words that tell a human who meets a tree that is not clean: a stopped run of this branch and HEAD is there to go on with. */
@@ -79,8 +81,8 @@ function check(job: Job, deps: Deps, options: StartOptions): Started {
   const all = [...mistakes, ...found.mistakes];
   if (all.length > 0) return no(...all);
   const workflow = board.workflows.get(job.workflow);
-  if (workflow === undefined) return no(unknownWorkflow(board, job.workflow));
-  const gate = gateCheck(dir, job.workflow, board.gates.get(job.workflow), job.after);
+  if (workflow === undefined) return no(unknownWorkflow(board.files.workflows, [...board.workflows.keys()], job.workflow));
+  const gate = gateCheck(dir, job.workflow, board.gates.get(job.workflow), { run: job.after, ...(options.base === undefined ? {} : { until: options.base }) });
   const unfit = [...("problems" in gate ? gate.problems : []), ...roleProblems(board, workflow, deps), ...verifyProblems(workflow, job)];
   if (unfit.length > 0) return no(...unfit);
   return build(job, { board, workflow, found, watched, mark: "mark" in gate ? gate.mark : null }, options);
@@ -108,6 +110,8 @@ function build(job: Job, c: Checked, options: StartOptions): Started {
   const config = loadRunConfig(dir);
   const problem = gitProblem(dir, c.watched.branch, config.baseBranch, options.resume === true);
   if (problem !== null) return no(problem);
+  const lib = libProblem(dir);
+  if (lib !== null) return no(lib);
   const off = guardProblem(dir);
   const warnings = [...(off === null ? [] : [guardWarning(off)]), ...(job.notes ?? []), ...c.found.warnings.filter((w) => w.workflow === job.workflow).map((w) => w.text)];
   const files = { workflow: c.workflow, workflows: workflowNames(c.board), roles: c.board.roles ?? new Map(), commands: c.board.commands, config, boardFiles: c.board.files };

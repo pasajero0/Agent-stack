@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { git } from "../run/adapters/git/git.js";
 import { isRunId } from "../run/core/run-file/store.js";
 import { isRecord } from "../utils/is-record.js";
-import { insideClaudeCode, ownTerminal } from "../guards/human.js";
+import { notAHuman, ownTerminal } from "../guards/human.js";
 import { QUESTION_PREFIX } from "../journal/journal.js";
 import { ACCEPTED_DIR, markPath, readMark, resolveCommit, type Mark } from "../guards/acceptance-mark.js";
 import { WORKFLOW_RUNS_DIR } from "../journal/run-folder.js";
@@ -45,6 +45,12 @@ function questionsOf(read: Read): string[] {
   return [...new Set(all.filter((w) => w.startsWith(QUESTION_PREFIX)))];
 }
 
+/** What the run said about itself, as `start` printed it: `NO GUARANTEES` first, then each warning of the answer line that is no question (the questions are shown on their own). */
+function warningsOf(read: Read): string[] {
+  const warnings = textsOf(read.answer?.warnings).filter((w) => !w.startsWith(QUESTION_PREFIX));
+  return [...(read.answer?.guaranteed === false ? ["NO GUARANTEES"] : []), ...warnings.map((w) => `warning: ${w}`)];
+}
+
 /** The files each commit changed, in the order of the commits, each once. Null with a reason when git cannot say. */
 function filesOf(dir: string, commits: string[]): { files: string[] } | { why: string } {
   const files = new Set<string>();
@@ -69,7 +75,7 @@ function problem(id: string, read: Read | null): string | null {
 
 /** `env` is the environment of the caller: the mark must come from a human at a terminal, never from inside Claude Code. */
 export function prepareAccept(dir: string, id: string, env: Record<string, string | undefined>): Prepared {
-  if (insideClaudeCode(env)) return refused(ownTerminal(`agent-stack accept ${id}`));
+  if (notAHuman(env)) return refused(ownTerminal(`agent-stack accept ${id}`, env));
   const file = join(dir, WORKFLOW_RUNS_DIR, id, "journal.jsonl");
   const read = isRunId(id) && existsSync(file) ? readJournal(file) : null;
   const why = problem(id, read);
@@ -106,6 +112,7 @@ function prepared(dir: string, id: string, read: Read): Prepared {
     `workflow: ${workflow}`,
     ...commits.map((c) => `commit: ${c}`),
     ...changed.files.map((f) => `file: ${f}`),
+    ...warningsOf(read),
     ...questionsOf(read),
   ];
   return { kind: "ready", lines, mark };

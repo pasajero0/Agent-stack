@@ -201,9 +201,20 @@ describe("the guard goes off during the run", () => {
     expect(answer.guaranteed).toBe(false);
   });
 
-  it("2: a permission added to settings.local.json (as Claude Code does) does not stop the run", async () => {
+  // Brief 23a, item 4: this test held "a new permission does not stop the run". A role can open itself with it, so the run stops,
+  // names the file and the key, and a human says yes at the resume. Another key (not permissions, hooks, env, sandbox) does not stop it.
+  it("2: a permission added to settings.local.json stops the run and the stop names the key; the guard itself stays on", async () => {
     const dir = repo();
     const { answer } = await play(dir, { implementer: [offAfterFirstStep(dir, ".claude/settings.local.json", '{"permissions": {"allow": ["Bash(ls:*)"]}}')] });
+    expect(answer.kind).toBe("stop");
+    if (answer.kind !== "stop") throw new Error("no stop");
+    expect(answer.reason).toContain(".claude/settings.local.json (permissions)");
+    expect(answer.guaranteed).toBe(true);
+  });
+
+  it("2: a key that cannot open anything, added to settings.local.json, does not stop the run", async () => {
+    const dir = repo();
+    const { answer } = await play(dir, { implementer: [offAfterFirstStep(dir, ".claude/settings.local.json", '{"theme": "dark"}')] });
     expect(answer.kind).toBe("done");
     if (answer.kind === "refused") throw new Error("refused");
     expect(answer.guaranteed).toBe(true);

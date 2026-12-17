@@ -74,11 +74,16 @@ export const writesCode = (role: Role | undefined): boolean => role?.writes.some
 /** A step counts as a check when it runs a check. */
 const checks = (s: Step): boolean => (s.run ?? []).some(isCheck);
 
-/** The step that writes code with no checking `run` step after it. */
+/**
+ * The step that writes code with no checking `run` step between it and the commit step. A check after the commit proves nothing for
+ * the commit, and a step that writes code after the commit is never committed or checked before it: both give the warning.
+ * With no commit step, any later check counts.
+ */
 function unguarded(name: string, p: Workflow, board: Board): Warning[] {
+  const commitAt = p.steps.find(isCommitStep)?.index ?? Infinity;
   return p.steps
     .filter((s) => s.role !== undefined && writesCode(board.roles?.get(s.role)))
-    .filter((s) => !p.steps.some((x) => x.index > s.index && checks(x)))
+    .filter((s) => !p.steps.some((x) => x.index > s.index && x.index < commitAt && checks(x)))
     .map((s) => ({
       workflow: name,
       step: s.index,
@@ -125,8 +130,8 @@ function writesRule(board: Board, out: string[]): void {
   }
 }
 
-/** The commit step is the one with no role and no run: it commits what the steps before it made. */
-const isCommitStep = (s: Step): boolean => s.role === undefined && s.run === undefined;
+/** The commit step is the one with no role and no run: it commits what the steps before it made. The one place that says it. */
+export const isCommitStep = (s: Pick<Step, "role" | "run">): boolean => s.role === undefined && s.run === undefined;
 
 /** A run with no commit cannot be accepted, so a gate that waits only for workflows with no commit step never opens. */
 function neverOpens(board: Board, after: string[]): boolean {

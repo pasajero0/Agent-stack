@@ -1,5 +1,3 @@
-import type { Board } from "./types.js";
-
 /** The hint at the end of a message about a word that is not allowed: the nearest allowed word, or the list. */
 
 function distance(a: string, b: string): number {
@@ -32,9 +30,8 @@ export function hint(word: string, allowed: readonly string[]): string {
 /** The one example of the command, in every refusal of a start. */
 export const START_EXAMPLE = 'for example: agent-stack start task "fix the sum"';
 
-/** The refusal of a name that is no workflow: the hint when a name is close, the workflows of the switchboard, and one example. */
-export function unknownWorkflow(board: Board, name: string): string {
-  const names = [...board.workflows.keys()];
+/** The refusal of a name that is no workflow: the hint when a name is close, the workflows of the switchboard (`names`, from the file `file`), and one example. Plain values, so that this file imports no type of the switchboard. */
+export function unknownWorkflow(file: string, names: string[], name: string): string {
   const close = hint(name, names).startsWith("did you mean") ? `${hint(name, names)} ` : "";
-  return `${board.files.workflows} has no workflow "${name}"; ${close}the workflows: ${names.join(", ")}; ${START_EXAMPLE}`;
+  return `${file} has no workflow "${name}"; ${close}the workflows: ${names.join(", ")}; ${START_EXAMPLE}`;
 }

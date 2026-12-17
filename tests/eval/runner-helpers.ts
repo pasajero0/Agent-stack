@@ -2,7 +2,7 @@
  * Helpers of the tests of `scripts/eval.mjs --runner`: a tasks folder with `runner` objects, and a copy of the eval
  * script whose `bin/cli.mjs` is a stub that writes the run folders and the exit code that a test names. No claude.
  */
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { copyEvalScript, tempDir } from "./helpers.js";
 
@@ -70,7 +70,7 @@ export function stubRoot(): string {
 
 /** The env of one try of the stub: the run folders it writes, its exit code and its first output. */
 export function stubEnv(folders: { id: string; journal: string | null }[], exit: number, stdout = ""): Record<string, string> {
-  const log = join(mkdtempSync(join(tempDir(), "stub-")), "log");
+  const log = join(tempDir(), "log");
   return { STUB_FOLDERS: JSON.stringify(folders), STUB_EXIT: String(exit), STUB_STDOUT: stdout, STUB_LOG: log };
 }
 

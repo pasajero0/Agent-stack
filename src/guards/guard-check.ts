@@ -7,6 +7,7 @@ import { BOARD_DIR } from "../switchboard/index-file.js";
 const SETTINGS = ".claude/settings.json";
 const LOCAL = ".claude/settings.local.json";
 const GUARD = ".claude/hooks/guard-file.sh";
+const LIB = ".claude/hooks/gates-lib.sh";
 
 /** A parsed settings file; null when the file is missing, cannot be read, or is not a JSON object. */
 function readSettings(dir: string, rel: string): Record<string, unknown> | null {
@@ -90,3 +91,21 @@ export function guardProblem(dir: string): string | null {
 
 /** The first warning of an answer when the guard is off. */
 export const guardWarning = (problem: string): string => `the guard of the switchboard is off (${problem}): this run has no guarantees`;
+
+/**
+ * Why the shell library of the hooks cannot serve a run; null when it can, or when the project has no hooks of the guard at all.
+ * Both cases are a refusal, not a warning: without `runner_run_on_branch` spec-gate blocks each edit of the implementer (a person edited
+ * the library before 0.7.0, so `update` kept it); without the file the hooks exit 2 on every call of every role.
+ */
+export function libProblem(dir: string): string | null {
+  const file = join(dir, LIB);
+  if (!existsSync(file)) {
+    return existsSync(join(dir, GUARD)) ? `${LIB} is missing while ${GUARD} exists, so the hooks would block every call of every role; a human runs: agent-stack update` : null;
+  }
+  try {
+    if (readFileSync(file, "utf8").includes("runner_run_on_branch")) return null;
+  } catch {
+    return `${LIB} cannot be read`;
+  }
+  return `${LIB} has no runner_run_on_branch (a version from before 0.7.0), so spec-gate would block each edit of the implementer; a human moves this one file aside (mv ${LIB} ${LIB}.old), then runs: agent-stack update (it writes the file again)`;
+}

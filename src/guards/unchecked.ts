@@ -1,18 +1,21 @@
 /** Code that no check saw: the run still ends as done, but it has no guarantees. */
-import { writesCode } from "../switchboard/rules.js";
+import { isCommitStep } from "../switchboard/rules.js";
 import { GENERATE, isCheck, WRITE } from "../switchboard/words.js";
 import { taskPaths } from "./task-paths.js";
 import type { CommandRecord, Run } from "../runner/types.js";
-import { wordOf } from "./writes.js";
+import { stepWritesCode, wordOf } from "./writes.js";
 
 const UNCHECKED = "no check ran after the code was written: this run has no guarantees";
 
-/** The commands of the steps after the last step of a role that writes code or tests, in the order they ran. */
+/** The commands of the steps after the last step of a role that writes code or tests and before the commit step, in the order they ran. */
 function sinceWriter(run: Run): CommandRecord[] {
-  const writer = (step: string): boolean => writesCode(run.roles.get(run.workflow.steps.find((s) => s.step === step)?.role ?? ""));
-  const last = run.records.map((r) => writer(r.step)).lastIndexOf(true);
+  const last = run.records.map((r) => stepWritesCode(run, r.step)).lastIndexOf(true);
   // Records before `checksFrom` ran before a human changed code by hand: they are no check of this code.
-  return run.records.slice(Math.max(last + 1, run.checksFrom)).flatMap((r) => r.commands ?? []);
+  // A check that stands after the commit step proves nothing for the commit (a workflow with no commit step has no such limit).
+  const steps = run.workflow.steps;
+  const commitAt = steps.find(isCommitStep)?.index ?? Infinity;
+  const beforeCommit = (step: string): boolean => (steps.find((s) => s.step === step)?.index ?? 0) < commitAt;
+  return run.records.slice(Math.max(last + 1, run.checksFrom)).filter((r) => beforeCommit(r.step)).flatMap((r) => r.commands ?? []);
 }
 
 /** A check ended with exit 0 after the last command that only generates and ran: it writes files that an earlier check did not see. `norms` and `plan-check` are no check. */

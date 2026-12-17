@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { WRITE } from "../switchboard/words.js";
 import { addAccepted } from "../guards/accepted-norms.js";
-import { addAllowed, allowedLine } from "../guards/allowed-tests.js";
+import { addAllowed, allowedLine, withoutAllowedLine } from "../guards/allowed-tests.js";
 import { continueWorkflow } from "./cycle.js";
 import { watch, changedSince } from "../guards/watch.js";
 import { appendLine, stepLine } from "../journal/journal.js";
@@ -14,7 +14,7 @@ import { jobOfState } from "./resume-checks.js";
 import { capOf } from "./resume-trust.js";
 import { start } from "./start.js";
 import type { Answer, Deps, Job, Run } from "./types.js";
-import { afterRole, fresh, wordOf, wrongFiles } from "../guards/writes.js";
+import { afterRole, fresh, stepWritesCode, wordOf, wrongFiles } from "../guards/writes.js";
 
 const unique = (list: string[]): string[] => [...new Set(list)];
 
@@ -23,7 +23,8 @@ function textOf(plan: ResumePlan): string {
   const { options } = plan;
   const paths = unique([...plan.allowed, ...options.allowTest]);
   const added = [...(paths.length > 0 ? [allowedLine(paths)] : []), ...(options.comment === undefined ? [] : [`A human answered after a stop: ${options.comment}`])];
-  return [plan.state.task.text, ...added].join("\n\n");
+  // The text of the state holds the line of an earlier resume: it is said again with the whole list, never twice.
+  return [withoutAllowedLine(plan.state.task.text), ...added].join("\n\n");
 }
 
 const isWriterAt = (run: Run, i: number): boolean => {
@@ -31,9 +32,15 @@ const isWriterAt = (run: Run, i: number): boolean => {
   return role !== undefined && (run.roles.get(role)?.writes.length ?? 0) > 0;
 };
 
-/** The nearest step of a writer at or before `from`; -1 when there is none. */
-function writerAtOrBefore(run: Run, from: number): number {
-  for (let i = Math.min(from, run.workflow.steps.length - 1); i >= 0; i--) if (isWriterAt(run, i)) return i;
+/** Does the step at `i` write code or tests? The same rule as the end of a run: a step that writes only docs does not. */
+const isCodeWriterAt = (run: Run, i: number): boolean => {
+  const step = run.workflow.steps[i];
+  return step !== undefined && stepWritesCode(run, step.step);
+};
+
+/** The nearest step at or before `from` that `is` true for; -1 when there is none. */
+function writerAtOrBefore(run: Run, from: number, is: (run: Run, i: number) => boolean = isWriterAt): number {
+  for (let i = Math.min(from, run.workflow.steps.length - 1); i >= 0; i--) if (is(run, i)) return i;
   return -1;
 }
 
@@ -41,22 +48,37 @@ function writerAtOrBefore(run: Run, from: number): number {
 const needsChecks = (run: Run, plan: ResumePlan): boolean => plan.handChanged.some((p) => wordOf(run.config.testGlobs, p) !== WRITE.docs);
 
 /**
- * Where the run goes on: at the `onRed` step (or the nearest writer) for an answer; at the first step after the nearest writer when
- * a human changed code by hand, so that the checks see it; else at the step that stopped (the one after the commit that a kill hid).
+ * Where the checks of code that a human changed begin: the step after the last step that writes code before `at`; a workflow with no
+ * such step (spec, plan) goes on at its first `run` step before `at`, else at `at`.
+ */
+function checksFrom(run: Run, at: number): number {
+  const writer = writerAtOrBefore(run, at, isCodeWriterAt);
+  if (writer !== -1) return writer + 1;
+  const first = run.workflow.steps.findIndex((s, i) => i < at && s.run !== undefined);
+  return first === -1 ? at : first;
+}
+
+/** The step an answer goes to: the `onRed` of the step that stopped, or its nearest writer. After a hand change of code it is no later than the writer of code (or the first check), so the checks see the change. */
+function answerAt(run: Run, plan: ResumePlan, stopped: number): number {
+  const steps = run.workflow.steps;
+  const onRed = steps.findIndex((s) => s.step === steps[stopped]?.onRed);
+  const writer = writerAtOrBefore(run, stopped);
+  const start = onRed !== -1 ? onRed : writer === -1 ? stopped : writer;
+  if (!needsChecks(run, plan)) return start;
+  const code = writerAtOrBefore(run, stopped, isCodeWriterAt);
+  return Math.min(start, code !== -1 ? code : checksFrom(run, stopped));
+}
+
+/**
+ * Where the run goes on: at the `onRed` step (or the nearest writer) for an answer; at the first step after the last step that
+ * writes code when a human changed code by hand, so that the checks see it (a step that writes only docs is no such step); else at the step that stopped (the one after the commit that a kill hid).
  */
 function startAt(run: Run, plan: ResumePlan): number {
   const { state, options } = plan;
-  const steps = run.workflow.steps;
   const at = plan.recovered === null ? state.at : state.at + 1;
-  if (options.comment !== undefined) {
-    const stopped = Math.min(at, steps.length - 1);
-    const onRed = steps.findIndex((s) => s.step === steps[stopped]?.onRed);
-    if (onRed !== -1) return onRed;
-    const writer = writerAtOrBefore(run, stopped);
-    return writer === -1 ? stopped : writer;
-  }
-  // A writer that stopped runs again, also after a hand change; only a stop after the writer sends the run to the step after it.
-  return needsChecks(run, plan) && !isWriterAt(run, at) ? writerAtOrBefore(run, at) + 1 : at;
+  if (options.comment !== undefined) return answerAt(run, plan, Math.min(at, run.workflow.steps.length - 1));
+  // A writer of code that stopped runs again, also after a hand change; only a stop after it sends the run to the step after it.
+  return needsChecks(run, plan) && !isCodeWriterAt(run, at) ? checksFrom(run, at) : at;
 }
 
 /** The notes that only a resume has: what a human changed, and what a human accepted. */
@@ -146,7 +168,7 @@ function interrupted(run: Run, plan: ResumePlan): Run["earlyStop"] {
 /** Goes on with the stopped run. A refusal here (the files changed since the checks) leaves the run folder as it was. */
 export async function resumeWorkflow(job: Job, deps: Deps, plan: ResumePlan): Promise<Answer> {
   // What the caller gave (the journal, the state file, the signal, the lock check) stays; the task is that of the state.
-  const started = start({ ...job, ...jobOfState(job.projectDir, plan.state) }, deps, { resume: true });
+  const started = start({ ...job, ...jobOfState(job.projectDir, plan.state) }, deps, { resume: true, base: plan.state.base });
   if (!started.ok) return { kind: "refused", reasons: started.reasons };
   const { run } = started;
   const why = writeDecisions(run, plan);

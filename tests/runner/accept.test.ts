@@ -66,7 +66,7 @@ describe("accept: the refusals (B1)", () => {
     handJournal(dir, ID, { commits: [commitFile(dir, "spec.md", "a\n")] });
     const r = await accept(dir, ID, { CLAUDECODE: "1" });
     expect(r.code).toBe(1);
-    expect(r.lines).toEqual([`run it in your own terminal: agent-stack accept ${ID}`]);
+    expect(r.lines).toEqual([`CLAUDECODE is set here: this shell belongs to a run or to Claude Code; open a new terminal of your own and run: agent-stack accept ${ID}`]);
     expect(existsSync(markPath(dir, ID))).toBe(false);
   });
 });

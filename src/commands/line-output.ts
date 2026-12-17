@@ -1,5 +1,6 @@
 /** What `start` and `resume` print: a line per step, the end of the run, and how a human goes on after a stop. */
 import type { Answer, StepLine } from "../runner/types.js";
+import { shellWord } from "../shared/shell-word.js";
 import { abortOnSignals } from "../run/adapters/process/signals.js";
 
 /** A command name says "(not run)" when no command of that name has an exit code. */
@@ -14,9 +15,6 @@ export function stepText(l: StepLine): string {
 }
 
 type Stop = Extract<Answer, { kind: "stop" }>;
-
-/** A word for a shell: left as it is when it is plain, else in single quotes. */
-const shellWord = (w: string): string => (/^[\w@%+=:,./-]+$/.test(w) ? w : `'${w.replaceAll("'", "'\\''")}'`);
 
 /** The commands that fit this stop, with the real run id and, for `old-test`, the paths that the program found (never a text of a role). The commands of a human are the first. */
 function goOnLines(stop: Stop, id: string): string[] {

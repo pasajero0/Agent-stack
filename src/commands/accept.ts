@@ -12,7 +12,7 @@ export interface AcceptIo {
   yes?: boolean;
   projectDir?: string;
   out?: (line: string) => void;
-  /** The environment the check of `CLAUDECODE` reads; tests give their own. */
+  /** The environment the check of a human reads; tests give their own. */
   env?: Record<string, string | undefined>;
   /** Is stdin a terminal; tests say. */
   tty?: boolean;

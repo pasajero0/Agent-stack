@@ -185,3 +185,5 @@ never by compression.
 | — | A heredoc line that starts with `rm` is refused although it only writes a text | The quote cut does not read heredoc bodies; a false refusal costs one retry |
 | — | On macOS a rename that changes only the letter case is not seen | The file system is case-insensitive, so the tree shows no deletion |
 | — | A file replaced by a folder is not put back | `kindOf` says "other", not "gone"; the rule of the base does not cover it |
+| — | A file that git ignores (or one in `.claude/tmp`) and that new code needs: the tests are green, the commit does not hold it | Test runs write many ignored files (coverage, caches), so a stop on each would be noise; a check of the commit in a clean copy would see it. Review of the branch, 17/12 |
+| — | A `run` step starts code that a role wrote, with the rights of the runner: no sandbox and no container around it | The checks "is it a human" refuse inside a run, a cleaned environment passes them; the container (Docker) was set aside by the Owner on 16/12. Review of the branch, 17/12 |

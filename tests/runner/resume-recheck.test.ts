@@ -155,7 +155,7 @@ describe("W2: a kill between the commit and the state", () => {
     await launch(dir, { implementer: [writes(dir)], "code-reviewer": [stopReview] }, { task: { verify: "" } });
     const commit = git(dir, "rev-parse", "HEAD");
     const s = stateOf(dir);
-    forge(dir, { lastCommit: git(dir, "rev-parse", "HEAD~1"), at: 1, step: "commit", status: "running", stop: null, records: s.records.slice(0, 1) });
+    forge(dir, { lastCommit: git(dir, "rev-parse", "HEAD~1"), at: 1, step: "commit", status: "running", stop: null, atWork: true, records: s.records.slice(0, 1) });
     const kept = journalLines(dir).filter((l) => l.type === "step" && l.step === "code").map((l) => JSON.stringify(l));
     writeFileSync(journalOf(dir), kept.join("\n") + "\n");
     deadLock(dir);

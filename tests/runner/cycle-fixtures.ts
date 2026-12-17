@@ -9,6 +9,7 @@ import { spawnSync } from "../child-env.js";
 import { project, type Json } from "./fixtures.js";
 
 const GUARD_FILE = fileURLToPath(new URL("../../templates/claude/hooks/guard-file.sh", import.meta.url));
+const GATES_LIB = fileURLToPath(new URL("../../templates/claude/hooks/gates-lib.sh", import.meta.url));
 const ALLOWED = fileURLToPath(new URL("../../templates/claude/bin/allowed", import.meta.url));
 
 /**
@@ -79,6 +80,8 @@ function registerGuard(dir: string): void {
   // The real guard file of the template: a guard that does not know the switchboard is not a guard.
   copyFileSync(GUARD_FILE, join(dir, ".claude/hooks/guard-file.sh"));
   chmodSync(join(dir, ".claude/hooks/guard-file.sh"), 0o755);
+  // The library that the hooks source: a project that has the guard has it, and the start refuses one that does not.
+  copyFileSync(GATES_LIB, join(dir, ".claude/hooks/gates-lib.sh"));
 }
 
 /** On the branch feat/x, clean; `.agents/` and `.claude/` are ignored by git, as on the machine of the Owner. */

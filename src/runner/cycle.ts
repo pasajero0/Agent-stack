@@ -1,5 +1,6 @@
 /** The runner: walks the steps of one workflow in the order of the file; one task in, a commit or a stop for a human out. */
 import { dirtyPaths } from "../run/adapters/git/git.js";
+import { isCommitStep } from "../switchboard/rules.js";
 import type { Step } from "../switchboard/types.js";
 import type { StopName } from "../switchboard/words.js";
 import { isMarkPath } from "../guards/acceptance-mark.js";
@@ -61,7 +62,7 @@ function lockLost(run: Run): string | null {
 
 /**
  * Why the guard of the switchboard went off during the run; null while it is on, or when the run started with it off.
- * `settings.local.json` is asked, not watched by its bytes: Claude Code writes it when a human approves a permission.
+ * `settings.local.json` is also watched, key by key (`watch.ts`); this asks only whether its `disableAllHooks` or the guard itself went off.
  */
 function guardLost(run: Run): string | null {
   if (!run.guaranteed) return null;
@@ -89,7 +90,9 @@ function decide(run: Run, at: number, step: Step, result: StepResult): number | 
     restartAfter(run, at, result);
     return { kind: "aborted", steps: run.records, warnings: [...new Set(run.warnings)], ...basis(run) };
   }
-  const changed = watchedChange(run.job.projectDir, run.watched) ?? lockLost(run) ?? guardLost(run);
+  // Both are told when both happened: a change of `.claude/settings.json` or of `disableAllHooks` is a changed rule file and a guard that went off.
+  const guard = guardLost(run);
+  const changed = [watchedChange(run.job.projectDir, run.watched) ?? lockLost(run), guard].filter((r) => r !== null).join("; ") || null;
   if (changed !== null) {
     restartAfter(run, at, result);
     return stop(run, "blocked", changed, result);
@@ -177,7 +180,7 @@ function keepLine(run: Run, line: object): void {
 
 /** The commit step looks at what commands changed. A workflow with no commit step has none, so the same look is here, before `done`. */
 function endCheck(run: Run): Answer | null {
-  if (run.workflow.steps.some((s) => s.role === undefined && s.run === undefined)) return null;
+  if (run.workflow.steps.some(isCommitStep)) return null;
   const { stop: found, warnings } = beforeCommit(run);
   fresh(run, warnings);
   return found === null ? null : stop(run, found.outcome === "old-test" ? "old-test" : "blocked", found.reason ?? "", found);

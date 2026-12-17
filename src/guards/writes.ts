@@ -1,6 +1,7 @@
 /** What a role may write: the kind of each changed file against `writes` in the roles file, then the rules against the base. */
 import { isTestFile } from "../run/blocks/check/frozen-config.js";
 import { named } from "../run/blocks/check/frozen-manifest.js";
+import { writesCode } from "../switchboard/rules.js";
 import { WRITE, type WriteWord } from "../switchboard/words.js";
 import { configChanges } from "./configs.js";
 import { putBack } from "./deletions.js";
@@ -23,6 +24,9 @@ export function wordOf(testGlobs: string[], path: string): WriteWord {
   const lower = path.toLowerCase();
   return lower.endsWith(".md") || lower.startsWith("docs/") ? WRITE.docs : WRITE.code;
 }
+
+/** Does the step called `name` call a role that writes code or tests? A step that writes only docs does not. One rule for the end of a run and for a resume. */
+export const stepWritesCode = (run: Run, name: string): boolean => writesCode(run.roles.get(run.workflow.steps.find((s) => s.step === name)?.role ?? ""));
 
 /** The rules against the base: old tests (stop `old-test`), then check configs and manifests (stop `blocked`). */
 function againstBase(run: Run): Checked {
