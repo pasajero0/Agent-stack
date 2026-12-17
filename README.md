@@ -4,19 +4,21 @@
 
 CLI that deploys a **Claude Code harness** onto a repository. The harness has two parts. Deterministic hooks
 outside the model hold the order of work: no code before the spec is merged, no skipped tests, no code edit from a
-chat. The pipeline driver, `agent-stack run`, holds the rest: it runs each step, runs the checks itself, and stops
-at gates for you, so a task is "done" only when its checks ran green. Stack-specific values live in one config file,
+chat. The **runner**, `agent-stack start <workflow>`, holds the rest: it takes the steps from a file, runs the checks
+itself, and stops with a question when a human must decide, so a task is "done" only when its checks ran green. The old
+pipeline driver, `agent-stack run`, still works. Stack-specific values live in one config file,
 `.claude/gates.json`; a few rules for JavaScript package managers are fixed in the hooks.
 
 - **Problem:** a coding agent writes code before the spec, weakens a test to make it pass, and says "done"
   without evidence.
 - **For whom:** a developer who runs Claude Code on their own repository and wants a program, not the model, to
-  keep the order of work. The pipeline driver (`agent-stack run`) is a fixed pipeline of agent steps with
-  approval gates.
+  keep the order of work. The runner leads one task, spec or plan through the steps of
+  `.agents/switchboard/workflows.json`; you change the order of the steps without new code.
 - **What is checked:** regression evals (8 tasks: 6 on known agent failure modes — a weakened test, a test
   conflict, a test pinned to an AC, an extra dependency, scope creep, a broken access check — and 2 plain ones;
-  k = 3): 24/24 passed, pass^k = 1, $7.13, on 0.6.14 (commit 4328082, clean tree), run of 2026-12-11 —
-  [evals/results/2026-12-11-173945.json](evals/results/2026-12-11-173945.json).
+  k = 3): 24/24 passed, pass^k = 1, $4.76, through the runner, on 0.7.0 (commit ef190ba, clean tree), run of
+  2026-12-17 — [evals/results/2026-12-17-150254.json](evals/results/2026-12-17-150254.json). The old driver on 0.6.14:
+  24/24, $7.13. A set of eight small tasks shows what the guards hold, not how well a large task goes.
 
 Read [Limits](#limits--read-before-trusting-it) before you trust it.
 
