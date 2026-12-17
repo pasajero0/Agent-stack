@@ -7,7 +7,7 @@ import { isRecord } from "../utils/is-record.js";
 import { insideClaudeCode, ownTerminal } from "../guards/human.js";
 import { QUESTION_PREFIX } from "../journal/journal.js";
 import { ACCEPTED_DIR, markPath, readMark, resolveCommit, type Mark } from "../guards/acceptance-mark.js";
-import { LINE_RUNS_DIR } from "../journal/run-folder.js";
+import { WORKFLOW_RUNS_DIR } from "../journal/run-folder.js";
 
 /** What the journal of a run says: the answer line, and each step line. */
 interface Read {
@@ -59,7 +59,7 @@ function filesOf(dir: string, commits: string[]): { files: string[] } | { why: s
 
 /** Why this run cannot be accepted; null when it can. */
 function problem(id: string, read: Read | null): string | null {
-  if (read === null) return `run ${id} is unknown: there is no journal in ${join(LINE_RUNS_DIR, id)}`;
+  if (read === null) return `run ${id} is unknown: there is no journal in ${join(WORKFLOW_RUNS_DIR, id)}`;
   const kind = read.answer?.kind;
   if (kind !== "done") return `run ${id} is not done (its answer is ${typeof kind === "string" ? kind : "missing"}); only a done run can be accepted`;
   return commitsOf(read).length === 0 ? `run ${id} made no commit; there is nothing to accept` : null;
@@ -68,7 +68,7 @@ function problem(id: string, read: Read | null): string | null {
 /** `env` is the environment of the caller: the mark must come from a human at a terminal, never from inside Claude Code. */
 export function prepareAccept(dir: string, id: string, env: Record<string, string | undefined>): Prepared {
   if (insideClaudeCode(env)) return refused(ownTerminal(`agent-stack accept ${id}`));
-  const file = join(dir, LINE_RUNS_DIR, id, "journal.jsonl");
+  const file = join(dir, WORKFLOW_RUNS_DIR, id, "journal.jsonl");
   const read = isRunId(id) && existsSync(file) ? readJournal(file) : null;
   const why = problem(id, read);
   if (why !== null || read === null) return refused(why ?? `run ${id} is unknown`);
@@ -97,11 +97,11 @@ function prepared(dir: string, id: string, read: Read): Prepared {
   const { commits } = found;
   const changed = filesOf(dir, commits);
   if ("why" in changed) return refused(changed.why);
-  const pipeline = typeof read.answer?.pipeline === "string" ? read.answer.pipeline : "";
-  const mark: Mark = { run: id, pipeline, commits, files: changed.files, time: new Date().toISOString() };
+  const workflow = typeof read.answer?.workflow === "string" ? read.answer.workflow : "";
+  const mark: Mark = { run: id, workflow, commits, files: changed.files, time: new Date().toISOString() };
   const lines = [
     `accept run ${id}`,
-    `pipeline: ${pipeline}`,
+    `workflow: ${workflow}`,
     ...commits.map((c) => `commit: ${c}`),
     ...changed.files.map((f) => `file: ${f}`),
     ...questionsOf(read),

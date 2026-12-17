@@ -1,10 +1,11 @@
 /**
- * Brief 11, point 4: what the code of the line must not fix by itself. The test reads each file of the six folders of the line and the two commands
- * of the line, without comments, and goes red on the name of a model, a number of minutes, turns, attempts or calls, and on a path under
+ * Brief 11, point 4: what the code of the runner must not fix by itself. The test reads each file of the six folders of the runner and the two commands
+ * of the runner, without comments, and goes red on the name of a model, a number of minutes, turns, attempts or calls, and on a path under
  * `.claude/` or `.agents/` that is not in the list below. The list shows what is still fixed in the code: it is not moved in this brief.
  * An exception that is no longer in the code is red too, so the list cannot rot.
  */
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -14,16 +15,20 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 const COMMANDS = ["src/commands/start.ts", "src/commands/switchboard.ts"];
 
-/** Every `.ts` file of the six folders of the line, and the two commands of the line. */
+/** Every `.ts` file of the six folders of the runner, and the two commands of the runner. */
 const FOLDERS = ["src/runner", "src/guards", "src/checks", "src/roles", "src/switchboard", "src/journal"];
 
-function files(): string[] {
-  const own = FOLDERS.flatMap((dir) => readdirSync(join(ROOT, dir)).flatMap((name) => {
+/** Every `.ts` file under a folder, with the files of its sub-folders. */
+function under(dir: string, root = ROOT): string[] {
+  return readdirSync(join(root, dir)).flatMap((name) => {
     const rel = `${dir}/${name}`;
-    if (statSync(join(ROOT, rel)).isDirectory()) return [];
+    if (statSync(join(root, rel)).isDirectory()) return under(rel, root);
     return rel.endsWith(".ts") ? [rel] : [];
-  }));
-  return [...own, ...COMMANDS].sort();
+  });
+}
+
+function files(): string[] {
+  return [...FOLDERS.flatMap((d) => under(d)), ...COMMANDS].sort();
 }
 
 type Kind = "model" | "number" | "path";
@@ -45,7 +50,7 @@ const LIMIT_WORDS = new Set([
 const wordsOf = (name: string): string[] => name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/);
 const isLimitName = (name: string): boolean => wordsOf(name).some((w) => LIMIT_WORDS.has(w));
 
-/** The last name of an expression: `run.pipeline.attempts` gives `attempts`. */
+/** The last name of an expression: `run.workflow.attempts` gives `attempts`. */
 function lastName(e: ts.Node): string | null {
   if (ts.isIdentifier(e)) return e.text;
   if (ts.isPropertyAccessExpression(e)) return e.name.text;
@@ -165,9 +170,9 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/roles/diff.ts", kind: "path", text: ":(exclude).claude/tmp", why: "the diff that a reader gets leaves out the temporary files of the tools" },
   { file: "src/switchboard/index-file.ts", kind: "path", text: ".agents/switchboard", why: "the folder of the switchboard: the one place that names it" },
   { file: "src/switchboard/index-file.ts", kind: "path", text: ".agents", why: "the check that the parent folder of the switchboard is not a link" },
-  { file: "src/guards/work-tree.ts", kind: "path", text: ":(exclude).claude/tmp", why: "the tree of the work tree leaves out the temporary files of the line, as the old driver does" },
+  { file: "src/guards/work-tree.ts", kind: "path", text: ":(exclude).claude/tmp", why: "the tree of the work tree leaves out the temporary files of the runner, as the old driver does" },
   { file: "src/runner/lock.ts", kind: "path", text: ".claude", why: "the lock and the run folders of the old driver, `.claude/tmp/runs`: the line shares its lock" },
-  { file: "src/journal/run-folder.ts", kind: "path", text: ".claude", why: "the folder of the runs of the line, `.claude/tmp/line-runs`: the one place that names it; the hooks read the same path" },
+  { file: "src/journal/run-folder.ts", kind: "path", text: ".claude", why: "the folder of the runs of the runner, `.claude/tmp/workflow-runs`: the one place that names it; the hooks read the same path" },
   { file: "src/guards/guard-check.ts", kind: "path", text: ".claude/settings.json", why: "the settings where the guard of the switchboard must be registered" },
   { file: "src/guards/guard-check.ts", kind: "path", text: ".claude/settings.local.json", why: "the personal settings: `disableAllHooks` may be set there" },
   { file: "src/guards/guard-check.ts", kind: "path", text: ".claude/hooks/guard-file.sh", why: "the file of the guard of the switchboard" },
@@ -184,8 +189,8 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/guards/watch.ts", kind: "path", text: ".claude/rules", why: RULE_PATH },
   { file: "src/guards/watch.ts", kind: "path", text: ".claude/commands", why: RULE_PATH },
   { file: "src/checks/norms.ts", kind: "path", text: ".claude/bin/health", why: "the script of the harness that the built-in run name `norms` runs: the one place that names it" },
-  { file: "src/runner/start.ts", kind: "number", text: "attempts = 1", why: "a pipeline that has no `attempts` gets one try: the first, with no way back" },
-  { file: "src/runner/resume.ts", kind: "number", text: "attempts = 1", why: "a resumed run with a comment gets the tries of its pipeline again; a pipeline with no `attempts` has one" },
+  { file: "src/runner/start.ts", kind: "number", text: "attempts = 1", why: "a workflow that has no `attempts` gets one try: the first, with no way back" },
+  { file: "src/runner/resume.ts", kind: "number", text: "attempts = 1", why: "a resumed run with a comment gets the tries of its workflow again; a workflow with no `attempts` has one" },
   { file: "src/runner/start.ts", kind: "number", text: "attempt = 1", why: "the counter of the attempt of a new run: the first try is number 1" },
   { file: "src/guards/machine.ts", kind: "number", text: "pollMs = 15_000", why: "while the load is above maxLoad the run reads it every 15 seconds (Owner, 16/12); the hold time is that of the old load guard" },
   { file: "src/guards/machine.ts", kind: "number", text: "MAX_NAMES = 5", why: "the warning of a cleanup names at most five processes, so a line stays short" },
@@ -197,8 +202,8 @@ const found = files().flatMap(scan);
 const allowed = new Set(EXCEPTIONS.map(key));
 const counts = (list: Found[]): Map<string, number> => list.reduce((m, f) => m.set(key(f), (m.get(key(f)) ?? 0) + 1), new Map<string, number>());
 
-describe("the code of the line fixes no model, limit or path by itself (brief 11, point 4)", () => {
-  it("4: the files of the line are read", () => {
+describe("the code of the runner fixes no model, limit or path by itself (brief 11, point 4)", () => {
+  it("4: the files of the runner are read", () => {
     expect(files().length).toBeGreaterThan(20);
     expect(files()).toContain("src/commands/start.ts");
     expect(files()).toContain("src/runner/cycle.ts");

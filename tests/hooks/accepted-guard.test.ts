@@ -74,7 +74,7 @@ describe("guard-bash: only a human runs `agent-stack accept`", () => {
     "agent-stack acceptable",
     "grep accept docs/x.md",
     "agent-stack run --status",
-    "agent-stack task-cycle \"x\" --after r-20261216-100000",
+    "agent-stack start task \"x\" --after r-20261216-100000",
   ])("passes %s", (c) => {
     const r = cmd(c);
     expect(r.code, r.stderr).toBe(0);

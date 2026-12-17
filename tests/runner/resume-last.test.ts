@@ -1,6 +1,6 @@
 /** Last fix round of brief 20: the writer that stopped runs again, a hidden commit needs `running`, a stop of the write rules stays. */
 import { afterEach, describe, expect, it } from "vitest";
-import { committedFiles, git, pipelines, put, repo, writes, type Play } from "./cycle-fixtures.js";
+import { committedFiles, git, workflows, put, repo, writes, type Play } from "./cycle-fixtures.js";
 import { cleanProjects, type Json } from "./fixtures.js";
 import { launch, resume, RID, stateOf } from "./resume-fixtures.js";
 import { forge, oldTestStop, refusedResume } from "./resume-more-fixtures.js";
@@ -11,7 +11,7 @@ const blocked: Play = () => ({ kind: "blocked", reason: "no key", questions: [] 
 
 describe("N2 and W-c: a hidden commit needs a run that was `running` at the commit step", () => {
   it("a run that stopped at the commit step, then a commit by hand: the resume is refused, and says how to put it back", async () => {
-    const dir = repo({ pipelines: pipelines([{ step: "code", role: "implementer" }, { step: "commit" }]) });
+    const dir = repo({ workflows: workflows([{ step: "code", role: "implementer" }, { step: "commit" }]) });
     const first = await launch(dir, { implementer: [() => ({ kind: "ok" })] }, { task: { verify: "" } });
     expect(first.answer.kind === "stop" && first.answer.name).toBe("blocked");
     const last = git(dir, "rev-parse", "HEAD");
@@ -22,7 +22,7 @@ describe("N2 and W-c: a hidden commit needs a run that was `running` at the comm
   });
 
   it("a run that was killed at the commit step, with the commit after it, still goes on (W2)", async () => {
-    const dir = repo({ pipelines: pipelines([{ step: "code", role: "implementer" }, { step: "commit" }, { step: "review", role: "code-reviewer" }]) });
+    const dir = repo({ workflows: workflows([{ step: "code", role: "implementer" }, { step: "commit" }, { step: "review", role: "code-reviewer" }]) });
     await launch(dir, { implementer: [writes(dir)], "code-reviewer": [blocked] }, { task: { verify: "" } });
     forge(dir, { lastCommit: git(dir, "rev-parse", "HEAD~1"), at: 1, step: "commit", status: "running", stop: null, records: stateOf(dir).records.slice(0, 1) });
     put(dir, ".claude/tmp/runs/lock", JSON.stringify({ id: RID, pid: 2 ** 22 + 12345 }));

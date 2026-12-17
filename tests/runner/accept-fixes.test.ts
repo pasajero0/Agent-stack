@@ -75,7 +75,7 @@ describe("point 2: accept asks before it writes", () => {
     const r = await accept(dir, ID, { tty: true, answer: "yes" });
     expect(r.code).toBe(0);
     expect(r.asked).toEqual([`Accept run ${ID}? Type yes: `]);
-    expect(r.lines).toContain("pipeline: spec");
+    expect(r.lines).toContain("workflow: spec");
     expect(existsSync(markPath(dir, ID))).toBe(true);
   });
 
@@ -106,7 +106,7 @@ describe("point 2: accept asks before it writes", () => {
 });
 
 describe("point 3: a bad mark is replaced", () => {
-  it.each([["not JSON", "{ nope"], ["a mark of another run", JSON.stringify({ run: ID2, pipeline: "spec", commits: ["abcdef1"], files: [], time: "x" })]])(
+  it.each([["not JSON", "{ nope"], ["a mark of another run", JSON.stringify({ run: ID2, workflow: "spec", commits: ["abcdef1"], files: [], time: "x" })]])(
     "%s: a new accept writes a good mark",
     async (_what, text) => {
       const dir = gatedRepo();
@@ -115,7 +115,7 @@ describe("point 3: a bad mark is replaced", () => {
       const r = await accept(dir, ID, { yes: true });
       expect(r.code, r.text).toBe(0);
       expect(r.text).not.toContain("already accepted");
-      expect(JSON.parse(readFileSync(markPath(dir, ID), "utf8"))).toMatchObject({ run: ID, pipeline: "spec" });
+      expect(JSON.parse(readFileSync(markPath(dir, ID), "utf8"))).toMatchObject({ run: ID, workflow: "spec" });
     },
   );
 
@@ -134,7 +134,7 @@ describe("point 4: the run id is checked before a path is built", () => {
   it("a forged mark reached through `../..` is refused as not a run id", async () => {
     const dir = gatedRepo();
     const id = "../../.claude/tmp/f";
-    put(dir, ".claude/tmp/f.json", JSON.stringify({ run: id, pipeline: "spec", commits: ["abcdef1"], files: [], time: "x" }));
+    put(dir, ".claude/tmp/f.json", JSON.stringify({ run: id, workflow: "spec", commits: ["abcdef1"], files: [], time: "x" }));
     const r = await runLine(dir, "plan", ID2, { after: id });
     expect(r.answer.kind).toBe("refused");
     expect(reasons(r.answer)).toContain("is not a run id");
@@ -170,8 +170,8 @@ describe("point 6: a mark written during a run stops the run", () => {
 
 describe("point 8: lines about the gates file name it as the index does", () => {
   it("a mistake line never starts with a bare `gates.json:` when the index names another file", async () => {
-    const dir = project({ pipelines: GATED_WORKFLOWS });
-    put(dir, ".agents/switchboard/switchboard.json", JSON.stringify({ pipelines: "./pipelines.json", roles: "./roles.json", gates: "./waits.json" }));
+    const dir = project({ workflows: GATED_WORKFLOWS });
+    put(dir, ".agents/switchboard/switchboard.json", JSON.stringify({ workflows: "./workflows.json", roles: "./roles.json", gates: "./waits.json" }));
     put(dir, ".agents/switchboard/waits.json", JSON.stringify({ plan: { after: ["ghost"] } }));
     const r = await board(dir);
     expect(r.code).toBe(1);
@@ -179,8 +179,8 @@ describe("point 8: lines about the gates file name it as the index does", () => 
     expect(r.text).not.toMatch(/(^|\n)gates\.json:/);
   });
 
-  it("`after` that names only pipelines with no commit step is a mistake: the gate never opens", async () => {
-    const dir = project({ pipelines: GATED_WORKFLOWS });
+  it("`after` that names only workflows with no commit step is a mistake: the gate never opens", async () => {
+    const dir = project({ workflows: GATED_WORKFLOWS });
     writeGates(dir, { plan: { after: ["bare"] } });
     const r = await board(dir);
     expect(r.code).toBe(1);
@@ -188,8 +188,8 @@ describe("point 8: lines about the gates file name it as the index does", () => 
     expect(r.text).toContain("bare");
   });
 
-  it("one pipeline with a commit step among the names is enough", async () => {
-    const dir = project({ pipelines: GATED_WORKFLOWS });
+  it("one workflow with a commit step among the names is enough", async () => {
+    const dir = project({ workflows: GATED_WORKFLOWS });
     writeGates(dir, { plan: { after: ["bare", "spec"] } });
     const r = await board(dir);
     expect(r.code, r.text).toBe(0);

@@ -1,4 +1,4 @@
-/** A temp git project with a switchboard, and a fake `callRole`, for the task-cycle tests. */
+/** A temp git project with a switchboard, and a fake `callRole`, for the runner tests. */
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,8 +31,8 @@ export const STEPS: Json[] = [
   { step: "commit", onRed: "code" },
 ];
 
-export const pipelines = (steps: Json[] = STEPS, rest: Json = {}): Json => ({
-  "task-cycle": { attempts: 2, steps, ...rest },
+export const workflows = (steps: Json[] = STEPS, rest: Json = {}): Json => ({
+  "task": { attempts: 2, steps, ...rest },
 });
 
 /** `mark.sh x` adds the line x to the log; `good.sh` is red, with a text, until work.txt says good. */
@@ -82,8 +82,8 @@ function registerGuard(dir: string): void {
 }
 
 /** On the branch feat/x, clean; `.agents/` and `.claude/` are ignored by git, as on the machine of the Owner. */
-export function repo(files: { pipelines?: Json | string; gates?: Json } = {}): string {
-  const dir = project({ pipelines: files.pipelines ?? pipelines(), gates: files.gates ?? GATES });
+export function repo(files: { workflows?: Json | string; gates?: Json } = {}): string {
+  const dir = project({ workflows: files.workflows ?? workflows(), gates: files.gates ?? GATES });
   mkdirSync(join(dir, ".claude", "bin"), { recursive: true });
   copyFileSync(ALLOWED, join(dir, ".claude", "bin", "allowed"));
   chmodSync(join(dir, ".claude", "bin", "allowed"), 0o755);
@@ -132,14 +132,14 @@ export const writes =
   };
 
 /**
- * The verify a test gives by default: the one of most tests, unless the pipeline has no step that runs `task-verify`;
- * the start refuses a verify that no step would run, so a pipeline of that kind gets none.
+ * The verify a test gives by default: the one of most tests, unless the workflow has no step that runs `task-verify`;
+ * the start refuses a verify that no step would run, so a workflow of that kind gets none.
  */
-export function defaultVerify(dir: string, pipeline: string): string {
+export function defaultVerify(dir: string, workflow: string): string {
   const verify = "grep -q good work.txt";
   try {
-    const all = JSON.parse(readFileSync(join(dir, ".agents/switchboard/pipelines.json"), "utf8")) as Record<string, { steps?: { run?: string[] }[] }>;
-    const steps = all[pipeline]?.steps;
+    const all = JSON.parse(readFileSync(join(dir, ".agents/switchboard/workflows.json"), "utf8")) as Record<string, { steps?: { run?: string[] }[] }>;
+    const steps = all[workflow]?.steps;
     if (steps === undefined) return verify;
     return steps.some((s) => (s.run ?? []).includes("task-verify")) ? verify : "";
   } catch {
@@ -151,15 +151,15 @@ export function defaultVerify(dir: string, pipeline: string): string {
 export async function play(
   dir: string,
   plays: Record<string, Play[]>,
-  more: { task?: Partial<Task>; pipeline?: string; signal?: AbortSignal } = {},
+  more: { task?: Partial<Task>; workflow?: string; signal?: AbortSignal } = {},
 ): Promise<{ answer: Answer; calls: RoleRequest[] }> {
   const calls: RoleRequest[] = [];
   const left = new Map(Object.entries(plays).map(([role, list]) => [role, [...list]]));
   const answer = await runWorkflow(
     {
       projectDir: dir,
-      pipeline: more.pipeline ?? "task-cycle",
-      task: { id: "t1", text: "Write the work file", verify: defaultVerify(dir, more.pipeline ?? "task-cycle"), ...more.task },
+      workflow: more.workflow ?? "task",
+      task: { id: "t1", text: "Write the work file", verify: defaultVerify(dir, more.workflow ?? "task"), ...more.task },
       ...(more.signal ? { signal: more.signal } : {}),
     },
     {

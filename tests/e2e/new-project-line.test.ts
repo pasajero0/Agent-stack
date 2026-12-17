@@ -38,11 +38,11 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-/** One run of task-cycle with a fake implementer that writes the work file. */
+/** One run of the runner with a fake implementer that writes the work file. */
 async function start(): Promise<{ answer: Answer; calls: string[] }> {
   const calls: string[] = [];
   const answer = await runWorkflow(
-    { projectDir: dir, pipeline: "task-cycle", task: { id: "t1", text: "Write the work file", verify: "grep -q good work.txt" } },
+    { projectDir: dir, workflow: "task", task: { id: "t1", text: "Write the work file", verify: "grep -q good work.txt" } },
     {
       callRole: async (call) => {
         calls.push(call.name);
@@ -65,7 +65,7 @@ describe("a new project: no linter, no generator", () => {
     expect(code).toBe(0);
   });
 
-  it("the start of task-cycle is not refused for an empty command: the fake role is called", async () => {
+  it("the start of the runner is not refused for an empty command: the fake role is called", async () => {
     const { answer, calls } = await start();
     expect(answer.kind, JSON.stringify(answer)).toBe("done");
     expect(calls).toContain("implementer");
@@ -74,17 +74,17 @@ describe("a new project: no linter, no generator", () => {
   it("the schema folder is there, and neither the check nor the copy of its own run reads it as a switchboard file", async () => {
     expect(readdirSync(join(dir, ".agents/switchboard/schema")).sort()).toEqual([
       "gates.schema.json",
-      "pipelines.schema.json",
       "roles.schema.json",
       "switchboard.schema.json",
+      "workflows.schema.json",
     ]);
     const { answer } = await start();
     expect(answer.kind, JSON.stringify(answer)).toBe("done");
-    expect(readdirSync(join(dir, ".claude/tmp/line-runs/t1/switchboard")).sort()).toEqual([
+    expect(readdirSync(join(dir, ".claude/tmp/workflow-runs/t1/switchboard")).sort()).toEqual([
       "gates.json",
-      "pipelines.json",
       "roles.json",
       "switchboard.json",
+      "workflows.json",
     ]);
   });
 });

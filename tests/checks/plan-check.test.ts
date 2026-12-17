@@ -10,13 +10,13 @@ afterEach(cleanProjects);
 
 const SPEC = "# Spec\n\n## Criteria\n\n- **AC-1:** the first thing works\n- **AC-2:** the second thing works\n";
 const DIR = "docs/specs/x1";
-const NAMES = { all: ["task-cycle", "docs", "epic"], verifying: ["task-cycle", "docs"] };
+const NAMES = { all: ["task", "docs", "epic"], verifying: ["task", "docs"] };
 
 /** gates.json whose allow list takes the commands of the plans below. */
 const gates = (): Json => ({ ...copy(GATES), run: { allowedCommands: ["pnpm vitest run", "pnpm test", "grep", "true"] } });
 
 interface Fields {
-  pipeline?: string;
+  workflow?: string;
   criteria?: string;
   text?: string;
   verify?: string;
@@ -25,15 +25,15 @@ interface Fields {
 /** One task of a PLAN.md in the form of the plan-writer; a field that is `undefined` is left out. */
 function task(n: number, f: Fields): string {
   const lines = [`## Task ${n}: change ${n}`];
-  if (f.pipeline !== undefined) lines.push(`Pipeline: ${f.pipeline}`);
+  if (f.workflow !== undefined) lines.push(`Workflow: ${f.workflow}`);
   if (f.criteria !== undefined) lines.push(`Criteria: ${f.criteria}`);
   if (f.text !== undefined) lines.push(`Text: ${f.text}`);
   if (f.verify !== undefined) lines.push(`Verify: ${f.verify}`);
   return lines.join("\n");
 }
 
-const GOOD1: Fields = { pipeline: "task-cycle", criteria: "AC-1", text: "do it", verify: "pnpm vitest run tests/a.test.ts" };
-const GOOD2: Fields = { pipeline: "docs", criteria: "AC-2", text: "write it", verify: "grep -q second docs/b.md" };
+const GOOD1: Fields = { workflow: "task", criteria: "AC-1", text: "do it", verify: "pnpm vitest run tests/a.test.ts" };
+const GOOD2: Fields = { workflow: "docs", criteria: "AC-2", text: "write it", verify: "grep -q second docs/b.md" };
 
 /** A repo with a spec committed and a folder that exists; `plan` is written after the base, as a writer does. */
 function setup(plan: string | null, spec: string | null = SPEC): { dir: string; base: string } {
@@ -65,7 +65,7 @@ const STEP_PLAN: Json = {
       { step: "commit" },
     ],
   },
-  "task-cycle": { steps: [{ step: "checks", run: ["task-verify"] }, { step: "commit" }] },
+  "task": { steps: [{ step: "checks", run: ["task-verify"] }, { step: "commit" }] },
   docs: { steps: [{ step: "checks", run: ["task-verify"] }, { step: "commit" }] },
 };
 const STEP_ROLES: Json = {
@@ -74,7 +74,7 @@ const STEP_ROLES: Json = {
 };
 
 function planRepo2(spec: string): string {
-  const dir = repo({ pipelines: STEP_PLAN, gates: gates() });
+  const dir = repo({ workflows: STEP_PLAN, gates: gates() });
   put(dir, ".agents/switchboard/roles.json", JSON.stringify(STEP_ROLES));
   put(dir, `${DIR}/SPEC.md`, spec);
   put(dir, "tests/line/keep.txt", "keep\n");
@@ -132,10 +132,10 @@ describe("brief 19: plan-check reads the tasks", () => {
   });
 
   it.each([
-    ["Pipeline", { ...GOOD1, pipeline: undefined }],
+    ["Workflow", { ...GOOD1, workflow: undefined }],
     ["Criteria", { ...GOOD1, criteria: undefined }],
     ["Verify", { ...GOOD1, verify: undefined }],
-    ["Pipeline", { ...GOOD1, pipeline: "" }],
+    ["Workflow", { ...GOOD1, workflow: "" }],
     ["Criteria", { ...GOOD1, criteria: "" }],
     ["Verify", { ...GOOD1, verify: "" }],
   ])("a task with no %s, or an empty one, is a problem that names the field", (field, bad) => {
@@ -143,9 +143,9 @@ describe("brief 19: plan-check reads the tasks", () => {
     expect(problems.some((p) => p.startsWith("Task 1:") && p.includes(`${field}:`))).toBe(true);
   });
 
-  it("a Pipeline that the switchboard has not is a problem that names the pipelines it has", () => {
-    const problems = check(two({ ...GOOD1, pipeline: "tsak-cycle" }, GOOD2));
-    expect(problems).toEqual([expect.stringMatching(/^Task 1: Pipeline "tsak-cycle" is not a pipeline.*task-cycle, docs, epic/)]);
+  it("a Workflow that the switchboard has not is a problem that names the workflows it has", () => {
+    const problems = check(two({ ...GOOD1, workflow: "tsak-cycle" }, GOOD2));
+    expect(problems).toEqual([expect.stringMatching(/^Task 1: Workflow "tsak-cycle" is not a workflow.*task, docs, epic/)]);
   });
 
   it("a Criteria id that the spec does not have is a problem", () => {
@@ -161,7 +161,7 @@ describe("brief 19: plan-check reads the tasks", () => {
   it("the fields may be bold, in a list, and the Verify may be in backticks", () => {
     const plan = [
       "## Task 1: a",
-      "- **Pipeline:** task-cycle",
+      "- **Workflow:** task",
       "- **Criteria:** AC-1",
       "- **Text:** do it",
       "- **Verify:** `pnpm vitest run tests/a.test.ts`",
@@ -214,19 +214,19 @@ describe("brief 19: plan-check judges each Verify", () => {
 
 describe("brief 19: plan-check lists every problem, not only the first", () => {
   it("two problems in two tasks are both in the answer, in the order of the plan", () => {
-    const problems = check(two({ ...GOOD1, verify: "pnpm vitest run tests/line" }, { ...GOOD2, pipeline: "nope" }));
+    const problems = check(two({ ...GOOD1, verify: "pnpm vitest run tests/line" }, { ...GOOD2, workflow: "nope" }));
     expect(problems).toHaveLength(2);
     expect(problems[0]).toMatch(/^Task 1:/);
     expect(problems[1]).toMatch(/^Task 2:/);
   });
 
   it("several problems of one task are all there", () => {
-    const problems = check(two({ pipeline: "nope", criteria: "AC-1, AC-7", verify: "pnpm vitest run" }, GOOD2));
+    const problems = check(two({ workflow: "nope", criteria: "AC-1, AC-7", verify: "pnpm vitest run" }, GOOD2));
     expect(problems.filter((p) => p.startsWith("Task 1:"))).toHaveLength(3);
   });
 });
 
-describe("brief 19: plan-check as a step of a pipeline", () => {
+describe("brief 19: plan-check as a step of a workflow", () => {
   const PLAN: Json = {
     plan: {
       attempts: 3,
@@ -237,8 +237,8 @@ describe("brief 19: plan-check as a step of a pipeline", () => {
         { step: "commit" },
       ],
     },
-    // The pipelines that the tasks of a plan name.
-    "task-cycle": { steps: [{ step: "checks", run: ["task-verify"] }, { step: "commit" }] },
+    // The workflows that the tasks of a plan name.
+    "task": { steps: [{ step: "checks", run: ["task-verify"] }, { step: "commit" }] },
     docs: { steps: [{ step: "checks", run: ["task-verify"] }, { step: "commit" }] },
   };
   const ROLES: Json = {
@@ -247,25 +247,25 @@ describe("brief 19: plan-check as a step of a pipeline", () => {
   };
 
   it("plan-check needs no command in gates.json, and the board accepts it", async () => {
-    const r = await board(project({ pipelines: PLAN, roles: ROLES, gates: { commands: {} } }));
+    const r = await board(project({ workflows: PLAN, roles: ROLES, gates: { commands: {} } }));
     expect(r.code, r.text).toBe(0);
   });
 
   it("a name that is not built in is still checked against gates.json", async () => {
     const bad = copy(PLAN);
     bad["plan"].steps[1].run = ["plan-chek"];
-    const r = await board(project({ pipelines: bad, roles: ROLES, gates: { commands: {} } }));
+    const r = await board(project({ workflows: bad, roles: ROLES, gates: { commands: {} } }));
     expect(r.code).toBe(1);
   });
 
-  it("the pipeline that uses only built-in names does not need a gates.json at all", async () => {
-    const r = await board(project({ pipelines: PLAN, roles: ROLES, gates: null }));
+  it("the workflow that uses only built-in names does not need a gates.json at all", async () => {
+    const r = await board(project({ workflows: PLAN, roles: ROLES, gates: null }));
     expect(r.code, r.text).toBe(0);
   });
 
-  /** A repo with the plan pipeline, a spec, and a writer that writes the given plans, one for each call. */
+  /** A repo with the plan workflow, a spec, and a writer that writes the given plans, one for each call. */
   function planRepo(): string {
-    const dir = repo({ pipelines: PLAN, gates: gates() });
+    const dir = repo({ workflows: PLAN, gates: gates() });
     put(dir, ".agents/switchboard/roles.json", JSON.stringify(ROLES));
     put(dir, `${DIR}/SPEC.md`, SPEC);
     put(dir, "tests/line/keep.txt", "keep\n");
@@ -284,7 +284,7 @@ describe("brief 19: plan-check as a step of a pipeline", () => {
   it("a bad plan goes back to the writer with the reasons; the good one reaches the review", async () => {
     const dir = planRepo();
     const bad = two({ ...GOOD1, verify: "pnpm vitest run tests/line" });
-    const { answer, calls } = await play(dir, { "plan-writer": [writer(dir, bad), writer(dir, two(GOOD1, GOOD2))] }, { pipeline: "plan" });
+    const { answer, calls } = await play(dir, { "plan-writer": [writer(dir, bad), writer(dir, two(GOOD1, GOOD2))] }, { workflow: "plan" });
     expect(answer.kind, JSON.stringify(answer, null, 1)).toBe("done");
     expect(trail(answer)).toEqual(["write#1 ok", "plan-check#1 red", "write#2 ok", "plan-check#2 ok", "review#2 ok", "commit#2 ok"]);
     expect(calls.map((c) => c.name)).toEqual(["plan-writer", "plan-writer", "plan-reviewer"]);
@@ -294,8 +294,8 @@ describe("brief 19: plan-check as a step of a pipeline", () => {
 
   it("a plan that stays bad ends the run at the attempts, and the reviewer is never called", async () => {
     const dir = planRepo();
-    const bad = two({ ...GOOD1, pipeline: "nope" }, GOOD2);
-    const { answer, calls } = await play(dir, { "plan-writer": [writer(dir, bad), writer(dir, bad), writer(dir, bad)] }, { pipeline: "plan" });
+    const bad = two({ ...GOOD1, workflow: "nope" }, GOOD2);
+    const { answer, calls } = await play(dir, { "plan-writer": [writer(dir, bad), writer(dir, bad), writer(dir, bad)] }, { workflow: "plan" });
     expect(answer.kind).toBe("stop");
     if (answer.kind === "stop") expect(answer.name).toBe("attempts-used");
     expect(calls.some((c) => c.name === "plan-reviewer")).toBe(false);
@@ -303,8 +303,8 @@ describe("brief 19: plan-check as a step of a pipeline", () => {
 
   it("the reasons of two problems reach the writer, one line each", async () => {
     const dir = planRepo();
-    const bad = two({ ...GOOD1, pipeline: "nope" }, { ...GOOD2, pipeline: "nope", verify: "pnpm vitest run" });
-    const { calls } = await play(dir, { "plan-writer": [writer(dir, bad), writer(dir, two(GOOD1, GOOD2))] }, { pipeline: "plan" });
+    const bad = two({ ...GOOD1, workflow: "nope" }, { ...GOOD2, workflow: "nope", verify: "pnpm vitest run" });
+    const { calls } = await play(dir, { "plan-writer": [writer(dir, bad), writer(dir, two(GOOD1, GOOD2))] }, { workflow: "plan" });
     const lines = calls[1]!.feedback!.split("\n").filter((l) => l.startsWith("Task "));
     expect(lines.filter((l) => l.startsWith("Task 1:"))).toHaveLength(1);
     expect(lines.filter((l) => l.startsWith("Task 2:"))).toHaveLength(2);
@@ -316,7 +316,7 @@ describe("brief 19: plan-check as a step of a pipeline", () => {
       put(dir, "docs/stray/PLAN.md", two(GOOD1, GOOD2));
       return { kind: "ok" };
     };
-    const { answer } = await play(dir, { "plan-writer": [stray, writer(dir, two(GOOD1, GOOD2))] }, { pipeline: "plan" });
+    const { answer } = await play(dir, { "plan-writer": [stray, writer(dir, two(GOOD1, GOOD2))] }, { workflow: "plan" });
     expect(trail(answer)).toEqual(["write#1 ok", "plan-check#1 red", "write#2 ok", "plan-check#2 ok", "review#2 ok", "commit#2 ok"]);
   });
 });
@@ -367,17 +367,17 @@ describe("brief 19 review W3, S1, S3: the parser", () => {
   const plan = (lines: string[]): string[] => check(`${lines.join("\n")}\n\n${task(2, GOOD2)}`);
 
   it("W3: a fenced `# x` line and a `### Files` heading inside a Text do not end the task or start a field", () => {
-    const lines = ["## Task 1: a", "Pipeline: task-cycle", "Criteria: AC-1", "Text: do it", "```", "# x", "Verify: not this one", "```", "### Files", "- a.ts", "Verify: pnpm vitest run tests/a.test.ts"];
+    const lines = ["## Task 1: a", "Workflow: task", "Criteria: AC-1", "Text: do it", "```", "# x", "Verify: not this one", "```", "### Files", "- a.ts", "Verify: pnpm vitest run tests/a.test.ts"];
     expect(plan(lines)).toEqual([]);
   });
 
   it("W3: a heading of two hashes still ends the task", () => {
-    const lines = ["## Task 1: a", "Pipeline: task-cycle", "Criteria: AC-1", "## Notes", "Verify: pnpm vitest run tests/a.test.ts"];
+    const lines = ["## Task 1: a", "Workflow: task", "Criteria: AC-1", "## Notes", "Verify: pnpm vitest run tests/a.test.ts"];
     expect(plan(lines)).toContainEqual(expect.stringContaining("Task 1: Verify: is missing"));
   });
 
   it("W3: a Verify in a code fence is read", () => {
-    const lines = ["## Task 1: a", "Pipeline: task-cycle", "Criteria: AC-1", "Verify:", "```", "pnpm vitest run tests/a.test.ts", "```"];
+    const lines = ["## Task 1: a", "Workflow: task", "Criteria: AC-1", "Verify:", "```", "pnpm vitest run tests/a.test.ts", "```"];
     expect(plan(lines)).toEqual([]);
   });
 
@@ -390,13 +390,13 @@ describe("brief 19 review W3, S1, S3: the parser", () => {
   });
 
   it("S3: a field label in backticks is read", () => {
-    const lines = ["## Task 1: a", "- `Pipeline:` task-cycle", "`Criteria`: AC-1", "`Verify:` `pnpm vitest run tests/a.test.ts`"];
+    const lines = ["## Task 1: a", "- `Workflow:` task", "`Criteria`: AC-1", "`Verify:` `pnpm vitest run tests/a.test.ts`"];
     expect(plan(lines)).toEqual([]);
   });
 
-  it("S3: a full stop after the pipeline name is no part of it", () => {
-    expect(check(two({ ...GOOD1, pipeline: "task-cycle." }, GOOD2))).toEqual([]);
-    expect(check(two({ ...GOOD1, pipeline: "`task-cycle`." }, GOOD2))).toEqual([]);
+  it("S3: a full stop after the workflow name is no part of it", () => {
+    expect(check(two({ ...GOOD1, workflow: "task." }, GOOD2))).toEqual([]);
+    expect(check(two({ ...GOOD1, workflow: "`task`." }, GOOD2))).toEqual([]);
   });
 });
 
@@ -438,20 +438,20 @@ describe("brief 19 review W5: a fault of the environment is blocked, not a red p
 
   it("as a step: a blocked check is the stop `blocked`, and the writer is not called again", async () => {
     const dir = planRepo2("# Spec\n\nNo criteria here.\n");
-    const { answer, calls } = await play(dir, { "plan-writer": [planWriter(dir, two(GOOD1, GOOD2)), planWriter(dir, two(GOOD1, GOOD2))] }, { pipeline: "plan" });
+    const { answer, calls } = await play(dir, { "plan-writer": [planWriter(dir, two(GOOD1, GOOD2)), planWriter(dir, two(GOOD1, GOOD2))] }, { workflow: "plan" });
     expect(answer.kind).toBe("stop");
     if (answer.kind === "stop") expect(answer.name).toBe("blocked");
     expect(calls.filter((c) => c.name === "plan-writer")).toHaveLength(1);
   });
 });
 
-describe("brief 19 review S6: a task runs in a pipeline that runs its Verify", () => {
-  it("Pipeline: epic is refused, with the pipelines that run task-verify", () => {
-    const problems = check(two({ ...GOOD1, pipeline: "epic" }, GOOD2));
-    expect(problems).toEqual([expect.stringMatching(/^Task 1: Pipeline "epic" does not run task-verify.*task-cycle, docs/)]);
+describe("brief 19 review S6: a task runs in a workflow that runs its Verify", () => {
+  it("Workflow: epic is refused, with the workflows that run task-verify", () => {
+    const problems = check(two({ ...GOOD1, workflow: "epic" }, GOOD2));
+    expect(problems).toEqual([expect.stringMatching(/^Task 1: Workflow "epic" does not run task-verify.*task, docs/)]);
   });
 
-  it("a pipeline that runs task-verify is fine", () => {
-    expect(check(two({ ...GOOD1, pipeline: "docs" }, GOOD2))).toEqual([]);
+  it("a workflow that runs task-verify is fine", () => {
+    expect(check(two({ ...GOOD1, workflow: "docs" }, GOOD2))).toEqual([]);
   });
 });

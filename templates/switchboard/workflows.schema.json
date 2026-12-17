@@ -1,14 +1,14 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "agent-stack switchboard: pipelines.json",
-  "description": "The pipelines of the line: the steps in order and what a red step does. Each key is the name of a pipeline.",
+  "title": "agent-stack switchboard: workflows.json",
+  "description": "The workflows of the runner: the steps in order and what a red step does. Each key is the name of a workflow.",
   "type": "object",
   "properties": { "$schema": { "type": "string", "description": "The path of this schema, for editor hints." } },
-  "additionalProperties": { "$ref": "#/definitions/pipeline" },
+  "additionalProperties": { "$ref": "#/definitions/workflow" },
   "definitions": {
-    "pipeline": {
+    "workflow": {
       "type": "object",
-      "description": "One pipeline.",
+      "description": "One workflow.",
       "additionalProperties": false,
       "required": ["steps"],
       "properties": {
@@ -31,13 +31,13 @@
       "additionalProperties": false,
       "required": ["step"],
       "properties": {
-        "step": { "type": "string", "minLength": 1, "description": "The name of the step; it is unique in the pipeline." },
+        "step": { "type": "string", "minLength": 1, "description": "The name of the step; it is unique in the workflow." },
         "role": { "type": "string", "description": "A role of roles.json: an agent does this step." },
         "run": {
           "type": "array",
           "minItems": 1,
           "items": { "type": "string" },
-          "description": "Names of commands in gates.json, or a built-in name that the line runs itself: task-verify (the command of the task), plan-check (checks the PLAN.md of the run), norms (runs .claude/bin/health; a red one always stops for a human, so a step with it has no onRed)."
+          "description": "Names of commands in gates.json, or a built-in name that the runner runs itself: task-verify (the command of the task), plan-check (checks the PLAN.md of the run), norms (runs .claude/bin/health; a red one always stops for a human, so a step with it has no onRed)."
         },
         "onRed": { "type": "string", "description": "The earlier step the line goes back to when this step is red." }
       }

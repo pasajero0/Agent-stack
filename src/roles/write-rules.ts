@@ -1,4 +1,4 @@
-/** The lines of a writer's prompt about what it may write; task-cycle checks the same rules after the call. */
+/** The lines of a writer's prompt about what it may write; the runner checks the same rules after the call. */
 import type { WriteWord } from "../switchboard/words.js";
 
 const MAY: Record<WriteWord, string> = {
@@ -22,7 +22,7 @@ function oldTestLines(allowed: string[]): string[] {
   ];
 }
 
-/** The start of task-cycle refuses a word that is not in MAY, so every word of a running role is here. */
+/** The start of the runner refuses a word that is not in MAY, so every word of a running role is here. */
 export function writeRules(writes: string[], testGlobs: string[], writesCode = true, allowedTests: string[] = []): string[] {
   const may = Object.entries(MAY).filter(([word]) => writes.includes(word)).map(([, text]) => text);
   const mayLine = `You may write: ${may.join("; ")}. A file of another kind stops the task.`;

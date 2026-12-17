@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { WRITE } from "../switchboard/words.js";
 import { addAccepted } from "../guards/accepted-norms.js";
 import { addAllowed, allowedLine } from "../guards/allowed-tests.js";
-import { continueCycle } from "./cycle.js";
+import { continueWorkflow } from "./cycle.js";
 import { watch, changedSince } from "../guards/watch.js";
 import { appendLine, stepLine } from "../journal/journal.js";
 import type { ResumePlan } from "./resume-checks.js";
@@ -27,13 +27,13 @@ function textOf(plan: ResumePlan): string {
 }
 
 const isWriterAt = (run: Run, i: number): boolean => {
-  const role = run.pipeline.steps[i]?.role;
+  const role = run.workflow.steps[i]?.role;
   return role !== undefined && (run.roles.get(role)?.writes.length ?? 0) > 0;
 };
 
 /** The nearest step of a writer at or before `from`; -1 when there is none. */
 function writerAtOrBefore(run: Run, from: number): number {
-  for (let i = Math.min(from, run.pipeline.steps.length - 1); i >= 0; i--) if (isWriterAt(run, i)) return i;
+  for (let i = Math.min(from, run.workflow.steps.length - 1); i >= 0; i--) if (isWriterAt(run, i)) return i;
   return -1;
 }
 
@@ -46,7 +46,7 @@ const needsChecks = (run: Run, plan: ResumePlan): boolean => plan.handChanged.so
  */
 function startAt(run: Run, plan: ResumePlan): number {
   const { state, options } = plan;
-  const steps = run.pipeline.steps;
+  const steps = run.workflow.steps;
   const at = plan.recovered === null ? state.at : state.at + 1;
   if (options.comment !== undefined) {
     const stopped = Math.min(at, steps.length - 1);
@@ -68,7 +68,7 @@ function notesOf(plan: ResumePlan): string[] {
 
 /** The commit step made its commit, and the run was killed before its state was written: the record, and the line of the journal, are made now. */
 function recoverCommit(run: Run, plan: ResumePlan, sha: string): void {
-  const step = run.pipeline.steps[plan.state.at];
+  const step = run.workflow.steps[plan.state.at];
   if (step === undefined) return;
   const record = { step: step.step, attempt: run.attempt, outcome: "ok" as const, commit: sha };
   run.records.push(record);
@@ -84,11 +84,11 @@ function recoverCommit(run: Run, plan: ResumePlan, sha: string): void {
   if (!text.includes(sha)) appendLine(journal, stepLine(run, step, record, { seconds: 0, load: null }));
 }
 
-/** The attempts: a comment gives as many new ones as the pipeline has; the cap of the state is cut to what the pipeline allows. */
+/** The attempts: a comment gives as many new ones as the workflow has; the cap of the state is cut to what the workflow allows. */
 function setAttempts(run: Run, plan: ResumePlan): void {
   const { state } = plan;
   const answered = plan.options.comment !== undefined;
-  const attempts = run.pipeline.attempts ?? 1;
+  const attempts = run.workflow.attempts ?? 1;
   const { attempt, cap } = capOf(state, attempts);
   run.attempt = answered ? attempt + 1 : attempt;
   run.attemptCap = answered ? attempt + attempts : cap;
@@ -132,7 +132,7 @@ function writeDecisions(run: Run, plan: ResumePlan): string | null {
  */
 function interrupted(run: Run, plan: ResumePlan): Run["earlyStop"] {
   const { state } = plan;
-  const role = run.pipeline.steps[state.at]?.role;
+  const role = run.workflow.steps[state.at]?.role;
   if (state.status !== "running" || !state.atWork || role === undefined) return undefined;
   const checked = afterRole(run, role, changedSince(run.job.projectDir, state.treeNow), state.treeNow);
   fresh(run, checked.warnings);
@@ -144,7 +144,7 @@ function interrupted(run: Run, plan: ResumePlan): Run["earlyStop"] {
 }
 
 /** Goes on with the stopped run. A refusal here (the files changed since the checks) leaves the run folder as it was. */
-export async function resumeCycle(job: Job, deps: Deps, plan: ResumePlan): Promise<Answer> {
+export async function resumeWorkflow(job: Job, deps: Deps, plan: ResumePlan): Promise<Answer> {
   // What the caller gave (the journal, the state file, the signal, the lock check) stays; the task is that of the state.
   const started = start({ ...job, ...jobOfState(job.projectDir, plan.state) }, deps, { resume: true });
   if (!started.ok) return { kind: "refused", reasons: started.reasons };
@@ -154,5 +154,5 @@ export async function resumeCycle(job: Job, deps: Deps, plan: ResumePlan): Promi
   apply(run, plan);
   const early = interrupted(run, plan);
   if (early !== undefined) run.earlyStop = early;
-  return continueCycle(run, deps, startAt(run, plan));
+  return continueWorkflow(run, deps, startAt(run, plan));
 }

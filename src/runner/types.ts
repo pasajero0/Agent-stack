@@ -1,4 +1,4 @@
-/** What goes into task-cycle (a job and the role call) and what comes out (one answer with the record of each step). */
+/** What goes into the runner (a job and the role call) and what comes out (one answer with the record of each step). */
 import type { LoadIo } from "../run/adapters/load/load-source.js";
 import type { ProcessIo } from "../run/adapters/process/proc-list.js";
 import type { RunConfig } from "../run/core/types/types-modules.js";
@@ -41,7 +41,7 @@ export interface RoleRequest {
   report?: string;
   /** The old test files a human allowed this task to change; empty for most tasks. */
   allowedTests?: string[];
-  /** The call must end soon after the abort; task-cycle waits for it. */
+  /** The call must end soon after the abort; the runner waits for it. */
   signal?: AbortSignal;
 }
 
@@ -81,13 +81,13 @@ export type RoleAnswer = (
   call?: CallInfo;
   /** What the role asked a human (`needsHumanDecision`) in this call. */
   questions?: string[];
-  /** The report of a writer; task-cycle keeps it in the state of the run for the reviewer. */
+  /** The report of a writer; the runner keeps it in the state of the run for the reviewer. */
   report?: string;
 };
 
 export interface Job {
   projectDir: string;
-  pipeline: string;
+  workflow: string;
   task: Task;
   signal?: AbortSignal;
   /** The file that gets one JSON line per step and one for the answer; not written when absent. */
@@ -98,7 +98,7 @@ export interface Job {
   held?: () => string | null;
   /** Notes for the answer that the start knows, for example a dead run whose lock was taken over. */
   notes?: string[];
-  /** `--after`: the id of an accepted run; a pipeline with a gate starts only with it. */
+  /** `--after`: the id of an accepted run; a workflow with a gate starts only with it. */
   after?: string;
 }
 
@@ -162,7 +162,7 @@ export interface StepLine {
   type: "step";
   time: string;
   task: string;
-  pipeline: string;
+  workflow: string;
   step: string;
   attempt: number;
   /** The role, or null for a step that runs commands or commits. */
@@ -208,7 +208,7 @@ export type Answer =
   /** It did not start, and nothing is changed; each reason says what to fix. */
   | { kind: "refused"; reasons: string[] };
 
-/** The pipelines of the switchboard by name; `verifying` are those with a step that runs task-verify, the only ones where a Verify of a plan runs. */
+/** The workflows of the switchboard by name; `verifying` are those with a step that runs task-verify, the only ones where a Verify of a plan runs. */
 export interface WorkflowNames {
   all: string[];
   verifying: string[];
@@ -227,13 +227,13 @@ export interface Run {
   job: Job;
   /** The files of the index, for the lines that name a file. */
   boardFiles: Files;
-  pipeline: Workflow;
-  /** The pipelines of the switchboard by name: plan-check tells a task which pipeline exists and runs its Verify. */
-  pipelines: WorkflowNames;
+  workflow: Workflow;
+  /** The workflows of the switchboard by name: plan-check tells a task which workflow exists and runs its Verify. */
+  workflows: WorkflowNames;
   roles: Map<string, Role>;
   /** The commands of gates.json by name. */
   commands: Map<string, string[]>;
-  /** The other keys of gates.json that task-cycle uses. */
+  /** The other keys of gates.json that the runner uses. */
   config: Pick<RunConfig, "lintMatch" | "testGlobs" | "checkTimeoutMin" | "checkSilentMin" | "loadWarn" | "maxLoad" | "loadResume">;
   /** The commit the task started from. */
   base: string;

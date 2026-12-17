@@ -1,6 +1,6 @@
 /**
- * `agent-stack accept <run-id> [--yes]`: a human accepts a finished run of the line; the mark `.agents/accepted/<run-id>.json` lets a
- * gated pipeline start with `--after <run-id>`. It prints what the run made, then asks `Type yes:` (a terminal) or needs `--yes` (no
+ * `agent-stack accept <run-id> [--yes]`: a human accepts a finished run of the runner; the mark `.agents/accepted/<run-id>.json` lets a
+ * gated workflow start with `--after <run-id>`. It prints what the run made, then asks `Type yes:` (a terminal) or needs `--yes` (no
  * terminal). It refuses inside Claude Code. Exit codes: 0 accepted (or already), 1 refused or not accepted.
  */
 import { prepareAccept, writeMark } from "../runner/accept.js";

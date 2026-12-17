@@ -34,11 +34,11 @@ export interface Role {
 export interface Board {
   /** The files of the index, as the index names them (a path inside the switchboard folder): the lines name a file so. */
   files: Files;
-  /** Pipeline name to pipeline, in the order of the file. */
-  pipelines: Map<string, Workflow>;
+  /** Workflow name to workflow, in the order of the file. */
+  workflows: Map<string, Workflow>;
   /** Role name to role, in the order of the file. */
   roles: Map<string, Role> | null;
-  /** The gates of the line: a pipeline to the pipelines whose run a human must accept first. Empty when the index has no `gates` key. */
+  /** The gates of the runner: a workflow to the workflows whose run a human must accept first. Empty when the index has no `gates` key. */
   gates: Map<string, string[]>;
   /** The commands of gates.json by name; a single text is a list of one. */
   commands: Map<string, string[]>;
@@ -48,9 +48,9 @@ export interface Board {
 
 /** A loud line that does not fail the run; `step` is the index of the step it is about. */
 export interface Warning {
-  pipeline: string;
+  workflow: string;
   step: number;
-  /** What the line says after `warning: <file>: <pipeline>: `. */
+  /** What the line says after `warning: <file>: <workflow>: `. */
   text: string;
   /** The short form for the diagram. */
   short: string;

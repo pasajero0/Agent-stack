@@ -88,7 +88,7 @@ describe("roles: a docs role gets no test command", () => {
     expect(call.argv.join(" ")).toContain("sh good.sh");
   });
 
-  it("with no verify the line stops after the first sentence", async () => {
+  it("with no verify the runner stops after the first sentence", async () => {
     const call = await withTestFile(DOCS, "scribe", "");
     expect(call.prompt).toContain("You write documentation only: do not run test files.\n");
     expect(call.prompt).not.toContain("You may run the task's verify.");

@@ -5,9 +5,9 @@ import { fileURLToPath } from "node:url";
 import Ajv, { type ErrorObject, type ValidateFunction } from "ajv";
 import { hint } from "./suggest.js";
 
-export type SchemaName = "switchboard" | "pipelines" | "roles" | "gates";
+export type SchemaName = "switchboard" | "workflows" | "roles" | "gates";
 
-/** Keys that a pipeline once had and has not now: each is a mistake that says to remove it, and is never read. */
+/** Keys that a workflow once had and has not now: each is a mistake that says to remove it, and is never read. */
 const REMOVED = ["stops", "questions"];
 
 /** The schema folder: `templates/switchboard`, found from `dist/` (the package) and from `src/switchboard/`. */
@@ -32,7 +32,7 @@ function validator(name: SchemaName): ValidateFunction {
   return v;
 }
 
-/** `/task-cycle/steps/2` as `task-cycle.steps[2]`. */
+/** `/task/steps/2` as `task.steps[2]`. */
 function placeOf(instancePath: string): string {
   return instancePath
     .split("/")

@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { GATES, git, pipelines, put } from "../runner/cycle-fixtures.js";
+import { GATES, git, workflows, put } from "../runner/cycle-fixtures.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { board, cleanProjects, copy, project, ROLES, type Json } from "../runner/fixtures.js";
 import { asRole, cleanFakes, cycle, deps, doneWith, fake, request, reviewWith, roleRepo, valueAfter } from "../runner/role-fixtures.js";
@@ -298,7 +298,7 @@ describe("roles: the refusals before the start (group 7)", () => {
     expect((answer as { reasons: string[] }).reasons.join("\n")).toContain("portability");
   });
 
-  it("7: a role the pipeline does not use is not checked", async () => {
+  it("7: a role the workflow does not use is not checked", async () => {
     const roles = { ...copy(ROLES), spare: { agent: "codex", model: "x", writes: [] } };
     const dir = roleRepo({ roles, agents: ["implementer", "code-reviewer"] });
     const { answer } = await cycle(dir, [doneWith(), reviewWith()]);
@@ -361,7 +361,7 @@ describe("roles: the fix round", () => {
     expect(journal.map((l) => l.calls)).toEqual([2, null, 1, null, undefined]);
   });
 
-  it("F4: the prompts state no fact of a pipeline, and keep the ban on commits", async () => {
+  it("F4: the prompts state no fact of a workflow, and keep the ban on commits", async () => {
     const w = await call({ responses: [doneWith()] });
     const r = await call({ name: "code-reviewer", responses: [reviewWith()] });
     for (const prompt of [w.log[0]!.prompt, r.log[0]!.prompt]) {
@@ -447,7 +447,7 @@ describe("roles: what the first live check found (piece 5)", () => {
       { step: "review", role: "code-reviewer", onRed: "code" },
       { step: "commit", onRed: "code" },
     ];
-    const { log } = await cycle(roleRepo({ pipelines: pipelines(steps) }), [doneWith(), reviewWith()]);
+    const { log } = await cycle(roleRepo({ workflows: workflows(steps) }), [doneWith(), reviewWith()]);
     expect(log[1]!.prompt).toMatch(/- related: skipped/);
   });
 

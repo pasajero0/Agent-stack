@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 const BOARD = ".agents/switchboard";
-const RUN = ".claude/tmp/line-runs/t1";
+const RUN = ".claude/tmp/workflow-runs/t1";
 const FOLDER = `${RUN}/switchboard`;
 
 describe("the copy of the switchboard in the run folder", () => {
@@ -22,8 +22,8 @@ describe("the copy of the switchboard in the run folder", () => {
     const dir = repo();
     const { answer } = await play(dir, { implementer: [writes(dir)] });
     expect(answer.kind).toBe("done");
-    expect(readdirSync(join(dir, FOLDER)).sort()).toEqual(["pipelines.json", "roles.json", "switchboard.json"]);
-    for (const f of ["switchboard.json", "pipelines.json", "roles.json"]) {
+    expect(readdirSync(join(dir, FOLDER)).sort()).toEqual(["roles.json", "switchboard.json", "workflows.json"]);
+    for (const f of ["switchboard.json", "workflows.json", "roles.json"]) {
       expect(readFileSync(join(dir, FOLDER, f), "utf8")).toBe(readFileSync(join(dir, BOARD, f), "utf8"));
     }
     const commands = JSON.parse(readFileSync(join(dir, RUN, "commands.json"), "utf8")) as Record<string, string[]>;
@@ -47,10 +47,10 @@ describe("the copy of the switchboard in the run folder", () => {
 
   it("5: a file the index names by another name is copied under that name", async () => {
     const dir = repo();
-    // The fixture names ./pipelines.json; the copy keeps the name the index uses.
+    // The fixture names ./workflows.json; the copy keeps the name the index uses.
     const { answer } = await play(dir, { implementer: [writes(dir)] });
     expect(answer.kind).toBe("done");
-    expect(JSON.parse(readFileSync(join(dir, FOLDER, "switchboard.json"), "utf8"))).toEqual({ pipelines: "./pipelines.json", roles: "./roles.json" });
+    expect(JSON.parse(readFileSync(join(dir, FOLDER, "switchboard.json"), "utf8"))).toEqual({ workflows: "./workflows.json", roles: "./roles.json" });
   });
 
   it("5: the answer has the sha256 of the files, the same for the same settings, and another when a file changes", async () => {
@@ -82,17 +82,17 @@ describe("the copy of the switchboard in the run folder", () => {
     const { answer } = await play(dir, { implementer: [writes(dir)] });
     if (answer.kind === "refused") throw new Error("refused");
     const sha = createHash("sha256");
-    for (const f of ["switchboard/switchboard.json", "switchboard/pipelines.json", "switchboard/roles.json", "commands.json"]) {
+    for (const f of ["switchboard/switchboard.json", "switchboard/workflows.json", "switchboard/roles.json", "commands.json"]) {
       sha.update(`${f}\0`).update(readFileSync(join(dir, RUN, f))).update("\0");
     }
     expect(answer.switchboard).toBe(sha.digest("hex"));
   });
 
-  it("6: an index that names ./commands.json as the pipelines file loses no file", async () => {
+  it("6: an index that names ./commands.json as the workflows file loses no file", async () => {
     const dir = repo();
-    put(dir, `${BOARD}/switchboard.json`, JSON.stringify({ pipelines: "./commands.json", roles: "./roles.json" }));
-    put(dir, `${BOARD}/commands.json`, readFileSync(join(dir, BOARD, "pipelines.json"), "utf8"));
-    rmSync(join(dir, BOARD, "pipelines.json"));
+    put(dir, `${BOARD}/switchboard.json`, JSON.stringify({ workflows: "./commands.json", roles: "./roles.json" }));
+    put(dir, `${BOARD}/commands.json`, readFileSync(join(dir, BOARD, "workflows.json"), "utf8"));
+    rmSync(join(dir, BOARD, "workflows.json"));
     const { answer } = await play(dir, { implementer: [writes(dir)] });
     expect(answer.kind).toBe("done");
     expect(readFileSync(join(dir, FOLDER, "commands.json"), "utf8")).toBe(readFileSync(join(dir, BOARD, "commands.json"), "utf8"));
@@ -116,17 +116,17 @@ describe("the copy of the switchboard in the run folder", () => {
     git(dir, "checkout", "-q", "main");
     const { answer } = await play(dir, { implementer: [writes(dir)] });
     expect(answer.kind).toBe("refused");
-    expect(existsSync(join(dir, ".claude/tmp/line-runs/t1"))).toBe(false);
+    expect(existsSync(join(dir, ".claude/tmp/workflow-runs/t1"))).toBe(false);
   });
 
   it("5: the command keeps the copy in the folder of the run, and the answer line of the journal has the hash; no new text in the journal", async () => {
     const dir = roleRepo();
     const f = fake([doneWith(), reviewWith()]);
     const lines: string[] = [];
-    await startCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
+    await startCommand("task", "Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
     const journal = /journal: (\S+)/.exec(lines.join("\n"))?.[1] ?? "";
     const folder = join(dir, journal, "..");
-    expect(existsSync(join(folder, "switchboard", "pipelines.json"))).toBe(true);
+    expect(existsSync(join(folder, "switchboard", "workflows.json"))).toBe(true);
     const all = readFileSync(join(dir, journal), "utf8").trim().split("\n").map((l) => JSON.parse(l) as Record<string, unknown>);
     expect(all.at(-1)?.["switchboard"]).toMatch(/^[0-9a-f]{64}$/);
     expect(all.slice(0, -1).every((l) => !("switchboard" in l))).toBe(true);

@@ -3,7 +3,7 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { acceptCommand } from "../../src/commands/accept.js";
-import { commits, git, pipelines, put, repo, writes, type Play } from "./cycle-fixtures.js";
+import { commits, git, workflows, put, repo, writes, type Play } from "./cycle-fixtures.js";
 import { cleanProjects, type Json } from "./fixtures.js";
 import { journalLines, journalOf, launch, resume, RID, stateOf } from "./resume-fixtures.js";
 import { BROKEN_LINES, commitFiles, fakeHealth, forge, lockOf, until } from "./resume-more-fixtures.js";
@@ -64,7 +64,7 @@ describe("C2: a hand change that is not documentation needs the checks again", (
   });
 
   it("with --accept-norm the checks run again too, then the norms step passes by the acceptance", async () => {
-    const dir = repo({ pipelines: pipelines([{ step: "code", role: "implementer" }, { step: "checks", run: ["test", "task-verify"] }, { step: "norms", run: ["norms"] }, { step: "commit" }]) });
+    const dir = repo({ workflows: workflows([{ step: "code", role: "implementer" }, { step: "checks", run: ["test", "task-verify"] }, { step: "norms", run: ["norms"] }, { step: "commit" }]) });
     fakeHealth(dir, BROKEN_LINES);
     expect((await launch(dir, { implementer: [writes(dir)] })).answer.kind === "stop").toBe(true);
     put(dir, "by-hand.js", "export const x = 1;\n");
@@ -76,7 +76,7 @@ describe("C2: a hand change that is not documentation needs the checks again", (
 
 describe("W3: --accept-norm runs the norms step again, it does not jump over it", () => {
   it("a step that holds norms and another command runs both", async () => {
-    const dir = repo({ pipelines: pipelines([{ step: "code", role: "implementer" }, { step: "gate", run: ["norms", "test"] }, { step: "commit" }]) });
+    const dir = repo({ workflows: workflows([{ step: "code", role: "implementer" }, { step: "gate", run: ["norms", "test"] }, { step: "commit" }]) });
     fakeHealth(dir, BROKEN_LINES);
     expect((await launch(dir, { implementer: [writes(dir)] })).answer.kind === "stop").toBe(true);
     const r = await resume(dir, {}, { acceptNorm: "one table" });
@@ -151,7 +151,7 @@ describe("W2: a kill between the commit and the state", () => {
 
   /** The state and the journal as they were when the kill came right after the commit. */
   async function killedAfterCommit(): Promise<{ dir: string; commit: string }> {
-    const dir = repo({ pipelines: pipelines(STEPS) });
+    const dir = repo({ workflows: workflows(STEPS) });
     await launch(dir, { implementer: [writes(dir)], "code-reviewer": [stopReview] }, { task: { verify: "" } });
     const commit = git(dir, "rev-parse", "HEAD");
     const s = stateOf(dir);
@@ -182,14 +182,14 @@ describe("W2: a kill between the commit and the state", () => {
   });
 
   it("the state is written right after the step, before the line goes to the screen", async () => {
-    const dir = repo({ pipelines: pipelines(STEPS) });
+    const dir = repo({ workflows: workflows(STEPS) });
     const seen: Json[] = [];
     const { runWorkflowLocked } = await import("../../src/runner/lock.js");
     const { quiet } = await import("./cycle-fixtures.js");
     const { defaultVerify } = await import("./cycle-fixtures.js");
     const { stateFileOf } = await import("./resume-fixtures.js");
     await runWorkflowLocked(
-      { projectDir: dir, pipeline: "task-cycle", task: { id: RID, text: "Write", verify: defaultVerify(dir, "task-cycle") }, journal: journalOf(dir), stateFile: stateFileOf(dir) },
+      { projectDir: dir, workflow: "task", task: { id: RID, text: "Write", verify: defaultVerify(dir, "task") }, journal: journalOf(dir), stateFile: stateFileOf(dir) },
       { ...quiet(), callRole: (call) => (call.name === "implementer" ? Promise.resolve(writes(dir)(call)) : Promise.resolve({ kind: "ok" as const })), onStep: (l) => l.step === "commit" && seen.push(stateOf(dir)) },
     );
     expect(seen).toHaveLength(1);

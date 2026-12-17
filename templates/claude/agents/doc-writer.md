@@ -1,6 +1,6 @@
 ---
 name: doc-writer
-description: Writes or changes documentation for one task of the line (Markdown files and docs/). Writes no code and no tests.
+description: Writes or changes documentation for one task of the runner (Markdown files and docs/). Writes no code and no tests.
 model: sonnet
 effort: medium
 tools: Read, Glob, Grep, Edit, Write

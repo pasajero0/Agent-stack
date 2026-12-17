@@ -1,12 +1,12 @@
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { GATES, STEPS, commits, committedFiles, git, hook, log, pipelines, play, put, repo, trail, writes } from "./cycle-fixtures.js";
+import { GATES, STEPS, commits, committedFiles, git, hook, log, workflows, play, put, repo, trail, writes } from "./cycle-fixtures.js";
 import { cleanProjects, copy, snapshot, type Json } from "./fixtures.js";
 
 afterEach(cleanProjects);
 
-describe("task-cycle: refuses to start", () => {
+describe("runner: refuses to start", () => {
   const badGates = copy(GATES);
   badGates.run.checkTimeoutMin = "long";
   const noRouting = copy(GATES);
@@ -14,19 +14,19 @@ describe("task-cycle: refuses to start", () => {
   const badCommand = copy(GATES);
   badCommand.commands.slow = 7;
   it.each<[string, () => string, string, string?]>([
-    ["a mistake in the switchboard", () => repo({ pipelines: pipelines([{ step: "code", role: "nobody" }]) }), "nobody"],
-    ["an unknown pipeline", () => repo(), 'did you mean "task-cycle"', "task-cycl"],
+    ["a mistake in the switchboard", () => repo({ workflows: workflows([{ step: "code", role: "nobody" }]) }), "nobody"],
+    ["an unknown workflow", () => repo(), 'did you mean "task"', "tsak"],
     ["a dirty tree", () => { const d = repo(); put(d, "left.txt", "x"); return d; }, "left.txt"],
     ["the base branch", () => { const d = repo(); git(d, "checkout", "-q", "main"); return d; }, "main"],
     ["a detached HEAD", () => { const d = repo(); git(d, "checkout", "-q", "--detach"); return d; }, "detached"],
     ["a bad limit in gates.json", () => repo({ gates: badGates }), "checkTimeoutMin"],
     ["a command that is no text", () => repo({ gates: badCommand }), "gates.json: commands.slow must be a text or a list of texts"],
-    // task-cycle does not use routing (roles.json holds the model); loadRunConfig of the old driver wants it.
+    // The runner does not use routing (roles.json holds the model); loadRunConfig of the old driver wants it.
     ["a gates.json with no routing", () => repo({ gates: noRouting }), "gates.json has no routing block"],
-  ])("7: %s", async (_what, make, message, pipeline) => {
+  ])("7: %s", async (_what, make, message, workflow) => {
     const dir = make();
     const before = snapshot(dir);
-    const { answer, calls } = await play(dir, { implementer: [writes(dir)] }, pipeline ? { pipeline } : {});
+    const { answer, calls } = await play(dir, { implementer: [writes(dir)] }, workflow ? { workflow } : {});
     expect(answer.kind).toBe("refused");
     expect(answer.kind === "refused" && answer.reasons.join("\n")).toContain(message);
     expect(calls).toEqual([]);
@@ -44,10 +44,10 @@ describe("task-cycle: refuses to start", () => {
   });
 });
 
-describe("task-cycle: its own limits", () => {
+describe("runner: its own limits", () => {
   it.each<[string, (dir: string) => void]>([
     [".claude/gates.json", (d) => put(d, ".claude/gates.json", JSON.stringify({ ...GATES, commands: { ...GATES.commands, test: "true" } }))],
-    [".agents/switchboard/pipelines.json", (d) => put(d, ".agents/switchboard/pipelines.json", JSON.stringify(pipelines(STEPS.slice(0, 1))))],
+    [".agents/switchboard/workflows.json", (d) => put(d, ".agents/switchboard/workflows.json", JSON.stringify(workflows(STEPS.slice(0, 1))))],
     [".agents/switchboard/new.json", (d) => put(d, ".agents/switchboard/new.json", "{}")],
     [".claude/bin/allowed", (d) => put(d, ".claude/bin/allowed", "#!/bin/sh\nexit 0\n")],
     [".claude/hooks/guard.sh", (d) => put(d, ".claude/hooks/guard.sh", "exit 0\n")],
@@ -139,7 +139,7 @@ describe("task-cycle: its own limits", () => {
     const gates = copy(GATES) as Json;
     gates.run.checkTimeoutMin = 0.01;
     const steps = [STEPS[0]!, { step: "long", run: ["slow"], onRed: "code" }, STEPS[3]!];
-    const dir = repo({ gates, pipelines: pipelines(steps) });
+    const dir = repo({ gates, workflows: workflows(steps) });
     const { answer, calls } = await play(dir, { implementer: [writes(dir)] });
     expect(answer).toMatchObject({ kind: "stop", name: "blocked" });
     expect(answer.kind === "stop" && answer.reason).toContain("checkTimeoutMin");
@@ -172,7 +172,7 @@ describe("task-cycle: its own limits", () => {
   });
 
   it("10: with no onRed a refused commit stops blocked", async () => {
-    const dir = repo({ pipelines: pipelines([...STEPS.slice(0, 3), { step: "commit" }]) });
+    const dir = repo({ workflows: workflows([...STEPS.slice(0, 3), { step: "commit" }]) });
     hook(dir, "commit-msg", 'echo "bad header"; exit 1');
     const { answer } = await play(dir, { implementer: [writes(dir)] });
     expect(answer).toMatchObject({ kind: "stop", name: "blocked" });
@@ -182,7 +182,7 @@ describe("task-cycle: its own limits", () => {
 
   it("11: an abort during a command ends it, and nothing is committed", async () => {
     const steps = [STEPS[0]!, { step: "long", run: ["slow"], onRed: "code" }, STEPS[3]!];
-    const dir = repo({ pipelines: pipelines(steps) });
+    const dir = repo({ workflows: workflows(steps) });
     const stop = new AbortController();
     const started = join(dir, ".claude/tmp/started");
     const watch = setInterval(() => {
@@ -200,7 +200,7 @@ describe("task-cycle: its own limits", () => {
 
   it("11: an abort during a role call runs no later step, also when the next one is a role or the commit", async () => {
     for (const next of [STEPS[2]!, STEPS[3]!]) {
-      const dir = repo({ pipelines: pipelines([STEPS[0]!, next]) });
+      const dir = repo({ workflows: workflows([STEPS[0]!, next]) });
       const stop = new AbortController();
       const { answer, calls } = await play(
         dir,

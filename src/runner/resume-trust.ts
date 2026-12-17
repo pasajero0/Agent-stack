@@ -2,7 +2,7 @@
  * What `agent-stack resume` trusts the state file for. The state is a file of the run folder, and a role can write there, so
  * nothing in it may give what only a human may give. It is trusted for the place of the run (the step) and for facts that git
  * can check (the base, the commits of the run). The decisions of a human (an old test that may change, a norm that is
- * accepted) are in `.agents/accepted/`, never in the state. The numbers of the attempts are cut to what the pipeline allows.
+ * accepted) are in `.agents/accepted/`, never in the state. The numbers of the attempts are cut to what the workflow allows.
  */
 import { git } from "../run/adapters/git/git.js";
 import { resolveCommit } from "../guards/acceptance-mark.js";
@@ -14,7 +14,7 @@ export function stepProblem(state: RunState, steps: readonly { step: string }[])
   const here = steps[state.at];
   if (Number.isInteger(state.at) && here !== undefined && here.step === state.step) return null;
   const found = here === undefined ? "no such step" : `the step ${here.step}`;
-  return `the state says the run waits at step ${state.at} (${state.step ?? "none"}), and the pipeline has ${found} there; the switchboard changed, or the state is not the state of this run`;
+  return `the state says the run waits at step ${state.at} (${state.step ?? "none"}), and the workflow has ${found} there; the switchboard changed, or the state is not the state of this run`;
 }
 
 const lines = (text: string): string[] => text.split("\n").filter((l) => l !== "");
@@ -35,7 +35,7 @@ export function baseProblem(dir: string, state: RunState, hidden: string | null)
   return same ? null : `the commits between the base ${base.slice(0, 7)} and ${last.slice(0, 7)} are not the commits of the records of the run; the base or the records of the state are not those of this run`;
 }
 
-/** The cap of attempts never gives more than the attempts of the pipeline after the attempt of the state, and the attempt is at least 1. */
+/** The cap of attempts never gives more than the attempts of the workflow after the attempt of the state, and the attempt is at least 1. */
 export function capOf(state: RunState, attempts: number): { attempt: number; cap: number } {
   const attempt = Math.max(1, state.attempt);
   return { attempt, cap: Math.min(state.attemptCap, attempt + attempts) };

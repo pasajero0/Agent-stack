@@ -1,4 +1,4 @@
-/** Test data for brief 20: a run of the line that stops, and a resume of it, with fake roles in a temp repo. */
+/** Test data for brief 20: a run of the runner that stops, and a resume of it, with fake roles in a temp repo. */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { resumeCommand, type ResumeIo, type ResumeOptions } from "../../src/commands/resume.js";
@@ -36,7 +36,7 @@ export interface Launched {
   calls: RoleRequest[];
 }
 
-/** The first part of a run: as `agent-stack task-cycle` makes it, with the journal and the state file. */
+/** The first part of a run: as `agent-stack start task` makes it, with the journal and the state file. */
 export async function launch(
   dir: string,
   plays: Record<string, Play[]>,
@@ -47,8 +47,8 @@ export async function launch(
   const answer = await runWorkflowLocked(
     {
       projectDir: dir,
-      pipeline: "task-cycle",
-      task: { id, text: "Write the work file", verify: defaultVerify(dir, "task-cycle"), ...more.task },
+      workflow: "task",
+      task: { id, text: "Write the work file", verify: defaultVerify(dir, "task"), ...more.task },
       journal: journalOf(dir, id),
       stateFile: more.stateFile ?? stateFileOf(dir, id),
       ...(more.signal ? { signal: more.signal } : {}),
@@ -87,7 +87,7 @@ export async function resume(
   return { code, lines, text: lines.join("\n"), calls };
 }
 
-/** The real roles of the line with the fake `claude`, for the run `id`, and the machine of a quiet test. */
+/** The real roles of the runner with the fake `claude`, for the run `id`, and the machine of a quiet test. */
 export function fakeDeps(dir: string, env: Record<string, string>, id = RID): Deps {
   return { ...claudeRoles({ projectDir: dir, runId: id, callsDir: join(runFolder(dir, id), "calls"), env }), ...quiet() };
 }

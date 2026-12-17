@@ -42,7 +42,7 @@ function common(f: Facts, header: string[], tags: string[], rules: string): stri
   return [
     ...header,
     "",
-    `${rules} (${agentFile(request.name)}); where it says "the driver", task-cycle is meant:`,
+    `${rules} (${agentFile(request.name)}); where it says "the driver", the runner is meant:`,
     "",
     loadAgent(f.dir, request.name),
     "",
@@ -88,7 +88,7 @@ export function writerPrompt(f: Facts & { commands: CallCommands }): string {
   return [
     ...common(
       f,
-      ["# Role: implement", "", "You are one step of a pipeline that task-cycle runs. Other steps of it follow yours. You must not commit, branch or switch branches."],
+      ["# Role: implement", "", "You are one step of a workflow that the runner runs. Other steps of it follow yours. You must not commit, branch or switch branches."],
       ["task_description"],
       "Rules",
     ),
@@ -120,7 +120,7 @@ export function readerPrompt(f: Facts & { diff: string; report: string }): strin
   return [
     ...common(
       f,
-      ["# Role: review", "", "task-cycle cut this diff for you. You review only: read and search with Read, Glob and Grep; you must not edit files, run shell commands, commit or branch."],
+      ["# Role: review", "", "The runner cut this diff for you. You review only: read and search with Read, Glob and Grep; you must not edit files, run shell commands, commit or branch."],
       ["task_description", ...(request.ran.length > 0 ? ["commands_ran"] : []), "diff", "writer_report"],
       "Review rules",
     ),

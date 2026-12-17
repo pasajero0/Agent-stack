@@ -62,7 +62,7 @@ function verdict(run: Run, r: HealthRun, ran: { cmd: string; name: string }, not
 
 /** The plan of the run, judged by code: blocked when the environment is at fault, red with one line for each problem, or ok. */
 function planStep(run: Run, commands: CommandRecord[]): StepResult {
-  const { blocked, problems } = planCheck(run.job.projectDir, run.base, run.pipelines);
+  const { blocked, problems } = planCheck(run.job.projectDir, run.base, run.workflows);
   const bad = blocked.length > 0 || problems.length > 0;
   commands.push({ name: PLAN_CHECK, cmd: PLAN_CHECK, exit: bad ? 1 : 0 });
   if (blocked.length > 0) return { outcome: "blocked", reason: blocked.join("\n"), commands };

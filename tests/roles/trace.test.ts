@@ -14,7 +14,7 @@ afterEach(() => {
   cleanFakes();
 });
 
-const RUN = ".claude/tmp/line-runs/r-20261215-120000";
+const RUN = ".claude/tmp/workflow-runs/r-20261215-120000";
 const steps = (journal: Json[]): Json[] => journal.filter((l) => l.type === "step");
 const traceOf = (dir: string): Json[] => readFileSync(join(dir, RUN, "trace.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as Json);
 
@@ -115,7 +115,7 @@ describe("trace: tools, skills, denials and tokens in the journal line (points 2
     const ctl = new AbortController();
     setTimeout(() => ctl.abort(), 500);
     const journalFile = join(dir, RUN, "journal.jsonl");
-    await runWorkflow({ projectDir: dir, pipeline: "task-cycle", task: { id: "t1", text: "x", verify: "" }, journal: journalFile, signal: ctl.signal }, deps(dir, f.env));
+    await runWorkflow({ projectDir: dir, workflow: "task", task: { id: "t1", text: "x", verify: "" }, journal: journalFile, signal: ctl.signal }, deps(dir, f.env));
     const line = steps(readFileSync(journalFile, "utf8").trim().split("\n").map((l) => JSON.parse(l) as Json))[0]!;
     expect(line).toMatchObject({ outcome: "aborted", turns: null, cost: null });
   });
@@ -156,7 +156,7 @@ describe("trace: the last output line (point 5)", () => {
   async function run(dir: string, responses: unknown[]): Promise<string[]> {
     const f = fake(responses);
     const lines: string[] = [];
-    await startCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
+    await startCommand("task", "Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
     return lines;
   }
 
@@ -190,7 +190,7 @@ describe("trace: the warnings of a stop and of an abort (fix round, point 3)", (
     const dir = roleRepo({ roles: withSkill(), skills: ["tdd"] });
     const f = fake([doneWith(), redReview, doneWith(), redReview]);
     const lines: string[] = [];
-    const code = await startCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
+    const code = await startCommand("task", "Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
     expect(code).toBe(3);
     expect(lines.filter((l) => l === `warning: ${note}`)).toHaveLength(1);
     const journal = /journal: (\S+)/.exec(lines.join("\n"))![1]!;

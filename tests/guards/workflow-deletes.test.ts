@@ -6,7 +6,7 @@
 import { chmodSync, existsSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { GATES, committedFiles, git, pipelines, play, put, repo, type Play } from "../runner/cycle-fixtures.js";
+import { GATES, committedFiles, git, workflows, play, put, repo, type Play } from "../runner/cycle-fixtures.js";
 import { cleanProjects, copy, ROLES, type Json } from "../runner/fixtures.js";
 import { cleanFakes } from "../runner/role-fixtures.js";
 
@@ -15,11 +15,11 @@ afterEach(() => {
   cleanFakes();
 });
 
-const CODE_ONLY = pipelines([{ step: "code", role: "implementer" }, { step: "commit" }], { attempts: 1 });
-const TWO_CALLS = pipelines([{ step: "code", role: "implementer" }, { step: "more", role: "implementer" }, { step: "commit" }], { attempts: 1 });
+const CODE_ONLY = workflows([{ step: "code", role: "implementer" }, { step: "commit" }], { attempts: 1 });
+const TWO_CALLS = workflows([{ step: "code", role: "implementer" }, { step: "more", role: "implementer" }, { step: "commit" }], { attempts: 1 });
 
-function setup(over: { pipelines?: Json; gates?: Json; files?: Record<string, string> } = {}): string {
-  const dir = repo({ gates: over.gates ?? copy(GATES), pipelines: over.pipelines ?? CODE_ONLY });
+function setup(over: { workflows?: Json; gates?: Json; files?: Record<string, string> } = {}): string {
+  const dir = repo({ gates: over.gates ?? copy(GATES), workflows: over.workflows ?? CODE_ONLY });
   const roles = { implementer: { ...ROLES.implementer, writes: ["code", "new-tests", "docs"] }, "code-reviewer": ROLES["code-reviewer"] };
   put(dir, ".agents/switchboard/roles.json", JSON.stringify(roles));
   for (const [rel, text] of Object.entries({ "src/x.ts": "export const x = 1;\n", "docs/a.md": "a\n", ...over.files })) put(dir, rel, text);
@@ -95,7 +95,7 @@ describe("a role does not delete a file: the program puts it back", () => {
   });
 
   it("a file that an earlier call changed is put back with the text of that call, and it is committed", async () => {
-    const dir = setup({ pipelines: TWO_CALLS });
+    const dir = setup({ workflows: TWO_CALLS });
     const { answer } = await play(dir, {
       implementer: [does((d) => put(d, "src/x.ts", "export const x = 2;\n"), dir), does((d) => rmSync(join(d, "src/x.ts")), dir)],
     });
@@ -107,7 +107,7 @@ describe("a role does not delete a file: the program puts it back", () => {
   });
 
   it("a file that an earlier call made is the role's own: its removal by a later call is not put back", async () => {
-    const dir = setup({ pipelines: TWO_CALLS });
+    const dir = setup({ workflows: TWO_CALLS });
     const { answer } = await play(dir, {
       implementer: [does((d) => put(d, "tmp-new.txt", "x\n"), dir), does((d) => rmSync(join(d, "tmp-new.txt")), dir)],
     });
@@ -183,7 +183,7 @@ describe("a run step that deletes is not touched", () => {
       order === "after"
         ? [{ step: "code", role: "implementer" }, { step: "clean", run: ["clean"] }, { step: "commit" }]
         : [{ step: "clean", run: ["clean"] }, { step: "code", role: "implementer" }, { step: "commit" }];
-    return setup({ gates, pipelines: pipelines(steps, { attempts: 1 }), files: { "clean.mjs": script } });
+    return setup({ gates, workflows: workflows(steps, { attempts: 1 }), files: { "clean.mjs": script } });
   }
 
   it("a generator that cleans its folder after the role: done, the file stays gone", async () => {

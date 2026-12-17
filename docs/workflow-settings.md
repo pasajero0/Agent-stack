@@ -1,4 +1,4 @@
-# Line settings: steps, stops and cycles as data (draft, 2026-12-14)
+# Workflow settings: steps, stops and cycles as data (draft, 2026-12-14)
 
 Status: a design sketch from the chat with the Owner. The points marked "Decided" are decided; the rest is not.
 Part of `docs/factory-contract.md` §4.
@@ -15,7 +15,7 @@ transition table grew to about 40 events.
 | Object | What it is | Today in the driver |
 | --- | --- | --- |
 | **step** | one brick with its settings: which module runs, which role, model, skill | a step handler in `src/run/flows/` |
-| **stop** | a rule that stops the line after a step and asks the human one question | a reason of `gate:limit` |
+| **stop** | a rule that stops the runner after a step and asks the human one question | a reason of `gate:limit` |
 | **cycle** | an ordered list of steps (a cycle can hold another cycle), with retries | the transition table in code |
 
 A gate is a planned stop. A stop is an unplanned one. Both use one card and one resume.
@@ -45,10 +45,10 @@ steps:
   commit:    { uses: git-commit }
 
 cycles:
-  task-cycle: { steps: [implement, checks, review, commit], retry: 2, stops: [budget] }
-  task:       { steps: [brief, short-plan, task-cycle, measure, gate:accept] }
+  task-steps: { steps: [implement, checks, review, commit], retry: 2, stops: [budget] }
+  task:       { steps: [brief, short-plan, task-steps, measure, gate:accept] }
   story:      { steps: [scout, clarify, gate:answers, spec, gate:spec, plan, gate:plan,
-                        { each-task: task-cycle }, measure, gate:accept] }
+                        { each-task: task-steps }, measure, gate:accept] }
 ```
 
 ## How a stop works
@@ -70,14 +70,14 @@ A `skill` names any installed skill, ours or from outside.
 
 ## Open decisions
 
-1. File and format: a separate line file next to `gates.json`; JSON with a schema (as ADR 0008) or YAML.
+1. File and format: a separate workflow file next to `gates.json`; JSON with a schema (as ADR 0008) or YAML.
 2. Decided by the Owner 2026-12-14: no `locked` flag. A stop is in the list or it is not. Only a human edits the
-   line file. The agent cannot: guard-file blocks the edit, as for `gates.json` today (`guard-file.sh:51`). `generate`
+   workflow file. The agent cannot: guard-file blocks the edit, as for `gates.json` today (`guard-file.sh:51`). `generate`
    writes the list with the stops for a changed test and a red check in it.
 3. Decided by the Owner 2026-12-14: the second layer is one more stop in the list, not a mechanism of its own:
-   `line-changed: { check: file-changed, paths: [line file, gates.json], ask: "The line file changed during the run.
+   `workflow-changed: { check: file-changed, paths: [workflow file, gates.json], ask: "The workflow file changed during the run.
    Was it you?", answers: { yes: continue, cancel: end } }`. The module `file-changed` also replaces the driver's own
-   watch of check configs (`src/run/blocks/check/frozen-config.ts`). To probe: a write to the line file through Bash.
+   watch of check configs (`src/run/blocks/check/frozen-config.ts`). To probe: a write to the workflow file through Bash.
 4. A stop raised by the role (`signal`) is weaker than a stop found by a program (`check`): the card says which.
 
 ## Compared with the Spec Kit workflow engine (docs read 2026-12-15)
@@ -106,7 +106,7 @@ Pitfalls their docs name, and what follows for us:
 
 1. Resume may repeat a side effect that was cut before its checkpoint → every step is safe to run twice.
 2. Only one paused gate fits in the state → one stop at a time; no gates inside parallel work.
-3. A run keeps the workflow definition it started with → the runner keeps a copy of the line file per run; resume
+3. A run keeps the workflow definition it started with → the runner keeps a copy of the workflow file per run; resume
    uses the copy.
 4. Captured output is stored as plain text in the state → run records can hold secrets; do not record raw output
    of steps that may print them.

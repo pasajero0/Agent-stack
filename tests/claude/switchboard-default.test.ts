@@ -1,4 +1,4 @@
-/** Brief 18b: the default switchboard and the role texts of the line are installed by generate, init and update. */
+/** Brief 18b: the default switchboard and the role texts of the runner are installed by generate, init and update. */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,13 +13,13 @@ pinPlatform();
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const ROLE_TEXTS = ["doc-writer", "spec-writer", "line-spec-reviewer", "plan-writer", "plan-reviewer"];
-const BOARD_FILES = ["switchboard.json", "pipelines.json", "roles.json", "gates.json"];
+const BOARD_FILES = ["switchboard.json", "workflows.json", "roles.json", "gates.json"];
 
 type Steps = { step: string; run?: string[]; role?: string; onRed?: string }[];
 const stepsOf = (p: unknown, name: string): Steps => (p as Record<string, { steps: Steps }>)[name]!.steps;
-const defaultWorkflows = (): unknown => JSON.parse(readFileSync(join(ROOT, "templates/switchboard/default/pipelines.json"), "utf-8"));
+const defaultWorkflows = (): unknown => JSON.parse(readFileSync(join(ROOT, "templates/switchboard/default/workflows.json"), "utf-8"));
 
-describe("the role texts of the line", () => {
+describe("the role texts of the runner", () => {
   it.each(ROLE_TEXTS)("%s: the template is a role text with a name, a model and an effort", (name) => {
     const text = readFileSync(join(ROOT, "templates/claude/agents", `${name}.md`), "utf-8");
     expect(/^name: (.+)$/m.exec(text)![1]).toBe(name);
@@ -33,13 +33,13 @@ afterAll(() => {
   for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-/** The pipelines that `defaultFiles` makes from a default folder whose pipelines file is `pipelines`, for the commands given. */
-function adaptWorkflows(pipelines: unknown, commands: Record<string, unknown>): unknown {
+/** The workflows that `defaultFiles` makes from a default folder whose workflows file is `workflows`, for the commands given. */
+function adaptWorkflows(workflows: unknown, commands: Record<string, unknown>): unknown {
   const dir = mkdtempSync(join(tmpdir(), "board-default-"));
   made.push(dir);
   for (const n of BOARD_FILES) writeFileSync(join(dir, n), readFileSync(join(ROOT, "templates/switchboard/default", n)));
-  writeFileSync(join(dir, "pipelines.json"), JSON.stringify(pipelines));
-  const file = defaultFiles(commands, dir).find((f) => f.path.endsWith("/pipelines.json"))!;
+  writeFileSync(join(dir, "workflows.json"), JSON.stringify(workflows));
+  const file = defaultFiles(commands, dir).find((f) => f.path.endsWith("/workflows.json"))!;
   return JSON.parse(file.content);
 }
 
@@ -67,13 +67,13 @@ describe("adaptWorkflows: a name whose command is empty or missing leaves the ru
 
   it("no lint, no generate, no related: only test and task-verify stay, the empty steps go", () => {
     const out = adaptWorkflows(defaultWorkflows(), { test: "t" });
-    expect(stepsOf(out, "task-cycle").map((s) => s.step)).toEqual(["code", "checks", "norms", "review", "commit"]);
-    expect(stepsOf(out, "task-cycle")[1]!.run).toEqual(["test", "task-verify"]);
+    expect(stepsOf(out, "task").map((s) => s.step)).toEqual(["code", "checks", "norms", "review", "commit"]);
+    expect(stepsOf(out, "task")[1]!.run).toEqual(["test", "task-verify"]);
   });
 
   it("an empty text, a list of empty texts and an empty list count as empty", () => {
     const out = adaptWorkflows(defaultWorkflows(), { test: "  ", lint: [], generate: ["", " "], related: "" });
-    expect(stepsOf(out, "task-cycle")[1]!.run).toEqual(["task-verify"]);
+    expect(stepsOf(out, "task")[1]!.run).toEqual(["task-verify"]);
     expect(stepsOf(out, "docs")[1]!.run).toEqual(["task-verify"]);
   });
 
@@ -83,7 +83,7 @@ describe("adaptWorkflows: a name whose command is empty or missing leaves the ru
   });
 
   it("an onRed that names a removed step points to the role step before it", () => {
-    const pipelines = {
+    const workflows = {
       p: { attempts: 2, steps: [
         { step: "code", role: "implementer" },
         { step: "gen", run: ["generate"], onRed: "code" },
@@ -91,7 +91,7 @@ describe("adaptWorkflows: a name whose command is empty or missing leaves the ru
         { step: "commit" },
       ] },
     };
-    const out = adaptWorkflows(pipelines, {});
+    const out = adaptWorkflows(workflows, {});
     expect(stepsOf(out, "p")).toEqual([
       { step: "code", role: "implementer" },
       { step: "review", role: "code-reviewer", onRed: "code" },
@@ -100,13 +100,13 @@ describe("adaptWorkflows: a name whose command is empty or missing leaves the ru
   });
 
   it("an onRed to a removed step with no role step before it is dropped", () => {
-    const pipelines = { p: { steps: [{ step: "gen", run: ["generate"] }, { step: "check", run: ["test"], onRed: "gen" }, { step: "commit" }] } };
-    const out = adaptWorkflows(pipelines, { test: "t" });
+    const workflows = { p: { steps: [{ step: "gen", run: ["generate"] }, { step: "check", run: ["test"], onRed: "gen" }, { step: "commit" }] } };
+    const out = adaptWorkflows(workflows, { test: "t" });
     expect(stepsOf(out, "p")).toEqual([{ step: "check", run: ["test"] }, { step: "commit" }]);
   });
 
   it("W4: the target is the nearest kept role step before the removed step, not before the step that names it", () => {
-    const pipelines = {
+    const workflows = {
       p: { steps: [
         { step: "code", role: "implementer" },
         { step: "gen", run: ["generate"] },
@@ -115,7 +115,7 @@ describe("adaptWorkflows: a name whose command is empty or missing leaves the ru
         { step: "commit" },
       ] },
     };
-    const out = adaptWorkflows(pipelines, { test: "t" });
+    const out = adaptWorkflows(workflows, { test: "t" });
     expect(stepsOf(out, "p").find((s) => s.step === "check")!.onRed).toBe("code");
   });
 
@@ -123,18 +123,18 @@ describe("adaptWorkflows: a name whose command is empty or missing leaves the ru
     const dir = mkdtempSync(join(tmpdir(), "board-default-"));
     made.push(dir);
     for (const n of BOARD_FILES) writeFileSync(join(dir, n), readFileSync(join(ROOT, "templates/switchboard/default", n)));
-    const before = readFileSync(join(dir, "pipelines.json"), "utf-8");
+    const before = readFileSync(join(dir, "workflows.json"), "utf-8");
     defaultFiles({}, dir);
-    expect(readFileSync(join(dir, "pipelines.json"), "utf-8")).toBe(before);
+    expect(readFileSync(join(dir, "workflows.json"), "utf-8")).toBe(before);
   });
 });
 
 describe("defaultFiles", () => {
-  it("names the four files under .agents/switchboard, with the adapted pipelines", () => {
+  it("names the four files under .agents/switchboard, with the adapted workflows", () => {
     const files = defaultFiles({ test: "t" });
     expect(files.map((f) => f.path).sort()).toEqual(BOARD_FILES.map((n) => `.agents/switchboard/${n}`).sort());
-    const pipelines = files.find((f) => f.path.endsWith("pipelines.json"))!;
-    expect(stepsOf(JSON.parse(pipelines.content), "task-cycle").map((s) => s.step)).toEqual(["code", "checks", "norms", "review", "commit"]);
+    const workflows = files.find((f) => f.path.endsWith("workflows.json"))!;
+    expect(stepsOf(JSON.parse(workflows.content), "task").map((s) => s.step)).toEqual(["code", "checks", "norms", "review", "commit"]);
   });
 });
 
@@ -154,7 +154,7 @@ describe("unnamedLines: a file of the default that the index of the project does
   const SCHEMA_LINE = "schema: .agents/switchboard/schema/ — read it to see every field";
 
   it("an index with no gates: the line of the brief, then the schema line", () => {
-    const dir = withIndex('{"pipelines": "./pipelines.json", "roles": "./roles.json"}');
+    const dir = withIndex('{"workflows": "./workflows.json", "roles": "./roles.json"}');
     expect(unnamedLines(dir)).toEqual([
       "switchboard: the default has a gates file (plan after spec); your switchboard.json names none — add it by hand if you want it",
       SCHEMA_LINE,
@@ -162,7 +162,7 @@ describe("unnamedLines: a file of the default that the index of the project does
   });
 
   it("an index that names all three, files not readable: no line", () => {
-    const dir = withIndex('{"pipelines": "./a.json", "roles": "./b.json", "gates": "./c.json"}');
+    const dir = withIndex('{"workflows": "./a.json", "roles": "./b.json", "gates": "./c.json"}');
     expect(unnamedLines(dir)).toEqual([]);
   });
 
@@ -172,35 +172,35 @@ describe("unnamedLines: a file of the default that the index of the project does
   });
 
   function withFiles(files: Record<string, string>): string {
-    const dir = withIndex('{"pipelines": "./pipelines.json", "roles": "./roles.json", "gates": "./gates.json"}');
+    const dir = withIndex('{"workflows": "./workflows.json", "roles": "./roles.json", "gates": "./gates.json"}');
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, ".agents/switchboard", name), text);
     return dir;
   }
 
-  it("a pipeline, a role and a gate of the default that the files of the project lack: one line each", () => {
+  it("a workflow, a role and a gate of the default that the files of the project lack: one line each", () => {
     const dir = withFiles({
-      "pipelines.json": '{"$schema": "./schema/pipelines.schema.json", "task-cycle": {"steps": []}}',
+      "workflows.json": '{"$schema": "./schema/workflows.schema.json", "task": {"steps": []}}',
       "roles.json": '{"implementer": {"agent": "claude-code", "model": "sonnet", "writes": []}}',
       "gates.json": "{}",
     });
     const lines = unnamedLines(dir);
     expect(lines).toContain(
-      'switchboard: the default has pipeline "docs" (write→checks→review→commit); yours has none — add it by hand if you want it',
+      'switchboard: the default has workflow "docs" (write→checks→review→commit); yours has none — add it by hand if you want it',
     );
     expect(lines).toContain('switchboard: the default has role "plan-writer" (opus); yours has none — add it by hand if you want it');
-    // the project has no pipeline "spec", which the gate names: the line names what the gate needs
+    // the project has no workflow "spec", which the gate names: the line names what the gate needs
     expect(lines).toContain(
-      'switchboard: the default has gate "plan" (after spec); it needs pipeline "spec", which yours does not have (or under another name) — add it by hand if you want it',
+      'switchboard: the default has gate "plan" (after spec); it needs workflow "spec", which yours does not have (or under another name) — add it by hand if you want it',
     );
-    expect(lines.some((l) => l.includes('pipeline "task-cycle"'))).toBe(false);
+    expect(lines.some((l) => l.includes('workflow "task"'))).toBe(false);
     expect(lines.some((l) => l.includes('role "implementer"'))).toBe(false);
     expect(lines.filter((l) => l === SCHEMA_LINE)).toHaveLength(1);
     expect(lines[lines.length - 1]).toBe(SCHEMA_LINE);
   });
 
-  it("S3: a gate whose pipelines the project has gets the plain line", () => {
+  it("S3: a gate whose workflows the project has gets the plain line", () => {
     const dir = withFiles({
-      "pipelines.json": JSON.stringify(defaultJson("pipelines.json")),
+      "workflows.json": JSON.stringify(defaultJson("workflows.json")),
       "roles.json": JSON.stringify(defaultJson("roles.json")),
       "gates.json": "{}",
     });
@@ -211,19 +211,19 @@ describe("unnamedLines: a file of the default that the index of the project does
   });
 
   it("S4: an index path with .. is not read and gives no line", () => {
-    const dir = withIndex('{"pipelines": "../outside.json", "roles": "./roles.json", "gates": "./gates.json"}');
+    const dir = withIndex('{"workflows": "../outside.json", "roles": "./roles.json", "gates": "./gates.json"}');
     writeFileSync(join(dir, ".agents/outside.json"), "{}");
     expect(unnamedLines(dir)).toEqual([]);
   });
 
   it("a file that cannot be parsed gives no line for it, and never throws", () => {
-    const dir = withFiles({ "pipelines.json": "{", "roles.json": "[1, 2]", "gates.json": '"x"' });
+    const dir = withFiles({ "workflows.json": "{", "roles.json": "[1, 2]", "gates.json": '"x"' });
     expect(unnamedLines(dir)).toEqual([]);
   });
 
   it("nothing missing: no line, no schema line", () => {
     const dir = withFiles({
-      "pipelines.json": JSON.stringify(defaultJson("pipelines.json")),
+      "workflows.json": JSON.stringify(defaultJson("workflows.json")),
       "roles.json": JSON.stringify(defaultJson("roles.json")),
       "gates.json": JSON.stringify(defaultJson("gates.json")),
     });
@@ -236,7 +236,7 @@ function defaultJson(name: string): unknown {
 }
 
 describe("the schema files beside the switchboard", () => {
-  const SCHEMAS = ["switchboard", "pipelines", "roles", "gates"];
+  const SCHEMAS = ["switchboard", "workflows", "roles", "gates"];
   const dirs: string[] = [];
   let project: string;
   const schema = (n: string): string => join(project, ".agents/switchboard/schema", `${n}.schema.json`);
@@ -257,7 +257,7 @@ describe("the schema files beside the switchboard", () => {
     vi.spyOn(console, "warn").mockImplementation(grab);
   });
 
-  /** The numbers of the line `Harness updated: A added, C changed, R removed, U unchanged`. */
+  /** The numbers of the runner `Harness updated: A added, C changed, R removed, U unchanged`. */
   function counts(): { added: number; changed: number; unchanged: number } {
     const m = /Harness updated: (\d+) added, (\d+) changed, \d+ removed, (\d+) unchanged/.exec(said());
     if (m === null) throw new Error(`no summary line in: ${said()}`);
@@ -276,7 +276,7 @@ describe("the schema files beside the switchboard", () => {
     await updateCommand();
     expect(said()).toContain(".agents/switchboard/schema/roles.schema.json");
     expect(said()).toContain(".agents/switchboard/schema/gates.schema.json");
-    expect(said()).not.toContain("schema/pipelines.schema.json");
+    expect(said()).not.toContain("schema/workflows.schema.json");
     expect(counts()).toEqual({ added: clean.added + 1, changed: clean.changed + 1, unchanged: clean.unchanged - 2 });
   });
 
@@ -288,7 +288,7 @@ describe("the schema files beside the switchboard", () => {
     await updateCommand({ dryRun: true });
     expect(printed).toContain("  + .agents/switchboard/schema/roles.schema.json");
     expect(printed).toContain("  ~ .agents/switchboard/schema/gates.schema.json");
-    expect(printed.some((l) => l.includes("schema/pipelines.schema.json"))).toBe(false);
+    expect(printed.some((l) => l.includes("schema/workflows.schema.json"))).toBe(false);
     expect(existsSync(schema("roles"))).toBe(false);
   });
 
@@ -323,19 +323,19 @@ describe("the schema files beside the switchboard", () => {
     expect(said()).toContain(".agents");
   });
 
-  it("W6: a pipelines.json of the human is never touched by update, with or without --force", async () => {
+  it("W6: a workflows.json of the human is never touched by update, with or without --force", async () => {
     await generateCommand();
-    const mine = '{ "my-pipeline": { "steps": [ { "step": "commit" } ] } }\n';
-    writeFileSync(join(project, ".agents/switchboard/pipelines.json"), mine);
+    const mine = '{ "my-workflow": { "steps": [ { "step": "commit" } ] } }\n';
+    writeFileSync(join(project, ".agents/switchboard/workflows.json"), mine);
     await updateCommand();
-    expect(readFileSync(join(project, ".agents/switchboard/pipelines.json"), "utf-8")).toBe(mine);
+    expect(readFileSync(join(project, ".agents/switchboard/workflows.json"), "utf-8")).toBe(mine);
     await updateCommand({ force: true });
-    expect(readFileSync(join(project, ".agents/switchboard/pipelines.json"), "utf-8")).toBe(mine);
+    expect(readFileSync(join(project, ".agents/switchboard/workflows.json"), "utf-8")).toBe(mine);
   });
 
   it("S5: an index that names a file under schema/ gets one message", async () => {
     await generateCommand();
-    writeFileSync(join(project, ".agents/switchboard/switchboard.json"), '{"pipelines": "./schema/pipelines.schema.json", "roles": "./roles.json"}');
+    writeFileSync(join(project, ".agents/switchboard/switchboard.json"), '{"workflows": "./schema/workflows.schema.json", "roles": "./roles.json"}');
     const { mistakes } = loadBoard(project);
     expect(mistakes.join("\n")).toContain("schema/ is the package's folder; put the file elsewhere");
   });
@@ -374,11 +374,11 @@ describe("the schema files beside the switchboard", () => {
     expect(existsSync(schema("roles"))).toBe(false);
   });
 
-  it("the installed default loads: $schema is no pipeline, no role and no gate", async () => {
+  it("the installed default loads: $schema is no workflow, no role and no gate", async () => {
     await generateCommand();
     const { board, mistakes } = loadBoard(project);
     expect(mistakes).toEqual([]);
-    expect([...board!.pipelines.keys()]).not.toContain("$schema");
+    expect([...board!.workflows.keys()]).not.toContain("$schema");
     expect([...board!.roles.keys()]).not.toContain("$schema");
   });
 });
@@ -414,7 +414,7 @@ describe("generate and update, by folder", () => {
 
   it("generate --force into an existing folder writes nothing into it", async () => {
     mkdirSync(board(), { recursive: true });
-    writeFileSync(board("switchboard.json"), '{"pipelines": "./p.json", "roles": "./r.json"}');
+    writeFileSync(board("switchboard.json"), '{"workflows": "./p.json", "roles": "./r.json"}');
     await generateCommand({ force: true });
     expect(readdirNames()).toEqual(["schema", "switchboard.json"]); // schema/ is written every time, the switchboard files never
   });
@@ -428,7 +428,7 @@ describe("generate and update, by folder", () => {
 
   it("update with the folder there never writes into it, and prints one line for the gates it does not name", async () => {
     await generateCommand();
-    writeFileSync(board("switchboard.json"), '{"pipelines": "./pipelines.json", "roles": "./roles.json"}');
+    writeFileSync(board("switchboard.json"), '{"workflows": "./workflows.json", "roles": "./roles.json"}');
     rmSync(board("gates.json"));
     printed = [];
     await updateCommand();

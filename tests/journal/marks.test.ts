@@ -1,9 +1,9 @@
-/** Piece B3: a role cannot delete a file; it marks it, and the answer of task-cycle lists the files that this task marked. */
+/** Piece B3: a role cannot delete a file; it marks it, and the answer of the runner lists the files that this task marked. */
 import { mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { runWorkflow } from "../../src/runner/cycle.js";
-import { GATES, git, pipelines, play, put, repo, type Play } from "../runner/cycle-fixtures.js";
+import { GATES, git, workflows, play, put, repo, type Play } from "../runner/cycle-fixtures.js";
 import { copy, cleanProjects, ROLES, type Json } from "../runner/fixtures.js";
 import { asRole, cleanFakes, deps, doneWith, fake, request, roleRepo } from "../runner/role-fixtures.js";
 
@@ -12,11 +12,11 @@ afterEach(() => {
   cleanFakes();
 });
 
-const SHORT = pipelines([{ step: "code", role: "implementer" }, { step: "commit" }], { attempts: 1 });
+const SHORT = workflows([{ step: "code", role: "implementer" }, { step: "commit" }], { attempts: 1 });
 const MARK = (reason: string): string => `// @deprecated delete: ${reason}\nexport const old = 1;\n`;
 
 function setup(files: Record<string, string> = {}): string {
-  const dir = repo({ gates: copy(GATES), pipelines: SHORT });
+  const dir = repo({ gates: copy(GATES), workflows: SHORT });
   const roles = { implementer: { ...ROLES.implementer, writes: ["code", "new-tests"] }, "code-reviewer": ROLES["code-reviewer"] };
   put(dir, ".agents/switchboard/roles.json", JSON.stringify(roles));
   const all = { "a.test.js": 'it("a", () => {});\n', "src/x.ts": "export const x = 1;\n", ...files };
@@ -145,7 +145,7 @@ describe("a start in a sub-folder of the repository (fix round)", () => {
     mkdirSync(join(dir, "sub"));
     const before = git(dir, "status", "--porcelain", "--ignored");
     const list = readdirSync(dir).sort();
-    const a = await runWorkflow({ projectDir: join(dir, "sub"), pipeline: "task-cycle", task: { id: "t1", text: "t", verify: "true" } }, { callRole: async () => ({ kind: "ok" }) });
+    const a = await runWorkflow({ projectDir: join(dir, "sub"), workflow: "task", task: { id: "t1", text: "t", verify: "true" } }, { callRole: async () => ({ kind: "ok" }) });
     expect(a.kind).toBe("refused");
     const text = a.kind === "refused" ? a.reasons.join("\n") : "";
     expect(text).toContain("root of the repository");

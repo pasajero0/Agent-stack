@@ -1,4 +1,4 @@
-/** The machine does not sleep while a run of the line works (brief 18a, want 1). Fake keep-awake: no test starts a real `caffeinate`. */
+/** The machine does not sleep while a run of the runner works (brief 18a, want 1). Fake keep-awake: no test starts a real `caffeinate`. */
 import type { ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { afterEach, describe, expect, it } from "vitest";

@@ -647,10 +647,10 @@ vars. Besides privacy, this is the cost: the connectors alone added about 150k t
   test file still runs). A file that cannot hold a comment (strict JSON) is only named in the report. Only a human
   deletes, with `agent-stack clean-deprecated`, which refuses a marked file that is still imported. guard-bash
   refuses a delete command of a subagent or a role and writes it to `.claude/tmp/delete-later.txt`. If a role of
-  `task-cycle` still deletes a file, the program puts it back (from the tree before the call) and says so in a warning
+  the runner still deletes a file, the program puts it back (from the tree before the call) and says so in a warning
   (old tests and check configs keep their own stop). `agent-stack clean-deprecated` prints the refused commands after
   the marked files, and with `--yes` it empties that list; it never runs them.
-- **`task-cycle` refuses an empty command.** A step whose command in `gates.json` has no text, or that runs only the
+- **The runner refuses an empty command.** A step whose command in `gates.json` has no text, or that runs only the
   command of the task with no `--verify`, does not start. A run whose code no check saw ends as done and says `NO GUARANTEES`.
 - **`usage` reads Claude Code's internal log format**, which can change between versions; lines it does not
   recognise are skipped. Logs are kept for `cleanupPeriodDays` (30 by default). It shows what was used, not

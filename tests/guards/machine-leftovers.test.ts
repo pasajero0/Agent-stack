@@ -50,7 +50,7 @@ describe("machine: leftovers (18a, 3)", () => {
     expect(lines.map((l) => l.warnings)).toEqual([["cleanup: killed 1: node"], ["cleanup: killed 1: vitest"]]);
   });
 
-  it("3: a pipeline with no run step is swept too", async () => {
+  it("3: a workflow with no run step is swept too", async () => {
     const dir = machineRepo([{ step: "a", role: "implementer" }]);
     const p = fakeProcesses([proc(900)]);
     const { answer } = await walkWith(dir, { processes: p.io });
@@ -193,7 +193,7 @@ describe("machine: the processes of a dead run (18a, 3)", () => {
   it("3: when the lock of a dead run is taken over, the processes with its token are killed", async () => {
     const dir = machineRepo(CHECK_ONLY);
     putFile(join(dir, ".claude", "tmp", "runs", "lock"), JSON.stringify({ id: OLD, pid: DEAD }));
-    putFile(join(dir, ".claude", "tmp", "line-runs", OLD, "run.json"), JSON.stringify({ id: OLD, branch: "feat/x", status: "running" }));
+    putFile(join(dir, ".claude", "tmp", "workflow-runs", OLD, "run.json"), JSON.stringify({ id: OLD, branch: "feat/x", status: "running" }));
     const p = fakeProcesses([proc(900, { owner: ownerValue(undefined, OLD, DEAD) }), proc(901, { owner: ownerValue(undefined, OLD, DEAD + 1) })]);
     const { answer } = await lockedWith(dir, { processes: p.io });
     expect(answer.kind).toBe("done");
@@ -203,7 +203,7 @@ describe("machine: the processes of a dead run (18a, 3)", () => {
 });
 
 describe("machine: a real process that leaves the group of the check (18a, 3)", () => {
-  const job = (dir: string) => ({ projectDir: dir, pipeline: "task-cycle", task: { id: ID, text: "Leave a process", verify: "" } });
+  const job = (dir: string) => ({ projectDir: dir, workflow: "task", task: { id: ID, text: "Leave a process", verify: "" } });
   const pids: number[] = [];
 
   /** A `node` that waits 300 s, in a new session (in no process group of a check), with the mark of the run. Not `sleep`: on macOS `ps -E` hides the environment of Apple-signed programs (defect 193). */

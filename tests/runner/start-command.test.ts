@@ -13,14 +13,15 @@ afterEach(() => {
   cleanFakes();
 });
 
-async function run(dir: string, responses: unknown[], text = "Write the work file", options: { verify?: string; pipeline?: string } = {}) {
+async function run(dir: string, responses: unknown[], text = "Write the work file", options: { verify?: string; workflow?: string } = {}) {
   const f = fake(responses);
   const lines: string[] = [];
-  const code = await startCommand(text, { verify: "grep -q good work.txt", ...options }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
+  const { workflow = "task", ...rest } = options;
+  const code = await startCommand(workflow, text, { verify: "grep -q good work.txt", ...rest }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
   return { code, lines, text: lines.join("\n"), log: f.log() };
 }
 
-describe("agent-stack task-cycle (group 9)", () => {
+describe("agent-stack start task (group 9)", () => {
   it("9: a task to a commit: exit 0, a line per step, the commit and the journal path", async () => {
     const dir = roleRepo();
     const r = await run(dir, [doneWith(), reviewWith()]);
@@ -34,7 +35,7 @@ describe("agent-stack task-cycle (group 9)", () => {
     expect(r.text).toContain(`done: commit ${git(dir, "rev-parse", "--short", "HEAD")}`);
     expect(git(dir, "log", "-1", "--format=%s")).toBe("feat(task): add the work");
     const journal = /journal: (\S+)/.exec(r.text)?.[1];
-    expect(journal).toMatch(/^\.claude\/tmp\/line-runs\/r-\d{8}-\d{6}\/journal\.jsonl$/);
+    expect(journal).toMatch(/^\.claude\/tmp\/workflow-runs\/r-\d{8}-\d{6}\/journal\.jsonl$/);
     expect(readFileSync(join(dir, journal!), "utf8").trim().split("\n")).toHaveLength(5);
   });
 
@@ -53,7 +54,7 @@ describe("agent-stack task-cycle (group 9)", () => {
     expect(r.text).toContain("stop: attempts-used");
     expect(r.text).not.toContain("question:");
     expect(r.text).toContain("the sum is wrong");
-    expect(r.text).toMatch(/journal: \.claude\/tmp\/line-runs\//);
+    expect(r.text).toMatch(/journal: \.claude\/tmp\/workflow-runs\//);
     expect(git(dir, "rev-list", "--count", "HEAD")).toBe("1");
   });
 
@@ -74,14 +75,14 @@ describe("agent-stack task-cycle (group 9)", () => {
     expect(r.text).toContain("refused");
     expect(r.text).toContain(".claude/agents/code-reviewer.md");
     expect(r.log).toHaveLength(0);
-    expect(existsSync(join(dir, ".claude", "tmp", "line-runs"))).toBe(false);
+    expect(existsSync(join(dir, ".claude", "tmp", "workflow-runs"))).toBe(false);
   });
 
-  it("9: a pipeline that does not exist is a refusal, with a hint", async () => {
+  it("9: a workflow that does not exist is a refusal, with a hint", async () => {
     const dir = roleRepo();
-    const r = await run(dir, [], "x", { pipeline: "task-cyle" });
+    const r = await run(dir, [], "x", { workflow: "tsak" });
     expect(r.code).toBe(1);
-    expect(r.text).toContain('did you mean "task-cycle"');
+    expect(r.text).toContain('did you mean "task"');
   });
 
   it("9: an empty task text is a refusal", async () => {
@@ -106,7 +107,7 @@ describe("agent-stack task-cycle (group 9)", () => {
     const ctl = new AbortController();
     setTimeout(() => ctl.abort(), 700);
     const lines: string[] = [];
-    const code = await startCommand("x", { verify: "" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet(), signal: ctl.signal });
+    const code = await startCommand("task", "x", { verify: "" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet(), signal: ctl.signal });
     expect(code).toBe(1);
     expect(lines).toContain("aborted");
     const file = join(dir, lines.find((l) => l.startsWith("journal: "))!.slice("journal: ".length));
@@ -127,7 +128,7 @@ describe("agent-stack task-cycle (group 9)", () => {
     const bin = fileURLToPath(new URL("../../bin/cli.mjs", import.meta.url));
     if (!existsSync(join(dirname(bin), "..", "dist", "index.js"))) throw new Error("run pnpm build first: this test runs the built CLI");
     const cli = (dir: string, responses: unknown[], ...args: string[]) => {
-      return spawnSync(process.execPath, [bin, "task-cycle", ...args], { cwd: dir, encoding: "utf8", env: cleanEnv(fake(responses).env), timeout: 60_000 });
+      return spawnSync(process.execPath, [bin, "start", "task", ...args], { cwd: dir, encoding: "utf8", env: cleanEnv(fake(responses).env), timeout: 60_000 });
     };
     const verify = ["--verify", "grep -q good work.txt"];
     const done = roleRepo();
@@ -150,7 +151,7 @@ describe("agent-stack task-cycle (group 9)", () => {
     const roles = { ...ROLES, implementer: { ...ROLES.implementer, agent: "other-agent" } };
     const dir = roleRepo({ roles });
     renameSync(join(dir, ".agents/switchboard/roles.json"), join(dir, ".agents/switchboard/people.json"));
-    put(dir, ".agents/switchboard/switchboard.json", JSON.stringify({ pipelines: "./pipelines.json", roles: "./people.json" }));
+    put(dir, ".agents/switchboard/switchboard.json", JSON.stringify({ workflows: "./workflows.json", roles: "./people.json" }));
     const r = await run(dir, []);
     expect(r.code).toBe(1);
     expect(r.text).toContain('people.json: implementer: no adapter for agent "other-agent"');

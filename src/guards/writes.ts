@@ -71,7 +71,7 @@ export function wrongFiles(role: string, before: string, checked: Checked): Wron
   return stop === null || stop.outcome === "old-test" || wrong.length === 0 ? null : { role, before, paths: wrong };
 }
 
-/** At the start of the commit step, and before the answer of a pipeline with no commit step: a command may have changed what no role did. */
+/** At the start of the commit step, and before the answer of a workflow with no commit step: a command may have changed what no role did. */
 export function beforeCommit(run: Run): Checked {
   return againstBase(run);
 }

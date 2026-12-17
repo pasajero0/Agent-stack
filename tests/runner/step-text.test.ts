@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { startCommand } from "../../src/commands/start.js";
-import { GATES, pipelines, put, quiet, STEPS } from "./cycle-fixtures.js";
+import { GATES, workflows, put, quiet, STEPS } from "./cycle-fixtures.js";
 import { cleanProjects } from "./fixtures.js";
 import { cleanFakes, doneWith, fake, reviewWith, roleRepo } from "./role-fixtures.js";
 
@@ -13,11 +13,11 @@ const CHECKS = STEPS.map((s) => (s["step"] === "checks" ? { ...s, run: ["test", 
 
 /** Runs the command with the fake `claude`; `commands` replaces those of gates.json. Returns the line of the checks step. */
 async function checksLine(commands: Record<string, unknown>, verify: string): Promise<string> {
-  const dir = roleRepo({ pipelines: pipelines(CHECKS) });
+  const dir = roleRepo({ workflows: workflows(CHECKS) });
   put(dir, ".claude/gates.json", JSON.stringify({ ...GATES, commands: { ...(GATES["commands"] as object), ...commands } }));
   const f = fake([doneWith(), reviewWith()]);
   const lines: string[] = [];
-  await startCommand("Write the work file", { verify }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
+  await startCommand("task", "Write the work file", { verify }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
   const line = lines.find((l) => l.startsWith("step checks#1 "));
   if (line === undefined) throw new Error(`no checks line in:\n${lines.join("\n")}`);
   return line;

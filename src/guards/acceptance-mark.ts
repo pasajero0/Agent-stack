@@ -7,10 +7,10 @@ import { isRecord } from "../utils/is-record.js";
 
 export const ACCEPTED_DIR = ".agents/accepted";
 
-/** What a human accepted: the run, its pipeline, the commits it made and the files they changed. */
+/** What a human accepted: the run, its workflow, the commits it made and the files they changed. */
 export interface Mark {
   run: string;
-  pipeline: string;
+  workflow: string;
   commits: string[];
   files: string[];
   time: string;
@@ -40,7 +40,7 @@ export function resolveCommit(dir: string, c: string): string | null {
 function isMark(data: unknown, id: string): data is Mark {
   if (!isRecord(data) || data.run !== id) return false;
   const { commits, files } = data;
-  return typeof data.pipeline === "string" && typeof data.time === "string" && isTexts(files) && isTexts(commits) && commits.length > 0 && commits.every(isSha);
+  return typeof data.workflow === "string" && typeof data.time === "string" && isTexts(files) && isTexts(commits) && commits.length > 0 && commits.every(isSha);
 }
 
 /** The mark of the run `id`, or why it cannot be used. */
@@ -76,26 +76,26 @@ function changedAfter(dir: string, mark: Mark): string | null {
 }
 
 /** The line that tells the task what it builds on. */
-export const acceptedLine = (mark: Mark): string => `Accepted input (run ${mark.run}, pipeline ${mark.pipeline}, accepted by a human): ${mark.files.join(", ")}.`;
+export const acceptedLine = (mark: Mark): string => `Accepted input (run ${mark.run}, workflow ${mark.workflow}, accepted by a human): ${mark.files.join(", ")}.`;
 
 export type GateCheck = { problems: string[] } | { mark: Mark | null };
 
 /**
- * The gate of a start. `after` is the list of the gate of the pipeline (undefined: no gate); `given` is the run id of `--after`.
- * Nothing is written. `mark` is the accepted run when the start may go on, and null when the pipeline has no gate.
+ * The gate of a start. `after` is the list of the gate of the workflow (undefined: no gate); `given` is the run id of `--after`.
+ * Nothing is written. `mark` is the accepted run when the start may go on, and null when the workflow has no gate.
  */
-export function gateCheck(dir: string, pipeline: string, after: string[] | undefined, given: string | undefined): GateCheck {
+export function gateCheck(dir: string, workflow: string, after: string[] | undefined, given: string | undefined): GateCheck {
   if (after === undefined) {
-    return given === undefined ? { mark: null } : { problems: [`--after is given, but the pipeline "${pipeline}" has no gate; leave out --after`] };
+    return given === undefined ? { mark: null } : { problems: [`--after is given, but the workflow "${workflow}" has no gate; leave out --after`] };
   }
   if (given === undefined) {
-    return { problems: [`the pipeline "${pipeline}" starts only after a human accepted a run of: ${after.join(", ")}; the human runs agent-stack accept <run-id> in their own terminal, then start with --after <run-id>`] };
+    return { problems: [`the workflow "${workflow}" starts only after a human accepted a run of: ${after.join(", ")}; the human runs agent-stack accept <run-id> in their own terminal, then start with --after <run-id>`] };
   }
   if (!isRunId(given)) return { problems: [`--after "${given}" is not a run id of the form r-<yyyymmdd>-<hhmmss>`] };
   const read = readMark(dir, given);
   if ("why" in read) return { problems: [read.why] };
-  if (!after.includes(read.mark.pipeline)) {
-    return { problems: [`run ${given} is a run of "${read.mark.pipeline}"; the pipeline "${pipeline}" waits for a run of: ${after.join(", ")}`] };
+  if (!after.includes(read.mark.workflow)) {
+    return { problems: [`run ${given} is a run of "${read.mark.workflow}"; the workflow "${workflow}" waits for a run of: ${after.join(", ")}`] };
   }
   const changed = changedAfter(dir, read.mark);
   return changed === null ? { mark: read.mark } : { problems: [changed] };

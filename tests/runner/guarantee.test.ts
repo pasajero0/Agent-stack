@@ -234,7 +234,7 @@ describe("the warning is loud at the start", () => {
     rmSync(join(dir, ".claude/settings.json"));
     const seen: string[] = [];
     await runWorkflow(
-      { projectDir: dir, pipeline: "task-cycle", task: { id: "t1", text: "x", verify: "" } },
+      { projectDir: dir, workflow: "task", task: { id: "t1", text: "x", verify: "" } },
       {
         ...quiet(),
         onStart: (w) => seen.push(`start: ${w}`),
@@ -251,7 +251,7 @@ describe("the warning is loud at the start", () => {
   it("3: with the guard on, onStart is not called", async () => {
     const dir = repo();
     const seen: string[] = [];
-    await runWorkflow({ projectDir: dir, pipeline: "task-cycle", task: { id: "t1", text: "x", verify: "" } }, { ...quiet(), onStart: (w) => seen.push(w), callRole: async () => ({ kind: "ok" }) });
+    await runWorkflow({ projectDir: dir, workflow: "task", task: { id: "t1", text: "x", verify: "" } }, { ...quiet(), onStart: (w) => seen.push(w), callRole: async () => ({ kind: "ok" }) });
     expect(seen).toEqual([]);
   });
 
@@ -260,7 +260,7 @@ describe("the warning is loud at the start", () => {
     rmSync(join(dir, ".claude/settings.json"));
     const f = fake([doneWith(), reviewWith()]);
     const lines: string[] = [];
-    await startCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
+    await startCommand("task", "Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
     const first = lines.findIndex((l) => l.startsWith("step "));
     expect(lines.indexOf("NO GUARANTEES")).toBeGreaterThanOrEqual(0);
     expect(lines.indexOf("NO GUARANTEES")).toBeLessThan(first);
@@ -278,7 +278,7 @@ describe("the command prints NO GUARANTEES and the journal says guaranteed", () 
   async function command(dir: string) {
     const f = fake([doneWith(), reviewWith()]);
     const lines: string[] = [];
-    const code = await startCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
+    const code = await startCommand("task", "Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
     return { code, lines };
   }
 
@@ -300,7 +300,7 @@ describe("the command prints NO GUARANTEES and the journal says guaranteed", () 
     rmSync(join(dir, ".claude/settings.json"));
     const f = fake([doneWith({ status: "BLOCKED", report: "no key", needsHumanDecision: ["which key?"] })]);
     const lines: string[] = [];
-    await startCommand("x", {}, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
+    await startCommand("task", "x", {}, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
     expect(lines.lastIndexOf("NO GUARANTEES")).toBeGreaterThanOrEqual(0);
     expect(lines[lines.lastIndexOf("NO GUARANTEES") + 1]).toMatch(/^stop: /);
   });

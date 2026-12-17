@@ -1,6 +1,6 @@
 /**
- * With codeBy "driver", spec-gate lets the writer of a live run of the new line edit code (piece B1).
- * The run is the lock of the old driver plus `.claude/tmp/line-runs/<id>/run.json`; guard-file keeps the agent out of that folder.
+ * With codeBy "driver", spec-gate lets the writer of a live run of the runner edit code (piece B1).
+ * The run is the lock of the old driver plus `.claude/tmp/workflow-runs/<id>/run.json`; guard-file keeps the agent out of that folder.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -35,11 +35,11 @@ interface Live {
   branch?: string;
 }
 
-/** What the line writes: the lock of the driver and the run file of the line. */
+/** What the runner writes: the lock of the driver and the run file of the runner. */
 function liveRun(dir: string, o: Live = {}): void {
   const id = o.id ?? ID;
   write(dir, ".claude/tmp/runs/lock", JSON.stringify({ id, pid: o.pid ?? LIVE }));
-  write(dir, `.claude/tmp/line-runs/${id}/run.json`, JSON.stringify({ id, branch: o.branch ?? BRANCH, status: o.status ?? "running" }));
+  write(dir, `.claude/tmp/workflow-runs/${id}/run.json`, JSON.stringify({ id, branch: o.branch ?? BRANCH, status: o.status ?? "running" }));
 }
 
 const gate = (dir: string, env: Record<string, string>) => runHook(dir, "spec-gate.sh", edit(join(dir, "src/app.ts")), env);
@@ -51,7 +51,7 @@ function onBranch(dir: string, mode: string, env: Record<string, string> = asRun
   return spawnSync("bash", ["-c", `. "${lib}"; driver_run_on_branch ${mode}`], { cwd: dir, env: { ...process.env, CLAUDE_PROJECT_DIR: dir, ...env } }).status;
 }
 
-describe("a live run of the line opens code to its writer (B1)", () => {
+describe("a live run of the runner opens code to its writer (B1)", () => {
   it.each(["stage", "strict"])("specGate %s: an Edit of code passes", (specGate) => {
     const dir = repo(specGate);
     liveRun(dir);
@@ -82,7 +82,7 @@ describe("a live run of the line opens code to its writer (B1)", () => {
       "a malformed run file",
       (dir) => {
         liveRun(dir);
-        write(dir, `.claude/tmp/line-runs/${ID}/run.json`, "{ not json");
+        write(dir, `.claude/tmp/workflow-runs/${ID}/run.json`, "{ not json");
         return asRun;
       },
     ],
@@ -90,7 +90,7 @@ describe("a live run of the line opens code to its writer (B1)", () => {
       "a run file of another id",
       (dir) => {
         liveRun(dir);
-        write(dir, `.claude/tmp/line-runs/${ID}/run.json`, JSON.stringify({ id: OTHER, branch: BRANCH, status: "running" }));
+        write(dir, `.claude/tmp/workflow-runs/${ID}/run.json`, JSON.stringify({ id: OTHER, branch: BRANCH, status: "running" }));
         return asRun;
       },
     ],
@@ -120,7 +120,7 @@ describe("a live run of the line opens code to its writer (B1)", () => {
     expect(onBranch(dir, "")).toBe(1);
   });
 
-  it("no mode matches a run of the line; mode task does not; the real spec-gate lets its writer edit code", () => {
+  it("no mode matches a run of the runner; mode task does not; the real spec-gate lets its writer edit code", () => {
     const dir = repo("strict");
     liveRun(dir);
     expect(onBranch(dir, "")).toBe(0);
@@ -129,7 +129,7 @@ describe("a live run of the line opens code to its writer (B1)", () => {
     expect(r.code, r.stderr).toBe(0);
   });
 
-  it("the old driver is as before: its run file is not a run of the line, and a task run is matched by mode task", () => {
+  it("the old driver is as before: its run file is not a run of the runner, and a task run is matched by mode task", () => {
     const dir = repo("strict");
     write(dir, ".claude/tmp/runs/lock", JSON.stringify({ id: ID, pid: LIVE }));
     write(dir, `.claude/tmp/runs/${ID}/run.json`, JSON.stringify({ id: ID, mode: "task", status: "running", branch: BRANCH }));
@@ -140,30 +140,30 @@ describe("a live run of the line opens code to its writer (B1)", () => {
   });
 });
 
-describe("guard-file keeps the agent out of the folder of the line (B1)", () => {
-  it("a Write to .claude/tmp/line-runs/<id>/run.json is blocked and says who writes there", () => {
+describe("guard-file keeps the agent out of the folder of the runner (B1)", () => {
+  it("a Write to .claude/tmp/workflow-runs/<id>/run.json is blocked and says who writes there", () => {
     const dir = repo("off");
     liveRun(dir);
-    const r = runHook(dir, "guard-file.sh", writeTool(join(dir, `.claude/tmp/line-runs/${ID}/run.json`)), asRun);
+    const r = runHook(dir, "guard-file.sh", writeTool(join(dir, `.claude/tmp/workflow-runs/${ID}/run.json`)), asRun);
     expect(r.code).toBe(2);
-    expect(r.stderr).toContain("task-cycle");
+    expect(r.stderr).toContain("agent-stack start");
   });
 
   it("an Edit of the journal there is blocked too", () => {
     const dir = repo("off");
-    expect(runHook(dir, "guard-file.sh", edit(join(dir, `.claude/tmp/line-runs/${ID}/journal.jsonl`)), asRun).code).toBe(2);
+    expect(runHook(dir, "guard-file.sh", edit(join(dir, `.claude/tmp/workflow-runs/${ID}/journal.jsonl`)), asRun).code).toBe(2);
   });
 });
 
-describe("run-status with a run of the line (B1)", () => {
+describe("run-status with a run of the runner (B1)", () => {
   const status = (dir: string) => spawnSync(join(dir, ".claude/bin/run-status"), [], { cwd: dir, encoding: "utf-8", input: "{}" });
 
-  it("a live run of the line prints one true line and exits 0", () => {
+  it("a live run of the runner prints one true line and exits 0", () => {
     const dir = repo("off");
     liveRun(dir);
     const r = status(dir);
     expect(r.status).toBe(0);
-    expect(r.stdout).toBe(`line run ${ID} · running\n`);
+    expect(r.stdout).toBe(`workflow run ${ID} · running\n`);
   });
 
   it.each([
@@ -175,5 +175,38 @@ describe("run-status with a run of the line (B1)", () => {
     const r = status(dir);
     expect(r.status).toBe(0);
     expect(r.stdout).toBe("");
+  });
+});
+
+describe("the folder workflow-runs is closed exactly as the folder runs is (brief 21)", () => {
+  const dir = deployHarness();
+
+  it.each([
+    ".claude/tmp/workflow-runs/lock",
+    `.claude/tmp/workflow-runs/${ID}/run.json`,
+    `.claude/tmp/workflow-runs/${ID}/calls/1-implementer.json`,
+    `.Claude/TMP/Workflow-Runs/${ID}/run.json`,
+    `src/../.claude/tmp/workflow-runs/${ID}/run.json`,
+    `.claude/./tmp//workflow-runs/${ID}/run.json`,
+  ])("blocks Edit and Write to %s", (rel) => {
+    for (const input of [edit(join(dir, rel)), writeTool(join(dir, rel), "{}")]) {
+      const r = runHook(dir, "guard-file.sh", input, asRun);
+      expect(r.code).toBe(2);
+      expect(r.stderr).toContain("only agent-stack start writes there");
+    }
+  });
+
+  it("reading it, and writing next to it, stay allowed", () => {
+    expect(runHook(dir, "guard-file.sh", { tool_name: "Read", tool_input: { file_path: join(dir, `.claude/tmp/workflow-runs/${ID}/run.json`) } }).code).toBe(0);
+    for (const rel of [".claude/tmp/workflow-runs.md", ".claude/tmp/workflow-runsheet/x.md"]) {
+      expect(runHook(dir, "guard-file.sh", writeTool(join(dir, rel))).code).toBe(0);
+    }
+  });
+
+  it("a run file in the old folder line-runs opens nothing: the old name is no run folder", () => {
+    const d = repo("strict");
+    write(d, ".claude/tmp/runs/lock", JSON.stringify({ id: ID, pid: LIVE }));
+    write(d, `.claude/tmp/line-runs/${ID}/run.json`, JSON.stringify({ id: ID, branch: BRANCH, status: "running" }));
+    expect(gate(d, asRun).code).toBe(2);
   });
 });

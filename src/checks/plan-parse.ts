@@ -1,6 +1,6 @@
-/** The PLAN.md of the line as text: its tasks and their fields, in the form that the plan-writer prescribes. */
+/** The PLAN.md of the runner as text: its tasks and their fields, in the form that the plan-writer prescribes. */
 
-const FIELDS = ["Pipeline", "Criteria", "Text", "Verify"] as const;
+const FIELDS = ["Workflow", "Criteria", "Text", "Verify"] as const;
 type Field = (typeof FIELDS)[number];
 
 export interface Task {
@@ -17,7 +17,7 @@ const FIELD_LINE = new RegExp(`^\\s*(?:[-*]\\s+)?[*\`]*(${FIELDS.join("|")})[*\`
 
 /**
  * The value of a field as a person wrote it. Text is kept as it is. The others are one line: the first line that is not a
- * fence, with a pair of backticks around it removed (a note on the next lines is ignored), and a full stop after a pipeline name.
+ * fence, with a pair of backticks around it removed (a note on the next lines is ignored), and a full stop after a workflow name.
  */
 function clean(field: Field, raw: string): string {
   const lines = raw.split("\n").filter((l) => !FENCE.test(l));
@@ -25,7 +25,7 @@ function clean(field: Field, raw: string): string {
   const first = (lines.find((l) => l.trim() !== "") ?? "").trim();
   const bare = /^`([^`]*)`(.*)$/.exec(first);
   const value = bare !== null && bare[2]!.trim().replace(/\.$/, "") === "" ? bare[1]!.trim() : first;
-  return field === "Pipeline" ? value.replace(/[`.]+$/, "").trim() : value;
+  return field === "Workflow" ? value.replace(/[`.]+$/, "").trim() : value;
 }
 
 interface Parse {

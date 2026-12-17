@@ -1,7 +1,7 @@
 /** Brief 15: an empty command refuses the start; code that no check saw ends as done with guaranteed false. */
 import { afterEach, describe, expect, it } from "vitest";
 import { ROLES, board, cleanProjects, copy, WORKFLOWS, project } from "../runner/fixtures.js";
-import { GATES, pipelines, play, put, repo, writes, type Play } from "../runner/cycle-fixtures.js";
+import { GATES, workflows, play, put, repo, writes, type Play } from "../runner/cycle-fixtures.js";
 
 afterEach(cleanProjects);
 
@@ -19,14 +19,14 @@ const LINE = 'step "checks" has run "test", but commands.test in gates.json is e
 describe("an empty command is a mistake of the switchboard", () => {
   it.each(EMPTY_FORMS)("%s", async (_name, value) => {
     const p = copy(WORKFLOWS);
-    const r = await board(project({ pipelines: p, gates: { commands: { test: value, lint: "x", related: "x", generate: ["x"] } } }));
+    const r = await board(project({ workflows: p, gates: { commands: { test: value, lint: "x", related: "x", generate: ["x"] } } }));
     expect(r.code).toBe(1);
-    expect(r.text).toContain(`pipelines.json: task-cycle.steps[2]: ${LINE}`);
+    expect(r.text).toContain(`workflows.json: task.steps[2]: ${LINE}`);
   });
 
   it("a command with a text passes, also in a list with an empty text", async () => {
     const p = copy(WORKFLOWS);
-    const r = await board(project({ pipelines: p, gates: { commands: { test: ["", "x"], lint: "x", related: "x", generate: ["x"] } } }));
+    const r = await board(project({ workflows: p, gates: { commands: { test: ["", "x"], lint: "x", related: "x", generate: ["x"] } } }));
     expect(r.code).toBe(0);
   });
 
@@ -36,7 +36,7 @@ describe("an empty command is a mistake of the switchboard", () => {
   });
 });
 
-describe("task-cycle refuses an empty command and calls no role", () => {
+describe("runner refuses an empty command and calls no role", () => {
   it.each(EMPTY_FORMS)("%s", async (_name, value) => {
     const dir = repo({ gates: gatesWith({ test: value }) });
     const { answer, calls } = await play(dir, { implementer: [writes(dir)] });
@@ -57,7 +57,7 @@ describe("a step with only task-verify needs a verify", () => {
   const ONLY = [{ step: "code", role: "implementer" }, { step: "checks", run: ["task-verify"] }, { step: "commit" }];
 
   it("no verify: refused, no role called, the text says what to do", async () => {
-    const dir = repo({ pipelines: pipelines(ONLY) });
+    const dir = repo({ workflows: workflows(ONLY) });
     const { answer, calls } = await play(dir, { implementer: [writes(dir)] }, { task: { verify: "" } });
     expect(calls).toEqual([]);
     if (answer.kind !== "refused") throw new Error("not refused");
@@ -68,22 +68,22 @@ describe("a step with only task-verify needs a verify", () => {
   });
 
   it("spaces are no verify", async () => {
-    const dir = repo({ pipelines: pipelines(ONLY) });
+    const dir = repo({ workflows: workflows(ONLY) });
     const { answer } = await play(dir, { implementer: [writes(dir)] }, { task: { verify: "  " } });
     expect(answer.kind).toBe("refused");
   });
 
   it("with a verify it runs", async () => {
-    const dir = repo({ pipelines: pipelines(ONLY) });
+    const dir = repo({ workflows: workflows(ONLY) });
     const { answer } = await play(dir, { implementer: [writes(dir)] });
     expect(answer.kind).toBe("done");
   });
 
-  it("only the pipeline of the job counts", async () => {
-    const dir = repo({ pipelines: { ...pipelines(), other: { steps: ONLY } } });
+  it("only the workflow of the job counts", async () => {
+    const dir = repo({ workflows: { ...workflows(), other: { steps: ONLY } } });
     const mine = await play(dir, { implementer: [writes(dir)] }, { task: { verify: "" } });
     expect(mine.answer.kind).not.toBe("refused");
-    const other = await play(repo({ pipelines: { ...pipelines(), other: { steps: ONLY } } }), {}, { task: { verify: "" }, pipeline: "other" });
+    const other = await play(repo({ workflows: { ...workflows(), other: { steps: ONLY } } }), {}, { task: { verify: "" }, workflow: "other" });
     expect(other.answer.kind).toBe("refused");
   });
 });
@@ -91,7 +91,7 @@ describe("a step with only task-verify needs a verify", () => {
 const NO_FILE = [{ step: "code", role: "implementer" }, { step: "checks", run: ["related"] }, { step: "commit" }];
 const WARNING = "no check ran after the code was written: this run has no guarantees";
 
-async function ended(steps: unknown[], dir = repo({ pipelines: pipelines(steps as never) }), plays: Play[] = [writes(dir)]) {
+async function ended(steps: unknown[], dir = repo({ workflows: workflows(steps as never) }), plays: Play[] = [writes(dir)]) {
   const { answer } = await play(dir, { implementer: plays });
   if (answer.kind !== "done") throw new Error(`not done: ${JSON.stringify(answer)}`);
   return answer;
@@ -118,7 +118,7 @@ describe("code that no check saw has no guarantees", () => {
   });
 
   it("only documentation changed and no check: guaranteed", async () => {
-    const dir = repo({ pipelines: pipelines([{ step: "code", role: "implementer" }, { step: "commit" }]) });
+    const dir = repo({ workflows: workflows([{ step: "code", role: "implementer" }, { step: "commit" }]) });
     put(dir, ".agents/switchboard/roles.json", JSON.stringify({ ...ROLES, implementer: { ...ROLES["implementer"], writes: ["code", "docs"] } }));
     const answer = await ended([], dir, [
       () => {
@@ -138,7 +138,7 @@ describe("code that no check saw has no guarantees", () => {
       { step: "review", role: "code-reviewer", onRed: "fix" },
       { step: "commit" },
     ];
-    const dir = repo({ pipelines: pipelines(steps) });
+    const dir = repo({ workflows: workflows(steps) });
     const { answer } = await play(dir, { implementer: [writes(dir), writes(dir, "good again\n")], "code-reviewer": [() => ({ kind: "red", reason: "again" })] });
     if (answer.kind !== "done") throw new Error(`not done: ${JSON.stringify(answer)}`);
     expect(answer.steps.filter((s) => s.step === "checks")).toHaveLength(1);
@@ -147,9 +147,9 @@ describe("code that no check saw has no guarantees", () => {
   });
 });
 
-describe("the look at the guard stays on in a pipeline with no checks", () => {
+describe("the look at the guard stays on in a workflow with no checks", () => {
   it("the guard goes off during the run: the run still stops", async () => {
-    const dir = repo({ pipelines: pipelines([{ step: "code", role: "implementer" }, { step: "commit" }]) });
+    const dir = repo({ workflows: workflows([{ step: "code", role: "implementer" }, { step: "commit" }]) });
     const off = writes(dir, "good\n", { kind: "ok" }, () => put(dir, ".claude/settings.local.json", '{"disableAllHooks": true}'));
     const { answer } = await play(dir, { implementer: [off] });
     if (answer.kind !== "stop") throw new Error(`no stop: ${answer.kind}`);
@@ -164,7 +164,7 @@ describe("what comes after the check", () => {
   const gen = { step: "generate", run: ["generate"] };
 
   it("a role that writes only documentation after the check keeps the guarantee", async () => {
-    const dir = repo({ pipelines: pipelines([code, checks, { step: "docs", role: "documenter" }, { step: "commit" }]) });
+    const dir = repo({ workflows: workflows([code, checks, { step: "docs", role: "documenter" }, { step: "commit" }]) });
     put(dir, ".agents/switchboard/roles.json", JSON.stringify({ ...ROLES, documenter: { agent: "claude-code", model: "sonnet", writes: ["docs"] } }));
     const doc: Play = () => {
       put(dir, "README.md", "docs\n");
@@ -177,7 +177,7 @@ describe("what comes after the check", () => {
   });
 
   it("a role that writes new tests after the check removes the guarantee", async () => {
-    const dir = repo({ pipelines: pipelines([code, checks, { step: "more-tests", role: "tester" }, { step: "commit" }]) });
+    const dir = repo({ workflows: workflows([code, checks, { step: "more-tests", role: "tester" }, { step: "commit" }]) });
     put(dir, ".agents/switchboard/roles.json", JSON.stringify({ ...ROLES, tester: { agent: "claude-code", model: "sonnet", writes: ["new-tests"] } }));
     const more: Play = () => {
       put(dir, "more.test.ts", "// a new test\n");
@@ -202,7 +202,7 @@ describe("what comes after the check", () => {
   });
 
   it("a generate that did not run changes nothing", async () => {
-    const dir = repo({ pipelines: pipelines([code, checks, gen, { step: "commit" }]), gates: gatesWith({ generate: ["sh mark.sh {files}"] }) });
+    const dir = repo({ workflows: workflows([code, checks, gen, { step: "commit" }]), gates: gatesWith({ generate: ["sh mark.sh {files}"] }) });
     const answer = await ended([], dir);
     const ran = answer.steps.find((s) => s.step === "generate")?.commands?.[0];
     expect(ran?.exit).toBeNull();

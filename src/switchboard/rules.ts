@@ -11,7 +11,7 @@ export interface Findings {
 
 interface Ctx {
   board: Board;
-  pipeline: Workflow;
+  workflow: Workflow;
   out: string[];
 }
 
@@ -45,8 +45,8 @@ function runRule(ctx: Ctx, s: Step, at: string): void {
 
 function backRule(ctx: Ctx, s: Step, at: string): void {
   if (s.onRed === undefined) return;
-  const target = ctx.pipeline.steps.find((x) => x.step === s.onRed);
-  if (target === undefined) ctx.out.push(`${at} goes back to "${s.onRed}", which is not a step of this pipeline`);
+  const target = ctx.workflow.steps.find((x) => x.step === s.onRed);
+  if (target === undefined) ctx.out.push(`${at} goes back to "${s.onRed}", which is not a step of this workflow`);
   else if (target.index >= s.index) {
     ctx.out.push(`${at} goes back to "${s.onRed}", which ${target.index === s.index ? "is the step itself" : "comes later"}`);
   }
@@ -60,7 +60,7 @@ function normsRule(ctx: Ctx, s: Step, at: string): void {
 }
 
 function stepRules(ctx: Ctx, name: string, s: Step): void {
-  const at = `${ctx.board.files.pipelines}: ${name}.steps[${s.index}]: step "${s.step}"`;
+  const at = `${ctx.board.files.workflows}: ${name}.steps[${s.index}]: step "${s.step}"`;
   kindRule(ctx, s, at);
   roleRule(ctx, s, at);
   runRule(ctx, s, at);
@@ -80,10 +80,10 @@ function unguarded(name: string, p: Workflow, board: Board): Warning[] {
     .filter((s) => s.role !== undefined && writesCode(board.roles?.get(s.role)))
     .filter((s) => !p.steps.some((x) => x.index > s.index && checks(x)))
     .map((s) => ({
-      pipeline: name,
+      workflow: name,
       step: s.index,
-      text: `step "${s.step}" writes code; no check after "code": this pipeline has no guarantees`,
-      short: `no check after "code":<br/>this pipeline has no guarantees`,
+      text: `step "${s.step}" writes code; no check after "code": this workflow has no guarantees`,
+      short: `no check after "code":<br/>this workflow has no guarantees`,
     }));
 }
 
@@ -92,30 +92,30 @@ function neverBack(name: string, p: Workflow): Warning[] {
   const back = p.steps.find((s) => s.onRed !== undefined);
   if (p.attempts !== 1 || back === undefined) return [];
   const text = `attempts is 1, so the arrow back from "${back.step}" can never be used; attempts counts the first try, write 2 or more`;
-  return [{ pipeline: name, step: back.index, text, short: `attempts is 1:<br/>the arrow back can never be used` }];
+  return [{ workflow: name, step: back.index, text, short: `attempts is 1:<br/>the arrow back can never be used` }];
 }
 
 function gatesRule(board: Board, out: string[]): void {
-  const needs = [...board.pipelines.values()].some((p) => p.steps.some((s) => (s.run ?? []).some((r) => !isBuiltIn(r))));
+  const needs = [...board.workflows.values()].some((p) => p.steps.some((s) => (s.run ?? []).some((r) => !isBuiltIn(r))));
   if (board.gatesProblem !== undefined && needs) {
     out.push(`gates.json: ${board.gatesProblem}; the "run" names are checked against its "commands": write .claude/gates.json with a "commands" key`);
   }
 }
 
 function workflowRules(ctxBoard: Board, name: string, p: Workflow, out: string[]): void {
-  const file = ctxBoard.files.pipelines;
+  const file = ctxBoard.files.workflows;
   const seen = new Set<string>();
   for (const s of p.steps) {
     if (seen.has(s.step)) out.push(`${file}: ${name}.steps[${s.index}]: step "${s.step}" is there twice`);
     seen.add(s.step);
-    stepRules({ board: ctxBoard, pipeline: p, out }, name, s);
+    stepRules({ board: ctxBoard, workflow: p, out }, name, s);
   }
   if (p.steps.some((s) => s.onRed !== undefined) && !p.hasAttempts) {
     out.push(`${file}: ${name}: goes back on red but has no "attempts"; write a whole number from 1`);
   }
 }
 
-/** A word in `writes` that task-cycle does not know would let the role write nothing it can check. */
+/** A word in `writes` that the runner does not know would let the role write nothing it can check. */
 function writesRule(board: Board, out: string[]): void {
   for (const [name, role] of board.roles ?? []) {
     role.writes.forEach((w, i) => {
@@ -128,13 +128,13 @@ function writesRule(board: Board, out: string[]): void {
 /** The commit step is the one with no role and no run: it commits what the steps before it made. */
 const isCommitStep = (s: Step): boolean => s.role === undefined && s.run === undefined;
 
-/** A run with no commit cannot be accepted, so a gate that waits only for pipelines with no commit step never opens. */
+/** A run with no commit cannot be accepted, so a gate that waits only for workflows with no commit step never opens. */
 function neverOpens(board: Board, after: string[]): boolean {
-  const waits = after.flatMap((a) => board.pipelines.get(a) ?? []);
+  const waits = after.flatMap((a) => board.workflows.get(a) ?? []);
   return waits.length > 0 && waits.every((p) => !p.steps.some(isCommitStep));
 }
 
-/** The gates that wait in a loop, each loop once, as `a → b → a`: a pipeline that waits for itself, through others, never starts. */
+/** The gates that wait in a loop, each loop once, as `a → b → a`: a workflow that waits for itself, through others, never starts. */
 function cycles(gates: Map<string, string[]>): string[] {
   const found = new Map<string, string>();
   const walk = (name: string, path: string[]): void => {
@@ -154,24 +154,24 @@ function cycles(gates: Map<string, string[]>): string[] {
 
 function openRule(board: Board, file: string, name: string, after: string[]): string[] {
   if (!neverOpens(board, after)) return [];
-  return [`${file}: ${name}.after: ${after.join(", ")} has no commit step, so no run of it can be accepted and the gate never opens; name a pipeline with a commit step`];
+  return [`${file}: ${name}.after: ${after.join(", ")} has no commit step, so no run of it can be accepted and the gate never opens; name a workflow with a commit step`];
 }
 
-/** The rules of the gates file: a name that is not a pipeline, a pipeline that waits for itself, a loop of gates. */
+/** The rules of the gates file: a name that is not a workflow, a workflow that waits for itself, a loop of gates. */
 function gateRules(board: Board, out: string[]): void {
   const file = board.files.gates;
   if (file === undefined) return;
-  const known = [...board.pipelines.keys()];
+  const known = [...board.workflows.keys()];
   const has = known.length > 0 ? known.join(", ") : "none";
   for (const [name, after] of board.gates) {
-    if (!board.pipelines.has(name)) out.push(`${file}: ${name}: is not a pipeline of ${board.files.pipelines}; it has: ${has}; fix the name, or remove the gate`);
+    if (!board.workflows.has(name)) out.push(`${file}: ${name}: is not a workflow of ${board.files.workflows}; it has: ${has}; fix the name, or remove the gate`);
     for (const a of after) {
-      if (a === name) out.push(`${file}: ${name}.after: names the pipeline itself; a pipeline cannot wait for its own run`);
-      else if (!board.pipelines.has(a)) out.push(`${file}: ${name}.after: "${a}" is not a pipeline of ${board.files.pipelines}; it has: ${has}; fix the name`);
+      if (a === name) out.push(`${file}: ${name}.after: names the workflow itself; a workflow cannot wait for its own run`);
+      else if (!board.workflows.has(a)) out.push(`${file}: ${name}.after: "${a}" is not a workflow of ${board.files.workflows}; it has: ${has}; fix the name`);
     }
   }
   for (const [name, after] of board.gates) out.push(...openRule(board, file, name, after));
-  for (const loop of cycles(board.gates)) out.push(`${file}: the gates make a cycle: ${loop}; no pipeline of it could start, remove one name from an \`after\``);
+  for (const loop of cycles(board.gates)) out.push(`${file}: the gates make a cycle: ${loop}; no workflow of it could start, remove one name from an \`after\``);
 }
 
 export function checkRules(board: Board): Findings {
@@ -180,7 +180,7 @@ export function checkRules(board: Board): Findings {
   gatesRule(board, mistakes);
   gateRules(board, mistakes);
   writesRule(board, mistakes);
-  for (const [name, p] of board.pipelines) {
+  for (const [name, p] of board.workflows) {
     workflowRules(board, name, p, mistakes);
     warnings.push(...unguarded(name, p, board), ...neverBack(name, p));
   }

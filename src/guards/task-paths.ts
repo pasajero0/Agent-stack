@@ -1,4 +1,4 @@
-/** The files of a task: the one rule for every place of the line that lists them. */
+/** The files of a task: the one rule for every place of the runner that lists them. */
 import { taskDiffPaths } from "../run/adapters/git/git.js";
 import { isMarkPath } from "./acceptance-mark.js";
 

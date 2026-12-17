@@ -4,7 +4,96 @@ What agent-stack is made of, how one run goes, and where the architecture is goi
 `docs/GLOSSARY.md`. Decisions are in `docs/adr/`.
 
 State: release 0.6.7, 2026-12-03; the driver's blocks, how work enters and the task cycle (§1 to §3): 0.6.11,
-2026-12-07. Facts are checked against the code; each section names its source.
+2026-12-07; "The blocks" (the new section below): 0.7.0, 2026-12-17, checked against the folders of `src/` and the rules of
+`.dependency-cruiser.cjs` for `src/runner`, `guards`, `checks`, `roles`, `switchboard` and `journal`. Facts are checked against the code; each section names its source.
+
+## The blocks
+
+The runner, the workflow and the operator in one picture. Grey with a dashed border means planned, not built. Words follow `docs/GLOSSARY.md`.
+Source: the six folders of `src/` and `.dependency-cruiser.cjs`; the diagrams are the ones the Owner accepted on 2026-12-17.
+
+### 1. The blocks
+
+```mermaid
+flowchart TB
+  human(["You: the task, a yes at a gate, an answer at a stop, the merge"])
+  operator["Operator: the chat<br/>starts workflows and reports"]
+
+  board["1. Switchboard<br/>which workflow, which steps, which role"]
+  runner["2. Runner<br/>leads a run through the steps of its workflow"]
+  roles["3. Roles<br/>models: write code, spec, plan; review"]
+  checks["4. Checks<br/>code, no model: tests, lint, norms, plan check"]
+  guards["5. Guards<br/>allowed or stop, around every step"]
+
+  install["6. Install for Claude Code<br/>init, generate, update"]
+
+  subgraph record["7. What happened"]
+    journal["Journal<br/>steps, time, cost"]
+    metrics["Metrics<br/>reports from the journal"]
+  end
+
+  evals["8. Evals<br/>is the factory itself good: before a release, after a change of a model or a rule"]
+
+  human --> operator --> runner
+  human -->|"only a human edits it"| board
+  board -->|"the order of steps"| runner
+  runner --> roles
+  runner --> checks
+  guards ==>|"watch every step"| runner
+  runner --> journal -.-> metrics
+  install -->|"puts the switchboard, hooks and roles into a project"| board
+  evals -.->|"runs known tasks through it"| runner
+
+  classDef person fill:#a5d8ff,stroke:#1e1e1e,color:#1e1e1e
+  classDef ready fill:#b2f2bb,stroke:#1e1e1e,color:#1e1e1e
+  classDef later fill:#e9ecef,stroke:#868e96,color:#495057,stroke-dasharray:5 5
+  class human,operator person
+  class board,runner,roles,checks,guards,install,journal ready
+  class metrics,evals later
+```
+
+### 2. Where the guards act in a run
+
+```mermaid
+flowchart LR
+  subgraph awake["The whole run: the computer stays awake, leftover processes are stopped"]
+    before["Before the start<br/>switchboard valid, the yes is there, one run at a time"]
+    inside["Inside a step<br/>tools of the role, hooks on each call, sandbox"]
+    after["After a step<br/>which files changed, old tests untouched"]
+    commit["Before the commit<br/>the same checks once more"]
+    before --> inside --> after --> commit
+    after -->|"next step"| inside
+  end
+  stop{{"Stop: a question to the human"}}
+  after -->|"a guard says no"| stop
+  stop -->|"agent-stack resume"| inside
+
+  classDef person fill:#a5d8ff,stroke:#1e1e1e,color:#1e1e1e
+  classDef ready fill:#b2f2bb,stroke:#1e1e1e,color:#1e1e1e
+  class stop person
+  class before,inside,after,commit ready
+```
+
+### 3. Folders of `src/` and who may use whom
+
+One block is one folder. An import goes along an arrow only; dependency-cruiser holds it.
+
+```text
+src/
+├── commands/      start, accept, resume, init, update
+├── switchboard/   1. reads and checks the settings
+├── runner/        2. leads a run, stops it, goes on
+├── roles/         3. calls a model, reads its answer
+├── checks/        4. tests, norms, the plan check
+├── guards/        5. allowed or stop
+├── claude/ …      6. install for Claude Code
+├── journal/       7. what happened; metrics come here
+└── run/           the old driver, goes away whole
+
+commands ──► runner ──► checks ──► guards ──► switchboard
+    │            └────► journal      ▲
+    └──────► roles ──────────────────┘
+```
 
 ## 1. The product: three parts
 

@@ -8,7 +8,7 @@ import { guardProblem, guardWarning } from "../../src/guards/guard-check.js";
 import { resumeLocked } from "../../src/runner/lock.js";
 import { jobOfState, prepareResume } from "../../src/runner/resume-checks.js";
 import { runFolder } from "../../src/journal/run-folder.js";
-import { commits, git, ok, pipelines, put, quiet, repo, writes, type Play } from "./cycle-fixtures.js";
+import { commits, git, ok, workflows, put, quiet, repo, writes, type Play } from "./cycle-fixtures.js";
 import { cleanProjects, type Json } from "./fixtures.js";
 import { folderBytes, journalOf, launch, resume, RID, stateFileOf, stateOf } from "./resume-fixtures.js";
 import { forge, lockOf } from "./resume-more-fixtures.js";
@@ -40,7 +40,7 @@ describe("W1: the state, HEAD and the branch are read again under the lock", () 
     ["the branch", (d: string) => git(d, "checkout", "-q", "-b", "feat/other")],
   ])("a change of %s between the checks and the lock is a refusal, and nothing is changed", async (_what, change) => {
     const dir = await stopped();
-    const folder = ".claude/tmp/line-runs";
+    const folder = ".claude/tmp/workflow-runs";
     const answer = await twoHalves(dir, () => {
       change(dir);
     });
@@ -58,10 +58,10 @@ describe("W11: a refusal puts the run file back as it was before the lock was ta
     const runFile = join(runFolder(dir, RID), "run.json");
     writeFileSync(runFile, JSON.stringify({ id: RID, branch: "feat/x", status: "running" }, null, 2) + "\n");
     put(dir, ".claude/tmp/runs/lock", JSON.stringify({ id: RID, pid: 2 ** 22 + 12345 }));
-    const before = folderBytes(dir, ".claude/tmp/line-runs");
+    const before = folderBytes(dir, ".claude/tmp/workflow-runs");
     const answer = await twoHalves(dir, () => forge(dir, { warnings: ["changed"] }));
     expect(answer.kind).toBe("refused");
-    const after = folderBytes(dir, ".claude/tmp/line-runs");
+    const after = folderBytes(dir, ".claude/tmp/workflow-runs");
     const key = Object.keys(after).find((k) => k.endsWith("run.json"))!;
     expect(after[key]).toBe(before[key]);
     expect(JSON.parse(readFileSync(runFile, "utf8"))).toMatchObject({ status: "running" });
@@ -71,17 +71,17 @@ describe("W11: a refusal puts the run file back as it was before the lock was ta
 describe("W12: another switchboard at a resume keeps the first copy", () => {
   it("the first copy stays, the new one is beside it, and there is a warning", async () => {
     const dir = await stopped();
-    const copy = join(runFolder(dir, RID), "switchboard", "pipelines.json");
+    const copy = join(runFolder(dir, RID), "switchboard", "workflows.json");
     const first = readFileSync(copy, "utf8");
-    const file = join(dir, ".agents/switchboard/pipelines.json");
+    const file = join(dir, ".agents/switchboard/workflows.json");
     const board = JSON.parse(readFileSync(file, "utf8")) as Json;
-    writeFileSync(file, JSON.stringify({ ...board, other: board["task-cycle"] }, null, 2));
+    writeFileSync(file, JSON.stringify({ ...board, other: board["task"] }, null, 2));
     const r = await resume(dir, { implementer: [writes(dir)] });
     expect(r.code).toBe(0);
     expect(readFileSync(copy, "utf8")).toBe(first);
     const beside = readdirSync(runFolder(dir, RID)).filter((n) => n.startsWith("resume-"));
     expect(beside).toHaveLength(1);
-    expect(readFileSync(join(runFolder(dir, RID), beside[0]!, "switchboard", "pipelines.json"), "utf8")).toContain('"other"');
+    expect(readFileSync(join(runFolder(dir, RID), beside[0]!, "switchboard", "workflows.json"), "utf8")).toContain('"other"');
     expect(r.text).toContain("warning: the switchboard changed since the start of the run");
   });
 
@@ -95,7 +95,7 @@ describe("W12: another switchboard at a resume keeps the first copy", () => {
 describe("gaps of the tests", () => {
   it("accept of a run with a commit in both parts: both commits and the files of both", async () => {
     const steps = [{ step: "code", role: "implementer" }, { step: "commit" }, { step: "review", role: "code-reviewer", onRed: "code" }];
-    const dir = repo({ pipelines: pipelines(steps, { attempts: 1 }) });
+    const dir = repo({ workflows: workflows(steps, { attempts: 1 }) });
     const red: Play = () => ({ kind: "red", reason: "critical: the sum is wrong" });
     const first = await launch(dir, { implementer: [writes(dir, "one\n")], "code-reviewer": [red] }, { task: { verify: "" } });
     expect(first.answer.kind === "stop" && first.answer.name).toBe("attempts-used");
@@ -131,11 +131,11 @@ describe("gaps of the tests", () => {
     const file = stateFileOf(dir);
     for (const text of ["{ not json", "[]", JSON.stringify({ ...stateOf(dir), at: "one" })]) {
       writeFileSync(file, text);
-      const before = folderBytes(dir, ".claude/tmp/line-runs");
+      const before = folderBytes(dir, ".claude/tmp/workflow-runs");
       const r = await resume(dir, { implementer: [writes(dir)] });
       expect(r.code).toBe(1);
       expect(r.text).toContain("state.json");
-      expect(folderBytes(dir, ".claude/tmp/line-runs")).toEqual(before);
+      expect(folderBytes(dir, ".claude/tmp/workflow-runs")).toEqual(before);
       expect(existsSync(lockOf(dir))).toBe(false);
     }
   });

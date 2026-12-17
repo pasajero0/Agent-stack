@@ -75,7 +75,7 @@ describe("guard-bash: only a human runs init, generate and update", () => {
     "grep update agent-stack.log",
     "agent-stack run --status",
     "agent-stack switchboard",
-    "agent-stack task-cycle \"fix it\"",
+    "agent-stack start task \"fix it\"",
     "pnpm test",
     "docker exec agent-stack update",
     "agent-stack sync --help",

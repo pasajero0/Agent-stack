@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { spawnSync } from "../child-env.js";
 
-// The arrows between the six folders of the line (src/runner, guards, checks, roles, switchboard, journal) in .dependency-cruiser.cjs, proved on small temp trees.
+// The arrows between the six folders of the runner (src/runner, guards, checks, roles, switchboard, journal) in .dependency-cruiser.cjs, proved on small temp trees.
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
 const CONFIG = join(REPO, ".dependency-cruiser.cjs");
 const BIN = join(REPO, "node_modules", ".bin", "depcruise");
@@ -68,7 +68,7 @@ function link(from: string, to: string, kind: "value" | "type"): void {
   put(`src/${from}/a.ts`, `/** a. */\n${imp} from "../${to}/b.js";\nexport type A = typeof x;\n`);
 }
 
-describe("arrows between the folders of the line", () => {
+describe("arrows between the folders of the runner", () => {
   const pairs = FOLDERS.flatMap((from) => FOLDERS.filter((to) => to !== from).map((to) => [from, to] as const));
 
   it.each(pairs.filter(([f, t]) => !ARROWS[f]!.includes(t)))("A1: %s importing %s as a value breaks its rule", (from, to) => {
@@ -99,8 +99,8 @@ describe("arrows between the folders of the line", () => {
   });
 });
 
-describe("layer rules of the folders of the line", () => {
-  it("L1 AC-21: src/run/ importing a folder of the line breaks a rule", () => {
+describe("layer rules of the folders of the runner", () => {
+  it("L1 AC-21: src/run/ importing a folder of the runner breaks a rule", () => {
     put("src/switchboard/a.ts", mod("a"));
     put("src/run/core/rules/r.ts", `/** r. */\nimport { x } from "../../../switchboard/a.js";\nexport const r = x;\n`);
     expect(broken()).toContain("driver-does-not-use-the-line");
@@ -116,7 +116,7 @@ describe("layer rules of the folders of the line", () => {
     ["src/run/blocks/check/frozen.ts"],
     ["src/run/blocks/check/checks-more.ts"],
     ["src/run/core/config/modes.ts"],
-  ])("L1 AC-21: a folder of the line importing %s breaks a rule", (target) => {
+  ])("L1 AC-21: a folder of the runner importing %s breaks a rule", (target) => {
     put(target, mod("t"));
     const rel = target.replace(/^src\//, "").replace(/\.ts$/, ".js");
     put("src/switchboard/a.ts", `/** a. */\nimport { x } from "../${rel}";\nexport const a = x;\n`);
@@ -134,7 +134,7 @@ describe("layer rules of the folders of the line", () => {
     ["src/run/core/config/config.ts"],
     ["src/run/core/config/gates-raw.ts"],
   ])(
-    "L1 AC-21: a folder of the line importing %s is allowed",
+    "L1 AC-21: a folder of the runner importing %s is allowed",
     (target) => {
       put(target, mod("t"));
       const rel = target.replace(/^src\//, "").replace(/\.ts$/, ".js");

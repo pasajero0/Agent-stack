@@ -2,7 +2,7 @@
 import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { commits, committedFiles, git, pipelines, play, put, repo, trail, writes } from "../runner/cycle-fixtures.js";
+import { commits, committedFiles, git, workflows, play, put, repo, trail, writes } from "../runner/cycle-fixtures.js";
 import { board, cleanProjects, copy, project, type Json } from "../runner/fixtures.js";
 import { trackClaude } from "../runner/role-fixtures.js";
 
@@ -17,7 +17,7 @@ function health(dir: string, exit: number, lines: string[] = []): void {
   chmodSync(join(dir, ".claude/bin/health"), 0o755);
 }
 
-const normsRepo = (): string => repo({ pipelines: pipelines(STEPS) });
+const normsRepo = (): string => repo({ workflows: workflows(STEPS) });
 
 describe("brief 19: norms runs the health script after a task", () => {
   it("exit 0 is green: the run goes on to the commit", async () => {
@@ -50,7 +50,7 @@ describe("brief 19: norms runs the health script after a task", () => {
   });
 
   it("a red norms step never goes back to the writer, also when attempts are left", async () => {
-    const dir = repo({ pipelines: pipelines(STEPS, { attempts: 5 }) });
+    const dir = repo({ workflows: workflows(STEPS, { attempts: 5 }) });
     health(dir, 1, ["SLO broken: maxFileLines — fix the code"]);
     const { answer, calls } = await play(dir, { implementer: [writes(dir), writes(dir)] });
     expect(answer.kind).toBe("stop");
@@ -114,7 +114,7 @@ describe("brief 19: health.jsonl is no change of a step", () => {
 
   it("a writer that runs after norms is not blamed for the file either", async () => {
     const steps: Json[] = [{ step: "code", role: "implementer" }, { step: "norms", run: ["norms"] }, { step: "review", role: "code-reviewer" }, { step: "commit" }];
-    const dir = repo({ pipelines: pipelines(steps) });
+    const dir = repo({ workflows: workflows(steps) });
     trackClaude(dir);
     health(dir, 0);
     git(dir, "add", "-A");
@@ -126,33 +126,33 @@ describe("brief 19: health.jsonl is no change of a step", () => {
 
 describe("brief 19: the switchboard rule for norms", () => {
   const withNorms = (extra: Json = {}): Json => {
-    const p = copy({ "task-cycle": { attempts: 2, steps: [{ step: "code", role: "implementer" }, { step: "norms", run: ["norms"], ...extra }, { step: "commit" }] } });
+    const p = copy({ "task": { attempts: 2, steps: [{ step: "code", role: "implementer" }, { step: "norms", run: ["norms"], ...extra }, { step: "commit" }] } });
     return p;
   };
   const roles: Json = { implementer: { agent: "claude-code", model: "sonnet", writes: ["code"] } };
 
   it("norms with no onRed is a good board, and it needs no command in gates.json", async () => {
-    const r = await board(project({ pipelines: withNorms(), roles, gates: { commands: {} } }));
+    const r = await board(project({ workflows: withNorms(), roles, gates: { commands: {} } }));
     expect(r.code, r.text).toBe(0);
   });
 
   it("norms with an onRed is refused, with a plain message that names the step and the reason", async () => {
-    const r = await board(project({ pipelines: withNorms({ onRed: "code" }), roles, gates: { commands: {} } }));
+    const r = await board(project({ workflows: withNorms({ onRed: "code" }), roles, gates: { commands: {} } }));
     expect(r.code).toBe(1);
-    expect(r.text).toContain('pipelines.json: task-cycle.steps[1]: step "norms"');
+    expect(r.text).toContain('workflows.json: task.steps[1]: step "norms"');
     expect(r.text).toContain("always stops for a human");
     expect(r.text).toContain("remove onRed");
   });
 
   it("norms in a list with another command and an onRed is refused too", async () => {
     const p = withNorms({ run: ["norms", "test"], onRed: "code" });
-    const r = await board(project({ pipelines: p, roles, gates: { commands: { test: "x" } } }));
+    const r = await board(project({ workflows: p, roles, gates: { commands: { test: "x" } } }));
     expect(r.code).toBe(1);
     expect(r.text).toContain("always stops for a human");
   });
 
-  it("task-cycle refuses to start on that board, and calls no role", async () => {
-    const dir = repo({ pipelines: pipelines([{ step: "code", role: "implementer" }, { step: "norms", run: ["norms"], onRed: "code" }, { step: "commit" }]) });
+  it("runner refuses to start on that board, and calls no role", async () => {
+    const dir = repo({ workflows: workflows([{ step: "code", role: "implementer" }, { step: "norms", run: ["norms"], onRed: "code" }, { step: "commit" }]) });
     const { answer, calls } = await play(dir, { implementer: [writes(dir)] });
     expect(answer.kind).toBe("refused");
     expect(calls).toEqual([]);
@@ -177,7 +177,7 @@ describe("brief 19 review W6: norms and plan-check are no check of the code", ()
 
   it("checks that were all skipped, then a green norms: still no guarantees", async () => {
     const steps: Json[] = [{ step: "code", role: "implementer" }, { step: "checks", run: ["each"] }, { step: "norms", run: ["norms"] }, { step: "commit" }];
-    const dir = repo({ pipelines: pipelines(steps) });
+    const dir = repo({ workflows: workflows(steps) });
     health(dir, 0);
     const { answer } = await play(dir, { implementer: [writes(dir)] });
     if (answer.kind !== "done") throw new Error("not done");
@@ -188,7 +188,7 @@ describe("brief 19 review W6: norms and plan-check are no check of the code", ()
 
   it("a real check, then norms: guaranteed, as before", async () => {
     const steps: Json[] = [{ step: "code", role: "implementer" }, { step: "checks", run: ["test"] }, { step: "norms", run: ["norms"] }, { step: "commit" }];
-    const dir = repo({ pipelines: pipelines(steps) });
+    const dir = repo({ workflows: workflows(steps) });
     health(dir, 0);
     const { answer } = await play(dir, { implementer: [writes(dir)] });
     if (answer.kind !== "done") throw new Error("not done");
@@ -197,7 +197,7 @@ describe("brief 19 review W6: norms and plan-check are no check of the code", ()
 
   it("a real check, then a generate, then norms: the generate made files that no check saw", async () => {
     const steps: Json[] = [{ step: "code", role: "implementer" }, { step: "checks", run: ["test"] }, { step: "generate", run: ["generate"] }, { step: "norms", run: ["norms"] }, { step: "commit" }];
-    const dir = repo({ pipelines: pipelines(steps) });
+    const dir = repo({ workflows: workflows(steps) });
     health(dir, 0);
     const { answer } = await play(dir, { implementer: [writes(dir)] });
     if (answer.kind !== "done") throw new Error("not done");

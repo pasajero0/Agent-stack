@@ -9,7 +9,7 @@ const UNCHECKED = "no check ran after the code was written: this run has no guar
 
 /** The commands of the steps after the last step of a role that writes code or tests, in the order they ran. */
 function sinceWriter(run: Run): CommandRecord[] {
-  const writer = (step: string): boolean => writesCode(run.roles.get(run.pipeline.steps.find((s) => s.step === step)?.role ?? ""));
+  const writer = (step: string): boolean => writesCode(run.roles.get(run.workflow.steps.find((s) => s.step === step)?.role ?? ""));
   const last = run.records.map((r) => writer(r.step)).lastIndexOf(true);
   // Records before `checksFrom` ran before a human changed code by hand: they are no check of this code.
   return run.records.slice(Math.max(last + 1, run.checksFrom)).flatMap((r) => r.commands ?? []);

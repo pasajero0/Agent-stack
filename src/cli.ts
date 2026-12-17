@@ -12,7 +12,7 @@ import { cleanDeprecatedAction } from "./commands/clean-deprecated.js";
 import { acceptCommand } from "./commands/accept.js";
 import { resumeCommand } from "./commands/resume.js";
 import { switchboardCommand } from "./commands/switchboard.js";
-import { DEFAULT_WORKFLOW, startCommand } from "./commands/start.js";
+import { startCommand } from "./commands/start.js";
 import { metricsAction, metricsArchiveAction } from "./commands/metrics.js";
 import { toolVersion } from "./shared/tool-version.js";
 
@@ -102,30 +102,30 @@ program
 
 program
   .command("switchboard")
-  .description("Check .agents/switchboard/switchboard.json and the files it names, and print the pipelines; --diagram prints Mermaid (read only)")
-  .option("--diagram", "print the Mermaid diagram of the pipelines")
+  .description("Check .agents/switchboard/switchboard.json and the files it names, and print the workflows; --diagram prints Mermaid (read only)")
+  .option("--diagram", "print the Mermaid diagram of the workflows")
   .action(async (options) => process.exit(await switchboardCommand(options)));
 
 program
-  .command("task-cycle")
-  .description("Run one task through a pipeline of .agents/switchboard with Claude Code: a commit on this branch, or a stop for a human")
-  .argument("<text>", "the task")
+  .command("start")
+  .description("Run one task through a workflow of .agents/switchboard with Claude Code: a commit on this branch, or a stop for a human")
+  .argument("<workflow>", "the name of a workflow in the workflows file of the switchboard, for example task")
+  .argument("[text]", "the task")
   .option("--verify <command>", "the command that proves the task")
-  .option("--pipeline <name>", "the name of a pipeline in the pipelines file of the switchboard", DEFAULT_WORKFLOW)
-  .option("--after <run-id>", "the run a human accepted (agent-stack accept); a pipeline with a gate starts only with it")
-  .action(async (text: string, options) => process.exit(await startCommand(text, options)));
+  .option("--after <run-id>", "the run a human accepted (agent-stack accept); a workflow with a gate starts only with it")
+  .action(async (workflow: string, text: string | undefined, options) => process.exit(await startCommand(workflow, text ?? "", options)));
 
 program
   .command("accept")
-  .description("Accept a finished run of the line, so a gated pipeline can start after it; a human runs it in their own terminal")
+  .description("Accept a finished run of the runner, so a gated workflow can start after it; a human runs it in their own terminal")
   .argument("<run-id>", "the id of a run that ended done with a commit")
   .option("--yes", "do not ask: the human has read what the run made (needed when there is no terminal)")
   .action(async (runId: string, options) => process.exit(await acceptCommand(runId, options)));
 
 program
   .command("resume")
-  .description("Go on with a run of the line that stopped, with the answer of a human; the run keeps its id, its folder and its journal")
-  .argument("<run-id>", "the id of a run that stopped or was interrupted (it is in the output of task-cycle)")
+  .description("Go on with a run of the runner that stopped, with the answer of a human; the run keeps its id, its folder and its journal")
+  .argument("<run-id>", "the id of a run that stopped or was interrupted (it is in the output of start)")
   .option("--comment <text>", "an answer or an instruction for the roles; it gives the run new attempts")
   .option("--allow-test <path>", "this run may change this old test file; repeat it for more files (a human at a terminal)", (v: string, all: string[]) => [...all, v], [] as string[])
   .option("--accept-norm <reason>", "the broken code norm is accepted on this branch, with a reason (a human at a terminal)")

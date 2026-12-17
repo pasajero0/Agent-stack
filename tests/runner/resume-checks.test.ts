@@ -23,7 +23,7 @@ const lockOf = (dir: string): string => join(dir, ".claude/tmp/runs/lock");
 
 /** A refused resume: exit 1, no role call, no lock left, and the run folder is byte for byte as it was. */
 async function refused(dir: string, options: Parameters<typeof resume>[2] = {}, more: Parameters<typeof resume>[3] = {}) {
-  const folder = join(".claude/tmp/line-runs", more.id ?? RID);
+  const folder = join(".claude/tmp/workflow-runs", more.id ?? RID);
   const before = existsSync(join(dir, folder)) ? folderBytes(dir, folder) : null;
   const r = await resume(dir, { implementer: [writes(dir)] }, options, more);
   expect(r.code).toBe(1);
@@ -88,14 +88,14 @@ describe("item 2: the checks of a resume, all before anything is written", () =>
 
   it("item 2: a switchboard that no longer passes the checks of a start is refused (the start checks are reused)", async () => {
     const dir = await stoppedBlocked();
-    put(dir, ".agents/switchboard/pipelines.json", "{ not json");
-    expect(await refused(dir)).toContain("pipelines.json");
+    put(dir, ".agents/switchboard/workflows.json", "{ not json");
+    expect(await refused(dir)).toContain("workflows.json");
   });
 
-  it("item 2: a pipeline that has gone is refused with the text of a start", async () => {
+  it("item 2: a workflow that has gone is refused with the text of a start", async () => {
     const dir = await stoppedBlocked();
-    put(dir, ".agents/switchboard/pipelines.json", JSON.stringify({ other: { steps: [{ step: "code", role: "implementer" }] } }));
-    expect(await refused(dir)).toContain('no pipeline "task-cycle"');
+    put(dir, ".agents/switchboard/workflows.json", JSON.stringify({ other: { steps: [{ step: "code", role: "implementer" }] } }));
+    expect(await refused(dir)).toContain('no workflow "task"');
   });
 
   it("item 2: a tree that is not clean is not a refusal here (it is the point of a resume)", async () => {
@@ -159,11 +159,11 @@ describe("item 2: a rule file that differs from the start of the run", () => {
   it("item 2: another answer refuses, and the run folder stays as it was", async () => {
     const dir = await stoppedBlocked();
     changeRule(dir);
-    const before = folderBytes(dir, ".claude/tmp/line-runs");
+    const before = folderBytes(dir, ".claude/tmp/workflow-runs");
     const r = await resume(dir, { implementer: [writes(dir)] }, {}, { io: { ask: () => Promise.resolve("no") } });
     expect(r.code).toBe(1);
     expect(r.calls).toHaveLength(0);
-    expect(folderBytes(dir, ".claude/tmp/line-runs")).toEqual(before);
+    expect(folderBytes(dir, ".claude/tmp/workflow-runs")).toEqual(before);
   });
 
   it("item 2: without a terminal it refuses and names the file", async () => {
@@ -245,8 +245,8 @@ describe("item 4: the lock and the folder", () => {
   it("item 4: a live run holds the lock: the resume is refused and the folder is not touched", async () => {
     const dir = await stoppedBlocked();
     put(dir, ".claude/tmp/runs/lock", JSON.stringify({ id: "r-20261216-150000", pid: process.pid }));
-    put(dir, ".claude/tmp/line-runs/r-20261216-150000/run.json", JSON.stringify({ id: "r-20261216-150000", branch: "feat/x", status: "running" }));
-    const folder = ".claude/tmp/line-runs";
+    put(dir, ".claude/tmp/workflow-runs/r-20261216-150000/run.json", JSON.stringify({ id: "r-20261216-150000", branch: "feat/x", status: "running" }));
+    const folder = ".claude/tmp/workflow-runs";
     const before = folderBytes(dir, folder);
     const r = await resume(dir, { implementer: [writes(dir)] });
     expect(r.code).toBe(1);

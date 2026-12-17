@@ -1,6 +1,6 @@
 ---
 name: line-spec-reviewer
-description: Reviews the spec of one story (SPEC.md) for task-cycle, before a human accepts it. Reads only. The driver uses spec-reviewer, not this one.
+description: Reviews the spec of one story (SPEC.md) for the runner, before a human accepts it. Reads only. The driver uses spec-reviewer, not this one.
 model: opus
 effort: high
 tools: Read, Glob, Grep

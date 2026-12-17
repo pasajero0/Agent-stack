@@ -1,6 +1,6 @@
 /**
- * One run at a time in a repository: a run of the line takes the lock of the old driver (`.claude/tmp/runs/lock`)
- * and writes `.claude/tmp/line-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
+ * One run at a time in a repository: a run of the runner takes the lock of the old driver (`.claude/tmp/runs/lock`)
+ * and writes `.claude/tmp/workflow-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,9 +8,9 @@ import { currentBranch } from "../run/adapters/git/git.js";
 import { acquireLock, isRunId, pidAlive, readLock, releaseLock, takeOverLock } from "../run/core/run-file/store.js";
 import { runWorkflow } from "./cycle.js";
 import { cleanDead, startAwake } from "../guards/machine.js";
-import { resumeCycle } from "./resume.js";
+import { resumeWorkflow } from "./resume.js";
 import { planProblems, type ResumePlan } from "./resume-checks.js";
-import { LINE_RUNS_DIR, runFolder } from "../journal/run-folder.js";
+import { WORKFLOW_RUNS_DIR, runFolder } from "../journal/run-folder.js";
 import type { Answer, Deps, Job } from "./types.js";
 
 const runFileOf = (dir: string, id: string): string => join(runFolder(dir, id), "run.json");
@@ -31,7 +31,7 @@ function writeRunFile(dir: string, id: string, branch: string | null, status: "r
 
 /** The folder of the run, made exclusively: false when it exists, so the folder of another run is never touched. */
 function makeRunFolder(dir: string, id: string): boolean {
-  mkdirSync(join(dir, LINE_RUNS_DIR), { recursive: true });
+  mkdirSync(join(dir, WORKFLOW_RUNS_DIR), { recursive: true });
   const folder = runFolder(dir, id);
   try {
     mkdirSync(folder);
@@ -43,11 +43,11 @@ function makeRunFolder(dir: string, id: string): boolean {
   }
 }
 
-/** A refused start leaves no run file: the folder this start made goes, and `line-runs` with it when it is empty. */
+/** A refused start leaves no run file: the folder this start made goes, and `workflow-runs` with it when it is empty. */
 function forgetRunFolder(dir: string, id: string): void {
   rmSync(runFolder(dir, id), { recursive: true, force: true });
   try {
-    rmdirSync(join(dir, LINE_RUNS_DIR));
+    rmdirSync(join(dir, WORKFLOW_RUNS_DIR));
   } catch {
     // not empty, or already gone
   }
@@ -74,10 +74,10 @@ function lostReason(dir: string, id: string): string | null {
 
 type Taken = { ok: true; notes: string[] } | { ok: false; answer: Answer };
 
-/** The refusal of a live run of the line. It does not push to `--cancel`: that would free the lock of a live run. */
+/** The refusal of a live run of the runner. It does not push to `--cancel`: that would free the lock of a live run. */
 const working = (id: string, pid: number): Answer =>
   refuse(
-    `run ${id} of the line is working (pid ${pid}); one run at a time`,
+    `run ${id} of the runner is working (pid ${pid}); one run at a time`,
     `if that pid is not agent-stack (the system reused the number), ${COMMANDS[1]} frees the lock`,
   );
 
@@ -88,12 +88,12 @@ function take(dir: string, id: string, deps: Deps): Taken {
   if (lock === null) return { ok: false, answer: refuse(`an unreadable lock is in .claude/tmp/runs/lock; nothing is changed`, `see the run with ${COMMANDS[0]}; end it with ${COMMANDS[1]}:`, ...COMMANDS) };
   const alive = pidAlive(lock.pid);
   const ofLine = existsSync(runFileOf(dir, lock.id));
-  // A line run that took the lock a moment ago has no run file yet; the driver has its folder from the start.
+  // A run of the runner that took the lock a moment ago has no run file yet; the driver has its folder from the start.
   const ofDriver = existsSync(join(dir, ".claude", "tmp", "runs", lock.id, "run.json"));
   if (alive && (ofLine || !ofDriver)) return { ok: false, answer: working(lock.id, lock.pid) };
   if (!ofLine) {
     const who = `the lock of run ${lock.id} (pid ${lock.pid})`;
-    return { ok: false, answer: refuse(`${who} is in .claude/tmp/runs/lock and it is not a run of the line; nothing is changed`, `see the run with ${COMMANDS[0]}; end it with ${COMMANDS[1]}:`, ...COMMANDS) };
+    return { ok: false, answer: refuse(`${who} is in .claude/tmp/runs/lock and it is not a run of the runner; nothing is changed`, `see the run with ${COMMANDS[0]}; end it with ${COMMANDS[1]}:`, ...COMMANDS) };
   }
   try {
     takeOverLock(dir, id, process.pid, lock);
@@ -103,7 +103,7 @@ function take(dir: string, id: string, deps: Deps): Taken {
   endDeadRun(dir, lock.id);
   // What the dead run left alive carries its mark `<run id>:<pid>`: it is cleaned now, as the old driver does at a resume.
   const left = cleanDead(deps, `${lock.id}:${lock.pid}`);
-  return { ok: true, notes: [`the lock of run ${lock.id} (pid ${lock.pid}) was left by a dead run of the line; it was taken over`, ...left] };
+  return { ok: true, notes: [`the lock of run ${lock.id} (pid ${lock.pid}) was left by a dead run of the runner; it was taken over`, ...left] };
 }
 
 /** What this start has done so far, for the end. */
@@ -123,7 +123,7 @@ function finish(dir: string, id: string, p: Progress): string | null {
     else writeRunFile(dir, id, currentBranch(dir), "ended");
     return null;
   } catch (e) {
-    return `the run file ${join(LINE_RUNS_DIR, id, "run.json")} could not be set to ended (${message(e)})`;
+    return `the run file ${join(WORKFLOW_RUNS_DIR, id, "run.json")} could not be set to ended (${message(e)})`;
   }
 }
 
@@ -145,7 +145,7 @@ interface Held {
  * `runWorkflow` while the machine is kept awake; the tool is stopped when the run ends in any way. A note of the tool (it
  * is missing) is a warning of the run: the start has the ones that came at once, the answer the ones that came later.
  */
-async function awakeCycle(job: Job, deps: Deps, lock: Held, go: (job: Job, deps: Deps) => Promise<Answer> = runWorkflow): Promise<Answer> {
+async function awakeWorkflow(job: Job, deps: Deps, lock: Held, go: (job: Job, deps: Deps) => Promise<Answer> = runWorkflow): Promise<Answer> {
   const notes: string[] = [];
   const stopAwake = startAwake(deps, (line) => {
     if (!notes.includes(line)) notes.push(line);
@@ -177,14 +177,14 @@ function closeResume(dir: string, id: string, answer: Answer | null, before: str
     if (answer?.kind === "refused" && before !== null) writeFileSync(runFileOf(dir, id), before);
     else writeRunFile(dir, id, currentBranch(dir), "ended");
   } catch (e) {
-    lost = `the run file ${join(LINE_RUNS_DIR, id, "run.json")} could not be set to ended (${message(e)})`;
+    lost = `the run file ${join(WORKFLOW_RUNS_DIR, id, "run.json")} could not be set to ended (${message(e)})`;
   }
   if (lost !== null && answer !== null && answer.kind !== "refused" && !answer.warnings.includes(lost)) answer.warnings.push(lost);
   if (lostReason(dir, id) === null) releaseLock(dir);
 }
 
 /**
- * `resumeCycle` with the lock. The run keeps its id, its folder and its journal: the folder is not made again, and a
+ * `resumeWorkflow` with the lock. The run keeps its id, its folder and its journal: the folder is not made again, and a
  * refusal leaves it as it was. The checks have passed before (`prepareResume` only reads).
  */
 export async function resumeLocked(job: Job, deps: Deps, plan: ResumePlan): Promise<Answer> {
@@ -201,14 +201,14 @@ export async function resumeLocked(job: Job, deps: Deps, plan: ResumePlan): Prom
     if (changed.length > 0) return (answer = refuse(...changed));
     const closed = markRunning(dir, id);
     if (closed !== null) return (answer = closed);
-    answer = await awakeCycle(job, deps, { taken: taken.notes, held: () => lostReason(dir, id) }, (j, d) => resumeCycle(j, d, plan));
+    answer = await awakeWorkflow(job, deps, { taken: taken.notes, held: () => lostReason(dir, id) }, (j, d) => resumeWorkflow(j, d, plan));
     return answer;
   } finally {
     closeResume(dir, id, answer, before);
   }
 }
 
-const SANDBOX = "the line cannot write .claude/tmp/line-runs: it does not run inside the sandbox of Claude Code; start it in your own terminal";
+const SANDBOX = "the line cannot write .claude/tmp/workflow-runs: it does not run inside the sandbox of Claude Code; start it in your own terminal";
 
 /** The refusal for an error that says the folder is closed (EPERM, EACCES, EROFS: the sandbox closes it to Bash); null for any other error. */
 function closedFolder(e: unknown): Answer | null {
@@ -254,7 +254,7 @@ export async function runWorkflowLocked(job: Job, deps: Deps): Promise<Answer> {
   try {
     const opened = openRun(dir, id, p, taken.notes);
     if (opened !== null) return (p.answer = opened);
-    return (p.answer = await awakeCycle(job, deps, { taken: taken.notes, held: () => lostReason(dir, id) }));
+    return (p.answer = await awakeWorkflow(job, deps, { taken: taken.notes, held: () => lostReason(dir, id) }));
   } finally {
     close(dir, id, p);
   }

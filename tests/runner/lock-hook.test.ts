@@ -1,4 +1,4 @@
-/** End to end (B1): the command task-cycle, the template hooks and codeBy "driver": the writer's Edit of code passes spec-gate. */
+/** End to end (B1): the command start, the template hooks and codeBy "driver": the writer's Edit of code passes spec-gate. */
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -25,7 +25,7 @@ function withHooks(dir: string): void {
   }
 }
 
-describe("task-cycle with the template hooks (B1)", () => {
+describe("runner with the template hooks (B1)", () => {
   it("from inside the call of the writer, spec-gate passes an Edit of code; without the run id it blocks", async () => {
     const dir = roleRepo();
     withHooks(dir);
@@ -39,7 +39,7 @@ describe("task-cycle with the template hooks (B1)", () => {
     ].join("; ");
     const f = fake([{ ...doneWith(), exec: probe }, reviewWith()]);
     const lines: string[] = [];
-    const code = await startCommand("Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
+    const code = await startCommand("task", "Write the work file", { verify: "grep -q good work.txt" }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
     expect(code, lines.join("\n")).toBe(0);
     const read = (name: string): string => readFileSync(join(dir, ".claude", "tmp", name), "utf8").trim();
     expect(read("with-run.code"), read("with-run.out")).toBe("0");

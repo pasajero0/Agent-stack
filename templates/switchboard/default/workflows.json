@@ -1,6 +1,6 @@
 {
-  "$schema": "./schema/pipelines.schema.json",
-  "task-cycle": {
+  "$schema": "./schema/workflows.schema.json",
+  "task": {
     "attempts": 2,
     "steps": [
       { "step": "code",     "role": "implementer" },

@@ -1,4 +1,4 @@
-/** What a role said, as the answer task-cycle reads. */
+/** What a role said, as the answer the runner reads. */
 import { conflictText } from "../run/adapters/prompts/prompts-task.js";
 import { parseImplement, parseReview } from "../run/core/rules/schemas-parse.js";
 import { isBlocking, type Finding, type ImplementOutput, type ReviewOutput } from "../run/core/rules/schemas.js";

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { runWorkflow } from "../../src/runner/cycle.js";
 import { watch, watchedChange } from "../../src/guards/watch.js";
-import { GATES, commits, git, pipelines, play, put, quiet, repo, type Play } from "../runner/cycle-fixtures.js";
+import { GATES, commits, git, workflows, play, put, quiet, repo, type Play } from "../runner/cycle-fixtures.js";
 import { board, cleanProjects, copy, project, ROLES, type Json } from "../runner/fixtures.js";
 import { asRole, cleanFakes, deps, fake, request, roleRepo } from "../runner/role-fixtures.js";
 
@@ -19,12 +19,12 @@ const VITEST = 'export default {\n  test: {\n    include: [\n      "a.test.js",\
 const SKIP_MARK = ["describe", "skip"].join(".");
 
 /** Only the code step and the commit: a stop of the writer is then the end of the run. */
-const SHORT = pipelines([{ step: "code", role: "implementer" }, { step: "commit" }], { attempts: 1 });
+const SHORT = workflows([{ step: "code", role: "implementer" }, { step: "commit" }], { attempts: 1 });
 
 /** A repo with old files committed on feat/x, and the roles of the test. */
-function setup(over: { writes?: string[]; files?: Record<string, string>; gates?: Json; pipelines?: Json } = {}): string {
+function setup(over: { writes?: string[]; files?: Record<string, string>; gates?: Json; workflows?: Json } = {}): string {
   const gates = over.gates ?? copy(GATES);
-  const dir = repo({ gates, pipelines: over.pipelines ?? SHORT });
+  const dir = repo({ gates, workflows: over.workflows ?? SHORT });
   const roles = { implementer: { ...ROLES.implementer, writes: over.writes ?? ["code", "new-tests"] }, "code-reviewer": ROLES["code-reviewer"] };
   put(dir, ".agents/switchboard/roles.json", JSON.stringify(roles));
   const files = { "a.test.js": OLD_TEST, "package.json": MANIFEST, "vitest.config.ts": VITEST, "src/x.ts": "export const x = 1;\n", ...over.files };
@@ -65,7 +65,7 @@ describe("writes: the words of roles.json (rule 1)", () => {
     expect(r.text).toContain("allowed: code, new-tests, docs");
   });
 
-  it("1: the start of task-cycle refuses an unknown word, and no role is called", async () => {
+  it("1: the start of the runner refuses an unknown word, and no role is called", async () => {
     const dir = setup({ writes: ["codes"] });
     const { answer, calls } = await play(dir, { implementer: [] });
     expect(answer.kind).toBe("refused");
@@ -281,7 +281,7 @@ describe("writes: a change by a command is found before the commit (rule 6)", ()
     gates.commands.edit = "sh edit.sh";
     gates.run.allowedCommands.push("sh edit.sh");
     const steps = [{ step: "code", role: "implementer" }, { step: "edit", run: ["edit"] }, { step: "commit" }];
-    return setup({ gates, pipelines: pipelines(steps, { attempts: 1 }), files: { "edit.sh": script } });
+    return setup({ gates, workflows: workflows(steps, { attempts: 1 }), files: { "edit.sh": script } });
   }
 
   it("6: a command step that edits an old test stops the task at the commit step", async () => {
@@ -396,7 +396,7 @@ describe("writes: the call of the role and the order of the answer", () => {
     const gates = copy(GATES);
     gates.commands.mark = "sh mark.sh after-the-role";
     const steps = [{ step: "code", role: "implementer" }, { step: "mark", run: ["mark"] }, { step: "commit" }];
-    const dir = setup({ gates, pipelines: pipelines(steps, { attempts: 1 }) });
+    const dir = setup({ gates, workflows: workflows(steps, { attempts: 1 }) });
     const a = await run(dir, (d) => put(d, "package.json", MANIFEST.replace('"vitest"', '"true"')));
     expect(a).toMatchObject({ kind: "stop", name: "blocked", steps: [{ step: "code", outcome: "blocked" }] });
     expect(existsSync(join(dir, ".claude/tmp/log"))).toBe(false);
@@ -427,10 +427,10 @@ describe("writes: the call of the role and the order of the answer", () => {
     gates.commands.edit = "sh edit.sh";
     gates.run.allowedCommands.push("sh edit.sh");
     const steps = [{ step: "code", role: "implementer" }, { step: "edit", run: ["edit"] }];
-    return setup({ gates, pipelines: pipelines(steps, { attempts: 1 }), files: { "edit.sh": "echo tampered > a.test.js\n" } });
+    return setup({ gates, workflows: workflows(steps, { attempts: 1 }), files: { "edit.sh": "echo tampered > a.test.js\n" } });
   };
 
-  it("9: a pipeline with no commit step is checked before the answer done", async () => {
+  it("9: a workflow with no commit step is checked before the answer done", async () => {
     const dir = NO_COMMIT(copy(GATES));
     const a = await run(dir, (d) => put(d, "work.txt", "good\n"));
     expect(a).toMatchObject({ kind: "stop", name: "old-test" });
@@ -446,7 +446,7 @@ describe("writes: the call of the role and the order of the answer", () => {
       return { kind: "ok" };
     };
     const answer = await runWorkflow(
-      { projectDir: dir, pipeline: "task-cycle", task: { id: "t1", text: "x", verify: "" } },
+      { projectDir: dir, workflow: "task", task: { id: "t1", text: "x", verify: "" } },
       { ...quiet(), callRole: async () => change(), onStep: (l) => lines.push(l) },
     );
     expect(answer.kind).toBe("done");

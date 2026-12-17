@@ -16,7 +16,7 @@ export const lockOf = (dir: string): string => join(dir, ".claude/tmp/runs/lock"
 
 /** A refused resume: exit 1, no role call, no lock left, and the run folder is byte for byte as it was. Gives the text. */
 export async function refusedResume(dir: string, options: Parameters<typeof resume>[2] = {}, more: Parameters<typeof resume>[3] = {}): Promise<string> {
-  const folder = join(".claude/tmp/line-runs", more.id ?? RID);
+  const folder = join(".claude/tmp/workflow-runs", more.id ?? RID);
   const before = existsSync(join(dir, folder)) ? folderBytes(dir, folder) : null;
   const r = await resume(dir, { implementer: [writes(dir)] }, options, more);
   expect(r.code).toBe(1);

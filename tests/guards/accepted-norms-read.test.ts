@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseBroken } from "../../src/guards/accepted-norms.js";
-import { pipelines, put, repo, writes } from "../runner/cycle-fixtures.js";
+import { workflows, put, repo, writes } from "../runner/cycle-fixtures.js";
 import { cleanProjects } from "../runner/fixtures.js";
 import { launch, resume } from "../runner/resume-fixtures.js";
 import { BROKEN_LINES, fakeHealth } from "../runner/resume-more-fixtures.js";
@@ -16,14 +16,14 @@ const row = "  maxFileLines       450    limit 300    BROKEN  src/big.ts";
 
 /** A run that stopped with `norms` on the output `lines`. */
 async function normsStop(lines: string[], make = true): Promise<string> {
-  const dir = repo({ pipelines: pipelines(STEPS) });
+  const dir = repo({ workflows: workflows(STEPS) });
   fakeHealth(dir, lines, 1, make);
   const { answer } = await launch(dir, { implementer: [writes(dir)] });
   expect(answer.kind === "stop" && answer.name).toBe("norms");
   return dir;
 }
 
-describe("W8: every name of the line `SLO broken:` needs a measure that was read", () => {
+describe("W8: every name of the runner `SLO broken:` needs a measure that was read", () => {
   const ghost = [row, "  over limit: src/big.ts base 280 now 450 limit 300 broken", "SLO broken: maxFileLines ghostMeasure — fix"];
 
   it("a name with no measure is unread", () => {

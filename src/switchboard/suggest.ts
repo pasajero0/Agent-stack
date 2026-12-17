@@ -26,3 +26,6 @@ export function hint(word: string, allowed: readonly string[]): string {
   }
   return best !== undefined ? `did you mean "${best}"?` : `allowed: ${allowed.join(", ")}`;
 }
+
+/** The one example of the command, in every refusal of a start. */
+export const START_EXAMPLE = 'for example: agent-stack start task "fix the sum"';

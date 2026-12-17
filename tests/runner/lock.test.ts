@@ -1,4 +1,4 @@
-/** One run at a time: the lock of the old driver is shared with the new line (piece B1). Real git repos; the fake `claude` where a call is counted. */
+/** One run at a time: the lock of the old driver is shared with the runner (piece B1). Real git repos; the fake `claude` where a call is counted. */
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -19,7 +19,7 @@ const OLD = "r-20261201-100000";
 const DEAD = 2 ** 22 + 12345; // above pid_max on macOS and Linux: never a live process
 
 const lockFile = (dir: string): string => join(dir, ".claude", "tmp", "runs", "lock");
-const runFile = (dir: string, id: string): string => join(dir, ".claude", "tmp", "line-runs", id, "run.json");
+const runFile = (dir: string, id: string): string => join(dir, ".claude", "tmp", "workflow-runs", id, "run.json");
 
 function putFile(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });
@@ -36,20 +36,20 @@ function oldRun(dir: string, status = "running"): void {
   putFile(join(dir, ".claude", "tmp", "runs", OLD, "run.json"), JSON.stringify({ id: OLD, status, mode: "task" }));
 }
 
-/** The files of a run of the line, as the line writes them. */
+/** The files of a run of the runner, as the runner writes them. */
 function lineRun(dir: string, id: string, status: string): void {
   putFile(runFile(dir, id), JSON.stringify({ id, branch: "feat/x", status }));
 }
 
-const job = (dir: string, id: string, pipeline = "task-cycle") => ({
+const job = (dir: string, id: string, workflow = "task") => ({
   projectDir: dir,
-  pipeline,
+  workflow,
   task: { id, text: "Write the work file", verify: "grep -q good work.txt" },
 });
 
 interface Over {
   id?: string;
-  pipeline?: string;
+  workflow?: string;
   signal?: AbortSignal;
   role?: (call: RoleRequest) => RoleAnswer | Promise<RoleAnswer>;
   onStep?: Deps["onStep"];
@@ -63,7 +63,7 @@ function go(dir: string, over: Over = {}): Promise<Answer> {
     callRole: async (call) => (over.role ? over.role(call) : call.name === "implementer" ? write(call) : ok),
     ...(over.onStep ? { onStep: over.onStep } : {}),
   };
-  return runWorkflowLocked({ ...job(dir, over.id ?? ID, over.pipeline), ...(over.signal ? { signal: over.signal } : {}) }, calls);
+  return runWorkflowLocked({ ...job(dir, over.id ?? ID, over.workflow), ...(over.signal ? { signal: over.signal } : {}) }, calls);
 }
 
 const statusOf = (dir: string, id = ID): unknown => (JSON.parse(readFileSync(runFile(dir, id), "utf8")) as { status: string }).status;
@@ -99,10 +99,10 @@ describe("one run at a time (B1)", () => {
     expect(reasons(a)).toContain("agent-stack run --cancel");
     expect(f.log()).toHaveLength(0);
     expect(readFileSync(lockFile(dir)).equals(before)).toBe(true);
-    expect(existsSync(join(dir, ".claude", "tmp", "line-runs"))).toBe(false);
+    expect(existsSync(join(dir, ".claude", "tmp", "workflow-runs"))).toBe(false);
   });
 
-  it("a live run of the line holds the lock: refused, naming the run and the pid", async () => {
+  it("a live run of the runner holds the lock: refused, naming the run and the pid", async () => {
     const dir = repo();
     lineRun(dir, OLD, "running");
     lockOf(dir, OLD, process.pid);
@@ -115,7 +115,7 @@ describe("one run at a time (B1)", () => {
     expect(commits(dir)).toBe(1);
   });
 
-  it("the lock of a dead run of the line is taken over, with a warning that names the dead run", async () => {
+  it("the lock of a dead run of the runner is taken over, with a warning that names the dead run", async () => {
     const dir = repo();
     lineRun(dir, OLD, "running");
     lockOf(dir, OLD, DEAD);
@@ -126,7 +126,7 @@ describe("one run at a time (B1)", () => {
     expect(existsSync(lockFile(dir))).toBe(false);
   });
 
-  it("a dead run of the line with half-done work still refuses the start, and the lock is not left", async () => {
+  it("a dead run of the runner with half-done work still refuses the start, and the lock is not left", async () => {
     const dir = repo();
     lineRun(dir, OLD, "running");
     lockOf(dir, OLD, DEAD);
@@ -139,17 +139,17 @@ describe("one run at a time (B1)", () => {
 
   it("a start in the same second as a finished run: the folder of that run is not touched, and the start is refused", async () => {
     const dir = repo();
-    putFile(join(dir, ".claude", "tmp", "line-runs", ID, "journal.jsonl"), "the journal of the first run\n");
+    putFile(join(dir, ".claude", "tmp", "workflow-runs", ID, "journal.jsonl"), "the journal of the first run\n");
     const a = await go(dir);
     expect(a.kind).toBe("refused");
     expect(reasons(a)).toContain("wait a second and start again");
-    expect(readFileSync(join(dir, ".claude", "tmp", "line-runs", ID, "journal.jsonl"), "utf8")).toBe("the journal of the first run\n");
+    expect(readFileSync(join(dir, ".claude", "tmp", "workflow-runs", ID, "journal.jsonl"), "utf8")).toBe("the journal of the first run\n");
     expect(existsSync(runFile(dir, ID))).toBe(false);
     expect(existsSync(lockFile(dir))).toBe(false);
     expect(commits(dir)).toBe(1);
   });
 
-  it("a lock with a live pid and no run file at all: treated as a live run of the line, with no advice to cancel", async () => {
+  it("a lock with a live pid and no run file at all: treated as a live run of the runner, with no advice to cancel", async () => {
     const dir = repo();
     putFile(lockFile(dir), JSON.stringify({ id: OLD, pid: process.pid }));
     const before = readFileSync(lockFile(dir));
@@ -158,11 +158,11 @@ describe("one run at a time (B1)", () => {
     expect(reasons(a)).toContain(OLD);
     expect(reasons(a)).toContain(String(process.pid));
     expect(reasons(a)).toContain("the system reused the number");
-    expect(reasons(a)).not.toContain("is not a run of the line");
+    expect(reasons(a)).not.toContain("is not a run of the runner");
     expect(readFileSync(lockFile(dir)).equals(before)).toBe(true);
   });
 
-  it("a live run of the line: the refusal says what to do if the pid is not agent-stack", async () => {
+  it("a live run of the runner: the refusal says what to do if the pid is not agent-stack", async () => {
     const dir = repo();
     lineRun(dir, OLD, "running");
     lockOf(dir, OLD, process.pid);
@@ -227,7 +227,7 @@ describe("one run at a time (B1)", () => {
       },
     });
     expect(seen).toEqual({ id: ID, branch: "feat/x", status: "running" });
-    expect(readdirSync(join(dir, ".claude", "tmp", "line-runs", ID)).filter((n) => n.endsWith(".tmp"))).toEqual([]);
+    expect(readdirSync(join(dir, ".claude", "tmp", "workflow-runs", ID)).filter((n) => n.endsWith(".tmp"))).toEqual([]);
   });
 
   it("the lock is removed during a step: stop blocked, no commit", async () => {
@@ -309,10 +309,10 @@ describe("one run at a time (B1)", () => {
 
     it("a refusal: nothing is left", async () => {
       const dir = repo();
-      const a = await go(dir, { pipeline: "no-such-pipeline" });
+      const a = await go(dir, { workflow: "no-such-workflow" });
       expect(a.kind).toBe("refused");
       expect(existsSync(lockFile(dir))).toBe(false);
-      expect(existsSync(join(dir, ".claude", "tmp", "line-runs"))).toBe(false);
+      expect(existsSync(join(dir, ".claude", "tmp", "workflow-runs"))).toBe(false);
     });
 
     it("a thrown error", async () => {

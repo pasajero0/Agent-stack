@@ -1,4 +1,4 @@
-/** A temp git project with agent files, and the fake `claude` of tests/run, for the tests of the roles of the line. */
+/** A temp git project with agent files, and the fake `claude` of tests/run, for the tests of the roles of the runner. */
 import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -46,8 +46,8 @@ export const valueAfter = (argv: string[], flag: string): string | undefined => 
 const AGENT = (name: string): string => `---\nname: ${name}\ntools: Read\n---\nRules of ${name}.\n\n## Under the driver\n\nAnswer in the schema.\n`;
 
 /** The temp repo of cycle-fixtures with the agent files of the roles and the portability skill; `roles` replaces roles.json. */
-export function roleRepo(more: { roles?: Json; pipelines?: Json; skills?: string[]; agents?: string[] } = {}): string {
-  const dir = repo(more.pipelines === undefined ? {} : { pipelines: more.pipelines });
+export function roleRepo(more: { roles?: Json; workflows?: Json; skills?: string[]; agents?: string[] } = {}): string {
+  const dir = repo(more.workflows === undefined ? {} : { workflows: more.workflows });
   const roles = more.roles ?? ROLES;
   put(dir, ".agents/switchboard/roles.json", JSON.stringify(roles));
   for (const name of more.agents ?? Object.keys(roles)) put(dir, `.claude/agents/${name}.md`, AGENT(name));
@@ -92,7 +92,7 @@ export const reviewWith = (over: Json = {}): Json => ({
 });
 
 export function deps(dir: string, env: Record<string, string>): Deps {
-  return { ...claudeRoles({ projectDir: dir, runId: "r-20261215-120000", callsDir: join(dir, ".claude", "tmp", "line-runs", "r-20261215-120000", "calls"), env }), ...quiet() };
+  return { ...claudeRoles({ projectDir: dir, runId: "r-20261215-120000", callsDir: join(dir, ".claude", "tmp", "workflow-runs", "r-20261215-120000", "calls"), env }), ...quiet() };
 }
 
 /** The whole cycle with the fake `claude`. */
@@ -102,12 +102,12 @@ export async function cycle(
   more: { journal?: boolean; signal?: AbortSignal; journalFile?: string } = {},
 ): Promise<{ answer: Answer; journal: Json[]; log: Logged[]; journalFile: string }> {
   const f = fake(responses);
-  const journalFile = more.journalFile ?? join(dir, ".claude", "tmp", "line-runs", "r-20261215-120000", "journal.jsonl");
+  const journalFile = more.journalFile ?? join(dir, ".claude", "tmp", "workflow-runs", "r-20261215-120000", "journal.jsonl");
   const answer = await runWorkflow(
     {
       projectDir: dir,
-      pipeline: "task-cycle",
-      task: task({ verify: defaultVerify(dir, "task-cycle") }),
+      workflow: "task",
+      task: task({ verify: defaultVerify(dir, "task") }),
       ...(more.journal === false ? {} : { journal: journalFile }),
       ...(more.signal ? { signal: more.signal } : {}),
     },

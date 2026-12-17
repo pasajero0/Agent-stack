@@ -92,7 +92,7 @@ function skillNotes(name: string, skills: string[] | undefined, called: number):
   return [`the role "${name}" must use ${named.length} skill${named.length === 1 ? "" : "s"} (${named.join(", ")}) but called ${called}`];
 }
 
-/** The report of a writer, only when there is one: task-cycle keeps it for the reviewer. */
+/** The report of a writer, only when there is one: the runner keeps it for the reviewer. */
 const reportOf = (said: { report: string | null }): { report?: string } => (said.report === null ? {} : { report: said.report });
 
 /** The questions of a role, only when it asked some. */

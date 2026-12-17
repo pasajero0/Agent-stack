@@ -2,13 +2,13 @@ import { readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  GATES, STEPS, commits, committedFiles, git, log, ok, pipelines, play, put, repo, trail, writes,
+  GATES, STEPS, commits, committedFiles, git, log, ok, workflows, play, put, repo, trail, writes,
 } from "./cycle-fixtures.js";
 import { ROLES, cleanProjects, copy, type Json } from "./fixtures.js";
 
 afterEach(cleanProjects);
 
-describe("task-cycle: the path", () => {
+describe("runner: the path", () => {
   it("1: the steps run in the order of the file, and one commit holds only the files of the task", async () => {
     const steps = [
       { step: "code", role: "implementer" },
@@ -17,7 +17,7 @@ describe("task-cycle: the path", () => {
       { step: "review", role: "code-reviewer", onRed: "code" },
       { step: "commit" },
     ];
-    const dir = repo({ pipelines: pipelines(steps) });
+    const dir = repo({ workflows: workflows(steps) });
     const { answer, calls } = await play(dir, {
       implementer: [(c) => {
         put(dir, "src/new.ts", "export {};\n");
@@ -59,7 +59,7 @@ describe("task-cycle: the path", () => {
   /** The commands that ran for `name` after a role wrote `files`. */
   async function commandsFor(name: string, files: Record<string, string>): Promise<string[]> {
     const steps = [{ step: "code", role: "implementer" }, { step: "x", run: [name], onRed: "code" }, { step: "commit" }];
-    const dir = repo({ pipelines: pipelines(steps) });
+    const dir = repo({ workflows: workflows(steps) });
     const { answer } = await play(dir, {
       implementer: [(c) => {
         for (const [rel, text] of Object.entries(files)) put(dir, rel, text);
@@ -135,7 +135,7 @@ describe("task-cycle: the path", () => {
   });
 
   it("3: with one attempt a red step stops at once, with no question", async () => {
-    const dir = repo({ pipelines: pipelines(STEPS, { attempts: 1 }) });
+    const dir = repo({ workflows: workflows(STEPS, { attempts: 1 }) });
     const { answer } = await play(dir, { implementer: [writes(dir, "bad\n")] });
     expect(answer).toMatchObject({ kind: "stop", name: "attempts-used", questions: [] });
     expect(commits(dir)).toBe(1);
@@ -154,7 +154,7 @@ describe("task-cycle: the path", () => {
     ["two steps swapped", swapped],
     ["every step except the reserved commit renamed", renamed],
   ])("4: the records follow the file: %s", async (_what, steps) => {
-    const dir = repo({ pipelines: pipelines(steps) });
+    const dir = repo({ workflows: workflows(steps) });
     const names = steps.map((s) => String(s.step));
     const { answer } = await play(dir, { implementer: [writes(dir)] });
     expect(answer.kind).toBe("done");
@@ -163,12 +163,12 @@ describe("task-cycle: the path", () => {
   });
 
   it("4: the renamed steps also go back by the file", async () => {
-    const dir = repo({ pipelines: pipelines(renamed) });
+    const dir = repo({ workflows: workflows(renamed) });
     const { answer } = await play(dir, { implementer: [writes(dir, "bad\n"), writes(dir)] });
     expect(trail(answer)).toEqual(["eins#1 ok", "zwei#1 red", "eins#2 ok", "zwei#2 ok", "drei#2 ok", "commit#2 ok"]);
   });
 
-  it("4: no step name of the real file is in the code of task-cycle", () => {
+  it("4: no step name of the real file is in the code of the runner", () => {
     for (const dir of ["runner", "guards", "checks", "journal"]) {
       const folder = join(import.meta.dirname, "../../src", dir);
       for (const f of readdirSync(folder)) {
@@ -179,7 +179,7 @@ describe("task-cycle: the path", () => {
   });
 
   it("4: a file with no commit step ends done, with no commit and a warning", async () => {
-    const dir = repo({ pipelines: pipelines(STEPS.slice(0, 3)) });
+    const dir = repo({ workflows: workflows(STEPS.slice(0, 3)) });
     const { answer } = await play(dir, { implementer: [writes(dir)] });
     expect(answer).toMatchObject({ kind: "done", commit: null });
     expect(answer.kind === "done" && answer.warnings.join()).toContain("work.txt");
@@ -187,7 +187,7 @@ describe("task-cycle: the path", () => {
   });
 
   it("4: the warnings of the switchboard are in the answer", async () => {
-    const dir = repo({ pipelines: pipelines([STEPS[0]!, STEPS[3]!]) });
+    const dir = repo({ workflows: workflows([STEPS[0]!, STEPS[3]!]) });
     const { answer } = await play(dir, { implementer: [writes(dir)] });
     expect(answer.kind === "done" && answer.warnings.join()).toContain("no guarantees");
   });
@@ -225,7 +225,7 @@ describe("task-cycle: the path", () => {
   });
 
   it("5: an early step asks, a later step stops: the early question is a warning, not in the questions", async () => {
-    const dir = repo({ pipelines: pipelines(STEPS, { attempts: 1 }) });
+    const dir = repo({ workflows: workflows(STEPS, { attempts: 1 }) });
     const { answer } = await play(dir, { implementer: [writes(dir, "bad\n", { kind: "ok", questions: ["which port?"] })] });
     expect(answer).toMatchObject({ kind: "stop", name: "attempts-used", questions: [] });
     expect(answer.warnings).toContain("question for a human: which port?");
@@ -260,7 +260,7 @@ describe("task-cycle: the path", () => {
   it("5: the messages of the writes rules name the roles file of the index", async () => {
     const dir = repo();
     renameSync(join(dir, ".agents/switchboard/roles.json"), join(dir, ".agents/switchboard/people.json"));
-    put(dir, ".agents/switchboard/switchboard.json", JSON.stringify({ pipelines: "./pipelines.json", roles: "./people.json" }));
+    put(dir, ".agents/switchboard/switchboard.json", JSON.stringify({ workflows: "./workflows.json", roles: "./people.json" }));
     const { answer } = await play(dir, {
       implementer: [writes(dir)],
       "code-reviewer": [() => { put(dir, "x.txt", "x\n"); return { kind: "ok" }; }],
@@ -278,7 +278,7 @@ describe("task-cycle: the path", () => {
   it("6: red with no onRed stops blocked", async () => {
     const steps = copy({ s: STEPS }).s as Json[];
     delete steps[1]!.onRed;
-    const dir = repo({ pipelines: pipelines(steps) });
+    const dir = repo({ workflows: workflows(steps) });
     const { answer } = await play(dir, { implementer: [writes(dir, "bad\n")] });
     expect(answer).toMatchObject({ kind: "stop", name: "blocked", questions: [] });
     expect(answer.kind === "stop" && answer.reason).toContain("FAIL work.txt is not good");
@@ -286,7 +286,7 @@ describe("task-cycle: the path", () => {
   });
 
   it("6: nothing changed stops blocked at the commit", async () => {
-    const dir = repo({ pipelines: pipelines([STEPS[0]!, STEPS[3]!]), gates: GATES });
+    const dir = repo({ workflows: workflows([STEPS[0]!, STEPS[3]!]), gates: GATES });
     const { answer } = await play(dir, {});
     expect(answer).toMatchObject({ kind: "stop", name: "blocked" });
     expect(answer.kind === "stop" && answer.reason).toContain("nothing to commit");

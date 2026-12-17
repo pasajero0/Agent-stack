@@ -94,11 +94,11 @@ describe("accept: a forged journal (security)", () => {
 });
 
 describe("accept: the mark (B2)", () => {
-  it("B2: it prints the pipeline, the commits, the files and each question, and writes the mark", async () => {
+  it("B2: it prints the workflow, the commits, the files and each question, and writes the mark", async () => {
     const dir = gatedRepo();
     const c1 = commitFile(dir, "spec.md", "a\n");
     const c2 = commitFile(dir, "notes.md", "b\n");
-    handJournal(dir, ID, { pipeline: "spec", commits: [c1, c2], questions: ["Which store?"] });
+    handJournal(dir, ID, { workflow: "spec", commits: [c1, c2], questions: ["Which store?"] });
     const r = await accept(dir, ID);
     expect(r.code, r.text).toBe(0);
     expect(r.text).toContain("spec");
@@ -108,7 +108,7 @@ describe("accept: the mark (B2)", () => {
     expect(r.text).toContain("notes.md");
     expect(r.text).toContain("question for a human: Which store?");
     const mark = JSON.parse(readFileSync(markPath(dir, ID), "utf8")) as Record<string, unknown>;
-    expect(mark).toMatchObject({ run: ID, pipeline: "spec", commits: [c1, c2], files: ["spec.md", "notes.md"] });
+    expect(mark).toMatchObject({ run: ID, workflow: "spec", commits: [c1, c2], files: ["spec.md", "notes.md"] });
     expect(Number.isNaN(Date.parse(String(mark.time)))).toBe(false);
   });
 

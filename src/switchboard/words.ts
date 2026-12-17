@@ -1,6 +1,6 @@
-/** The words of the switchboard files that the rules check and task-cycle acts on. */
+/** The words of the switchboard files that the rules check and the runner acts on. */
 
-/** The stops task-cycle can raise. The program decides when it stops; the file holds no text of a stop. */
+/** The stops the runner can raise. The program decides when it stops; the file holds no text of a stop. */
 export const STOP_NAMES = ["attempts-used", "old-test", "blocked", "norms"] as const;
 
 export type StopName = (typeof STOP_NAMES)[number];
@@ -18,7 +18,7 @@ export const WRITE_WORDS = ["code", "new-tests", "docs"] as const;
 
 export type WriteWord = (typeof WRITE_WORDS)[number];
 
-/** The same words by what they mean, so that the code of task-cycle names none of them as a text. */
+/** The same words by what they mean, so that the code of the runner names none of them as a text. */
 export const WRITE = { code: "code", tests: "new-tests", docs: "docs" } as const satisfies Record<string, WriteWord>;
 
 /** The name in `run` for the command of the task; it is not a command of gates.json. */

@@ -29,7 +29,7 @@ const PLAN: Json = {
 /** A repo whose .gitignore does NOT hold `.agents/`, with `spec` accepted by a human. */
 async function acceptedSpec(): Promise<string> {
   const roles = { ...ROLES, scribe: { agent: "claude-code", model: "sonnet", writes: ["docs"] } };
-  const dir = roleRepo({ roles, pipelines: { ...GATED_WORKFLOWS, plan: PLAN } });
+  const dir = roleRepo({ roles, workflows: { ...GATED_WORKFLOWS, plan: PLAN } });
   writeGates(dir, { plan: { after: ["spec"] } });
   put(dir, ".gitignore", ".claude/\n");
   git(dir, "add", "-A");
@@ -46,7 +46,7 @@ describe("the mark is not work of a run", () => {
     const dir = await acceptedSpec();
     const f = fake([doneWith({ report: "wrote plan.md" }), reviewWith()].map((r, i) => (i === 0 ? { ...r, writes: { "plan.md": "# plan\n" } } : r)));
     const answer = await runWorkflow(
-      { projectDir: dir, pipeline: "plan", task: { id: ID2, text: "Write the plan", verify: "" }, after: ID, journal: join(dir, ".claude/tmp/line-runs", ID2, "journal.jsonl") },
+      { projectDir: dir, workflow: "plan", task: { id: ID2, text: "Write the plan", verify: "" }, after: ID, journal: join(dir, ".claude/tmp/workflow-runs", ID2, "journal.jsonl") },
       deps(dir, f.env),
     );
     expect(answer.kind).toBe("done");

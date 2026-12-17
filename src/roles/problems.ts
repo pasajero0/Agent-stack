@@ -1,4 +1,4 @@
-/** What stops a role of roles.json from running with Claude Code; the start of task-cycle refuses on each of these. */
+/** What stops a role of roles.json from running with Claude Code; the start of the runner refuses on each of these. */
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";

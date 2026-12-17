@@ -1,6 +1,6 @@
 # Driver inventory against the line design (2026-12-15)
 
-What this is: every file of `src/run/` (except `reports/`) read against the design of `docs/line-settings.md`,
+What this is: every file of `src/run/` (except `reports/`) read against the design of `docs/workflow-settings.md`,
 where a line is made of three kinds of objects: step, stop, cycle. The question: what in today's driver becomes a
 step, a stop, a duty of a generic runner or a reusable brick, and what does not fit.
 

@@ -1,14 +1,14 @@
 /** Finds the run that a human can go on with: not done, on this branch, with HEAD where the run left it. */
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { LINE_RUNS_DIR, runFolder } from "../journal/run-folder.js";
+import { WORKFLOW_RUNS_DIR, runFolder } from "../journal/run-folder.js";
 import { readState, STATE_FILE } from "./state.js";
 
-/** The id of the newest run of the line that is not done, was on `branch` and left HEAD at `head`; null when there is none. */
+/** The id of the newest run of the runner that is not done, was on `branch` and left HEAD at `head`; null when there is none. */
 export function stoppedRun(dir: string, branch: string | null, head: string): string | null {
   let ids: string[];
   try {
-    ids = readdirSync(join(dir, LINE_RUNS_DIR));
+    ids = readdirSync(join(dir, WORKFLOW_RUNS_DIR));
   } catch {
     return null;
   }

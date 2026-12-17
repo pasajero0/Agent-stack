@@ -3,7 +3,7 @@ import { chmodSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { startCommand } from "../../src/commands/start.js";
-import { git, pipelines, put, quiet } from "./cycle-fixtures.js";
+import { git, workflows, put, quiet } from "./cycle-fixtures.js";
 import { cleanProjects, type Json } from "./fixtures.js";
 import { cleanFakes, doneWith, fake, reviewWith, roleRepo } from "./role-fixtures.js";
 
@@ -15,8 +15,8 @@ afterEach(() => {
 async function run(dir: string, responses: unknown[], text = "Write the work file", verify = "grep -q good work.txt") {
   const f = fake(responses);
   const lines: string[] = [];
-  const code = await startCommand(text, { verify }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
-  const id = /line-runs\/(r-\d{8}-\d{6})\//.exec(lines.join("\n"))?.[1] ?? "";
+  const code = await startCommand("task", text, { verify }, { projectDir: dir, out: (l) => lines.push(l), env: f.env, machine: quiet() });
+  const id = /workflow-runs\/(r-\d{8}-\d{6})\//.exec(lines.join("\n"))?.[1] ?? "";
   return { code, lines, text: lines.join("\n"), id };
 }
 
@@ -62,7 +62,7 @@ describe("item 10: the stop says how to go on", () => {
 
   it("item 10: norms prints --accept-norm with a reason to give", async () => {
     const steps: Json[] = [{ step: "code", role: "implementer" }, { step: "norms", run: ["norms"] }, { step: "commit" }];
-    const dir = roleRepo({ pipelines: pipelines(steps) });
+    const dir = roleRepo({ workflows: workflows(steps) });
     put(dir, ".claude/bin/health", '#!/usr/bin/env bash\necho "  maxFileLines 450 limit 300 BROKEN"\necho "SLO broken: maxFileLines — fix"\nexit 1\n');
     chmodSync(join(dir, ".claude/bin/health"), 0o755);
     const r = await run(dir, [doneWith()], "Write the work file", "");

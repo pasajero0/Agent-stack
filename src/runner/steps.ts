@@ -29,7 +29,7 @@ function heardFacts(heard: Heard): Pick<StepResult, "questions" | "call"> {
 /** The commands of the steps after the last step of a writer, in the order they ran; `afterWriter` is false when no writer ran yet. */
 function ranSinceWriter(run: Run): { ran: CommandRecord[]; afterWriter: boolean } {
   const isWriter = (step: string): boolean => {
-    const role = run.pipeline.steps.find((s) => s.step === step)?.role;
+    const role = run.workflow.steps.find((s) => s.step === step)?.role;
     return role !== undefined && (run.roles.get(role)?.writes.length ?? 0) > 0;
   };
   const last = run.records.map((r) => isWriter(r.step)).lastIndexOf(true);
@@ -75,7 +75,7 @@ function bothReasons(stop: StepResult, answer: Exclude<RoleAnswer, { kind: "ok" 
 /** The first line of the task text, or its id, when no role gave a subject. */
 const defaultSubject = (task: Task): string => task.text.trim().split("\n")[0] || `task ${task.id}`;
 
-/** Commits what changed since the last commit of task-cycle (the start, when it made none). */
+/** Commits what changed since the last commit of the runner (the start, when it made none). */
 function commitStep(run: Run): StepResult {
   const { projectDir: dir, task } = run.job;
   // This resets the whole index to HEAD, and no file on the disk. It is safe here: the start refuses a tree that is not

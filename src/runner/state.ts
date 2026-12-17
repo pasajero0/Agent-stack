@@ -18,7 +18,7 @@ const STATUSES: readonly string[] = ["running", "stopped", "aborted", "done"];
 export interface RunState {
   version: 1;
   id: string;
-  pipeline: string;
+  workflow: string;
   /** The text is the one the roles see: the given text, with the accepted input and the answers of a human added. */
   task: { text: string; verify: string };
   /** `--after`: the accepted run the run started with; null when none. */
@@ -77,7 +77,7 @@ type Fields = Record<string, unknown>;
 
 /** The keys that hold a text. */
 const hasTexts = (v: Fields): boolean =>
-  [v.pipeline, v.base, v.lastCommit, v.lastReport, v.treeNow].every(isText) && isRecord(v.task) && isText(v.task.text) && isText(v.task.verify);
+  [v.workflow, v.base, v.lastCommit, v.lastReport, v.treeNow].every(isText) && isRecord(v.task) && isText(v.task.text) && isText(v.task.verify);
 
 /** The keys that hold a text or null. */
 const hasNullable = (v: Fields): boolean => [v.after, v.branch, v.step, v.feedback, v.switchboard].every((x) => isNullable(x, isText));
@@ -125,7 +125,7 @@ function buildState(run: Run, at: number, answer: Answer | null): RunState {
   return {
     version: 1,
     id: job.task.id,
-    pipeline: job.pipeline,
+    workflow: job.workflow,
     task: { text: job.task.text, verify: job.task.verify },
     after: job.after ?? null,
     base: run.base,
@@ -133,7 +133,7 @@ function buildState(run: Run, at: number, answer: Answer | null): RunState {
     branch: run.watched.branch,
     watched: Object.fromEntries(run.watched.files),
     at,
-    step: run.pipeline.steps[at]?.step ?? null,
+    step: run.workflow.steps[at]?.step ?? null,
     ...endOf(answer),
     attempt: run.attempt,
     attemptCap: run.attemptCap,

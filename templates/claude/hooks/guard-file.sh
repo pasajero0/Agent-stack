@@ -65,7 +65,7 @@ for cand in "$rel_lc" "$txt_lc"; do
   esac
 done
 
-# The switchboard (pipelines, roles): only a human changes it. No setting turns this off.
+# The switchboard (workflows, roles): only a human changes it. No setting turns this off.
 for cand in "$rel_lc" "$txt_lc"; do
   case "$cand" in
     .agents/switchboard|.agents/switchboard/*|*/.agents/switchboard|*/.agents/switchboard/*)
@@ -124,10 +124,10 @@ case "$rel_lc" in
     ;;
 esac
 
-# The folder of the new line (run file, journal, call records): the spec-gate bypass trusts it too.
+# The folder of the runner (run file, journal, call records): the spec-gate bypass trusts it too.
 case "$rel_lc" in
-  .claude/tmp/line-runs/*|*/.claude/tmp/line-runs/*)
-    echo "Blocked: $rel is in the run folder of the line — only agent-stack task-cycle writes there." >&2
+  .claude/tmp/workflow-runs/*|*/.claude/tmp/workflow-runs/*)
+    echo "Blocked: $rel is in the run folder of the runner — only agent-stack start writes there." >&2
     exit 2
     ;;
 esac

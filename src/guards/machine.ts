@@ -1,5 +1,5 @@
 /**
- * What a run of the line does for the machine: it does not sleep (keep awake), no process of the run lives after it
+ * What a run of the runner does for the machine: it does not sleep (keep awake), no process of the run lives after it
  * (cleanup), and an overloaded machine is not loaded more (load wait). The tools are those of the old driver
  * (`src/run/adapters/`). Every io comes in through `Deps` with a real default, so a test passes a fake.
  * Each job has its own switch, and a switch does one job only: `AGENT_STACK_KEEP_AWAKE=0` (keep awake),
@@ -62,7 +62,7 @@ export function startAwake(deps: Deps, note: (line: string) => void, tools: Awak
   return keepAwake(note, process.pid, tools.platform ?? process.platform, watching(tools.spawner ?? realSpawn, note));
 }
 
-/** The load source of the line: the real one, read every 15 s while the run waits; the hold time is that of the old guard. */
+/** The load source of the runner: the real one, read every 15 s while the run waits; the hold time is that of the old guard. */
 function lineLoad(): LoadIo {
   return { ...realLoad(), pollMs: 15_000 };
 }

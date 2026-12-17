@@ -93,8 +93,8 @@ describe("C1b: the base of the state is the base of the run", () => {
   });
 });
 
-describe("C1c: the cap of attempts is never above attempt + the attempts of the pipeline", () => {
-  it("a forged attemptCap is cut: the run stops when the pipeline's own attempts after this one are used", async () => {
+describe("C1c: the cap of attempts is never above attempt + the attempts of the workflow", () => {
+  it("a forged attemptCap is cut: the run stops when the workflow's own attempts after this one are used", async () => {
     const dir = repo();
     expect((await launch(dir, bad(dir))).answer.kind).toBe("stop");
     forge(dir, { attemptCap: 6 });

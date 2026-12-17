@@ -12,7 +12,7 @@ import { cleanupProjects, deployHarness, edit, runHook, write, writeTool } from 
 let dir: string;
 beforeAll(() => {
   dir = deployHarness();
-  write(dir, ".agents/switchboard/pipelines.json", "{}\n");
+  write(dir, ".agents/switchboard/workflows.json", "{}\n");
   write(dir, ".agents/switchboard/roles.json", "{}\n");
   write(dir, ".agents/skills/x/SKILL.md", "x\n");
 });
@@ -30,7 +30,7 @@ afterAll(() => {
 const guard = (input: unknown) => runHook(dir, "guard-file.sh", input);
 
 describe("guard-file: only a human changes the switchboard (B2)", () => {
-  it.each(["pipelines.json", "roles.json"])("blocks Edit and Write of %s", (name) => {
+  it.each(["workflows.json", "roles.json"])("blocks Edit and Write of %s", (name) => {
     for (const input of [edit(join(dir, ".agents/switchboard", name)), writeTool(join(dir, ".agents/switchboard", name))]) {
       const r = guard(input);
       expect(r.code, r.stderr).toBe(2);

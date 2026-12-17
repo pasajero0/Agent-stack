@@ -181,7 +181,7 @@ never by compression.
 
 | Code | What it is | Why it stays open |
 | --- | --- | --- |
-| — | Deletes that guard-bash does not see: `node -e`, `python -c`, `rimraf`, `rsync --delete` | A blocklist names commands, not every program that can delete; the put-back after a role call of `task-cycle` still covers a file of the base |
+| — | Deletes that guard-bash does not see: `node -e`, `python -c`, `rimraf`, `rsync --delete` | A blocklist names commands, not every program that can delete; the put-back after a role call of the runner still covers a file of the base |
 | — | A heredoc line that starts with `rm` is refused although it only writes a text | The quote cut does not read heredoc bodies; a false refusal costs one retry |
 | — | On macOS a rename that changes only the letter case is not seen | The file system is case-insensitive, so the tree shows no deletion |
 | — | A file replaced by a folder is not put back | `kindOf` says "other", not "gone"; the rule of the base does not cover it |

@@ -9,7 +9,7 @@ import { lockOf } from "./resume-more-fixtures.js";
 
 afterEach(cleanProjects);
 
-const SAYS = "the line cannot write .claude/tmp/line-runs: it does not run inside the sandbox of Claude Code; start it in your own terminal";
+const SAYS = "the line cannot write .claude/tmp/workflow-runs: it does not run inside the sandbox of Claude Code; start it in your own terminal";
 /** root can write to any folder, so a closed folder proves nothing for root. */
 const root = process.getuid?.() === 0;
 
@@ -24,16 +24,16 @@ async function closed<T>(folder: string, fn: () => Promise<T>): Promise<T> {
 }
 
 describe("N4: a run folder that cannot be written is a plain refusal", () => {
-  it("task-cycle: the refusal says the line does not run inside the sandbox, and the lock is free", async () => {
+  it("runner: the refusal says the line does not run inside the sandbox, and the lock is free", async () => {
     if (root) return;
     const dir = repo();
-    // The lock folder is open; only the folder of the runs of the line cannot be made.
+    // The lock folder is open; only the folder of the runs of the runner cannot be made.
     mkdirSync(join(dir, ".claude/tmp/runs"), { recursive: true });
     const { answer } = await closed(join(dir, ".claude/tmp"), () => launch(dir, { implementer: [writes(dir)] }));
     expect(answer.kind).toBe("refused");
     expect(answer.kind === "refused" && answer.reasons.join("\n")).toContain(SAYS);
     expect(existsSync(lockOf(dir))).toBe(false);
-    expect(existsSync(join(dir, ".claude/tmp/line-runs"))).toBe(false);
+    expect(existsSync(join(dir, ".claude/tmp/workflow-runs"))).toBe(false);
   });
 
   it("resume: the same refusal, and the lock is free", async () => {
@@ -41,7 +41,7 @@ describe("N4: a run folder that cannot be written is a plain refusal", () => {
     const dir = repo();
     const first = await launch(dir, { implementer: [() => ({ kind: "blocked", reason: "no key", questions: [] })] });
     expect(first.answer.kind).toBe("stop");
-    const r = await closed(join(dir, ".claude/tmp/line-runs", RID), () => resume(dir, { implementer: [writes(dir)] }));
+    const r = await closed(join(dir, ".claude/tmp/workflow-runs", RID), () => resume(dir, { implementer: [writes(dir)] }));
     expect(r.code).toBe(1);
     expect(r.text).toContain(SAYS);
     expect(r.calls).toHaveLength(0);

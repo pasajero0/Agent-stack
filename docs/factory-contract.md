@@ -2,7 +2,7 @@
 
 Status: draft for the Owner. Not accepted; an ADR follows when it is. The idea in section 1 is accepted.
 Facts and sources behind it: `.claude/tmp/constructor-blocks.md` (local, not in git). How the line is described as
-data: `docs/line-settings.md`.
+data: `docs/workflow-settings.md`.
 
 ## 1. The idea of the project
 

@@ -68,7 +68,7 @@ export function watchedChange(dir: string, was: Watched): string | null {
   const changed = [...new Set([...was.files.keys(), ...now.files.keys()])].filter((f) => was.files.get(f) !== now.files.get(f));
   if (changed.length > 0) return `the task changed files that hold its own rules: ${changed.sort().join(", ")}`;
   if (now.branch !== was.branch) return `the branch changed from ${was.branch ?? "none"} to ${now.branch ?? "none (detached HEAD)"}`;
-  if (now.lastCommit !== was.lastCommit) return `HEAD moved from ${was.lastCommit} to ${now.lastCommit}, and task-cycle did not commit`;
+  if (now.lastCommit !== was.lastCommit) return `HEAD moved from ${was.lastCommit} to ${now.lastCommit}, and the runner did not commit`;
   return null;
 }
 

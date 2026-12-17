@@ -191,7 +191,7 @@ Not now: a second line of work on this machine. First: fast checks, a waiting lo
     Evening of 14/12, after an audit of ready tools (report: `.claude/tmp/research/reports/`, local). **Decided by
     the Owner:** (a) the idea of the project is a line of replaceable parts with guarantees and a proof by number
     (`docs/factory-contract.md`, a draft; its section 1 is accepted); (b) the order of steps becomes data: steps,
-    stops and cycles (`docs/line-settings.md`); everything new is a step, a stop or a cycle; no expression
+    stops and cycles (`docs/workflow-settings.md`); everything new is a step, a stop or a cycle; no expression
     language; a stop is in the list or it is not, and only a human edits the line file; (c) the old driver is
     frozen and stays until a new thin runner passes the same trap tasks and the story; nothing is deleted before
     that; (d) OpenSpec waits. **Not taken:** the Spec Kit workflow engine as it is (it needs Python 3.11 in every
@@ -210,7 +210,7 @@ Not now: a second line of work on this machine. First: fast checks, a waiting lo
     pass or fail (6 files, 1.4K lines); (3) a **stop with a question to the human**. The order of steps (the
     driver, about 14K lines) is layer 4: useful for unattended runs, replaceable, and the least proven. This
     replaces the "Next" of 14/12: no runner for the task cycle and no move of the order into a line file now;
-    `docs/line-settings.md` and the inventory stay as drafts for a later return. **Why:** on the usual task of
+    `docs/workflow-settings.md` and the inventory stay as drafts for a later return. **Why:** on the usual task of
     14/12 the driver and the operator with subagents gave the same result (25 of 25 hidden cases, 47.7 min, $15
     against $17); the difference showed only on the trap tasks, and there layers 1 to 3 did the work. Published
     studies say the same about a lock on the tests, hidden checks and the agent's own report; they say nothing

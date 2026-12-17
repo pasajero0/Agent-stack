@@ -2,7 +2,7 @@
 import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { git, pipelines, put, repo, writes, type Play } from "../runner/cycle-fixtures.js";
+import { git, workflows, put, repo, writes, type Play } from "../runner/cycle-fixtures.js";
 import { cleanProjects, type Json } from "../runner/fixtures.js";
 import { launch, resume, RID, stateOf } from "../runner/resume-fixtures.js";
 
@@ -38,7 +38,7 @@ const broken = (value = 450, file = "src/big.ts"): string[] => [
   "SLO broken: maxFileLines — fix the code; if the growth is justified, record why in an ADR",
 ];
 
-const normsRepo = (): string => repo({ pipelines: pipelines(STEPS) });
+const normsRepo = (): string => repo({ workflows: workflows(STEPS) });
 const accepted = (dir: string): Json => JSON.parse(readFileSync(join(dir, NORMS), "utf8")) as Json;
 
 /** The first task: it stops with `norms`, a human accepts, and it is done. */

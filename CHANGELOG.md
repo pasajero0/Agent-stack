@@ -1,9 +1,35 @@
 # Changelog
 
-## 0.6.15 — Standard tools check layers, copied code, dead code and complexity
+## 0.7.0 — The runner: workflows as data, guards around each step, a stop that waits for a human
 
-Not released yet; this section grows with the release.
+The content prepared as 0.6.15 is part of this release. Version 0.6.15 was never tagged or published.
 
+Run `agent-stack update` after the upgrade: the hooks, five new role files and the switchboard come with it.
+
+- **A new runner beside the old driver** (ADR 0020). `agent-stack start <workflow> "<text>"` leads a run through the
+  steps of a workflow. The order of the steps is data: `.agents/switchboard/workflows.json`. A new order needs no new
+  code. `agent-stack run` (the old driver) works as before and will be removed in a later release.
+- **The switchboard**: `switchboard.json` (the index), `workflows.json`, `roles.json` (model, effort and what a role
+  may write) and `gates.json` (which workflow waits for a human), each with a schema. `agent-stack switchboard` checks
+  them and draws the steps. `generate`, `init` and `update` write the default one when the project has none, and never
+  change yours; `update` names what yours lacks.
+- **Five workflows in the default switchboard**: `task`, `docs`, `spec`, `plan`, `epic`. `task`, `spec` and `plan` ran
+  with the real Claude Code; `docs` and `epic` did not.
+- **A gate needs a yes of a human.** `agent-stack accept <run-id>` shows the commits and files of a run and asks.
+  `agent-stack start plan --after <run-id>` is refused without that yes, or when an accepted file changed after it.
+- **A stopped run goes on**: `agent-stack resume <run-id>` with `--comment`, `--allow-test <path>` or
+  `--accept-norm "<reason>"`. A stop prints the exact command. The last two options need a human at a terminal. Code
+  that a human changed after the stop is checked again.
+- **Guards around each step.** The runner compares the files before and after a step: a role writes only what its
+  `writes` allows, an old test does not change without a human, the switchboard and check configs stay the same, one
+  run at a time. Hooks and the sandbox close the switchboard, the role texts and the human-only commands for agents.
+- **Checks without a model**: `plan-check` judges a plan before its reviewer (each criterion in a task, each task with
+  a command that can fail); `norms` runs the code limits after a task, and a broken limit stops for a human.
+- **The machine**: a run keeps the computer awake, waits while the load is high, and stops the processes it left.
+  Three switches: `AGENT_STACK_KEEP_AWAKE`, `AGENT_STACK_SWEEP`, `AGENT_STACK_LOAD_WAIT`.
+- **Known limits.** The runner does not start inside the Bash sandbox of Claude Code; it says so, and you start it in a
+  terminal. On macOS a leftover process of a system program (`sleep`, `tail`, `sh`) is not found. The reports
+  (`run --stats`) do not read the runs of the new runner yet.
 - **Standard tools in place of our own scanners** (ADR 0019, amendment of 2026-12-13). Four tool checks run as
   `package.json` scripts, each with the tool's own file of known findings: `pnpm check:deps` (dependency-cruiser:
   the layer rules, and import cycles as a new check; 0 violations), `pnpm check:clones` (jscpd; 14 known clones in

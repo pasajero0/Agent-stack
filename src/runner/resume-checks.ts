@@ -15,7 +15,7 @@ import { ownerMark } from "../guards/machine.js";
 import { HEALTH_SCRIPT, isBroken } from "../checks/norms.js";
 import { runHealth } from "../checks/norms-run.js";
 import { baseProblem, stepProblem } from "./resume-trust.js";
-import { LINE_RUNS_DIR, runFolder } from "../journal/run-folder.js";
+import { WORKFLOW_RUNS_DIR, runFolder } from "../journal/run-folder.js";
 import { start } from "./start.js";
 import { readState, STATE_FILE, type RunState } from "./state.js";
 import type { Deps, Job, Run } from "./types.js";
@@ -53,7 +53,7 @@ const no = (...reasons: string[]): Prepared => ({ kind: "refused", reasons });
 export function jobOfState(dir: string, state: RunState): Job {
   return {
     projectDir: dir,
-    pipeline: state.pipeline,
+    workflow: state.workflow,
     task: { id: state.id, text: state.task.text, verify: state.task.verify },
     ...(state.after === null ? {} : { after: state.after }),
   };
@@ -157,7 +157,7 @@ export interface ResumeCall {
 /** The state of run `id`, or why a resume cannot use it. */
 function stateOfRun(dir: string, id: string): { state: RunState } | { why: string } {
   if (!isRunId(id)) return { why: `the run id ${JSON.stringify(id)} is not of the form r-<yyyymmdd>-<hhmmss>` };
-  if (!existsSync(runFolder(dir, id))) return { why: `run ${id} is unknown: there is no folder ${join(LINE_RUNS_DIR, id)}` };
+  if (!existsSync(runFolder(dir, id))) return { why: `run ${id} is unknown: there is no folder ${join(WORKFLOW_RUNS_DIR, id)}` };
   const read = readState(join(runFolder(dir, id), STATE_FILE), id);
   if ("why" in read) return read;
   return read.state.status === "done" ? { why: `run ${id} is done; there is nothing to go on with. Accept it with: agent-stack accept ${id}` } : read;
@@ -171,14 +171,14 @@ export async function prepareResume(call: ResumeCall, options: ResumeOptions, de
   const { state } = got;
   // The checks of a normal start, on the switchboard, the roles, the verify and the gate; only the clean tree does not hold.
   const started = start(jobOfState(dir, state), deps, { resume: true });
-  const where = whereOf(dir, state, started.ok ? started.run.pipeline.steps : []);
+  const where = whereOf(dir, state, started.ok ? started.run.workflow.steps : []);
   const early = [...where.reasons, ...humanProblems(id, options, call)];
   if (!started.ok) return no(...early, ...started.reasons);
   const { run } = started;
   const permit = readAllowed(dir, id);
   const reasons = [
     ...early,
-    ...[stepProblem(state, run.pipeline.steps), baseProblem(dir, state, where.recovered)].flatMap((p) => p ?? []),
+    ...[stepProblem(state, run.workflow.steps), baseProblem(dir, state, where.recovered)].flatMap((p) => p ?? []),
     ...("why" in permit ? [permit.why] : []),
     ...wrongProblems(dir, state),
     ...allowProblems(run, state, options),

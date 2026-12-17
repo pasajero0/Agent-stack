@@ -1,4 +1,4 @@
-/** The draft switchboard (switchboard.json, pipelines.json, roles.json) as test data, and a temp project that holds it. */
+/** The draft switchboard (switchboard.json, workflows.json, roles.json) as test data, and a temp project that holds it. */
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -11,11 +11,11 @@ import { switchboardCommand } from "../../src/commands/switchboard.js";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Json = Record<string, any>;
 
-/** The one pipeline of the drafts. */
-export const cycle = (p: Json): Json => p["task-cycle"];
+/** The one workflow of the drafts. */
+export const cycle = (p: Json): Json => p["task"];
 
 export const WORKFLOWS: Json = {
-  "task-cycle": {
+  "task": {
     attempts: 2,
     steps: [
       { step: "code", role: "implementer" },
@@ -44,7 +44,7 @@ const GATES: Json = {
 };
 
 /** The index of the drafts: it names the two files by their usual names. */
-const INDEX: Json = { pipelines: "./pipelines.json", roles: "./roles.json" };
+const INDEX: Json = { workflows: "./workflows.json", roles: "./roles.json" };
 
 export const copy = (o: Json): Json => structuredClone(o);
 
@@ -52,7 +52,7 @@ const dirs: string[] = [];
 
 /** A temp project. A value of a file is JSON data, a string (written as is) or null (the file is not written). */
 export function project(
-  files: { index?: Json | string | null; pipelines?: Json | string | null; roles?: Json | string | null; gates?: Json | null } = {},
+  files: { index?: Json | string | null; workflows?: Json | string | null; roles?: Json | string | null; gates?: Json | null } = {},
 ): string {
   const dir = mkdtempSync(join(tmpdir(), "line-board-"));
   dirs.push(dir);
@@ -62,7 +62,7 @@ export function project(
     writeFileSync(join(dir, rel), typeof v === "string" ? v : JSON.stringify(v, null, 2));
   };
   put(".agents/switchboard/switchboard.json", files.index === undefined ? INDEX : files.index);
-  put(".agents/switchboard/pipelines.json", files.pipelines === undefined ? WORKFLOWS : files.pipelines);
+  put(".agents/switchboard/workflows.json", files.workflows === undefined ? WORKFLOWS : files.workflows);
   put(".agents/switchboard/roles.json", files.roles === undefined ? ROLES : files.roles);
   put(".claude/gates.json", files.gates === undefined ? GATES : files.gates);
   return dir;

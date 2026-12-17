@@ -1,10 +1,10 @@
-/** Fakes for the tests of the machine guard of the line: the process list, the load source, and a run over a temp repo. */
+/** Fakes for the tests of the machine guard of the runner: the process list, the load source, and a run over a temp repo. */
 import type { LoadIo } from "../../src/run/adapters/load/load-source.js";
 import { ownerValue, type ProcEntry, type ProcessIo } from "../../src/run/adapters/process/leftovers.js";
 import { runWorkflow } from "../../src/runner/cycle.js";
 import { runWorkflowLocked } from "../../src/runner/lock.js";
 import type { Answer, Deps, RoleAnswer, RoleRequest, StepLine } from "../../src/runner/types.js";
-import { GATES, git, ok, pipelines, put, quiet, repo } from "../runner/cycle-fixtures.js";
+import { GATES, git, ok, workflows, put, quiet, repo } from "../runner/cycle-fixtures.js";
 import type { Json } from "../runner/fixtures.js";
 
 export const ID = "r-20261216-100000";
@@ -75,9 +75,9 @@ const machineGates = (run: Json = {}): Json => ({
 
 const DUMP = 'mkdir -p .claude/tmp\necho "$AGENT_STACK_OWNER" > .claude/tmp/owner\n';
 
-/** A repo on feat/x with the pipeline `steps`, and the script `dump.sh` committed. */
+/** A repo on feat/x with the workflow `steps`, and the script `dump.sh` committed. */
 export function machineRepo(steps: Json[], run: Json = {}): string {
-  const dir = repo({ pipelines: pipelines(steps), gates: machineGates(run) });
+  const dir = repo({ workflows: workflows(steps), gates: machineGates(run) });
   put(dir, "dump.sh", DUMP);
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "chore: scripts");
@@ -93,7 +93,7 @@ export interface Seen {
 
 const job = (dir: string, signal?: AbortSignal) => ({
   projectDir: dir,
-  pipeline: "task-cycle",
+  workflow: "task",
   task: { id: ID, text: "Write the work file", verify: "" },
   ...(signal ? { signal } : {}),
 });

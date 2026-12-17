@@ -30,11 +30,11 @@ function wrap(text: string): string {
 
 function warningLines(n: number, name: string, warnings: Warning[]): string[] {
   return warnings
-    .filter((w) => w.pipeline === name)
+    .filter((w) => w.workflow === name)
     .flatMap((w, k) => [`    p${n}w${k}[${q(`WARNING: ${w.short}`)}]`, `    p${n}w${k}:::warn`, `    p${n}s${w.step} -.- p${n}w${k}`]);
 }
 
-/** The name of a pipeline, with its gate when it has one: `plan (after: spec)`. The one place that says it. */
+/** The name of a workflow, with its gate when it has one: `plan (after: spec)`. The one place that says it. */
 export const gatedName = (name: string, after: string[] | undefined): string => (after === undefined || after.length === 0 ? name : `${name} (after: ${after.join(", ")})`);
 
 function workflowLines(n: number, name: string, p: Workflow, around: { warnings: Warning[]; after: string[] | undefined }): string[] {
@@ -59,8 +59,8 @@ function workflowLines(n: number, name: string, p: Workflow, around: { warnings:
 export function drawBoard(board: Board, warnings: Warning[]): string[] {
   const lines = ["flowchart TD"];
   let n = 0;
-  for (const [name, p] of board.pipelines) lines.push(...workflowLines(n++, name, p, { warnings, after: board.gates.get(name) }));
-  if (board.pipelines.size > 0) lines.push(`  ${HUMAN_CLASS}`);
+  for (const [name, p] of board.workflows) lines.push(...workflowLines(n++, name, p, { warnings, after: board.gates.get(name) }));
+  if (board.workflows.size > 0) lines.push(`  ${HUMAN_CLASS}`);
   if (warnings.length > 0) lines.push(`  ${WARN_CLASS}`);
   return lines;
 }

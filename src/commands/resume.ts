@@ -1,6 +1,6 @@
 /**
  * `agent-stack resume <run-id> [--comment "<text>"] [--allow-test <path>]... [--accept-norm "<reason>"]`: a stopped run of the
- * line goes on, with the answer of a human. It prints what `task-cycle` prints. `--allow-test` and `--accept-norm` are for a
+ * line goes on, with the answer of a human. It prints what `start` prints. `--allow-test` and `--accept-norm` are for a
  * human at a terminal; so is a yes after a change of rule files (`Type yes:`).
  * Exit codes: 0 done, 3 stop (a human answers again), 1 refused or aborted.
  */
@@ -10,7 +10,7 @@ import { insideClaudeCode, ownTerminal } from "../guards/human.js";
 import { totalText } from "../journal/journal.js";
 import { resumeLocked } from "../runner/lock.js";
 import { jobOfState, prepareResume, type ResumePlan } from "../runner/resume-checks.js";
-import { LINE_RUNS_DIR } from "../journal/run-folder.js";
+import { WORKFLOW_RUNS_DIR } from "../journal/run-folder.js";
 import { STATE_FILE } from "../runner/state.js";
 import type { Deps, StepLine } from "../runner/types.js";
 import { askHuman } from "../utils/ask-human.js";
@@ -47,7 +47,7 @@ export interface ResumeIo {
 
 const REFUSAL = "the run did not go on, and nothing is changed";
 
-/** Lines of a refusal, as `task-cycle` prints one. */
+/** Lines of a refusal, as `start` prints one. */
 const refusal = (reasons: string[]): string[] => [`refused: ${REFUSAL}`, ...reasons.map((r) => `- ${r}`)];
 
 /** A change of rule files may be the reason of the stop: only a human at a terminal goes on, with a yes. Null when the human said yes. */
@@ -62,7 +62,7 @@ async function rulesYes(id: string, files: string[], io: ResumeIo, out: (line: s
 
 async function run(id: string, options: ResumeOptions, io: ResumeIo, out: (line: string) => void): Promise<0 | 1 | 3> {
   const dir = io.projectDir ?? process.cwd();
-  const folder = join(LINE_RUNS_DIR, id);
+  const folder = join(WORKFLOW_RUNS_DIR, id);
   const roles = io.deps ?? claudeRoles({ projectDir: dir, runId: id, callsDir: join(dir, folder, "calls"), ...(io.env ? { env: io.env } : {}) });
   const own = signalOf(io.signal);
   try {

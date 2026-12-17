@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { writeRules } from "../../src/roles/write-rules.js";
 import { runWorkflowLocked } from "../../src/runner/lock.js";
-import { commits, git, pipelines, put, repo, writes, type Play } from "./cycle-fixtures.js";
+import { commits, git, workflows, put, repo, writes, type Play } from "./cycle-fixtures.js";
 import { cleanProjects, type Json } from "./fixtures.js";
 import { fakeDeps, journalOf, launch, resume, RID, stateFileOf, stateOf } from "./resume-fixtures.js";
 import { cleanFakes, doneWith, fake, reviewWith, roleRepo } from "./role-fixtures.js";
@@ -49,7 +49,7 @@ describe("item 5: where the run goes on", () => {
 
   it("item 5: with --comment and a step that has no onRed, it goes to the nearest writer at or before it", async () => {
     const steps = [{ step: "code", role: "implementer" }, { step: "checks", run: ["test", "task-verify"] }, { step: "commit" }];
-    const dir = repo({ pipelines: pipelines(steps) });
+    const dir = repo({ workflows: workflows(steps) });
     const first = await launch(dir, { implementer: [writes(dir, "bad\n")] });
     expect(first.answer.kind === "stop" && first.answer.name).toBe("blocked");
     expect(stateOf(dir)).toMatchObject({ at: 1, step: "checks" });
@@ -60,7 +60,7 @@ describe("item 5: where the run goes on", () => {
 });
 
 describe("item 6: the attempts", () => {
-  it("item 6: the number goes on, and a comment gives as many new attempts as the pipeline has", async () => {
+  it("item 6: the number goes on, and a comment gives as many new attempts as the workflow has", async () => {
     const dir = repo();
     await launch(dir, { implementer: bad(dir) });
     const r = await resume(dir, { implementer: bad(dir) }, { comment: "try again" });
@@ -118,7 +118,7 @@ describe("item 7: what the roles see", () => {
   it("item 7: the real prompts of the writer and the reviewer carry the comment, and the writer the reason", async () => {
     const dir = roleRepo();
     const f = fake([doneWith({ status: "BLOCKED", report: "no key", needsHumanDecision: ["which key?"] })]);
-    const job = { projectDir: dir, pipeline: "task-cycle", task: { id: RID, text: "Write the work file", verify: "grep -q good work.txt" }, journal: journalOf(dir), stateFile: stateFileOf(dir) };
+    const job = { projectDir: dir, workflow: "task", task: { id: RID, text: "Write the work file", verify: "grep -q good work.txt" }, journal: journalOf(dir), stateFile: stateFileOf(dir) };
     expect((await runWorkflowLocked(job, fakeDeps(dir, f.env))).kind).toBe("stop");
     const g = fake([doneWith(), reviewWith()]);
     const r = await resume(dir, {}, { comment: "the key is in the vault" }, { io: { env: g.env, deps: undefined } });

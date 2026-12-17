@@ -29,7 +29,7 @@ describe("item 1: the state file", () => {
     await launch(dir, { implementer: [peek(writes(dir))], "code-reviewer": [peek(() => ({ kind: "ok" }))] });
     // The call of the writer is the first step; the call of the reviewer is the third.
     expect(seen).toHaveLength(2);
-    expect(seen[0]).toMatchObject({ at: 0, status: "running", branch: "feat/x", pipeline: "task-cycle", attempt: 1, guaranteed: true });
+    expect(seen[0]).toMatchObject({ at: 0, status: "running", branch: "feat/x", workflow: "task", attempt: 1, guaranteed: true });
     expect(seen[1]).toMatchObject({ at: 2, status: "running" });
     expect(seen[1]!.records.map((r: Json) => `${r.step}#${r.attempt} ${r.outcome}`)).toEqual(["code#1 ok", "checks#1 ok"]);
   });
@@ -41,7 +41,7 @@ describe("item 1: the state file", () => {
     const s = stateOf(dir);
     expect(s).toMatchObject({
       id: RID,
-      pipeline: "task-cycle",
+      workflow: "task",
       task: { text: "Write the work file", verify: "grep -q good work.txt" },
       base: head,
       lastCommit: head,
@@ -109,7 +109,7 @@ describe("item 1: the state file", () => {
 describe("item 9: the report of the last writer and the call numbers survive a resume", () => {
   const jobOf = (dir: string) => ({
     projectDir: dir,
-    pipeline: "task-cycle",
+    workflow: "task",
     task: { id: RID, text: "Write the work file", verify: "grep -q good work.txt" },
     journal: join(runFolder(dir, RID), "journal.jsonl"),
     stateFile: stateFileOf(dir),

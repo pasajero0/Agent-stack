@@ -6,6 +6,7 @@
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { oldNameMistake } from "../switchboard/old-names.js";
 import { BOARD_DIR, INDEX_FILE, SCHEMA_DIR, isPlainName } from "../switchboard/index-file.js";
 import { schemaDir } from "../switchboard/shape.js";
 import { isBuiltIn } from "../switchboard/words.js";
@@ -57,21 +58,21 @@ function adaptSteps(steps: Step[], commands: Record<string, unknown>): Step[] {
   });
 }
 
-/** The default pipelines with every name in a `run` list left out whose command is empty or missing; a step with no name left goes. Input is not changed. */
-function adaptWorkflows(pipelines: unknown, commands: Record<string, unknown>): unknown {
-  if (!isRecord(pipelines)) return pipelines;
+/** The default workflows with every name in a `run` list left out whose command is empty or missing; a step with no name left goes. Input is not changed. */
+function adaptWorkflows(workflows: unknown, commands: Record<string, unknown>): unknown {
+  if (!isRecord(workflows)) return workflows;
   const out: Record<string, unknown> = {};
-  for (const [name, p] of Object.entries(pipelines)) {
+  for (const [name, p] of Object.entries(workflows)) {
     out[name] = isRecord(p) && Array.isArray(p["steps"]) ? { ...p, steps: adaptSteps(p["steps"].filter(isRecord), commands) } : p;
   }
   return out;
 }
 
-/** The default files, ready to write: the pipelines adapted to `commands` of the project, the others as they are. `dir` is a test seam: where the default is read from. */
+/** The default files, ready to write: the workflows adapted to `commands` of the project, the others as they are. `dir` is a test seam: where the default is read from. */
 export function defaultFiles(commands: Record<string, unknown>, dir: string = defaultDir()): GeneratedFile[] {
-  return ["switchboard.json", "pipelines.json", "roles.json", "gates.json"].map((name) => {
+  return ["switchboard.json", "workflows.json", "roles.json", "gates.json"].map((name) => {
     const text = readFileSync(join(dir, name), "utf-8");
-    const content = name === "pipelines.json" ? JSON.stringify(adaptWorkflows(JSON.parse(text), commands), null, 2) + "\n" : text;
+    const content = name === "workflows.json" ? JSON.stringify(adaptWorkflows(JSON.parse(text), commands), null, 2) + "\n" : text;
     return { path: `${BOARD_DIR}/${name}`, content, action: "create" };
   });
 }
@@ -130,7 +131,7 @@ export async function installSwitchboard(projectDir: string): Promise<string[]> 
 
 /** The keys of the index, and what the default says of the file of each. */
 const KEYS = [
-  ["pipelines", "a pipelines file"],
+  ["workflows", "a workflows file"],
   ["roles", "a roles file"],
   ["gates", "a gates file (plan after spec)"],
 ] as const;
@@ -146,11 +147,11 @@ function readObject(path: string): Record<string, unknown> | null {
   }
 }
 
-/** What a line says of one entry of the default: `pipeline "docs" (write→checks)`, `role "x" (opus)`, `gate "plan" (after spec)`. */
+/** What a line says of one entry of the default: `workflow "docs" (write→checks)`, `role "x" (opus)`, `gate "plan" (after spec)`. */
 const DESCRIBE: Record<Key, (name: string, entry: unknown) => string> = {
-  pipelines: (name, e) => {
+  workflows: (name, e) => {
     const steps = isRecord(e) && Array.isArray(e["steps"]) ? e["steps"].flatMap((s) => (isRecord(s) && typeof s["step"] === "string" ? [s["step"]] : [])) : [];
-    return `pipeline "${name}" (${steps.join("→")})`;
+    return `workflow "${name}" (${steps.join("→")})`;
   },
   roles: (name, e) => `role "${name}" (${isRecord(e) && typeof e["model"] === "string" ? e["model"] : "no model"})`,
   gates: (name, e) => `gate "${name}" (after ${isRecord(e) && Array.isArray(e["after"]) ? e["after"].join(", ") : "?"})`,
@@ -158,26 +159,26 @@ const DESCRIBE: Record<Key, (name: string, entry: unknown) => string> = {
 
 const ADD = "add it by hand if you want it";
 
-/** The pipelines that a default gate waits for. */
+/** The workflows that a default gate waits for. */
 const afterOf = (entry: unknown): string[] =>
   isRecord(entry) && Array.isArray(entry["after"]) ? entry["after"].filter((n): n is string => typeof n === "string") : [];
 
-/** The line for a default gate that the project lacks; it names the pipelines the gate needs when the project has not all of them. */
+/** The line for a default gate that the project lacks; it names the workflows the gate needs when the project has not all of them. */
 function gateLine(name: string, entry: unknown, have: Set<string>): string {
   const needs = afterOf(entry).filter((n) => !have.has(n));
   if (needs.length === 0) return `switchboard: the default has ${DESCRIBE.gates(name, entry)}; yours has none — ${ADD}`;
   const list = needs.map((n) => `"${n}"`).join(", ");
   const plural = needs.length > 1;
-  return `switchboard: the default has ${DESCRIBE.gates(name, entry)}; it needs ${plural ? "pipelines" : "pipeline"} ${list}, which yours ${plural ? "do" : "does"} not have (or under another name) — ${ADD}`;
+  return `switchboard: the default has ${DESCRIBE.gates(name, entry)}; it needs ${plural ? "workflows" : "workflow"} ${list}, which yours ${plural ? "do" : "does"} not have (or under another name) — ${ADD}`;
 }
 
-/** The lines for the entries of one default file that the project's file of the same key lacks; `have` is the set of the pipelines of the project. */
+/** The lines for the entries of one default file that the project's file of the same key lacks; `have` is the set of the workflows of the project. */
 function missingEntries(projectDir: string, key: Key, file: string, have: Set<string> | null): string[] {
   if (!isPlainName(file)) return [];
   const mine = readObject(join(projectDir, BOARD_DIR, file));
   const theirs = readObject(join(defaultDir(), `${key}.json`));
   if (mine === null || theirs === null) return [];
-  if (key === "gates" && have === null) return []; // the pipelines of the project are not known: no gate line can be right
+  if (key === "gates" && have === null) return []; // the workflows of the project are not known: no gate line can be right
   return Object.entries(theirs)
     .filter(([name]) => name !== "$schema" && !Object.hasOwn(mine, name))
     .map(([name, entry]) =>
@@ -185,22 +186,24 @@ function missingEntries(projectDir: string, key: Key, file: string, have: Set<st
     );
 }
 
-/** The names of the pipelines in the project's pipelines file, or null when it cannot be read. */
+/** The names of the workflows in the project's workflows file, or null when it cannot be read. */
 function workflowNames(projectDir: string, index: Record<string, unknown>): Set<string> | null {
-  const file = index["pipelines"];
+  const file = index["workflows"];
   if (typeof file !== "string" || !isPlainName(file)) return null;
-  const pipelines = readObject(join(projectDir, BOARD_DIR, file));
-  return pipelines === null ? null : new Set(Object.keys(pipelines));
+  const workflows = readObject(join(projectDir, BOARD_DIR, file));
+  return workflows === null ? null : new Set(Object.keys(workflows));
 }
 
 /**
- * What the default has and the project's switchboard lacks, one line each: a file the index does not name, and a pipeline, role or gate
+ * What the default has and the project's switchboard lacks, one line each: a file the index does not name, and a workflow, role or gate
  * that the project's file does not hold. A file that cannot be read or parsed gives no line. It writes nothing and never throws.
  */
 export function unnamedLines(projectDir: string): string[] {
   try {
     const index = readObject(join(projectDir, BOARD_DIR, INDEX_FILE));
     if (index === null) return [];
+    const old = oldNameMistake(index);
+    if (old !== null) return [old];
     const have = workflowNames(projectDir, index);
     const lines = KEYS.flatMap(([key, what]) => {
       const file = index[key];
@@ -213,7 +216,7 @@ export function unnamedLines(projectDir: string): string[] {
   }
 }
 
-const SCHEMAS = ["switchboard", "pipelines", "roles", "gates"];
+const SCHEMAS = ["switchboard", "workflows", "roles", "gates"];
 
 /** The schema files of the package, as files of the project: `.agents/switchboard/schema/<name>.schema.json`. */
 function schemaFiles(): GeneratedFile[] {

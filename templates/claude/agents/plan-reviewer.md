@@ -14,7 +14,7 @@ A finding is **critical** only in these cases, with the place and what does not 
 2. a verify command cannot fail, is not an allowed command (`run.allowedCommands` in `.claude/gates.json`), is more than one plain command, runs a whole folder, or does not show that the task is done;
 3. a task or a story needs something that only a later one makes;
 4. a task cannot end with green tests;
-5. a task mixes code and documentation, or names the wrong pipeline for its files;
+5. a task mixes code and documentation, or names the wrong workflow for its files;
 6. a task text names a file, a function or a behaviour that does not exist, and does not say that it is new;
 7. a task leaves a decision open that changes the result;
 8. a task asks for test names that `.claude/bin/trace` cannot find (the form is `<stage> AC-<n>`).

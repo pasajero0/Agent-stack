@@ -3,7 +3,7 @@ import { dirtyPaths, git, headSha } from "../run/adapters/git/git.js";
 import { loadRunConfig } from "../run/core/config/config.js";
 import { loadBoard } from "../switchboard/load.js";
 import { checkRules, type Findings } from "../switchboard/rules.js";
-import { hint } from "../switchboard/suggest.js";
+import { hint, START_EXAMPLE } from "../switchboard/suggest.js";
 import { TASK_VERIFY } from "../switchboard/words.js";
 import { guardProblem, guardWarning } from "../guards/guard-check.js";
 import { watch, type Watched } from "../guards/watch.js";
@@ -37,9 +37,9 @@ function gitProblem(dir: string, branch: string | null, baseBranch: string, resu
   return dirty.length > 0 ? `the working tree is not clean; commit or stash: ${dirty.join(", ")}${resumeHint(dir, branch)}` : null;
 }
 
-/** The problems of the roles that the steps of the pipeline use; each text once. */
-function roleProblems(board: Board, pipeline: Workflow, deps: Deps): string[] {
-  const names = new Set(pipeline.steps.flatMap((s) => s.role ?? []));
+/** The problems of the roles that the steps of the workflow use; each text once. */
+function roleProblems(board: Board, workflow: Workflow, deps: Deps): string[] {
+  const names = new Set(workflow.steps.flatMap((s) => s.role ?? []));
   const found = [...names].flatMap((name) => {
     const role = board.roles?.get(name);
     return role === undefined ? [] : (deps.checkRole?.(name, role, board.files.roles) ?? []);
@@ -48,13 +48,13 @@ function roleProblems(board: Board, pipeline: Workflow, deps: Deps): string[] {
 }
 
 /** A step that runs only the command of the task can run nothing when the task has no verify. */
-function verifyProblems(pipeline: Workflow, job: Job): string[] {
+function verifyProblems(workflow: Workflow, job: Job): string[] {
   if (job.task.verify.trim() !== "") {
     // A verify that no step runs would be a guarantee that nothing gives.
-    const used = pipeline.steps.some((s) => (s.run ?? []).includes(TASK_VERIFY));
-    return used ? [] : [`the pipeline "${job.pipeline}" has no step that runs the command of the task (${TASK_VERIFY}); leave out --verify, or add "${TASK_VERIFY}" to a step`];
+    const used = workflow.steps.some((s) => (s.run ?? []).includes(TASK_VERIFY));
+    return used ? [] : [`the workflow "${job.workflow}" has no step that runs the command of the task (${TASK_VERIFY}); leave out --verify, or add "${TASK_VERIFY}" to a step`];
   }
-  return pipeline.steps
+  return workflow.steps
     .filter((s) => s.run !== undefined && s.run.length > 0 && s.run.every((r) => r === TASK_VERIFY))
     .map((s) => `step "${s.step}" runs only the command of the task (${TASK_VERIFY}), and this task has no verify; give --verify "<command>", or add a command to the step`);
 }
@@ -64,7 +64,14 @@ function subFolder(dir: string): string | null {
   const prefix = git(dir, ["rev-parse", "--show-prefix"]);
   if (!prefix.ok || prefix.stdout.trim() === "") return null;
   const top = git(dir, ["rev-parse", "--show-toplevel"]);
-  return `${dir} is a sub-folder of the repository; start task-cycle in the root of the repository${top.ok ? `: ${top.stdout.trim()}` : ""}`;
+  return `${dir} is a sub-folder of the repository; run agent-stack start in the root of the repository${top.ok ? `: ${top.stdout.trim()}` : ""}`;
+}
+
+/** The refusal of a name that is no workflow: the hint when a name is close, the workflows of the switchboard, and one example. */
+function unknownWorkflow(board: Board, name: string): string {
+  const names = [...board.workflows.keys()];
+  const close = hint(name, names).startsWith("did you mean") ? `${hint(name, names)} ` : "";
+  return `${board.files.workflows} has no workflow "${name}"; ${close}the workflows: ${names.join(", ")}; ${START_EXAMPLE}`;
 }
 
 function check(job: Job, deps: Deps, options: StartOptions): Started {
@@ -78,28 +85,28 @@ function check(job: Job, deps: Deps, options: StartOptions): Started {
   const found = checkRules(board);
   const all = [...mistakes, ...found.mistakes];
   if (all.length > 0) return no(...all);
-  const pipeline = board.pipelines.get(job.pipeline);
-  if (pipeline === undefined) return no(`${board.files.pipelines} has no pipeline "${job.pipeline}"; ${hint(job.pipeline, [...board.pipelines.keys()])}`);
-  const gate = gateCheck(dir, job.pipeline, board.gates.get(job.pipeline), job.after);
-  const unfit = [...("problems" in gate ? gate.problems : []), ...roleProblems(board, pipeline, deps), ...verifyProblems(pipeline, job)];
+  const workflow = board.workflows.get(job.workflow);
+  if (workflow === undefined) return no(unknownWorkflow(board, job.workflow));
+  const gate = gateCheck(dir, job.workflow, board.gates.get(job.workflow), job.after);
+  const unfit = [...("problems" in gate ? gate.problems : []), ...roleProblems(board, workflow, deps), ...verifyProblems(workflow, job)];
   if (unfit.length > 0) return no(...unfit);
-  return build(job, { board, pipeline, found, watched, mark: "mark" in gate ? gate.mark : null }, options);
+  return build(job, { board, workflow, found, watched, mark: "mark" in gate ? gate.mark : null }, options);
 }
 
 /** What the checks of the start found, for the run that follows. */
 interface Checked {
   board: Board;
-  pipeline: Workflow;
+  workflow: Workflow;
   found: Findings;
   watched: Watched;
-  /** The accepted run the start builds on; null for a pipeline with no gate. */
+  /** The accepted run the start builds on; null for a workflow with no gate. */
   mark: Mark | null;
 }
 
-/** The names of the pipelines, and those that run the command of the task. */
+/** The names of the workflows, and those that run the command of the task. */
 function workflowNames(board: Board): WorkflowNames {
-  const all = [...board.pipelines.keys()];
-  return { all, verifying: all.filter((n) => board.pipelines.get(n)?.steps.some((s) => (s.run ?? []).includes(TASK_VERIFY)) === true) };
+  const all = [...board.workflows.keys()];
+  return { all, verifying: all.filter((n) => board.workflows.get(n)?.steps.some((s) => (s.run ?? []).includes(TASK_VERIFY)) === true) };
 }
 
 /** The last checks (git, the guard) and the run itself. The task text names the accepted input, when there is one. */
@@ -109,10 +116,10 @@ function build(job: Job, c: Checked, options: StartOptions): Started {
   const problem = gitProblem(dir, c.watched.branch, config.baseBranch, options.resume === true);
   if (problem !== null) return no(problem);
   const off = guardProblem(dir);
-  const warnings = [...(off === null ? [] : [guardWarning(off)]), ...(job.notes ?? []), ...c.found.warnings.filter((w) => w.pipeline === job.pipeline).map((w) => w.text)];
-  const files = { pipeline: c.pipeline, pipelines: workflowNames(c.board), roles: c.board.roles ?? new Map(), commands: c.board.commands, config, boardFiles: c.board.files };
+  const warnings = [...(off === null ? [] : [guardWarning(off)]), ...(job.notes ?? []), ...c.found.warnings.filter((w) => w.workflow === job.workflow).map((w) => w.text)];
+  const files = { workflow: c.workflow, workflows: workflowNames(c.board), roles: c.board.roles ?? new Map(), commands: c.board.commands, config, boardFiles: c.board.files };
   const given = c.mark === null ? job : { ...job, task: { ...job.task, text: `${job.task.text}\n\n${acceptedLine(c.mark)}` } };
-  return { ok: true, run: { job: given, ...files, base: c.watched.lastCommit, watched: c.watched, attempt: 1, attemptCap: c.pipeline.attempts ?? 1, allowedTests: [], wrong: null, atWork: false, checksFrom: 0, lastReport: "", guaranteed: off === null, switchboard: null, feedback: null, commitText: null, records: [], warnings } };
+  return { ok: true, run: { job: given, ...files, base: c.watched.lastCommit, watched: c.watched, attempt: 1, attemptCap: c.workflow.attempts ?? 1, allowedTests: [], wrong: null, atWork: false, checksFrom: 0, lastReport: "", guaranteed: off === null, switchboard: null, feedback: null, commitText: null, records: [], warnings } };
 }
 
 export function start(job: Job, deps: Deps, options: StartOptions = {}): Started {

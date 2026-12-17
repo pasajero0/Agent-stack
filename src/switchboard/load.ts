@@ -1,4 +1,5 @@
 /** Reads the switchboard files and gates.json of a project, checks their shape, and builds the Board from what is usable. */
+import { oldNameMistake } from "./old-names.js";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readGatesRaw } from "../run/core/config/gates-raw.js";
@@ -79,7 +80,7 @@ function roleOf(raw: unknown): Role | null {
   };
 }
 
-/** The gate of one pipeline; a wrong shape is named by the shape check, here it becomes an empty list. */
+/** The gate of one workflow; a wrong shape is named by the shape check, here it becomes an empty list. */
 const gateOf = (raw: unknown): string[] | null => (isObj(raw) ? strings(raw.after) : null);
 
 type Commands = Pick<Board, "commands" | "gatesProblem">;
@@ -98,7 +99,7 @@ function commandsOf(dir: string, mistakes: string[]): Commands {
   return commands.size > 0 ? { commands } : { commands, gatesProblem: 'it has no commands under "commands"' };
 }
 
-/** A file with no pipeline or no role in it is a mistake: there is nothing to run. */
+/** A file with no workflow or no role in it is a mistake: there is nothing to run. */
 function emptyMistake(file: string, data: unknown, what: string): string[] {
   if (!isObj(data) || Object.keys(data).some((k) => k !== "$schema")) return [];
   return [`${file}: the file names no ${what}; write one`];
@@ -118,7 +119,13 @@ function indexFiles(dir: string, mistakes: string[]): Files | null {
     return null;
   }
   const read = readJson(dir, `${BOARD_DIR}/${INDEX_FILE}`, INDEX_FILE, mistakes);
-  return read.ok ? filesOf(dir, read.value, mistakes) : null;
+  if (!read.ok) return null;
+  const old = oldNameMistake(read.value);
+  if (old !== null) {
+    mistakes.push(old);
+    return null;
+  }
+  return filesOf(dir, read.value, mistakes);
 }
 
 /** The gates file, when the index names one: read, checked for its shape, and made a map. */
@@ -134,16 +141,16 @@ export function loadBoard(projectDir: string): Loaded {
   const mistakes: string[] = [];
   const files = indexFiles(projectDir, mistakes);
   if (files === null) return { board: null, mistakes };
-  const pRead = readJson(projectDir, `${BOARD_DIR}/${files.pipelines}`, files.pipelines, mistakes);
+  const pRead = readJson(projectDir, `${BOARD_DIR}/${files.workflows}`, files.workflows, mistakes);
   const rRead = readJson(projectDir, `${BOARD_DIR}/${files.roles}`, files.roles, mistakes);
-  if (pRead.ok) mistakes.push(...shapeMistakes("pipelines", files.pipelines, pRead.value));
+  if (pRead.ok) mistakes.push(...shapeMistakes("workflows", files.workflows, pRead.value));
   if (rRead.ok) mistakes.push(...shapeMistakes("roles", files.roles, rRead.value));
   const pData = pRead.ok ? pRead.value : undefined;
   const rData = rRead.ok ? rRead.value : undefined;
-  mistakes.push(...emptyMistake(files.pipelines, pData, "pipeline"), ...emptyMistake(files.roles, rData, "role"));
+  mistakes.push(...emptyMistake(files.workflows, pData, "workflow"), ...emptyMistake(files.roles, rData, "role"));
   const gates = commandsOf(projectDir, mistakes);
   return {
-    board: { files, pipelines: mapOf(pData, workflowOf), roles: isObj(rData) ? mapOf(rData, roleOf) : null, gates: gatesOf(projectDir, files, mistakes), ...gates },
+    board: { files, workflows: mapOf(pData, workflowOf), roles: isObj(rData) ? mapOf(rData, roleOf) : null, gates: gatesOf(projectDir, files, mistakes), ...gates },
     mistakes,
   };
 }

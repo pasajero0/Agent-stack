@@ -18,7 +18,7 @@ describe("journal: one JSON line per step (group 8)", () => {
     expect(answer.kind).toBe("done");
     expect(steps(journal).map((l) => `${l.step}#${l.attempt} ${l.outcome}`)).toEqual(["code#1 ok", "checks#1 ok", "review#1 ok", "commit#1 ok"]);
     expect(journal.at(-1)).toMatchObject({ type: "answer", kind: "done", commit: git(dir, "rev-parse", "HEAD") });
-    expect(journalFile).toContain(".claude/tmp/line-runs/r-20261215-120000/journal.jsonl");
+    expect(journalFile).toContain(".claude/tmp/workflow-runs/r-20261215-120000/journal.jsonl");
   });
 
   it("8: a line of a role step holds the role, agent, model, effort, seconds, turns and cost", async () => {
@@ -26,7 +26,7 @@ describe("journal: one JSON line per step (group 8)", () => {
     const { journal } = await cycle(dir, [{ ...doneWith(), costUsd: 0.5 }, reviewWith()]);
     expect(steps(journal)[0]).toMatchObject({
       task: "t1",
-      pipeline: "task-cycle",
+      workflow: "task",
       step: "code",
       attempt: 1,
       role: "implementer",
@@ -103,7 +103,7 @@ describe("journal: one JSON line per step (group 8)", () => {
   it("8: the raw records of the calls are in calls/ of the same folder", async () => {
     const dir = roleRepo();
     await cycle(dir, [doneWith(), reviewWith()]);
-    expect(readdirSync(`${dir}/.claude/tmp/line-runs/r-20261215-120000/calls`).sort()).toEqual(["1-implement.json", "2-review.json"]);
+    expect(readdirSync(`${dir}/.claude/tmp/workflow-runs/r-20261215-120000/calls`).sort()).toEqual(["1-implement.json", "2-review.json"]);
   });
 
   it("8: no journal file is written when the job names none", async () => {

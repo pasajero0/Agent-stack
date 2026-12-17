@@ -1,4 +1,4 @@
-/** task-cycle: walks the steps of one pipeline in the order of the file; one task in, a commit or a stop for a human out. */
+/** The runner: walks the steps of one workflow in the order of the file; one task in, a commit or a stop for a human out. */
 import { dirtyPaths } from "../run/adapters/git/git.js";
 import type { Step } from "../switchboard/types.js";
 import type { StopName } from "../switchboard/words.js";
@@ -42,7 +42,7 @@ function done(run: Run): Answer {
 /** Where the task goes after a red step: the index of the step `onRed` names, or the stop. */
 function goBack(run: Run, step: Step, result: StepResult): number | Answer {
   const reason = result.reason ?? "";
-  const to = run.pipeline.steps.findIndex((s) => s.step === step.onRed);
+  const to = run.workflow.steps.findIndex((s) => s.step === step.onRed);
   if (to === -1) return stop(run, "blocked", reason, result);
   const attempts = run.attemptCap;
   if (run.attempt >= attempts) {
@@ -129,7 +129,7 @@ async function walk(run: Run, deps: Deps, from: number): Promise<Answer> {
   keepState(run, at, null);
   const early = run.earlyStop;
   if (early !== undefined) return ended(run, at, stop(run, early.name, early.reason, early));
-  for (let step = run.pipeline.steps[at]; step !== undefined; step = run.pipeline.steps[at]) {
+  for (let step = run.workflow.steps[at]; step !== undefined; step = run.workflow.steps[at]) {
     // No step, and so no commit, runs after the lock is lost.
     const gone = lockLost(run);
     if (gone !== null) return ended(run, at, stop(run, "blocked", gone));
@@ -138,7 +138,7 @@ async function walk(run: Run, deps: Deps, from: number): Promise<Answer> {
     at = next;
     keepState(run, at, null);
   }
-  return ended(run, run.pipeline.steps.length, endCheck(run) ?? done(run));
+  return ended(run, run.workflow.steps.length, endCheck(run) ?? done(run));
 }
 
 /** The load before a step, the step, the cleanup after it, its line in the journal; then what follows. */
@@ -175,9 +175,9 @@ function keepLine(run: Run, line: object): void {
   if (lost !== null && !run.warnings.includes(lost)) run.warnings.push(lost);
 }
 
-/** The commit step looks at what commands changed. A pipeline with no commit step has none, so the same look is here, before `done`. */
+/** The commit step looks at what commands changed. A workflow with no commit step has none, so the same look is here, before `done`. */
 function endCheck(run: Run): Answer | null {
-  if (run.pipeline.steps.some((s) => s.role === undefined && s.run === undefined)) return null;
+  if (run.workflow.steps.some((s) => s.role === undefined && s.run === undefined)) return null;
   const { stop: found, warnings } = beforeCommit(run);
   fresh(run, warnings);
   return found === null ? null : stop(run, found.outcome === "old-test" ? "old-test" : "blocked", found.reason ?? "", found);
@@ -201,7 +201,7 @@ function say(run: Run, deps: Deps): void {
   const off = guardProblem(job.projectDir);
   if (off === null) return;
   const warning = guardWarning(off);
-  if (job.journal !== undefined) tryAppend(job.journal, { type: "start", time: new Date().toISOString(), task: job.task.id, pipeline: job.pipeline, guaranteed: false, warning });
+  if (job.journal !== undefined) tryAppend(job.journal, { type: "start", time: new Date().toISOString(), task: job.task.id, workflow: job.workflow, guaranteed: false, warning });
   deps.onStart?.(warning);
 }
 
@@ -229,7 +229,7 @@ async function walkAndClean(run: Run, deps: Deps, from: number): Promise<Answer>
 }
 
 /** The steps from `from` on, after the start checks: a first start, or a resume that built its own run. */
-export async function continueCycle(run: Run, deps: Deps, from: number): Promise<Answer> {
+export async function continueWorkflow(run: Run, deps: Deps, from: number): Promise<Answer> {
   const { job } = run;
   if (job.signal?.aborted === true) return { kind: "aborted", steps: [], warnings: [...new Set(run.warnings)], ...basis(run) };
   say(run, deps);
@@ -245,5 +245,5 @@ export async function continueCycle(run: Run, deps: Deps, from: number): Promise
 export async function runWorkflow(job: Job, deps: Deps): Promise<Answer> {
   const started = start(job, deps);
   if (!started.ok) return { kind: "refused", reasons: started.reasons };
-  return continueCycle(started.run, deps, 0);
+  return continueWorkflow(started.run, deps, 0);
 }
