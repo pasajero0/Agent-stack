@@ -43,9 +43,11 @@ Run `agent-stack update` after the upgrade: the hooks, five new role files and t
   a command that can fail); `norms` runs the code limits after a task, and a broken limit stops for a human.
 - **The machine**: a run keeps the computer awake, waits while the load is high, and stops the processes it left.
   Three switches: `AGENT_STACK_KEEP_AWAKE`, `AGENT_STACK_SWEEP`, `AGENT_STACK_LOAD_WAIT`.
+- **`agent-stack stats`** shows how the runner worked, from its journals, for each workflow and for all runs together. It
+  only reads. `--since <YYYY-MM-DD>` takes only the runs from that day on; `--csv <file>` also writes one line per run.
 - **Known limits.** The runner does not start inside the Bash sandbox of Claude Code; it says so, and you start it in a
   terminal. On macOS a leftover process of a system program (`sleep`, `tail`, `sh`) is not found. The reports
-  (`run --stats`) do not read the runs of the new runner yet.
+  `agent-stack stats` reads the runs of the runner; `run --stats` still does not.
 - **Standard tools in place of our own scanners** (ADR 0019, amendment of 2026-12-13). Four tool checks run as
   `package.json` scripts, each with the tool's own file of known findings: `pnpm check:deps` (dependency-cruiser:
   the layer rules, and import cycles as a new check; 0 violations), `pnpm check:clones` (jscpd; 14 known clones in

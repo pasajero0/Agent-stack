@@ -90,6 +90,18 @@ With `--diagram` it prints a Mermaid diagram. It writes nothing. `update` and `s
 `.claude/gates.json` that you filled in later is run by a default workflow but by none of yours; you add it to
 `workflows.json` by hand.
 
+**The statistics.** `agent-stack stats` shows how the runner worked. It reads the journals of the runs. For each workflow, and
+for all runs together, it shows five things:
+
+1. the number of runs, and the share that ended `done`;
+2. the share of runs with no stop, and the stops counted by name;
+3. for each step, the share that was green at the first attempt;
+4. the seconds of work and, apart from them, the seconds a run waited for a human;
+5. the cost of a run and of a commit, also by role and by model.
+
+`--since <YYYY-MM-DD>` takes only the runs from that day on. `--csv <file>` also writes one line per run. The command only reads
+the journals and changes none. If a cost is not known, it is printed in words (`at least $x.xx` or `unknown`), never as 0.
+
 The old driver `agent-stack run` still works, as described below. It will be removed in a later release.
 
 ## How work enters
