@@ -1,11 +1,39 @@
 // Part evals of the release check: the eval set through the runner, judged by its results file (AC-5, AC-17).
-import { existsSync, readFileSync, renameSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, renameSync } from "node:fs";
 import { basename, join } from "node:path";
 import { clock, crashText, round2 } from "../eval/common.mjs";
 import { DIR, notStarted, ROOT, run, saveResult, say } from "./files.mjs";
 import { runPaid } from "./paid.mjs";
 
 const ARGS = ["--runner", "--keep", "--yes"];
+const RESULTS = join(ROOT, "evals", "results");
+
+const namesInResults = () => {
+  try {
+    return readdirSync(RESULTS);
+  } catch {
+    return [];
+  }
+};
+
+/** The names in evals/results/ before the eval runner started; null before part evals. */
+let namesBefore = null;
+
+/**
+ * After a stop or an error of part evals: moves a results file that the eval runner wrote in this call to
+ * .claude/tmp/release-check/ (AC-17, AC-24). Returns the new path, or null.
+ */
+export function moveNewResults() {
+  if (namesBefore === null) return null;
+  const name = namesInResults().find((n) => n.endsWith(".json") && !namesBefore.includes(n));
+  if (name === undefined) return null;
+  try {
+    renameSync(join(RESULTS, name), join(DIR, name));
+    return join(DIR, name);
+  } catch {
+    return null;
+  }
+}
 
 /** Reads the results file of the eval runner: `{ file }` or `{ why }`. */
 function readResults(path) {
@@ -41,6 +69,8 @@ export async function evalsPart() {
   const part = { ...notStarted.evals(), end: "running" };
   run.result.evals = part;
   const started = Date.now();
+  run.partStarted = started;
+  namesBefore = namesInResults();
   saveResult();
   const r = await runPaid(process.execPath, [join(ROOT, "scripts", "eval.mjs"), ...ARGS], `node scripts/eval.mjs ${ARGS.join(" ")}`, ROOT);
   part.seconds = Math.round((Date.now() - started) / 1000);

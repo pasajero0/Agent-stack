@@ -1,10 +1,9 @@
 // Checks 6 to 12 of part story: they read what the story left in the temp project (AC-4). Built-ins only.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { runChild } from "../eval/child.mjs";
 import { readJournal, runFolders } from "../eval/runner.mjs";
 import { ROOT } from "./files.mjs";
-import { CLI, failText, runPaid } from "./paid.mjs";
+import { failText } from "./paid.mjs";
 import { statusPaths } from "./refusals.mjs";
 
 const readJson = (path) => {
@@ -60,10 +59,11 @@ function endRanEnd(atEnd, runs, project) {
 }
 
 /** Check 8: a second `story` exits 0 and changes no run folder and no byte of the story state. */
-async function secondCall(project, planId, statePath) {
+async function secondCall(kids, planId, statePath) {
+  const project = kids.project;
   const folders = runFolders(project).sort().join(" ");
   const state = readBytes(statePath);
-  const r = await runPaid(process.execPath, [CLI, "story", planId], `agent-stack story ${planId}`, project);
+  const r = await kids.paid(["story", planId]);
   if (r.code !== 0) return ["red", failText(r)];
   const added = runFolders(project).filter((f) => !folders.split(" ").includes(f));
   if (added.length > 0) return ["red", `a run folder was added: ${added.join(", ")}`];
@@ -74,7 +74,8 @@ async function secondCall(project, planId, statePath) {
 }
 
 /** Check 9: one spec, and `.claude/bin/trace <stage>` says every criterion has a test. */
-async function traced(project, part) {
+async function traced(kids, part) {
+  const project = kids.project;
   const specs = join(project, "docs", "specs");
   let stages = [];
   try {
@@ -85,7 +86,7 @@ async function traced(project, part) {
   if (stages.length !== 1) return ["red", `${stages.length} files docs/specs/<stage>/SPEC.md, not 1`];
   const stage = stages[0].name;
   part.stage = stage;
-  const r = await runChild(join(project, ".claude", "bin", "trace"), [stage], project);
+  const r = await kids.other(join(project, ".claude", "bin", "trace"), [stage]);
   const line = r.stdout.split("\n").find((l) => /^trace \S+: \d+\/\d+ criteria have tests$/.test(l.trim()))?.trim();
   const [, n, m] = /: (\d+)\/(\d+) /.exec(line ?? "") ?? [];
   if (r.code !== 0) return ["red", line ?? failText(r)];
@@ -94,10 +95,11 @@ async function traced(project, part) {
 }
 
 /** Check 10: `commands.test` of `.claude/gates.json` is set and exits 0. */
-async function testsGreen(project) {
+async function testsGreen(kids) {
+  const project = kids.project;
   const cmd = readJson(join(project, ".claude", "gates.json"))?.commands?.test;
   if (typeof cmd !== "string" || cmd.trim() === "") return ["red", "commands.test of .claude/gates.json is empty"];
-  const r = await runChild("/bin/sh", ["-c", cmd], project);
+  const r = await kids.other("/bin/sh", ["-c", cmd]);
   return r.code === 0 ? ["ok", `${cmd}: exit 0`] : ["red", `${cmd}: exit ${r.code ?? "none"}`];
 }
 
@@ -109,15 +111,16 @@ function packageSame(project) {
 }
 
 /** Check 12: git lists no uncommitted path outside .claude/tmp/ and .agents/accepted/. */
-async function nothingUncommitted(project) {
-  const r = await runChild("git", ["--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=all"], project);
+async function nothingUncommitted(kids) {
+  const r = await kids.other("git", ["--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=all"]);
   if (r.code !== 0) return ["red", `git status: ${failText(r)}`];
   const paths = statusPaths(r.stdout).filter((p) => !p.startsWith(".claude/tmp/") && !p.startsWith(".agents/accepted/"));
   return paths.length === 0 ? ["ok", "git status lists nothing else"] : ["red", `uncommitted: ${paths.slice(0, 5).join(", ")}`];
 }
 
-/** Checks 6 to 12: all seven run once check 5 is ok; `record(part, name, result, detail)` keeps each. */
-export async function laterChecks(part, project, planId, record) {
+/** Checks 6 to 12: all seven run once check 5 is ok; `kids` runs their commands, `record` keeps each check. */
+export async function laterChecks(part, kids, planId, record) {
+  const project = kids.project;
   const statePath = join(project, ".claude", "tmp", "workflow-runs", `story-${planId}.json`);
   const atEnd = readJson(join(project, ".agents", "switchboard", "story.json"))?.atEnd;
   const state = readJson(statePath);
@@ -125,11 +128,11 @@ export async function laterChecks(part, project, planId, record) {
   const checks = [
     ["tasks left out the end commands", () => tasksLeftOutEnd(atEnd, runs, project)],
     ["end run ran the end commands", () => endRanEnd(atEnd, runs, project)],
-    ["second call starts no run", () => secondCall(project, planId, statePath)],
-    ["each criterion has a test", () => traced(project, part)],
-    ["all tests green", () => testsGreen(project)],
+    ["second call starts no run", () => secondCall(kids, planId, statePath)],
+    ["each criterion has a test", () => traced(kids, part)],
+    ["all tests green", () => testsGreen(kids)],
     ["package.json unchanged", () => packageSame(project)],
-    ["nothing uncommitted", () => nothingUncommitted(project)],
+    ["nothing uncommitted", () => nothingUncommitted(kids)],
   ];
   for (const [name, check] of checks) {
     const [result, detail] = await check();

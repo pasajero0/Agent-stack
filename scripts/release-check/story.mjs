@@ -1,12 +1,13 @@
-// Part story of the release check: the temp project, checks 1 to 5, the cost and the end of the part (AC-2 to AC-4, AC-15).
+// Part story of the release check: the temp project, checks 1 to 5, the limit, the timeout and the end of the part
+// (AC-2 to AC-4, AC-15, AC-16, AC-18).
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { runChild } from "../eval/child.mjs";
 import { clock, round2 } from "../eval/common.mjs";
-import { costOf, readJournal, runFolders } from "../eval/runner.mjs";
+import { runFolders } from "../eval/runner.mjs";
 import { prepare } from "../eval/try.mjs";
 import { notStarted, ROOT, run, saveResult, say } from "./files.mjs";
-import { CLI, failText, runPaid } from "./paid.mjs";
+import { CLI, failText, haltHere, knownCost, LIMITS, limitText, money, PartStop, runPaid, settle, timeoutText } from "./paid.mjs";
 import { laterChecks } from "./story-checks.mjs";
 
 /** The checks of part story, in their order (the Contract of the spec). */
@@ -18,27 +19,6 @@ const CHECKS = [
 
 const outputLines = (r) => `${r.stdout}\n${r.stderr}`.split("\n").map((l) => l.trim());
 
-/** The known cost of the temp project: the sum of `cost` of the role steps of all its journals, and the steps with none. */
-function knownCost(project) {
-  let usd = 0;
-  let unknown = 0;
-  if (project === null) return { usd, unknown };
-  for (const id of runFolders(project)) {
-    const journal = readJournal(project, id);
-    if (journal.lines === undefined) {
-      // A journal that cannot be read may hold steps: their cost is unknown.
-      if (journal.error !== "no journal") unknown++;
-      continue;
-    }
-    const cost = costOf(journal.lines.filter((l) => l.type === "step"));
-    usd += cost.costUsd;
-    unknown += cost.costUnknownCalls;
-  }
-  return { usd, unknown };
-}
-
-const money = ({ usd, unknown }) => `${unknown > 0 ? "at least " : ""}$${usd.toFixed(2)}`;
-
 /** Records one check in the result and prints its line. */
 function record(part, name, result, detail) {
   part.checks.push({ name, result, detail });
@@ -46,11 +26,39 @@ function record(part, name, result, detail) {
   return result === "ok";
 }
 
+/**
+ * The children of part story in its temp project: each starts only while the known cost is below the limit (AC-16),
+ * and each has the deadline of the part (AC-18). `paid` runs `agent-stack <args>`; `other` runs a free command.
+ */
+function children(project, deadline, limitUsd) {
+  const belowLimit = () => {
+    const cost = knownCost(project);
+    if (cost.usd >= limitUsd) throw new PartStop(limitText(limitUsd, cost), false);
+  };
+  const inTime = (r) => {
+    if (r.timedOut) throw new PartStop(timeoutText(), true);
+    return r;
+  };
+  return {
+    project,
+    async paid(args) {
+      belowLimit();
+      const opts = { deadline, limit: { usd: limitUsd, project } };
+      return inTime(await runPaid(process.execPath, [CLI, ...args], `agent-stack ${args.join(" ")}`, project, opts));
+    },
+    async other(cmd, args) {
+      await haltHere();
+      belowLimit();
+      return inTime(await settle(runChild(cmd, args, project, { deadline })));
+    },
+  };
+}
+
 /** Checks 1 and 3: a start adds exactly one run folder, exits 0 and prints no line NO GUARANTEES. Its run id, or null. */
-async function startCheck(part, project, name, args) {
-  const before = new Set(runFolders(project));
-  const r = await runPaid(process.execPath, [CLI, ...args], `agent-stack ${args.join(" ")}`, project);
-  const added = runFolders(project).filter((f) => !before.has(f));
+async function startCheck(part, kids, name, args) {
+  const before = new Set(runFolders(kids.project));
+  const r = await kids.paid(args);
+  const added = runFolders(kids.project).filter((f) => !before.has(f));
   let red = null;
   if (r.code !== 0) red = failText(r);
   else if (added.length !== 1) red = `${added.length} run folders added, not 1`;
@@ -60,15 +68,15 @@ async function startCheck(part, project, name, args) {
 }
 
 /** Checks 2 and 4: `accept <id> --yes`, only here, only in the temp project of this call (AC-3). */
-async function acceptCheck(part, project, name, id) {
-  const r = await runChild(process.execPath, [CLI, "accept", id, "--yes"], project);
+async function acceptCheck(part, kids, name, id) {
+  const r = await kids.other(process.execPath, [CLI, "accept", id, "--yes"]);
   return record(part, name, r.code === 0 ? "ok" : "red", r.code === 0 ? id : failText(r));
 }
 
 /** Check 5: the story ends `story done`, with no line `no guarantees:`. */
-async function storyCheck(part, project, planId) {
+async function storyCheck(part, kids, planId) {
   const name = "story done";
-  const r = await runPaid(process.execPath, [CLI, "story", planId], `agent-stack story ${planId}`, project);
+  const r = await kids.paid(["story", planId]);
   const lines = outputLines(r);
   if (r.code !== 0) return record(part, name, "red", failText(r));
   const unguarded = lines.find((l) => l.startsWith("no guarantees:"));
@@ -78,16 +86,16 @@ async function storyCheck(part, project, planId) {
 }
 
 /** Checks 1 to 5 in the temp project; true when all five are ok. */
-async function firstChecks(part, project, sample) {
-  const specId = await startCheck(part, project, "spec run", ["start", "spec", sample.spec]);
+async function firstChecks(part, kids, sample) {
+  const specId = await startCheck(part, kids, "spec run", ["start", "spec", sample.spec]);
   if (specId === null) return false;
   part.runs.spec = specId;
-  if (!(await acceptCheck(part, project, "spec accepted", specId))) return false;
-  const planId = await startCheck(part, project, "plan run", ["start", "plan", sample.plan, "--after", specId]);
+  if (!(await acceptCheck(part, kids, "spec accepted", specId))) return false;
+  const planId = await startCheck(part, kids, "plan run", ["start", "plan", sample.plan, "--after", specId]);
   if (planId === null) return false;
   part.runs.plan = planId;
-  if (!(await acceptCheck(part, project, "plan accepted", planId))) return false;
-  return storyCheck(part, project, planId);
+  if (!(await acceptCheck(part, kids, "plan accepted", planId))) return false;
+  return storyCheck(part, kids, planId);
 }
 
 /** The end of part story: the cost, the time, the line; a passed part removes its temp project, a failed one keeps it. */
@@ -110,17 +118,29 @@ function endStory(part, started, reason) {
 }
 
 /** Part story (AC-2): prepare the temp project, run checks 1 to 12, end the part. */
-export async function storyPart() {
+export async function storyPart(limitUsd) {
   const part = { ...notStarted.story(), end: "running" };
   run.result.story = part;
   const started = Date.now();
+  run.partStarted = started;
+  const deadline = started + LIMITS.timeoutSec * 1000;
   saveResult();
-  const prep = await prepare(CLI, join(ROOT, "evals", "story"), "fixture", null, true);
-  part.project = prep.dir;
-  if (prep.failed !== null) return endStory(part, started, `prepare: ${prep.failed} failed`);
-  const sample = JSON.parse(readFileSync(join(ROOT, "evals", "story", "sample.json"), "utf8"));
-  if (await firstChecks(part, prep.dir, sample)) await laterChecks(part, prep.dir, part.runs.plan, record);
+  let stop = null;
+  try {
+    const prep = await settle(prepare(CLI, join(ROOT, "evals", "story"), "fixture", deadline, true));
+    part.project = prep.dir;
+    if (prep.timedOut) throw new PartStop(timeoutText(), false);
+    if (prep.failed !== null) throw new PartStop(`prepare: ${prep.failed} failed`, false);
+    const sample = JSON.parse(readFileSync(join(ROOT, "evals", "story", "sample.json"), "utf8"));
+    const kids = children(prep.dir, deadline, limitUsd);
+    if (await firstChecks(part, kids, sample)) await laterChecks(part, kids, part.runs.plan, record);
+  } catch (e) {
+    if (!(e instanceof PartStop)) throw e;
+    if (e.ran) record(part, CHECKS[part.checks.length], "red", e.reason);
+    stop = e.reason;
+  }
   const firstRed = part.checks.find((c) => c.result === "red");
-  for (const name of CHECKS.slice(part.checks.length)) record(part, name, "not run", `after the red check ${firstRed?.name}`);
-  return endStory(part, started, firstRed === undefined ? null : `${firstRed.name}: ${firstRed.detail}`);
+  const why = stop ?? `after the red check ${firstRed?.name}`;
+  for (const name of CHECKS.slice(part.checks.length)) record(part, name, "not run", why);
+  return endStory(part, started, stop ?? (firstRed === undefined ? null : `${firstRed.name}: ${firstRed.detail}`));
 }

@@ -50,8 +50,11 @@ export function runFolders(dir) {
   }
 }
 
-/** The lines of the journal of one run folder: `{ lines }`, or `{ error }` when it is missing or has a broken line. */
-export function readJournal(dir, id) {
+/**
+ * The lines of the journal of one run folder: `{ lines }`, or `{ error }` when it is missing or has a broken line.
+ * With `partial`, a last row with no newline that is not JSON (a line still being written) is left out, not an error.
+ */
+export function readJournal(dir, id, partial = false) {
   let text;
   try {
     text = readFileSync(join(dir, ".claude", "tmp", "workflow-runs", id, "journal.jsonl"), "utf8");
@@ -67,6 +70,7 @@ export function readJournal(dir, id) {
       if (line === null || typeof line !== "object" || Array.isArray(line)) throw new Error("not an object");
       lines.push(line);
     } catch {
+      if (partial && i === rows.length - 1 && !text.endsWith("\n")) continue;
       return { error: `broken line ${i + 1} in the journal` };
     }
   }

@@ -22,7 +22,7 @@ for (const stream of [process.stdout, process.stderr]) {
   });
 }
 
-function toTerminal(line) {
+export function toTerminal(line) {
   try {
     process.stdout.write(`${line}\n`);
   } catch {
@@ -40,7 +40,7 @@ let writeFailHandler = (line) => {
 };
 let failing = false;
 
-function onWriteFail(handler) {
+export function onWriteFail(handler) {
   writeFailHandler = handler;
 }
 
@@ -101,8 +101,14 @@ export function readResult() {
   return { result: data };
 }
 
-/** The result of this call, as the Contract of the spec says; `saveResult` writes it. */
-export const run = { result: null };
+/** The result of this call, as the Contract of the spec says (`saveResult` writes it), and when the running part began. */
+export const run = { result: null, partStarted: null };
+
+/**
+ * The stop of this call (AC-19, AC-20): `why` is set by the handler of a signal, an error or a failed write before it
+ * stops the paid child; `byError` when an error or a failed write set it. Once set, the part code goes no further.
+ */
+export const halt = { why: null, byError: false };
 
 /** A part that did not run: its numbers and paths are null, its lists empty. */
 export const notStarted = {
@@ -226,7 +232,8 @@ export function takeLock() {
   if (!create(LOCK, text)) {
     const seen = readText(LOCK);
     if (seen === null) held = create(LOCK, text) ? null : holder(readText(LOCK));
-    else if (pidAlive(Number(seen.trim()))) held = holder(seen);
+    // An empty text may be a lock whose pid is not written yet: it counts as live (the refusal says how to remove it).
+    else if (seen.trim() === "" || pidAlive(Number(seen.trim()))) held = holder(seen);
     else held = takeOver(LOCK, seen, text);
   }
   if (held === null && !lockTaken) {

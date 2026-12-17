@@ -10,12 +10,16 @@ import {
 } from "./release-check/files.mjs";
 import { childLine, evalTasks, lockLine, otherRefusals, parseOptions } from "./release-check/refusals.mjs";
 import { bothPassed, estimate, partsToRun } from "./release-check/repeat.mjs";
+import { installStops, stopFor } from "./release-check/stops.mjs";
 import { storyPart } from "./release-check/story.mjs";
 
 function refuse(lines) {
   for (const line of lines) say(line);
   process.exit(1);
 }
+
+// (0) Signals, uncaught errors and failed writes stop the call in one way (AC-19, AC-20).
+installStops();
 
 // (1) The options: a bad one is refused first and alone (AC-14).
 const opts = parseOptions(process.argv.slice(2));
@@ -78,8 +82,12 @@ saveResult();
 
 // (7) The parts; the output of each child goes only to the log (AC-6).
 setChildLog((line) => appendLog(line.replace(/\0/g, " ")));
-if (parts.story) await storyPart();
-if (parts.evals && run.result.story.end === "pass") await evalsPart();
+try {
+  if (parts.story) await storyPart(opts.limitUsd);
+  if (parts.evals && run.result.story.end === "pass") await evalsPart();
+} catch (e) {
+  await stopFor(`error: ${e instanceof Error ? e.message : String(e)}`);
+}
 const pass = run.result.story.end === "pass" && run.result.evals.end === "pass";
 say(`release check: ${pass ? "pass" : "fail"}`);
 process.exitCode = pass ? 0 : 2;
