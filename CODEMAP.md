@@ -46,7 +46,7 @@
 
 `bin/cli.mjs` → `dist/index.js` → `src/index.ts` → `src/cli.ts` → `src/commands`
 
-Command files wired in `src/cli.ts`: `src/commands/accept.ts`, `src/commands/clean-deprecated.ts`, `src/commands/detect.ts`, `src/commands/generate.ts`, `src/commands/init.ts`, `src/commands/mcp.ts`, `src/commands/metrics.ts`, `src/commands/resume.ts`, `src/commands/run.ts`, `src/commands/start.ts`, `src/commands/switchboard.ts`, `src/commands/sync.ts`, `src/commands/update.ts`, `src/commands/usage.ts`.
+Command files wired in `src/cli.ts`: `src/commands/accept.ts`, `src/commands/clean-deprecated.ts`, `src/commands/detect.ts`, `src/commands/generate.ts`, `src/commands/init.ts`, `src/commands/mcp.ts`, `src/commands/metrics.ts`, `src/commands/resume.ts`, `src/commands/run.ts`, `src/commands/start.ts`, `src/commands/stats.ts`, `src/commands/switchboard.ts`, `src/commands/sync.ts`, `src/commands/update.ts`, `src/commands/usage.ts`.
 
 ## Folders of src/
 
@@ -105,6 +105,7 @@ Layer: —
 - `resume.ts` — `agent-stack resume <run-id> [--comment "<text>"] [--allow-test <path>]...
 - `run.ts` — `agent-stack run`: thin wiring over src/run/engine.
 - `start.ts` — `agent-stack start <workflow> "<task text>"`: runs one task through the named workflow of the switchboard with Claude Code.
+- `stats.ts` — `agent-stack stats [--since <YYYY-MM-DD>]`: reads the journals of the runner under `.claude/tmp/workflow-runs/` and prints one table.
 - `switchboard.ts` — `agent-stack switchboard [--diagram]`: reads `.agents/switchboard/switchboard.json` and the workflows and roles files it names, names every mistake, and prints one line per workflow, or with --diagram the Mermaid text.
 - `sync.ts` — The `sync` command: it runs detect, then generate or update, depending on what is installed.
 - `update.ts` — The `update` command: it plans and applies the changes to an installed harness.
@@ -144,6 +145,9 @@ Layer: journal takes switchboard
 - `journal.ts` — The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing.
 - `marks.ts` — Files that this task marked for deletion: a role cannot delete a file, so it marks one, and the answer lists it for the human.
 - `run-folder.ts` — The folder of the runs of the runner, and the folder of one run.
+- `stats-count.ts` — Counts the runs of the runner for each workflow and for all: ends, stops and the steps green at the first attempt.
+- `stats-read.ts` — Reads the journals of the runner for `agent-stack stats`: the valid lines of each counted run, the broken lines and the folders left out.
+- `stats-table.ts` — Prints the table of `agent-stack stats`: runs, ends, stops, the steps green at the first attempt, the lines skipped and the folders left out.
 
 ### src/mcp
 
@@ -492,7 +496,7 @@ Layer: helpers take nothing
 
 ## Folder imports (runtime only)
 
-- src → src/commands: 14
+- src → src/commands: 15
 - src → src/shared: 1
 - src/checks → src/guards: 4
 - src/checks → src/run/adapters/run: 2
@@ -507,7 +511,7 @@ Layer: helpers take nothing
 - src/commands → src/claude: 13
 - src/commands → src/detect: 3
 - src/commands → src/guards: 1
-- src/commands → src/journal: 4
+- src/commands → src/journal: 7
 - src/commands → src/mcp: 4
 - src/commands → src/roles: 2
 - src/commands → src/run/adapters/env: 2
@@ -522,7 +526,7 @@ Layer: helpers take nothing
 - src/commands → src/shared: 3
 - src/commands → src/switchboard: 5
 - src/commands → src/usage: 4
-- src/commands → src/utils: 20
+- src/commands → src/utils: 21
 - src/detect → src/utils: 1
 - src/guards → src/run/adapters/git: 9
 - src/guards → src/run/adapters/load: 1

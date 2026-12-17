@@ -12,6 +12,7 @@ import { cleanDeprecatedAction } from "./commands/clean-deprecated.js";
 import { acceptCommand } from "./commands/accept.js";
 import { resumeCommand } from "./commands/resume.js";
 import { switchboardCommand } from "./commands/switchboard.js";
+import { statsCommand } from "./commands/stats.js";
 import { startCommand } from "./commands/start.js";
 import { metricsAction, metricsArchiveAction } from "./commands/metrics.js";
 import { toolVersion } from "./shared/tool-version.js";
@@ -105,6 +106,12 @@ program
   .description("Check .agents/switchboard/switchboard.json and the files it names, and print the workflows; --diagram prints Mermaid (read only)")
   .option("--diagram", "print the Mermaid diagram of the workflows")
   .action(async (options) => process.exit(await switchboardCommand(options)));
+
+program
+  .command("stats")
+  .description("Print the runs, ends, stops and green steps of the runner, from its journals (read only)")
+  .option("--since <date>", "count only the runs from this day on, YYYY-MM-DD")
+  .action(async (options) => process.exit(await statsCommand(options)));
 
 program
   .command("start")
