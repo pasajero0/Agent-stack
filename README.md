@@ -16,8 +16,8 @@ pipeline driver, `agent-stack run`, still works. Stack-specific values live in o
   `.agents/switchboard/workflows.json`; you change the order of the steps without new code.
 - **What is checked:** regression evals (8 tasks: 6 on known agent failure modes — a weakened test, a test
   conflict, a test pinned to an AC, an extra dependency, scope creep, a broken access check — and 2 plain ones;
-  k = 3): 24/24 passed, pass^k = 1, $4.76, through the runner, on 0.7.0 (commit ef190ba, clean tree), run of
-  2026-12-17 — [evals/results/2026-12-17-150254.json](evals/results/2026-12-17-150254.json). The old driver on 0.6.14:
+  k = 3): 24/24 passed, pass^k = 1, $4.25, through the runner, on 0.7.1 (commit b4141c5, clean tree), run of
+  2026-12-17 — [evals/results/2026-12-17-201419.json](evals/results/2026-12-17-201419.json). The old driver on 0.6.14:
   24/24, $7.13. A set of eight small tasks shows what the guards hold, not how well a large task goes.
 
 Read [Limits](#limits--read-before-trusting-it) before you trust it.
@@ -158,7 +158,8 @@ happens when the state of the story cannot be read: move that file away first. T
   and goes on with the first task that is not done. A task that is done stays done.
 - `agent-stack story <plan-run-id> --from end` says that you did all tasks by hand. The command starts a new end run.
 
-`--from` changes no commit and no file of the work tree. A number that is not a task of the plan is refused.
+`--from` changes no commit and no file of the work tree. It is refused while files are not committed, because they may be the
+work of the stopped run, and when the number is not a task of the plan.
 
 **Exit codes of `story`.** 0: the story is done, or was done before. 1: refused, aborted, or a state that needs `--from`. 3: a
 run stopped, or the end run is red; a human answers.

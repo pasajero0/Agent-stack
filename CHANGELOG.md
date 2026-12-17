@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.7.1 (unreleased)
+## 0.7.1 — The runner runs a whole story: the tasks of a plan one after the other, then one review and the full tests
 
-The runner runs a whole story: the tasks of a plan one after the other, then one review and the full tests.
+Run `agent-stack update` after the upgrade. It names what is missing in the switchboard for a story.
 
 - **`agent-stack story <plan-run-id> [--from <n>|end]`** (ADR 0021). It runs the tasks of an accepted plan one after the other,
   each as a usual run. Then an end run reviews the whole story. If the end run is red, a fix run follows, up to `fixes` times.
