@@ -18,7 +18,8 @@ function childEnv() {
   return env;
 }
 
-function groupAlive(pid) {
+/** The process group `pid` has a process: `kill(-pid, 0)` works, or the group belongs to another user (EPERM). */
+export function groupAlive(pid) {
   try {
     process.kill(-pid, 0);
     return true;
