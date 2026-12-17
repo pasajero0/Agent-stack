@@ -1,4 +1,4 @@
-import { chmodSync, linkSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, linkSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { board, cleanProjects, copy, WORKFLOWS, project, ROLES } from "../runner/fixtures.js";
@@ -117,7 +117,10 @@ describe("switchboard.json: the index", () => {
     put(dir, "Switchboard.json", JSON.stringify({ workflows: "./workflows.json", roles: "./roles.json" }));
     const r = await board(dir);
     expect(r.code).toBe(1);
-    expect(r.text).toContain("must be named exactly switchboard.json");
+    // A disk that ignores case (macOS) reads Switchboard.json as the index and says how it must be named;
+    // a disk that keeps case apart (Linux) has no switchboard.json at all. Both are right refusals.
+    if (existsSync(join(dir, BOARD, "switchboard.json"))) expect(r.text).toContain("must be named exactly switchboard.json");
+    else expect(r.text).toContain("switchboard.json: the file is missing; write");
   });
 
   it("a named file with another hard link is a mistake", async () => {

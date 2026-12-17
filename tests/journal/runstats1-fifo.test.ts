@@ -1,11 +1,9 @@
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildCli, removeBuild } from "../built-cli.js";
 import { execFileSync, spawnSync } from "../child-env.js";
-
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 // A blocking read of a FIFO cannot be stopped by a vitest timeout, so the built command runs in a child that is killed.
 describe("runstats1 fifo", () => {
@@ -13,18 +11,12 @@ describe("runstats1 fifo", () => {
   let project = "";
 
   beforeAll(() => {
-    const cache = join(repoRoot, "node_modules", ".cache");
-    mkdirSync(cache, { recursive: true });
-    build = mkdtempSync(join(cache, "runstats1-fifo-"));
-    execFileSync("pnpm", ["exec", "tsup", "--out-dir", join(build, "dist")], { cwd: repoRoot, stdio: "pipe" });
-    mkdirSync(join(build, "bin"));
-    copyFileSync(join(repoRoot, "bin", "cli.mjs"), join(build, "bin", "cli.mjs"));
-    for (const d of ["mcp", "templates"]) symlinkSync(join(repoRoot, d), join(build, d));
+    build = buildCli("runstats1-fifo-").dir;
     project = mkdtempSync(join(tmpdir(), "runstats1-fifo-project-"));
   }, 180_000);
 
   afterAll(() => {
-    if (build) rmSync(build, { recursive: true, force: true });
+    removeBuild(build);
     if (project) rmSync(project, { recursive: true, force: true });
   });
 

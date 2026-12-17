@@ -1,9 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { fileURLToPath } from "node:url";
-import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { startCommand } from "../../src/commands/start.js";
-import { cleanEnv, spawnSync } from "../child-env.js";
 import { quiet } from "./cycle-fixtures.js";
 import { cleanProjects } from "./fixtures.js";
 import { cleanFakes, fake, roleRepo } from "./role-fixtures.js";
@@ -49,20 +45,5 @@ describe("agent-stack start <workflow> <text> (brief 21, point 1)", () => {
     const r = await start(roleRepo(), "tsak", "x");
     expect(r.code).toBe(1);
     expect(r.text).toContain('did you mean "task"?');
-  });
-
-  it("the built CLI: the old command and the old flag are gone, and start with one argument is refused", () => {
-    const bin = fileURLToPath(new URL("../../bin/cli.mjs", import.meta.url));
-    if (!existsSync(join(dirname(bin), "..", "dist", "index.js"))) throw new Error("run pnpm build first: this test runs the built CLI");
-    const cli = (...args: string[]) => spawnSync(process.execPath, [bin, ...args], { cwd: roleRepo(), encoding: "utf8", env: cleanEnv(fake([]).env), timeout: 60_000 });
-    const old = cli("task-cycle", "x");
-    expect(old.status).not.toBe(0);
-    expect(old.stderr).toContain("unknown command");
-    const flag = cli("start", "task", "x", "--pipeline", "spec");
-    expect(flag.status).not.toBe(0);
-    expect(flag.stderr).toContain("unknown option");
-    const one = cli("start", "task");
-    expect(one.status).toBe(1);
-    expect(one.stdout).toContain('agent-stack start task "fix the sum"');
   });
 });

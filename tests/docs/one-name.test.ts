@@ -29,7 +29,7 @@ interface Allowed {
 const ALLOWED: Allowed[] = [
   { file: /^src\/switchboard\/old-names\.ts$/, line: /pipelines?/i, why: OLD_BOARD },
   { file: /^tests\/switchboard\/old-names\.test\.ts$/, line: /pipelines?|task-cycle/i, why: OLD_BOARD },
-  { file: /^tests\/runner\/start-names\.test\.ts$/, line: /task-cycle|--pipeline|pipelines?/i, why: "the test that the old command and flag are gone" },
+  { file: /^tests\/runner\/start-built-cli\.test\.ts$/, line: /task-cycle|--pipeline|pipelines?/i, why: "the test that the old command and flag are gone" },
   { file: /^src\/roles\/diff\.ts$/, line: /src\/run\/flows\/task-cycle/, why: "the old driver: the path of the file this one copies" },
   { file: /^templates\/claude\/skills\/drive\/SKILL\.md$/, line: /pipeline/i, why: "the old driver (`agent-stack run`) is called the pipeline driver" },
 ];

@@ -30,6 +30,10 @@ const SLOW = [
   "tests/run/claude-abort.test.ts",
   // runstats1: builds the command with tsup and runs it in a child that is killed after 8 s (a FIFO must not hang it).
   "tests/journal/runstats1-fifo.test.ts",
+  // start-built-cli: builds the command with tsup (a clean checkout has no dist/) and runs it in child processes.
+  "tests/runner/start-built-cli.test.ts",
+  // code-is-no-human-built: builds the command with tsup (a clean checkout has no dist/) and runs it as a step of a run.
+  "tests/runner/code-is-no-human-built.test.ts",
   "tests/eval/**/*.test.ts",
   "tests/scripts/defect-causes-cli.test.ts",
   // blocks plan step 3: move-layers builds git repos in temp folders and spawns node and git.
