@@ -6,9 +6,9 @@
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { BOARD_DIR, INDEX_FILE, SCHEMA_DIR, isPlainName } from "../line/switchboard/index-file.js";
-import { schemaDir } from "../line/switchboard/shape.js";
-import { isBuiltIn } from "../line/switchboard/words.js";
+import { BOARD_DIR, INDEX_FILE, SCHEMA_DIR, isPlainName } from "../switchboard/index-file.js";
+import { schemaDir } from "../switchboard/shape.js";
+import { isBuiltIn } from "../switchboard/words.js";
 import { isRecord } from "../utils/is-record.js";
 import { log } from "../utils/logger.js";
 import type { GeneratedFile } from "./types.js";
@@ -58,7 +58,7 @@ function adaptSteps(steps: Step[], commands: Record<string, unknown>): Step[] {
 }
 
 /** The default pipelines with every name in a `run` list left out whose command is empty or missing; a step with no name left goes. Input is not changed. */
-function adaptPipelines(pipelines: unknown, commands: Record<string, unknown>): unknown {
+function adaptWorkflows(pipelines: unknown, commands: Record<string, unknown>): unknown {
   if (!isRecord(pipelines)) return pipelines;
   const out: Record<string, unknown> = {};
   for (const [name, p] of Object.entries(pipelines)) {
@@ -71,7 +71,7 @@ function adaptPipelines(pipelines: unknown, commands: Record<string, unknown>): 
 export function defaultFiles(commands: Record<string, unknown>, dir: string = defaultDir()): GeneratedFile[] {
   return ["switchboard.json", "pipelines.json", "roles.json", "gates.json"].map((name) => {
     const text = readFileSync(join(dir, name), "utf-8");
-    const content = name === "pipelines.json" ? JSON.stringify(adaptPipelines(JSON.parse(text), commands), null, 2) + "\n" : text;
+    const content = name === "pipelines.json" ? JSON.stringify(adaptWorkflows(JSON.parse(text), commands), null, 2) + "\n" : text;
     return { path: `${BOARD_DIR}/${name}`, content, action: "create" };
   });
 }
@@ -186,7 +186,7 @@ function missingEntries(projectDir: string, key: Key, file: string, have: Set<st
 }
 
 /** The names of the pipelines in the project's pipelines file, or null when it cannot be read. */
-function pipelineNames(projectDir: string, index: Record<string, unknown>): Set<string> | null {
+function workflowNames(projectDir: string, index: Record<string, unknown>): Set<string> | null {
   const file = index["pipelines"];
   if (typeof file !== "string" || !isPlainName(file)) return null;
   const pipelines = readObject(join(projectDir, BOARD_DIR, file));
@@ -201,7 +201,7 @@ export function unnamedLines(projectDir: string): string[] {
   try {
     const index = readObject(join(projectDir, BOARD_DIR, INDEX_FILE));
     if (index === null) return [];
-    const have = pipelineNames(projectDir, index);
+    const have = workflowNames(projectDir, index);
     const lines = KEYS.flatMap(([key, what]) => {
       const file = index[key];
       if (typeof file !== "string") return [`switchboard: the default has ${what}; your ${INDEX_FILE} names none — ${ADD}`];

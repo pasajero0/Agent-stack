@@ -25,7 +25,7 @@ You split work into parts. The task names a spec (then you write a plan) or an e
    Pipeline: task-cycle
    Criteria: AC-1, AC-2
    Text: what to do, so that a person who has not read the spec can do it.
-   Verify: pnpm vitest run tests/line/plan-check.test.ts
+   Verify: pnpm vitest run tests/checks/plan-check.test.ts
    ```
 
    `Pipeline:` is a pipeline that runs the command of the task (`task-cycle` or `docs`). `Criteria:` holds only criterion ids (`AC-<n>`). `Verify:` is one line; a note on the next line is not read.

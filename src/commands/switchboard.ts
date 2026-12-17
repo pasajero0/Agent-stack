@@ -3,9 +3,9 @@
  * mistake, and prints one line per pipeline, or with --diagram the Mermaid text. It only reads; it writes no file.
  */
 import { outOf } from "../utils/out-of.js";
-import { drawBoard, gatedName } from "../line/switchboard/diagram.js";
-import { loadBoard } from "../line/switchboard/load.js";
-import { checkRules } from "../line/switchboard/rules.js";
+import { drawBoard, gatedName } from "../switchboard/diagram.js";
+import { loadBoard } from "../switchboard/load.js";
+import { checkRules } from "../switchboard/rules.js";
 
 export interface SwitchboardOptions {
   diagram?: boolean;

@@ -12,7 +12,7 @@ import { cleanDeprecatedAction } from "./commands/clean-deprecated.js";
 import { acceptCommand } from "./commands/accept.js";
 import { resumeCommand } from "./commands/resume.js";
 import { switchboardCommand } from "./commands/switchboard.js";
-import { DEFAULT_PIPELINE, taskCycleCommand } from "./commands/task-cycle.js";
+import { DEFAULT_WORKFLOW, startCommand } from "./commands/start.js";
 import { metricsAction, metricsArchiveAction } from "./commands/metrics.js";
 import { toolVersion } from "./shared/tool-version.js";
 
@@ -111,9 +111,9 @@ program
   .description("Run one task through a pipeline of .agents/switchboard with Claude Code: a commit on this branch, or a stop for a human")
   .argument("<text>", "the task")
   .option("--verify <command>", "the command that proves the task")
-  .option("--pipeline <name>", "the name of a pipeline in the pipelines file of the switchboard", DEFAULT_PIPELINE)
+  .option("--pipeline <name>", "the name of a pipeline in the pipelines file of the switchboard", DEFAULT_WORKFLOW)
   .option("--after <run-id>", "the run a human accepted (agent-stack accept); a pipeline with a gate starts only with it")
-  .action(async (text: string, options) => process.exit(await taskCycleCommand(text, options)));
+  .action(async (text: string, options) => process.exit(await startCommand(text, options)));
 
 program
   .command("accept")

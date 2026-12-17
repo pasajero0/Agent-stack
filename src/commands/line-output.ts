@@ -1,5 +1,5 @@
 /** What `task-cycle` and `resume` print: a line per step, the end of the run, and how a human goes on after a stop. */
-import type { Answer, StepLine } from "../line/task-cycle/types.js";
+import type { Answer, StepLine } from "../runner/types.js";
 import { abortOnSignals } from "../run/adapters/process/signals.js";
 
 /** A command name says "(not run)" when no command of that name has an exit code. */

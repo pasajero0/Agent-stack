@@ -1,0 +1,72 @@
+/** The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing. */
+import { appendFileSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import type { Step } from "../switchboard/types.js";
+import type { Answer, CallInfo, Run, StepLine, StepRecord } from "../runner/types.js";
+
+/** A step with no role call says nothing about a model. */
+type CallFacts = { [K in keyof CallInfo]: CallInfo[K] | null };
+const NO_CALL: CallFacts = { model: null, effort: null, turns: null, calls: null, costUsd: null, tools: null, skillCalls: null, denials: null, tokens: null, warnings: [] };
+
+/** One note for each question a role asked a human; the journal line of the step and the warnings of the answer use it. */
+export const QUESTION_PREFIX = "question for a human: ";
+export const questionNotes = (record: { questions?: string[] }): string[] => (record.questions ?? []).map((q) => `${QUESTION_PREFIX}${q}`);
+
+/** The questions, then the notes of the role, then those of the rules of writes. */
+const notesOf = (call: CallFacts, record: StepRecord): string[] => [...questionNotes(record), ...(call.warnings ?? []), ...(record.warnings ?? [])];
+
+export function stepLine(run: Run, step: Step, record: StepRecord, took: { seconds: number; load: number | null }): StepLine {
+  const call: CallFacts = record.call ?? NO_CALL;
+  const role = step.role ?? null;
+  return {
+    type: "step",
+    time: new Date().toISOString(),
+    task: run.job.task.id,
+    pipeline: run.job.pipeline,
+    step: step.step,
+    attempt: record.attempt,
+    role,
+    agent: role === null ? null : (run.roles.get(role)?.agent ?? null),
+    model: call.model,
+    effort: call.effort,
+    seconds: took.seconds,
+    load: took.load,
+    turns: call.turns,
+    calls: call.calls,
+    cost: call.costUsd,
+    tools: call.tools,
+    skillCalls: call.skillCalls,
+    denials: call.denials,
+    tokens: call.tokens,
+    outcome: record.outcome,
+    reason: record.reason ?? null,
+    commands: record.commands ?? [],
+    commit: record.commit ?? null,
+    warnings: notesOf(call, record),
+  };
+}
+
+/** The last line: how the run ended. A refusal has none: nothing ran. */
+export function answerLine(job: { task: { id: string }; pipeline: string; after?: string }, answer: Exclude<Answer, { kind: "refused" }>): object {
+  const { steps, ...rest } = answer;
+  // `after`: the accepted run this run was started with; a run with no gate has no such key.
+  const after = job.after === undefined ? {} : { after: job.after };
+  return { type: "answer", time: new Date().toISOString(), task: job.task.id, pipeline: job.pipeline, ...after, ...rest, steps: steps.length };
+}
+
+/** The seconds, the cost and the number of role calls of the whole run; an unknown cost is said in words. */
+export function totalText(lines: StepLine[]): string {
+  // A role step that threw after its call has a role and no number of calls: its calls and cost are unknown.
+  const roleSteps = lines.filter((l) => l.role !== null);
+  const calls = roleSteps.reduce((a, l) => a + (l.calls ?? 0), 0);
+  const seconds = lines.reduce((a, l) => a + l.seconds, 0);
+  const costs = roleSteps.map((l) => (l.calls === null ? null : l.cost));
+  const cost = costs.some((c) => c === null) ? "not known for some calls" : `$${costs.reduce<number>((a, c) => a + (c ?? 0), 0).toFixed(2)}`;
+  const atLeast = roleSteps.some((l) => l.calls === null) ? "at least " : "";
+  return `total: ${seconds}s, ${atLeast}${calls} role call${calls === 1 ? "" : "s"}, cost ${cost}`;
+}
+
+export function appendLine(file: string, line: object): void {
+  mkdirSync(dirname(file), { recursive: true });
+  appendFileSync(file, `${JSON.stringify(line)}\n`);
+}

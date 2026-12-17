@@ -5,14 +5,14 @@
  * Exit codes: 0 done, 3 stop (a human answers again), 1 refused or aborted.
  */
 import { join } from "node:path";
-import { claudeRoles } from "../line/roles/call-role.js";
-import { insideClaudeCode, ownTerminal } from "../line/task-cycle/human.js";
-import { totalText } from "../line/task-cycle/journal.js";
-import { resumeLocked } from "../line/task-cycle/lock.js";
-import { jobOfState, prepareResume, type ResumePlan } from "../line/task-cycle/resume-checks.js";
-import { LINE_RUNS_DIR } from "../line/task-cycle/run-folder.js";
-import { STATE_FILE } from "../line/task-cycle/state.js";
-import type { Deps, StepLine } from "../line/task-cycle/types.js";
+import { claudeRoles } from "../roles/call-role.js";
+import { insideClaudeCode, ownTerminal } from "../guards/human.js";
+import { totalText } from "../journal/journal.js";
+import { resumeLocked } from "../runner/lock.js";
+import { jobOfState, prepareResume, type ResumePlan } from "../runner/resume-checks.js";
+import { LINE_RUNS_DIR } from "../journal/run-folder.js";
+import { STATE_FILE } from "../runner/state.js";
+import type { Deps, StepLine } from "../runner/types.js";
 import { askHuman } from "../utils/ask-human.js";
 import { outOf } from "../utils/out-of.js";
 import { ending, signalOf, stepText } from "./line-output.js";

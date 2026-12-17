@@ -1,0 +1,117 @@
+/** `agent-stack accept <run-id>`: reads the journal of a finished run, shows what it made, and writes the acceptance mark of a human. */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { git } from "../run/adapters/git/git.js";
+import { isRunId } from "../run/core/run-file/store.js";
+import { isRecord } from "../utils/is-record.js";
+import { insideClaudeCode, ownTerminal } from "../guards/human.js";
+import { QUESTION_PREFIX } from "../journal/journal.js";
+import { ACCEPTED_DIR, markPath, readMark, resolveCommit, type Mark } from "../guards/acceptance-mark.js";
+import { LINE_RUNS_DIR } from "../journal/run-folder.js";
+
+/** What the journal of a run says: the answer line, and each step line. */
+interface Read {
+  answer: Record<string, unknown> | null;
+  steps: Record<string, unknown>[];
+}
+
+function readJournal(file: string): Read {
+  const lines = readFileSync(file, "utf8").split("\n").filter((l) => l.trim() !== "");
+  const parsed = lines.flatMap((l) => {
+    try {
+      const v: unknown = JSON.parse(l);
+      return isRecord(v) ? [v] : [];
+    } catch {
+      return [];
+    }
+  });
+  const answers = parsed.filter((l) => l.type === "answer");
+  return { answer: answers.at(-1) ?? null, steps: parsed.filter((l) => l.type === "step") };
+}
+
+const textsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+/** The commits of the steps in order, each once; the last commit of the answer when no step line has one. */
+function commitsOf(read: Read): string[] {
+  const made = read.steps.flatMap((s) => (typeof s.commit === "string" ? [s.commit] : []));
+  const last = read.answer?.commit;
+  const all = made.length === 0 && typeof last === "string" ? [last] : made;
+  return [...new Set(all)];
+}
+
+/** The questions of the run for a human: the warnings of the steps and of the answer that are one. */
+function questionsOf(read: Read): string[] {
+  const all = [...read.steps, ...(read.answer === null ? [] : [read.answer])].flatMap((l) => textsOf(l.warnings));
+  return [...new Set(all.filter((w) => w.startsWith(QUESTION_PREFIX)))];
+}
+
+/** The files each commit changed, in the order of the commits, each once. Null with a reason when git cannot say. */
+function filesOf(dir: string, commits: string[]): { files: string[] } | { why: string } {
+  const files = new Set<string>();
+  for (const c of commits) {
+    // `-z --no-renames`: the names are the real names, not C-quoted, and a rename is a delete and an add.
+    const r = git(dir, ["diff", "--name-only", "--no-renames", "-z", `${c}^`, c]);
+    if (!r.ok) return { why: `git cannot list the files of commit ${c.slice(0, 7)} (${r.stderr.trim()}); nothing is accepted` };
+    for (const f of r.stdout.split("\0")) if (f !== "") files.add(f);
+  }
+  return { files: [...files] };
+}
+
+/** Why this run cannot be accepted; null when it can. */
+function problem(id: string, read: Read | null): string | null {
+  if (read === null) return `run ${id} is unknown: there is no journal in ${join(LINE_RUNS_DIR, id)}`;
+  const kind = read.answer?.kind;
+  if (kind !== "done") return `run ${id} is not done (its answer is ${typeof kind === "string" ? kind : "missing"}); only a done run can be accepted`;
+  return commitsOf(read).length === 0 ? `run ${id} made no commit; there is nothing to accept` : null;
+}
+
+/** `env` is the environment of the caller: the mark must come from a human at a terminal, never from inside Claude Code. */
+export function prepareAccept(dir: string, id: string, env: Record<string, string | undefined>): Prepared {
+  if (insideClaudeCode(env)) return refused(ownTerminal(`agent-stack accept ${id}`));
+  const file = join(dir, LINE_RUNS_DIR, id, "journal.jsonl");
+  const read = isRunId(id) && existsSync(file) ? readJournal(file) : null;
+  const why = problem(id, read);
+  if (why !== null || read === null) return refused(why ?? `run ${id} is unknown`);
+  // A mark that cannot be read, or is not a mark of this run, is replaced; a good one is left as it is.
+  if ("mark" in readMark(dir, id)) return { kind: "already", lines: [`run ${id} is already accepted: ${ACCEPTED_DIR}/${id}.json; nothing is changed`] };
+  return prepared(dir, id, read);
+}
+
+/** What `agent-stack accept` found, before anything is written: a refusal, a mark that is already there, or what a yes would accept. */
+export type Prepared = { kind: "refused" | "already"; lines: string[] } | { kind: "ready"; lines: string[]; mark: Mark };
+
+const refused = (line: string): Prepared => ({ kind: "refused", lines: [line] });
+
+/** The commits of the run as full shas; a word that is no commit (the journal can be forged) never reaches another git command. */
+function resolveAll(dir: string, id: string, read: Read): { commits: string[] } | { why: string } {
+  const resolved = commitsOf(read).map((c) => ({ c, full: resolveCommit(dir, c) }));
+  const bad = resolved.find((r) => r.full === null);
+  if (bad !== undefined) return { why: `run ${id} names "${bad.c.slice(0, 40)}" as a commit, and it is not a commit of this repository; nothing is accepted` };
+  return { commits: resolved.map((r) => r.full ?? "") };
+}
+
+/** What a yes would accept: the mark to write and the lines that show it. Nothing is written here. */
+function prepared(dir: string, id: string, read: Read): Prepared {
+  const found = resolveAll(dir, id, read);
+  if ("why" in found) return refused(found.why);
+  const { commits } = found;
+  const changed = filesOf(dir, commits);
+  if ("why" in changed) return refused(changed.why);
+  const pipeline = typeof read.answer?.pipeline === "string" ? read.answer.pipeline : "";
+  const mark: Mark = { run: id, pipeline, commits, files: changed.files, time: new Date().toISOString() };
+  const lines = [
+    `accept run ${id}`,
+    `pipeline: ${pipeline}`,
+    ...commits.map((c) => `commit: ${c}`),
+    ...changed.files.map((f) => `file: ${f}`),
+    ...questionsOf(read),
+  ];
+  return { kind: "ready", lines, mark };
+}
+
+/** Writes the mark, after the yes of a human; a bad mark of the same run is replaced. Returns the path shown to the human. */
+export function writeMark(dir: string, mark: Mark): string {
+  mkdirSync(join(dir, ACCEPTED_DIR), { recursive: true });
+  writeFileSync(markPath(dir, mark.run), JSON.stringify(mark, null, 2) + "\n");
+  return `${ACCEPTED_DIR}/${mark.run}.json`;
+}

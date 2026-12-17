@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defaultFiles, installSwitchboard, unnamedLines, writeSchemas } from "../../src/claude/switchboard-default.js";
-import { loadBoard } from "../../src/line/switchboard/load.js";
+import { loadBoard } from "../../src/switchboard/load.js";
 import { generateCommand } from "../../src/commands/generate.js";
 import { updateCommand } from "../../src/commands/update.js";
 import { pinPlatform } from "./pin-platform.js";
@@ -17,7 +17,7 @@ const BOARD_FILES = ["switchboard.json", "pipelines.json", "roles.json", "gates.
 
 type Steps = { step: string; run?: string[]; role?: string; onRed?: string }[];
 const stepsOf = (p: unknown, name: string): Steps => (p as Record<string, { steps: Steps }>)[name]!.steps;
-const defaultPipelines = (): unknown => JSON.parse(readFileSync(join(ROOT, "templates/switchboard/default/pipelines.json"), "utf-8"));
+const defaultWorkflows = (): unknown => JSON.parse(readFileSync(join(ROOT, "templates/switchboard/default/pipelines.json"), "utf-8"));
 
 describe("the role texts of the line", () => {
   it.each(ROLE_TEXTS)("%s: the template is a role text with a name, a model and an effort", (name) => {
@@ -34,7 +34,7 @@ afterAll(() => {
 });
 
 /** The pipelines that `defaultFiles` makes from a default folder whose pipelines file is `pipelines`, for the commands given. */
-function adaptPipelines(pipelines: unknown, commands: Record<string, unknown>): unknown {
+function adaptWorkflows(pipelines: unknown, commands: Record<string, unknown>): unknown {
   const dir = mkdtempSync(join(tmpdir(), "board-default-"));
   made.push(dir);
   for (const n of BOARD_FILES) writeFileSync(join(dir, n), readFileSync(join(ROOT, "templates/switchboard/default", n)));
@@ -58,27 +58,27 @@ describe("the default switchboard in the templates", () => {
   });
 });
 
-describe("adaptPipelines: a name whose command is empty or missing leaves the run list", () => {
+describe("adaptWorkflows: a name whose command is empty or missing leaves the run list", () => {
   const full = { test: "t", lint: "l {file}", generate: ["g"], related: "r {files}" };
 
   it("all commands set: nothing changes", () => {
-    expect(adaptPipelines(defaultPipelines(), full)).toEqual(defaultPipelines());
+    expect(adaptWorkflows(defaultWorkflows(), full)).toEqual(defaultWorkflows());
   });
 
   it("no lint, no generate, no related: only test and task-verify stay, the empty steps go", () => {
-    const out = adaptPipelines(defaultPipelines(), { test: "t" });
+    const out = adaptWorkflows(defaultWorkflows(), { test: "t" });
     expect(stepsOf(out, "task-cycle").map((s) => s.step)).toEqual(["code", "checks", "norms", "review", "commit"]);
     expect(stepsOf(out, "task-cycle")[1]!.run).toEqual(["test", "task-verify"]);
   });
 
   it("an empty text, a list of empty texts and an empty list count as empty", () => {
-    const out = adaptPipelines(defaultPipelines(), { test: "  ", lint: [], generate: ["", " "], related: "" });
+    const out = adaptWorkflows(defaultWorkflows(), { test: "  ", lint: [], generate: ["", " "], related: "" });
     expect(stepsOf(out, "task-cycle")[1]!.run).toEqual(["task-verify"]);
     expect(stepsOf(out, "docs")[1]!.run).toEqual(["task-verify"]);
   });
 
   it("task-verify always stays, even when no command is set", () => {
-    const out = adaptPipelines(defaultPipelines(), {});
+    const out = adaptWorkflows(defaultWorkflows(), {});
     expect(stepsOf(out, "docs")[1]).toEqual({ step: "checks", run: ["task-verify"], onRed: "write" });
   });
 
@@ -91,7 +91,7 @@ describe("adaptPipelines: a name whose command is empty or missing leaves the ru
         { step: "commit" },
       ] },
     };
-    const out = adaptPipelines(pipelines, {});
+    const out = adaptWorkflows(pipelines, {});
     expect(stepsOf(out, "p")).toEqual([
       { step: "code", role: "implementer" },
       { step: "review", role: "code-reviewer", onRed: "code" },
@@ -101,7 +101,7 @@ describe("adaptPipelines: a name whose command is empty or missing leaves the ru
 
   it("an onRed to a removed step with no role step before it is dropped", () => {
     const pipelines = { p: { steps: [{ step: "gen", run: ["generate"] }, { step: "check", run: ["test"], onRed: "gen" }, { step: "commit" }] } };
-    const out = adaptPipelines(pipelines, { test: "t" });
+    const out = adaptWorkflows(pipelines, { test: "t" });
     expect(stepsOf(out, "p")).toEqual([{ step: "check", run: ["test"] }, { step: "commit" }]);
   });
 
@@ -115,7 +115,7 @@ describe("adaptPipelines: a name whose command is empty or missing leaves the ru
         { step: "commit" },
       ] },
     };
-    const out = adaptPipelines(pipelines, { test: "t" });
+    const out = adaptWorkflows(pipelines, { test: "t" });
     expect(stepsOf(out, "p").find((s) => s.step === "check")!.onRed).toBe("code");
   });
 

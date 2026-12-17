@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { generateCommand } from "../../src/commands/generate.js";
 import { switchboardCommand } from "../../src/commands/switchboard.js";
-import { taskCycle } from "../../src/line/task-cycle/cycle.js";
-import type { Answer } from "../../src/line/task-cycle/types.js";
-import { git, put, ok } from "../line/cycle-fixtures.js";
+import { runWorkflow } from "../../src/runner/cycle.js";
+import type { Answer } from "../../src/runner/types.js";
+import { git, put, ok } from "../runner/cycle-fixtures.js";
 import { pinPlatform } from "../claude/pin-platform.js";
 
 pinPlatform();
@@ -41,7 +41,7 @@ afterEach(() => {
 /** One run of task-cycle with a fake implementer that writes the work file. */
 async function start(): Promise<{ answer: Answer; calls: string[] }> {
   const calls: string[] = [];
-  const answer = await taskCycle(
+  const answer = await runWorkflow(
     { projectDir: dir, pipeline: "task-cycle", task: { id: "t1", text: "Write the work file", verify: "grep -q good work.txt" } },
     {
       callRole: async (call) => {
