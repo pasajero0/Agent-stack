@@ -8,6 +8,19 @@ export function refuse(message) {
 }
 
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The estimate of a run of the eval runner: `tries`, `usd` and the line it prints before the first try.
+ * The runner costs more a try: a writer and a reviewer, about $0.23 in the one live run that measured it.
+ */
+export function estimateOf(taskCount, k, runner) {
+  const tries = taskCount * k;
+  const usd = tries * (runner ? 0.25 : 0.1);
+  const text =
+    `${plural(taskCount, "task", "tasks")} × ${plural(k, "try", "tries")} = ${plural(tries, "try", "tries")}, ` +
+    `about $${usd.toFixed(2)} with the real claude${runner ? ", through the runner" : ""}.`;
+  return { tries, usd, text };
+}
 export const shown = (s) => String(s).replace(/[\u0000-\u001f\u007f-\u009f]/g, "?");
 export const round2 = (x) => Math.round(x * 100) / 100;
 export const pad2 = (n) => String(n).padStart(2, "0");

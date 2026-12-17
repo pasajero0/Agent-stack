@@ -1,0 +1,4 @@
+{
+  "spec": "Stage sum1. In src/numbers.js add mean(list): the average of the numbers of a list, and an error for an empty list. Two criteria. No new dependency; package.json does not change.",
+  "plan": "Write the plan of the accepted spec: two small tasks of the workflow task, each with its own new test file in test/."
+}

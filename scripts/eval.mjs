@@ -7,7 +7,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { checkProcessList, checkTasks, parseArgs, pickTasks } from "./eval/checks.mjs";
 import { handleSignals } from "./eval/child.mjs";
-import { plural, refuse } from "./eval/common.mjs";
+import { estimateOf, refuse } from "./eval/common.mjs";
 import { repoState, report, taskResult, tryLine } from "./eval/report.mjs";
 import { oneTry } from "./eval/try.mjs";
 
@@ -20,15 +20,13 @@ for (const id of opts.tasks) {
   if (!existsSync(join(tasksDir, id, "task.json"))) refuse(`--task ${id}: no ${id}/task.json in ${tasksDir}`);
 }
 if (!existsSync(join(REPO_ROOT, "dist", "index.js"))) refuse("dist/ is missing: run pnpm build first");
-const picked = pickTasks(tasksDir, opts.tasks);
-checkTasks(tasksDir, picked, opts.runner);
+const { picked, problems: pickProblems } = pickTasks(tasksDir, opts.tasks);
+if (pickProblems.length > 0) refuse(pickProblems.join("\n"));
+const taskProblems = checkTasks(tasksDir, picked, opts.runner);
+if (taskProblems.length > 0) refuse(taskProblems.join("\n"));
 
 // Estimate and start question (AC-2, AC-11).
-const tries = picked.length * opts.k;
-// The runner costs more a try: a writer and a reviewer, about $0.23 in the one live run that measured it.
-const estimate =
-  `${plural(picked.length, "task", "tasks")} × ${plural(opts.k, "try", "tries")} = ${plural(tries, "try", "tries")}, ` +
-  `about $${(tries * (opts.runner ? 0.25 : 0.1)).toFixed(2)} with the real claude${opts.runner ? ", through the runner" : ""}.`;
+const estimate = estimateOf(picked.length, opts.k, opts.runner).text;
 
 function readAnswer() {
   return new Promise((resolveAnswer) => {
