@@ -27,6 +27,16 @@ describe("agent-stack start <workflow> <text> (brief 21, point 1)", () => {
     expect(r.text).toContain('agent-stack start task "fix the sum"');
   });
 
+  it("a close name with no text gets the same refusal as with a text: the hint, the same words", async () => {
+    const withText = await start(roleRepo(), "tsak", "x");
+    const noText = await start(roleRepo(), "tsak", "");
+    expect(noText.code).toBe(1);
+    expect(noText.text).toContain('did you mean "task"?');
+    const same = 'has no workflow "tsak"; did you mean "task"? the workflows: task; for example: agent-stack start task "fix the sum"';
+    expect(noText.text).toContain(same);
+    expect(withText.text).toContain(same);
+  });
+
   it("a name that is not a workflow is refused, with the workflows and the example", async () => {
     const r = await start(roleRepo(), "nope", "x");
     expect(r.code).toBe(1);

@@ -3,7 +3,7 @@ import { dirtyPaths, git, headSha } from "../run/adapters/git/git.js";
 import { loadRunConfig } from "../run/core/config/config.js";
 import { loadBoard } from "../switchboard/load.js";
 import { checkRules, type Findings } from "../switchboard/rules.js";
-import { hint, START_EXAMPLE } from "../switchboard/suggest.js";
+import { unknownWorkflow } from "../switchboard/suggest.js";
 import { TASK_VERIFY } from "../switchboard/words.js";
 import { guardProblem, guardWarning } from "../guards/guard-check.js";
 import { watch, type Watched } from "../guards/watch.js";
@@ -65,13 +65,6 @@ function subFolder(dir: string): string | null {
   if (!prefix.ok || prefix.stdout.trim() === "") return null;
   const top = git(dir, ["rev-parse", "--show-toplevel"]);
   return `${dir} is a sub-folder of the repository; run agent-stack start in the root of the repository${top.ok ? `: ${top.stdout.trim()}` : ""}`;
-}
-
-/** The refusal of a name that is no workflow: the hint when a name is close, the workflows of the switchboard, and one example. */
-function unknownWorkflow(board: Board, name: string): string {
-  const names = [...board.workflows.keys()];
-  const close = hint(name, names).startsWith("did you mean") ? `${hint(name, names)} ` : "";
-  return `${board.files.workflows} has no workflow "${name}"; ${close}the workflows: ${names.join(", ")}; ${START_EXAMPLE}`;
 }
 
 function check(job: Job, deps: Deps, options: StartOptions): Started {

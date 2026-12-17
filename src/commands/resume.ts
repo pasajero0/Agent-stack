@@ -1,6 +1,6 @@
 /**
  * `agent-stack resume <run-id> [--comment "<text>"] [--allow-test <path>]... [--accept-norm "<reason>"]`: a stopped run of the
- * line goes on, with the answer of a human. It prints what `start` prints. `--allow-test` and `--accept-norm` are for a
+ * runner goes on, with the answer of a human. It prints what `start` prints. `--allow-test` and `--accept-norm` are for a
  * human at a terminal; so is a yes after a change of rule files (`Type yes:`).
  * Exit codes: 0 done, 3 stop (a human answers again), 1 refused or aborted.
  */

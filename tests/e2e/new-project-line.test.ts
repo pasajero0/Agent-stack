@@ -1,4 +1,4 @@
-/** Brief 18b: a project that `generate` just set up passes its own checks and starts the line, with no linter and no generator. */
+/** Brief 18b: a project that `generate` just set up passes its own checks and starts the runner, with no linter and no generator. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

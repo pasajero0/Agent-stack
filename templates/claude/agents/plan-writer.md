@@ -1,6 +1,6 @@
 ---
 name: plan-writer
-description: Splits accepted work for the line - a spec into tasks (PLAN.md), or an epic into stories (EPIC.md). Writes no code and no spec.
+description: Splits accepted work for the runner - a spec into tasks (PLAN.md), or an epic into stories (EPIC.md). Writes no code and no spec.
 model: opus
 effort: high
 tools: Read, Glob, Grep, Edit, Write

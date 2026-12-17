@@ -52,7 +52,7 @@ the runs of this repo, 20/11–02/12/2026 (`docs/metrics/runs.csv`).
 `run plan` plans a story and writes no code: it ends with a commit of the spec and the plan.
 `run story --from-plan <stage>` codes that committed plan later.
 
-The driver is made of three blocks: the **planner** (spec and plan), the **runner** (a list of tasks, one after
+The driver is made of three blocks: the **planner** (spec and plan), the **runner (old driver)** (a list of tasks, one after
 another) and the **task cycle** (implement, checks, review, commit). Each command combines them
 ([docs/architecture.md](docs/architecture.md)).
 The words are in [docs/GLOSSARY.md](docs/GLOSSARY.md) → Size ladder.

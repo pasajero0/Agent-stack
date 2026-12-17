@@ -63,6 +63,18 @@ describe("point 1: a file name with a non-ASCII byte", () => {
   });
 });
 
+describe("a journal with no workflow name in its answer (a run from before 0.7.0)", () => {
+  it("is refused with a line that says so, and no mark is written", async () => {
+    const dir = gatedRepo();
+    handJournal(dir, ID, { commits: [commitFile(dir, "spec.md", "a\n")], noWorkflow: true });
+    const r = await accept(dir, ID, { yes: true });
+    expect(r.code).toBe(1);
+    expect(r.text).toContain("names no workflow");
+    expect(r.text).toContain("before 0.7.0");
+    expect(existsSync(markPath(dir, ID))).toBe(false);
+  });
+});
+
 describe("point 2: accept asks before it writes", () => {
   function good(): string {
     const dir = gatedRepo();

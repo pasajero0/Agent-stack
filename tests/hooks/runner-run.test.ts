@@ -192,7 +192,7 @@ describe("the folder workflow-runs is closed exactly as the folder runs is (brie
     for (const input of [edit(join(dir, rel)), writeTool(join(dir, rel), "{}")]) {
       const r = runHook(dir, "guard-file.sh", input, asRun);
       expect(r.code).toBe(2);
-      expect(r.stderr).toContain("only agent-stack start writes there");
+      expect(r.stderr).toContain("only agent-stack start and resume write there");
     }
   });
 

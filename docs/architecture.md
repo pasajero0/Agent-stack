@@ -76,7 +76,7 @@ flowchart LR
 
 ### 3. Folders of `src/` and who may use whom
 
-One block is one folder. An import goes along an arrow only; dependency-cruiser holds it.
+One block is one folder. An import goes only where `.dependency-cruiser.cjs` allows it. The picture shows the main way. It leaves out five allowed imports: runner → guards, runner → switchboard, checks → switchboard, roles → switchboard and journal → switchboard. Roles never import the runner, and the runner never imports roles: the command hands them in.
 
 ```text
 src/
@@ -144,18 +144,18 @@ Source: ADR 0016; `src/run/flows/` (ADR 0019: the three blocks below are folders
 
 ```mermaid
 flowchart LR
-  planner["Planner<br/>scout → clarify → spec → plan"] -- "approved plan" --> runner["Runner<br/>base check → each task → measure → accept"]
+  planner["Planner<br/>scout → clarify → spec → plan"] -- "approved plan" --> runner["Runner (old driver)<br/>base check → each task → measure → accept"]
   runner -- "one task at a time" --> cycle["Task cycle<br/>implement → checks → review → related check → commit"]
 ```
 
 | Block | Does | Gates | Code in `src/run/flows/` |
 | --- | --- | --- | --- |
 | **Planner** | Writes the spec and the plan of a story; writes the rest of a plan again (replan). | answers, spec approval or spec merge, plan approval | `steps-scout.ts`, `steps-story.ts` (clarify), `steps-spec.ts`, `steps-plan.ts`, `replan.ts` |
-| **Runner** | Leads a run over a list of tasks, one after another. | measure (stops only when red), accept | `steps-task.ts` and `steps-story.ts` give the list of tasks; `steps-common.ts`, `gates/` |
+| **Runner (old driver)** | Leads a run over a list of tasks, one after another. | measure (stops only when red), accept | `steps-task.ts` and `steps-story.ts` give the list of tasks; `steps-common.ts`, `gates/` |
 | **Task cycle** | Does one task, with its retries (§3). | limit | `cycle/` |
 
 The blocks sit on a shared base: the run file, the model call, the process cleanup, keep-awake and the gates. The
-runner is not one module in the code yet (ADR 0016, amendment). It runs one task at a time by decision.
+runner of the old driver is not one module in the code (ADR 0016, amendment). It runs one task at a time by decision.
 
 ### How work enters
 
@@ -175,10 +175,10 @@ flowchart LR
 
 | Command | Blocks | Ends with |
 | --- | --- | --- |
-| `run task "<goal>"` | runner with one task | the accepted commit |
+| `run task "<goal>"` | Runner (old driver) with one task | the accepted commit |
 | `run plan "<goal>"` | planner | a commit of the spec and the plan, no code |
-| `run story "<goal>"` | planner, then runner, in one run | the accepted commits of the sub-tasks |
-| `run story --from-plan <stage>` | runner over the committed plan | the accepted commits of the sub-tasks |
+| `run story "<goal>"` | planner, then Runner (old driver), in one run | the accepted commits of the sub-tasks |
+| `run story --from-plan <stage>` | Runner (old driver) over the committed plan | the accepted commits of the sub-tasks |
 
 **Where the approved plan lives.** `run plan` writes it to `docs/specs/<stage>/subtasks.json`, next to `SPEC.md`,
 and commits it (`src/run/flows/planner/plan-commit.ts`). Git ignores `.claude/`, so only this copy can reach the base

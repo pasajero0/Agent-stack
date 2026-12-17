@@ -15,13 +15,13 @@
 - driver flows import core, adapters, blocks and flows: src/run/flows/*/**
 - driver reports import core and reports: src/run/reports/*/**
 - driver does not use the installer or the entry: src/run/*/*/* never imports src/commands, claude, detect, mcp, usage
-- driver does not use the line: src/run/* never imports src/runner, guards, checks, roles, switchboard, journal
+- driver does not use the runner: src/run/* never imports src/runner, guards, checks, roles, switchboard, journal
 - runner takes checks, guards, journal, switchboard: src/runner/** imports src/runner, checks, guards, journal, switchboard, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
 - checks takes guards, switchboard: src/checks/** imports src/checks, guards, switchboard, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
 - guards takes switchboard: src/guards/** imports src/guards, switchboard, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
 - roles takes guards, switchboard: src/roles/** imports src/roles, guards, switchboard, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
 - journal takes switchboard: src/journal/** imports src/journal, switchboard, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
-- switchboard takes nothing of the line: src/switchboard/** imports src/switchboard, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
+- switchboard takes nothing of the runner: src/switchboard/** imports src/switchboard, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
 
 ### Where a new thing goes
 
@@ -132,7 +132,7 @@ Layer: guards takes switchboard
 - `task-paths.ts` — The files of a task: the one rule for every place of the runner that lists them.
 - `unchecked.ts` — Code that no check saw: the run still ends as done, but it has no guarantees.
 - `watch.ts` — What the program watches while a task runs: the files that hold its rules, the branch, HEAD, and a role that must not write.
-- `work-tree.ts` — The tree of the work tree for the line.
+- `work-tree.ts` — The tree of the work tree for the runner.
 - `writes.ts` — What a role may write: the kind of each changed file against `writes` in the roles file, then the rules against the base.
 
 ### src/journal
@@ -453,7 +453,7 @@ Layer: shared kernel takes only helpers
 
 ### src/switchboard
 
-Layer: switchboard takes nothing of the line
+Layer: switchboard takes nothing of the runner
 
 - `diagram.ts` — Draws the Board as Mermaid text: a box per step in order, an arrow back per onRed, a hexagon for the stops.
 - `index-file.ts` — The index of the switchboard, `switchboard.json`: which files the switchboard is made of, and the checks of its paths.
@@ -461,7 +461,7 @@ Layer: switchboard takes nothing of the line
 - `old-names.ts` — The names of the switchboard before 0.7.0: a switchboard that still has one is refused with one line that says what to rename.
 - `rules.ts` — Rules 2 to 8 of the switchboard: the checks that cross two places (a step and a role, a step and gates.json).
 - `shape.ts` — Checks the shape of a switchboard file against its JSON Schema (ajv) and turns each ajv error into one line.
-- `suggest.ts` — The hint at the end of a message about a word that is not allowed: the nearest allowed word, or the list.
+- `suggest.ts` — —
 - `types.ts` — The shapes the switchboard files are read into: only what the checks and the diagram need.
 - `words.ts` — The words of the switchboard files that the rules check and the runner acts on.
 
@@ -701,7 +701,7 @@ Files allowed to call `recordGate`:
 - `src/run/flows/task-cycle/replace-verify.ts`
 
 - one-entry violations: 0
-- files without a header: 0
+- files without a header: 1
 - duplicate rule list pairs: 0
 - blocks without a test that names them: 4
 

@@ -8,10 +8,10 @@
 const TYPE_ONLY = ["type-only"];
 const LOCAL = ["local"]; // a file of this repo, inside src or outside it (npm and node: modules have other types)
 const DRIVER_FILE = "^src/run/(?:core|adapters|blocks|flows|reports)/[^/]+/";
-// The files of blocks and core that the folders of the line may import (ADR 0020): by name, never a folder, and none that takes Ctx.
+// The files of blocks and core that the folders of the runner may import (ADR 0020): by name, never a folder, and none that takes Ctx.
 const LINE_FILES = ["^src/run/blocks/check/(?:checks|frozen-config|frozen-manifest|related-files|test-files)\\.ts$", "^src/run/core/config/(?:allow-list|config|gates-raw)\\.ts$", "^src/run/core/rules/(?:schemas|schemas-parse)\\.ts$", "^src/run/core/run-file/store\\.ts$"];
 
-// The six folders of the line (brief 21): one block of the map is one folder of src/.
+// The six folders of the runner (brief 21): one block of the map is one folder of src/.
 const LINE_FOLDER = "^src/(?:runner|guards|checks|roles|switchboard|journal)/";
 // Who may import whom as a run-time value (a type-only import is free). Every folder may also use src/run/adapters, src/utils,
 // src/shared and the files of LINE_FILES. The runner never imports roles: the command hands them in.
@@ -30,7 +30,7 @@ function lineFolderRules() {
     const list = takes.length > 0 ? takes.join(", ") + ", " : "";
     return {
       name,
-      comment: `${folder} takes ${takes.length > 0 ? takes.join(", ") : "nothing of the line"}: src/${folder}/** imports src/${folder}, ${list}src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names`,
+      comment: `${folder} takes ${takes.length > 0 ? takes.join(", ") : "nothing of the runner"}: src/${folder}/** imports src/${folder}, ${list}src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names`,
       severity: "error",
       from: { path: `^src/${folder}/` },
       to: { path: "^src/", pathNot: [`^src/(?:${own}|utils|shared|run/adapters)/`, ...LINE_FILES], dependencyTypesNot: TYPE_ONLY },
@@ -110,7 +110,7 @@ module.exports = {
     },
     {
       name: "driver-does-not-use-the-line",
-      comment: "driver does not use the line: src/run/* never imports src/runner, guards, checks, roles, switchboard, journal",
+      comment: "driver does not use the runner: src/run/* never imports src/runner, guards, checks, roles, switchboard, journal",
       severity: "error",
       from: { path: "^src/run/" },
       to: { path: LINE_FOLDER, dependencyTypesNot: TYPE_ONLY },

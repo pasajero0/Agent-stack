@@ -208,7 +208,7 @@ export async function resumeLocked(job: Job, deps: Deps, plan: ResumePlan): Prom
   }
 }
 
-const SANDBOX = "the line cannot write .claude/tmp/workflow-runs: it does not run inside the sandbox of Claude Code; start it in your own terminal";
+const SANDBOX = "the runner cannot write .claude/tmp/workflow-runs: it does not run inside the sandbox of Claude Code; start it in your own terminal";
 
 /** The refusal for an error that says the folder is closed (EPERM, EACCES, EROFS: the sandbox closes it to Bash); null for any other error. */
 function closedFolder(e: unknown): Answer | null {

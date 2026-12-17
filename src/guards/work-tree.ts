@@ -1,5 +1,5 @@
 /**
- * The tree of the work tree for the line. As `workTree` of the old driver, with one more step: the temporary copy of the index
+ * The tree of the work tree for the runner. As `workTree` of the old driver, with one more step: the temporary copy of the index
  * gets the mtime of the real index, rounded down to the whole second. A copy has a new mtime; git then trusts the stat data of
  * its entries and misses a change of the same size in the same second as the last write of the index ("racily clean").
  */

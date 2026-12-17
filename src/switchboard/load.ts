@@ -120,7 +120,7 @@ function indexFiles(dir: string, mistakes: string[]): Files | null {
   }
   const read = readJson(dir, `${BOARD_DIR}/${INDEX_FILE}`, INDEX_FILE, mistakes);
   if (!read.ok) return null;
-  const old = oldNameMistake(read.value);
+  const old = oldNameMistake(read.value, join(dir, BOARD_DIR));
   if (old !== null) {
     mistakes.push(old);
     return null;

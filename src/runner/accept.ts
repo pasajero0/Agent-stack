@@ -62,6 +62,8 @@ function problem(id: string, read: Read | null): string | null {
   if (read === null) return `run ${id} is unknown: there is no journal in ${join(WORKFLOW_RUNS_DIR, id)}`;
   const kind = read.answer?.kind;
   if (kind !== "done") return `run ${id} is not done (its answer is ${typeof kind === "string" ? kind : "missing"}); only a done run can be accepted`;
+  const name = read.answer?.workflow;
+  if (typeof name !== "string" || name === "") return `run ${id} names no workflow in its answer (a run from before 0.7.0); nothing is accepted`;
   return commitsOf(read).length === 0 ? `run ${id} made no commit; there is nothing to accept` : null;
 }
 

@@ -1,4 +1,4 @@
-/** Brief 11, point 1: the line says at each start whether the guard of the switchboard is registered; if not, the result has no guarantees. */
+/** Brief 11, point 1: the runner says at each start whether the guard of the switchboard is registered; if not, the result has no guarantees. */
 import { chmodSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";

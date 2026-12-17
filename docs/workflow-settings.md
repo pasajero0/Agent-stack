@@ -1,5 +1,7 @@
 # Workflow settings: steps, stops and cycles as data (draft, 2026-12-14)
 
+This is a design note of 2026-12-14. It does not describe what `src/runner` does today; `docs/architecture.md` does.
+
 Status: a design sketch from the chat with the Owner. The points marked "Decided" are decided; the rest is not.
 Part of `docs/factory-contract.md` §4.
 The format below is an example; JSON or YAML is open decision 1.

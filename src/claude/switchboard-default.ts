@@ -202,7 +202,7 @@ export function unnamedLines(projectDir: string): string[] {
   try {
     const index = readObject(join(projectDir, BOARD_DIR, INDEX_FILE));
     if (index === null) return [];
-    const old = oldNameMistake(index);
+    const old = oldNameMistake(index, join(projectDir, BOARD_DIR));
     if (old !== null) return [old];
     const have = workflowNames(projectDir, index);
     const lines = KEYS.flatMap(([key, what]) => {

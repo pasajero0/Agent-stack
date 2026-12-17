@@ -5,7 +5,7 @@
  */
 import { join } from "node:path";
 import { loadBoard } from "../switchboard/load.js";
-import { START_EXAMPLE } from "../switchboard/suggest.js";
+import { START_EXAMPLE, unknownWorkflow } from "../switchboard/suggest.js";
 import { claudeRoles } from "../roles/call-role.js";
 import { runWorkflowLocked } from "../runner/lock.js";
 import { WORKFLOW_RUNS_DIR } from "../journal/run-folder.js";
@@ -74,6 +74,10 @@ function noText(projectDir: string, workflow: string, out: (line: string) => voi
   if (board === null) {
     out(`refused: give the task text after the workflow name "${workflow}", and fix the switchboard first`);
     for (const m of mistakes) out(m);
+    return;
+  }
+  if (!board.workflows.has(workflow)) {
+    out(`refused: ${unknownWorkflow(board, workflow)}`);
     return;
   }
   out(`refused: give the task text after the workflow name "${workflow}"; the workflows: ${[...board.workflows.keys()].join(", ")}; ${START_EXAMPLE}`);

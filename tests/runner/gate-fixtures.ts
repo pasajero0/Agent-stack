@@ -77,14 +77,14 @@ export function commitFile(dir: string, rel: string, text: string): string {
 export function handJournal(
   dir: string,
   id: string,
-  o: { workflow?: string; kind?: string; commits?: string[]; questions?: string[]; noAnswer?: boolean } = {},
+  o: { workflow?: string; kind?: string; commits?: string[]; questions?: string[]; noAnswer?: boolean; noWorkflow?: boolean } = {},
 ): void {
   const commits = o.commits ?? [];
   const steps = commits.map((c, i) => ({ type: "step", task: id, workflow: o.workflow ?? "spec", step: `s${i}`, outcome: "ok", commit: c, warnings: [] }));
   const asked = (o.questions ?? []).map((q) => `question for a human: ${q}`);
   const first = steps[0];
   if (first !== undefined) first.warnings = asked;
-  const answer = { type: "answer", task: id, workflow: o.workflow ?? "spec", kind: o.kind ?? "done", commit: commits.at(-1) ?? null, steps: steps.length, warnings: asked };
+  const answer = { type: "answer", task: id, ...(o.noWorkflow === true ? {} : { workflow: o.workflow ?? "spec" }), kind: o.kind ?? "done", commit: commits.at(-1) ?? null, steps: steps.length, warnings: asked };
   const lines = o.noAnswer === true ? steps : [...steps, answer];
   const file = join(dir, WORKFLOW_RUNS_DIR, id, "journal.jsonl");
   mkdirSync(join(file, ".."), { recursive: true });

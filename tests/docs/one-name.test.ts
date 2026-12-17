@@ -14,6 +14,7 @@ const OLD = /task-cycle|taskCycle|pipeline|line-runs|src\/line/i;
 
 const FOLDERS = ["runner", "guards", "checks", "roles", "switchboard", "journal"];
 const COMMANDS = ["start", "accept", "resume", "switchboard"].map((c) => `src/commands/${c}.ts`);
+// Apart from glossary-words.test.ts: that one counts the rename of the old driver against a baseline; this one allows zero.
 const SCOPE = [...FOLDERS.map((f) => `src/${f}`), ...FOLDERS.map((f) => `tests/${f}`), "templates/switchboard", "templates/claude", ...COMMANDS];
 
 /** The old name of the switchboard files and keys: the one place that refuses them, and the tests of that refusal. */
@@ -56,6 +57,11 @@ function found(): string[] {
 }
 
 describe("one name for one thing (brief 21, point 5)", () => {
+  it("every entry of SCOPE exists, so a moved folder cannot leave the scan in silence", () => {
+    const missing = SCOPE.filter((p) => !statSync(join(ROOT, p), { throwIfNoEntry: false }));
+    expect(missing).toEqual([]);
+  });
+
   it("the files are read", () => {
     expect(files.length).toBeGreaterThan(100);
     expect(files).toContain("src/commands/start.ts");

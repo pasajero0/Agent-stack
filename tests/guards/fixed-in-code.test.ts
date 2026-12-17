@@ -171,7 +171,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/switchboard/index-file.ts", kind: "path", text: ".agents/switchboard", why: "the folder of the switchboard: the one place that names it" },
   { file: "src/switchboard/index-file.ts", kind: "path", text: ".agents", why: "the check that the parent folder of the switchboard is not a link" },
   { file: "src/guards/work-tree.ts", kind: "path", text: ":(exclude).claude/tmp", why: "the tree of the work tree leaves out the temporary files of the runner, as the old driver does" },
-  { file: "src/runner/lock.ts", kind: "path", text: ".claude", why: "the lock and the run folders of the old driver, `.claude/tmp/runs`: the line shares its lock" },
+  { file: "src/runner/lock.ts", kind: "path", text: ".claude", why: "the lock and the run folders of the old driver, `.claude/tmp/runs`: the runner shares its lock" },
   { file: "src/journal/run-folder.ts", kind: "path", text: ".claude", why: "the folder of the runs of the runner, `.claude/tmp/workflow-runs`: the one place that names it; the hooks read the same path" },
   { file: "src/guards/guard-check.ts", kind: "path", text: ".claude/settings.json", why: "the settings where the guard of the switchboard must be registered" },
   { file: "src/guards/guard-check.ts", kind: "path", text: ".claude/settings.local.json", why: "the personal settings: `disableAllHooks` may be set there" },

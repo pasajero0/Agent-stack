@@ -196,7 +196,7 @@ it here first.
 - **Schema folder (`.agents/switchboard/schema/`)** — the four JSON Schema files of the switchboard. The package owns it:
   `generate`, `init` and `update` rewrite a file of it when its bytes differ, also when the switchboard exists. The index
   does not name its files, and the check skips the folder. A human does not edit it.
-- **Plan of a workflow (`PLAN.md`)** — the tasks of a story for the runner, beside `SPEC.md`: for each task its workflow,
+- **Plan of a story (`PLAN.md`)** — the tasks of a story for the runner, beside `SPEC.md`: for each task its workflow,
   its criteria, its text and one verify command. A human accepts it and starts the tasks one by one. It is not the
   `subtasks.json` of the driver.
 - **Built-in run name** — a name in a `run` list of a step that is no command of `gates.json`: the runner runs it itself.
@@ -244,7 +244,7 @@ it here first.
   the measure, the file (for `maxFileLines`), the accepted value, the branch, the run, the reason and the time. They are read
   from the output of `.claude/bin/health`, never from `health.jsonl`. The step `norms` is ok when each broken measure is
   accepted on this branch with a value not smaller than the value now; the answer then has a warning with the file, the value and
-  the reason. A file that cannot be read accepts nothing, and the stop says so. A name of the runner `SLO broken:` that no measure
+  the reason. A file that cannot be read accepts nothing, and the stop says so. A line `SLO broken:` that no measure
   was read for (an `over limit:` line counts only for a file of the work tree, with ` base ` once) is never accepted.
 - **Epic file (`EPIC.md`)** — `docs/epics/<name>/EPIC.md`: the stories of an epic in order, each with its stage id.
 - **Index (`switchboard.json`)** — the one file of the switchboard that names its other files (`workflows`, `roles`, and
@@ -275,7 +275,7 @@ The words of the runner. The old driver keeps its own words (**Task cycle** (old
 The word "orchestrator" is not used: in the industry it names who decides the order, and here that is the runner.
 
 - **Workflow** (рабочий процесс) — the order of steps, written in the switchboard (`workflows.json`): `task`, `spec`, `plan`,
-  `docs`, `epic`. A workflow is a name and a list of steps. Not "workflow", and not "task cycle". The command that
+  `docs`, `epic`. A workflow is a name and a list of steps. Not "pipeline", and not "task cycle". The command that
   runs one is `agent-stack start <workflow> "<text>"`.
 - **Runner** (линия) — the program that leads a run through the steps of its workflow: it stops, goes on after a human,
   and holds every guard. It is the folders `src/runner/`, `guards/`, `checks/`, `roles/`, `switchboard/` and `journal/`.
@@ -554,11 +554,16 @@ The word "orchestrator" is not used: in the industry it names who decides the or
 
 ## Evals
 
-- **Eval task** — one regression case for the driver: `evals/tasks/<id>/task.json` and a tiny fixture repo. It
-  names a mode, a description, the outcome the driver must reach and a check command, and may name the routing
-  cell of its first implement call. Not a *task* of a plan.
+- **Eval task** — one regression case for the driver and the runner: `evals/tasks/<id>/task.json` and a tiny
+  fixture repo. It names a mode, a description, the outcome the driver must reach and a check command, and may
+  name the routing cell of its first implement call. Not a *task* of a plan.
+- **Runner object** — the optional `runner` key of `task.json`: the `workflow` to start (default `task`), the
+  `expect`ed outcome (`done`, or `stop <name>` with a stop name of the runner) and the `check` (default: the
+  task's own). `scripts/eval.mjs --runner` refuses a picked task that has none.
 - **Eval runner** — `scripts/eval.mjs`: runs each eval task k times, each time in a fresh temp copy with the
   harness deployed, and writes a results file under `evals/results/`. It never changes this repo's code or runs.
+  It runs the driver (`run task`), or with `--runner` the runner (`start <workflow>`, on a branch `work`; the
+  results file then says `program: runner`). The runner never gets an answer of a human: a stop stays a stop.
 - **Try** — one run of one eval task by the eval runner, from a fresh temp copy to the check. Not an *attempt*:
   an attempt is one pass of implement → checks → review inside a run.
 - **pass@1** — the share of tries that passed. For a task: passes / tries; in total: all passes / all tries.

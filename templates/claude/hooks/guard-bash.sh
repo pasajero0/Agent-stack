@@ -41,7 +41,7 @@ DRIVER='(agent-stack|(node[[:space:]]+)?[^[:space:];&|]*bin/cli\.mjs)[[:space:]]
 cmd_trim=$cmd
 while [ "${cmd_trim%$'\n'}" != "$cmd_trim" ]; do cmd_trim=${cmd_trim%$'\n'}; done
 cmd_unquoted=$(printf '%s' "$cmd_trim" | tr '\n' '\001' | sed -E "s/\"[^\"]*\"//g; s/'[^']*'//g" | tr '\001' ';')
-# A subagent (agent_id in the hook input) or a role of the driver or the line (AGENT_STACK_RUN) does not delete: it marks the
+# A subagent (agent_id in the hook input) or a role of the driver or the runner (AGENT_STACK_RUN) does not delete: it marks the
 # file "@deprecated delete: <reason>", and a human deletes all marked files at the end, in one step. Refused: rm, rmdir, unlink,
 # git rm, git clean (not -n / --dry-run), find -delete, find -exec rm, where a command starts. A text in quotes that only names
 # the command passes; the text of `bash -c '…'` is read. The chat is not touched. Each refusal adds one line to

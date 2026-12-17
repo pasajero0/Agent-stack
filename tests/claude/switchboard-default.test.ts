@@ -257,7 +257,7 @@ describe("the schema files beside the switchboard", () => {
     vi.spyOn(console, "warn").mockImplementation(grab);
   });
 
-  /** The numbers of the runner `Harness updated: A added, C changed, R removed, U unchanged`. */
+  /** The numbers of the line `Harness updated: A added, C changed, R removed, U unchanged`. */
   function counts(): { added: number; changed: number; unchanged: number } {
     const m = /Harness updated: (\d+) added, (\d+) changed, \d+ removed, (\d+) unchanged/.exec(said());
     if (m === null) throw new Error(`no summary line in: ${said()}`);

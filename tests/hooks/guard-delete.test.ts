@@ -1,5 +1,5 @@
 /**
- * Brief 14, point 1: a subagent (agent_id in the hook input) or a role of the driver or the line (AGENT_STACK_RUN) does
+ * Brief 14, point 1: a subagent (agent_id in the hook input) or a role of the driver or the runner (AGENT_STACK_RUN) does
  * not delete. guard-bash refuses each delete command and writes it to .claude/tmp/delete-later.txt. The chat is not
  * touched. The commands below are only text given to the hook as JSON: nothing here runs them.
  */
@@ -129,7 +129,7 @@ describe("guard-bash: a subagent does not delete", () => {
   });
 });
 
-describe("guard-bash: a role of the driver or the line does not delete", () => {
+describe("guard-bash: a role of the driver or the runner does not delete", () => {
   it.each(DELETES)("refuses %j", (cmd) => {
     const r = AS.role(cmd);
     expect(r.code).toBe(2);

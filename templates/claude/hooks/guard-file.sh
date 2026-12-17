@@ -127,7 +127,7 @@ esac
 # The folder of the runner (run file, journal, call records): the spec-gate bypass trusts it too.
 case "$rel_lc" in
   .claude/tmp/workflow-runs/*|*/.claude/tmp/workflow-runs/*)
-    echo "Blocked: $rel is in the run folder of the runner — only agent-stack start writes there." >&2
+    echo "Blocked: $rel is in the run folder of the runner — only agent-stack start and resume write there." >&2
     exit 2
     ;;
 esac

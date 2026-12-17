@@ -26,7 +26,7 @@ function putFile(path: string, text: string): void {
   writeFileSync(path, text);
 }
 
-/** A lock as the old driver or the line leaves it. */
+/** A lock as the old driver or the runner leaves it. */
 function lockOf(dir: string, id: string, pid: number): void {
   putFile(lockFile(dir), JSON.stringify({ id, pid }));
 }

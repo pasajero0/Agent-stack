@@ -1,6 +1,6 @@
 ---
 name: spec-writer
-description: Writes the spec of one story (docs/specs/<stage>/SPEC.md) for the line - what the result must do, with numbered criteria. Writes no code and no plan.
+description: Writes the spec of one story (docs/specs/<stage>/SPEC.md) for the runner - what the result must do, with numbered criteria. Writes no code and no plan.
 model: opus
 effort: high
 tools: Read, Glob, Grep, Edit, Write

@@ -313,7 +313,7 @@ tasks_file() {
 
 # runner_run_on_branch — true only while AGENT_STACK_RUN names a live run of the runner (agent-stack start) on this branch:
 #   - the id is a well-formed run id, so it cannot point outside .claude/tmp/workflow-runs;
-#   - .claude/tmp/runs/lock (the lock the line shares with the driver) holds that id and a live pid;
+#   - .claude/tmp/runs/lock (the lock the runner shares with the driver) holds that id and a live pid;
 #   - .claude/tmp/workflow-runs/<id>/run.json has that id, status running and the current branch.
 # guard-file blocks Edit/Write to workflow-runs, so only the runner writes there.
 runner_run_on_branch() {
