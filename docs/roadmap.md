@@ -236,6 +236,7 @@ Runner and story (left out of 0.7.1, spec `story1`):
 - The program watches the CI build of the pushed branch and makes one fix task from a red build. Today a human or the operator starts `agent-stack start task "<what CI found>"`. Open: CI does not run on a `feat/**` branch.
 - The program runs the test of a task before the code and says whether it is red (backlog 2.MK4), so "red before code" is not the word of a writer (defects 178, 192, 197, 221).
 - Two rare races of the story command, found by reading, not seen: (1) a usual `start` in another terminal in the same second takes the run id that the story just chose, and the story then counts that run as its task; (2) three story commands at one dead lock: two of them may hold it. Repair: the view of a run checks that its task is the one of the story; the lock is read again before each write of the story state.
+- The live checks of a release (a story and the evals with the real claude) are one script of the repository with no question (defects 169, 180, 227). Open for the Owner: run it in a CI job with an API key, so nobody sits at the Mac; about $8 a release at the prices of 17/12 is a guess.
 
 Driver speed and stops:
 - Measure harness waste: test reruns without an edit, repeated reads (0.6.10 item 7).
