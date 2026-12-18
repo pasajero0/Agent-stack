@@ -2,7 +2,8 @@
 
 ## 0.7.2 — The live checks of a release run with one command
 
-No change of the runner and no change of the harness: `agent-stack update` is not needed for this release.
+Versions 0.7.0 and 0.7.1 were never tagged or published: their content, below, is part of this release. Run
+`agent-stack update` after the upgrade, as they say. 0.7.2 itself changes no file of the package.
 
 - **`node scripts/release-check.mjs [--again] [--limit-usd <n>]`** runs the live checks of a release with the real
   `claude` and asks nothing. Part `story` makes a spec, a plan of two small tasks and a story in a temp project, then

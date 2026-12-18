@@ -16,8 +16,8 @@ pipeline driver, `agent-stack run`, still works. Stack-specific values live in o
   `.agents/switchboard/workflows.json`; you change the order of the steps without new code.
 - **What is checked:** regression evals (8 tasks: 6 on known agent failure modes — a weakened test, a test
   conflict, a test pinned to an AC, an extra dependency, scope creep, a broken access check — and 2 plain ones;
-  k = 3): 24/24 passed, pass^k = 1, $4.25, through the runner, on 0.7.1 (commit b4141c5, clean tree), run of
-  2026-12-17 — [evals/results/2026-12-17-201419.json](evals/results/2026-12-17-201419.json). The old driver on 0.6.14:
+  k = 3): 24/24 passed, pass^k = 1, $4.68, through the runner, on 0.7.2 (commit 4a517f6, clean tree), run of
+  2026-12-18 — [evals/results/2026-12-18-130326.json](evals/results/2026-12-18-130326.json). The old driver on 0.6.14:
   24/24, $7.13. A set of eight small tasks shows what the guards hold, not how well a large task goes.
 
 Read [Limits](#limits--read-before-trusting-it) before you trust it.
