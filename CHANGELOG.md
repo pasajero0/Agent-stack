@@ -10,6 +10,9 @@ Versions 0.7.0 and 0.7.1 were never tagged or published: their content, below, i
   checks the result. Part `evals` runs the eval set through the runner. It writes a result file and a log under
   `.claude/tmp/release-check/`. A second call on the same commit runs only the parts that did not pass; `--again` runs
   both. `--limit-usd` sets the limit of part `story`, $5.00 by default.
+- **Release branches can merge as a train** (`release/0.7.2` into `release/0.7.1` into `release/0.7.0` into `main`). On a
+  push to `release/X.Y.Z`, CI now accepts a `package.json` version of X.Y.Z or later; an earlier version still fails
+  (defect 233). `CONTRIBUTING.md` has the rule.
 
 ## 0.7.1 — The runner runs a whole story: the tasks of a plan one after the other, then one review and the full tests
 

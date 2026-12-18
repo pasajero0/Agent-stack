@@ -176,8 +176,14 @@ is found, not when it is fixed.
 ## Pull requests
 
 - One PR per release branch, into `main`.
-- **Squash and merge only.** The PR title becomes the commit on `main`: `feat(release): <version> — <title>`.
-  Example: `feat(release): 0.4.2 — readable gates (#4)`.
+- **A train**, when several release branches wait: each branch merges into the branch before it, and the oldest
+  into `main`. Example: `release/0.7.2` → `release/0.7.1` → `release/0.7.0` → `main`. The push after each merge runs
+  the full check on the branch that received it, so the oldest branch proves the whole before it goes into `main`.
+  One tag, for the highest version. For this reason CI accepts a `package.json` version later than the version in
+  the branch name; an earlier one still fails.
+- **Squash and merge only.** The PR title becomes the commit on the branch that receives it:
+  `feat(release): <version> — <title>`. Example: `feat(release): 0.4.2 — readable gates (#4)`. Every PR of a train
+  needs such a title too: the next PR of the train lints that commit (defect #233).
 - **The title states a fact a user can check**: what they get or what changed (`Node 22 and current
   dependencies`, `published from a tag`). No vague words (`better`, `checks that prove something`), no claim about
   how good the work is. The same title heads the release in `CHANGELOG.md`.
