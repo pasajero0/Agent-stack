@@ -230,3 +230,4 @@ format,number,date,cause,class,guarded,release,escaped
 1,229,17/12,measure-setup,process,no,,no
 1,230,17/12,temp-folders-left,process,no,,no
 1,231,17/12,plan-needs-absent-human,process,no,,no
+1,232,18/12,brief-not-checked-against-real-config,design,yes,0.7.2,no

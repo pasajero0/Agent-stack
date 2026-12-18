@@ -106,7 +106,19 @@ describe("relcheck1: the eval runner parts and the story sample", () => {
   it("relcheck1: the plan of the story sample names the test files that the test script of the fixture runs", () => {
     const sample = JSON.parse(readFileSync(join(STORY, "sample.json"), "utf8")) as { plan: string };
     const pkg = JSON.parse(readFileSync(join(STORY, "fixture", "package.json"), "utf8")) as { scripts: { test: string } };
-    expect(pkg.scripts.test).toBe("node --test test/*.test.js");
+    expect(pkg.scripts.test).toBe("node --test");
     expect(sample.plan).toContain("test/<name>.test.js");
+  });
+
+  it("relcheck1: the test script of the fixture fails for a missing test file and passes alone with 2 tests", () => {
+    const cwd = temp();
+    cpSync(join(STORY, "fixture"), cwd, { recursive: true });
+    const pkg = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")) as { scripts: { test: string } };
+    const script = pkg.scripts.test;
+    const missing = spawnSync("sh", ["-c", `${script} test/missing.test.js`], { cwd, encoding: "utf8", env: cleanEnv() });
+    expect(missing.status).not.toBe(0);
+    const alone = spawnSync("sh", ["-c", script], { cwd, encoding: "utf8", env: cleanEnv() });
+    expect(alone.status).toBe(0);
+    expect(`${alone.stdout}`).toMatch(/pass 2\b/);
   });
 });

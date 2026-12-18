@@ -1,4 +1,4 @@
 {
-  "spec": "Stage sum1. In src/numbers.js add mean(list): the average of the numbers of a list, and an error for an empty list. Two criteria. No new dependency; package.json does not change.",
-  "plan": "Write the plan of the accepted spec: two small tasks of the workflow task, each with its own new test file named test/<name>.test.js (the test script runs only those files)."
+  "spec": "Stage sum1. In src/numbers.js add mean(list): the average of the numbers of a list, and an error for an empty list. Two criteria. No new dependency; package.json does not change. The tests of mean go into new files under test/; test/numbers.test.js does not change.",
+  "plan": "Write the plan of the accepted spec: two small tasks of the workflow task. Each task has its own new test file test/<name>.test.js. Its Verify is npm test -- test/<name>.test.js, which runs only that file and fails while the file is missing."
 }
