@@ -265,7 +265,8 @@ it here first.
   refused before any model call. It is not a gate of the old driver and not `.claude/gates.json`.
 - **Acceptance mark** — `.agents/accepted/<run-id>.json`: the run, its workflow, its commits, the files they changed and the
   time. Only `agent-stack accept <run-id>`, run by a human in their own terminal, writes it. A gated start reads it and
-  refuses when a commit of it is not in the history of HEAD, or a file of it changed after the yes.
+  refuses when a commit of it is not in the history of HEAD, or a file of it changed after the yes. The one other writer is
+  the release check: it runs `accept --yes` only in its own temp project, which is thrown away.
 - **Run with no guarantees** — a run of the runner that started, or went on, with the guard of the switchboard off:
   `guard-file.sh` is not registered for Edit and Write, is not executable, is an older version, or hooks are disabled. The
   run still starts, because taking the guard off is the right of the human. It prints `NO GUARANTEES`, its first warning
@@ -591,6 +592,9 @@ The word "orchestrator" is not used: in the industry it names who decides the or
   harness deployed, and writes a results file under `evals/results/`. It never changes this repo's code or runs.
   It runs the driver (`run task`), or with `--runner` the runner (`start <workflow>`, on a branch `work`; the
   results file then says `program: runner`). The runner never gets an answer of a human: a stop stays a stop.
+- **Release check** — `scripts/release-check.mjs`: one command for the live checks of a release, run by a human in
+  their own terminal. Part `story` (a spec, a plan and a story in a temp project), then part `evals` (the eval runner
+  with `--runner`). It writes a result file and a log under `.claude/tmp/release-check/`.
 - **Try** — one run of one eval task by the eval runner, from a fresh temp copy to the check. Not an *attempt*:
   an attempt is one pass of implement → checks → review inside a run.
 - **pass@1** — the share of tries that passed. For a task: passes / tries; in total: all passes / all tries.

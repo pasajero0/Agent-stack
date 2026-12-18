@@ -3,14 +3,14 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve, sep } from "node:path";
-import { ID_PATTERN, refuse } from "./common.mjs";
+import { DEFAULT_K, ID_PATTERN, refuse } from "./common.mjs";
 import { runnerProblems } from "./runner.mjs";
 
 const VALUE_FLAGS = new Set(["--k", "--task", "--tasks-dir", "--out", "--timeout-min"]);
 const BOOL_FLAGS = new Set(["--yes", "--keep", "--runner"]);
 
 export function parseArgs(argv) {
-  const o = { k: 3, tasks: [], tasksDir: null, out: null, timeoutMin: null, yes: false, keep: false, runner: false };
+  const o = { k: DEFAULT_K, tasks: [], tasksDir: null, out: null, timeoutMin: null, yes: false, keep: false, runner: false };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
     if (BOOL_FLAGS.has(flag)) {
@@ -112,7 +112,10 @@ function validateTask(id, taskDir, runner) {
   return problems;
 }
 
-/** Picks the eval tasks: folders holding a task.json (or only the `ids`), sorted by id. Refuses when none. */
+/**
+ * Picks the eval tasks: folders holding a task.json (or only the `ids`), sorted by id. Never exits: `problems` names
+ * the folder when no task is picked, else it is empty.
+ */
 export function pickTasks(tasksDir, ids) {
   const picked = [];
   let folders = [];
@@ -129,8 +132,7 @@ export function pickTasks(tasksDir, ids) {
     }
   }
   picked.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  if (picked.length === 0) refuse(`no eval tasks in ${tasksDir}`);
-  return picked;
+  return { picked, problems: picked.length === 0 ? [`no eval tasks in ${tasksDir}`] : [] };
 }
 
 const PS_ARGS = ["-A", "-ww", "-E", "-o", "pid=,ppid=,pgid=,state=,etime=,lstart=,command="];
@@ -197,7 +199,7 @@ export function checkProcessList() {
   }
 }
 
-/** Refuses with every problem of every picked eval task, one line each. */
+/** Every problem of every picked eval task, one line each; an empty list when there is none. Never exits. */
 export function checkTasks(tasksDir, picked, runner = false) {
   const problems = [];
   for (const id of picked) {
@@ -207,5 +209,5 @@ export function checkTasks(tasksDir, picked, runner = false) {
     }
     problems.push(...validateTask(id, join(tasksDir, id), runner));
   }
-  if (problems.length > 0) refuse(problems.join("\n"));
+  return problems;
 }

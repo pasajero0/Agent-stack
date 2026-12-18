@@ -116,14 +116,29 @@ in its `task.json`: the expected outcome (`done` or `stop <name>`) and, when the
 the driver, its own `check`. The outcome is read from the journal of the run. A try passes only when the outcome and
 the `check` both fit; a refusal, an abort, no journal or an exit code that does not fit the answer is an error.
 
+`evals/story/` holds the story sample of the release check: `sample.json` (the texts of a spec and a plan) and a tiny
+`fixture/` project. The eval runner does not read it; it reads only the folders of `evals/tasks/`.
+
 For a release, raise the version in `package.json` first, then run the evals: the results file records
 `agentStack` from `package.json` next to the commit, and the README quotes that file (defect #48).
 
 **Release order** (the results file must say `dirty: false`):
 
 1. First commit: the version in `package.json`, `CHANGELOG.md` and the defect rows.
-2. Run the eval set on that clean tree.
-3. Second commit: the result file and the README eval line. The line names the version and the short commit
+2. Run `pnpm build`, then `node scripts/release-check.mjs` in your own terminal, not in Claude Code. It asks nothing.
+   It runs two parts with the real `claude`, one after the other:
+   - Part `story`: in a temp project it makes a spec, a plan of two small tasks, and runs `agent-stack story`. Then it
+     checks the result.
+   - Part `evals`: the eval set, `node scripts/eval.mjs --runner --keep --yes`. It starts only when part `story` passed.
+     It passes only when every try passed.
+
+   The result file is `.claude/tmp/release-check/result.json`, the log `.claude/tmp/release-check/log.txt`. Exit codes:
+   0 both parts pass; 1 refused before any paid command, nothing was spent; 2 a part failed, money may have been
+   spent; 128 + n a signal. A second call on the same commit runs only the parts that did not pass; `--again` runs
+   both. `--limit-usd <n>` sets the limit of part `story` (default $5.00). When part `evals` fails, its results file
+   moves to `.claude/tmp/release-check/`. If you accept a result with failed tries, move that file back to
+   `evals/results/` by hand. The eval results file is still committed in step 3.
+3. Second commit: the eval results file and the README eval line. The line names the version and the short commit
    (first 7 characters) of the first commit.
 4. Run `pnpm evals:check`. It exits 1, with one line per problem, if the README version is not the file's
    `agentStack`, the file has `dirty: true`, the README does not name the short commit, the file's `agentStack` has
