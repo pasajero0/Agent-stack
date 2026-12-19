@@ -60,13 +60,22 @@ export const isRoleStep = (l: { role: string | null }): boolean => l.role !== nu
 /** A role step whose cost or calls is null has an unknown cost. */
 export const isUnknownCost = (l: { role: string | null; cost: number | null; calls: number | null }): boolean => isRoleStep(l) && (l.cost === null || l.calls === null);
 
+/** What a line says of the work and the cost: the journal line of a step has more, and the stats read this much. */
+export type Counted = Pick<StepLine, "role" | "calls" | "cost" | "seconds">;
+
+/** The cost of the steps in dollars; an unknown cost (a role step with no cost or no calls) is said in words, never counted as 0. */
+export function costText(lines: Counted[]): string {
+  const roleSteps = lines.filter(isRoleStep);
+  return roleSteps.some(isUnknownCost) ? "not known for some calls" : `$${roleSteps.reduce((a, l) => a + (l.cost ?? 0), 0).toFixed(2)}`;
+}
+
 /** The seconds, the cost and the number of role calls of the whole run; an unknown cost is said in words. */
-export function totalText(lines: StepLine[]): string {
+export function totalText(lines: Counted[]): string {
   // A role step that threw after its call has a role and no number of calls: its calls and cost are unknown.
   const roleSteps = lines.filter(isRoleStep);
   const calls = roleSteps.reduce((a, l) => a + (l.calls ?? 0), 0);
   const seconds = lines.reduce((a, l) => a + l.seconds, 0);
-  const cost = roleSteps.some(isUnknownCost) ? "not known for some calls" : `$${roleSteps.reduce((a, l) => a + (l.cost ?? 0), 0).toFixed(2)}`;
+  const cost = costText(lines);
   const atLeast = roleSteps.some((l) => l.calls === null) ? "at least " : "";
   return `total: ${seconds}s, ${atLeast}${calls} role call${calls === 1 ? "" : "s"}, cost ${cost}`;
 }

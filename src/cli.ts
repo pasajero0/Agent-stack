@@ -14,6 +14,7 @@ import { resumeCommand } from "./commands/resume.js";
 import { switchboardCommand } from "./commands/switchboard.js";
 import { statsCommand } from "./commands/stats.js";
 import { startCommand } from "./commands/start.js";
+import { storyCommand } from "./commands/story.js";
 import { metricsAction, metricsArchiveAction } from "./commands/metrics.js";
 import { toolVersion } from "./shared/tool-version.js";
 
@@ -122,6 +123,13 @@ program
   .option("--verify <command>", "the command that proves the task")
   .option("--after <run-id>", "the run a human accepted (agent-stack accept); a workflow with a gate starts only with it")
   .action(async (workflow: string, text: string | undefined, options) => process.exit(await startCommand(workflow, text ?? "", options)));
+
+program
+  .command("story")
+  .description("Run the tasks of an accepted plan one after the other, then one run that judges the whole story; after a stop the same command goes on")
+  .argument("<plan-run-id>", "the id of the plan run that a human accepted (agent-stack accept)")
+  .option("--from <n|end>", "a human did the tasks before task n by hand (end: all of them); the runs that are not done are forgotten")
+  .action(async (planRunId: string, options) => process.exit(await storyCommand(planRunId, options)));
 
 program
   .command("accept")

@@ -6,10 +6,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { specAcIds } from "../run/adapters/run/plan-file.js";
 import { allowedList } from "../run/core/config/allow-list.js";
-import { parseTasks, type Task } from "./plan-parse.js";
+import { FIELDS, numberOf, parseTasks, type Task } from "./plan-parse.js";
 import { verifyProblems } from "./plan-verify.js";
 import type { WorkflowNames } from "../runner/types.js";
-import { isNoCriteria } from "../switchboard/words.js";
+import { isNoCriteria, TASK_VERIFY } from "../switchboard/words.js";
 import { taskPaths } from "../guards/task-paths.js";
 
 const PLAN_NAME = "PLAN.md";
@@ -17,18 +17,25 @@ const SPEC_NAME = "SPEC.md";
 
 /** The fields of a task that are missing or empty. */
 function missingFields(at: string, t: Task): string[] {
-  return (["Workflow", "Criteria", "Verify"] as const).flatMap((f) => {
+  return FIELDS.flatMap((f) => {
     const v = t.fields[f];
     return v === undefined ? [`${at} ${f}: is missing`] : v === "" ? [`${at} ${f}: is empty`] : [];
   });
 }
 
-/** A workflow must exist, and must run task-verify: else the Verify of the task would never run. */
+/** Tasks that share one number (Task 02 and Task 2 are one): one line for each number, with the headings as written. */
+export function sameNumber(tasks: Task[]): string[] {
+  const seen = new Map<string, string[]>();
+  for (const t of tasks) seen.set(numberOf(t.n), [...(seen.get(numberOf(t.n)) ?? []), `Task ${t.n}`]);
+  return [...seen.entries()].filter(([, heads]) => heads.length > 1).map(([n, heads]) => `Task ${n}: the number ${n} is used by more than one task (${heads.join(", ")}); give each task its own number`);
+}
+
+/** A workflow must exist, and must be able to run a task of a story: the reasons come from the switchboard (`faults`), the one place for them. */
 function workflowProblems(at: string, workflow: string, names: WorkflowNames): string[] {
   if (workflow === "") return [];
   if (!names.all.includes(workflow)) return [`${at} Workflow "${workflow}" is not a workflow of the switchboard; it has: ${names.all.join(", ")}`];
-  if (!names.verifying.includes(workflow)) return [`${at} Workflow "${workflow}" does not run task-verify, so its Verify would never run; use one that does: ${names.verifying.join(", ") || "none"}`];
-  return [];
+  const alternatives = names.verifying.length > 0 ? names.verifying.join(", ") : "none";
+  return (names.faults[workflow] ?? []).map((f) => `${at} ${f}${f.includes(`does not run ${TASK_VERIFY}`) ? `; use one that does: ${alternatives}` : ""}`);
 }
 
 /** The criterion ids a task names, and the problems with them. */
@@ -110,5 +117,5 @@ export function planCheck(dir: string, base: string, workflows: WorkflowNames): 
     const by = tasks.filter((_, i) => results[i]!.covers.includes(id)).map((t) => `Task ${t.n}`).join(", ");
     return `Criterion ${id} is named only by ${by}, which writes no code or tests, so no test of it can exist; name it in a task that writes code and tests, and put what a document must say in a docs task with Criteria: none; if it is about the text of a document, answer BLOCKED: a human moves it to ## Documents of the spec`;
   });
-  return { blocked: results.flatMap((r) => r.blocked), problems: [...results.flatMap((r) => r.problems), ...lost, ...untestable] };
+  return { blocked: results.flatMap((r) => r.blocked), problems: [...sameNumber(tasks), ...results.flatMap((r) => r.problems), ...lost, ...untestable] };
 }

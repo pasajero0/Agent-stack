@@ -3,7 +3,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { defaultFiles, installSwitchboard, unnamedLines, writeSchemas } from "../../src/claude/switchboard-default.js";
+import { defaultFiles, installSwitchboard, writeSchemas } from "../../src/claude/switchboard-default.js";
+import { unnamedLines } from "../../src/claude/switchboard-missing.js";
 import { loadBoard } from "../../src/switchboard/load.js";
 import { generateCommand } from "../../src/commands/generate.js";
 import { updateCommand } from "../../src/commands/update.js";
@@ -14,6 +15,9 @@ pinPlatform();
 const ROOT = join(import.meta.dirname, "..", "..");
 const ROLE_TEXTS = ["doc-writer", "spec-writer", "line-spec-reviewer", "plan-writer", "plan-reviewer"];
 const BOARD_FILES = ["switchboard.json", "workflows.json", "roles.json", "gates.json"];
+/** The files of the default: the four of this repo's own switchboard, and the story file, which this repo's folder does not hold yet. */
+const DEFAULT_FILES = [...BOARD_FILES, "story.json"];
+const STORY_LINE = "switchboard: the default has a story file (the key story, with the workflow story-end); your switchboard.json names none — add it by hand if you want it";
 
 type Steps = { step: string; run?: string[]; role?: string; onRed?: string }[];
 const stepsOf = (p: unknown, name: string): Steps => (p as Record<string, { steps: Steps }>)[name]!.steps;
@@ -37,7 +41,7 @@ afterAll(() => {
 function adaptWorkflows(workflows: unknown, commands: Record<string, unknown>): unknown {
   const dir = mkdtempSync(join(tmpdir(), "board-default-"));
   made.push(dir);
-  for (const n of BOARD_FILES) writeFileSync(join(dir, n), readFileSync(join(ROOT, "templates/switchboard/default", n)));
+  for (const n of DEFAULT_FILES) writeFileSync(join(dir, n), readFileSync(join(ROOT, "templates/switchboard/default", n)));
   writeFileSync(join(dir, "workflows.json"), JSON.stringify(workflows));
   const file = defaultFiles(commands, dir).find((f) => f.path.endsWith("/workflows.json"))!;
   return JSON.parse(file.content);
@@ -47,8 +51,10 @@ describe("the default switchboard in the templates", () => {
   const parsed = (path: string): Record<string, unknown> => JSON.parse(readFileSync(path, "utf-8")) as Record<string, unknown>;
 
   it.each(BOARD_FILES)("%s is the same as in this repo, but for its $schema key", (name) => {
-    const { $schema: _s, ...template } = parsed(join(ROOT, "templates/switchboard/default", name));
-    expect(template).toEqual(parsed(join(ROOT, ".agents/switchboard", name)));
+    // This repository leaves the full tests to CI, so its `story-end` differs on purpose: the key `story` and the workflow `story-end`
+    // are left out on both sides. The test is green before and after they are added to this repository's own switchboard.
+    const leave = ({ $schema: _s, story: _story, "story-end": _end, ...rest }: Record<string, unknown>): Record<string, unknown> => rest;
+    expect(leave(parsed(join(ROOT, "templates/switchboard/default", name)))).toEqual(leave(parsed(join(ROOT, ".agents/switchboard", name))));
   });
 
   it.each(BOARD_FILES)("%s has $schema as its first key, pointing into the schema folder", (name) => {
@@ -133,7 +139,7 @@ describe("adaptWorkflows: a name whose command is empty or missing leaves the ru
   it("the input is not changed", () => {
     const dir = mkdtempSync(join(tmpdir(), "board-default-"));
     made.push(dir);
-    for (const n of BOARD_FILES) writeFileSync(join(dir, n), readFileSync(join(ROOT, "templates/switchboard/default", n)));
+    for (const n of DEFAULT_FILES) writeFileSync(join(dir, n), readFileSync(join(ROOT, "templates/switchboard/default", n)));
     const before = readFileSync(join(dir, "workflows.json"), "utf-8");
     defaultFiles({}, dir);
     expect(readFileSync(join(dir, "workflows.json"), "utf-8")).toBe(before);
@@ -141,9 +147,9 @@ describe("adaptWorkflows: a name whose command is empty or missing leaves the ru
 });
 
 describe("defaultFiles", () => {
-  it("names the four files under .agents/switchboard, with the adapted workflows", () => {
+  it("names the five files under .agents/switchboard, with the adapted workflows", () => {
     const files = defaultFiles({ test: "t" });
-    expect(files.map((f) => f.path).sort()).toEqual(BOARD_FILES.map((n) => `.agents/switchboard/${n}`).sort());
+    expect(files.map((f) => f.path).sort()).toEqual(DEFAULT_FILES.map((n) => `.agents/switchboard/${n}`).sort());
     const workflows = files.find((f) => f.path.endsWith("workflows.json"))!;
     expect(stepsOf(JSON.parse(workflows.content), "task").map((s) => s.step)).toEqual(["code", "checks", "norms", "review", "commit"]);
   });
@@ -168,12 +174,13 @@ describe("unnamedLines: a file of the default that the index of the project does
     const dir = withIndex('{"workflows": "./workflows.json", "roles": "./roles.json"}');
     expect(unnamedLines(dir)).toEqual([
       "switchboard: the default has a gates file (plan after spec); your switchboard.json names none — add it by hand if you want it",
+      STORY_LINE,
       SCHEMA_LINE,
     ]);
   });
 
   it("an index that names all three, files not readable: no line", () => {
-    const dir = withIndex('{"workflows": "./a.json", "roles": "./b.json", "gates": "./c.json"}');
+    const dir = withIndex('{"workflows": "./a.json", "roles": "./b.json", "gates": "./c.json", "story": "./d.json"}');
     expect(unnamedLines(dir)).toEqual([]);
   });
 
@@ -183,7 +190,7 @@ describe("unnamedLines: a file of the default that the index of the project does
   });
 
   function withFiles(files: Record<string, string>): string {
-    const dir = withIndex('{"workflows": "./workflows.json", "roles": "./roles.json", "gates": "./gates.json"}');
+    const dir = withIndex('{"workflows": "./workflows.json", "roles": "./roles.json", "gates": "./gates.json", "story": "./story.json"}');
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, ".agents/switchboard", name), text);
     return dir;
   }
@@ -222,7 +229,7 @@ describe("unnamedLines: a file of the default that the index of the project does
   });
 
   it("S4: an index path with .. is not read and gives no line", () => {
-    const dir = withIndex('{"workflows": "../outside.json", "roles": "./roles.json", "gates": "./gates.json"}');
+    const dir = withIndex('{"workflows": "../outside.json", "roles": "./roles.json", "gates": "./gates.json", "story": "./story.json"}');
     writeFileSync(join(dir, ".agents/outside.json"), "{}");
     expect(unnamedLines(dir)).toEqual([]);
   });
@@ -247,7 +254,7 @@ function defaultJson(name: string): unknown {
 }
 
 describe("the schema files beside the switchboard", () => {
-  const SCHEMAS = ["switchboard", "workflows", "roles", "gates"];
+  const SCHEMAS = ["switchboard", "workflows", "roles", "gates", "story"];
   const dirs: string[] = [];
   let project: string;
   const schema = (n: string): string => join(project, ".agents/switchboard/schema", `${n}.schema.json`);
@@ -419,7 +426,7 @@ describe("generate and update, by folder", () => {
 
   it("generate writes the four files, and the role texts", async () => {
     await generateCommand();
-    for (const n of BOARD_FILES) expect(existsSync(board(n)), n).toBe(true);
+    for (const n of DEFAULT_FILES) expect(existsSync(board(n)), n).toBe(true);
     for (const n of ROLE_TEXTS) expect(existsSync(join(project, ".claude/agents", `${n}.md`)), n).toBe(true);
   });
 
@@ -434,12 +441,12 @@ describe("generate and update, by folder", () => {
     await generateCommand();
     rmSync(board(), { recursive: true, force: true });
     await updateCommand();
-    for (const n of BOARD_FILES) expect(existsSync(board(n)), n).toBe(true);
+    for (const n of DEFAULT_FILES) expect(existsSync(board(n)), n).toBe(true);
   });
 
   it("update with the folder there never writes into it, and prints one line for the gates it does not name", async () => {
     await generateCommand();
-    writeFileSync(board("switchboard.json"), '{"workflows": "./workflows.json", "roles": "./roles.json"}');
+    writeFileSync(board("switchboard.json"), '{"workflows": "./workflows.json", "roles": "./roles.json", "story": "./story.json"}');
     rmSync(board("gates.json"));
     printed = [];
     await updateCommand();

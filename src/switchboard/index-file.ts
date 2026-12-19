@@ -13,15 +13,17 @@ export function isPlainName(name: string): boolean {
   return !isAbsolute(name) && !name.split(/[\\/]/).includes("..");
 }
 
-/** The two files of the index, as paths inside the switchboard folder. */
+/** The files of the index, as paths inside the switchboard folder. */
 export interface Files {
   workflows: string;
   roles: string;
   /** The file of the gates; absent when the index has no `gates` key: then no workflow waits for a human. */
   gates?: string;
+  /** The file of the story settings; absent when the index has no `story` key: then the runner has no story. */
+  story?: string;
 }
 
-const KEYS = ["workflows", "roles", "gates"] as const;
+const KEYS = ["workflows", "roles", "gates", "story"] as const;
 type Key = (typeof KEYS)[number];
 
 /** What a missing index tells: the two keys to write. */
@@ -66,7 +68,7 @@ function pathOf(key: string, name: string, listed: Set<string>): { rel: string }
 
 /** The mistakes of the files of the index, given the listing; the files when each key is usable. */
 function checkFiles(dir: string, given: Partial<Record<Key, string>>, listed: Listed): { files: Files | null; mistakes: string[] } {
-  // `workflows` and `roles` are required by the shape; `gates` is named only when the index has the key.
+  // `workflows` and `roles` are required by the shape; `gates` and `story` are named only when the index has the key.
   const found = KEYS.flatMap((k) => (given[k] === undefined ? [] : [{ key: k, path: pathOf(k, given[k], listed.files) }]));
   const mistakes = found.flatMap((f) => ("why" in f.path ? [f.path.why] : []));
   if (mistakes.length > 0) return { files: null, mistakes };
@@ -79,8 +81,9 @@ function checkFiles(dir: string, given: Partial<Record<Key, string>>, listed: Li
   const lone = [...listed.files].filter((f) => f !== INDEX_FILE && !rels.includes(f)).sort();
   mistakes.push(...lone.map((f) => say(`"${f}" lies in the folder and the index does not name it; name it, or move it away`)));
   const relOf = (key: Key): string | undefined => named.find((n) => n.key === key)?.rel;
-  const gates = relOf("gates");
-  return { files: { workflows: relOf("workflows") ?? "", roles: relOf("roles") ?? "", ...(gates === undefined ? {} : { gates }) }, mistakes };
+  const [gates, story] = [relOf("gates"), relOf("story")];
+  const optional = { ...(gates === undefined ? {} : { gates }), ...(story === undefined ? {} : { story }) };
+  return { files: { workflows: relOf("workflows") ?? "", roles: relOf("roles") ?? "", ...optional }, mistakes };
 }
 
 /** The paths of a valid index; every mistake goes to `mistakes`, and null means the files cannot be read. */

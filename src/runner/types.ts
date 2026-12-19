@@ -31,8 +31,12 @@ export interface RoleRequest {
   attempt: number;
   /** Why the task came back: the text of the red step, for the first role after it; else null. */
   feedback: string | null;
-  /** The commit the task started from: a role that reads the work reads the diff against it. */
+  /** The commit from which a role that reads the work reads the diff: the start of the task, or the review base of the job (`fromReviewBase`). */
   base: string;
+  /** The commands that this workflow leaves to the end of the story; absent for a usual run. A reader is told. */
+  leftToEnd?: string[];
+  /** True when `base` is the review base of the job: the diff that a reader gets is then cut at a file border when it is very long. */
+  fromReviewBase?: boolean;
   /** The commands that ran since the last call of a writer, from the records of the run; a reader is told of them. */
   ran: CommandRecord[];
   /** False when no writer has run yet: `ran` is then everything since the start of the task. */
@@ -100,6 +104,10 @@ export interface Job {
   notes?: string[];
   /** `--after`: the id of an accepted run; a workflow with a gate starts only with it. */
   after?: string;
+  /** Names of commands that no step of this run runs (the rule is `stepNames`). Only the program gives it, never `start`. */
+  leaveOut?: string[];
+  /** The commit from which a role that reads sees the work and `{files}` are filled; the guards keep the start of the run. Only the program gives it. */
+  reviewBase?: string;
 }
 
 export interface Deps {
@@ -202,8 +210,8 @@ export interface Basis {
 export type Answer =
   /** `commit` is the last commit, null when no step of the file commits. */
   | ({ kind: "done"; commit: string | null; steps: StepRecord[]; warnings: string[] } & Basis)
-  /** `oldTests`: the old test files the program found changed, for the line that tells a human how to go on. */
-  | ({ kind: "stop"; name: StopName; questions: string[]; reason: string; steps: StepRecord[]; warnings: string[]; oldTests?: string[] } & Basis)
+  /** `oldTests`: the old test files the program found changed, for the line that tells a human how to go on. `red`: the stop is the end of the run at a red step (a story tells it from a stop for another reason). */
+  | ({ kind: "stop"; name: StopName; questions: string[]; reason: string; steps: StepRecord[]; warnings: string[]; oldTests?: string[]; red?: true } & Basis)
   | ({ kind: "aborted"; steps: StepRecord[]; warnings: string[] } & Basis)
   /** It did not start, and nothing is changed; each reason says what to fix. */
   | { kind: "refused"; reasons: string[] };
@@ -213,6 +221,8 @@ export interface WorkflowNames {
   all: string[];
   verifying: string[];
   writing: string[];
+  /** Workflow to the reasons why it cannot run a task of a story (a gate, no commit step, no task-verify); an empty list when it can. */
+  faults: Record<string, string[]>;
 }
 
 /** The files a role wrote against the rules of writes: a human puts them back (`git checkout <before> -- <paths>`) before the run goes on. */

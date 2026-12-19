@@ -11,7 +11,8 @@ afterEach(cleanProjects);
 
 const SPEC = "# Spec\n\n## Criteria\n\n- **AC-1:** the first thing works\n- **AC-2:** the second thing works\n";
 const DIR = "docs/specs/x1";
-const NAMES = { all: ["task", "docs", "epic"], verifying: ["task", "docs"], writing: ["task"] };
+const VERIFY_FAULT = 'the workflow "epic" does not run task-verify, so the Verify of a task would never run';
+const NAMES = { all: ["task", "docs", "epic", "gated", "bare"], verifying: ["task", "docs", "gated", "bare"], writing: ["task", "gated", "bare"], faults: { epic: [VERIFY_FAULT], gated: ['the workflow "gated" has a gate in gates.json (after plan), and a story starts it with no accepted run'], bare: ['the workflow "bare" has no commit step, so the work of a task is never committed'] } };
 
 /** gates.json whose allow list takes the commands of the plans below. */
 const gates = (): Json => ({ ...copy(GATES), run: { allowedCommands: ["pnpm vitest run", "pnpm test", "grep", "true"] } });
@@ -223,7 +224,7 @@ describe("brief 19: plan-check lists every problem, not only the first", () => {
   });
 
   it("several problems of one task are all there", () => {
-    const problems = check(two({ workflow: "nope", criteria: "AC-1, AC-7", verify: "pnpm vitest run" }, GOOD2));
+    const problems = check(two({ workflow: "nope", criteria: "AC-1, AC-7", text: "do it", verify: "pnpm vitest run" }, GOOD2));
     expect(problems.filter((p) => p.startsWith("Task 1:"))).toHaveLength(3);
   });
 });
@@ -432,7 +433,7 @@ describe("brief 19 review W3, S1, S3: the parser", () => {
   });
 
   it("W3: a Verify in a code fence is read", () => {
-    const lines = ["## Task 1: a", "Workflow: task", "Criteria: AC-1", "Verify:", "```", "pnpm vitest run tests/a.test.ts", "```"];
+    const lines = ["## Task 1: a", "Workflow: task", "Criteria: AC-1", "Text: do it", "Verify:", "```", "pnpm vitest run tests/a.test.ts", "```"];
     expect(plan(lines)).toEqual([]);
   });
 
@@ -445,7 +446,7 @@ describe("brief 19 review W3, S1, S3: the parser", () => {
   });
 
   it("S3: a field label in backticks is read", () => {
-    const lines = ["## Task 1: a", "- `Workflow:` task", "`Criteria`: AC-1", "`Verify:` `pnpm vitest run tests/a.test.ts`"];
+    const lines = ["## Task 1: a", "- `Workflow:` task", "`Criteria`: AC-1", "`Text:` do it", "`Verify:` `pnpm vitest run tests/a.test.ts`"];
     expect(plan(lines)).toEqual([]);
   });
 
@@ -503,7 +504,12 @@ describe("brief 19 review W5: a fault of the environment is blocked, not a red p
 describe("brief 19 review S6: a task runs in a workflow that runs its Verify", () => {
   it("Workflow: epic is refused, with the workflows that run task-verify", () => {
     const problems = check(two({ ...GOOD1, workflow: "epic" }, GOOD2));
-    expect(problems).toEqual([expect.stringMatching(/^Task 1: Workflow "epic" does not run task-verify.*task, docs/)]);
+    expect(problems).toEqual([expect.stringMatching(/^Task 1: the workflow "epic" does not run task-verify.*task, docs/)]);
+  });
+
+  it("story1 AC-13: a workflow with a gate, or with no commit step, is refused with the reason of the switchboard", () => {
+    expect(check(two({ ...GOOD1, workflow: "gated" }, GOOD2))).toEqual(['Task 1: the workflow "gated" has a gate in gates.json (after plan), and a story starts it with no accepted run']);
+    expect(check(two({ ...GOOD1, workflow: "bare" }, GOOD2))).toEqual(['Task 1: the workflow "bare" has no commit step, so the work of a task is never committed']);
   });
 
   it("a workflow that runs task-verify is fine", () => {

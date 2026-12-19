@@ -5,11 +5,12 @@ import { join } from "node:path";
 import { readGatesRaw } from "../run/core/config/gates-raw.js";
 import { BOARD_DIR, filesOf, INDEX_FILE, MISSING_INDEX, type Files } from "./index-file.js";
 import { shapeMistakes } from "./shape.js";
-import type { Board, Workflow, Role, Step } from "./types.js";
+import { isRecord } from "../utils/is-record.js";
+import { strings } from "./strings.js";
+import { storyOf } from "./story.js";
+import type { Board, Workflow, Role, Step, Story } from "./types.js";
 
 type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
-const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
 type Read = { ok: true; value: unknown } | { ok: false };
 
@@ -29,7 +30,7 @@ function readJson(dir: string, rel: string, label: string, mistakes: string[]): 
 }
 
 function stepOf(raw: unknown, index: number): Step | null {
-  if (!isObj(raw) || typeof raw.step !== "string") return null;
+  if (!isRecord(raw) || typeof raw.step !== "string") return null;
   const step: Step = { index, step: raw.step };
   if (typeof raw.role === "string") step.role = raw.role;
   else if ("role" in raw) step.malformed = true;
@@ -40,7 +41,7 @@ function stepOf(raw: unknown, index: number): Step | null {
 }
 
 function workflowOf(raw: unknown): Workflow | null {
-  if (!isObj(raw)) return null;
+  if (!isRecord(raw)) return null;
   const steps = Array.isArray(raw.steps) ? raw.steps.map(stepOf).filter((s): s is Step => s !== null) : [];
   const p: Workflow = { hasAttempts: "attempts" in raw, steps };
   if (typeof raw.attempts === "number") p.attempts = raw.attempts;
@@ -49,7 +50,7 @@ function workflowOf(raw: unknown): Workflow | null {
 
 function mapOf<T>(data: unknown, make: (raw: unknown) => T | null): Map<string, T> {
   const out = new Map<string, T>();
-  if (!isObj(data)) return out;
+  if (!isRecord(data)) return out;
   for (const [name, raw] of Object.entries(data)) {
     if (name === "$schema") continue;
     const v = make(raw);
@@ -69,19 +70,19 @@ function texts<K extends string>(raw: Obj, keys: K[]): Partial<Record<K, string>
 
 /** A missing or wrong `agent`, `model` or `writes` is named by the shape check; here it becomes empty. */
 function roleOf(raw: unknown): Role | null {
-  if (!isObj(raw)) return null;
+  if (!isRecord(raw)) return null;
   return {
     agent: text(raw.agent),
     model: text(raw.model),
     ...texts(raw, ["effort"]),
-    ...(isObj(raw.onRetry) ? { onRetry: texts(raw.onRetry, ["model", "effort"]) } : {}),
+    ...(isRecord(raw.onRetry) ? { onRetry: texts(raw.onRetry, ["model", "effort"]) } : {}),
     writes: strings(raw.writes),
     ...(Array.isArray(raw.skills) ? { skills: strings(raw.skills) } : {}),
   };
 }
 
 /** The gate of one workflow; a wrong shape is named by the shape check, here it becomes an empty list. */
-const gateOf = (raw: unknown): string[] | null => (isObj(raw) ? strings(raw.after) : null);
+const gateOf = (raw: unknown): string[] | null => (isRecord(raw) ? strings(raw.after) : null);
 
 type Commands = Pick<Board, "commands" | "gatesProblem">;
 
@@ -91,7 +92,7 @@ function commandsOf(dir: string, mistakes: string[]): Commands {
   const commands = new Map<string, string[]>();
   const raw = readGatesRaw(dir);
   if (!raw.ok) return { commands, gatesProblem: existsSync(raw.path) ? `it cannot be read (${raw.why})` : "the file is missing" };
-  for (const [name, value] of Object.entries(isObj(raw.value) && isObj(raw.value.commands) ? raw.value.commands : {})) {
+  for (const [name, value] of Object.entries(isRecord(raw.value) && isRecord(raw.value.commands) ? raw.value.commands : {})) {
     const list = strings([value].flat());
     commands.set(name, list);
     if (list.length < [value].flat().length) mistakes.push(`gates.json: commands.${name} must be a text or a list of texts`);
@@ -101,7 +102,7 @@ function commandsOf(dir: string, mistakes: string[]): Commands {
 
 /** A file with no workflow or no role in it is a mistake: there is nothing to run. */
 function emptyMistake(file: string, data: unknown, what: string): string[] {
-  if (!isObj(data) || Object.keys(data).some((k) => k !== "$schema")) return [];
+  if (!isRecord(data) || Object.keys(data).some((k) => k !== "$schema")) return [];
   return [`${file}: the file names no ${what}; write one`];
 }
 
@@ -137,6 +138,16 @@ function gatesOf(dir: string, files: Files, mistakes: string[]): Map<string, str
   return mapOf(read.value, gateOf);
 }
 
+/** The story file, when the index names one: read, checked for its shape, and made a `Story`; null with a mistake when it is no good. */
+function storyIn(dir: string, files: Files, mistakes: string[]): Story | null {
+  if (files.story === undefined) return null;
+  const read = readJson(dir, `${BOARD_DIR}/${files.story}`, files.story, mistakes);
+  if (!read.ok) return null;
+  const shape = shapeMistakes("story", files.story, read.value);
+  mistakes.push(...shape);
+  return shape.length > 0 ? null : storyOf(read.value);
+}
+
 export function loadBoard(projectDir: string): Loaded {
   const mistakes: string[] = [];
   const files = indexFiles(projectDir, mistakes);
@@ -150,7 +161,7 @@ export function loadBoard(projectDir: string): Loaded {
   mistakes.push(...emptyMistake(files.workflows, pData, "workflow"), ...emptyMistake(files.roles, rData, "role"));
   const gates = commandsOf(projectDir, mistakes);
   return {
-    board: { files, workflows: mapOf(pData, workflowOf), roles: isObj(rData) ? mapOf(rData, roleOf) : null, gates: gatesOf(projectDir, files, mistakes), ...gates },
+    board: { files, workflows: mapOf(pData, workflowOf), roles: isRecord(rData) ? mapOf(rData, roleOf) : null, gates: gatesOf(projectDir, files, mistakes), story: storyIn(projectDir, files, mistakes), ...gates },
     mistakes,
   };
 }

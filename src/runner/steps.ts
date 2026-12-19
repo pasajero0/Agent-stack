@@ -1,8 +1,9 @@
 /** Runs one step. Its keys in the file decide the kind: `role` calls a role, `run` runs commands, neither commits. */
 import { commitPaths, mustGit, normaliseHeader } from "../run/adapters/git/git.js";
-import { isCommitStep } from "../switchboard/rules.js";
+import { isCommitStep } from "../switchboard/words.js";
 import type { Step } from "../switchboard/types.js";
 import { commandStep } from "../checks/commands.js";
+import { leftToEnd, seenFrom } from "../checks/step-commands.js";
 import { changedSince, treeNow } from "../guards/watch.js";
 import { taskPaths } from "../guards/task-paths.js";
 import type { CommandRecord, Deps, RoleAnswer, RoleRequest, Run, StepResult, Task } from "./types.js";
@@ -35,6 +36,12 @@ function ranSinceWriter(run: Run): { ran: CommandRecord[]; afterWriter: boolean 
   return { ran: run.records.slice(from).flatMap((r) => r.commands ?? []), afterWriter: last !== -1 || run.checksFrom > 0 };
 }
 
+/** What the request tells a role about a story: where its diff starts, and which commands wait for the end. Nothing for a usual run. */
+function storyFacts(run: Run): Pick<RoleRequest, "fromReviewBase" | "leftToEnd"> {
+  const left = leftToEnd(run);
+  return { ...(run.job.reviewBase === undefined ? {} : { fromReviewBase: true }), ...(left === undefined ? {} : { leftToEnd: left }) };
+}
+
 async function roleStep(run: Run, who: { name: string; step: string }, deps: Deps, heard: Heard): Promise<StepResult> {
   const { name, step } = who;
   const role = run.roles.get(name);
@@ -43,7 +50,7 @@ async function roleStep(run: Run, who: { name: string; step: string }, deps: Dep
   const { attempt, feedback } = run;
   run.feedback = null;
   const allowed = run.allowedTests.length === 0 ? {} : { allowedTests: run.allowedTests };
-  const request = { name, step, role, task, attempt, feedback, base: run.base, report: run.lastReport, ...allowed, ...ranSinceWriter(run), ...(signal ? { signal } : {}) };
+  const request = { name, step, role, task, attempt, feedback, base: seenFrom(run), report: run.lastReport, ...storyFacts(run), ...allowed, ...ranSinceWriter(run), ...(signal ? { signal } : {}) };
   const { answer, wrote, before } = await callRole(projectDir, request, deps, heard);
   if (answer.report !== undefined) run.lastReport = answer.report;
   const call = answer.call === undefined ? {} : { call: answer.call };

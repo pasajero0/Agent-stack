@@ -131,7 +131,7 @@ export function claudeRoles(opts: RolesOptions): Deps {
   const promptOf = (request: RoleRequest, retry: string[], commands: CallCommands): string => {
     const facts = { dir: opts.projectDir, request, retry };
     if (request.role.writes.length > 0) return writerPrompt({ ...facts, commands });
-    return readerPrompt({ ...facts, diff: taskDiff(opts.projectDir, request.base), report: request.report ?? lastReport });
+    return readerPrompt({ ...facts, diff: taskDiff(opts.projectDir, request.base, request.fromReviewBase === true), report: request.report ?? lastReport });
   };
 
   async function callRole(request: RoleRequest): Promise<RoleAnswer> {

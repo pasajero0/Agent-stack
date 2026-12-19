@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "agent-stack switchboard: story.json",
+  "description": "The settings of a story: the tasks of an accepted plan run one after the other, then one run judges the whole.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["after", "atEnd", "end", "fix", "fixes"],
+  "properties": {
+    "$schema": { "type": "string", "description": "The path of this schema, for editor hints." },
+    "after": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Names of workflows: the accepted run of one of them is a plan of a story."
+    },
+    "atEnd": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Names of commands of gates.json that a task of a story leaves out. They may run in a step of the workflow `end`. May be empty."
+    },
+    "end": { "type": "string", "minLength": 1, "description": "The workflow of the end run: it judges the whole story, and writes no file and makes no commit." },
+    "fix": { "type": "string", "minLength": 1, "description": "The workflow of a fix run: it mends what a red end run found." },
+    "fixes": { "type": "integer", "minimum": 0, "description": "How many fix runs one call of the story command may start." }
+  }
+}

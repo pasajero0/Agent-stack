@@ -31,6 +31,17 @@ export interface Role {
   skills?: string[];
 }
 
+/** The story settings, as story.json has them (the shape check has passed). */
+export interface Story {
+  /** The workflows whose accepted run is a plan of a story. */
+  after: string[];
+  /** The commands of gates.json that a task of a story leaves out. */
+  atEnd: string[];
+  end: string;
+  fix: string;
+  fixes: number;
+}
+
 export interface Board {
   /** The files of the index, as the index names them (a path inside the switchboard folder): the lines name a file so. */
   files: Files;
@@ -40,6 +51,8 @@ export interface Board {
   roles: Map<string, Role> | null;
   /** The gates of the runner: a workflow to the workflows whose run a human must accept first. Empty when the index has no `gates` key. */
   gates: Map<string, string[]>;
+  /** The story settings; null when the index has no `story` key, or the story file has a mistake (the mistakes say which). */
+  story: Story | null;
   /** The commands of gates.json by name; a single text is a list of one. */
   commands: Map<string, string[]>;
   /** Why gates.json could not be read (missing, not JSON); the commands are then unknown. */

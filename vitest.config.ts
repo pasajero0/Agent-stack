@@ -34,6 +34,12 @@ const SLOW = [
   "tests/runner/start-built-cli.test.ts",
   // code-is-no-human-built: builds the command with tsup (a clean checkout has no dist/) and runs it as a step of a run.
   "tests/runner/code-is-no-human-built.test.ts",
+  // story1: each test runs a whole story with the fake claude, 5 to 20 calls of a process; one takes 3 to 8 s.
+  "tests/runner/story-command.test.ts",
+  "tests/runner/story-stops.test.ts",
+  "tests/runner/story-end.test.ts",
+  "tests/runner/story-refusals.test.ts",
+  "tests/runner/story-repairs.test.ts",
   "tests/eval/**/*.test.ts",
   "tests/scripts/defect-causes-cli.test.ts",
   // blocks plan step 3: move-layers builds git repos in temp folders and spawns node and git.

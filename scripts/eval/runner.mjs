@@ -42,7 +42,7 @@ export function runnerSpec(task) {
 }
 
 /** The run folders of the runner in the temp copy `dir`: their names. */
-function runFolders(dir) {
+export function runFolders(dir) {
   try {
     return readdirSync(join(dir, ".claude", "tmp", "workflow-runs"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
   } catch {
@@ -50,8 +50,11 @@ function runFolders(dir) {
   }
 }
 
-/** The lines of the journal of one run folder: `{ lines }`, or `{ error }` when it is missing or has a broken line. */
-function readJournal(dir, id) {
+/**
+ * The lines of the journal of one run folder: `{ lines }`, or `{ error }` when it is missing or has a broken line.
+ * With `partial`, a last row with no newline that is not JSON (a line still being written) is left out, not an error.
+ */
+export function readJournal(dir, id, partial = false) {
   let text;
   try {
     text = readFileSync(join(dir, ".claude", "tmp", "workflow-runs", id, "journal.jsonl"), "utf8");
@@ -67,6 +70,7 @@ function readJournal(dir, id) {
       if (line === null || typeof line !== "object" || Array.isArray(line)) throw new Error("not an object");
       lines.push(line);
     } catch {
+      if (partial && i === rows.length - 1 && !text.endsWith("\n")) continue;
       return { error: `broken line ${i + 1} in the journal` };
     }
   }
@@ -78,7 +82,7 @@ function readJournal(dir, id) {
  * A role step with `calls: null` is one that threw with no word from the call (the runner cannot tell whether a model
  * was called): its cost is unknown, and it is no call that was seen.
  */
-function costOf(steps) {
+export function costOf(steps) {
   const roleSteps = steps.filter((l) => typeof l.role === "string");
   const known = roleSteps.filter((l) => typeof l.cost === "number" && Number.isFinite(l.cost));
   return {

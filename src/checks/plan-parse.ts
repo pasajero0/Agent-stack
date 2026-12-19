@@ -1,15 +1,20 @@
 /** The PLAN.md of the runner as text: its tasks and their fields, in the form that the plan-writer prescribes. */
 
-const FIELDS = ["Workflow", "Criteria", "Text", "Verify"] as const;
+export const FIELDS = ["Workflow", "Criteria", "Text", "Verify"] as const;
 type Field = (typeof FIELDS)[number];
 
 export interface Task {
   /** The number in the heading, as written. */
   n: string;
+  /** The text of the heading after the number, with no leading colon or dash; empty when there is none. */
+  title: string;
   fields: Partial<Record<Field, string>>;
 }
 
-const HEADING = /^#{2,3}\s+Task\s+(\d+)\b/;
+const HEADING = /^#{2,3}\s+Task\s+(\d+)\b(.*)$/;
+
+/** The number of a task without its leading zeros: Task 02 and Task 2 are one number. */
+export const numberOf = (n: string): string => n.replace(/^0+(?=\d)/, "");
 /** A heading that ends a task: one or two hashes. A heading of three hashes or more is a line of the text. */
 const OUTER_HEADING = /^#{1,2}\s/;
 const FENCE = /^\s*```/;
@@ -59,7 +64,7 @@ function take(st: Parse, line: string): void {
   if (inFence(st, line)) return;
   const heading = HEADING.exec(line);
   if (heading !== null) {
-    st.task = { n: heading[1] ?? "?", fields: {} };
+    st.task = { n: heading[1] ?? "?", title: (heading[2] ?? "").replace(/^\s*[:\-–—]?\s*/, "").trim(), fields: {} };
     st.tasks.push(st.task);
     st.field = null;
   } else if (OUTER_HEADING.test(line)) {

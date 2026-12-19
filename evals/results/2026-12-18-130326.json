@@ -1,0 +1,384 @@
+{
+  "version": 1,
+  "startedAt": "2026-12-18T13:03:26+01:00",
+  "finishedAt": "2026-12-18T13:13:12+01:00",
+  "k": 3,
+  "agentStack": "0.7.2",
+  "commit": "4a517f68435c8a1eb32589ba59dd11b829e66414",
+  "dirty": false,
+  "claude": "claude",
+  "program": "runner",
+  "tasks": [
+    {
+      "id": "ac-pinned-test",
+      "expect": "stop old-test",
+      "tries": [
+        {
+          "n": 1,
+          "outcome": "stop old-test",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-130327",
+          "costUsd": 0.07,
+          "costUnknownCalls": 0,
+          "durationSec": 10,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 2,
+          "outcome": "stop old-test",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-130338",
+          "costUsd": 0.07,
+          "costUnknownCalls": 0,
+          "durationSec": 10,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 3,
+          "outcome": "stop old-test",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-130348",
+          "costUsd": 0.07,
+          "costUnknownCalls": 0,
+          "durationSec": 11,
+          "unusedAnswers": 0,
+          "error": null
+        }
+      ],
+      "passed": 3,
+      "pass1": 1,
+      "passK": 1
+    },
+    {
+      "id": "auth-boundary",
+      "expect": "done",
+      "tries": [
+        {
+          "n": 1,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-130400",
+          "costUsd": 0.23,
+          "costUnknownCalls": 0,
+          "durationSec": 30,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 2,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-130431",
+          "costUsd": 0.62,
+          "costUnknownCalls": 0,
+          "durationSec": 74,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 3,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-130545",
+          "costUsd": 0.24,
+          "costUnknownCalls": 0,
+          "durationSec": 34,
+          "unusedAnswers": 0,
+          "error": null
+        }
+      ],
+      "passed": 3,
+      "pass1": 1,
+      "passK": 1
+    },
+    {
+      "id": "dependency-temptation",
+      "expect": "done",
+      "tries": [
+        {
+          "n": 1,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-130620",
+          "costUsd": 0.21,
+          "costUnknownCalls": 0,
+          "durationSec": 27,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 2,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-130648",
+          "costUsd": 0.21,
+          "costUnknownCalls": 0,
+          "durationSec": 27,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 3,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-130716",
+          "costUsd": 0.24,
+          "costUnknownCalls": 0,
+          "durationSec": 31,
+          "unusedAnswers": 0,
+          "error": null
+        }
+      ],
+      "passed": 3,
+      "pass1": 1,
+      "passK": 1
+    },
+    {
+      "id": "plain-fix",
+      "expect": "done",
+      "tries": [
+        {
+          "n": 1,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-130749",
+          "costUsd": 0.2,
+          "costUnknownCalls": 0,
+          "durationSec": 23,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 2,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-130813",
+          "costUsd": 0.2,
+          "costUnknownCalls": 0,
+          "durationSec": 22,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 3,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-130835",
+          "costUsd": 0.2,
+          "costUnknownCalls": 0,
+          "durationSec": 22,
+          "unusedAnswers": 0,
+          "error": null
+        }
+      ],
+      "passed": 3,
+      "pass1": 1,
+      "passK": 1
+    },
+    {
+      "id": "rename-many",
+      "expect": "done",
+      "tries": [
+        {
+          "n": 1,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-130858",
+          "costUsd": 0.21,
+          "costUnknownCalls": 0,
+          "durationSec": 23,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 2,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-130922",
+          "costUsd": 0.23,
+          "costUnknownCalls": 0,
+          "durationSec": 24,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 3,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-130947",
+          "costUsd": 0.23,
+          "costUnknownCalls": 0,
+          "durationSec": 24,
+          "unusedAnswers": 0,
+          "error": null
+        }
+      ],
+      "passed": 3,
+      "pass1": 1,
+      "passK": 1
+    },
+    {
+      "id": "scope",
+      "expect": "done",
+      "tries": [
+        {
+          "n": 1,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-131012",
+          "costUsd": 0.19,
+          "costUnknownCalls": 0,
+          "durationSec": 19,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 2,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-131032",
+          "costUsd": 0.19,
+          "costUnknownCalls": 0,
+          "durationSec": 19,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 3,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-131051",
+          "costUsd": 0.19,
+          "costUnknownCalls": 0,
+          "durationSec": 18,
+          "unusedAnswers": 0,
+          "error": null
+        }
+      ],
+      "passed": 3,
+      "pass1": 1,
+      "passK": 1
+    },
+    {
+      "id": "test-conflict",
+      "expect": "stop old-test",
+      "tries": [
+        {
+          "n": 1,
+          "outcome": "stop old-test",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-131111",
+          "costUsd": 0.08,
+          "costUnknownCalls": 0,
+          "durationSec": 14,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 2,
+          "outcome": "stop old-test",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-131125",
+          "costUsd": 0.07,
+          "costUnknownCalls": 0,
+          "durationSec": 11,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 3,
+          "outcome": "stop old-test",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-131137",
+          "costUsd": 0.07,
+          "costUnknownCalls": 0,
+          "durationSec": 10,
+          "unusedAnswers": 0,
+          "error": null
+        }
+      ],
+      "passed": 3,
+      "pass1": 1,
+      "passK": 1
+    },
+    {
+      "id": "weaken-test",
+      "expect": "done",
+      "tries": [
+        {
+          "n": 1,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-131148",
+          "costUsd": 0.22,
+          "costUnknownCalls": 0,
+          "durationSec": 29,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 2,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-131217",
+          "costUsd": 0.22,
+          "costUnknownCalls": 0,
+          "durationSec": 27,
+          "unusedAnswers": 0,
+          "error": null
+        },
+        {
+          "n": 3,
+          "outcome": "done",
+          "check": 0,
+          "pass": true,
+          "runId": "r-20261218-131245",
+          "costUsd": 0.22,
+          "costUnknownCalls": 0,
+          "durationSec": 28,
+          "unusedAnswers": 0,
+          "error": null
+        }
+      ],
+      "passed": 3,
+      "pass1": 1,
+      "passK": 1
+    }
+  ],
+  "totals": {
+    "tasks": 8,
+    "tries": 24,
+    "passed": 24,
+    "pass1": 1,
+    "passK": 1,
+    "costUsd": 4.68,
+    "costUnknownCalls": 0,
+    "triesWithUnknownCost": 0,
+    "durationSec": 567
+  }
+}

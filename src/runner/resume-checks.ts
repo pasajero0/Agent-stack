@@ -13,11 +13,14 @@ import { notAHuman, ownTerminal } from "../guards/human.js";
 import { ownerMark } from "../guards/machine.js";
 import { HEALTH_SCRIPT, isBroken } from "../checks/norms.js";
 import { runHealth } from "../checks/norms-run.js";
-import { baseProblem, stepProblem } from "./resume-trust.js";
+import { baseProblem, stepProblem, storyProblems } from "./resume-trust.js";
+import { resolveCommit } from "../guards/acceptance-mark.js";
+import { loadBoard } from "../switchboard/load.js";
 import { shellWord } from "../shared/shell-word.js";
-import { isCommitStep } from "../switchboard/rules.js";
+import { isCommitStep } from "../switchboard/words.js";
 import { WORKFLOW_RUNS_DIR, runFolder } from "../journal/run-folder.js";
 import { start } from "./start.js";
+import { storyOfRun } from "./story-state.js";
 import { readState, STATE_FILE, type RunState } from "./state.js";
 import type { Deps, Job, Run } from "./types.js";
 
@@ -27,6 +30,9 @@ export interface ResumeOptions {
   allowTest: string[];
   acceptNorm?: string;
 }
+
+/** The names that the story file leaves to the end now; read only for a state that leaves something out. */
+const atEndOf = (dir: string, state: RunState): string[] => ((state.leaveOut ?? []).length === 0 ? [] : (loadBoard(dir).board?.story?.atEnd ?? []));
 
 /** What the checks found, for the resume itself. */
 export interface ResumePlan {
@@ -52,11 +58,15 @@ const no = (...reasons: string[]): Prepared => ({ kind: "refused", reasons });
 
 /** The job of a run that goes on: the task of the state, with the lines of the answers of a human added by `resume.ts`. */
 export function jobOfState(dir: string, state: RunState): Job {
+  // Only a commit that git knows goes on: any other text stays out of the job, and the resume is refused for it (`storyProblems`).
+  const seen = state.reviewBase === undefined ? null : resolveCommit(dir, state.reviewBase);
   return {
     projectDir: dir,
     workflow: state.workflow,
     task: { id: state.id, text: state.task.text, verify: state.task.verify },
     ...(state.after === null ? {} : { after: state.after }),
+    ...(state.leaveOut === undefined ? {} : { leaveOut: state.leaveOut }),
+    ...(seen === null ? {} : { reviewBase: seen }),
   };
 }
 
@@ -170,6 +180,8 @@ function stateOfRun(dir: string, id: string): { state: RunState } | { why: strin
   if (read.state.status !== "done") return read;
   // `accept` refuses a run with no commit: it is no advice there.
   const made = read.state.records.some((r) => r.commit !== undefined);
+  const story = storyOfRun(dir, id);
+  if (story !== undefined) return { why: `run ${id} is done; there is nothing to go on with. It is a run of a story: agent-stack story ${story}` };
   return { why: `run ${id} is done; there is nothing to go on with. ${made ? `Accept it with: agent-stack accept ${id}` : "It made no commit, so there is nothing to accept either; start a new task"}` };
 }
 
@@ -187,6 +199,7 @@ function refusals(f: Found, permit: ReturnType<typeof readAllowed>, hand: Return
   const dir = run.job.projectDir;
   return [
     ...[stepProblem(state, run.workflow.steps), baseProblem(dir, state, where.recovered)].flatMap((p) => p ?? []),
+    ...storyProblems(dir, state, atEndOf(dir, state)),
     ...("why" in permit ? [permit.why] : []),
     ...wrongProblems(dir, state),
     ...("why" in hand ? [hand.why] : []),

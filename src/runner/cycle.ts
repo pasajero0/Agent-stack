@@ -1,9 +1,8 @@
 /** The runner: walks the steps of one workflow in the order of the file; one task in, a commit or a stop for a human out. */
-import { dirtyPaths } from "../run/adapters/git/git.js";
-import { isCommitStep } from "../switchboard/rules.js";
+import { isCommitStep } from "../switchboard/words.js";
 import type { Step } from "../switchboard/types.js";
 import type { StopName } from "../switchboard/words.js";
-import { isMarkPath } from "../guards/acceptance-mark.js";
+import { uncommittedFiles } from "../guards/acceptance-mark.js";
 import { allowedWarning } from "../guards/allowed-tests.js";
 import { guardProblem, guardWarning } from "../guards/guard-check.js";
 import { watchedChange } from "../guards/watch.js";
@@ -21,7 +20,7 @@ import { beforeCommit, fresh } from "../guards/writes.js";
 const basis = (run: Run): Basis => ({ guaranteed: run.guaranteed, switchboard: run.switchboard });
 
 /** `more.questions`: what the role of the step that stopped asked a human. `more.oldTests`: the old tests the program found changed. */
-function stop(run: Run, name: StopName, reason: string, more: Pick<StepResult, "questions" | "oldTests"> = {}): Answer {
+function stop(run: Run, name: StopName, reason: string, more: Pick<StepResult, "questions" | "oldTests"> = {}): Extract<Answer, { kind: "stop" }> {
   const tests = more.oldTests === undefined ? {} : { oldTests: more.oldTests };
   return { kind: "stop", name, questions: more.questions ?? [], reason, steps: run.records, warnings: [...new Set(run.warnings)], ...tests, ...basis(run) };
 }
@@ -32,7 +31,7 @@ function done(run: Run): Answer {
     run.guaranteed = false;
     run.warnings.push(unchecked);
   }
-  const left = dirtyPaths(run.job.projectDir).filter((p) => !isMarkPath(p));
+  const left = uncommittedFiles(run.job.projectDir);
   const permitted = allowedWarning(run);
   const all = left.length > 0 ? [...run.warnings, ...permitted, `changed files are not committed: ${left.join(", ")}`] : [...run.warnings, ...permitted];
   const warnings = [...new Set(all)];
@@ -44,11 +43,12 @@ function done(run: Run): Answer {
 function goBack(run: Run, step: Step, result: StepResult): number | Answer {
   const reason = result.reason ?? "";
   const to = run.workflow.steps.findIndex((s) => s.step === step.onRed);
-  if (to === -1) return stop(run, "blocked", reason, result);
+  // A stop at a red step says so in its answer: a story judges it differently from a stop for another reason.
+  if (to === -1) return { ...stop(run, "blocked", reason, result), red: true };
   const attempts = run.attemptCap;
   if (run.attempt >= attempts) {
     const used = `all ${attempts} attempt${attempts === 1 ? " is" : "s are"} used and the step "${step.step}" is red: ${reason}`;
-    return stop(run, "attempts-used", used, result);
+    return { ...stop(run, "attempts-used", used, result), red: true };
   }
   run.attempt++;
   run.feedback = reason;

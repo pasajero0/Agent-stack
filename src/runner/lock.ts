@@ -208,13 +208,17 @@ export async function resumeLocked(job: Job, deps: Deps, plan: ResumePlan): Prom
   }
 }
 
-const SANDBOX = "the runner cannot write .claude/tmp/workflow-runs: it does not run inside the sandbox of Claude Code; start it in your own terminal";
+/** The refusal of a start (and of a story) that cannot write the folder of the runs. */
+export const SANDBOX = "the runner cannot write .claude/tmp/workflow-runs: it does not run inside the sandbox of Claude Code; start it in your own terminal";
 
-/** The refusal for an error that says the folder is closed (EPERM, EACCES, EROFS: the sandbox closes it to Bash); null for any other error. */
-function closedFolder(e: unknown): Answer | null {
+/** Does the error say that the folder is closed (EPERM, EACCES, EROFS: the sandbox closes it to Bash)? */
+export function isClosedFolder(e: unknown): boolean {
   const errno = (e as NodeJS.ErrnoException | null)?.code;
-  return errno === "EPERM" || errno === "EACCES" || errno === "EROFS" ? refuse(SANDBOX) : null;
+  return errno === "EPERM" || errno === "EACCES" || errno === "EROFS";
 }
+
+/** The refusal for an error that says the folder is closed; null for any other error. */
+const closedFolder = (e: unknown): Answer | null => (isClosedFolder(e) ? refuse(SANDBOX) : null);
 
 /** The run file says `running` for a resume; a refusal when the folder is closed. */
 function markRunning(dir: string, id: string): Answer | null {

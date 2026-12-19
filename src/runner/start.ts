@@ -3,12 +3,15 @@ import { dirtyPaths, git, headSha } from "../run/adapters/git/git.js";
 import { loadRunConfig } from "../run/core/config/config.js";
 import { loadBoard } from "../switchboard/load.js";
 import { checkRules, writesCode, type Findings } from "../switchboard/rules.js";
+import { runsTaskVerify, taskWorkflowFaults } from "../switchboard/story-rules.js";
 import { unknownWorkflow } from "../switchboard/suggest.js";
 import { TASK_VERIFY } from "../switchboard/words.js";
+import { onlyVerifySteps, stepNames } from "../checks/step-commands.js";
 import { guardProblem, guardWarning, libProblem } from "../guards/guard-check.js";
 import { watch, type Watched } from "../guards/watch.js";
-import { acceptedLine, gateCheck, isMarkPath, type Mark } from "../guards/acceptance-mark.js";
+import { acceptedLine, gateCheck, uncommittedFiles, type Mark } from "../guards/acceptance-mark.js";
 import { stoppedRun } from "./stopped-runs.js";
+import { storyNotes } from "./story-notes.js";
 import type { Board, Step, Workflow } from "../switchboard/types.js";
 import type { Deps, Job, WorkflowNames, Run } from "./types.js";
 
@@ -35,7 +38,7 @@ function gitProblem(dir: string, branch: string | null, baseBranch: string, resu
   if (branch === null) return "HEAD is detached; check out the branch of the task";
   if (branch === baseBranch) return `the current branch is the base branch "${baseBranch}"; check out a branch for the task`;
   if (resume) return null;
-  const dirty = dirtyPaths(dir).filter((p) => !isMarkPath(p));
+  const dirty = uncommittedFiles(dir);
   return dirty.length > 0 ? `the working tree is not clean; commit or stash: ${dirty.join(", ")}${resumeHint(dir, branch)}` : null;
 }
 
@@ -53,12 +56,10 @@ function roleProblems(board: Board, workflow: Workflow, deps: Deps): string[] {
 function verifyProblems(workflow: Workflow, job: Job): string[] {
   if (job.task.verify.trim() !== "") {
     // A verify that no step runs would be a guarantee that nothing gives.
-    const used = workflow.steps.some((s) => (s.run ?? []).includes(TASK_VERIFY));
+    const used = workflow.steps.some((s) => stepNames(s.run ?? [], job).includes(TASK_VERIFY));
     return used ? [] : [`the workflow "${job.workflow}" has no step that runs the command of the task (${TASK_VERIFY}); leave out --verify, or add "${TASK_VERIFY}" to a step`];
   }
-  return workflow.steps
-    .filter((s) => s.run !== undefined && s.run.length > 0 && s.run.every((r) => r === TASK_VERIFY))
-    .map((s) => `step "${s.step}" runs only the command of the task (${TASK_VERIFY}), and this task has no verify; give --verify "<command>", or add a command to the step`);
+  return onlyVerifySteps(workflow, job).map((s) => `step "${s.step}" runs only the command of the task (${TASK_VERIFY}), and this task has no verify; give --verify "<command>", or add a command to the step`);
 }
 
 /** Why a start in a sub-folder is refused: the paths of git are then not the paths of the project. Null in the root (a linked worktree has its own), or outside git. */
@@ -98,14 +99,15 @@ interface Checked {
   mark: Mark | null;
 }
 
-/** The names of the workflows, those that run the command of the task, and those that have a role that writes code or tests. */
+/** The names of the workflows, those that run the command of the task, those that have a role that writes code or tests, and why each cannot run a task of a story. */
 function workflowNames(board: Board): WorkflowNames {
   const all = [...board.workflows.keys()];
   const has = (n: string, f: (s: Step) => boolean): boolean => board.workflows.get(n)?.steps.some(f) === true;
   return {
     all,
-    verifying: all.filter((n) => has(n, (s) => (s.run ?? []).includes(TASK_VERIFY))),
+    verifying: all.filter((n) => runsTaskVerify(board.workflows.get(n)!)),
     writing: all.filter((n) => has(n, (s) => s.role !== undefined && writesCode(board.roles?.get(s.role)))),
+    faults: Object.fromEntries(all.map((n) => [n, taskWorkflowFaults(board, n)])),
   };
 }
 
@@ -121,7 +123,8 @@ function build(job: Job, c: Checked, options: StartOptions): Started {
   const warnings = [...(off === null ? [] : [guardWarning(off)]), ...(job.notes ?? []), ...c.found.warnings.filter((w) => w.workflow === job.workflow).map((w) => w.text)];
   const files = { workflow: c.workflow, workflows: workflowNames(c.board), roles: c.board.roles ?? new Map(), commands: c.board.commands, config, boardFiles: c.board.files };
   const given = c.mark === null ? job : { ...job, task: { ...job.task, text: `${job.task.text}\n\n${acceptedLine(c.mark)}` } };
-  return { ok: true, run: { job: given, ...files, base: c.watched.lastCommit, watched: c.watched, attempt: 1, attemptCap: c.workflow.attempts ?? 1, allowedTests: [], wrong: null, atWork: false, checksFrom: 0, lastReport: "", guaranteed: off === null, switchboard: null, feedback: null, commitText: null, records: [], warnings } };
+  const run: Run = { job: given, ...files, base: c.watched.lastCommit, watched: c.watched, attempt: 1, attemptCap: c.workflow.attempts ?? 1, allowedTests: [], wrong: null, atWork: false, checksFrom: 0, lastReport: "", guaranteed: off === null, switchboard: null, feedback: null, commitText: null, records: [], warnings };
+  return { ok: true, run: { ...run, warnings: [...warnings, ...storyNotes(run)] } };
 }
 
 export function start(job: Job, deps: Deps, options: StartOptions = {}): Started {

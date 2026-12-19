@@ -5,7 +5,9 @@ import { fileURLToPath } from "node:url";
 import Ajv, { type ErrorObject, type ValidateFunction } from "ajv";
 import { hint } from "./suggest.js";
 
-export type SchemaName = "switchboard" | "workflows" | "roles" | "gates";
+/** The names of the schema files, one per file of the switchboard. */
+export const SCHEMA_NAMES = ["switchboard", "workflows", "roles", "gates", "story"] as const;
+export type SchemaName = (typeof SCHEMA_NAMES)[number];
 
 /** Keys that a workflow once had and has not now: each is a mistake that says to remove it, and is never read. */
 const REMOVED = ["stops", "questions"];
@@ -19,6 +21,9 @@ export function schemaDir(): string {
   }
   throw new Error("Could not find templates/switchboard; reinstall agent-stack.");
 }
+
+/** The folder of the default switchboard: `default/` inside the schema folder of the package. The one place that builds it. */
+export const defaultDir = (): string => join(schemaDir(), "default");
 
 const ajv = new Ajv({ allErrors: true, verbose: true });
 const compiled = new Map<SchemaName, ValidateFunction>();

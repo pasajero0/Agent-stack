@@ -5,7 +5,7 @@ import { resumeCommand, type ResumeIo, type ResumeOptions } from "../../src/comm
 import { claudeRoles } from "../../src/roles/call-role.js";
 import { runWorkflowLocked } from "../../src/runner/lock.js";
 import { runFolder } from "../../src/journal/run-folder.js";
-import type { Answer, Deps, RoleRequest, Task } from "../../src/runner/types.js";
+import type { Answer, Deps, Job, RoleRequest, Task } from "../../src/runner/types.js";
 import { defaultVerify, ok, quiet, type Play } from "./cycle-fixtures.js";
 import type { Json } from "./fixtures.js";
 
@@ -40,7 +40,7 @@ export interface Launched {
 export async function launch(
   dir: string,
   plays: Record<string, Play[]>,
-  more: { id?: string; task?: Partial<Task>; signal?: AbortSignal; stateFile?: string } = {},
+  more: { id?: string; task?: Partial<Task>; signal?: AbortSignal; stateFile?: string; job?: Partial<Job> } = {},
 ): Promise<Launched> {
   const id = more.id ?? RID;
   const calls: RoleRequest[] = [];
@@ -52,6 +52,7 @@ export async function launch(
       journal: journalOf(dir, id),
       stateFile: more.stateFile ?? stateFileOf(dir, id),
       ...(more.signal ? { signal: more.signal } : {}),
+      ...more.job,
     },
     { ...quiet(), ...roles(plays, calls) },
   );

@@ -8,6 +8,7 @@ import { ownerMark } from "../guards/machine.js";
 import { healthMissing, HEALTH_SCRIPT, normsEnd, type HealthRun } from "./norms.js";
 import { runHealth } from "./norms-run.js";
 import { planCheck } from "./plan-check.js";
+import { seenFrom, stepNames } from "./step-commands.js";
 import type { CommandRecord, Run, StepResult } from "../runner/types.js";
 import { fresh, noted } from "../guards/writes.js";
 
@@ -26,7 +27,7 @@ function withFiles(dir: string, text: string, changed: string[], testGlobs: stri
 function filled(run: Run, text: string): string[] {
   const dir = run.job.projectDir;
   if (!text.includes("{file")) return [text];
-  const changed = changedFiles(dir, run.base);
+  const changed = changedFiles(dir, seenFrom(run));
   return text.includes("{files}") ? withFiles(dir, text, changed, run.config.testGlobs) : lintRuns(text, changed, run.config.lintMatch, dir);
 }
 
@@ -104,7 +105,7 @@ async function runName(run: Run, name: string, commands: CommandRecord[], notes:
 export async function commandStep(run: Run, names: string[]): Promise<StepResult> {
   const commands: CommandRecord[] = [];
   const notes: string[] = [];
-  for (const name of names) {
+  for (const name of stepNames(names, run.job)) {
     const end = await runName(run, name, commands, notes);
     if (end !== null) return end;
   }

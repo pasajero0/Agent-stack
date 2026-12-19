@@ -11,7 +11,9 @@ import {
   type UpdatePlan,
 } from "../claude/harness.js";
 import { missingSandboxTools, toolsLine } from "../claude/sandbox.js";
-import { boardExists, commandsOf, defaultFiles, ensureAcceptedDir, installSwitchboard, laterCommandLines, schemaPlan, unnamedLines, writeSchemas } from "../claude/switchboard-default.js";
+import { commandsOf } from "../claude/project-commands.js";
+import { boardExists, defaultFiles, ensureAcceptedDir, installSwitchboard, schemaPlan, writeSchemas } from "../claude/switchboard-default.js";
+import { laterCommandLines, unnamedLines } from "../claude/switchboard-missing.js";
 import { banner, log } from "../utils/logger.js";
 import { commandExists } from "../utils/shell.js";
 
