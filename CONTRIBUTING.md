@@ -39,7 +39,6 @@ CI runs on every commit sent to `main`, `release/**` and `hotfix/**`, and on eve
 | `<stage>` | a commit `agent-stack run` makes for a stage with a folder in `docs/specs/`: `feat(c1): …` |
 | `task` | a commit of `agent-stack run task`: one change with no spec, `fix(task): …` |
 | `quick` | an old scope: new commits do not use it. It stays so commits made before ADR 0015 still pass |
-| `hire1` | an old scope: three commits made before the revert of its spec folder use it. New commits must not use it |
 
 Tests take the scope of the code they test: `test(hooks): …`.
 
@@ -76,22 +75,49 @@ Some lines must name an old word, for example code that reads a legacy file. A n
 the allow list of `tests/docs/glossary-words.test.ts`: the file, an exact part of the line, and the reason. The guard
 does not count that line. If an entry matches no old-word line any more, the test fails: remove the entry.
 
+## Code checks
+
+Four standard tools check the code. Each keeps its known findings in its own file; a new finding fails the command.
+
+| Command | Tool | What it checks | Known findings |
+| --- | --- | --- | --- |
+| `pnpm check:deps` | dependency-cruiser | layer rules and import cycles (`.dependency-cruiser.cjs`) | none |
+| `pnpm check:clones` | jscpd | copied code in `src/run` (`.jscpd.json`) | `.jscpd-baseline.json` |
+| `pnpm check:dead` | knip | unused files, exports, types and dependencies (`knip.json`) | `.knip-suppressions.json` |
+| `pnpm lint` | ESLint | complexity and size of functions (`eslint.config.mjs`) | `eslint-suppressions.json` |
+
+`pnpm arch-scan`, `pnpm audit:release` and `pnpm test` (`tests/arch/tools-gate.test.ts`) run all four.
+
+If you removed a known finding, shrink the tool's file: `pnpm exec eslint src --prune-suppressions`,
+`pnpm exec knip --prune-suppressions`, `pnpm exec jscpd --baseline .jscpd-baseline.json --update-baseline`.
+The checks fail until you do: a known finding that is gone must leave the file. Do not use these commands to accept a
+new finding: fix the code. If a finding must stay, say why in the pull request.
+
 ## Evals
 
-`evals/` holds a regression task set for the driver; it is not shipped. Each `evals/tasks/<id>/` has a
+`evals/` holds a regression task set for the driver and the runner; it is not shipped. Each `evals/tasks/<id>/` has a
 `task.json` (a task-mode description, the expected outcome, the gate answers, a `check` command) and a tiny
 `fixture/` repo. Spec: [docs/specs/evals1/SPEC.md](docs/specs/evals1/SPEC.md).
 
 ```text
 pnpm build
-node scripts/eval.mjs [--k 3] [--task <id>]…
+node scripts/eval.mjs [--k 3] [--task <id>]… [--runner]
 ```
 
-The runner copies each fixture to a temp folder, deploys the harness, runs `run task` with the **real** `claude`
+The eval script copies each fixture to a temp folder, deploys the harness, runs `run task` with the **real** `claude`
 k times, then runs the `check`. It prints pass@1 and pass^k per task and in total, with the cost, and writes
 `evals/results/<date>-<time>.json`; commit that file. A full run costs money (about $1.50 for 5 tasks × 3), so
 it asks first. Run it after a change to the prompts, the roles or the checks, and compare with the last results
 file. The tests (`tests/eval/`) use the fake `claude` only.
+
+With `--runner` each try runs `agent-stack start <workflow> "<description>"` instead of `run task`, on a branch
+`work` (`main` stays the fixture commit, and the switchboard is committed in it). The task needs a `runner` object
+in its `task.json`: the expected outcome (`done` or `stop <name>`) and, when the task's own `check` is a check of
+the driver, its own `check`. The outcome is read from the journal of the run. A try passes only when the outcome and
+the `check` both fit; a refusal, an abort, no journal or an exit code that does not fit the answer is an error.
+
+`evals/story/` holds the story sample of the release check: `sample.json` (the texts of a spec and a plan) and a tiny
+`fixture/` project. The eval runner does not read it; it reads only the folders of `evals/tasks/`.
 
 For a release, raise the version in `package.json` first, then run the evals: the results file records
 `agentStack` from `package.json` next to the commit, and the README quotes that file (defect #48).
@@ -99,8 +125,20 @@ For a release, raise the version in `package.json` first, then run the evals: th
 **Release order** (the results file must say `dirty: false`):
 
 1. First commit: the version in `package.json`, `CHANGELOG.md` and the defect rows.
-2. Run the eval set on that clean tree.
-3. Second commit: the result file and the README eval line. The line names the version and the short commit
+2. Run `pnpm build`, then `node scripts/release-check.mjs` in your own terminal, not in Claude Code. It asks nothing.
+   It runs two parts with the real `claude`, one after the other:
+   - Part `story`: in a temp project it makes a spec, a plan of two small tasks, and runs `agent-stack story`. Then it
+     checks the result.
+   - Part `evals`: the eval set, `node scripts/eval.mjs --runner --keep --yes`. It starts only when part `story` passed.
+     It passes only when every try passed.
+
+   The result file is `.claude/tmp/release-check/result.json`, the log `.claude/tmp/release-check/log.txt`. Exit codes:
+   0 both parts pass; 1 refused before any paid command, nothing was spent; 2 a part failed, money may have been
+   spent; 128 + n a signal. A second call on the same commit runs only the parts that did not pass; `--again` runs
+   both. `--limit-usd <n>` sets the limit of part `story` (default $5.00). When part `evals` fails, its results file
+   moves to `.claude/tmp/release-check/`. If you accept a result with failed tries, move that file back to
+   `evals/results/` by hand. The eval results file is still committed in step 3.
+3. Second commit: the eval results file and the README eval line. The line names the version and the short commit
    (first 7 characters) of the first commit.
 4. Run `pnpm evals:check`. It exits 1, with one line per problem, if the README version is not the file's
    `agentStack`, the file has `dirty: true`, the README does not name the short commit, the file's `agentStack` has
@@ -116,7 +154,7 @@ For a release, raise the version in `package.json` first, then run the evals: th
    `baseBranch`). An item with `scope` `"release"` runs only on a `release/<version>` branch.
    `pnpm preflight --skip-slow` leaves out the items marked `slow`. It runs every other item, prints the result of
    each, and exits 1 if an item failed. It proves your OS and Node version only: CI still checks Linux.
-7. Audit: run `pnpm audit:release`. It writes `docs/audit/<version>.md` and exits 1 if a count is above its baseline or `CODEMAP.md` is stale.
+7. Audit: run `pnpm audit:release`. It writes `docs/audit/<version>.md` and exits 1 if a count is above its baseline, a tool check fails or `CODEMAP.md` is stale.
    Add `pnpm audit:release` to `.claude/gates.json → preflight` as the item `audit` (Owner).
 
 ## Defects
@@ -138,8 +176,14 @@ is found, not when it is fixed.
 ## Pull requests
 
 - One PR per release branch, into `main`.
-- **Squash and merge only.** The PR title becomes the commit on `main`: `feat(release): <version> — <title>`.
-  Example: `feat(release): 0.4.2 — readable gates (#4)`.
+- **A train**, when several release branches wait: each branch merges into the branch before it, and the oldest
+  into `main`. Example: `release/0.7.2` → `release/0.7.1` → `release/0.7.0` → `main`. The push after each merge runs
+  the full check on the branch that received it, so the oldest branch proves the whole before it goes into `main`.
+  One tag, for the highest version. For this reason CI accepts a `package.json` version later than the version in
+  the branch name; an earlier one still fails.
+- **Squash and merge only.** The PR title becomes the commit on the branch that receives it:
+  `feat(release): <version> — <title>`. Example: `feat(release): 0.4.2 — readable gates (#4)`. Every PR of a train
+  needs such a title too: the next PR of the train lints that commit (defect #233).
 - **The title states a fact a user can check**: what they get or what changed (`Node 22 and current
   dependencies`, `published from a tag`). No vague words (`better`, `checks that prove something`), no claim about
   how good the work is. The same title heads the release in `CHANGELOG.md`.

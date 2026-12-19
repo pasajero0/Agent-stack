@@ -31,8 +31,10 @@ export const SECRET_FOLDERS: readonly string[] = [
  * Harness places Bash may not write inside the sandbox (`sandbox.filesystem.denyWrite`); "./" is the project root.
  * guard-file stops the Edit and Write tools there; this stops a script run through Bash. `generate` and `update`
  * still write them: the human runs those from a terminal, outside the sandbox.
+ * `.claude/tmp/workflow-runs` holds the journal and the state of the runs of the runner: only the program writes them, so a role
+ * cannot change what a resume reads (guard-file closes it to Edit and Write; this closes it to Bash).
  */
-export const HARNESS_WRITE_PATHS: readonly string[] = ["./.claude/gates.json", "./.claude/bin", "./CLAUDE.md"];
+export const HARNESS_WRITE_PATHS: readonly string[] = ["./.claude/gates.json", "./.claude/bin", "./CLAUDE.md", "./.agents/switchboard", "./.agents/accepted", "./.claude/tmp/workflow-runs"];
 
 const NPM = ["registry.npmjs.org"];
 const PYPI = ["pypi.org", "files.pythonhosted.org"];

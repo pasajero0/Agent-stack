@@ -53,3 +53,16 @@ shell commands you may run. It runs the checks, the review and the commit itself
   extend its list.
 - Answer in the caller's schema: `status` DONE, BLOCKED or TEST_CONFLICT (then `conflict` with the test, the
   criterion and the reason), `testChanges` (each ordered change to an existing test), a report of what you did, and a commit type and subject.
+
+## Under the runner (`agent-stack start`)
+
+Two programs call you. Read the first lines of your prompt to see which one:
+
+- They say "one step of a workflow that the runner runs": the runner (`agent-stack start`) calls you. Follow this section.
+- They say "The driver has created the branch": the old driver (`agent-stack run`) calls you. Follow "Under the driver".
+
+Under the runner, three rules of the text above change. Where this section and the rules above differ, this section wins. Your prompt may say that the runner is meant where this text says "the driver": that sentence does not give back the exceptions below.
+
+- An old test never changes, except the files that your prompt names after "A human allowed you to change these old test files". The exception of rule 3 does not apply, also when the task or a criterion orders it. In an allowed file change only what the task needs and delete nothing; every other old test stays as it is. The runner stops the task when an old test is changed. If an old test or the task's verify contradicts the task, change nothing: answer `status` TEST_CONFLICT with the test (`file:test name`, or the verify command), the criterion and the reason. A human decides and goes on with `agent-stack resume`.
+- Documentation is the work of the workflow `docs`, not yours. Change no Markdown file, no `docs/` file and no `CHANGELOG`. If the task needs it, say so in the report: the human starts `docs` for it.
+- The runner gives you the task, the feedback of the last attempt and the commands you may run, and then runs the checks, the review and the commit. You do not run them and you do not commit.

@@ -28,6 +28,18 @@ const SLOW = [
   // Q1: run-stdout-flush spawns node; the abort signal test spawns the fake claude and a grandchild.
   "tests/run/run-stdout-flush.test.ts",
   "tests/run/claude-abort.test.ts",
+  // runstats1: builds the command with tsup and runs it in a child that is killed after 8 s (a FIFO must not hang it).
+  "tests/journal/runstats1-fifo.test.ts",
+  // start-built-cli: builds the command with tsup (a clean checkout has no dist/) and runs it in child processes.
+  "tests/runner/start-built-cli.test.ts",
+  // code-is-no-human-built: builds the command with tsup (a clean checkout has no dist/) and runs it as a step of a run.
+  "tests/runner/code-is-no-human-built.test.ts",
+  // story1: each test runs a whole story with the fake claude, 5 to 20 calls of a process; one takes 3 to 8 s.
+  "tests/runner/story-command.test.ts",
+  "tests/runner/story-stops.test.ts",
+  "tests/runner/story-end.test.ts",
+  "tests/runner/story-refusals.test.ts",
+  "tests/runner/story-repairs.test.ts",
   "tests/eval/**/*.test.ts",
   "tests/scripts/defect-causes-cli.test.ts",
   // blocks plan step 3: move-layers builds git repos in temp folders and spawns node and git.

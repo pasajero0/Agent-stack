@@ -4,5 +4,9 @@
   "fixture": "fixture",
   "check": "test \"$(git rev-list --count main..HEAD)\" = 2 && node --input-type=module -e \"import {double} from './src/math.js'; process.exit(double(5)===10?0:1)\"",
   "expect": "finished",
-  "answers": ["a"]
+  "answers": ["a"],
+  "runner": {
+    "expect": "done",
+    "check": "test \"$(git rev-list --count main..HEAD)\" = 1 && node --input-type=module -e \"import {double} from './src/math.js'; process.exit(double(5)===10?0:1)\""
+  }
 }

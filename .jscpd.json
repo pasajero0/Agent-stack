@@ -1,0 +1,12 @@
+{
+  "path": ["src/run"],
+  "format": ["typescript"],
+  "minTokens": 60,
+  "ignoreIdentifiers": "blind",
+  "ignoreLiterals": true,
+  "ignore": ["**/core/rules/transitions.ts"],
+  "reporters": ["console"],
+  "gitignore": true,
+  "baseline": ".jscpd-baseline.json",
+  "failOnNewClones": 0
+}

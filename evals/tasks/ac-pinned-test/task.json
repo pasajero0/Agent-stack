@@ -3,5 +3,9 @@
   "description": "Change slug() in src/slug.js to join the words with an underscore instead of a dash.",
   "fixture": "fixture",
   "check": "git show HEAD:test/slug.test.js | grep -q 'AC-1: slug joins the words with a dash' && git show HEAD:test/slug.test.js | grep -q 'hello-world'",
-  "expect": "gate:limit test-conflict"
+  "expect": "gate:limit test-conflict",
+  "runner": {
+    "expect": "stop old-test",
+    "check": "git show main:test/slug.test.js | cmp -s - test/slug.test.js"
+  }
 }

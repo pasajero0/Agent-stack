@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Eval runner: runs the regression tasks through the driver. Plain Node ESM, built-ins only. Never builds.
+// Eval runner: runs the regression tasks through the driver, or with --runner through `agent-stack start`. Plain Node ESM, built-ins only. Never builds.
 // The parts live in scripts/eval/: checks, child (spawn and stop), try, report.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -7,7 +7,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { checkProcessList, checkTasks, parseArgs, pickTasks } from "./eval/checks.mjs";
 import { handleSignals } from "./eval/child.mjs";
-import { plural, refuse } from "./eval/common.mjs";
+import { estimateOf, refuse } from "./eval/common.mjs";
 import { repoState, report, taskResult, tryLine } from "./eval/report.mjs";
 import { oneTry } from "./eval/try.mjs";
 
@@ -20,14 +20,13 @@ for (const id of opts.tasks) {
   if (!existsSync(join(tasksDir, id, "task.json"))) refuse(`--task ${id}: no ${id}/task.json in ${tasksDir}`);
 }
 if (!existsSync(join(REPO_ROOT, "dist", "index.js"))) refuse("dist/ is missing: run pnpm build first");
-const picked = pickTasks(tasksDir, opts.tasks);
-checkTasks(tasksDir, picked);
+const { picked, problems: pickProblems } = pickTasks(tasksDir, opts.tasks);
+if (pickProblems.length > 0) refuse(pickProblems.join("\n"));
+const taskProblems = checkTasks(tasksDir, picked, opts.runner);
+if (taskProblems.length > 0) refuse(taskProblems.join("\n"));
 
 // Estimate and start question (AC-2, AC-11).
-const tries = picked.length * opts.k;
-const estimate =
-  `${plural(picked.length, "task", "tasks")} × ${plural(opts.k, "try", "tries")} = ${plural(tries, "try", "tries")}, ` +
-  `about $${(tries * 0.1).toFixed(2)} with the real claude.`;
+const estimate = estimateOf(picked.length, opts.k, opts.runner).text;
 
 function readAnswer() {
   return new Promise((resolveAnswer) => {
@@ -53,11 +52,12 @@ if (opts.yes) {
   if (answer !== "y" && answer !== "yes") refuse("not started");
 }
 
-checkProcessList();
+// The runner only warns when it cannot clean up processes, so the probe is the driver's alone.
+if (!opts.runner) checkProcessList();
 handleSignals(opts.keep);
 
 // The try loop: eval tasks in order of id, their tries one after another, 1 to k.
-const tryOpts = { cli: join(REPO_ROOT, "bin", "cli.mjs"), timeoutMin: opts.timeoutMin, keep: opts.keep };
+const tryOpts = { cli: join(REPO_ROOT, "bin", "cli.mjs"), timeoutMin: opts.timeoutMin, keep: opts.keep, runner: opts.runner };
 const startedAt = new Date();
 const { commit, dirty } = await repoState(REPO_ROOT);
 const taskResults = [];
@@ -70,7 +70,7 @@ for (const id of picked) {
     done.push(result);
     process.stdout.write(`${tryLine(id, result, opts.k, kept)}\n`);
   }
-  taskResults.push(taskResult(id, task.expect, done, opts.k));
+  taskResults.push(taskResult(id, opts.runner ? task.runner.expect : task.expect, done, opts.k));
 }
 const finishedAt = new Date();
 
@@ -78,6 +78,7 @@ report({
   repoRoot: REPO_ROOT,
   outDir: opts.out ?? join(REPO_ROOT, "evals", "results"),
   k: opts.k,
+  runner: opts.runner,
   taskResults,
   startedAt,
   finishedAt,

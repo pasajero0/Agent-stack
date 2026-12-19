@@ -1,5 +1,105 @@
 # Changelog
 
+## 0.7.2 — The live checks of a release run with one command
+
+Versions 0.7.0 and 0.7.1 were never tagged or published: their content, below, is part of this release. Run
+`agent-stack update` after the upgrade, as they say. 0.7.2 itself changes no file of the package.
+
+- **`node scripts/release-check.mjs [--again] [--limit-usd <n>]`** runs the live checks of a release with the real
+  `claude` and asks nothing. Part `story` makes a spec, a plan of two small tasks and a story in a temp project, then
+  checks the result. Part `evals` runs the eval set through the runner. It writes a result file and a log under
+  `.claude/tmp/release-check/`. A second call on the same commit runs only the parts that did not pass; `--again` runs
+  both. `--limit-usd` sets the limit of part `story`, $5.00 by default.
+- **Release branches can merge as a train** (`release/0.7.2` into `release/0.7.1` into `release/0.7.0` into `main`). On a
+  push to `release/X.Y.Z`, CI now accepts a `package.json` version of X.Y.Z or later; an earlier version still fails
+  (defect 233). `CONTRIBUTING.md` has the rule.
+
+## 0.7.1 — The runner runs a whole story: the tasks of a plan one after the other, then one review and the full tests
+
+Run `agent-stack update` after the upgrade. It names what is missing in the switchboard for a story.
+
+- **`agent-stack story <plan-run-id> [--from <n>|end]`** (ADR 0021). It runs the tasks of an accepted plan one after the other,
+  each as a usual run. Then an end run reviews the whole story. If the end run is red, a fix run follows, up to `fixes` times.
+  The same command goes on after a stop. `--from` says which tasks a human did by hand; it is refused while files are not committed. Exit codes: 0 done, 1 refused or
+  aborted, 3 a stop. It never pushes, opens no pull request, accepts no run and answers no stop. Not in this release: the
+  program does not watch the build of CI, and does not run the test of a task before the code.
+- **The settings of a story**: `story.json` (named by the key `story` of `switchboard.json`; keys `after`, `atEnd`, `end`,
+  `fix`, `fixes`) and the workflow `story-end` (the steps `review` and `checks`). `generate` and `init` write them; `update`
+  writes only `schema/` and names what is missing. `agent-stack switchboard` checks the file and prints one line for it. A
+  switchboard with no key `story` stays valid. Run `agent-stack update` after the upgrade.
+- **`plan-check` is stricter.** A task with no text is red, and so are two tasks with one number, and a task whose workflow
+  has a gate, makes no commit or does not run `task-verify`.
+- **A run keeps two facts and says it.** A run that goes on with `resume` keeps the commands it leaves out and its review base.
+  A state of 0.7.0 still goes on. A resume that carries one of them says it in a warning. It is refused when the review base is not an ancestor of
+  the base of the run or a left-out command is not in `atEnd` now.
+- **The diff of the end run is cut** at a file border above 400 000 characters; the text names the files left out. The diff of a
+  usual run stays whole.
+
+## 0.7.0 — The runner: workflows as data, guards around each step, a stop that waits for a human
+
+The content prepared as 0.6.15 is part of this release. Version 0.6.15 was never tagged or published.
+
+Run `agent-stack update` after the upgrade: the hooks, five new role files and the switchboard come with it.
+
+- **A new runner beside the old driver** (ADR 0020). `agent-stack start <workflow> "<text>"` leads a run through the
+  steps of a workflow. The order of the steps is data: `.agents/switchboard/workflows.json`. A new order needs no new
+  code. `agent-stack run` (the old driver) works as before and will be removed in a later release.
+- **The switchboard**: `switchboard.json` (the index), `workflows.json`, `roles.json` (model, effort and what a role
+  may write) and `gates.json` (which workflow waits for a human), each with a schema. `agent-stack switchboard` checks
+  them and draws the steps. `generate`, `init` and `update` write the default one when the project has none, and never
+  change yours; `update` names what yours lacks. One exception: `schema/` in the switchboard belongs to the package, and
+  every `generate`, `init` and `update` writes its files again when they differ. The other files are never changed.
+- **What another project gets.** `update` and `agent-stack switchboard` print one line for each command of `gates.json` that
+  you filled in later (an empty project leaves `test`, `lint` and `related` out) when a default workflow runs it and none of
+  yours does; they write nothing. `generate` and `init` warn when the folder is not the root of its git repository, because
+  `start` refuses a harness in a sub-folder. `generate`, `init` and `update` make the empty folder `.agents/accepted/`, because
+  on Linux a closed path that does not exist is not closed. The next steps and the README name `/.agents/` beside `/.claude/` and
+  `/CLAUDE.md` for a personal harness, and the README has a section for the runner.
+- **Role texts.** `implementer.md` says how it tells the runner from the old driver (the first lines of its prompt), and that
+  under the runner an old test never changes (TEST_CONFLICT), except the files that a human allowed on `resume --allow-test`, and documentation is the work of the workflow `docs`.
+  `spec-writer` writes each criterion as a line `- **AC-n:** …`, the only form the program reads, and `line-spec-reviewer` calls
+  another form critical. No criterion is about the text of a document: the spec names the file and its facts under
+  `## Documents`, a `docs` task of the plan has `Criteria: none`, and its review checks the facts.
+- **guard-bash** sees `agent-stack` behind an option with a value: `pnpm -C . exec agent-stack update`, `pnpm --filter x exec
+  agent-stack sync`, `yarn --cwd . agent-stack accept x`. The options are the list the install check already used. Still not
+  seen: `$(which agent-stack)` and `xargs`.
+- **Five workflows in the default switchboard**: `task`, `docs`, `spec`, `plan`, `epic`. `task`, `docs`,
+  `spec` and `plan` ran with the real Claude Code; `epic` did not.
+- **A gate needs a yes of a human.** `agent-stack accept <run-id>` shows the commits and files of a run and asks.
+  `agent-stack start plan --after <run-id>` is refused without that yes, or when an accepted file changed after it.
+- **A stopped run goes on**: `agent-stack resume <run-id>` with `--comment`, `--allow-test <path>` or
+  `--accept-norm "<reason>"`. A stop prints the exact command. The last two options need a human at a terminal. Code
+  that a human changed after the stop is checked again. After `--comment`, the card of `accept` shows only the questions
+  that are still open, and the number of the older ones.
+- **Guards around each step.** The runner compares the files before and after a step: a role writes only what its
+  `writes` allows, an old test does not change without a human, the switchboard and check configs stay the same, one
+  run at a time. `.git/config` is compared key by key, and the notes of GitLens, VS Code and the GitHub extension do not count. Hooks and the sandbox close the switchboard, the role texts and the human-only commands for agents.
+- **Checks without a model**: `plan-check` judges a plan before its reviewer (each criterion in a task, each task with
+  a command that can fail); `norms` runs the code limits after a task, and a broken limit stops for a human.
+- **The machine**: a run keeps the computer awake, waits while the load is high, and stops the processes it left.
+  Three switches: `AGENT_STACK_KEEP_AWAKE`, `AGENT_STACK_SWEEP`, `AGENT_STACK_LOAD_WAIT`.
+- **`agent-stack stats`** shows how the runner worked, from its journals, for each workflow and for all runs together. It
+  changes no journal; with `--csv` it writes that one file. `--since <YYYY-MM-DD>` takes only the runs from that day on;
+  `--csv <file>` also writes one line per run.
+- **The order of the checks.** In the default `workflows.json`, the step `checks` of `task` runs `lint`,
+  `task-verify`, `test`, and that of `docs` runs `task-verify`, `test`. The runner stops at the first red command, so
+  a lint error is found in seconds and not after the full tests. A project that already has `.agents/switchboard/`
+  keeps its order; a human changes it.
+- **Known limits.** The runner does not start inside the Bash sandbox of Claude Code; it says so, and you start it in a
+  terminal. On macOS a leftover process of a system program (`sleep`, `tail`, `sh`) is not found.
+  `agent-stack stats` reads the runs of the runner; `run --stats` still does not.
+- **Standard tools in place of our own scanners** (ADR 0019, amendment of 2026-12-13). Four tool checks run as
+  `package.json` scripts, each with the tool's own file of known findings: `pnpm check:deps` (dependency-cruiser:
+  the layer rules, and import cycles as a new check; 0 violations), `pnpm check:clones` (jscpd; 14 known clones in
+  `src/run`), `pnpm check:dead` (knip; 23 known findings, exports and types that only tests use) and `pnpm lint`
+  (ESLint with seven metric rules; 215 known violations). A new finding fails the script. `pnpm arch-scan`,
+  `pnpm audit:release` and one test run all four. Our own scanners for these four measures (568 lines:
+  `scripts/arch/layers.mjs`, `clones.mjs`, `dead.mjs`, `scripts/complexity.mjs`) are marked for deletion. The
+  project's own scans stay: one entry, headers, duplicate rule lists, blocks without a test, test hygiene.
+  New measures that come with the tools: cognitive complexity, nesting depth, parameter count, function and file
+  length, unused files and dependencies.
+- **The old `hire1` commit scope is removed** from commitlint and `CONTRIBUTING.md`.
+
 ## 0.6.14 — Ratchets on layers, clones and dead code; the driver in five layer folders; a written plan for every task
 
 This release holds the work prepared as 0.6.13. Version 0.6.13 was never tagged or published.

@@ -1,0 +1,53 @@
+{
+  "task": {
+    "attempts": 2,
+    "steps": [
+      { "step": "code",     "role": "implementer" },
+      { "step": "generate", "run": ["generate"],       "onRed": "code" },
+      { "step": "checks",   "run": ["lint", "task-verify", "test"], "onRed": "code" },
+      { "step": "norms",    "run": ["norms"] },
+      { "step": "review",   "role": "code-reviewer",   "onRed": "code" },
+      { "step": "related",  "run": ["related"],        "onRed": "code" },
+      { "step": "commit" }
+    ]
+  },
+  "docs": {
+    "attempts": 2,
+    "steps": [
+      { "step": "write",    "role": "doc-writer" },
+      { "step": "checks",   "run": ["task-verify", "test"], "onRed": "write" },
+      { "step": "review",   "role": "code-reviewer",   "onRed": "write" },
+      { "step": "commit" }
+    ]
+  },
+  "spec": {
+    "attempts": 3,
+    "steps": [
+      { "step": "write",    "role": "spec-writer" },
+      { "step": "review",   "role": "line-spec-reviewer", "onRed": "write" },
+      { "step": "commit" }
+    ]
+  },
+  "plan": {
+    "attempts": 3,
+    "steps": [
+      { "step": "write",    "role": "plan-writer" },
+      { "step": "plan-check", "run": ["plan-check"],  "onRed": "write" },
+      { "step": "review",   "role": "plan-reviewer",   "onRed": "write" },
+      { "step": "commit" }
+    ]
+  },
+  "epic": {
+    "attempts": 3,
+    "steps": [
+      { "step": "split",    "role": "plan-writer" },
+      { "step": "review",   "role": "plan-reviewer",   "onRed": "split" },
+      { "step": "commit" }
+    ]
+  },
+  "story-end": {
+    "steps": [
+      { "step": "review",   "role": "code-reviewer" }
+    ]
+  }
+}

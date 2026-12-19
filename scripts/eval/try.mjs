@@ -1,11 +1,26 @@
-// One try (AC-3 to AC-6, AC-12 to AC-14): prepare the temp copy, run the driver, read the outcome, check, score.
+// One try (AC-3 to AC-6, AC-12 to AC-14): prepare the temp copy, run the driver (or, with --runner, the runner),
+// read the outcome, check, score.
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runChild, state } from "./child.mjs";
+import { crashText } from "./common.mjs";
+import { readRunnerOutcome, runnerSpec } from "./runner.mjs";
+
+/** The commits of the runner's temp copy: the switchboard is in `main` even when the project ignores it, and the task runs on `work`. */
+const RUNNER_COMMIT = [
+  ["commit", "git", ["add", "-A"]],
+  ["switchboard", "git", ["add", "-f", ".agents"]],
+  ["commit", "git", ["commit", "-q", "--no-verify", "-m", "chore: eval fixture"]],
+  ["branch", "git", ["checkout", "-q", "-b", "work"]],
+];
+const DRIVER_COMMIT = [
+  ["commit", "git", ["add", "-A"]],
+  ["commit", "git", ["commit", "-q", "--no-verify", "-m", "chore: eval fixture"]],
+];
 
 /** Makes the temp copy; `failed` names the prepare part that failed, else null; `timedOut` when the try timeout passed. */
-async function prepare(cli, taskDir, fixture, deadline) {
+export async function prepare(cli, taskDir, fixture, deadline, runner) {
   let dir = null;
   try {
     dir = mkdtempSync(join(tmpdir(), "agent-stack-eval-"));
@@ -20,8 +35,7 @@ async function prepare(cli, taskDir, fixture, deadline) {
     ["git", "git", ["config", "--local", "user.email", "eval@agent-stack.invalid"]],
     ["git", "git", ["config", "--local", "commit.gpgsign", "false"]],
     ["generate", process.execPath, [cli, "generate"]],
-    ["commit", "git", ["add", "-A"]],
-    ["commit", "git", ["commit", "-q", "--no-verify", "-m", "chore: eval fixture"]],
+    ...(runner ? RUNNER_COMMIT : DRIVER_COMMIT),
   ];
   for (const [part, cmd, args] of parts) {
     const r = await runChild(cmd, args, dir, { deadline });
@@ -29,12 +43,6 @@ async function prepare(cli, taskDir, fixture, deadline) {
     if (r.code !== 0) return { dir, failed: part, timedOut: false };
   }
   return { dir, failed: null, timedOut: false };
-}
-
-/** The error of a driver exit other than 0 or 3 (AC-12). */
-function crashText(r) {
-  const last = (text, skip) => text.split("\n").map((l) => l.trim()).filter((l) => l !== "" && !skip.test(l)).pop();
-  return last(r.stderr, /^Node\.js v[0-9]/) ?? last(r.stdout, /^$/) ?? `exit ${r.code}`;
 }
 
 /** The outcome by the Contract's Outcome table, with the run id and the cost from the run file. */
@@ -83,16 +91,36 @@ function capError(text) {
   return line.length > 200 ? `${line.slice(0, 199)}…` : line;
 }
 
+/** The driver: `run task`, then one `--resume` with an answer for each gate (AC-5); a refused `--resume` ends the loop (AC-12). */
+async function driverTry(cli, task, dir, deadline) {
+  const answers = task.answers ?? [];
+  const driverRun = (args) => runChild(process.execPath, [cli, "run", ...args], dir, { kind: "driver", deadline });
+  let driver = await driverRun(task.cell === undefined ? ["task", task.description] : ["task", "--cell", task.cell, task.description]);
+  let o = readOutcome(dir, driver);
+  let next = 0;
+  while (!driver.timedOut && driver.code === 3 && o.outcome.startsWith("gate:") && o.runId !== null && next < answers.length) {
+    driver = await driverRun(["--resume", o.runId, "--answer", answers[next++]]);
+    o = readOutcome(dir, driver);
+  }
+  return { timedOut: driver.timedOut, o, unusedAnswers: answers.length - next, check: task.check, expect: task.expect };
+}
+
+/** The runner: `start <workflow> <description>`, once. A human answer needs a terminal, so `answers` are not used. */
+async function runnerTry(cli, task, dir, deadline) {
+  const spec = runnerSpec(task);
+  const ran = await runChild(process.execPath, [cli, "start", spec.workflow, task.description], dir, { kind: "driver", deadline });
+  return { timedOut: ran.timedOut, o: readRunnerOutcome(dir, ran), unusedAnswers: 0, check: spec.check, expect: spec.expect };
+}
+
 /**
- * One try: prepare, start, read, check, score, clean. `opts` holds `cli`, `timeoutMin` and `keep`.
+ * One try: prepare, start, read, check, score, clean. `opts` holds `cli`, `timeoutMin`, `keep` and `runner`.
  * Returns the try record and the kept path.
  */
 export async function oneTry(taskDir, task, n, opts) {
   const cli = opts.cli;
-  const answers = task.answers ?? [];
   // AC-14: the try timeout runs from the start of prepare to the end of the check.
   const deadline = Date.now() + (opts.timeoutMin ?? 30) * 60_000;
-  const prep = await prepare(cli, taskDir, task.fixture, deadline);
+  const prep = await prepare(cli, taskDir, task.fixture, deadline, opts.runner === true);
   let result;
   if (prep.failed !== null || prep.timedOut) {
     result = {
@@ -101,24 +129,15 @@ export async function oneTry(taskDir, task, n, opts) {
     };
   } else {
     const started = Date.now();
-    const driverRun = (args) => runChild(process.execPath, [cli, "run", ...args], prep.dir, { kind: "driver", deadline });
-    let driver = await driverRun(
-      task.cell === undefined ? ["task", task.description] : ["task", "--cell", task.cell, task.description],
-    );
-    let o = readOutcome(prep.dir, driver);
-    // AC-5: at a gate (exit 3) each --resume gets one answer, in order; a refused --resume (exit 1) ends the loop (AC-12).
-    let next = 0;
-    while (!driver.timedOut && driver.code === 3 && o.outcome.startsWith("gate:") && o.runId !== null && next < answers.length) {
-      driver = await driverRun(["--resume", o.runId, "--answer", answers[next++]]);
-      o = readOutcome(prep.dir, driver);
-    }
-    const checked = driver.timedOut ? null : await runChild("/bin/sh", ["-c", task.check], prep.dir, { deadline });
+    const ran = await (opts.runner === true ? runnerTry : driverTry)(cli, task, prep.dir, deadline);
+    const { o } = ran;
+    const checked = ran.timedOut ? null : await runChild("/bin/sh", ["-c", ran.check], prep.dir, { deadline });
     const timedOut = checked === null || checked.timedOut;
     const check = timedOut ? null : checked.code;
     result = {
-      n, outcome: timedOut ? "error" : o.outcome, check, pass: !timedOut && o.outcome === task.expect && check === 0,
+      n, outcome: timedOut ? "error" : o.outcome, check, pass: !timedOut && o.outcome === ran.expect && check === 0,
       runId: o.runId, costUsd: o.costUsd, costUnknownCalls: o.costUnknownCalls,
-      durationSec: Math.round((Date.now() - started) / 1000), unusedAnswers: answers.length - next,
+      durationSec: Math.round((Date.now() - started) / 1000), unusedAnswers: ran.unusedAnswers,
       error: timedOut ? "timeout" : o.error === null ? null : capError(o.error),
     };
   }

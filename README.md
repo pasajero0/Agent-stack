@@ -4,19 +4,21 @@
 
 CLI that deploys a **Claude Code harness** onto a repository. The harness has two parts. Deterministic hooks
 outside the model hold the order of work: no code before the spec is merged, no skipped tests, no code edit from a
-chat. The pipeline driver, `agent-stack run`, holds the rest: it runs each step, runs the checks itself, and stops
-at gates for you, so a task is "done" only when its checks ran green. Stack-specific values live in one config file,
+chat. The **runner**, `agent-stack start <workflow>`, holds the rest: it takes the steps from a file, runs the checks
+itself, and stops with a question when a human must decide, so a task is "done" only when its checks ran green. The old
+pipeline driver, `agent-stack run`, still works. Stack-specific values live in one config file,
 `.claude/gates.json`; a few rules for JavaScript package managers are fixed in the hooks.
 
 - **Problem:** a coding agent writes code before the spec, weakens a test to make it pass, and says "done"
   without evidence.
 - **For whom:** a developer who runs Claude Code on their own repository and wants a program, not the model, to
-  keep the order of work. The pipeline driver (`agent-stack run`) is a fixed pipeline of agent steps with
-  approval gates.
+  keep the order of work. The runner leads one task, spec or plan through the steps of
+  `.agents/switchboard/workflows.json`; you change the order of the steps without new code.
 - **What is checked:** regression evals (8 tasks: 6 on known agent failure modes — a weakened test, a test
   conflict, a test pinned to an AC, an extra dependency, scope creep, a broken access check — and 2 plain ones;
-  k = 3): 24/24 passed, pass^k = 1, $7.13, on 0.6.14 (commit 4328082, clean tree), run of 2026-12-11 —
-  [evals/results/2026-12-11-173945.json](evals/results/2026-12-11-173945.json).
+  k = 3): 24/24 passed, pass^k = 1, $4.68, through the runner, on 0.7.2 (commit 4a517f6, clean tree), run of
+  2026-12-18 — [evals/results/2026-12-18-130326.json](evals/results/2026-12-18-130326.json). The old driver on 0.6.14:
+  24/24, $7.13. A set of eight small tasks shows what the guards hold, not how well a large task goes.
 
 Read [Limits](#limits--read-before-trusting-it) before you trust it.
 
@@ -35,6 +37,156 @@ Node 22.13 or later. The deployed hooks need `bash` (3.2 is enough), `git` and `
 guard blocks, and session start says so. The lint hook uses GNU `timeout` when present (`gtimeout` on macOS with
 coreutils); without it the lint command runs unbounded. The other hooks have no time limit.
 
+Run `init` or `generate` in the root of the git repository, not in a sub-folder. In a sub-folder the harness is made,
+but `agent-stack start` refuses to run there, and `init` and `generate` print one warning.
+
+## The runner: `agent-stack start`
+
+`agent-stack start` runs one task through a **workflow**. A workflow is a list of steps. It is written in
+`.agents/switchboard/workflows.json`. The program holds the order of the steps, runs the checks and makes the commit. The model
+only does the work of each step. The runner commits on your branch and never pushes.
+
+Do three things before the first start:
+
+1. Commit the harness (`.claude/`, `.agents/`, `CLAUDE.md`). The working tree must be clean, or the start is refused.
+   A personal harness is excluded instead: see [After deploying](#after-deploying).
+2. Check out a branch that is not the base branch (`baseBranch` in `.claude/gates.json`). For example: `git switch -c my-task`.
+3. Open a real terminal. The runner does not start in the Bash of a Claude Code chat: the sandbox of the chat closes the folder
+   `.claude/tmp/workflow-runs/`, where the runner keeps its journal.
+
+**One task:**
+
+```bash
+agent-stack start task "Add a --json option to the list command" --verify "pnpm vitest run tests/list.test.ts"
+```
+
+It prints one line for each step. It ends with `done: commit <sha>` (exit code 0), `stop: <name>` (exit code 3) or `refused: …`
+(exit code 1, nothing is changed). `--verify` is the command that proves the task.
+
+**A story** is a feature with a spec and a plan. A human accepts each of them:
+
+1. `agent-stack start spec "<what the story must do>"`. It writes the spec `docs/specs/<stage>/SPEC.md` and commits it.
+2. Read the spec. Then run `agent-stack accept <run-id>`. The run id is in the `journal:` line of the output, in the path
+   `.claude/tmp/workflow-runs/<run-id>/journal.jsonl`. `accept` shows the commits and files of the run and asks you to type `yes`.
+   Without a terminal it needs `--yes`. It does not run inside a Claude Code chat.
+3. `agent-stack start plan "<text>" --after <run-id>`, with the run id of the accepted spec. It writes `PLAN.md` beside the spec.
+   Without `--after` the start is refused.
+4. Read the plan. Run `agent-stack accept <run-id>` again, with the run id of the plan.
+5. Each task of `PLAN.md` has the fields `Workflow:`, `Text:` and `Verify:`. Run all tasks with one command,
+   `agent-stack story <run-id>` (see **A whole story** below), or one at a time, and wait for `done`:
+   `agent-stack start <Workflow> "<Text>" --verify "<Verify>"`.
+
+**A stop.** The runner stops when it needs a human, for example when all attempts are used or a role wants to change an old
+test. The output names the stop and prints the commands to go on, each after `next:`. Use `agent-stack resume <run-id>`:
+
+| Command | When |
+|---|---|
+| `agent-stack resume <run-id> --comment "<answer>"` | Answer the question of the stop, or give the roles an instruction. The run gets new attempts. |
+| `agent-stack resume <run-id> --allow-test <path>` | Stop `old-test`: this run may change that old test file. Repeat the option for more files. |
+| `agent-stack resume <run-id> --accept-norm "<reason>"` | Stop `norms`: you accept the broken code limit on this branch, with a reason. |
+
+`--allow-test` and `--accept-norm` need a human at a terminal. Plain `agent-stack resume <run-id>` goes on without an answer;
+code that you changed after the stop is checked again.
+
+**A whole story.** `agent-stack story <plan-run-id>` runs the tasks of an accepted plan, one after the other. The id is the
+run of the workflow `plan` that you accepted (step 4 above). One call does this:
+
+1. It takes the tasks from `PLAN.md` as it is in the last accepted commit, not from your work tree.
+2. It runs each task as a usual run, in the workflow that the task names, with the verify of the task. Each run has its own id,
+   folder and journal. A task leaves out the commands that the story file names in `atEnd`.
+3. After the last task it starts one **end run**. A reviewer reads the whole story, from the last accepted commit of the plan run.
+4. If the end run is red and a fix is left, it starts one **fix run** with what the end run found, then a new end run.
+
+The command never pushes, never opens a pull request, never accepts a run and never answers a stop. It does not start in the
+Bash of a Claude Code chat, as `start`. One story command works at a time in a repository. Ctrl-C ends the run that works and
+starts no later one. The state of the story is `.claude/tmp/workflow-runs/story-<plan-run-id>.json`; only the program writes it.
+
+The command is refused, and writes nothing, when the plan run is not accepted, is not a run of a workflow in `after`, or has no
+single `PLAN.md`. It is also refused when the branch is the base branch or HEAD is detached, when the accepted files changed
+since the last accepted commit (with `--from` this is only a warning), or when the accepted commits are no longer in the history
+of HEAD, for example after a rebase. A task is refused when it has no workflow, text or verify, when its number is there twice, or
+when its workflow has a gate, has no commit step or does not run `task-verify`. `plan-check` finds such a task before you accept.
+
+**The story file.** `story.json` is named by the key `story` of `switchboard.json`. A switchboard with no such key works as
+before, but `agent-stack story` is refused. The default file:
+
+```json
+{
+  "$schema": "./schema/story.schema.json",
+  "after": ["plan"],
+  "atEnd": ["test"],
+  "end": "story-end",
+  "fix": "task",
+  "fixes": 1
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `after` | The workflows whose accepted run is the plan of a story |
+| `atEnd` | The commands of `gates.json` that a task leaves out; may be empty. The end run runs them, if a step of its workflow does |
+| `end` | The workflow of the end run. The default `story-end` has the step `review` (role `code-reviewer`), then the step `checks` (`run: ["test"]`) |
+| `fix` | The workflow of a fix run |
+| `fixes` | How many fix runs one call may start; 0 or more |
+
+Only a human changes these files. `agent-stack switchboard` checks them and prints one line for the story.
+
+**Where the full tests run.** You choose with the workflow of the end run. If `test` is in a step of `story-end`, the full tests
+run on this machine, once, at the end. If it is not, they are left to CI: the last lines of the command name each command of
+`atEnd` that did not run and say that you push the branch and CI decides. The tasks leave out the commands of `atEnd` in both
+cases. A command in `atEnd` that no task runs and no step of `story-end` runs is never run here.
+
+**What happens at the end.** If the end run is done, the story is done. The command prints the number of tasks, runs and fix
+runs, the commits, the minutes of work and the cost. A cost that is not known is printed as not known, never as 0. Then it exits
+with 0. If the end run is red and no fix is left, the command prints what was found and exits with 3. You mend it and commit,
+and call the command again. The lines also name what did not run because the review stopped the end run before it, for example
+`test`. If a review was red and you do not agree, answer it with
+`agent-stack resume <end-run-id> --comment "<answer>"`, then call the command again. Each call has the number of fixes of
+`story.json`. A story that is done is not run again, but when HEAD is not the commit that the last end run saw, the call starts a
+new end run.
+
+**Going on after a stop.** If a task or a fix run stops, the story stops with exit 3 and starts no later run. It prints the
+stop as `start` does, then how to go on. Answer the stop with `agent-stack resume <run-id>` (see **A stop**), then call
+`agent-stack story <plan-run-id>` again. A task whose run is done is not run again. A run that was refused or aborted ends the
+story with exit 1; the command prints the reasons.
+
+If a done task has a commit that is no longer in the history of HEAD, the command starts nothing and ends with exit 1. The same
+happens when the state of the story cannot be read: move that file away first. Then you tell the command what is done:
+
+- `agent-stack story <plan-run-id> --from <n>` says that you did the tasks before number `n` by hand. The command warns about
+  each such task, and the end run is told about them. It forgets each run that is not done of task `n` and of the later tasks,
+  and goes on with the first task that is not done. A task that is done stays done.
+- `agent-stack story <plan-run-id> --from end` says that you did all tasks by hand. The command starts a new end run.
+
+`--from` changes no commit and no file of the work tree. It is refused while files are not committed, because they may be the
+work of the stopped run, and when the number is not a task of the plan.
+
+**Exit codes of `story`.** 0: the story is done, or was done before. 1: refused, aborted, or a state that needs `--from`. 3: a
+run stopped, or the end run is red; a human answers.
+
+**The switchboard.** `agent-stack switchboard` checks the files in `.agents/switchboard/` and prints one line for each workflow.
+With `--diagram` it prints a Mermaid diagram. It writes nothing. `update` and `switchboard` also say when a command of
+`.claude/gates.json` that you filled in later is run by a default workflow but by none of yours; you add it to
+`workflows.json` by hand.
+
+**The statistics.** `agent-stack stats` shows how the runner worked. It reads the journals of the runs. For each workflow, and
+for all runs together, it shows five things:
+
+1. the number of runs, and the share that ended `done`;
+2. the share of runs that ended `done` with no stop, and the stops counted by name;
+3. for each step, the share of runs whose first line of that step was `ok` (green at first attempt);
+4. the seconds of work and, apart from them, the seconds a run waited for a human;
+5. the cost of a run and of a commit, also by role and by model.
+
+The waiting seconds also hold the time the runner waited for a lower load of the machine after a resume.
+
+`--since <YYYY-MM-DD>` takes only the runs from that day on. `--csv <file>` also writes one line per run. The command
+changes no journal; with `--csv` it writes that one file. `--csv` refuses a symbolic link, any path inside
+`.claude/tmp/workflow-runs/`, and an older file that this user may not write.
+If a cost is not known, it is printed in words (`at least $x.xx` or `unknown`), never as 0.
+
+The old driver `agent-stack run` still works, as described below. It will be removed in a later release.
+
 ## How work enters
 
 Work comes in three sizes. The words follow Jira:
@@ -52,7 +204,7 @@ the runs of this repo, 20/11–02/12/2026 (`docs/metrics/runs.csv`).
 `run plan` plans a story and writes no code: it ends with a commit of the spec and the plan.
 `run story --from-plan <stage>` codes that committed plan later.
 
-The driver is made of three blocks: the **planner** (spec and plan), the **runner** (a list of tasks, one after
+The driver is made of three blocks: the **planner** (spec and plan), the **runner (old driver)** (a list of tasks, one after
 another) and the **task cycle** (implement, checks, review, commit). Each command combines them
 ([docs/architecture.md](docs/architecture.md)).
 The words are in [docs/GLOSSARY.md](docs/GLOSSARY.md) → Size ladder.
@@ -95,6 +247,12 @@ Merging, pushing and token spend stay yours in every mode.
 ```
 CLAUDE.md                  # project guide + workflow, modes, model routing (yours after generate)
 CODEMAP.md                 # where things live — a stub to fill in (yours after generate)
+.agents/
+├── switchboard/           # the runner's data: switchboard.json, workflows.json, roles.json, gates.json
+│   │                      #   (yours after generate; update never changes them)
+│   └── schema/            #   the schemas of these four files — the package's, written again by every
+│                          #   generate, init and update
+└── accepted/              # the marks of `agent-stack accept`; an empty folder at first, only a human writes here
 .claude/
 ├── gates.json             # every stack-specific value the hooks read — human-edited (yours after generate)
 ├── gates.schema.json      # the words, allowed values and defaults of gates.json, for your editor
@@ -123,8 +281,9 @@ CODEMAP.md                 # where things live — a stub to fill in (yours afte
 │                          #   --terms checks only the terms (before a spec has tests)
 ├── bin/health             # code-health SLIs on the branch's changes vs SLOs; time series in tmp/health.jsonl
 ├── bin/run-status         # one line about the live run, for Claude Code's status line
-├── agents/                # spec-reviewer, implementer, code-reviewer,
-│                          # researcher, pattern-scout — each with a model and effort level
+├── agents/                # spec-reviewer, implementer, code-reviewer, researcher, pattern-scout,
+│                          # and the five roles of the runner: doc-writer, spec-writer, line-spec-reviewer,
+│                          # plan-writer, plan-reviewer — each with a model and effort level
 ├── skills/                # grill, adr, spec (full + light template), plan, drive, migration, mr-description, portability
 ├── commands/              # /reflect, /review
 └── rules/                 # EMPTY by design — generate per repo with pattern-scout
@@ -279,7 +438,7 @@ existing `$schema` stays as it is.
 `packages/` folder; e.g. api + web + contracts): project docs (specs, ADRs, guides) under `docs/`, a
 `README.md` in each app or package, package `CHANGELOG.md`s, plus `.claude/` and `.github/`. Keep docs next to the code instead? Change `docsLayout` and record the decision in an ADR.
 
-The agent cannot edit `gates.json`, `settings*.json`, `hooks/` or `bin/` — guard-file blocks it.
+The agent cannot edit `gates.json`, `settings*.json`, `hooks/` or `bin/`, nor the switchboard, role texts in `.claude/agents/`, skills in `.claude/skills/` and `.agents/skills/` or `AGENTS.md` — guard-file blocks it.
 
 ## Commands
 
@@ -292,7 +451,13 @@ The agent cannot edit `gates.json`, `settings*.json`, `hooks/` or `bin/` — gua
 | `agent-stack usage` | What the harness did in this project, read from Claude Code's session logs: hook blocks and context, Stop-hook runs, subagents, skills, commands, `bin/` runs, tokens by agent and model, and installed parts that never acted. `--days <n>`, `--logs <dir>`, `--json`; `--save` keeps the summary in `.claude/tmp/usage/<date>.json`, since Claude Code deletes old logs. How to read it: [docs/usage-analytics.md](docs/usage-analytics.md) |
 | `agent-stack detect` | Report project context + whether Claude Code is installed |
 | `agent-stack mcp install` / `list` | MCP servers from the catalog |
-| `agent-stack run` | Experimental pipeline driver: `task` / `plan` / `story` modes, `--resume`, `--status`, `--cancel`, `--watch`, `--stats`. See [Driving the pipeline](#driving-the-pipeline-agent-stack-run-experimental) |
+| `agent-stack start <workflow> "<text>"` | The runner: run one task through a workflow of the switchboard. `--verify <command>` proves the task; `--after <run-id>` is the accepted run that a gated workflow (`plan`) needs. See [The runner](#the-runner-agent-stack-start) |
+| `agent-stack story <plan-run-id>` | The runner: run all tasks of an accepted plan, then one end run (a review of the whole story, and the full tests if the settings say so). Goes on after a stop with the same command. `--from <n>` or `--from end`: you did the earlier tasks by hand. See [The runner](#the-runner-agent-stack-start) |
+| `agent-stack accept <run-id>` | A human accepts a finished run: shows its commits and files, asks for `yes` (`--yes` when there is no terminal) and writes the mark in `.agents/accepted/` |
+| `agent-stack resume <run-id>` | Go on with a stopped run: `--comment <text>`, `--allow-test <path>` (repeat), `--accept-norm <reason>` |
+| `agent-stack switchboard` | Check the switchboard and print one line for each workflow; `--diagram` prints Mermaid. Writes nothing |
+| `agent-stack run` | Experimental pipeline driver (the old driver): `task` / `plan` / `story` modes, `--resume`, `--status`, `--cancel`, `--watch`, `--stats`. See [Driving the pipeline](#driving-the-pipeline-agent-stack-run-experimental) |
+| `agent-stack stats` | How the runner worked, read from the journals of its runs: runs, ends, stops, steps green at the first attempt, work and wait seconds, costs. `--since <YYYY-MM-DD>`, `--csv <file>`. It changes no journal; with `--csv` it writes that one file. See [The runner](#the-runner-agent-stack-start) |
 | `agent-stack metrics` | Write the eight metrics tables of the driver runs (runs, steps, stops, gates, calls, evals, defects, health) as CSV into `docs/metrics/`; `--out <dir>` for another folder. What each column means: [docs/metrics/README.md](docs/metrics/README.md) |
 | `agent-stack metrics archive <version>` | Pack the run records of a release into `docs/metrics/runs/` |
 
@@ -583,18 +748,20 @@ vars. Besides privacy, this is the cost: the connectors alone added about 150k t
     one Bash command. In the default mode Claude Code asks you. In auto mode its classifier decides and you are
     not asked. With `bypassPermissions` the host is reached without a question. The hard lock is
     `sandbox.network.allowManagedDomainsOnly`, and it works in managed settings only.
-  - **Harness files Bash cannot write:** `.claude/gates.json`, `.claude/bin/` and `CLAUDE.md`.
-    `sandbox.filesystem.denyWrite` in `.claude/settings.json` stops a script run through Bash. guard-file stops
-    the Edit and Write tools for `.claude/gates.json`, `.claude/bin/` and `CLAUDE.md` (and for `.claude/hooks/`,
-    `.claude/settings.json` and `.claude/settings.local.json`). The Claude Code documentation confirms denyWrite for
-    folders. On Linux a path that does not
-    exist yet may have no effect. Checked by a live probe on 27/11/2026 (macOS, Claude Code 2.1.332, after
-    `update`): Bash in the sandbox got EPERM when it opened `.claude/gates.json`, `.claude/bin/verify` and
-    `CLAUDE.md` for writing, and when it created a file in `.claude/bin/`; the control probes (open `README.md`
-    for writing, create a file in `.claude/tmp/`) were allowed. So the rule works for a file path and for a
-    folder on macOS. Linux is not checked. The sandbox already denies Bash writes to `.claude/settings.json`,
-    `.claude/settings.local.json`, `.claude/hooks/`, `.claude/agents/` and `.git/hooks/` (checked on macOS,
-    Claude Code 2.1.329).
+  - **Harness files Bash cannot write:** `.claude/gates.json`, `.claude/bin/`, `CLAUDE.md`,
+    `.agents/switchboard/`, `.agents/accepted/` and `.claude/tmp/workflow-runs/`. `sandbox.filesystem.denyWrite` in
+    `.claude/settings.json` stops a script run through Bash. guard-file stops the Edit and Write tools for the same six
+    paths (and for `.claude/hooks/`, `.claude/settings.json` and `.claude/settings.local.json`).
+    The Claude Code documentation confirms denyWrite for folders. On Linux a path that does not exist yet may have
+    no effect, so a closed path that does not exist is not closed. For this reason `generate`, `init` and `update` make the
+    empty folder `.agents/accepted/`. The runner makes `.claude/tmp/workflow-runs/` when a run starts. Checked by a live probe on 27/11/2026 (macOS, Claude Code 2.1.332, after `update`): Bash in the
+    sandbox got EPERM when it opened `.claude/gates.json`, `.claude/bin/verify` and `CLAUDE.md` for writing, and
+    when it created a file in `.claude/bin/`; the control probes (open `README.md` for writing, create a file in
+    `.claude/tmp/`) were allowed. So the rule works for a file path and for a folder on macOS. Linux is not
+    checked. The probe did not test `.agents/switchboard/`, `.agents/accepted/` and `.claude/tmp/workflow-runs/`. Claude
+    Code's own sandbox already denies Bash writes to `.claude/settings.json`, `.claude/settings.local.json`,
+    `.claude/hooks/`, `.claude/agents/` and `.git/hooks/` (checked on macOS, Claude Code 2.1.329). The harness does not
+    list these in `denyWrite`: it relies on Claude Code for them, and Linux is not checked.
   - `dangerouslyDisableSandbox` does not take a command out of the sandbox (checked: the read of `~/.ssh` still
     fails with it).
   - **The driver started from the chat's Bash (macOS) needs a token file.** Inside the sandbox a `claude` cannot
@@ -645,7 +812,13 @@ vars. Besides privacy, this is the cost: the connectors alone added about 150k t
 - **A role cannot delete or rename a file.** The implementer marks it `@deprecated delete: <reason>`, removes its
   imports and goes on; for a rename it writes the new file and marks the old one, which keeps its content (an old
   test file still runs). A file that cannot hold a comment (strict JSON) is only named in the report. Only a human
-  deletes, with `agent-stack clean-deprecated`, which refuses a marked file that is still imported.
+  deletes, with `agent-stack clean-deprecated`, which refuses a marked file that is still imported. guard-bash
+  refuses a delete command of a subagent or a role and writes it to `.claude/tmp/delete-later.txt`. If a role of
+  the runner still deletes a file, the program puts it back (from the tree before the call) and says so in a warning
+  (old tests and check configs keep their own stop). `agent-stack clean-deprecated` prints the refused commands after
+  the marked files, and with `--yes` it empties that list; it never runs them.
+- **The runner refuses an empty command.** A step whose command in `gates.json` has no text, or that runs only the
+  command of the task with no `--verify`, does not start. A run whose code no check saw ends as done and says `NO GUARANTEES`.
 - **`usage` reads Claude Code's internal log format**, which can change between versions; lines it does not
   recognise are skipped. Logs are kept for `cleanupPeriodDays` (30 by default). It shows what was used, not
   whether it helped.
@@ -656,8 +829,11 @@ vars. Besides privacy, this is the cost: the connectors alone added about 150k t
 - **Known gaps** (open; first listed in the security review of 0.3; no fix is scheduled yet):
   - irreversible commands (`rm -rf`, `git reset --hard`) are left to Claude Code's own permission prompt;
   - tool results (web pages, MCP output) are not checked for injected instructions;
-  - agent prompts and skills (they are under `.claude/`, which stays open) are editable without a prompt. CI
-    workflows and `package.json` scripts: spec-gate has no rule for them. It treats every edit outside
+  - commands in `.claude/commands/*.md` can be edited without a prompt; a skill can still be written through Bash, because
+    guard-file sees only the edit tools (Edit, Write, MultiEdit, NotebookEdit). A role text in `.claude/agents/` is closed
+    to Bash only by the sandbox of Claude Code (checked on macOS, see the sandbox limits above); guard-file closes it to the
+    edit tools. Where that sandbox is not in force, Bash can write it;
+  - CI workflows and `package.json` scripts: spec-gate has no rule for them. It treats every edit outside
     `openPaths` as a code edit, and with the default `codeBy: "driver"` it refuses a chat's Edit or Write of any
     such file, but a write through Bash is not caught. A bare install or
     update typed in Bash (`pnpm install`, `pnpm -C x install`, `pnpm up`, `yarn`) asks first; a package script
@@ -703,7 +879,8 @@ call as a main session, not as a subagent, so it lists `implementer` as never ac
 ## After deploying
 
 1. Review `.claude/gates.json`.
-2. Exclude the harness from git if it is personal — add `/.claude/` and `/CLAUDE.md` to `.git/info/exclude`.
+2. Exclude the harness from git if it is personal — add `/.claude/`, `/.agents/` and `/CLAUDE.md` to `.git/info/exclude`.
+   Without `/.agents/` each `agent-stack start` is refused: the working tree is not clean.
    Keep `CODEMAP.md` tracked: it is the project's map. Keep the leading `/`: on a case-insensitive filesystem an unanchored `CLAUDE.md` also
    hides `docs/claude.md`.
 3. Generate rules with the **pattern-scout** subagent (`.claude/rules/` ships empty on purpose).

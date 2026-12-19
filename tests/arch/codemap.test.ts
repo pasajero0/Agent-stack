@@ -7,7 +7,8 @@ import { seedCardTree } from "./card-tree.js";
 
 const repo = fileURLToPath(new URL("../..", import.meta.url));
 const scriptUrl = new URL("../../scripts/codemap.mjs", import.meta.url).href;
-const { buildCodemap, docLine, runtimeImports } = (await import(scriptUrl)) as {
+const { buildCodemap, docLine, runtimeImports, layerRules } = (await import(scriptUrl)) as {
+  layerRules: (config?: object) => { name: string; from: RegExp }[];
   buildCodemap: (root?: string) => string;
   docLine: (src: string) => string;
   runtimeImports: (src: string) => string[];
@@ -71,7 +72,45 @@ describe("codemap", () => {
     const text = buildCodemap(repo);
     expect(text).toContain("Files allowed to call `driverCheck`:");
     expect(text).toContain("Files allowed to call `recordGate`:");
-    expect(text).toMatch(/- clone pairs in src\/run: \d+/);
-    expect(text).toMatch(/- layer violations: \d+/);
+    const blocks = text.split("\n## Blocks\n")[1]?.split("## Other folders")[0] ?? "";
+    expect(blocks).toMatch(/- one-entry violations: \d+/);
+    expect(blocks).toMatch(/- files without a header: \d+/);
+    expect(blocks).toMatch(/- duplicate rule list pairs: \d+/);
+    expect(blocks).toMatch(/- blocks without a test that names them: \d+/);
+  });
+
+  it("codemap1 AC-6: a module of scripts/arch marked for deletion is left out of the scripts row", () => {
+    tmp = mkdtempSync(join(tmpdir(), "codemap-"));
+    seedCardTree(tmp);
+    writeFileSync(join(tmp, "scripts", "arch", "live.mjs"), "// a live module\n");
+    writeFileSync(join(tmp, "scripts", "arch", "old.mjs"), "// @deprecated delete: replaced by a tool\n");
+    writeFileSync(join(tmp, "scripts", "arch", "old-bang.mjs"), "#!/usr/bin/env node\n// @deprecated delete: replaced by a tool\n");
+    const text = buildCodemap(tmp);
+    expect(text).toContain("`live`");
+    expect(text).not.toContain("`old`");
+    expect(text).not.toContain("`old-bang`");
+  });
+
+  it("codemap1 AC-7: a folder of the driver shows its own layer only, the card keeps every rule", () => {
+    const text = buildCodemap(repo);
+    const section = text.split("### src/run/core/types")[1]?.split("###")[0] ?? "";
+    expect(section).toContain("Layer: driver core imports core only\n");
+    expect(section).not.toContain("does not use the installer");
+    expect(text.split("### Where a new thing goes")[0]).toContain("- driver does not use the installer or the entry");
+  });
+
+  it("codemap1 AC-8: a layer rule whose from.path is an array matches each part", () => {
+    const rules = layerRules({
+      forbidden: [{ name: "r", comment: "two parts: a and b", from: { path: ["^a/", "^b/"] } }, { name: "no-circular", from: {} }],
+    });
+    expect(rules).toHaveLength(1);
+    expect(rules[0].name).toBe("two parts");
+    expect(rules[0].from.test("a/x.ts")).toBe(true);
+    expect(rules[0].from.test("b/x.ts")).toBe(true);
+    expect(rules[0].from.test("c/x.ts")).toBe(false);
+  });
+
+  it("codemap1 AC-9: a layer rule without a comment throws and names the rule", () => {
+    expect(() => layerRules({ forbidden: [{ name: "rule-without-words", from: { path: "^a/" } }] })).toThrow(/rule-without-words/);
   });
 });

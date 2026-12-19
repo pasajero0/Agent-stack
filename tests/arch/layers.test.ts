@@ -1,3 +1,4 @@
+// @deprecated delete: tests the old layer scanner scripts/arch/layers.mjs, replaced by dependency-cruiser (tests/arch/deps-rules.test.ts)
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -10,18 +11,21 @@ interface Violation {
   import: string;
 }
 
-const { scan } = (await import(new URL("../../scripts/arch-scan.mjs", import.meta.url).href)) as {
-  scan: (root?: string) => Violation[];
+const { tsFiles } = (await import(new URL("../../scripts/arch/core.mjs", import.meta.url).href)) as {
+  tsFiles: (root: string, sub: string) => string[];
 };
-const { LAYERS, DRIVER_OUTSIDE, resolveImport } = (await import(
+const { LAYERS, DRIVER_OUTSIDE, resolveImport, scanLayers } = (await import(
   new URL("../../scripts/arch/layers.mjs", import.meta.url).href
 )) as {
+  scanLayers: (root: string, files: string[]) => Violation[];
   LAYERS: { name: string; files: string[] }[];
   DRIVER_OUTSIDE: string;
   resolveImport: (file: string, spec: string) => string;
 };
 
-const ruleOf = (layer: string): string => {
+const scan = (root: string): Violation[] => scanLayers(root, tsFiles(root, "src"));
+
+const ruleOf =(layer: string): string => {
   const rule = LAYERS.find((l) => l.files.includes(`src/run/${layer}/*/*`));
   if (!rule) throw new Error(`no driver rule for ${layer}`);
   return rule.name;

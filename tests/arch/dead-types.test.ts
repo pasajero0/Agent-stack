@@ -1,3 +1,4 @@
+// @deprecated delete: tests the old dead-export scanner scripts/arch/dead.mjs, replaced by knip (tests/arch/dead-tool.test.ts)
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -7,7 +8,7 @@ interface Dead {
   file: string;
   name: string;
 }
-const scriptUrl = new URL("../../scripts/arch-scan.mjs", import.meta.url).href;
+const scriptUrl = new URL("../../scripts/arch/dead.mjs", import.meta.url).href;
 const { scanDead } = (await import(scriptUrl)) as {
   scanDead: (root?: string) => { dead: Dead[]; testsOnly: Dead[] };
 };

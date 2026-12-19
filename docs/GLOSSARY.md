@@ -67,7 +67,7 @@ it here first.
 - **Foundation never waits.** An item that stops rot (structure, reuse, one source of truth, a ratchet, decision
   tracking) goes into the current release plan, never into the backlog. Recorded miss: the layer moves of ADR 0011
   (planned for 0.6.8, not done by 0.6.13, #147) and the patterns skill approved 01/12 sat in the backlog.
-- **Install skills, build the line.** Outside skills are installed the normal way into `.claude/skills/` (any skill the user wants); the factory owns the pipeline: which task uses which skill (the planner), the contracts and the code checks around them. Replaces "Hire workers" (Owner 10/12 evening). The idea to copy outside skills and agents into the harness and pin them was tried on 9 and 10 December 2026 and dropped, because it took long to build and needed endless checking.
+- **Install skills, build the runner.** Outside skills are installed the normal way into `.claude/skills/` (any skill the user wants); the factory owns the workflows: which task uses which skill (the planner), the contracts and the code checks around them. Replaces "Hire workers" (Owner 10/12 evening). The idea to copy outside skills and agents into the harness and pin them was tried on 9 and 10 December 2026 and dropped, because it took long to build and needed endless checking.
 - **One source of rules.** A rule lives in one place: a skill or an agent. The driver's steps load them and add
   only data and bounds, so a fix to an agent reaches the driver too. Recorded miss: the driver's own review
   text missed the agent's later fixes.
@@ -85,7 +85,7 @@ it here first.
 ## Pipeline
 
 - **Size ladder** — the sizes of work, in Jira's words (decided 02/12/2026). Each size has one word:
-  - **Task cycle** — the smallest unit of work: implement → checks → review → related check → commit; a retry stays
+  - **Task cycle** (old driver) — the smallest unit of work: implement → checks → review → related check → commit; a retry stays
     inside the cycle. One set of rules for a task and a sub-task, from `gates.json → run` (ADR-0014); the mode gives only the
     work. Not "task loop": "loop" is taken by the driver's step loop and the tuning loop.
   - **Sub-task** — one step of a story's plan: one task cycle, with the `verify` command the plan wrote. Ids
@@ -95,7 +95,8 @@ it here first.
   - **Story** — a feature: requirements (clarify, ✋ answers) → spec + critic → ✋ approve → plan split into
     sub-tasks → ✋ approve → sub-tasks, each a task cycle → measure → ✋ accept. One branch. Command:
     `agent-stack run story`. `agent-stack run plan` does the part up to the approved plan, and
-    `agent-stack run story --from-plan <stage>` does the rest later.
+    `agent-stack run story --from-plan <stage>` does the rest later. In the runner the word has a second meaning, see
+    **Story (runner)**.
   - **Epic** — work that does not fit one story; made of stories. Today: `run story` proposes a split into
     stories and stops.
   - **Run** — one execution of the driver for a task, a story or the plan of a story. Today: id `r-<date>-<time>`.
@@ -126,7 +127,7 @@ it here first.
   - **`run plan "<goal>"`** — the command that runs the planner alone. After the human approves the plan, the driver
     writes it to `docs/specs/<stage>/subtasks.json`, next to `SPEC.md`, commits it and ends the run. The human
     merges that commit to the base branch.
-- **Runner** — the driver block that leads a run over a list of tasks: base check → the task cycle for each task,
+- **Runner** (old driver) — the driver block that leads a run over a list of tasks: base check → the task cycle for each task,
   one after another → measure → accept (✋). A task run has a list of one task; the list of a story is its plan.
   Measure stops for the human only when a check is red; in a story it also runs the final check. The runner is a
   name for this part of a run, not yet one module in the code. Sequential by decision (ADR-0016): parallel work
@@ -156,8 +157,10 @@ it here first.
 - **Complexity** — a sub-task's low / medium / high: how hard its logic is, not how many files it touches. The plan
   sets it from four yes/no questions in the `/plan` skill.
 - **Cyclomatic complexity** — of one function: 1 plus each decision point (if, loop, case, catch, `?:`, `&&`, `||`,
-  `??` and their assignment forms). `scripts/complexity.mjs` measures it with the `typescript` parser and prints how
-  many functions are over 10. Not the same as Complexity, which is a sub-task's size.
+  `??` and their assignment forms). ESLint measures it (rule `complexity`, limit 10; run `pnpm lint`). Not the same
+  as Complexity, which is a sub-task's size.
+- **Cognitive complexity** — of one function: how hard it is to read. Each break in the straight flow counts, and
+  nesting counts more. ESLint measures it (rule `sonarjs/cognitive-complexity`, limit 15; run `pnpm lint`).
 - **Effort** — the level Claude Code thinks at, `claude --effort`: low, medium, high, xhigh or max.
 - **Route** — the model and the effort of one implement or scout call, written `model·effort` (`sonnet·low`).
   For implement the driver picks it from the routing: the retry route for a later attempt, then the risky route,
@@ -185,6 +188,91 @@ it here first.
   shows them in the `importCycles` row, limit 0. A runtime cycle (one import stays when the code runs) is red. A
   type-only cycle (closed only by `import type`) is reported, not red. If the check crashes or exits with an unknown
   code, health cannot run and exits 2. Without the `typescript` package or `src/` files, health shows no row.
+- **Switchboard** — the settings of the runner, in `.agents/switchboard/`: the workflows (steps in order) and the roles
+  (agent, model, what a role may write). A human edits them; the program decides when the runner stops.
+- **Default switchboard** — the switchboard in `templates/switchboard/default/`. `generate` and `init` write it to a
+  project; `update` writes it only when `.agents/switchboard/` is missing. A name in a `run` list with no command in
+  the project's `gates.json` is left out. A folder that exists is the human's: no command writes into it, except
+  `schema/`.
+- **Schema folder (`.agents/switchboard/schema/`)** — the JSON Schema files of the switchboard, one for each kind of file. The package owns it:
+  `generate`, `init` and `update` rewrite a file of it when its bytes differ, also when the switchboard exists. The index
+  does not name its files, and the check skips the folder. A human does not edit it.
+- **Plan of a story (`PLAN.md`)** — the tasks of a story for the runner, beside `SPEC.md`: for each task its workflow,
+  its criteria, its text and one verify command. A human accepts it; then `agent-stack story` runs all tasks, or a human starts them one by one. It is not the
+  `subtasks.json` of the driver. A `docs` task has `Criteria: none`: no test proves a text.
+- **Documents section (`## Documents`)** — a section of a spec of the runner. It has one line for each file that the story
+  changes: the file and the facts it must state. These lines have no criterion id. Each line is in a `docs` task of the plan,
+  and the review of that task checks the facts. A criterion never says what a document says.
+- **Built-in run name** — a name in a `run` list of a step that is no command of `gates.json`: the runner runs it itself.
+  There are three: `task-verify` (the command of the task), `plan-check` and `norms`. A workflow that uses only these
+  needs no command in `gates.json`, and the default switchboard keeps them when it leaves out empty names.
+- **Plan check (`plan-check`)** — a built-in run name. Between `write` and `review` of the `plan` workflow, code reads the
+  `PLAN.md` that the run wrote and lists every problem, one line each: a field missing or empty, a workflow the switchboard
+  has not, a task with no text, two tasks with one number (a story refuses both), a criterion id the spec has not, a criterion in no task, a verify that cannot fail, is not one plain command, is
+  not allowed, names no file, or runs a whole folder. A task names a workflow that runs `task-verify`. `Criteria: none` is
+  right for a task whose workflow writes no code or tests (from the `writes` of its roles), and wrong for any other. A
+  criterion that only such a task names is a problem: no test of it can exist. A PLAN.md counts
+  only with a SPEC.md beside it. Red goes back to the writer with these lines; a fault of the environment (the allow list
+  cannot be read, the spec has no criterion id) is the stop `blocked`. No model is called. A verify names one test file:
+  stacks that test by package (`go test ./pkg`) are not covered yet.
+- **Norms (`norms`)** — a built-in run name. It runs `.claude/bin/health` after the checks of a task. Exit 0 is green.
+  Exit 1 with the line `SLO broken:` (a limit is broken) is the stop `norms`: a human decides, and the writer never gets
+  the task back, because it must not split an old file on its own. Any other end (exit 2, exit 1 with no such line, a
+  missing script) is the stop `blocked`: norms could not measure. A step with `norms` may not have `onRed`. Neither
+  `norms` nor `plan-check` counts as a check of the code for the warning "no check ran after the code was written".
+- **State of a run (`state.json`)** — `.claude/tmp/workflow-runs/<run-id>/state.json`: what a run of the runner cannot read again, so
+  a human can go on with it: the task, the base, the last commit, the branch, the hash of each rule file, the step that stopped
+  or runs next, how the run ended, the attempt, the feedback, the records, the warnings, the report of the last writer, and
+  the tree of the files. It is written before the first step and after each step, atomically. A state that cannot be written
+  is a warning. A state that cannot be read is a refusal of a resume. Roles cannot write there: Edit and Write by the hook
+  guard-file, Bash by the sandbox (`denyWrite`). The gap: where the sandbox is off, a role can write the state file with Bash.
+  The runner itself needs the folder, so it does not start inside the sandbox of Claude Code: it refuses and says so. A resume still trusts it only for the place of the run (the step) and for
+  facts that git can check (the base is an ancestor of the last commit, and the commits between them are the commits of the
+  records); the attempts are cut to what the workflow allows. A decision of a human never comes from the state: an allowed old
+  test is in `.agents/accepted/<run-id>.tests.json`, an accepted norm in `.agents/accepted/norms.json`.
+- **Resume (`agent-stack resume <run-id>`)** — a run of the runner that stopped (or was killed, or aborted) goes on with
+  the answer of a human. The run keeps its id, its folder and its journal. With no option, the step that stopped runs again (a human
+  fixed something by hand). `--comment` is an answer for the roles: the run goes back to the `onRed` step of the step that
+  stopped (else the nearest writer), and gets as many new attempts as the workflow has. `--allow-test <path>` allows one old
+  test file to change. `--accept-norm "<reason>"` accepts the broken norm, and the step `norms` runs again and passes by the
+  acceptance. The last two are for a human at a terminal. With `--comment`, the questions and the review notes of the
+  attempts before the answer are no longer open: the card of `accept` shows one line with their numbers, and the journal
+  keeps them. With no comment, the questions of the step that stopped stay open. A file that is not documentation and was changed by hand since the stop
+  needs the checks again: the run goes on at the first step after the nearest writer; a writer that stopped runs again
+  first. A run that was killed in a role step (the state says a step is at work) keeps the rules of writes: what the role
+  changed is judged before the step runs again. The files that a role wrote against the rules of writes are in the state; a
+  resume is refused until a human puts them back (`git checkout <tree> -- <files>`). A resume is refused when HEAD or the branch is not where the run left it, when the run is done,
+  or when the switchboard no longer passes the checks of a start. A rule file that differs from the start of the run needs a
+  `yes` of a human at a terminal. A run of a story keeps two facts over a resume: the commands it leaves out and its
+  **Review base**. The resume says so in a warning, and is refused when the review base is not a commit of the repository or
+  not an ancestor of the base of the run, or when a left-out command is not in `atEnd` of the story file now. It is not
+  `run --resume` of the old driver.
+- **Allowed old test** — an old test file that a human allowed one run to change (`--allow-test`). The rule of old tests skips
+  exactly these paths, and only while the path is an ordinary file. Deleting or replacing one still stops the run: the
+  permission is to change. The paths are in `.agents/accepted/<run-id>.tests.json`. The answer of a done run has the warning
+  `old test files changed with the permission of a human`.
+- **Accepted norms (`.agents/accepted/norms.json`)** — the broken norms that a human accepted (`--accept-norm`): the name of
+  the measure, the file (for `maxFileLines`), the accepted value, the branch, the run, the reason and the time. They are read
+  from the output of `.claude/bin/health`, never from `health.jsonl`. The step `norms` is ok when each broken measure is
+  accepted on this branch with a value not smaller than the value now; the answer then has a warning with the file, the value and
+  the reason. A file that cannot be read accepts nothing, and the stop says so. A line `SLO broken:` that no measure
+  was read for (an `over limit:` line counts only for a file of the work tree, with ` base ` once) is never accepted.
+- **Epic file (`EPIC.md`)** — `docs/epics/<name>/EPIC.md`: the stories of an epic in order, each with its stage id.
+- **Index (`switchboard.json`)** — the one file of the switchboard that names its other files (`workflows`, `roles`, and
+  `gates` and `story` when there are such files). A file in the folder that the index does not name is a mistake.
+- **Gate of a workflow** — an entry of `gates` in the switchboard: `{ "plan": { "after": ["spec"] } }` means the workflow
+  `plan` starts only with a run of `spec` that a human accepted. A start with no `--after <run-id>` of that kind is
+  refused before any model call. It is not a gate of the old driver and not `.claude/gates.json`.
+- **Acceptance mark** — `.agents/accepted/<run-id>.json`: the run, its workflow, its commits, the files they changed and the
+  time. Only `agent-stack accept <run-id>`, run by a human in their own terminal, writes it. A gated start reads it and
+  refuses when a commit of it is not in the history of HEAD, or a file of it changed after the yes. The one other writer is
+  the release check: it runs `accept --yes` only in its own temp project, which is thrown away.
+- **Run with no guarantees** — a run of the runner that started, or went on, with the guard of the switchboard off:
+  `guard-file.sh` is not registered for Edit and Write, is not executable, is an older version, or hooks are disabled. The
+  run still starts, because taking the guard off is the right of the human. It prints `NO GUARANTEES`, its first warning
+  names what is missing, and its answer and journal say `guaranteed: false`. A second cause: the task changed a file that
+  is not documentation, and no check ended with exit 0 after the last step of a role that writes code or tests and after
+  the last `generate` that ran. A check is each command other than `generate`. The run is still done, with its commit.
 - **Measure gate** — `gate:measure`, before gate:accept in task and story mode. The driver runs the full test
   command, `.claude/bin/health` and, in story mode, `.claude/bin/trace <stage>` on the final tree. All green: the
   run goes on to gate:accept with no stop. Any red: the driver still runs the other measurements, then shows one
@@ -193,17 +281,46 @@ it here first.
 - **Full check** — the optional command `commands.full`. In story mode, the measure gate runs it after all sub-tasks,
   even if an earlier check was green on the same tree. A task run does not run it.
 
+## Workflow and runner (0.7.0)
+
+The words of the runner. The old driver keeps its own words (**Task cycle** (old driver), **Runner** (old driver)) until it goes.
+The word "orchestrator" is not used: in the industry it names who decides the order, and here that is the runner.
+
+- **Workflow** (рабочий процесс) — the order of steps, written in the switchboard (`workflows.json`): `task`, `spec`, `plan`,
+  `docs`, `epic`, and `story-end` (the end run of a story). A workflow is a name and a list of steps. Not "pipeline", and not "task cycle". The command that
+  runs one is `agent-stack start <workflow> "<text>"`.
+- **Runner** (линия) — the program that leads a run through the steps of its workflow: it stops, goes on after a human,
+  and holds every guard. It is the folders `src/runner/`, `guards/`, `checks/`, `roles/`, `switchboard/` and `journal/`.
+  It never lets the chat decide the order of steps. (The old driver has its own **Runner** (old driver).)
+- **Operator** (оператор) — the chat: it talks to the human, starts workflows and reports; it never decides the order of
+  steps. See **Operator chat**.
+- **Step, run, role** — see the entries **Step**, **Run** and **Role**.
+- **Story (runner)** — the tasks of an accepted plan, run one after the other by `agent-stack story <plan-run-id>`, then one
+  end run. Each task is a usual run. The plan run (the accepted run of a workflow named in `after`) gives the story its id. The
+  settings are the story file `story.json` of the switchboard. The old driver has its own **Story**.
+- **Story state** — `.claude/tmp/workflow-runs/story-<plan-run-id>.json`: the ids of the runs of a story, its branch, the commit
+  where it began and the tasks that a human did by hand (`--from`). Only the program writes it. Whether a task is done is read
+  from the state of its run and from git, not from this file.
+- **End run** — the run of the workflow named by `end` in `story.json` (default `story-end`) that judges the whole story:
+  it has a review and may have the full tests. It writes no file and makes no commit. It sees the work from its **review
+  base**. It ends as a stop when it is red.
+- **Fix run** — the run of the workflow named by `fix` in `story.json` that mends what a red end run found. A new end run
+  follows it. One call of the command starts at most `fixes` of them.
+- **Review base** — the commit from which a role that only reads sees the work. For a usual run it is the start of the run. For
+  an end run it is the last accepted commit of the plan run, so work that a human did by hand is seen too. A guard of the run
+  still compares files with the start of the run. A run that goes on with **Resume** keeps its review base.
+
 ## Driver (ADR-0001)
 
 - **Driver** — `agent-stack run`: runs Claude Code headless one stage at a time, runs the checks itself,
   stops for the human at gates.
-- **Step** — one unit of the pipeline the driver executes: scout, clarify, spec, plan, base-check, implement, checks,
+- **Step** (шаг) — one unit of the pipeline the driver executes (in the runner: one action inside a workflow): scout, clarify, spec, plan, base-check, implement, checks,
   review, commit; a gate is a step that waits for the human. Not a *stage*: a stage is planned work with a
   spec.
 - **Generator** — a script that writes a file from the code (`pnpm codemap` writes `CODEMAP.md`). It is listed in
   `commands.generate`. The driver runs it after implement and commits its output. No role edits its output by
   hand (ADR 0019 section 4).
-- **Run** — one execution of the pipeline for one piece of work; its state is the **run file**
+- **Run** (прогон) — one execution of the pipeline for one piece of work (in the runner: one execution of a workflow); its state is the **run file**
   (`.claude/tmp/runs/<run id>/run.json`), written only by the driver.
 - **Run environment** — the `env` object of the run file: the OS platform and release, the Node version, the
   agent-stack version and the claude CLI version (null when `claude --version` fails). The driver writes it once,
@@ -245,6 +362,10 @@ it here first.
   every process with this run's mark token and a dead driver pid, and their children (when `resume`).
   When the process list cannot be read (a closed sandbox), cleanup is off. Then the driver stops at
   gate:cleanup-off at the start of the run and at each resume, before the first step. The gate names the reason.
+  A run of the runner (`agent-stack start`) cleans up after each step and at its end, and when it takes over the lock of a dead
+  run. The switch `AGENT_STACK_SWEEP=0` turns off this job only; the answer then has one warning that names the switch.
+  Limit on macOS: `ps -E` hides the environment of Apple-signed programs (`sleep`, `sh`, `tail`), so an orphan of such a
+  program is not found (defect 193); it is found only through a marked parent that is still alive.
   `g` goes on without cleanup, and the driver records it in `run.json` `gates`; `c` cancels the run. If the run
   waits at another gate, `--answer g` comes first, then the answer for that gate.
 - **Stop mark** — the file `.claude/tmp/runs/<run id>/STOP`, written by `run --stop`. A live driver that sees it
@@ -275,7 +396,7 @@ it here first.
 - **Gate card** — what a gate shows, built once (rebuilt only when it goes stale) and kept in the run file: a title, the facts, what the human
   must decide, and the answers it takes. The terminal prints it short for a person; `--status --json` gives the
   same card to a program. One source, so the two never say different things.
-- **Operator chat** — a Claude Code chat that runs the driver for the human: it starts a run, shows each gate
+- **Operator chat** (оператор) — a Claude Code chat that runs the driver, or starts the workflows of the runner, for the human: it starts a run, shows each gate
   card, passes the human's answer with `--answer`, and reports at the end. It does no step's work itself; the
   driver's roles do. By default (`codeBy` `"driver"`) spec-gate holds this: code edits outside `openPaths` and outside a
   driver call are refused. It speaks `language.chat` (English by default) and keeps terms in `language.terms`.
@@ -343,7 +464,9 @@ it here first.
   check or stop a process, its pid stays in `awake.pid`. `run --status` and the session-start hint name such a
   **leftover keep-awake** with the line `kill PID`. If the process list gives no answer for the pid, they say it was
   not checked, and to confirm first that it is `caffeinate` or `systemd-inhibit`. If no tool exists, the driver writes
-  one line in `progress.log` and goes on.
+  one line in `progress.log` and goes on. A run of the runner keeps the machine awake while it works; the switch
+  `AGENT_STACK_KEEP_AWAKE=0` turns off this job only (the answer has one warning that names it). The switch
+  `AGENT_STACK_LOAD_WAIT=0` turns off only the load wait of the runner, and has the same warning.
 - **Listed change** — a change to an existing test that the task's text or a criterion orders. The implementer
   lists it in `testChanges` with the test (`file:test name`) and the reason. The driver does not stop for it: a
   listed test covers a deleted or replaced test file, and fewer tests or assertions, in its whole file. A listed
@@ -372,6 +495,7 @@ it here first.
   In a file that starts with `#!`, the marker is on the second line.
   The implement role cannot delete a file, so it marks one and goes on (its rule is in `.claude/agents/implementer.md`).
   A file that cannot hold a comment stays unmarked: the role names it in its report.
+  guard-bash refuses a delete command of a subagent or a role and writes it to `.claude/tmp/delete-later.txt`; `clean-deprecated` prints that list and, with `--yes`, empties it.
   To rename or move a file, the role writes the full content at the new path, updates every reference, and marks the old file `@deprecated delete: renamed to <new path>`.
   The old file keeps its content, never an empty stub.
   The accept card lists every marked file of the working tree with its reason and the files that still import it.
@@ -387,7 +511,7 @@ it here first.
   verify, the config commands, the base-check). Each entry is a prefix of whole words; everything else is refused.
   Without the setting, a default from `commands` holds. One matcher, `.claude/bin/allowed`, decides for the driver
   and for `.claude/bin/verify`. It limits the command line, not what the command runs.
-- **Role** — what one Claude call is asked to be: scout, clarify, spec, plan, implement or review. Each role has
+- **Role** (роль) — what one Claude call is asked to be (in the runner: a model inside a step, with its own rights and skills): scout, clarify, spec, plan, implement or review. Each role has
   its own tools, model and output schema. Its rules come from the project's skill or agent, never from a copy
   in the driver (scout has none: its few rules are in the driver's prompt; clarify loads the grill skill). The role returns
   data, and the driver writes the files it owns, such as `subtasks.json`, `scout.md` and the commits.
@@ -425,6 +549,8 @@ it here first.
   the human's comment.
 - **Run stats** — `agent-stack run --stats`: a summary over every run folder of the repo, read only from the run
   files, the call files and the lock. It measures how the driver works; it changes nothing.
+- **`agent-stack stats`** — the command of the runner: it reads the journals under `.claude/tmp/workflow-runs/` and prints one table for each workflow and for all runs. It differs from **Run stats** (`agent-stack run --stats`), which reads the run folders of the old driver. It changes no journal; with `--csv` it writes that one file.
+- **Green at first attempt** — a column of `agent-stack stats`: for a step, the share of runs whose first line of that step has `outcome` `ok`. It differs from **First-pass success**, which is a share of whole tasks of the old driver committed after one attempt: this one is counted per step, from the journals of the runner, and does not read `attempt`, because `attempt` is the round of the whole run.
 - **First-pass success** — the share of started tasks that were committed after one attempt (`attempts == 1`).
   A fix task fix-*k* counts like any task.
 - **Iterations per task** — the mean `attempts` of the started tasks. 1.0 means every task passed the first time.
@@ -456,11 +582,19 @@ it here first.
 
 ## Evals
 
-- **Eval task** — one regression case for the driver: `evals/tasks/<id>/task.json` and a tiny fixture repo. It
-  names a mode, a description, the outcome the driver must reach and a check command, and may name the routing
-  cell of its first implement call. Not a *task* of a plan.
+- **Eval task** — one regression case for the driver and the runner: `evals/tasks/<id>/task.json` and a tiny
+  fixture repo. It names a mode, a description, the outcome the driver must reach and a check command, and may
+  name the routing cell of its first implement call. Not a *task* of a plan.
+- **Runner object** — the optional `runner` key of `task.json`: the `workflow` to start (default `task`), the
+  `expect`ed outcome (`done`, or `stop <name>` with a stop name of the runner) and the `check` (default: the
+  task's own). `scripts/eval.mjs --runner` refuses a picked task that has none.
 - **Eval runner** — `scripts/eval.mjs`: runs each eval task k times, each time in a fresh temp copy with the
   harness deployed, and writes a results file under `evals/results/`. It never changes this repo's code or runs.
+  It runs the driver (`run task`), or with `--runner` the runner (`start <workflow>`, on a branch `work`; the
+  results file then says `program: runner`). The runner never gets an answer of a human: a stop stays a stop.
+- **Release check** — `scripts/release-check.mjs`: one command for the live checks of a release, run by a human in
+  their own terminal. Part `story` (a spec, a plan and a story in a temp project), then part `evals` (the eval runner
+  with `--runner`). It writes a result file and a log under `.claude/tmp/release-check/`.
 - **Try** — one run of one eval task by the eval runner, from a fresh temp copy to the check. Not an *attempt*:
   an attempt is one pass of implement → checks → review inside a run.
 - **pass@1** — the share of tries that passed. For a task: passes / tries; in total: all passes / all tries.
@@ -533,17 +667,25 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
 - **Dependency rule** — one entry of `gates.json → layers`: the files it covers may not add an import that
   matches its `forbid` patterns. arch-guard checks it. The key is named `layers`, but a rule can guard a module,
   a layer or the shared kernel.
-- **Ratchet** — a test that keeps a count of a bad thing (layer violations, callers outside one entry, copied code,
-  dead exports, files without a header, tests that read this repo's `.claude/` or leave temp folders) and its list in
-  `scripts/arch-baseline.json`. A higher count fails the test; a lower count fails it too, until the baseline is
-  lowered. So the count only goes down. Run: `pnpm arch-scan` (ADR 0019).
+- **Ratchet** — a test that keeps a count of a bad thing (callers outside one entry, duplicate rule lists, blocks
+  without a test, files without a header, tests that read this repo's `.claude/` or leave temp folders) and its list
+  in `scripts/arch-baseline.json`. A higher count fails the test; a lower count fails it too, until the baseline is
+  lowered. So the count only goes down. Run: `pnpm arch-scan` (ADR 0019). Layers, copied code, dead code and
+  complexity are not counted by our own code: a **Tool check** holds each.
+- **Tool check** — one standard tool run as a `package.json` script, with the tool's own file of known findings.
+  A new finding fails the script; a known one passes. The four checks: `check:deps` (dependency-cruiser: layer rules
+  and import cycles, 0 known), `check:clones` (jscpd: copied code in `src/run`, `.jscpd-baseline.json`),
+  `check:dead` (knip: unused files, exports, types and dependencies, `.knip-suppressions.json`), `lint` (ESLint:
+  complexity and size of functions, `eslint-suppressions.json`). `pnpm arch-scan`, `pnpm audit:release` and the test
+  `tests/arch/tools-gate.test.ts` run all four (ADR 0019, amendment of 2026-12-13).
 - **Code map** — `CODEMAP.md`, written by `pnpm codemap` from the code: folders and their layer, each file with its
   header line, folder imports, the blocks and the ratchet counts. Never edited by hand; a test fails when it is stale.
   Roles read it instead of reading the code to find a block.
 - **Hired worker** — (retired 10/12) an outside skill copied into `templates/claude/workers/` and pinned by hash. Replaced by **Installed skill**.
 - **Installed skill** — a skill in `.claude/skills/` that the user installed (for example `npx skills add mattpocock/skills --skill=tdd`). The planner names, per task, the installed skills it uses; driver roles call them with the `Skill` tool; the progress log shows each call (ADR 0019 §4).
-- **Release audit** — `pnpm audit:release`: the ratchet counts, the complexity count and the code map freshness
-  against their baselines, written to `docs/audit/<version>.md`; exit 1 when a count grew or the map is stale.
+- **Release audit** — `pnpm audit:release`: the ratchet counts against their baselines, the four tool checks and
+  the code map freshness, written to `docs/audit/<version>.md`; exit 1 when a count grew, a tool check fails or the
+  map is stale.
 - **Quality floor** — the quality measures that must not drop while the driver is made faster: evals with
   traps, zero weakened tests, zero "done" on red, no growth in `health`, green CI. Each speed measure is read
   together with it (`docs/driver-tuning.md`).
@@ -559,6 +701,11 @@ The shape of `src/` (ADR 0011, `docs/architecture.md` §4).
   review, gate. Each has one description, used by every cycle (`docs/architecture.md` → Building blocks and cycles).
 - **Cycle** — an assembly of building blocks for one kind of work: document, task, fix, story, release, night. A
   cycle adds no own copy of a block. Not the **Task cycle** alone: that is the task's assembly inside the driver.
+- **Spec provider** — (proposed, not built) the part that turns a task brief into an approved spec and a task list.
+  The driver talks to it through one interface: make the spec, check it by a program, list the criteria, list the
+  tasks with their verify commands, close the change. Our planner and OpenSpec are two implementations; a third tool
+  can replace them without a change in the task cycle or the gates. It is an implementation of the document
+  building block, and it lives in the adapters layer (ADR 0019). Roadmap open decision 13.
 - **Assurance level** — (proposed, not built) how strict the driver is with a piece of code, set by how critical
   that code is: **critical** (for example payments or sign-up), **standard**, **fast**. A level picks the route,
   the review, the scope of checks and the attempts. The rule behind it: quality costs time, so it is bought on

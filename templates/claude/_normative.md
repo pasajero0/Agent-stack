@@ -43,7 +43,7 @@ Hooks hold the steps:
 - **spec-gate** refuses code before the stage's spec is merged, and a chat's code edit (`codeBy`).
 - **cheat-guard** blocks skipped tests and suppressed checks (`.skip`, `@ts-ignore`, `any`, …).
 - **arch-guard** blocks new imports across layer boundaries.
-- **guard-file** blocks edits of the harness, the driver's run folder, generated files and secrets.
+- **guard-file** blocks edits of the harness, the switchboard, role texts in `.claude/agents/`, skills in `.claude/skills/` and `.agents/skills/`, `AGENTS.md`, the driver's run folder, generated files and secrets.
 
 **Drift, measured like a service.** `.claude/bin/health` measures what the branch changed (file size,
 new dependencies, project metrics such as complexity) against SLOs in `.claude/gates.json` and appends

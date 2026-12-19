@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "suppressions": {
+    "src/claude/gates.ts": {
+      "types": {
+        "CodeBy": {},
+        "GateMode": {},
+        "HealthMetric": {},
+        "LayerRule": {},
+        "SpecGateMode": {}
+      }
+    },
+    "src/claude/harness.ts": {
+      "exports": {
+        "SEED_PATHS": {},
+        "keepCustomHooks": {},
+        "keepUserSettings": {}
+      }
+    },
+    "src/claude/update-plan.ts": {
+      "exports": {
+        "SEED_PATHS": {},
+        "SETTINGS": {},
+        "keepCustomHooks": {},
+        "keepUserSettings": {}
+      }
+    },
+    "src/run/adapters/process/leftovers.ts": {
+      "exports": {
+        "linuxStart": {}
+      }
+    },
+    "src/run/adapters/process/proc-list.ts": {
+      "exports": {
+        "linuxStart": {}
+      }
+    },
+    "src/run/core/rules/schemas.ts": {
+      "types": {
+        "CommitType": {},
+        "RoleSchema": {}
+      }
+    },
+    "src/run/core/types/types.ts": {
+      "types": {
+        "LoadSettings": {}
+      }
+    },
+    "src/run/flows/gates/answers.ts": {
+      "exports": {
+        "stageIdProblem": {}
+      }
+    },
+    "src/run/flows/planner/steps-story.ts": {
+      "exports": {
+        "stageIdProblem": {},
+        "usedStageIds": {}
+      }
+    },
+    "src/usage/collect.ts": {
+      "types": {
+        "Counts": {},
+        "TokenRow": {}
+      }
+    },
+    "tests/run/engine-story-fixture.ts": {
+      "exports": {
+        "TITLE": {}
+      }
+    }
+  }
+}

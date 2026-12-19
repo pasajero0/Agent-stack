@@ -29,12 +29,16 @@ export const TYPE_ONLY = /^\s*(import|export)\s+type\b/;
 export const keyOf = (v) => `${v.file}\u0000${v.import}`;
 export const deadKey = (d) => `${d.file}\u0000${d.name}`;
 
-/** The baseline file: `{ entries: [{file, import}], clones: number }`. */
+/**
+ * The baseline file scripts/arch-baseline.json: `entries` (known one-entry violations, `{file, import}`), `headerless`,
+ * `dupLists`, `blocksWithoutTest`, `testsReadClaude`, `testsReadMetrics`, `testsLeakTemp` (known findings of each rule).
+ * `clones`, `dead` and `deadEntries` stay for the old scanner tests that wait for deletion; nothing else reads them.
+ */
 export function readBaseline(file) {
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 
-/** Prints the layer and entry violations; returns how many are not in the baseline. */
+/** Prints the one-entry violations; returns how many are not in the baseline. */
 export function printViolations(found, baselineEntries) {
   const baseline = new Set(baselineEntries.map(keyOf));
   let fresh = 0;
@@ -45,14 +49,10 @@ export function printViolations(found, baselineEntries) {
   return fresh;
 }
 
-/** Prints the error and exits 1 when there are fresh violations; the clone count is checked last. */
-export function finish(fresh, clones, baselineClones) {
+/** Prints the error and exits 1 when there are fresh violations. */
+export function finish(fresh) {
   if (fresh > 0) {
     console.error(`arch-scan: ${fresh} violation(s) not in scripts/arch-baseline.json`);
-    process.exit(1);
-  }
-  if (clones > baselineClones) {
-    console.error(`arch-scan: ${clones} clone pairs, baseline allows ${baselineClones}`);
     process.exit(1);
   }
 }

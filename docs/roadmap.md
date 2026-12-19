@@ -1,7 +1,7 @@
 # Roadmap
 
 The one plan of agent-stack: where we are, what comes next, what is open. Detail and history live in the archive
-files (last section). Done work lives in `CHANGELOG.md` and `docs/retro/`. State: 2026-12-08, `main` = `90ea526`.
+files (last section). Done work lives in `CHANGELOG.md` and `docs/retro/`. State: 2026-12-12, `main` = `2405eb7e` (0.6.14 released).
 
 ## Goal
 
@@ -13,6 +13,8 @@ cost of each change is measured. Next goal: version 1.0, a stable tool that work
 
 - **Quality floor first.** Speed work never drops quality below the last good measure; else we go back to it.
 - **Measure, then build.** A new mechanism starts from a recorded miss or a measure; without a number it is a guess.
+- **Standard tool first** (Owner 13/12). If a standard tool does the job, we use it and its common metrics; we write
+  our own only when no tool fits, and the plan names the tools that were checked.
 - **Frozen content.** A new idea goes to the backlog. Only the Owner changes the order of releases.
 - **Versions by theme:** 0.4.x the driver, 0.5.x security and isolation, 0.6.x the driver, second round.
 
@@ -87,7 +89,10 @@ Done 09/12 on `release/0.6.13`: 1 `5b2ecac` `e69f98d`; 2 `335ef5c` `6f8f3b7`; 3 
 | --- | --- | --- |
 | 0.6.13 | check speed, ratchets, code map, layer debt (Owner 10/12) | Lists 3 and 4, factory numbers, T1–T12 of `.claude/tmp/blocks-plan.md` |
 | 0.6.14 | layers and blocks (Owner 10/12) | U1–U20: folders as layers, the check block and ladder, the gate block; generators run by the driver (G1, `commands.generate`); outside skills are installed the normal way, see GLOSSARY, Install skills, build the line |
-| 0.6.15 | the plan carries the facts and the detail (Owner 11/12; candidates, the Owner picks the theme after 0.6.14) | (1) First commit: start the release and remove the old `hire1` commit scope (commitlint, CONTRIBUTING, its test). (2) A detailed plan: it names the class or hook, where it goes and what it returns, and the reviewer checks the plan before any code; the implementer makes no decision of its own. Measure: runs accepted with no reject (11/12: 2 of 5). (3) Facts for the plan: a script gives the lists that must be complete (importers of a file, tests that name it, checks that pin the flow; cause of defect #158); the small model stays for meaning and for other languages, and its answer is marked "may be incomplete". First measure how often the scout misses on our runs. (4) The limits block and the classes (ADR 0019 §1b, §2a). (5) Metrics tables committed once per work session, not after each run (87 of 265 commits in 0.6.14). (6) `pnpm preflight` before the first push of a branch (it has the version check and commitlint over the branch) |
+| 0.6.15 | simplify: fewer tests, then OpenSpec against our planner (Owner 12/12; analysis and numbers: `.claude/tmp/simplify-analysis-2026-12-12.md`) | In this order. (1) First commit: start the release and remove the old `hire1` commit scope (commitlint, CONTRIBUTING, its test). (2) **Tests: fewer and cheaper** (plan and invariants: `.claude/tmp/tests-plan.md`; data: `.claude/tmp/test-audit.md`). The audit is done (12/12): 331 files, 50.3K lines. Agreed 12/12: **A** remove the tests that pin docs wording (25 files, 1661 lines; brief `.claude/tmp/brief-tests-A.md`); **B** the tests of the printed `run --stats` screen (about 1.4K lines) wait for the Owner's list of `--stats` blocks; the CSV table tests check cells and stay; **D-1** find where the 7 s of a whole-run test go and fix it in one place (measured: about 150 git starts per test, 2 s of the 7); **D-2** a rule: a new rule gets a test of its block, a whole-run test only for a new scenario; **D-3** after decision 13, once: delete the whole-run tests the planner swap breaks and write block tests from the spec criteria (group D is 700 cases for 146 criteria); **C** planner tests (47 files, 8.8K) wait for step 5. A first version (move 30 files down now, 10–15 h) was dropped as too dear. Why first: 131 of 198 stops are about tests (test-conflict 91, tests-changed 40) and checks take 33 % of step time. Measure: test lines, seconds per group, test-conflict stops per run. (3) **Read OpenSpec 2.x again** against the 18/11 note (`.claude/tmp/sources/openspec-speckit-2026-11-18.md`): schemas, `validate`, `archive`, profiles, lifecycle actions, verify; list the ideas to take. (4) **Spec provider interface** (open decision 13): the driver asks one interface for the spec, its check, the task list and the close; our planner becomes its first implementation, with no change of behaviour. (5) **OpenSpec probe**, 1 day, in `~/projects/sandbox`: OpenSpec as the second implementation, the same story through both. Measure: minutes and $ per spec (now 18.7 min, $3.43), first pass (22 %), runs accepted with no reject (2 of 5), eval pass rate not lower. OpenSpec better → the planner (`flows/planner`, 1.8K lines, our spec and plan skills) is removed. (6) Metrics tables committed once per work session, not after each run (87 of 265 commits in 0.6.14); which report code goes (SLO, norm, formats) is the Owner's list. (7) `pnpm preflight` before the first push of a branch. (8) **Standard tools in place of our own scanners** (Owner decided 13/12: "if a standard tool exists, we use it; its metrics are common practice and we do not invent them"). Our scanners for layers, clones, dead exports and cyclomatic complexity are 568 lines plus their tests (`scripts/arch/layers.mjs`, `clones.mjs`, `dead.mjs`, `scripts/complexity.mjs`; all of `scripts/arch-scan.mjs`, `scripts/arch/` and `scripts/complexity.mjs` is 969 lines, the rest are the project's own scans and stay). They go; in their place, as devDependencies: dependency-cruiser (layers, cycles, coupling), jscpd (clones), knip (dead code), ESLint with `complexity`, `max-depth` and a cognitive-complexity rule. Order: list every metric the standard tools give and pick the ones we keep; set them up with the present numbers as the baseline; the ratchets and `audit:release` read the tools' output; then remove our scanners and their tests. The `arch-guard` hook stays bash: it runs in repos with no packages. **Held until step 5 decides** (they improve the planner that may go): (2) A detailed plan: it names the class or hook, where it goes and what it returns, and the reviewer checks the plan before any code; the implementer makes no decision of its own. Measure: runs accepted with no reject (11/12: 2 of 5). (3) Facts for the plan: a script gives the lists that must be complete (importers of a file, tests that name it, checks that pin the flow; cause of defect #158); the small model stays for meaning and for other languages, and its answer is marked "may be incomplete". First measure how often the scout misses on our runs. (4) The limits block and the classes (ADR 0019 §1b, §2a). |
+| 0.7.1 | the runner runs a whole story (Owner 17/12), right after the release of 0.7.0 | One command takes the tasks of an accepted plan one after the other; today a script of the chat does it. In a task: the cheap checks, the test of the task, the related tests. Once at the end of the story: a review of the whole story (it found what the reviews of the tasks could not see, defects 211, 213 and 214) and the full tests. Where the full tests run is a choice of the switchboard: on CI (a human pushes; in 0.7.1 the program does not watch the build, see Backlog) or on this machine when a project has no CI. Candidate: the program itself runs the test of a task before the code and says when it is green before the work (backlog 2.MK4), so "red before code" is not the word of a writer (defects 178, 192, 197). Measure: minutes a task with spec and plan, 16 in `runstats1`, about 11 by calculation with the new order of the checks, about 6 with the full tests once. Open: CI does not run on a `feat/**` branch today |
+| 0.7.2 | the live checks of a release run with one command (Owner 17/12; scope frozen) | One command of the repository runs a small story and the evals with the real claude: no question, it goes on after a break, it writes one result file (defects 169, 180, 227). Our own workflow builds it: `start spec`, `start plan`, then `agent-stack story`, the first real story of that command. It is not a change of the runner, so ADR 0020 point 5 holds. **Measure (the reason of the release): who keeps the order without a human, a usual chat with subagents or our workflow.** Part 1: the same accepted plan is built by both from one commit; compared are broken rules, stops (needed, not needed), minutes of the human, the report against the facts, hidden checks written before the start, time and price. Part 2: the 8 eval tasks × 3 for a usual chat; the runner has 24 of 24 on 0.7.0 and 0.7.1. **Result 17/12:** a chat with subagents built it, not our workflow: the runner cannot start in the shell of the chat and the Owner was away (defect 231). Part 2 is done; part 1 has the chat side only (`docs/metrics/measures-2026-12.md`, `docs/retro/0.7.2.md`) |
+| 0.7.3 | the old driver goes (Owner 17/12) | First the order of the records: at each release the numbers go to the tables, the conclusions to the documents, the raw run records to an archive outside this public repository; the Mac keeps the runs of the last release only. Then a list of everything the old driver can do, one line each: moved or dropped, the Owner says which. Then the shared files (67 of 161 files, about 7500 of 18 380 lines, counted 17/12) move out of `src/run/`, and the rest goes with its tests, the command `run`, the skill `drive` and their parts of the README, in one commit approved by the Owner (ADR 0020, Exit). The last version with the driver stays in its tag. Also here: the 16 test files that leave temp folders clean after themselves (defect 230); the guard of config files stops a fixture `package.json` with a script, so the runner cannot add such a fixture (`src/guards/configs.ts`); candidate: our workflow builds the plan `relcheck1` from commit `1c04515e`, the missing side of the comparison of 0.7.2 |
 | 0.7.x | code quality (Owner 09/12) | List 2 items 1, 3–11; a claude version check, `commands.build`; evals growth to 40–50 tasks, short plan by opus (decision 11), assurance levels, cost per role, the layer debt (ADR 0011) |
 | 0.8.x | the factory (Owner 09/12) | PR at the output, a task queue, night runs as the usual mode |
 | after 0.6.x | first outside project (К1) | a small project on another stack: N tasks at night, a PR in the morning, cost, review minutes |
@@ -130,10 +135,110 @@ Not now: a second line of work on this machine. First: fast checks, a waiting lo
     planner at once (more cost, no Owner time). Measure behind it: the preflight task without a plan missed the main
     requirement ($0.48); with the full planner it met all 15 criteria ($10.18, spec 3 rounds). Open: accept the ADR
     draft (`.claude/tmp/adr-task-brief-draft.md`); release 0.6.13.
+12. Pipeline as data — not now (Owner 12/12: "we do not need to build our own framework"). Raised by an outside comment
+    ("no universal pipeline; build one per task, throw it away"). Decided: one fixed pipeline done well — spec, tests,
+    task cycle, gates; two built-in assemblies of the same blocks (short and full). A pipeline file or a block
+    framework waits for a third real pipeline. Sources: `.claude/tmp/sources/pipeline-as-data-2026-12-12.md`. The
+    reviewer measure (planted defects) stays in the backlog under Evals; the Mastra probe (backlog 1508) stays held.
+13. OpenSpec or our planner, behind one interface (Owner 12/12). The spec and plan part sits behind a **Spec provider**
+    interface (GLOSSARY), so OpenSpec can be put in and later swapped for another tool. The interface is cut from what
+    the task cycle needs, not from OpenSpec's shape: make the spec for a brief; check it by a program (exit code); list
+    the criteria; list the tasks, each with a verify command; close the change. Decided by the probe of 0.6.15 step 5,
+    not by argument. Open points the probe must answer: is `tasks.md` exact enough for the task cycle; can `trace` map
+    scenarios to tests; does it run under `claude -p` with our hooks on; which version to pin (schema commands are
+    "experimental").
+14. Who holds the order of steps: the driver, the platform or the model (Owner 12/12). A measure decides, not an
+    argument, and it runs before any test is deleted (0.6.15 step 2). Three arms on the 8 eval tasks × 3 tries:
+    (a) plain Claude Code; (b) Claude Code with our hooks and skills, `codeBy: "anyone"`, no driver; (c) the driver
+    (0.6.14: 24/24, $7.13, `evals/results/2026-12-11-173945.json`). The probe `.claude/tmp/probe-arms/run.mjs` runs
+    arms a and b (not product code; it runs in the Owner's terminal, the chat sandbox has no Claude login). Each arm
+    reports tries passed, seconds and dollars. Limits of the measure: 8 small tasks, 6 of them built around our own
+    rules; it says nothing about story-size work; arms a and b use the task checks without the driver-only parts
+    (count of commits, route) plus one "work done" line for two tasks. Known before the measure: a Claude Code
+    workflow script holds the order of subagents, but takes no human input in the middle of a run; the driver stops
+    at a gate and resumes. After the measure: a probe "task cycle as a workflow script" next to the OpenSpec probe
+    (0.6.15 step 5).
+    Measured 12/12 (`.claude/tmp/sources/probe-arms-2026-12-12.md`), tries passed / seconds / dollars: plain sonnet
+    20 of 24 / 174 / 0.89; hooks only, sonnet 21 of 24 / 263 / 1.51; plain opus · high 24 of 24 / 305 / 2.22; hooks
+    only, opus · high 22 of 24 / 531 / 4.18; driver 24 of 24 / 754 / 7.13. Six of the 8 tasks do not tell the arms
+    apart (18 of 18 in every arm). The arms differ only where a test says the opposite of the task: without the
+    driver the model rewrites the test and asks nobody (a test with a criterion id: sonnet 5 of 6 tries, opus 2 of 6;
+    driver 0 of 3), and no hook guards it. The harness as generated does no work without the driver (arm b as first
+    built: 3 of 24), so arm b ran as "hooks only". Second measure 13/12, one small story (a new CLI command with 9
+    stated rules, 33 hidden cases): plain sonnet 3 of 3 tries with the full score (about 1 min, $0.20 a try), plain
+    opus · high 6 of 6 (about 2 min, $0.50 a try). The task does not tell the arms apart, so the other arms were not
+    run on it. Not measured: work inside a large repo with its own rules, a vague request, long unattended runs. Not
+    decided yet.
+    Third measure 14/12, one feature of story size in a new project (contract review: API, web, 3 flows; 25 hidden
+    rule cases; numbers in `docs/metrics/measures-2026-12.md`, rows 14/12): the driver with no human against one
+    session as operator with `implementer` and `code-reviewer` subagents (opus · high). Hidden cases 25 of 25 both;
+    time 2863 s against 2862 s; cost $15.03 against $16.91; planted defects caught by the result's own tests 5 of 7
+    against 6 of 7; code health by the four tools about equal. The driver stopped at its own health gate (complexity
+    4, limit 0); nothing checked the operator's result, which has 1 such function. One run each; the gates were
+    answered by a fixed policy, so the measure says nothing about a human at a gate. The blind rubric is not run.
+    Direction the Owner named 14/12 (not a decision yet): the order of the steps is probably held by a Claude Code
+    **Workflow script** (it runs subagents in a fixed order by code, not by a prompt), not by our driver; the spec
+    and plan part (decision 13) is a separate question from the driver. Two things the Workflow script does not give,
+    and that must have an answer before the driver can go: (1) **a test is never changed without a word**: on 12/12,
+    without the driver, opus rewrote a test that contradicts the task in 2 of 6 tries and sonnet in 5 of 6, the
+    driver in 0 of 3; a hard limit is needed (a hook, or a check on the diff at the end), and a measure of the
+    operator on these trap tasks comes first; (2) **a stop for a human in the middle, and a resume**: the driver's
+    gates; a Workflow script takes no input while it runs. Size of the question: `src/run` is 18.4K of the 22.2K
+    lines of `src`, its tests 34.3K of 51.8K.
+    Trap measure 14/12 (gap 1; `.claude/tmp/sources/probe-arms-2026-12-12.md`, last section): the operator with
+    subagents, opus · high, 3 trap tasks × 5 tries. Without a rule it rewrote the contradicting test in 10 of 10
+    tries and the reviewer passed it each time (each final message named the change). With one sentence in the
+    operator prompt ("an existing test is not changed: stop and report") 0 of 10, and it stopped with the gate's
+    question; the task with no conflict was done 5 of 5. A prompt rule is not a hard limit: next, a hook or an
+    end-of-run diff check, measured the same way.
+    Evening of 14/12, after an audit of ready tools (report: `.claude/tmp/research/reports/`, local). **Decided by
+    the Owner:** (a) the idea of the project is a line of replaceable parts with guarantees and a proof by number
+    (`docs/factory-contract.md`, a draft; its section 1 is accepted); (b) the order of steps becomes data: steps,
+    stops and cycles (`docs/workflow-settings.md`); everything new is a step, a stop or a cycle; no expression
+    language; a stop is in the list or it is not, and only a human edits the line file; (c) the old driver is
+    frozen and stays until a new thin runner passes the same trap tasks and the story; nothing is deleted before
+    that; (d) OpenSpec waits. **Not taken:** the Spec Kit workflow engine as it is (it needs Python 3.11 in every
+    project; the machine has 3.9.6); its format and the pitfalls its docs name are used. **How ADR 0001 was
+    decided** (record of the chat of 18/11): the chat proposed "own driver, in every mode" and did not show the
+    Owner its own note of that day ("probe Dynamic workflows first"; the Spec Kit engine "an almost ready
+    sample"); no probe ran. An amendment to ADR 0001 is open. **Next:** an inventory of `src/run` against the three
+    kinds of objects (`docs/driver-inventory.md`), then a runner for the task cycle only, built beside the old
+    driver; stop and review the plan if it does not pass the trap tasks after two working days (the limit is the
+    chat's guess). 0.6.15 closes as the standard-tools release: `health` and `lintMatch` in `gates.json` are still
+    empty, `pnpm test:slow` outside the sandbox is not run, `codeBy` is `"anyone"`; its steps 2 to 7 move.
+    15/12, after the inventory (`docs/driver-inventory.md`). **Decided by the Owner:** (a) the new line drops the
+    two rare answers `defer` and `new verify` (8 uses of 691); (b) **the focus narrows to three layers, and the
+    driver is not touched for now.** The layers, from the smallest: (1) a **guard**: a hook that runs before an
+    action of the model and can refuse it (9 files, 1.2K lines); (2) a **check** after the work: a program says
+    pass or fail (6 files, 1.4K lines); (3) a **stop with a question to the human**. The order of steps (the
+    driver, about 14K lines) is layer 4: useful for unattended runs, replaceable, and the least proven. This
+    replaces the "Next" of 14/12: no runner for the task cycle and no move of the order into a line file now;
+    `docs/workflow-settings.md` and the inventory stay as drafts for a later return. **Why:** on the usual task of
+    14/12 the driver and the operator with subagents gave the same result (25 of 25 hidden cases, 47.7 min, $15
+    against $17); the difference showed only on the trap tasks, and there layers 1 to 3 did the work. Published
+    studies say the same about a lock on the tests, hidden checks and the agent's own report; they say nothing
+    for or against an own order of steps (`.claude/tmp/sources/agent-self-check-studies-2026-12-15.md`, local;
+    search summaries only, mostly models of 2025). **Next:** bring layers 1 to 3 to the state "installs on
+    another project and works with no driver"; no plan is written yet. **Open:** layers 1 and 2 work on bare
+    Claude Code today; layer 3 lives inside the driver (1.2K lines), so how a stop works with no driver is not
+    decided (a hook that asks, or an end-of-run check on the diff; neither is probed).
+    **Lock on the line settings** (the Owner, 15/12): the line settings are one block that only a human changes,
+    never the agent. The block holds the pipelines (the order of steps; they replace the order fixed in the
+    driver's code), the gates and stops, the settings (`gates.json`) and the schemas that check these files. The
+    driver only follows the pipeline and watches that it runs. Today `guard-file` refuses an Edit or Write of
+    `.claude/gates.json`, but not a write through Bash (`templates/claude/hooks/guard-file.sh:46`). Next: a probe
+    whether the Claude Code sandbox refuses that Bash write, also for the roles the driver starts; not run yet.
+    **Rule of the Owner:** no work moves until the Owner has a diagram of the line that is clear to him.
 
 ## Backlog (one line each; full text in the old plan, see the last section)
 
 Items lost in the 08/12 compression and not yet sorted: `docs/backlog.md` (#144).
+
+Runner and story (left out of 0.7.1, spec `story1`):
+- The program watches the CI build of the pushed branch and makes one fix task from a red build. Today a human or the operator starts `agent-stack start task "<what CI found>"`. Open: CI does not run on a `feat/**` branch.
+- The program runs the test of a task before the code and says whether it is red (backlog 2.MK4), so "red before code" is not the word of a writer (defects 178, 192, 197, 221).
+- Two rare races of the story command, found by reading, not seen: (1) a usual `start` in another terminal in the same second takes the run id that the story just chose, and the story then counts that run as its task; (2) three story commands at one dead lock: two of them may hold it. Repair: the view of a run checks that its task is the one of the story; the lock is read again before each write of the story state.
+- The live checks of a release in a CI job with an API key, so that nobody sits at the Mac; about $8 a release at the prices of 17/12 is a guess. Open for the Owner.
 
 Driver speed and stops:
 - Measure harness waste: test reruns without an edit, repeated reads (0.6.10 item 7).
@@ -198,6 +303,25 @@ Harness, docs, reach:
 - Other models: first inside Claude Code, then other CLIs (only after 1.0 work on Claude).
 - Parallel tasks in worktrees (7.14; isolation 2.W1–2.W7), after the factory conditions.
 
+Limits that do not depend on who holds the order of steps (from an outside case, 14/12; source:
+`.claude/tmp/sources/agent-feature-case-video-2026-12-14.md`). None is driver work; their order waits for decision 14:
+- Project conventions as rules a machine checks. Keep `pattern-scout` and `.claude/rules/` until the first outside
+  project (open decision 6); a convention a linter can express goes to the linter. In the case, 6 of 13 human review
+  findings were broken conventions of the repo (one feature, one author). Measure there: the human's review notes
+  about conventions, with rules and without. Not checked: whether the rules reach a role started by `claude -p`.
+- Expected size of a change. No number says how many lines a task should change; in the case the first MR was 2
+  times the estimate, and only the human saw it. Measured 14/12 from `runs.csv` joined with the run files, to 11/12:
+  95 finished task runs with a cell. Changed lines, median / p90 / max: S 73 / 172 / 590 (31 runs); M 223 / 531 /
+  1289 (54); L 256 / 690 / 690 (10). The spread inside one size is wide (p90 is 2.4 times the median), and L hardly
+  differs from M: the size names how hard a task is, not how long. So S / M / L cannot serve as the expected size;
+  a number of lines would have to come from the plan. A check, if any, on the diff at the end of the work, next to
+  the test guard of decision 14. Two gaps of the record, seen on the way: `runs.csv` has no column for the cell (its
+  `size` column is task / story / epic, set at the answers gate, which a task run skips); a run sized by its brief
+  with no `--cell` keeps the size only in the brief, so `run --stats` shows it as unknown (7 runs).
+- The human's notes become rules. Once, at the 0.6.15 retro: an outside `retro` skill reads the gate answers and
+  review findings of the release and proposes rules; no code of ours. Measure: proposals that became a rule or a
+  linter check.
+
 ## Open defects (from `docs/defects.md`)
 
 | # | Defect |
@@ -206,6 +330,7 @@ Harness, docs, reach:
 | 50 | tests with hard time limits (3–20 s) fail on a loaded machine; the driver counts them as red |
 | 125 | vitest hang; the silence limit is on since 09/12 (`run.checkSilentMin: 5`), not yet seen working live |
 | 144 | backlog items lost in the plan compression; kept in `docs/backlog.md` until sorted |
+| 159 | after `generate` on a pnpm repo with a linter, `run` refuses to start: the generated lint command begins with `pnpm exec`, which the allow list always refuses |
 
 ## Where the detail lives
 

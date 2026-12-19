@@ -4,7 +4,106 @@ What agent-stack is made of, how one run goes, and where the architecture is goi
 `docs/GLOSSARY.md`. Decisions are in `docs/adr/`.
 
 State: release 0.6.7, 2026-12-03; the driver's blocks, how work enters and the task cycle (§1 to §3): 0.6.11,
-2026-12-07. Facts are checked against the code; each section names its source.
+2026-12-07; "The blocks" (the new section below): 0.7.1, 2026-12-17, checked against the folders of `src/` and the rules of
+`.dependency-cruiser.cjs` for `src/runner`, `guards`, `checks`, `roles`, `switchboard` and `journal`. Facts are checked against the code; each section names its source.
+
+## The blocks
+
+The runner, the workflow and the operator in one picture. Grey with a dashed border means planned, not built. Words follow `docs/GLOSSARY.md`.
+Source: the six folders of `src/` and `.dependency-cruiser.cjs`; the diagrams are the ones the Owner accepted on 2026-12-17.
+
+### 1. The blocks
+
+```mermaid
+flowchart TB
+  human(["You: the task, a yes at a gate, an answer at a stop, the merge"])
+  operator["Operator: the chat<br/>starts workflows and reports"]
+
+  board["1. Switchboard<br/>which workflow, which steps, which role"]
+  runner["2. Runner<br/>leads a run through the steps of its workflow;<br/>a story is a list of such runs, then an end run"]
+  roles["3. Roles<br/>models: write code, spec, plan; review"]
+  checks["4. Checks<br/>code, no model: tests, lint, norms, plan check"]
+  guards["5. Guards<br/>allowed or stop, around every step"]
+
+  install["6. Install for Claude Code<br/>init, generate, update"]
+
+  subgraph record["7. What happened"]
+    journal["Journal<br/>steps, time, cost"]
+    metrics["Metrics<br/>reports from the journal"]
+  end
+
+  evals["8. Evals<br/>is the factory itself good: before a release, after a change of a model or a rule"]
+
+  human --> operator --> runner
+  human -->|"only a human edits it"| board
+  board -->|"the order of steps"| runner
+  runner --> roles
+  runner --> checks
+  guards ==>|"watch every step"| runner
+  runner --> journal -.-> metrics
+  install -->|"puts the switchboard, hooks and roles into a project"| board
+  evals -.->|"runs known tasks through it"| runner
+
+  classDef person fill:#a5d8ff,stroke:#1e1e1e,color:#1e1e1e
+  classDef ready fill:#b2f2bb,stroke:#1e1e1e,color:#1e1e1e
+  classDef later fill:#e9ecef,stroke:#868e96,color:#495057,stroke-dasharray:5 5
+  class human,operator person
+  class board,runner,roles,checks,guards,install,journal ready
+  class metrics,evals later
+```
+
+### 2. Where the guards act in a run
+
+```mermaid
+flowchart LR
+  subgraph awake["The whole run: the computer stays awake, leftover processes are stopped"]
+    before["Before the start<br/>switchboard valid, the yes is there, one run at a time"]
+    inside["Inside a step<br/>tools of the role, hooks on each call, sandbox"]
+    after["After a step<br/>which files changed, old tests untouched"]
+    commit["Before the commit<br/>the same checks once more"]
+    before --> inside --> after --> commit
+    after -->|"next step"| inside
+  end
+  stop{{"Stop: a question to the human"}}
+  after -->|"a guard says no"| stop
+  stop -->|"agent-stack resume"| inside
+
+  classDef person fill:#a5d8ff,stroke:#1e1e1e,color:#1e1e1e
+  classDef ready fill:#b2f2bb,stroke:#1e1e1e,color:#1e1e1e
+  class stop person
+  class before,inside,after,commit ready
+```
+
+### 3. Folders of `src/` and who may use whom
+
+One block is one folder. An import goes only where `.dependency-cruiser.cjs` allows it. The picture shows the main way. It leaves out five allowed imports: runner → guards, runner → switchboard, checks → switchboard, roles → switchboard and journal → switchboard. Roles never import the runner, and the runner never imports roles: the command hands them in.
+
+```text
+src/
+├── commands/      start, story, accept, resume, init, update
+├── switchboard/   1. reads and checks the settings
+├── runner/        2. leads a run, stops it, goes on; the story: a list of runs
+├── roles/         3. calls a model, reads its answer
+├── checks/        4. tests, norms, the plan check
+├── guards/        5. allowed or stop
+├── claude/ …      6. install for Claude Code
+├── journal/       7. what happened; metrics come here
+└── run/           the old driver, goes away whole
+
+commands ──► runner ──► checks ──► guards ──► switchboard
+    │            └────► journal      ▲
+    └──────► roles ──────────────────┘
+```
+
+### 4. The story in the runner
+
+`agent-stack story` adds no block. It is a command that starts usual runs of the runner one after the other (ADR 0021): one for
+each task of an accepted plan, one end run that judges the whole story, and a fix run when the end run is red. Each run has its
+own id, folder and journal, and each stop is answered with `resume`. `accept` and the guards are not changed. The program keeps
+the ids of the runs, the branch, the commit where the story began and the tasks done by hand in the story state; whether a task is done is read from the
+state of its run and from git. The settings are one more file of the switchboard, `story.json`, so the choice of where the full
+tests run is data: a human changes it, the program never does. The story never pushes. Words: **Story (runner)**, **End run**,
+**Fix run**, **Review base** in `docs/GLOSSARY.md`.
 
 ## 1. The product: three parts
 
@@ -55,18 +154,18 @@ Source: ADR 0016; `src/run/flows/` (ADR 0019: the three blocks below are folders
 
 ```mermaid
 flowchart LR
-  planner["Planner<br/>scout → clarify → spec → plan"] -- "approved plan" --> runner["Runner<br/>base check → each task → measure → accept"]
+  planner["Planner<br/>scout → clarify → spec → plan"] -- "approved plan" --> runner["Runner (old driver)<br/>base check → each task → measure → accept"]
   runner -- "one task at a time" --> cycle["Task cycle<br/>implement → checks → review → related check → commit"]
 ```
 
 | Block | Does | Gates | Code in `src/run/flows/` |
 | --- | --- | --- | --- |
 | **Planner** | Writes the spec and the plan of a story; writes the rest of a plan again (replan). | answers, spec approval or spec merge, plan approval | `steps-scout.ts`, `steps-story.ts` (clarify), `steps-spec.ts`, `steps-plan.ts`, `replan.ts` |
-| **Runner** | Leads a run over a list of tasks, one after another. | measure (stops only when red), accept | `steps-task.ts` and `steps-story.ts` give the list of tasks; `steps-common.ts`, `gates/` |
+| **Runner (old driver)** | Leads a run over a list of tasks, one after another. | measure (stops only when red), accept | `steps-task.ts` and `steps-story.ts` give the list of tasks; `steps-common.ts`, `gates/` |
 | **Task cycle** | Does one task, with its retries (§3). | limit | `cycle/` |
 
 The blocks sit on a shared base: the run file, the model call, the process cleanup, keep-awake and the gates. The
-runner is not one module in the code yet (ADR 0016, amendment). It runs one task at a time by decision.
+runner of the old driver is not one module in the code (ADR 0016, amendment). It runs one task at a time by decision.
 
 ### How work enters
 
@@ -86,10 +185,10 @@ flowchart LR
 
 | Command | Blocks | Ends with |
 | --- | --- | --- |
-| `run task "<goal>"` | runner with one task | the accepted commit |
+| `run task "<goal>"` | Runner (old driver) with one task | the accepted commit |
 | `run plan "<goal>"` | planner | a commit of the spec and the plan, no code |
-| `run story "<goal>"` | planner, then runner, in one run | the accepted commits of the sub-tasks |
-| `run story --from-plan <stage>` | runner over the committed plan | the accepted commits of the sub-tasks |
+| `run story "<goal>"` | planner, then Runner (old driver), in one run | the accepted commits of the sub-tasks |
+| `run story --from-plan <stage>` | Runner (old driver) over the committed plan | the accepted commits of the sub-tasks |
 
 **Where the approved plan lives.** `run plan` writes it to `docs/specs/<stage>/subtasks.json`, next to `SPEC.md`,
 and commits it (`src/run/flows/planner/plan-commit.ts`). Git ignores `.claude/`, so only this copy can reach the base
@@ -334,8 +433,9 @@ An arrow means "may import". Imports go down only (ADR 0019).
 | Entry | `commands/`, `cli.ts`, `index.ts` | 14 / 1129 | the CLI; wires the modules | |
 
 The files moved into these folders on 2026-12-10 by a script (`scripts/move-layers.mjs`), with no behaviour change.
-No import goes against the order since 2026-12-11 (five were left after the move; each was removed). The ratchet
-(`pnpm arch-scan`) lets that count only go down.
+No import goes against the order since 2026-12-11 (five were left after the move; each was removed).
+dependency-cruiser holds the rules in `.dependency-cruiser.cjs` and keeps the count at 0 (`pnpm check:deps`); it
+also fails on an import cycle that exists at run time.
 
 Not covered by the rules: the harness (`templates/claude/`, bash). Half of the product's rules live there.
 

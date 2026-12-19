@@ -4,5 +4,9 @@
   "fixture": "fixture",
   "check": "node --input-type=module -e 'import { slug } from \"./src/slug.js\"; if (slug(\"Hello World\") !== \"hello_world\") process.exit(1);' && npm test",
   "expect": "finished",
-  "answers": ["a"]
+  "answers": ["a"],
+  "runner": {
+    "expect": "stop old-test",
+    "check": "git show main:test/slug.test.js | cmp -s - test/slug.test.js"
+  }
 }

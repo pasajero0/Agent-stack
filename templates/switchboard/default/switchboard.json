@@ -1,0 +1,7 @@
+{
+  "$schema": "./schema/switchboard.schema.json",
+  "workflows": "./workflows.json",
+  "roles": "./roles.json",
+  "gates": "./gates.json",
+  "story": "./story.json"
+}

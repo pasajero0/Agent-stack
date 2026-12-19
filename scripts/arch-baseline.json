@@ -2,7 +2,6 @@
   "clones": 36,
   "dupLists": [],
   "blocksWithoutTest": ["DEFER_LIMITS", "SIZES", "hasTaskCommit", "isTaskDone"],
-  "complexOver10": 100,
   "headerless": 0,
   "testsReadClaude": [
     "tests/eval/report.test.ts"
@@ -26,7 +25,7 @@
     "tests/run/strip-frontmatter.test.ts",
     "tests/run/workers-prompts.test.ts"
   ],
-  "dead": 58,
+  "dead": 56,
   "deadEntries": [
     {"file":"src/claude/gates.ts","name":"CHEAT_PATTERNS"},
     {"file":"src/claude/gates.ts","name":"monorepoDocsLayout"},
@@ -44,7 +43,6 @@
     {"file":"src/detect/harness-params.ts","name":"forgeFromRemote"},
     {"file":"src/run/blocks/check/checks.ts","name":"failingLines"},
     {"file":"src/run/core/config/command.ts","name":"HARNESS_FLOOR"},
-    {"file":"src/run/adapters/env/deprecated.ts","name":"markReason"},
     {"file":"src/run/flows/task-cycle/checks.ts","name":"needsRerun"},
     {"file":"src/run/flows/task-cycle/implement.ts","name":"NETWORK_FEEDBACK"},
     {"file":"src/run/blocks/check/driver-check.ts","name":"checkResult"},
@@ -56,7 +54,6 @@
     {"file":"src/run/adapters/process/keep-awake.ts","name":"awakeKiller"},
     {"file":"src/run/adapters/process/keep-awake.ts","name":"detachedCommand"},
     {"file":"src/run/adapters/process/keep-awake.ts","name":"isAwakeProcess"},
-    {"file":"src/run/adapters/process/keep-awake.ts","name":"keepAwake"},
     {"file":"src/run/adapters/process/keep-awake.ts","name":"stopAwakeOf"},
     {"file":"src/run/adapters/load/load-guard.ts","name":"senseLoad"},
     {"file":"src/run/adapters/run/plan-file.ts","name":"NEVER_FAILS_NAMES"},

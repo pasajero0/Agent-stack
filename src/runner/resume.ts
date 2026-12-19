@@ -1,0 +1,186 @@
+/**
+ * The second half of `agent-stack resume`, after the checks (`resume-checks.ts`) and the lock: the run is built again from its
+ * state, and goes on from the step the options of the human point to. The run keeps its id, its folder and its journal.
+ */
+import { readFileSync } from "node:fs";
+import { isReviewNote, WRITE } from "../switchboard/words.js";
+import { addAccepted } from "../guards/accepted-norms.js";
+import { addAllowed, allowedLine, withoutAllowedLine } from "../guards/allowed-tests.js";
+import { continueWorkflow } from "./cycle.js";
+import { watch, changedSince } from "../guards/watch.js";
+import { appendLine, QUESTION_PREFIX, questionNotes, stepLine } from "../journal/journal.js";
+import type { ResumePlan } from "./resume-checks.js";
+import { jobOfState } from "./resume-checks.js";
+import { capOf } from "./resume-trust.js";
+import { start } from "./start.js";
+import type { Answer, Deps, Job, Run } from "./types.js";
+import { afterRole, fresh, stepWritesCode, wordOf, wrongFiles } from "../guards/writes.js";
+
+const unique = (list: string[]): string[] => [...new Set(list)];
+
+/** The task text with the answers of the human added at its end, each as its own paragraph; the comment is the last. */
+function textOf(plan: ResumePlan): string {
+  const { options } = plan;
+  const paths = unique([...plan.allowed, ...options.allowTest]);
+  const added = [...(paths.length > 0 ? [allowedLine(paths)] : []), ...(options.comment === undefined ? [] : [`A human answered after a stop: ${options.comment}`])];
+  // The text of the state holds the line of an earlier resume: it is said again with the whole list, never twice.
+  return [withoutAllowedLine(plan.state.task.text), ...added].join("\n\n");
+}
+
+const isWriterAt = (run: Run, i: number): boolean => {
+  const role = run.workflow.steps[i]?.role;
+  return role !== undefined && (run.roles.get(role)?.writes.length ?? 0) > 0;
+};
+
+/** Does the step at `i` write code or tests? The same rule as the end of a run: a step that writes only docs does not. */
+const isCodeWriterAt = (run: Run, i: number): boolean => {
+  const step = run.workflow.steps[i];
+  return step !== undefined && stepWritesCode(run, step.step);
+};
+
+/** The nearest step at or before `from` that `is` true for; -1 when there is none. */
+function writerAtOrBefore(run: Run, from: number, is: (run: Run, i: number) => boolean = isWriterAt): number {
+  for (let i = Math.min(from, run.workflow.steps.length - 1); i >= 0; i--) if (is(run, i)) return i;
+  return -1;
+}
+
+/** A file that is not documentation was changed by hand: no check has seen it yet. */
+const needsChecks = (run: Run, plan: ResumePlan): boolean => plan.handChanged.some((p) => wordOf(run.config.testGlobs, p) !== WRITE.docs);
+
+/**
+ * Where the checks of code that a human changed begin: the step after the last step that writes code before `at`; a workflow with no
+ * such step (spec, plan) goes on at its first `run` step before `at`, else at `at`.
+ */
+function checksFrom(run: Run, at: number): number {
+  const writer = writerAtOrBefore(run, at, isCodeWriterAt);
+  if (writer !== -1) return writer + 1;
+  const first = run.workflow.steps.findIndex((s, i) => i < at && s.run !== undefined);
+  return first === -1 ? at : first;
+}
+
+/** The step an answer goes to: the `onRed` of the step that stopped, or its nearest writer. After a hand change of code it is no later than the writer of code (or the first check), so the checks see the change. */
+function answerAt(run: Run, plan: ResumePlan, stopped: number): number {
+  const steps = run.workflow.steps;
+  const onRed = steps.findIndex((s) => s.step === steps[stopped]?.onRed);
+  const writer = writerAtOrBefore(run, stopped);
+  const start = onRed !== -1 ? onRed : writer === -1 ? stopped : writer;
+  if (!needsChecks(run, plan)) return start;
+  const code = writerAtOrBefore(run, stopped, isCodeWriterAt);
+  return Math.min(start, code !== -1 ? code : checksFrom(run, stopped));
+}
+
+/**
+ * Where the run goes on: at the `onRed` step (or the nearest writer) for an answer; at the first step after the last step that
+ * writes code when a human changed code by hand, so that the checks see it (a step that writes only docs is no such step); else at the step that stopped (the one after the commit that a kill hid).
+ */
+function startAt(run: Run, plan: ResumePlan): number {
+  const { state, options } = plan;
+  const at = plan.recovered === null ? state.at : state.at + 1;
+  if (options.comment !== undefined) return answerAt(run, plan, Math.min(at, run.workflow.steps.length - 1));
+  // A writer of code that stopped runs again, also after a hand change; only a stop after it sends the run to the step after it.
+  return needsChecks(run, plan) && !isCodeWriterAt(run, at) ? checksFrom(run, at) : at;
+}
+
+/** A human answered with a comment: the questions and the review notes of the attempts before the answer are no longer open. They stay in the journal. */
+const closedByAnswer = (options: ResumePlan["options"], note: string): boolean => options.comment !== undefined && (note.startsWith(QUESTION_PREFIX) || isReviewNote(note));
+
+/** A resume with no comment is no answer: the questions of the step that stopped are still open, so they are warnings of the run again. */
+const openQuestions = (plan: ResumePlan): string[] => (plan.options.comment === undefined ? questionNotes({ questions: plan.state.stop?.questions ?? [] }) : []);
+
+/** The notes that only a resume has: what a human changed, and what a human accepted. */
+function notesOf(plan: ResumePlan): string[] {
+  const hand = plan.handChanged.length === 0 ? [] : [`files were changed by hand since the run stopped; they will be in the commit of the task: ${plan.handChanged.join(", ")}`];
+  const norms = plan.measures.map((m) => `a human accepted a broken norm: ${m.name}${m.file === undefined ? "" : ` ${m.file}`} is ${m.value}: ${plan.options.acceptNorm ?? ""}`);
+  return [...hand, ...norms];
+}
+
+/** The commit step made its commit, and the run was killed before its state was written: the record, and the line of the journal, are made now. */
+function recoverCommit(run: Run, plan: ResumePlan, sha: string): void {
+  const step = run.workflow.steps[plan.state.at];
+  if (step === undefined) return;
+  const record = { step: step.step, attempt: run.attempt, outcome: "ok" as const, commit: sha };
+  run.records.push(record);
+  run.warnings.push(`the commit ${sha.slice(0, 7)} was made before the state of the run was written (the run was killed after it); the run goes on after it`);
+  const { journal } = run.job;
+  if (journal === undefined) return;
+  let text = "";
+  try {
+    text = readFileSync(journal, "utf8");
+  } catch {
+    // no journal yet: the line is the first
+  }
+  if (!text.includes(sha)) appendLine(journal, stepLine(run, step, record, { seconds: 0, load: null }));
+}
+
+/** The attempts: a comment gives as many new ones as the workflow has; the cap of the state is cut to what the workflow allows. */
+function setAttempts(run: Run, plan: ResumePlan): void {
+  const { state } = plan;
+  const answered = plan.options.comment !== undefined;
+  const attempts = run.workflow.attempts ?? 1;
+  const { attempt, cap } = capOf(state, attempts);
+  run.attempt = answered ? attempt + 1 : attempt;
+  run.attemptCap = answered ? attempt + attempts : cap;
+  run.feedback = answered ? (state.stop?.reason ?? null) : state.feedback;
+}
+
+/** The run of the state, with the answers of the human applied. */
+function apply(run: Run, plan: ResumePlan): void {
+  const { state, options } = plan;
+  run.job = { ...run.job, task: { ...run.job.task, text: textOf(plan) } };
+  run.base = state.base;
+  run.watched = { ...watch(run.job.projectDir), lastCommit: plan.recovered ?? state.lastCommit };
+  run.records = [...state.records];
+  run.warnings = unique([...state.warnings.filter((w) => !closedByAnswer(options, w)), ...run.warnings, ...openQuestions(plan), ...notesOf(plan)]);
+  run.guaranteed = state.guaranteed && run.guaranteed;
+  run.switchboard = state.switchboard;
+  run.allowedTests = unique([...plan.allowed, ...options.allowTest]);
+  run.lastReport = state.lastReport;
+  run.commitText = state.commitText;
+  setAttempts(run, plan);
+  if (plan.recovered !== null) recoverCommit(run, plan, plan.recovered);
+  // Code that a human wrote by hand is seen by no check yet: what ran before does not count for it.
+  if (needsChecks(run, plan)) run.checksFrom = run.records.length;
+}
+
+/** The decisions of the human are written first: the rule files are read after, so the new files are no change of the run. */
+function writeDecisions(run: Run, plan: ResumePlan): string | null {
+  const { acceptNorm, allowTest } = plan.options;
+  try {
+    if (allowTest.length > 0) addAllowed(run.job.projectDir, plan.state.id, allowTest);
+    if (acceptNorm !== undefined) addAccepted(run.job.projectDir, plan.measures, { branch: plan.state.branch ?? "", run: plan.state.id, reason: acceptNorm.trim() });
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
+/**
+ * A run that was killed in a role step: what its role changed goes through the rules of writes now, with the put-back of
+ * deleted old tests, before the step runs again. A stop here is the stop of the resume.
+ */
+function interrupted(run: Run, plan: ResumePlan): Run["earlyStop"] {
+  const { state } = plan;
+  const role = run.workflow.steps[state.at]?.role;
+  if (state.status !== "running" || !state.atWork || role === undefined) return undefined;
+  const checked = afterRole(run, role, changedSince(run.job.projectDir, state.treeNow), state.treeNow);
+  fresh(run, checked.warnings);
+  // The same list as after a call: the next resume is refused while one of these files is there.
+  run.wrong = wrongFiles(role, state.treeNow, checked);
+  const { stop } = checked;
+  if (stop === null) return undefined;
+  return { name: stop.outcome === "old-test" ? "old-test" : "blocked", reason: stop.reason ?? "", ...(stop.oldTests === undefined ? {} : { oldTests: stop.oldTests }) };
+}
+
+/** Goes on with the stopped run. A refusal here (the files changed since the checks) leaves the run folder as it was. */
+export async function resumeWorkflow(job: Job, deps: Deps, plan: ResumePlan): Promise<Answer> {
+  // What the caller gave (the journal, the state file, the signal, the lock check) stays; the task is that of the state.
+  const started = start({ ...job, ...jobOfState(job.projectDir, plan.state) }, deps, { resume: true, base: plan.state.base });
+  if (!started.ok) return { kind: "refused", reasons: started.reasons };
+  const { run } = started;
+  const why = writeDecisions(run, plan);
+  if (why !== null) return { kind: "refused", reasons: [why] };
+  apply(run, plan);
+  const early = interrupted(run, plan);
+  if (early !== undefined) run.earlyStop = early;
+  return continueWorkflow(run, deps, startAt(run, plan));
+}

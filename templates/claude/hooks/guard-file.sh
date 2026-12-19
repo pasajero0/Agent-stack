@@ -47,13 +47,66 @@ esac
 # Matched on the resolved path (`.claude/./hooks`, `.claude//hooks`, `x/../.claude/hooks` all resolve) and
 # in lower case: on a case-insensitive filesystem `.Claude/Hooks/…` is the same file.
 rel_lc=$(printf '%s' "$rel" | tr '[:upper:]' '[:lower:]')
-case "$rel_lc" in
-  .claude/hooks/*|.claude/bin/*|.claude/settings.json|.claude/settings.local.json|.claude/gates.json|\
-  */.claude/hooks/*|*/.claude/bin/*|*/.claude/settings.json|*/.claude/settings.local.json|*/.claude/gates.json)
-    echo "Blocked: $rel is part of the harness enforcement layer — only a human edits it, by hand." >&2
-    exit 2
-    ;;
-esac
+# The same path by text (`..` folded, no link followed), relative to the project, in lower case: a link that points out
+# of the folder (`.agents -> /elsewhere`) moves the resolved path out of the project, so both are looked at.
+case "$path" in /*) txt=$path ;; *) txt="$PROJECT_DIR/${path#./}" ;; esac
+txt=$(lex_norm "$txt")
+for root in "$PROJECT_DIR" "$(canon_dir "$PROJECT_DIR")"; do
+  case "$txt" in "$root"/*) txt=${txt#"$root"/}; break ;; esac
+done
+txt_lc=$(printf '%s' "$txt" | tr '[:upper:]' '[:lower:]')
+for cand in "$rel_lc" "$txt_lc"; do
+  case "$cand" in
+    .claude/hooks/*|.claude/bin/*|.claude/settings.json|.claude/settings.local.json|.claude/gates.json|\
+    */.claude/hooks/*|*/.claude/bin/*|*/.claude/settings.json|*/.claude/settings.local.json|*/.claude/gates.json)
+      echo "Blocked: $rel is part of the harness enforcement layer — only a human edits it, by hand." >&2
+      exit 2
+      ;;
+  esac
+done
+
+# The switchboard (workflows, roles): only a human changes it. No setting turns this off.
+for cand in "$rel_lc" "$txt_lc"; do
+  case "$cand" in
+    .agents/switchboard|.agents/switchboard/*|*/.agents/switchboard|*/.agents/switchboard/*)
+      echo "Blocked: $rel is the switchboard — only a human changes it, by hand. Put the proposed change in the report or in the chat as a block to paste." >&2
+      exit 2
+      ;;
+  esac
+done
+
+# The acceptance marks (`.agents/accepted/`): only a human accepts a run, and `agent-stack accept` writes the mark. No setting turns this off.
+for cand in "$rel_lc" "$txt_lc"; do
+  case "$cand" in
+    .agents/accepted|.agents/accepted/*|*/.agents/accepted|*/.agents/accepted/*)
+      echo "Blocked: $rel is an acceptance mark — only a human accepts a run, in their own terminal: agent-stack accept <run-id>. Say in the report which run waits." >&2
+      exit 2
+      ;;
+  esac
+done
+
+# Role texts (`.claude/agents/`), skills (`.claude/skills/` and `.agents/skills/`) and AGENTS.md: only a human changes them;
+# an agent puts the proposal in the chat. `.claude/rules/` and `.claude/tmp/` stay open: pattern-scout writes drafts of rules,
+# and each tool writes temporary files. Matched on the resolved path and on the text path, so a skill that is a link into
+# `.agents/skills` is closed by its resolved path. `templates/claude/skills/` (no dot) is the source of the harness and stays open.
+# AGENTS.md: in the project root in any letter case (on a case-insensitive disk it is the same file); in a sub-folder only
+# the exact name, so a page such as `docs/agents.md` stays open.
+blocked_line=""
+for cand in "$rel_lc" "$txt_lc"; do
+  case "$cand" in
+    .claude/agents|.claude/agents/*|*/.claude/agents|*/.claude/agents/*|\
+    .agents/skills|.agents/skills/*|*/.agents/skills|*/.agents/skills/*|\
+    .claude/skills|.claude/skills/*|*/.claude/skills|*/.claude/skills/*|\
+    agents.md) blocked_line=1 ;;
+  esac
+done
+for cand in "$rel" "$txt"; do
+  case "$cand" in */AGENTS.md) blocked_line=1 ;; esac
+done
+if [ -n "$blocked_line" ]; then
+  echo "Blocked: $rel is a role text (.claude/agents/), a skill (.claude/skills/ or .agents/skills/) or AGENTS.md — only a human changes it, by hand. Put the proposed change in the chat as a block to paste." >&2
+  exit 2
+fi
 
 # CLAUDE.md is the project's rulebook: the human edits it by hand, never a role or a chat.
 case "$rel_lc" in
@@ -67,6 +120,14 @@ esac
 case "$rel_lc" in
   .claude/tmp/runs/*|*/.claude/tmp/runs/*)
     echo "Blocked: $rel is in the run folder — only the driver (agent-stack run) writes there." >&2
+    exit 2
+    ;;
+esac
+
+# The folder of the runner (run file, journal, call records): the spec-gate bypass trusts it too.
+case "$rel_lc" in
+  .claude/tmp/workflow-runs/*|*/.claude/tmp/workflow-runs/*)
+    echo "Blocked: $rel is in the run folder of the runner — only agent-stack start and resume write there." >&2
     exit 2
     ;;
 esac

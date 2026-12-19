@@ -170,7 +170,8 @@ if (stdout === undefined) {
     is_error: false,
     num_turns: 3,
     total_cost_usd: response.costUsd ?? 0.01,
-    permission_denials: [],
+    permission_denials: response.denials ?? [],
+    ...(response.usage === undefined ? {} : { usage: response.usage }),
     structured_output: response.output,
   };
 }
