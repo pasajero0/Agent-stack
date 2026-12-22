@@ -126,7 +126,7 @@ flowchart TB
 | Part | Where | Language | Job |
 | --- | --- | --- | --- |
 | **Harness** | `templates/claude/` → `.claude/` in the project | bash, markdown | The rules: hooks guard each action, agents and skills hold the text of roles and steps, `bin/` holds the checks, `gates.json` the settings. Works without the driver too: in a chat the hooks guard and the skills are commands. |
-| **Driver** | `src/run/` | TypeScript | Runs the work step by step through the harness. Refuses a harness older than `HARNESS_FLOOR` (`src/run/core/config/command.ts:15`). |
+| **Driver** | `src/run/` | TypeScript | Runs the work step by step through the harness. Refuses a harness older than `HARNESS_FLOOR` (`src/shared/command.ts:15`). |
 | **Installer** | `src/claude/`, `src/detect/` | TypeScript | Delivers and updates the harness: reads the project (stack, package manager, test command) and writes `.claude/`. |
 
 Smaller parts in the same package: `src/mcp/` (MCP servers), `src/usage/` (which harness parts acted, from the
@@ -537,5 +537,5 @@ engineering ideas behind it).
 
 ## Sources
 
-`src/run/core/rules/transitions.ts`; `src/run/flows/planner/plan-commit.ts`, `src/run/flows/planner/from-plan.ts`; `src/run/adapters/prompts/prompts.ts`; `src/run/core/config/command.ts:15`;
+`src/run/core/rules/transitions.ts`; `src/run/flows/planner/plan-commit.ts`, `src/run/flows/planner/from-plan.ts`; `src/run/adapters/prompts/prompts.ts`; `src/shared/command.ts:15`;
 `scripts/eval/try.mjs`; `.claude/tmp/review/r3-modules.md`, `r5-layers.md`; ADR 0001, 0007, 0011, 0014, 0016.

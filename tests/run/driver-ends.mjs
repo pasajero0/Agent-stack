@@ -1,7 +1,7 @@
 // A small driver for tests/run/engine-run-ends.test.ts (list 2 item 4): `startRun` (start) or `resumeRun` (resume) of
 // a task with `realProcesses` and the signal handling of `run` (abortOnSignals, disposed when the run returns), then
 // exits with the run's code. The test ends it with SIGINT or SIGKILL.
-// Run: node --experimental-transform-types --no-warnings --import ./ts-loader.mjs driver-ends.mjs
+// Run: node --experimental-transform-types --no-warnings --import ../helpers/ts-loader.mjs driver-ends.mjs
 //   <project dir> <start|resume>
 import { resumeRun, startRun } from "../../src/run/flows/runner/index.ts";
 import { abortOnSignals } from "../../src/run/adapters/process/signals.ts";

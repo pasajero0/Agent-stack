@@ -1,6 +1,6 @@
 // A small driver for tests/run/engine-leftovers.test.ts (watch1 AC-7, AC-8): `startRun` of a task with `realProcesses`
 // and the signal handling of `run` (abortOnSignals, disposed when the run returns), then exits with the run's code.
-// Run: node --experimental-transform-types --no-warnings --import ./ts-loader.mjs driver-leftovers.mjs
+// Run: node --experimental-transform-types --no-warnings --import ../helpers/ts-loader.mjs driver-leftovers.mjs
 //   <project dir> <signal|throw> <pid file>
 // signal: the run ends on a signal (the test sends SIGTERM). throw: 6 s after the pid file (the check's child) exists,
 // a timer throws an uncaught error.

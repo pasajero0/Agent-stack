@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 export const REPO = fileURLToPath(new URL("../..", import.meta.url));
 
 const SCAN_DIRS = ["src", "tests", "scripts"];
-const ROOT_FILES = ["vitest.config.ts", "knip.json", ".knip-suppressions.json", "eslint-suppressions.json", ".dependency-cruiser.cjs"];
+const ROOT_FILES = ["vitest.config.ts", "knip.json", ".knip-suppressions.json", "eslint-suppressions.json", ".dependency-cruiser.cjs", "package.json", ".jscpd.json"];
 const EXT = /\.(?:ts|mts|mjs|cjs|json)$/;
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

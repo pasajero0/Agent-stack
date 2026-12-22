@@ -122,6 +122,15 @@ describe("deps-rules (dependency-cruiser)", () => {
     expect(found).toEqual([]);
   });
 
+  it("deps-rules: driver core takes no run-time import from src/adapters, a type-only import is fine", () => {
+    put("src/adapters/x/x.ts", "export const x = 1;\nexport type T = number;\n");
+    put("src/run/core/g/a.ts", 'import { x } from "../../../adapters/x/x.js";\nexport const a = x;\n');
+    put("src/run/core/g/b.ts", 'import type { T } from "../../../adapters/x/x.js";\nexport const b: T = 1;\n');
+    expect(cruise()).toEqual([
+      { rule: "driver-core-imports-core-only", from: "src/run/core/g/a.ts", to: "src/adapters/x/x.ts" },
+    ]);
+  });
+
   it("deps-rules: no driver layer imports commands, claude, detect, mcp or usage", () => {
     const expected: Found[] = [];
     for (const outside of ["commands", "claude", "detect", "mcp", "usage"]) {

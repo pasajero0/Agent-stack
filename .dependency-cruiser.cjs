@@ -74,7 +74,7 @@ module.exports = {
       comment: "driver core imports core only: src/run/core/*/**",
       severity: "error",
       from: { path: "^src/run/core/[^/]+/" },
-      to: { path: "^src/run/(?:adapters|blocks|flows|reports)/[^/]+/", dependencyTypesNot: TYPE_ONLY },
+      to: { path: "^src/(?:run/(?:adapters|blocks|flows|reports)/[^/]+/|adapters/)", dependencyTypesNot: TYPE_ONLY },
     },
     {
       name: "driver-adapters-import-core-and-adapters",
