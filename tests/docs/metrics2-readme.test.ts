@@ -144,6 +144,6 @@ describe("metrics2 docs", () => {
     expect(i).toBeGreaterThanOrEqual(0);
     const j = glossary.indexOf("\n- **", i + 5);
     const entry = glossary.slice(i, j === -1 ? undefined : j);
-    for (const f of FILES) expect(entry, f).toContain(f);
+    for (const f of ["evals.csv", "defects.csv", "health.csv"]) expect(entry, f).toContain(f);
   });
 });

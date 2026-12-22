@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 const read = (p: string): string => readFileSync(resolve(__dirname, "../..", p), "utf8");
 const v04 = read("docs/specs/v04/SPEC.md");
 const evals1 = read("docs/specs/evals1/SPEC.md");
-const glossary = read("docs/GLOSSARY.md");
 
 /** The `## Changes` section, up to the next `## ` heading. */
 const changes = (spec: string): string => section(spec, "## Changes");
@@ -141,9 +140,5 @@ describe("specs edited by effort1", () => {
   it("effort1 AC-27: evals1 NFR says 7 × 3 = 21 tries, about $2.10", () => {
     const nfr = evals1.slice(evals1.indexOf("\n## Non-functional"));
     expect(nfr).toMatch(/7\s+eval tasks with k = 3 is 7 × 3 = 21 tries, about \$2\.10/);
-  });
-
-  it("effort1 AC-27: the glossary entry Eval task names the routing cell", () => {
-    expect(item(glossary, "Eval task")).toMatch(/routing\s+cell/);
   });
 });

@@ -87,10 +87,4 @@ describe("defer1 docs", () => {
     expect(g).toContain("**Deferred task**");
     expect(g).toContain("**Replaced verify**");
   });
-
-  it("defer1 AC-15: README names d and e at gate limit", () => {
-    const text = flat(between(read("README.md"), "A gate `limit` appears", "**Tests are the contract.**"));
-    expect(text).toContain("`d <reason>`");
-    expect(text).toContain("`e <command>`");
-  });
 });

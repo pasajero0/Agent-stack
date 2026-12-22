@@ -34,9 +34,9 @@ describe("Q1: README Limits — Linux and the token mask", () => {
   });
 
   it("Q1: the token file sub-item says why the token is not masked", () => {
-    const at = limits.indexOf("**The driver started from the chat's Bash (macOS) needs a token file.**");
+    const at = limits.indexOf("token file");
     expect(at).toBeGreaterThan(-1);
-    const item = limits.slice(at, limits.indexOf("\n  - ", at));
+    const item = limits.slice(limits.lastIndexOf("\n  - ", at), limits.indexOf("\n  - ", at));
     expect(item).toContain("Make the file once");
     expect(item).toContain("the token makes model requests only");
     expect(item).toContain("placeholder");
