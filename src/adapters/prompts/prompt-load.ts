@@ -25,7 +25,7 @@ function stripFrontmatter(text: string): string {
 
 /**
  * The body of `.claude/agents/<name>.md` without its frontmatter: the rules a role takes from the project's
- * agent, so the driver keeps no copy of them (AC-67). `need` is a part the driver relies on; `update` keeps a
+ * agent, so agent-stack keeps no copy of them (AC-67). `need` is a part the runner relies on; `update` keeps a
  * file the user changed, so an old copy without it must stop the run, not run silently.
  */
 export function loadAgent(projectDir: string, name: string, need?: { re: RegExp; what: string }): string {
@@ -51,7 +51,7 @@ export function codemapBlocks(projectDir: string): string[] {
 
 /**
  * The body of `.claude/skills/<name>/SKILL.md` without its frontmatter, `${CLAUDE_SKILL_DIR}` and `$ARGUMENTS`
- * filled (grill1 Contract). `need` is a part the driver relies on; an old copy without it must stop the run.
+ * filled (grill1 Contract). `need` is a part the caller relies on; an old copy without it must stop the run.
  */
 function loadSkillRules(projectDir: string, name: string, args: string, need: { re: RegExp; what: string }): string {
   const skillDir = join(projectDir, ".claude", "skills", name);
@@ -77,7 +77,7 @@ export function portabilityLines(projectDir: string): string[] {
 }
 
 /**
- * Wraps text the driver did not write in a named tag, so the role reads it as data. The text cannot close
+ * Wraps text agent-stack did not write in a named tag, so the role reads it as data. The text cannot close
  * its own wrapper: each closing tag of the same name (any case, spaces inside) gets a backslash after "<".
  */
 export function dataTag(name: string, text: string): string {

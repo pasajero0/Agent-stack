@@ -54,8 +54,7 @@ export default defineConfig({
     maxWorkers: process.env.CI ? undefined : 4,
     // The tests must not depend on the machine: no probe for an outer OS sandbox, no token file (defect #57).
     // Q1: and no real keep-awake process (a detached caffeinate would outlive the test).
-    // evals1: and no probe of the process list before the first eval try (tests/eval/runner-flag.test.ts turns it on).
-    env: { AGENT_STACK_OUTER_SANDBOX: "0", AGENT_STACK_KEEP_AWAKE: "0", AGENT_STACK_EVAL_PROCESS_PROBE: "0" },
+    env: { AGENT_STACK_OUTER_SANDBOX: "0", AGENT_STACK_KEEP_AWAKE: "0" },
     projects: [
       {
         extends: true,
@@ -66,7 +65,7 @@ export default defineConfig({
         extends: true,
         // Fewer processes on CI come from the CLI (`--maxWorkers`); locally the top-level `maxWorkers` caps them.
         // Vitest takes the worker count per run, not per project, so it is set at the top level.
-        // 20 s a test: a whole driver path spawns git and the fake many times, and passed 5.04 s under load.
+        // 20 s a test: a whole run spawns git and the fake many times, and passed 5.04 s under load.
         // The setup file gives the engine-* tests a memo of `.claude/bin/allowed` (tests/helpers/allowed-memo.ts).
         test: { name: "slow", include: SLOW, pool: "forks", testTimeout: 20_000, setupFiles: ["tests/helpers/allowed-memo.setup.ts"] },
       },

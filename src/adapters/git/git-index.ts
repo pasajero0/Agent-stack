@@ -1,4 +1,4 @@
-/** A temporary git index of the pipeline driver: one work-tree snapshot that leaves the real index untouched. */
+/** A temporary git index: one work-tree snapshot that leaves the real index untouched. */
 import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";

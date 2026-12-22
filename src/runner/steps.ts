@@ -92,7 +92,7 @@ function commitStep(run: Run): StepResult {
   if (stop !== null) return { ...stop, ...notes };
   const paths = taskPaths(dir, run.watched.lastCommit);
   if (paths.length === 0) return { outcome: "blocked", reason: "the task changed no file; there is nothing to commit" };
-  // The scope is that of a single task in the old driver.
+  // The scope is that of a single task.
   const header = normaliseHeader(run.commitText?.type ?? "chore", "task", run.commitText?.subject ?? defaultSubject(task));
   const c = commitPaths(dir, paths, header);
   if (!c.ok || c.sha === null) return { outcome: "red", reason: `git refused the commit "${header}":\n${c.output.trim()}` };

@@ -162,7 +162,7 @@ export function lintRuns(
 ): string[] {
   if (lintCmd.trim() === "") return [];
   if (lintCmd.includes("'{file}'") || lintCmd.includes('"{file}"'))
-    throw new RunError("lint command: write {file} without quotes, the driver quotes it", 1);
+    throw new RunError("lint command: write {file} without quotes, agent-stack quotes it", 1);
   if (!lintCmd.includes("{file}")) return [lintCmd];
   return files
     .filter((f) => existsSync(join(projectDir, f)) && lintMatch.some((g) => globMatch(g, f)))

@@ -17,7 +17,7 @@ export interface ProcessIo {
   readAsync(): Promise<ProcEntry[] | { error: string }>;
   /** SIGKILL to one pid; throws as process.kill does. */
   kill(pid: number): void;
-  /** null when the driver sees its own test child with its parent pid and start time, else the reason. */
+  /** null when agent-stack sees its own test child with its parent pid and start time, else the reason. */
   markCheck(): string | null;
 }
 
@@ -128,7 +128,7 @@ export function parseLinuxStat(stat: string): { state: string; ppid: number; pgi
   return { state: f[0], ppid, pgid };
 }
 
-const NOT_VISIBLE = "the driver's child is not visible in the process list";
+const NOT_VISIBLE = "agent-stack's child is not visible in the process list";
 const NO_START = "the process list gives no start time";
 const TIMED_OUT = "ps timed out after 10 s";
 

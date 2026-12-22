@@ -4,7 +4,7 @@ import { rmSync } from "node:fs";
 import { StringDecoder } from "node:string_decoder";
 
 const DROPPED_ENV = ["AGENT_STACK_GATE_INPUT", "AGENT_STACK_RUN", "AGENT_STACK_EVAL_TTY"];
-const DRIVER_GRACE_MS = 10_000;
+const CLI_GRACE_MS = 10_000;
 const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 };
 
 /** `current` is the child that runs; `currentDir` the temp copy of the try that runs; `stopSignal` the signal that came. */
@@ -37,7 +37,7 @@ function lineFeed(hook) {
   };
 }
 
-/** The eval runner's env minus the driver's seams and every GIT_* variable, so git never acts on this repo. */
+/** The eval runner's env minus the seams of agent-stack and every GIT_* variable, so git never acts on this repo. */
 function childEnv() {
   const env = {};
   for (const [key, value] of Object.entries(process.env)) {
@@ -65,7 +65,7 @@ function killGroup(pid, sig) {
 }
 
 /**
- * Stops a running child as AC-14 says: the driver gets SIGTERM, and SIGKILL to its group if the group is still
+ * Stops a running child as AC-14 says: a `cli` child (agent-stack) gets SIGTERM, and SIGKILL to its group if the group is still
  * alive after its grace time (`graceMs`, 10 s by default); any other child gets SIGKILL to its group. Resolves when
  * the child closed and its group is gone.
  */
@@ -78,7 +78,7 @@ function stopChild(c) {
         if (timer !== null) clearTimeout(timer);
         done();
       };
-      if (c.kind === "driver") {
+      if (c.kind === "cli") {
         try {
           c.child.kill("SIGTERM");
         } catch {
@@ -89,7 +89,7 @@ function stopChild(c) {
           killGroup(pid, "SIGKILL");
           c.closed.then(finish);
         }, c.graceMs);
-        // The driver closed: done unless something of its group still runs; then the grace timer decides.
+        // The child closed: done unless something of its group still runs; then the grace timer decides.
         c.closed.then(() => {
           if (!groupAlive(pid)) finish();
         });
@@ -104,10 +104,10 @@ function stopChild(c) {
 
 /**
  * One child: an argv array, no shell, its own process group, stdin ignored. With `deadline` (ms since epoch) the
- * child is stopped when it passes, and the result has `timedOut` true. `graceMs` is the time a `driver` child has
+ * child is stopped when it passes, and the result has `timedOut` true. `graceMs` is the time a `cli` child has
  * between SIGTERM and SIGKILL to its group. After a signal it never resolves: the signal handler ends the call.
  */
-export function runChild(cmd, args, cwd, { kind = "other", deadline = null, graceMs = DRIVER_GRACE_MS } = {}) {
+export function runChild(cmd, args, cwd, { kind = "other", deadline = null, graceMs = CLI_GRACE_MS } = {}) {
   if (state.stopSignal !== null) return new Promise(() => {});
   if (deadline !== null && Date.now() >= deadline) return Promise.resolve({ code: null, stdout: "", stderr: "", timedOut: true });
   return new Promise((done) => {

@@ -33,7 +33,7 @@ function isNetworkFailure(text: string): boolean {
 }
 
 /**
- * Q1: the name of a call outcome as the stats count it (`CallKind`): `turns` is `max-turns`; a call the driver
+ * Q1: the name of a call outcome as the stats count it (`CallKind`): `turns` is `max-turns`; a call agent-stack
  * stopped (`timeout`, `aborted`, `quiet`) is `killed`.
  */
 export function statsKind(kind: CallOutcome["kind"] | string): string {

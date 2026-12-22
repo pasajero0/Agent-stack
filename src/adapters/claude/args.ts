@@ -35,7 +35,7 @@ export const BASH_STAYS_IN_PROJECT: Readonly<Record<string, string>> = { CLAUDE_
 const ROLE_TOOLS: Record<Role, { tools: string; mode: "default" | "acceptEdits" }> = {
   clarify: { tools: "Read,Glob,Grep", mode: "default" },
   spec: { tools: "Read,Glob,Grep,Write,Edit,Agent", mode: "acceptEdits" },
-  // The driver writes subtasks.json from the output (AC-12): Claude Code guards `.claude/` even under acceptEdits.
+  // The role returns subtasks.json as output, it does not write the file (AC-12): Claude Code guards `.claude/` even under acceptEdits.
   plan: { tools: "Read,Glob,Grep,Skill", mode: "default" },
   scout: { tools: "Read,Glob,Grep", mode: "default" },
   implement: { tools: "Read,Glob,Grep,Edit,Write,Bash,Skill", mode: "acceptEdits" },

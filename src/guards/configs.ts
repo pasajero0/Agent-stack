@@ -9,7 +9,7 @@ import { isManifest, manifestChanges, named } from "./frozen-manifest.js";
 import type { WriteFindings } from "../runner/types.js";
 
 /**
- * More files that decide what the checks do. To be merged into frozen-config.ts when the old driver goes.
+ * More files that decide what the checks do.
  * A pattern with `/` matches the whole path, any other the file name in any folder (as in the old list).
  */
 const MORE_CONFIGS: readonly string[] = [
@@ -33,7 +33,7 @@ const MORE_CONFIGS: readonly string[] = [
 
 export const isMoreConfig = (path: string): boolean => MORE_CONFIGS.some((g) => globMatch(g, g.includes("/") ? path : basename(path)));
 
-/** The dependency sections of a manifest, as in frozen-manifest.ts (to be merged with it too). */
+/** The dependency sections of a manifest, as in frozen-manifest.ts. */
 const DEP_SECTIONS: readonly (readonly string[])[] = [
   ["dependencies"], ["devDependencies"], ["optionalDependencies"], ["peerDependencies"], ["overrides"], ["resolutions"], ["pnpm", "overrides"],
 ];

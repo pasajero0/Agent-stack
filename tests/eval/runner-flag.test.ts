@@ -39,7 +39,7 @@ describe("eval runner flag --runner", () => {
   });
 
   it("22.1: the process list is not probed for the runner, which only warns about leftovers", () => {
-    const env = { ...stubEnv([{ ...FOLDER, journal: doneJournal() }], 0), AGENT_STACK_EVAL_PROCESS_PROBE: "1", AGENT_STACK_EVAL_PS: "/usr/bin/false" };
+    const env = stubEnv([{ ...FOLDER, journal: doneJournal() }], 0);
     const runner = runEval(["--runner", "--tasks-dir", runnerTasks(), "--k", "1", "--yes"], { script: stubRoot(), env });
     expect(runner.code, runner.stdout + runner.stderr).toBe(0);
   });

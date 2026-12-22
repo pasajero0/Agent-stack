@@ -138,7 +138,7 @@ describe("metrics2 docs", () => {
     for (const f of FILES) expect(readme, f).toContain(`\`${f}\``);
   });
 
-  it("metrics2 AC-10: glossary entry Metrics tables names the nine files", () => {
+  it("metrics2 AC-10: glossary entry Metrics tables names the three files", () => {
     const glossary = read("docs/GLOSSARY.md");
     const i = glossary.indexOf("- **Metrics tables**");
     expect(i).toBeGreaterThanOrEqual(0);

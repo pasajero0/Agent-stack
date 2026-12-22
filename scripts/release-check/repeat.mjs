@@ -34,7 +34,7 @@ export function estimate(parts, limitUsd, taskCount) {
     estimateUsd.story = STORY_USD;
   }
   if (parts.evals) {
-    const e = estimateOf(taskCount, DEFAULT_K, true);
+    const e = estimateOf(taskCount, DEFAULT_K);
     words.push(`evals about ${usd(e.usd)} (${plural(taskCount, "task", "tasks")} × ${plural(DEFAULT_K, "try", "tries")})`);
     estimateUsd.evals = round2(e.usd);
   }

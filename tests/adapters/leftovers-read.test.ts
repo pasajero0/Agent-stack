@@ -226,7 +226,7 @@ describe("realProcesses on macOS, with a fake ps", () => {
     vi.mocked(execFileSync).mockImplementation(
       fakePs(`  4242 1 4242 S 00:00 ${LSTART} /bin/sleep 30`, "  4242 /bin/sleep 30"),
     );
-    expect(realProcesses.markCheck()).toBe("the driver's child is not visible in the process list");
+    expect(realProcesses.markCheck()).toBe("agent-stack's child is not visible in the process list");
     expect(child.kill).toHaveBeenCalledWith("SIGKILL");
   });
 
@@ -460,7 +460,7 @@ describe("markReason: the child match", () => {
   });
 
   it("watch1 AC-14: not visible when the pid is missing or its parent is not the driver", () => {
-    const reason = "the driver's child is not visible in the process list";
+    const reason = "agent-stack's child is not visible in the process list";
     expect(markReason([entry({ pid: 421, ppid: 7 }), entry({ pid: 42, ppid: 1 })], 42, 7)).toBe(reason);
   });
 

@@ -1,5 +1,5 @@
 /**
- * The check of the routing block of `.claude/gates.json`, one copy for the installer and the driver. Pure.
+ * The check of the routing block of `.claude/gates.json`, one copy. Pure.
  * The default values live in `templates/claude/_routing.json` only — no route value is written in this file.
  */
 import { isRecord } from "../utils/is-record.js";

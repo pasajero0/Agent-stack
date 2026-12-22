@@ -24,7 +24,7 @@ export function awakeCommand(platform: NodeJS.Platform, pid: number): { cmd: str
 
 /**
  * Starts the tool. `note` gets the one line when the tool is missing or cannot start. Returns the stop function; the
- * caller calls it when the run ends (the tool also ends by itself when the driver pid is gone).
+ * caller calls it when the run ends (the tool also ends by itself when the given pid is gone).
  */
 export function keepAwake(note: (line: string) => void, pid: number = process.pid, platform: NodeJS.Platform = process.platform, spawner: Spawner = linkedSpawn): () => void {
   const c = awakeCommand(platform, pid);

@@ -1,4 +1,4 @@
-/** Git helpers of the pipeline driver. Spec: docs/specs/v04/SPEC.md (Terms, Commits). */
+/** Git helpers. Spec: docs/specs/v04/SPEC.md (Terms, Commits). */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

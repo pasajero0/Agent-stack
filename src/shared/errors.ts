@@ -1,4 +1,4 @@
-/** A refusal or error the driver reports to the user; `exitCode` is the process exit code. */
+/** A refusal or error agent-stack reports to the user; `exitCode` is the process exit code. */
 export class RunError extends Error {
   constructor(
     message: string,

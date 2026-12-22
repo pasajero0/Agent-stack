@@ -139,7 +139,7 @@ function sampleLines() {
 export function evalTasks() {
   const dir = join(ROOT, "evals", "tasks");
   const { picked, problems } = pickTasks(dir, []);
-  return { picked, problems: problems.length > 0 ? problems : checkTasks(dir, picked, true) };
+  return { picked, problems: problems.length > 0 ? problems : checkTasks(dir, picked) };
 }
 
 /** Every refusal of AC-11 to AC-14 after the options, one line each, in one list. */

@@ -24,14 +24,14 @@ export function markCheckOnce(io: ProcessIo): string | null {
   return answer;
 }
 
-/** One entry of the run mark: `<run id>:<driver pid>`. */
+/** One entry of the run mark: `<run id>:<runner pid>`. */
 const MARK_TOKEN = /^r-[0-9]{8}-[0-9]{6}:[1-9][0-9]*$/;
 
 /** The most tokens one run mark holds, the own token included (AC-23). */
 const MARK_LIMIT = 8;
 
 /**
- * The value of `AGENT_STACK_OWNER` the driver gives a child (AC-1, AC-23): the parts of the driver's own
+ * The value of `AGENT_STACK_OWNER` the runner gives a child (AC-1, AC-23): the parts of the runner's own
  * inherited value that are mark tokens, in their order, then the own token `<runId>:<pid>`; joined by `,`.
  * Other parts are dropped; of the inherited tokens only the last 7 stay, so the value holds at most 8.
  */
@@ -54,7 +54,7 @@ const MAX_SCANS = 3;
 /** The key of the same process (watch1): pid and start time. */
 export const procKey = (pid: number, start: string): string => `${pid} ${start}`;
 
-/** The protected pids: 1, the driver and its ancestors, by the ppid chain from `process.pid` in this list. */
+/** The protected pids: 1, this process and its ancestors, by the ppid chain from `process.pid` in this list. */
 export function protectedPids(list: ProcEntry[]): Set<number> {
   const parent = new Map(list.map((e) => [e.pid, e.ppid]));
   const out = new Set<number>([1]);

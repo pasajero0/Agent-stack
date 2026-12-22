@@ -1,5 +1,5 @@
 /**
- * The driver started inside an OS sandbox (a chat's sandboxed Bash on macOS).
+ * agent-stack started inside an OS sandbox (a chat's sandboxed Bash on macOS).
  * There a `claude` child cannot read the login (the sandbox hides the keychain) and cannot start its own sandbox
  * (macOS refuses a sandbox inside a sandbox). So a call gets a token from a file, and its own sandbox is turned
  * off; the outer sandbox still holds every process the call starts. Defect #57.
@@ -62,7 +62,7 @@ export function readTokenFile(home: string): string | null {
 }
 
 export const NO_TOKEN_MESSAGE =
-  "the driver runs inside an OS sandbox, where claude cannot read the login. Run `claude setup-token` in a terminal " +
+  "agent-stack runs inside an OS sandbox, where claude cannot read the login. Run `claude setup-token` in a terminal " +
   `and save the token to ~/${TOKEN_FILE} (see README → Limits)`;
 
 /**

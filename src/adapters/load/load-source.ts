@@ -1,5 +1,5 @@
 /**
- * The load source of the driver (Q1 load guard): the 1-minute load average, the waits and the timings of the load pause.
+ * The load source (Q1 load guard): the 1-minute load average, the waits and the timings of the load pause.
  * Tests pass a fake `LoadIo`; the real one reads `os.loadavg()`, and never on Windows, which has no load average.
  */
 import { loadavg } from "node:os";

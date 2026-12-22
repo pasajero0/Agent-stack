@@ -1,5 +1,5 @@
 /**
- * One run at a time in a repository: a run of the runner takes the lock of the old driver (`.claude/tmp/runs/lock`)
+ * One run at a time in a repository: a run of the runner takes the lock `.claude/tmp/runs/lock`
  * and writes `.claude/tmp/workflow-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
@@ -91,7 +91,7 @@ function take(dir: string, id: string, deps: Deps): Taken {
   if (lock === null) return { ok: false, answer: refuse("an unreadable lock is in .claude/tmp/runs/lock; nothing is changed", DELETE_IT) };
   const alive = pidAlive(lock.pid);
   const ofLine = existsSync(runFileOf(dir, lock.id));
-  // A run of the runner that took the lock a moment ago has no run file yet; the driver has its folder from the start.
+  // A run of the runner that took the lock a moment ago has no run file yet; a driver of 0.7.2 had its folder from the start.
   const ofDriver = existsSync(join(dir, ".claude", "tmp", "runs", lock.id, "run.json"));
   if (alive && (ofLine || !ofDriver)) return { ok: false, answer: working(lock.id, lock.pid) };
   if (!ofLine) {
@@ -104,7 +104,7 @@ function take(dir: string, id: string, deps: Deps): Taken {
     return { ok: false, answer: refuse(message(e)) };
   }
   endDeadRun(dir, lock.id);
-  // What the dead run left alive carries its mark `<run id>:<pid>`: it is cleaned now, as the old driver does at a resume.
+  // What the dead run left alive carries its mark `<run id>:<pid>`: it is cleaned now.
   const left = cleanDead(deps, `${lock.id}:${lock.pid}`);
   return { ok: true, notes: [`the lock of run ${lock.id} (pid ${lock.pid}) was left by a dead run of the runner; it was taken over`, ...left] };
 }

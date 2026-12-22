@@ -48,7 +48,7 @@ function capError(text) {
 /** The runner: `start <workflow> <description>`, once. A human answer needs a terminal, so `answers` are not used. */
 async function runnerTry(cli, task, dir, deadline) {
   const spec = runnerSpec(task);
-  const ran = await runChild(process.execPath, [cli, "start", spec.workflow, task.description], dir, { kind: "driver", deadline });
+  const ran = await runChild(process.execPath, [cli, "start", spec.workflow, task.description], dir, { kind: "cli", deadline });
   return { timedOut: ran.timedOut, o: readRunnerOutcome(dir, ran), unusedAnswers: 0, check: spec.check, expect: spec.expect };
 }
 

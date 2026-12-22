@@ -1,6 +1,6 @@
 /**
  * The types of one Claude call: what it is given (`CallSpec`, `CallIo`, `CallScope`). How it ended (`CallOutcome`) is in core/types/types-call.ts.
- * Spec: docs/specs/v04/SPEC.md — "How Claude Code is invoked", "Result fields the driver reads".
+ * Spec: docs/specs/v04/SPEC.md — "How Claude Code is invoked" and the result fields.
  */
 /** The roles Claude is called in. */
 export type Role = "clarify" | "spec" | "plan" | "scout" | "implement" | "review";
@@ -58,7 +58,7 @@ export interface CallIo {
   env?: Record<string, string>;
   /** Checks `structured_output`; returns an error message or null. */
   validate?: (value: unknown) => string | null;
-  /** Aborting kills the call's whole process group (SIGINT/SIGTERM in the driver, AC-51). */
+  /** Aborting kills the call's whole process group (on SIGINT/SIGTERM, AC-51). */
   signal?: AbortSignal;
   /** Called with one line per tool the role starts, while the call runs (AC-78). */
   onTool?: (line: string) => void;
@@ -66,7 +66,7 @@ export interface CallIo {
   onLoop?: (line: string) => void;
   /** Called once, right after the spawn, when the child has a pid (watch1: the engine starts the watch). */
   onSpawn?: (pid: number) => void;
-  /** The driver runs inside an OS sandbox; unset = ask the OS (`insideOuterSandbox`). Tests set it. */
+  /** agent-stack runs inside an OS sandbox; unset = ask the OS (`insideOuterSandbox`). Tests set it. */
   outerSandbox?: boolean;
   /** The home folder that holds the token file; unset = the user's. Tests set it. */
   home?: string;
@@ -79,7 +79,7 @@ export interface CallScope {
   /** Absolute path of the user-level CLAUDE.md, passed in `claudeMdExcludes`. */
   userClaudeMd: string;
   /**
-   * The driver runs inside an OS sandbox: the call's own sandbox is turned off, because macOS refuses a sandbox
+   * agent-stack runs inside an OS sandbox: the call's own sandbox is turned off, because macOS refuses a sandbox
    * inside a sandbox and every Bash command of the call would fail. The outer sandbox holds the call's processes.
    */
   outerSandbox?: boolean;

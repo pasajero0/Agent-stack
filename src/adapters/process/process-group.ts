@@ -3,12 +3,12 @@
  * servers) dies with it. runCheck and callClaude kill the group on a timeout, on an abort, and once when the
  * child has ended in any way (`trackGroup`).
  *
- * The driver keeps the set of live child groups: `trackGroup` adds a group when runCheck or callClaude spawns its
- * child and removes it when that child has ended. `killLiveGroups` kills every group in the set; the driver calls
+ * agent-stack keeps the set of live child groups: `trackGroup` adds a group when runCheck or callClaude spawns its
+ * child and removes it when that child has ended. `killLiveGroups` kills every group in the set; the runner calls
  * it on SIGHUP, SIGINT and SIGTERM, on an uncaught exception or unhandled rejection, and on process 'exit'
- * (`abortOnSignals` in engine/signals.ts). Child pids are kept in memory only, never in the run file.
+ * (`abortOnSignals` in signals.ts). Child pids are kept in memory only, never in the run file.
  *
- * A group with no member left gives ESRCH, which is ignored. A missing pid, pid 0 or 1, and the driver's own
+ * A group with no member left gives ESRCH, which is ignored. A missing pid, pid 0 or 1, and this process's own
  * pid are never signalled as a group; `killChild` (if given) runs instead. Another error also runs `killChild`.
  * A group number is signalled after its child has ended only once: once the group is empty, the number can
  * belong to a new, unrelated group. While the child is in the set it is not reaped yet, so its number is safe.
@@ -18,8 +18,8 @@
  * daemon or a tool that calls setsid).
  *
  * Still not covered: the known limit (a process with no visible mark whose parent started it and ended inside
- * one 2-second gap). A driver killed with SIGKILL cannot clean up, so its children stay until the next `--resume`
- * of the run kills them (stop1 AC-5, `cleanUpDeadDriver` in engine/child-watch.ts).
+ * one 2-second gap). A runner killed with SIGKILL cannot clean up, so its children stay until the next run takes over
+ * its lock and kills them (stop1 AC-5, `src/runner/lock.ts`).
  */
 export function killGroup(pid: number | undefined, killChild?: () => void): void {
   if (pid === undefined || !Number.isInteger(pid) || pid <= 1 || pid === process.pid) {

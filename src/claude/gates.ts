@@ -10,7 +10,7 @@ export type GateMode = "interactive" | "autonomous";
 /** strict: no code edit without a merged spec for the active stage. stage: only while a stage is active. */
 export type SpecGateMode = "strict" | "stage" | "off";
 
-/** driver: code changes only through a run (default). anyone: the emergency exit, set by hand. */
+/** "driver": code changes only through a run (default). anyone: the emergency exit, set by hand. */
 export type CodeBy = "driver" | "anyone";
 
 /**

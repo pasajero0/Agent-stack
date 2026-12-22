@@ -1,7 +1,7 @@
 /**
  * Starting Claude Code for one role and classifying how the call ended. The arguments, the result parsing and the
  * types are in `model/`.
- * Spec: docs/specs/v04/SPEC.md — "How Claude Code is invoked", "Result fields the driver reads", AC-2, AC-35..38, AC-58.
+ * Spec: docs/specs/v04/SPEC.md — "How Claude Code is invoked" and the result fields, AC-2, AC-35..38, AC-58.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -125,7 +125,7 @@ export async function callClaude(spec: CallSpec, io: CallIo): Promise<CallOutcom
     return classify(result, io.validate);
   })();
 
-  // Q1: `outcome` is what the driver decided when the call ended; the stats read it first.
+  // Q1: `outcome` is what agent-stack decided when the call ended; the stats read it first.
   mkdirSync(io.callsDir, { recursive: true });
   writeFileSync(
     join(io.callsDir, `${io.callNo}-${spec.role}.json`),

@@ -19,7 +19,7 @@ describe("eval task.json runner object", () => {
   });
 
   it("22.2: --runner refuses a picked task that has no object, with one line that names it", () => {
-    expect(refusal(["--runner"], null)).toEqual(["t1/task.json: runner: missing (needed with --runner)"]);
+    expect(refusal(["--runner"], null)).toEqual(["t1/task.json: runner: missing"]);
   });
 
   it("22.2: expect is needed", () => {

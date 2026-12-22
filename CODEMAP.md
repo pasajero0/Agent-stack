@@ -67,14 +67,14 @@ Layer: adapters take only adapters, helpers and shared
 
 Layer: adapters take only adapters, helpers and shared
 
-- `git-index.ts` — A temporary git index of the pipeline driver: one work-tree snapshot that leaves the real index untouched.
-- `git.ts` — Git helpers of the pipeline driver.
+- `git-index.ts` — A temporary git index: one work-tree snapshot that leaves the real index untouched.
+- `git.ts` — Git helpers.
 
 ### src/adapters/load
 
 Layer: adapters take only adapters, helpers and shared
 
-- `load-source.ts` — The load source of the driver (Q1 load guard): the 1-minute load average, the waits and the timings of the load pause.
+- `load-source.ts` — The load source (Q1 load guard): the 1-minute load average, the waits and the timings of the load pause.
 
 ### src/adapters/process
 
@@ -82,7 +82,7 @@ Layer: adapters take only adapters, helpers and shared
 
 - `keep-awake.ts` — Keep awake (Q1 load guard): while a run is live the machine does not sleep.
 - `leftovers.ts` — Leftover processes of a run (stop1).
-- `outer-sandbox.ts` — The driver started inside an OS sandbox (a chat's sandboxed Bash on macOS).
+- `outer-sandbox.ts` — agent-stack started inside an OS sandbox (a chat's sandboxed Bash on macOS).
 - `proc-list.ts` — The process list (stop1): reads it on macOS (`ps`) and Linux (`/proc` and `ps`) and parses it into entries.
 - `proc-types.ts` — The types of one reading of the process list and of the own process set (`leftovers.ts`, `process-watch.ts`).
 - `process-group.ts` — Defect 49: SIGKILL to the process group that a detached child leads, so what it started (test runners, servers) dies with it.
@@ -236,7 +236,7 @@ Layer: runner takes checks, guards, journal, switchboard
 - `accept.ts` — `agent-stack accept <run-id>`: reads the journal of a finished run, shows what it made, and writes the acceptance mark of a human.
 - `cycle.ts` — The runner: walks the steps of one workflow in the order of the file; one task in, a commit or a stop for a human out.
 - `lock-file.ts` — The lock of a run of the runner, `.claude/tmp/runs/lock` with `{ id, pid }`: one run at a time in a repository.
-- `lock.ts` — One run at a time in a repository: a run of the runner takes the lock of the old driver (`.claude/tmp/runs/lock`) and writes `.claude/tmp/workflow-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
+- `lock.ts` — One run at a time in a repository: a run of the runner takes the lock `.claude/tmp/runs/lock` and writes `.claude/tmp/workflow-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
 - `resume-checks.ts` — `agent-stack resume`: the checks before a stopped run goes on.
 - `resume-trust.ts` — What `agent-stack resume` trusts the state file for.
 - `resume.ts` — The second half of `agent-stack resume`, after the checks (`resume-checks.ts`) and the lock: the run is built again from its state, and goes on from the step the options of the human point to.
@@ -259,17 +259,17 @@ Layer: runner takes checks, guards, journal, switchboard
 
 Layer: shared kernel takes only helpers
 
-- `command.ts` — How hints name the driver.
-- `errors.ts` — A refusal or error the driver reports to the user; `exitCode` is the process exit code.
+- `command.ts` — How hints name agent-stack.
+- `errors.ts` — A refusal or error agent-stack reports to the user; `exitCode` is the process exit code.
 - `gates-raw.ts` — The one raw read of `.claude/gates.json` in the runner: builds the path once, reads and parses, never throws.
 - `hook-script.ts` — The name of a hook script of the project, read from a hook command of `settings.json`.
 - `is-texts.ts` — Is the value a list of texts?
-- `routing-check.ts` — The check of the routing block of `.claude/gates.json`, one copy for the installer and the driver.
+- `routing-check.ts` — The check of the routing block of `.claude/gates.json`, one copy.
 - `run-id.ts` — The id of a run, `r-<yyyymmdd>-<hhmmss>`: it names the folder of the run and the lock holds it.
 - `shell-word.ts` — A word for a shell: left as it is when it is plain, else in single quotes.
 - `skip-marks.ts` — Skip marks: the one list of ways a test is skipped or focused (0.4.5, one source of truth).
-- `stage-pattern.ts` — The default stage pattern: the shared kernel's one copy, read by the gates config and by the driver.
-- `tool-version.ts` — agent-stack's own version (package.json): the shared kernel's one reader, used by the installer and the driver.
+- `stage-pattern.ts` — The default stage pattern: the shared kernel's one copy, read by the gates config.
+- `tool-version.ts` — agent-stack's own version (package.json): the shared kernel's one reader, used by the installer and the runner.
 
 ### src/switchboard
 

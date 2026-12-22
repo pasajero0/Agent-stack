@@ -24,7 +24,7 @@ const cardOf = (text: string): string[] => {
 };
 
 describe("taskplan1 card", () => {
-  it("taskplan1 AC-1: the card is the first ## section and has the three parts", () => {
+  it("taskplan1 AC-1: the card is the first ## section and has the two parts", () => {
     const text = buildCodemap(repo);
     const sections = text.split("\n").filter((l) => l.startsWith("## "));
     expect(sections[0]).toBe("## Architecture card");

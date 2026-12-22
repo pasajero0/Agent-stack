@@ -136,7 +136,7 @@ export async function storyPart(limitUsd) {
   saveResult();
   let stop = null;
   try {
-    const prep = await settle(prepare(CLI, join(ROOT, "evals", "story"), "fixture", deadline, true));
+    const prep = await settle(prepare(CLI, join(ROOT, "evals", "story"), "fixture", deadline));
     part.project = prep.dir;
     if (prep.timedOut) throw new PartStop(timeoutText(), false);
     if (prep.failed !== null) throw new PartStop(`prepare: ${prep.failed} failed`, false);
