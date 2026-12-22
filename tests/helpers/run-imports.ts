@@ -11,6 +11,10 @@ export const FIXTURE_TEXTS: Record<string, { specifiers: string[]; reason: strin
   "tests/arch/deps-rules.test.ts": { specifiers: ["../run/core/g/r.js"], reason: TEMP_TREE },
   "tests/arch/driverout1-process.test.ts": { specifiers: ["../run/core/rules/r.js"], reason: TEMP_TREE },
   "tests/arch/old-scanners.test.ts": { specifiers: ["../run/y.js", "../run/z.js", "../run/q.js", "../run/w.js"], reason: TEMP_TREE },
+  "tests/arch/driverout1-b-store.test.ts": {
+    specifiers: ["../../src/run/a.js", "../../src/run/b.js", "../../src/run/c.js", "../../src/run/d.js", "../../src/run/e.js", "../run/store.js", "../run/y.js"],
+    reason: TEMP_TREE,
+  },
 };
 
 const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\bvi\.(?:mock|doMock|importActual)(?:<[^()]*(?:\([^()]*\))?[^()]*>)?\(\s*|\bnew\s+URL\(\s*)(["'`])([^"'`\n]+)\1/g;

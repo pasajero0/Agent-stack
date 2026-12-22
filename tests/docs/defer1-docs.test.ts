@@ -93,9 +93,4 @@ describe("defer1 docs", () => {
     expect(text).toContain("`d <reason>`");
     expect(text).toContain("`e <command>`");
   });
-
-  it("defer1 AC-15: drive skill says how the chat passes d, e, a and r", () => {
-    const text = flat(read("templates/claude/skills/drive/SKILL.md"));
-    for (const k of ["`d <reason>`", "`e <command>`", "`a <reason>`", "`r`"]) expect(text, k).toContain(k);
-  });
 });

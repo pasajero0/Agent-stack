@@ -7,13 +7,14 @@ import type { EngineOptions } from "../../src/run/flows/runner/index.js";
 import type { ProcessIo } from "../../src/run/adapters/process/leftovers.js";
 import { listRuns, readRunStrict } from "../../src/run/core/run-file/store.js";
 import type { RunFile } from "../../src/run/core/types/types.js";
+import { makeFakeExecutable } from "../eval/helpers.js";
 
 export const FAKE = fileURLToPath(new URL("../helpers/fake-claude.mjs", import.meta.url));
 /** Above any pid_max: a lock with this pid belongs to a dead driver, so the run reads as interrupted. */
 export const DEAD_PID = 4_999_999;
 
 /** Call once per test file (beforeAll). */
-export const makeFakeExecutable = (): void => chmodSync(FAKE, 0o755);
+export { makeFakeExecutable };
 
 export type Json = Record<string, unknown>;
 

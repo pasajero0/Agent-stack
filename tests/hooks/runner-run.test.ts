@@ -155,29 +155,6 @@ describe("guard-file keeps the agent out of the folder of the runner (B1)", () =
   });
 });
 
-describe("run-status with a run of the runner (B1)", () => {
-  const status = (dir: string) => spawnSync(join(dir, ".claude/bin/run-status"), [], { cwd: dir, encoding: "utf-8", input: "{}" });
-
-  it("a live run of the runner prints one true line and exits 0", () => {
-    const dir = repo("off");
-    liveRun(dir);
-    const r = status(dir);
-    expect(r.status).toBe(0);
-    expect(r.stdout).toBe(`workflow run ${ID} · running\n`);
-  });
-
-  it.each([
-    ["a dead pid", { pid: DEAD }],
-    ["status ended", { status: "ended" }],
-  ])("%s: prints nothing and exits 0", (_name, o) => {
-    const dir = repo("off");
-    liveRun(dir, o);
-    const r = status(dir);
-    expect(r.status).toBe(0);
-    expect(r.stdout).toBe("");
-  });
-});
-
 describe("the folder workflow-runs is closed exactly as the folder runs is (brief 21)", () => {
   const dir = deployHarness();
 

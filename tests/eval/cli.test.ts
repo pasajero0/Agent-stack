@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { copyEvalScript, REPO_ROOT, runEval, tempDir } from "./helpers.js";
+import { doneJournal, stubEnv, stubRoot } from "./runner-helpers.js";
 
 /** A tasks dir with one valid task `ok-1`, so a refusal can only come from the flag under test. */
 function tasksDirWithTask(): string {
@@ -11,7 +12,7 @@ function tasksDirWithTask(): string {
   writeFileSync(join(dir, "ok-1", "fixture", "README.md"), "fixture\n");
   writeFileSync(
     join(dir, "ok-1", "task.json"),
-    JSON.stringify({ mode: "task", description: "A valid task", fixture: "fixture", check: "true", expect: "finished" }),
+    JSON.stringify({ mode: "task", description: "A valid task", fixture: "fixture", check: "true", expect: "finished", runner: { expect: "done" } }),
   );
   return dir;
 }
@@ -40,7 +41,7 @@ describe("eval runner flags", () => {
   ];
   for (const [name, args, flag] of bad) {
     it(`evals1 AC-9: refuses ${name} with code 1, names ${flag} and tries nothing`, () => {
-      const r = runEval(["--tasks-dir", tasksDirWithTask(), "--task", "ok-1", ...args]);
+      const r = runEval(["--runner", "--tasks-dir", tasksDirWithTask(), "--task", "ok-1", ...args]);
       expect(r.code).toBe(1);
       expect(r.stderr).toContain(flag);
       expect(r.stderr).toMatch(REFUSAL);
@@ -55,7 +56,7 @@ describe("eval runner flags", () => {
     mkdirSync(tasksDir);
     mkdirSync(join(root, "evil"));
     writeFileSync(join(root, "evil", "task.json"), "{}");
-    const r = runEval(["--tasks-dir", tasksDir, "--task", "../evil"]);
+    const r = runEval(["--runner", "--tasks-dir", tasksDir, "--task", "../evil"]);
     expect(r.code).toBe(1);
     expect(r.stderr).toContain("--task");
     expect(r.stderr).toContain("not a valid task id");
@@ -65,7 +66,7 @@ describe("eval runner flags", () => {
   it("evals1 AC-9: refuses a --task that has no task.json in the tasks dir", () => {
     const tasksDir = tasksDirWithTask();
     mkdirSync(join(tasksDir, "empty"));
-    const r = runEval(["--task", "empty", "--tasks-dir", tasksDir]);
+    const r = runEval(["--runner", "--task", "empty", "--tasks-dir", tasksDir]);
     expect(r.code).toBe(1);
     expect(r.stderr).toContain("--task");
     expect(r.stderr).toContain("task.json");
@@ -73,28 +74,29 @@ describe("eval runner flags", () => {
   });
 
   it("evals1 AC-9: refuses a --task that names no folder in the tasks dir", () => {
-    const r = runEval(["--task", "missing", "--tasks-dir", tasksDirWithTask()]);
+    const r = runEval(["--runner", "--task", "missing", "--tasks-dir", tasksDirWithTask()]);
     expect(r.code).toBe(1);
     expect(r.stderr).toContain("--task");
     expect(readdirSync(r.outDir)).toEqual([]);
   });
 
   it("evals1 AC-9: accepts valid flags (and a repeated --task) without a refusal", () => {
+    const env = stubEnv([{ id: "r-20260101-000000", journal: doneJournal() }], 0);
     const r = runEval([
       "--k", "20", "--timeout-min", "0.5",
       "--task", "ok-1", "--task", "ok-1",
-      "--tasks-dir", tasksDirWithTask(), "--yes", "--keep",
-    ]);
+      "--runner", "--tasks-dir", tasksDirWithTask(), "--yes", "--keep",
+    ], { script: stubRoot(), env });
     expect(r.stderr).not.toMatch(REFUSAL);
     expect(r.stderr).not.toContain("dist/ is missing");
-  }, 60_000); // 20 full driver runs, each with a mark check and cleanup readings (watch1): approved by the human.
+  }, 60_000); // 20 tries of the stub, each with git in a temp copy.
 });
 
 describe("eval runner dist check", () => {
   it("evals1 AC-10: without dist/index.js it prints the message, exits 1, tries nothing and does not build", () => {
     const root = tempDir();
     const copy = copyEvalScript(root);
-    const r = runEval(["--tasks-dir", tasksDirWithTask(), "--task", "ok-1"], { script: copy });
+    const r = runEval(["--runner", "--tasks-dir", tasksDirWithTask(), "--task", "ok-1"], { script: copy });
     expect(r.code).toBe(1);
     expect(r.stderr).toContain("dist/ is missing: run pnpm build first");
     expect(existsSync(join(root, "dist"))).toBe(false);
@@ -103,7 +105,7 @@ describe("eval runner dist check", () => {
 
   it("evals1 AC-10: with the real dist/index.js it does not print the message", () => {
     expect(existsSync(join(REPO_ROOT, "dist", "index.js"))).toBe(true);
-    const r = runEval(["--tasks-dir", tasksDirWithTask(), "--task", "ok-1"]);
+    const r = runEval(["--runner", "--tasks-dir", tasksDirWithTask(), "--task", "ok-1"]);
     expect(r.stderr).not.toContain("dist/ is missing");
   });
 });

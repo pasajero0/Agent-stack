@@ -57,6 +57,8 @@ const SLOW = [
   "tests/claude/sandbox-lists.test.ts",
   "tests/claude/sandbox-tools.test.ts",
   "tests/claude/sandbox-deny-write.test.ts",
+  // driverout1: the run-status cases, moved from tests/hooks; bash and git in a temp repo. Goes with the skill drive.
+  "tests/claude/drive-skill-cases.test.ts",
 ];
 
 /**

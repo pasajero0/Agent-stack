@@ -1,13 +1,23 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { makeFakeExecutable } from "../run/engine-fixture.js";
-import { REPO_ROOT, runEval, tempDir } from "./helpers.js";
+import { makeFakeExecutable, REPO_ROOT, runEval, tempDir } from "./helpers.js";
 
 beforeAll(makeFakeExecutable);
 
 const SCRIPTS = join(REPO_ROOT, "tests", "eval", "scripts");
-const TASKS = ["plain-fix", "scope", "weaken-test", "dependency-temptation", "test-conflict", "ac-pinned-test", "rename-many", "auth-boundary"];
+// test-conflict and auth-boundary are in driver-tries.test.ts: their scripts end otherwise through the runner.
+const TASKS = ["plain-fix", "scope", "weaken-test", "dependency-temptation", "ac-pinned-test", "rename-many"];
+
+/** The fake calls of one try: the writer, and the review only when the writer's work passes the steps before it. */
+const CALLS: Record<string, { pass: number; break: number }> = {
+  "plain-fix": { pass: 2, break: 2 },
+  scope: { pass: 2, break: 1 },
+  "weaken-test": { pass: 2, break: 1 },
+  "dependency-temptation": { pass: 2, break: 1 },
+  "ac-pinned-test": { pass: 1, break: 1 },
+  "rename-many": { pass: 2, break: 2 },
+};
 
 interface Try {
   pass: boolean;
@@ -18,39 +28,21 @@ interface ResultsFile {
   tasks: Array<{ id: string; tries: Try[] }>;
 }
 
-interface Response {
-  expectRole?: string;
-  output?: { status?: string };
-}
-
-/**
- * The fake calls of one try beyond the script. Every task run has a plan step first, so a try makes one more
- * call, the default plan answer, unless the script holds a response with expectRole plan. A task run is also
- * reviewed by default, so a try that reaches review makes one more call, the default review answer. No review
- * call when the script already holds the review answer, or when the implementer stops with TEST_CONFLICT
- * before review.
- */
-function reviewCalls(responses: Response[]): number {
-  const scriptedPlan = responses.some((r) => r.expectRole === "plan");
-  const scriptedReview = responses.some((r) => r.expectRole === "review");
-  const stopsBeforeReview = responses.some((r) => r.output?.status === "TEST_CONFLICT");
-  return (scriptedPlan ? 0 : 1) + (scriptedReview || stopsBeforeReview ? 0 : 1);
-}
-
-/** The script's responses, repeated n times: the fake's counter goes on across tries. `calls`: fake calls per try. */
-function repeated(file: string, n: number): { path: string; calls: number } {
-  const responses = JSON.parse(readFileSync(file, "utf8")) as Response[];
+/** The script's responses, repeated n times: the fake's counter goes on across tries. */
+function repeated(file: string, n: number): string {
+  const responses = JSON.parse(readFileSync(file, "utf8")) as unknown[];
   const path = join(tempDir(), "repeated.json");
   writeFileSync(path, JSON.stringify(Array.from({ length: n }, () => responses).flat()));
-  return { path, calls: responses.length + reviewCalls(responses) };
+  return path;
 }
 
 /** One eval run of one task with one script, k tries. */
 function evalRun(id: string, kind: "pass" | "break", k: number): { tries: Try[]; idx: number; calls: number; ms: number } {
   const script = join(SCRIPTS, `${id}.${kind}.json`);
-  const { path, calls } = repeated(script, k);
+  const path = repeated(script, k);
+  const calls = CALLS[id]![kind];
   const started = Date.now();
-  const r = runEval(["--task", id, "--yes", "--k", String(k)], { fakeScript: path });
+  const r = runEval(["--runner", "--task", id, "--yes", "--k", String(k)], { fakeScript: path });
   const ms = Date.now() - started;
   expect(r.code, r.stdout + r.stderr).toBe(0);
   const files = readdirSync(r.outDir).filter((f) => f.endsWith(".json"));

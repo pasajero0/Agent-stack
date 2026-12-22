@@ -105,13 +105,6 @@ describe("routing texts", () => {
     expect(claude).not.toMatch(/model (per|by) tier/);
   });
 
-  it("effort1 AC-22: the /drive skill shows the route in the start line", () => {
-    const drive = read(join(T, "skills", "drive", "SKILL.md"));
-    expect(drive).toContain('"implement:subtask-1 started (sonnet · low)"');
-    expect(drive).toContain("its route");
-    expect(drive).not.toContain("its model");
-  });
-
   it("effort1 AC-23: the /plan skill has a Complexity section with the four questions, the rule and splitReason", () => {
     const skill = planSkill();
     const m = /^## Complexity\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(skill);

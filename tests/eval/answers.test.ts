@@ -1,8 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { makeFakeExecutable } from "../run/engine-fixture.js";
-import { copyEvalScript, runEval, tempDir } from "./helpers.js";
+import { copyEvalScript, makeFakeExecutable, runEval, tempDir } from "./helpers.js";
 
 beforeAll(makeFakeExecutable);
 

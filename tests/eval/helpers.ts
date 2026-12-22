@@ -1,6 +1,6 @@
 /** Shared setup for the eval tests: run scripts/eval.mjs with the fake claude, a temp out dir and a temp script copy. */
 import { spawnSync } from "../child-env.js";
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,6 +8,9 @@ import { fileURLToPath } from "node:url";
 export const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 export const EVAL_SCRIPT = join(REPO_ROOT, "scripts", "eval.mjs");
 export const FAKE = join(REPO_ROOT, "tests", "helpers", "fake-claude.mjs");
+
+/** The fake claude is run as a program, so it needs the x bit. */
+export const makeFakeExecutable = (): void => chmodSync(FAKE, 0o755);
 
 export interface EvalResult {
   code: number | null;

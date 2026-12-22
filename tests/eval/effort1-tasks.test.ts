@@ -3,8 +3,7 @@ import { spawnSync } from "../child-env.js";
 import { cpSync, existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { makeFakeExecutable } from "../run/engine-fixture.js";
-import { REPO_ROOT, runEval, tempDir } from "./helpers.js";
+import { makeFakeExecutable, REPO_ROOT, runEval, tempDir } from "./helpers.js";
 
 beforeAll(makeFakeExecutable);
 
@@ -45,7 +44,7 @@ interface Try {
 
 /** One eval run of one task with one fake script; returns the single try. */
 function evalRun(id: string, kind: "pass" | "break"): Try[] {
-  const r = runEval(["--task", id, "--yes", "--k", "1"], { fakeScript: join(SCRIPTS, `${id}.${kind}.json`) });
+  const r = runEval(["--runner", "--task", id, "--yes", "--k", "1"], { fakeScript: join(SCRIPTS, `${id}.${kind}.json`) });
   expect(r.code, r.stdout + r.stderr).toBe(0);
   const files = readdirSync(r.outDir).filter((f) => f.endsWith(".json"));
   expect(files.length).toBe(1);
@@ -59,7 +58,7 @@ describe("effort1 AC-25: the rename-many and auth-boundary eval tasks", () => {
     const taskDir = join(TASKS_DIR, id);
 
     it(`effort1 AC-25: ${id} task.json is valid: task, cell ${row.cell}, expect finished, answers ["a"]`, () => {
-      const r = runEval(["--tasks-dir", TASKS_DIR, "--task", id]);
+      const r = runEval(["--runner", "--tasks-dir", TASKS_DIR, "--task", id]);
       // A valid task reaches the start question; with no terminal the runner then says "not started".
       expect(r.stderr).toBe("not started\n");
       expect(r.code).toBe(1);
@@ -100,6 +99,9 @@ describe("effort1 AC-25: the rename-many and auth-boundary eval tasks", () => {
       const t = sh("/bin/sh", ["-c", cmd as string], dir);
       expect(t.status, `${t.stdout}\n${t.stderr}`).toBe(0);
     });
+
+    // The pass and break scripts of auth-boundary need the route of its cell: they are in driver-tries.test.ts.
+    if (id === "auth-boundary") continue;
 
     it(`effort1 AC-25: ${id}.pass.json makes the try pass`, () => {
       const tries = evalRun(id, "pass");

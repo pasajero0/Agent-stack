@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkLinks, expectOne } from "./link-check.js";
 
 // m7: read the raw files under templates/claude and parse the frontmatter here, with no YAML dependency.
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -85,23 +86,6 @@ function checkAgentName(file: string, text: string): string[] {
   return name === expected ? [] : [`${file}: rule "agent name equals its file name without .md" broken (${name ?? "none"})`];
 }
 
-// m8: skip URL schemes, '#' anchors, code spans and fenced blocks; remove a '#fragment'; resolve from `dir`,
-// the SKILL.md folder. `exists` is a parameter so the check stays pure in its tests.
-function checkLinks(file: string, text: string, dir: string, exists: (path: string) => boolean = existsSync): string[] {
-  const body = text
-    .replace(/^ {0,3}(```|~~~)[\s\S]*?^ {0,3}\1[^\n]*$/gm, "")
-    .replace(/(`+)[^\n]*?\1/g, "");
-  const out: string[] = [];
-  for (const m of body.matchAll(/\[[^\]]*\]\(\s*<?([^)\s>]+)>?[^)]*\)/g)) {
-    const target = m[1];
-    if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("#") || target.startsWith("/")) continue;
-    const path = target.split("#")[0];
-    if (!exists(resolve(dir, path)))
-      out.push(`${file}: rule "a relative link points to an existing file" broken (${target})`);
-  }
-  return out;
-}
-
 function checkAll(f: Shipped, exists: (path: string) => boolean = existsSync): string[] {
   return [
     ...checkSize(f.file, f.text),
@@ -126,13 +110,6 @@ function shipped(): Shipped[] {
     files.push({ file: `templates/claude/agents/${f}`, kind: "agent", folder: "", dir: agents, text: readFileSync(join(agents, f), "utf8") });
   }
   return files;
-}
-
-/** Asserts that exactly one message came out, and that it names the file and the rule. */
-function expectOne(messages: string[], file: string, rule: string): void {
-  expect(messages).toHaveLength(1);
-  expect(messages[0]).toContain(`${file}: rule "`);
-  expect(messages[0]).toContain(rule);
 }
 
 describe("checks1 skill and agent files", () => {
@@ -163,10 +140,9 @@ describe("checks1 skill and agent files", () => {
     const only = (want: string) => (p: string): boolean => (seen.push(p), p === want);
     expect(checkLinks(file, "[f](../other/ref.md#part)", dir, only(join(root, "skills", "other", "ref.md")))).toEqual([]);
     expect(seen).toEqual([join(root, "skills", "other", "ref.md")]);
-    // with the real file system: spec/template.md exists next to spec/SKILL.md, not next to drive/SKILL.md
+    // with the real file system: spec/template.md exists next to spec/SKILL.md
     expect(checkLinks(file, "[t](template.md)", join(root, "skills", "spec"))).toEqual([]);
     expect(checkLinks(file, "[n](../../_normative.md#x)", join(root, "skills", "spec"))).toEqual([]);
-    expectOne(checkLinks(file, "[t](template.md)", join(root, "skills", "drive")), file, "a relative link points to an existing file");
   });
 
   it("checks1 AC-2: each rule reports a message naming the file and the rule", () => {

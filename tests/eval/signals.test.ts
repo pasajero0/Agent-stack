@@ -2,13 +2,9 @@
 import { spawn } from "../child-env.js";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
-import { makeFakeExecutable } from "../run/engine-fixture.js";
-import { copyEvalScript, EVAL_SCRIPT, FAKE, tempDir } from "./helpers.js";
-
-beforeAll(makeFakeExecutable);
-
-type Json = Record<string, unknown>;
+import { describe, expect, it } from "vitest";
+import { EVAL_SCRIPT, FAKE, makeFakeExecutable, tempDir } from "./helpers.js";
+import { answerLine, journalOf, runnerTasks, stepLine, stubEnv, stubRoot, TESTABLE } from "./runner-helpers.js";
 
 interface Try {
   n: number;
@@ -31,94 +27,24 @@ interface Ran {
   ms: number;
 }
 
-function tasksDir(check: string, expectOutcome = "gate:accept"): string {
-  const dir = tempDir();
-  const fixture = join(dir, "t1", "fixture");
-  mkdirSync(fixture, { recursive: true });
-  writeFileSync(join(fixture, "a.txt"), "a\n");
-  writeFileSync(
-    join(dir, "t1", "task.json"),
-    JSON.stringify({ mode: "task", description: "Change the a file", fixture: "fixture", check, expect: expectOutcome }),
-  );
-  return dir;
+const ID = "r-20260101-000000";
+
+function tasksDir(check: string): string {
+  return runnerTasks(["t1"], { task: { check } });
 }
 
-/** A sleeping implement response of the fake claude. */
-const sleeping = (): Json => ({
-  expectRole: "implement",
-  expectModel: "sonnet",
-  sleepMs: 120_000,
-  writes: { "a.txt": "b\n" },
-  output: { status: "DONE", report: "changed a", commit: { type: "fix", subject: "Change the a file." }, needsHumanDecision: [] },
-});
-
-/** A sleeping plan response of the fake claude: the plan call of a task run takes only a response with expectRole plan. */
-const sleepingPlan = (): Json => ({
-  expectRole: "plan",
-  sleepMs: 120_000,
-  output: { summary: "the task brief", tasks: [], needsHumanDecision: [] },
-});
-
-/**
- * A claude wrapper that logs "<pid> <cwd>" and then becomes the fake (exec keeps the pid).
- * The `--version` call that records the run environment (checks1 AC-3) is not logged: it ends at once.
- */
-function claudeWrapper(pidLog: string): string {
-  const file = join(tempDir(), "claude");
-  writeFileSync(file, `#!/bin/sh\n[ "$1" = "--version" ] || echo "$$ $PWD" >> '${pidLog}'\nexec '${process.execPath}' '${FAKE}' "$@"\n`, { mode: 0o755 });
-  return file;
-}
-
-/** A copy of the eval script in a fake repo root whose bin/cli.mjs is a stub (STUB_MODE picks its behaviour). */
-function stubRoot(): string {
-  const root = tempDir();
-  for (const d of ["bin", "dist"]) mkdirSync(join(root, d));
-  copyEvalScript(root);
-  writeFileSync(join(root, "dist", "index.js"), "");
-  writeFileSync(join(root, "package.json"), JSON.stringify({ version: "0.0.0" }));
-  writeFileSync(
-    join(root, "bin", "cli.mjs"),
-    `import { spawn } from "node:child_process";
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
-const a = process.argv.slice(2);
-const mode = process.env.STUB_MODE;
-if (process.env.STUB_LOG) appendFileSync(process.env.STUB_LOG, JSON.stringify(a) + "\\n");
-/** A grandchild in this process group; its pid goes to STUB_PIDS. */
-const hang = () => {
-  const c = spawn("sleep", ["120"], { stdio: "ignore" });
-  appendFileSync(process.env.STUB_PIDS, c.pid + "\\n");
-  setInterval(() => {}, 1000);
-};
-if (a[0] === "generate") {
-  if (mode === "hang-generate") hang();
-  else process.exit(0);
-} else {
-  mkdirSync(".claude/tmp/runs/r-20260101-000000", { recursive: true });
-  const run = { status: "waiting", next: "gate:accept", costUsd: 0.25, costUnknownCalls: 1 };
-  writeFileSync(".claude/tmp/runs/r-20260101-000000/run.json", JSON.stringify(run));
-  if (mode === "deaf-driver") {
-    process.on("SIGTERM", () => {});
-    hang();
-  } else process.exit(3);
-}
-`,
-  );
-  return join(root, "scripts", "eval.mjs");
-}
-
-function fakeScript(responses: Json[]): string {
-  const file = join(tempDir(), "script.json");
-  writeFileSync(file, JSON.stringify(responses));
-  return file;
-}
+/** A journal with one role call of a known cost and one of an unknown cost. */
+const costs = (): string => journalOf(stepLine("implementer", { cost: 0.25 }), stepLine("code-reviewer", { cost: null }), answerLine("done"));
+/** A try of the stub that writes its run folder, then does what `env` says. */
+const stubbed = (env: Record<string, string>): Record<string, string> => ({ ...stubEnv([{ id: ID, journal: costs() }], 0), ...env });
 
 /** Starts the eval runner; `onStart` may send it a signal. */
-function startEval(args: string[], env: Record<string, string>, script = EVAL_SCRIPT) {
+function startEval(args: string[], env: Record<string, string>, script = stubRoot()) {
   const outDir = join(tempDir(), "out");
   mkdirSync(outDir, { recursive: true });
   const started = Date.now();
   const child = spawn(process.execPath, [script, ...args, "--out", outDir], {
-    env: { ...process.env, AGENT_STACK_CLAUDE: FAKE, FAKE_CLAUDE_DEFAULT_REVIEW: "1", ...env },
+    env: { ...process.env, ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let stdout = "";
@@ -150,6 +76,9 @@ const alive = (pid: number): boolean => {
 const pids = (file: string): number[] =>
   existsSync(file) ? readFileSync(file, "utf8").trim().split("\n").filter((l) => l !== "").map((l) => Number(l.split(" ")[0])) : [];
 
+/** The calls of the stub that start a try. */
+const starts = (log: string): number => readFileSync(log, "utf8").split("\n").filter((l) => l.includes('"start"')).length;
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function waitFor(test: () => boolean, ms = 40_000): Promise<void> {
@@ -168,14 +97,12 @@ async function expectDead(list: number[]): Promise<void> {
 }
 
 describe("eval runner try timeout", () => {
-  it("evals1 AC-14: a timeout in the driver sends SIGTERM, records error timeout with no check, takes the cost from the run file and goes on", async () => {
+  it("evals1 AC-14: a timeout in the runner sends SIGTERM, records error timeout with no check, takes the cost from the journal and goes on", async () => {
     const probe = tempDir();
-    const pidLog = join(probe, "pids");
+    const termed = join(probe, "termed");
     const dir = tasksDir(`echo x >> ${probe}/checked`);
-    const { done } = startEval(["--tasks-dir", dir, "--k", "2", "--yes", "--keep", "--timeout-min", "0.15"], {
-      AGENT_STACK_CLAUDE: claudeWrapper(pidLog),
-      FAKE_CLAUDE_SCRIPT: fakeScript([sleeping(), sleeping()]),
-    });
+    const env = stubbed({ STUB_HANG: join(probe, "hang"), STUB_TERM: termed });
+    const { done } = startEval(["--runner", "--tasks-dir", dir, "--k", "2", "--yes", "--keep", "--timeout-min", "0.15"], env);
     const r = await done;
     expect(r.code, r.stdout + r.stderr).toBe(0);
     const t = tries(r.outDir);
@@ -183,32 +110,27 @@ describe("eval runner try timeout", () => {
     const kept = [...r.stdout.matchAll(/ · kept (\S+)/g)].map((m) => m[1] ?? "");
     expect(kept.length).toBe(2);
     t.forEach((x, i) => {
-      expect(x).toMatchObject({ outcome: "error", error: "timeout", check: null, pass: false });
-      expect(x.runId).toEqual(expect.any(String));
-      const run = JSON.parse(readFileSync(join(kept[i] ?? "", ".claude", "tmp", "runs", x.runId ?? "", "run.json"), "utf8")) as Json;
-      expect(x.costUsd).toBe(typeof run.costUsd === "number" ? Math.round(run.costUsd * 100) / 100 : 0);
-      expect(x.costUnknownCalls).toBe(typeof run.costUnknownCalls === "number" ? run.costUnknownCalls : 0);
+      expect(x).toMatchObject({ outcome: "error", error: "timeout", check: null, pass: false, runId: ID, costUsd: 0.25, costUnknownCalls: 1 });
+      expect(existsSync(join(kept[i] ?? "", ".claude", "tmp", "workflow-runs", ID, "journal.jsonl"))).toBe(true);
     });
     expect(existsSync(join(probe, "checked"))).toBe(false);
     expect(r.stdout).toContain("t1 1/2: error · check - · fail · ");
     expect(r.stdout).toContain("t1 2/2: error · check - · fail · ");
-    await expectDead(pids(pidLog));
+    expect(pids(termed).length).toBe(2);
+    await expectDead(pids(termed));
   }, 120_000);
 
-  it("evals1 AC-14: a driver that ignores SIGTERM gets SIGKILL to its process group after 10 s", async () => {
+  it("evals1 AC-14: a start that ignores SIGTERM gets SIGKILL to its process group after 10 s", async () => {
     const probe = tempDir();
     const stubPids = join(probe, "pids");
     const dir = tasksDir(`touch ${probe}/checked`);
-    const { done } = startEval(
-      ["--tasks-dir", dir, "--k", "1", "--yes", "--timeout-min", "0.05"],
-      { STUB_MODE: "deaf-driver", STUB_PIDS: stubPids },
-      stubRoot(),
-    );
+    const env = stubbed({ STUB_DEAF: "1", STUB_PIDS: stubPids });
+    const { done } = startEval(["--runner", "--tasks-dir", dir, "--k", "1", "--yes", "--timeout-min", "0.05"], env);
     const r = await done;
     expect(r.code, r.stdout + r.stderr).toBe(0);
     expect(r.ms).toBeGreaterThanOrEqual(13_000);
     expect(tries(r.outDir)[0]).toMatchObject({
-      outcome: "error", error: "timeout", check: null, pass: false, runId: "r-20260101-000000", costUsd: 0.25, costUnknownCalls: 1,
+      outcome: "error", error: "timeout", check: null, pass: false, runId: ID, costUsd: 0.25, costUnknownCalls: 1,
     });
     expect(existsSync(join(probe, "checked"))).toBe(false);
     await expectDead(pids(stubPids));
@@ -217,12 +139,12 @@ describe("eval runner try timeout", () => {
   it("evals1 AC-14: a timeout in the check sends SIGKILL to its process group and records check null", async () => {
     const probe = tempDir();
     const dir = tasksDir(`sleep 120 & echo $! > ${probe}/pids; wait`);
-    const { done } = startEval(["--tasks-dir", dir, "--k", "1", "--yes", "--timeout-min", "0.05"], { STUB_MODE: "gates" }, stubRoot());
+    const { done } = startEval(["--runner", "--tasks-dir", dir, "--k", "1", "--yes", "--timeout-min", "0.05"], stubbed({}));
     const r = await done;
     expect(r.code, r.stdout + r.stderr).toBe(0);
     expect(r.ms).toBeLessThan(13_000);
     expect(tries(r.outDir)[0]).toMatchObject({
-      outcome: "error", error: "timeout", check: null, pass: false, runId: "r-20260101-000000", costUsd: 0.25, costUnknownCalls: 1,
+      outcome: "error", error: "timeout", check: null, pass: false, runId: ID, costUsd: 0.25, costUnknownCalls: 1,
     });
     expect(r.stdout).toContain("t1 1/1: error · check - · fail · ");
     await expectDead(pids(join(probe, "pids")));
@@ -231,13 +153,9 @@ describe("eval runner try timeout", () => {
   it("evals1 AC-14: a timeout in prepare records timeout and durationSec 0, starts no driver, and goes on", async () => {
     const probe = tempDir();
     const stubPids = join(probe, "pids");
-    const log = join(probe, "log");
     const dir = tasksDir(`touch ${probe}/checked`);
-    const { done } = startEval(
-      ["--tasks-dir", dir, "--k", "2", "--yes", "--timeout-min", "0.03"],
-      { STUB_MODE: "hang-generate", STUB_PIDS: stubPids, STUB_LOG: log },
-      stubRoot(),
-    );
+    const env = stubbed({ STUB_GENERATE_HANG: "1", STUB_PIDS: stubPids });
+    const { done } = startEval(["--runner", "--tasks-dir", dir, "--k", "2", "--yes", "--timeout-min", "0.03"], env);
     const r = await done;
     expect(r.code, r.stdout + r.stderr).toBe(0);
     const t = tries(r.outDir);
@@ -245,7 +163,8 @@ describe("eval runner try timeout", () => {
     for (const x of t) {
       expect(x).toMatchObject({ outcome: "error", error: "timeout", check: null, pass: false, runId: null, durationSec: 0, costUsd: 0 });
     }
-    expect(readFileSync(log, "utf8")).not.toContain('"run"');
+    expect(readFileSync(env.STUB_LOG ?? "", "utf8")).toContain('"generate"');
+    expect(starts(env.STUB_LOG ?? "")).toBe(0);
     expect(existsSync(join(probe, "checked"))).toBe(false);
     await expectDead(pids(stubPids));
   }, 60_000);
@@ -258,16 +177,15 @@ describe("eval runner signals", () => {
     ["SIGHUP", 129],
   ];
 
-  it.each(SIGNALS)("evals1 AC-16: %s stops the driver, removes the temp copy, writes no results file and exits %i", async (sig, code) => {
+  it.each(SIGNALS)("evals1 AC-16: %s stops the start, removes the temp copy, writes no results file and exits %i", async (sig, code) => {
     const probe = tempDir();
-    const pidLog = join(probe, "pids");
+    const hang = join(probe, "hang");
+    const termed = join(probe, "termed");
     const dir = tasksDir(`touch ${probe}/checked`);
-    const { child, done } = startEval(["--tasks-dir", dir, "--k", "2", "--yes"], {
-      AGENT_STACK_CLAUDE: claudeWrapper(pidLog),
-      FAKE_CLAUDE_SCRIPT: fakeScript([sleepingPlan(), sleeping(), sleeping()]),
-    });
-    await waitFor(() => pids(pidLog).length > 0);
-    const cwd = readFileSync(pidLog, "utf8").trim().split(" ").slice(1).join(" ");
+    const env = stubbed({ STUB_HANG: hang, STUB_TERM: termed });
+    const { child, done } = startEval(["--runner", "--tasks-dir", dir, "--k", "2", "--yes"], env);
+    await waitFor(() => existsSync(hang) && readFileSync(hang, "utf8").includes(" "));
+    const [pid, cwd] = readFileSync(hang, "utf8").split(" ") as [string, string];
     expect(existsSync(cwd)).toBe(true);
     child.kill(sig);
     const r = await done;
@@ -275,34 +193,32 @@ describe("eval runner signals", () => {
     expect(readdirSync(r.outDir)).toEqual([]);
     expect(existsSync(cwd)).toBe(false);
     expect(existsSync(join(probe, "checked"))).toBe(false);
-    // One process: the plan call is the sleeping call, so the signal arrives before the implement call starts.
-    expect(pids(pidLog).length).toBe(1);
-    await expectDead(pids(pidLog));
+    // One start: the signal stops the loop before the second try.
+    expect(starts(env.STUB_LOG ?? "")).toBe(1);
+    expect(pids(termed)).toEqual([Number(pid)]);
+    await expectDead([Number(pid)]);
   }, 60_000);
 
   it("evals1 AC-16: with --keep a signal keeps the temp copy of the try that runs", async () => {
     const probe = tempDir();
-    const pidLog = join(probe, "pids");
+    const hang = join(probe, "hang");
     const dir = tasksDir("true");
-    const { child, done } = startEval(["--tasks-dir", dir, "--k", "1", "--yes", "--keep"], {
-      AGENT_STACK_CLAUDE: claudeWrapper(pidLog),
-      FAKE_CLAUDE_SCRIPT: fakeScript([sleeping()]),
-    });
-    await waitFor(() => pids(pidLog).length > 0);
-    const cwd = readFileSync(pidLog, "utf8").trim().split(" ").slice(1).join(" ");
+    const { child, done } = startEval(["--runner", "--tasks-dir", dir, "--k", "1", "--yes", "--keep"], stubbed({ STUB_HANG: hang }));
+    await waitFor(() => existsSync(hang) && readFileSync(hang, "utf8").includes(" "));
+    const [pid, cwd] = readFileSync(hang, "utf8").split(" ") as [string, string];
     child.kill("SIGINT");
     const r = await done;
     expect(r.code, r.stdout + r.stderr).toBe(130);
     expect(readdirSync(r.outDir)).toEqual([]);
     expect(existsSync(cwd)).toBe(true);
-    await expectDead(pids(pidLog));
+    await expectDead([Number(pid)]);
   }, 60_000);
 
   it("evals1 AC-16: a signal during the check sends SIGKILL to its process group and exits 128 + the signal number", async () => {
     const probe = tempDir();
     const pidFile = join(probe, "pids");
     const dir = tasksDir(`sleep 120 & echo $! > ${pidFile}; wait`);
-    const { child, done } = startEval(["--tasks-dir", dir, "--k", "1", "--yes"], { STUB_MODE: "gates" }, stubRoot());
+    const { child, done } = startEval(["--runner", "--tasks-dir", dir, "--k", "1", "--yes"], stubbed({}));
     await waitFor(() => pids(pidFile).length > 0);
     child.kill("SIGTERM");
     const r = await done;
@@ -310,4 +226,46 @@ describe("eval runner signals", () => {
     expect(readdirSync(r.outDir)).toEqual([]);
     await expectDead(pids(pidFile));
   }, 60_000);
+});
+
+describe("eval runner signals with the real program", () => {
+  /** The fake claude behind a shell that first writes "<its pid> <the pid of its parent>"; `exec` keeps the pid. */
+  function claudeWrapper(pidLog: string): string {
+    const file = join(tempDir(), "claude");
+    writeFileSync(file, `#!/bin/sh\n[ "$1" = "--version" ] || echo "$$ $PPID" >> '${pidLog}'\nexec '${process.execPath}' '${FAKE}' "$@"\n`, { mode: 0o755 });
+    return file;
+  }
+
+  it("evals1 AC-16: SIGTERM stops the real start, and no claude process stays", async () => {
+    makeFakeExecutable();
+    const probe = tempDir();
+    const pidLog = join(probe, "pids");
+    const script = join(probe, "script.json");
+    writeFileSync(script, JSON.stringify([{ expectRole: "implement", sleepMs: 120_000, output: {} }]));
+    const dir = runnerTasks(["t1"], { files: TESTABLE });
+    const env = { AGENT_STACK_CLAUDE: claudeWrapper(pidLog), FAKE_CLAUDE_SCRIPT: script };
+    const { child, done } = startEval(["--runner", "--tasks-dir", dir, "--k", "1", "--yes"], env, EVAL_SCRIPT);
+    let ended = false;
+    void done.then(() => (ended = true));
+    /** The pid of the fake claude and of the start that called it, once the whole line is written. */
+    const written = (): number[] => (existsSync(pidLog) && readFileSync(pidLog, "utf8").endsWith("\n") ? readFileSync(pidLog, "utf8").trim().split(/\s+/).map(Number) : []);
+    try {
+      await waitFor(() => written().length > 0 || ended);
+      const [claude] = written();
+      expect(claude, "the fake claude never started").toBeDefined();
+      expect(alive(claude as number)).toBe(true);
+      child.kill("SIGTERM");
+      await waitFor(() => !alive(claude as number), 10_000).catch(() => undefined);
+      expect(alive(claude as number), `the fake claude ${claude} is still alive`).toBe(false);
+      await waitFor(() => ended, 20_000);
+      expect((await done).code).toBe(143);
+    } finally {
+      // End what this test started, also after a failure: the eval first, so it stops its own children.
+      if (!ended) {
+        child.kill("SIGTERM");
+        await waitFor(() => ended, 15_000).catch(() => child.kill("SIGKILL"));
+      }
+      for (const pid of written()) if (pid > 1 && alive(pid)) process.kill(pid, "SIGKILL");
+    }
+  }, 90_000);
 });
