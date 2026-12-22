@@ -2,7 +2,7 @@
  * What one role call is given: the target, the fuse (AC-35), the limits and the call spec. Used by `call.ts` and
  * `call-attempt.ts`.
  */
-import type { CallCommands, CallSpec, Model } from "../../adapters/claude/types.js";
+import type { CallCommands, CallSpec, Model } from "../../../adapters/claude/types.js";
 import { roleSchemas } from "../../core/rules/schemas.js";
 import type { Role, RunFile } from "../../core/types/types.js";
 import type { Ctx } from "../../adapters/run/context.js";

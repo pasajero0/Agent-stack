@@ -1,6 +1,6 @@
 /** The prompt of one call. The rules of the role are its agent file; the rest is the facts of this task. */
-import { allowedCommandLines } from "../run/adapters/claude/args.js";
-import type { CallCommands } from "../run/adapters/claude/types.js";
+import { allowedCommandLines } from "../adapters/claude/args.js";
+import type { CallCommands } from "../adapters/claude/types.js";
 import { cleanCommand } from "../run/core/config/allow-list.js";
 import { codemapBlocks, dataNotice, dataTag, loadAgent, portabilityLines } from "../adapters/prompts/prompt-load.js";
 import { currentBranch } from "../adapters/git/git.js";

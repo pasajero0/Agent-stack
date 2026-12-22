@@ -89,7 +89,7 @@
       "count": 1
     }
   },
-  "src/run/adapters/claude/claude.ts": {
+  "src/adapters/claude/claude.ts": {
     "complexity": {
       "count": 2
     },

@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | gate | `src/run/flows/gates/` | `StepKind`, `GATES` in `src/run/core/rules/transitions.ts`; `recordGate` in `scripts/arch/entry.mjs` |
 | check | `src/run/blocks/check/` | `driverCheck` in `scripts/arch/entry.mjs` |
-| role | `src/run/adapters/prompts/` (its prompt; a role is a definition, not a new file in src/run/blocks/role/, ADR 0019 §2) | `ROLES` in `src/run/core/config/lists.ts`; `roleSchemas` in `src/run/core/rules/role-schemas.ts`; `ROLE_TOOLS` in `src/run/adapters/claude/args.ts`; `CALL_ROLES` in `src/run/reports/stats/calls.ts` |
+| role | `src/run/adapters/prompts/` (its prompt; a role is a definition, not a new file in src/run/blocks/role/, ADR 0019 §2) | `ROLES` in `src/run/core/config/lists.ts`; `roleSchemas` in `src/run/core/rules/role-schemas.ts`; `ROLE_TOOLS` in `src/adapters/claude/args.ts`; `CALL_ROLES` in `src/run/reports/stats/calls.ts` |
 | limit reason | `src/run/core/types/` | `LimitReason` in `src/run/core/types/types.ts` |
 | setting or limit value | `src/run/core/config/` | `DEFAULTS` in `src/run/core/config/config.ts` (a gates.json key, never a constant next to logic) |
 | report | `src/run/reports/stats/` or `src/run/reports/metrics/` | none |
@@ -62,11 +62,14 @@ Layer: —
 
 Layer: adapters take only adapters, helpers and shared
 
+- `args.ts` — The arguments of one Claude call: the scope, the child's env, and the argv (without the binary).
 - `call-result.ts` — Classifying the parsed `result` event of one Claude call: how the call ended, and its name in the stats.
+- `claude.ts` — Starting Claude Code for one role and classifying how the call ended.
 - `result.ts` — Reading the result of one Claude call: the stream events, the last `result` event, and how the call ended.
 - `stream-lines.ts` — Pure parsers of a claude stream: whole lines out of chunks, and one line per tool a role starts.
 - `test-permissions.ts` — Q1: the implement role's Bash permission for `commands.testFile`: test file paths only, never a folder.
 - `types-call.ts` — How one Claude call ended.
+- `types.ts` — The types of one Claude call: what it is given (`CallSpec`, `CallIo`, `CallScope`).
 
 ### src/adapters/env
 
@@ -219,14 +222,6 @@ Layer: roles takes guards, switchboard
 - `prompt.ts` — The prompt of one call.
 - `trace.ts` — The trace of the calls of a run: one JSON line per tool line of a role, written as it happens; and what the call record says about tokens.
 - `write-rules.ts` — The lines of a writer's prompt about what it may write; the runner checks the same rules after the call.
-
-### src/run/adapters/claude
-
-Layer: driver adapters import core and adapters
-
-- `args.ts` — The arguments of one Claude call: the scope, the child's env, and the argv (without the binary).
-- `claude.ts` — Starting Claude Code for one role and classifying how the call ended.
-- `types.ts` — The types of one Claude call: what it is given (`CallSpec`, `CallIo`, `CallScope`).
 
 ### src/run/adapters/env
 
@@ -545,6 +540,7 @@ Layer: helpers take nothing
 
 - src → src/commands: 16
 - src → src/shared: 1
+- src/adapters/claude → src/adapters/process: 2
 - src/adapters/claude → src/utils: 3
 - src/adapters/env → src/adapters/git: 1
 - src/adapters/git → src/shared: 1
@@ -594,18 +590,16 @@ Layer: helpers take nothing
 - src/journal → src/switchboard: 1
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1
+- src/roles → src/adapters/claude: 2
 - src/roles → src/adapters/git: 2
 - src/roles → src/adapters/process: 1
 - src/roles → src/adapters/prompts: 2
 - src/roles → src/guards: 3
-- src/roles → src/run/adapters/claude: 2
 - src/roles → src/run/adapters/prompts: 1
 - src/roles → src/run/core/config: 2
 - src/roles → src/run/core/rules: 3
 - src/roles → src/switchboard: 5
 - src/roles → src/utils: 1
-- src/run/adapters/claude → src/adapters/claude: 4
-- src/run/adapters/claude → src/adapters/process: 2
 - src/run/adapters/env → src/run/core/rules: 2
 - src/run/adapters/env → src/run/core/run-file: 1
 - src/run/adapters/env → src/shared: 1
@@ -618,8 +612,8 @@ Layer: helpers take nothing
 - src/run/adapters/process → src/run/core/config: 1
 - src/run/adapters/process → src/run/core/rules: 1
 - src/run/adapters/process → src/run/core/run-file: 3
+- src/run/adapters/prompts → src/adapters/claude: 1
 - src/run/adapters/prompts → src/adapters/prompts: 3
-- src/run/adapters/prompts → src/run/adapters/claude: 1
 - src/run/adapters/prompts → src/run/adapters/run: 1
 - src/run/adapters/prompts → src/run/core/config: 1
 - src/run/adapters/prompts → src/run/core/rules: 1
@@ -646,8 +640,8 @@ Layer: helpers take nothing
 - src/run/blocks/gate → src/run/adapters/run: 2
 - src/run/blocks/gate → src/run/core/rules: 2
 - src/run/blocks/gate → src/shared: 2
+- src/run/blocks/role → src/adapters/claude: 1
 - src/run/blocks/role → src/adapters/git: 1
-- src/run/blocks/role → src/run/adapters/claude: 1
 - src/run/blocks/role → src/run/adapters/process: 2
 - src/run/blocks/role → src/run/adapters/run: 3
 - src/run/blocks/role → src/run/core/rules: 4

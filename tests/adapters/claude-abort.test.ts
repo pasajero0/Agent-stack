@@ -4,11 +4,11 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { callClaude } from "../../src/run/adapters/claude/claude.js";
-import type { CallSpec, CallIo } from "../../src/run/adapters/claude/types.js";
+import { callClaude } from "../../src/adapters/claude/claude.js";
+import type { CallSpec, CallIo } from "../../src/adapters/claude/types.js";
 
 // Q1: moved out of claude.test.ts into the slow group: it starts a child process and a grandchild.
-const FAKE = fileURLToPath(new URL("./fake-claude.mjs", import.meta.url));
+const FAKE = fileURLToPath(new URL("../helpers/fake-claude.mjs", import.meta.url));
 const SCHEMA = { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] };
 
 const impl = (): CallSpec => ({

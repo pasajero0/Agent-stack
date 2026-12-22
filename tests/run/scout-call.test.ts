@@ -8,11 +8,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { buildArgs } from "../../src/run/adapters/claude/args.js";
-import type { CallScope, CallSpec } from "../../src/run/adapters/claude/types.js";
+import { buildArgs } from "../../src/adapters/claude/args.js";
+import type { CallScope, CallSpec } from "../../src/adapters/claude/types.js";
 import { roleSchemas, validateOutput } from "../../src/run/core/rules/schemas.js";
 
-const FAKE = fileURLToPath(new URL("./fake-claude.mjs", import.meta.url));
+const FAKE = fileURLToPath(new URL("../helpers/fake-claude.mjs", import.meta.url));
 const SCOPE: CallScope = { mcpConfig: '{"mcpServers":{}}', userClaudeMd: "/home/u/.claude/CLAUDE.md" };
 
 const scout = (over: Partial<Extract<CallSpec, { role: "scout" }>> = {}): CallSpec => ({

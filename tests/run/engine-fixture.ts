@@ -8,7 +8,7 @@ import type { ProcessIo } from "../../src/run/adapters/process/leftovers.js";
 import { listRuns, readRunStrict } from "../../src/run/core/run-file/store.js";
 import type { RunFile } from "../../src/run/core/types/types.js";
 
-export const FAKE = fileURLToPath(new URL("./fake-claude.mjs", import.meta.url));
+export const FAKE = fileURLToPath(new URL("../helpers/fake-claude.mjs", import.meta.url));
 /** Above any pid_max: a lock with this pid belongs to a dead driver, so the run reads as interrupted. */
 export const DEAD_PID = 4_999_999;
 

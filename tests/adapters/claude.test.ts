@@ -4,17 +4,17 @@ import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { join } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { callClaude } from "../../src/run/adapters/claude/claude.js";
-import { buildArgs, callScope, PROJECT_ONLY_ENV } from "../../src/run/adapters/claude/args.js";
+import { callClaude } from "../../src/adapters/claude/claude.js";
+import { buildArgs, callScope, PROJECT_ONLY_ENV } from "../../src/adapters/claude/args.js";
 import { DENIAL_MAX, denialLine } from "../../src/adapters/claude/call-result.js";
-import type { CallSpec, CallIo, CallScope } from "../../src/run/adapters/claude/types.js";
+import type { CallSpec, CallIo, CallScope } from "../../src/adapters/claude/types.js";
 import type { Role } from "../../src/run/core/types/types.js";
 
 type Commands = { test: string; lint: string; verify: string };
 type Common = Pick<CallSpec, "model" | "maxTurns" | "schema" | "budgetUsd">;
 const NO_COMMANDS: Commands = { test: "", lint: "", verify: "" };
 
-const FAKE = fileURLToPath(new URL("./fake-claude.mjs", import.meta.url));
+const FAKE = fileURLToPath(new URL("../helpers/fake-claude.mjs", import.meta.url));
 const SCHEMA = { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] };
 const SCOPE: CallScope = { mcpConfig: '{"mcpServers":{}}', userClaudeMd: "/home/u/.claude/CLAUDE.md" };
 const FORBIDDEN = ["--bare", "bypassPermissions", "--dangerously-skip-permissions", "disableAllHooks"];

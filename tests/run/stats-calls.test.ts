@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { readCalls } from "../../src/run/reports/stats/calls.js";
 import type { RunFile } from "../../src/run/core/types/types.js";
 
-// Result objects as in tests/run/claude.test.ts.
+// Result objects as in tests/adapters/claude.test.ts.
 const OK_REVIEW = {
   type: "result", subtype: "success", is_error: false, num_turns: 2, total_cost_usd: 0.1,
   structured_output: { spec: "pass", quality: "pass", verifyProves: true, findings: [] },

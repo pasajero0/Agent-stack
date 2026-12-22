@@ -27,7 +27,7 @@ const SLOW = [
   "tests/run/metrics-archive.test.ts",
   // Q1: run-stdout-flush spawns node; the abort signal test spawns the fake claude and a grandchild.
   "tests/run/run-stdout-flush.test.ts",
-  "tests/run/claude-abort.test.ts",
+  "tests/adapters/claude-abort.test.ts",
   // runstats1: builds the command with tsup and runs it in a child that is killed after 8 s (a FIFO must not hang it).
   "tests/journal/runstats1-fifo.test.ts",
   // start-built-cli: builds the command with tsup (a clean checkout has no dist/) and runs it in child processes.

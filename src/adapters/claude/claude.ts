@@ -7,14 +7,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { execa } from "execa";
-import { lineSplitter, toolLines } from "../../../adapters/claude/stream-lines.js";
+import { lineSplitter, toolLines } from "./stream-lines.js";
 import { BASH_STAYS_IN_PROJECT, buildArgs, callScope, PROJECT_ONLY_ENV } from "./args.js";
-import { LOOP_REPEATS, parseResult, trackBash, trackRepeat, type RepeatState } from "../../../adapters/claude/result.js";
-import { classify, statsKind } from "../../../adapters/claude/call-result.js";
-import type { CallOutcome } from "../../../adapters/claude/types-call.js";
+import { LOOP_REPEATS, parseResult, trackBash, trackRepeat, type RepeatState } from "./result.js";
+import { classify, statsKind } from "./call-result.js";
+import type { CallOutcome } from "./types-call.js";
 import type { CallIo, CallSpec } from "./types.js";
-import { insideOuterSandbox, NO_TOKEN_MESSAGE, outerSandboxEnv } from "../../../adapters/process/outer-sandbox.js";
-import { trackGroup } from "../../../adapters/process/process-group.js";
+import { insideOuterSandbox, NO_TOKEN_MESSAGE, outerSandboxEnv } from "../process/outer-sandbox.js";
+import { trackGroup } from "../process/process-group.js";
 
 /**
  * Runs one Claude call: prompt on stdin, `AGENT_STACK_RUN` and `AGENT_STACK_OWNER` set; records `calls/<n>-<role>.json`.

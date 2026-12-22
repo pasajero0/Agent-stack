@@ -3,9 +3,9 @@
  * restart (Q1), and the restart of a quiet call (Q1). Used by `call.ts`.
  */
 import { join } from "node:path";
-import { callClaude } from "../../adapters/claude/claude.js";
+import { callClaude } from "../../../adapters/claude/claude.js";
 import { ownerValue } from "../../adapters/process/leftovers.js";
-import type { Model } from "../../adapters/claude/types.js";
+import type { Model } from "../../../adapters/claude/types.js";
 import type { CallOutcome } from "../../../adapters/claude/types-call.js";
 import { parseTaskStep } from "../../core/rules/task-step.js";
 import { validateOutput } from "../../core/rules/schemas.js";

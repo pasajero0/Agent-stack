@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { Model } from "../run/adapters/claude/types.js";
+import type { Model } from "../adapters/claude/types.js";
 import { insideOuterSandbox, NO_TOKEN_MESSAGE, outerSandboxEnv } from "../adapters/process/outer-sandbox.js";
 import { loadAgent, loadPortability } from "../adapters/prompts/prompt-load.js";
 import { hint } from "../switchboard/suggest.js";

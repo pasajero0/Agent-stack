@@ -2,8 +2,8 @@
  * Prompt builders for the task roles: implement and review. Spec: docs/specs/v04/SPEC.md, "Role prompts";
  * docs/specs/taskplan1/SPEC.md, AC-10 (the task brief in a task_brief data tag).
  */
-import type { CallCommands } from "../claude/types.js";
-import { allowedCommandLines } from "../claude/args.js";
+import type { CallCommands } from "../../../adapters/claude/types.js";
+import { allowedCommandLines } from "../../../adapters/claude/args.js";
 import { reviewChangeLines } from "../../core/rules/listed-changes.js";
 import type { TestConflict } from "../../core/rules/schemas.js";
 import { PLAN_FILE } from "../run/plan-file.js";

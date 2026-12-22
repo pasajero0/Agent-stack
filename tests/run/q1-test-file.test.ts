@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { buildArgs, allowedCommandLines } from "../../src/run/adapters/claude/args.js";
-import type { CallSpec } from "../../src/run/adapters/claude/types.js";
+import { buildArgs, allowedCommandLines } from "../../src/adapters/claude/args.js";
+import type { CallSpec } from "../../src/adapters/claude/types.js";
 import { loadRunConfig } from "../../src/run/core/config/config.js";
 import { planPrompt } from "../../src/run/adapters/prompts/prompts.js";
 import { implementPrompt } from "../../src/run/adapters/prompts/prompts-task.js";

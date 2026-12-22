@@ -6,13 +6,13 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { runCheck } from "../../src/run/blocks/check/checks.js";
-import { callClaude } from "../../src/run/adapters/claude/claude.js";
-import type { CallIo } from "../../src/run/adapters/claude/types.js";
+import { callClaude } from "../../src/adapters/claude/claude.js";
+import type { CallIo } from "../../src/adapters/claude/types.js";
 import { killGroup, killLiveGroups, liveGroups } from "../../src/adapters/process/process-group.js";
 
 // Defect 49: what a check or a role call started must not outlive it.
 
-const FAKE = fileURLToPath(new URL("./fake-claude.mjs", import.meta.url));
+const FAKE = fileURLToPath(new URL("../helpers/fake-claude.mjs", import.meta.url));
 const DRIVER = fileURLToPath(new URL("./driver-hup.mjs", import.meta.url));
 const LOADER = fileURLToPath(new URL("../helpers/ts-loader.mjs", import.meta.url));
 const SCHEMA = { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] };

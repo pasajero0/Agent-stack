@@ -5,7 +5,7 @@
  * `call-attempt.ts`.
  */
 import { RunError } from "../../../shared/errors.js";
-import type { Model } from "../../adapters/claude/types.js";
+import type { Model } from "../../../adapters/claude/types.js";
 import type { Role } from "../../core/types/types.js";
 import { callOnce } from "./call-attempt.js";
 import type { CallTarget } from "./call-limits.js";

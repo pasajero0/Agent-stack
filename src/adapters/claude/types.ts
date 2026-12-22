@@ -2,7 +2,7 @@
  * The types of one Claude call: what it is given (`CallSpec`, `CallIo`, `CallScope`). How it ended (`CallOutcome`) is in core/types/types-call.ts.
  * Spec: docs/specs/v04/SPEC.md — "How Claude Code is invoked", "Result fields the driver reads".
  */
-import type { Role } from "../../core/types/types.js";
+import type { Role } from "../../run/core/types/types.js";
 
 export type Model = "opus" | "sonnet" | "haiku";
 

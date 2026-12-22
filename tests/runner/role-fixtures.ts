@@ -11,7 +11,7 @@ import type { Role } from "../../src/switchboard/types.js";
 import { defaultVerify, git, put, quiet, repo } from "./cycle-fixtures.js";
 import { ROLES, type Json } from "./fixtures.js";
 
-const FAKE = fileURLToPath(new URL("../run/fake-claude.mjs", import.meta.url));
+const FAKE = fileURLToPath(new URL("../helpers/fake-claude.mjs", import.meta.url));
 
 const aside: string[] = [];
 

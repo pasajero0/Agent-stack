@@ -17,7 +17,7 @@ const FILES: Record<string, string[]> = {
   "src/run/core/rules/transitions.ts": ["StepKind", "GATES"],
   "src/run/core/types/types.ts": ["LimitReason"],
   "src/run/core/rules/role-schemas.ts": ["roleSchemas"],
-  "src/run/adapters/claude/args.ts": ["ROLE_TOOLS"],
+  "src/adapters/claude/args.ts": ["ROLE_TOOLS"],
   "src/run/reports/stats/calls.ts": ["CALL_ROLES"],
   "src/run/core/config/config.ts": ["DEFAULTS"],
   "src/run/core/config/lists.ts": ["ROLES", "SEVERITIES", "IMPLEMENT_STATUSES", "SPEC_VERDICTS", "STEP_KINDS"],

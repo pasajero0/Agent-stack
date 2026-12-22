@@ -4,8 +4,8 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { testFileEntries, testFileLines } from "../../../adapters/claude/test-permissions.js";
-import type { Role } from "../../core/types/types.js";
+import { testFileEntries, testFileLines } from "./test-permissions.js";
+import type { Role } from "../../run/core/types/types.js";
 import type { CallCommands, CallScope, CallSpec } from "./types.js";
 
 const NO_MCP = '{"mcpServers":{}}';

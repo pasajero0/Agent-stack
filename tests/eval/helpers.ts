@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 export const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 export const EVAL_SCRIPT = join(REPO_ROOT, "scripts", "eval.mjs");
-export const FAKE = join(REPO_ROOT, "tests", "run", "fake-claude.mjs");
+export const FAKE = join(REPO_ROOT, "tests", "helpers", "fake-claude.mjs");
 
 export interface EvalResult {
   code: number | null;
