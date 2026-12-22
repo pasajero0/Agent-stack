@@ -24,7 +24,8 @@ driver is `41751d86`. Read the old code there.
 2. Run `agent-stack update`. It removes `.claude/skills/drive` and `.claude/bin/run-status` if you did not change them;
    a file that you changed stays, and `update` names it. It also writes the switchboard when `.agents/switchboard/` is
    missing. Commit the result.
-3. If `.claude/settings.local.json` has a `statusLine` that names `run-status`, remove it by hand.
+3. If `.claude/settings.local.json` or `.claude/settings.json` has a `statusLine` that names `run-status`, remove it by
+   hand: `update` keeps it.
 4. Look in your `CLAUDE.md` for `agent-stack run` and `/drive`, and change these lines to `agent-stack start`. `update`
    never changes `CLAUDE.md`, and every chat reads it.
 5. Start work in your own terminal. The runner does not start in the Bash of a Claude Code chat.
