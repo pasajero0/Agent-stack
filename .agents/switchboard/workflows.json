@@ -4,7 +4,7 @@
     "steps": [
       { "step": "code",     "role": "implementer" },
       { "step": "generate", "run": ["generate"],       "onRed": "code" },
-      { "step": "checks",   "run": ["lint", "task-verify", "test"], "onRed": "code" },
+      { "step": "checks",   "run": ["lint", "task-verify"], "onRed": "code" },
       { "step": "norms",    "run": ["norms"] },
       { "step": "review",   "role": "code-reviewer",   "onRed": "code" },
       { "step": "related",  "run": ["related"],        "onRed": "code" },

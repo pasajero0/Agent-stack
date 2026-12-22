@@ -51,3 +51,9 @@
 - 2026-12-22, a deviation approved by the Owner (spec `driverout1`, D2): the shared modules moved first, in their own
   commits, and the driver was removed after that, in 0.7.3. The text above says "in one commit". Point 4 (`src/run/` is
   not changed for the new line) did not hold during the move.
+- 2026-12-23, approved by the Owner: point 5 changes. A published version of the runner builds the next one: it is a frozen
+  copy from npm, so a run never changes the code it runs from. The first such run was `r-20261222-232203` (0.7.3 from npm,
+  0.7.4 in the tree). `codeBy` of this repository is `"driver"` again, so ADR 0004 holds for the runner too: the chat and
+  its subagents write no product code. If the published runner cannot repair itself, the Owner sets `"anyone"` for the fix.
+- 2026-12-23, approved by the Owner: a single `task` of this repository no longer runs the whole fast tests. It runs the
+  test of the task and the related tests of both groups; CI runs everything after the push.

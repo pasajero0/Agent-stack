@@ -118,7 +118,7 @@ between the steps; L3 = L2 plus the nine gates. Audit of 22/12 on `cac67899`: L1
 | Gate | "Yes" when | 22/12 |
 | --- | --- | --- |
 | G1 whole line | 10 real tasks of one type went through a workflow with no human between the steps |no: 1 of 10 (22/12, run `r-20261222-232203`) |
-| G2 code holds the order | an agent cannot skip a required check; product code does not go around the workflow | no |
+| G2 code holds the order | an agent cannot skip a required check; product code does not go around the workflow |not yet: `codeBy` is `"driver"` since 23/12; the second audit decides |
 | G3 independent acceptance | the writer cannot see or change the checks that accept its work | no |
 | G4 evidence | each PR has a file that shows the working behaviour, not only green tests | no |
 | G5 isolation | a role works in a sandbox with no secrets and the least rights, Edit and Write included | no |
@@ -134,7 +134,7 @@ Order. Every hour is a guess from the pace given in the next section, not a meas
 | 1 | Finish 0.7.3: the old driver goes, CI is green | — | 4–6 | **done 22/12** |
 | 2 | Tag and publish (the Owner). The published version is the frozen copy that builds the next one: a runner must not change the code it runs from | — | 0.25 | **done 22/12**: 0.7.3 is on npm |
 | 3 | Probe: the published runner leads one task in this repository | — | 1 | **done 22/12**: one run `done`, first attempt, 470 s, $0.40 |
-| 4 | Product code goes only through a workflow (**open: needs the Owner's yes**; `codeBy` is `anyone` today) | G2 | 0 | the setting in `gates.json` |
+| 4 | Product code goes only through a workflow (the Owner's yes: 23/12) | G2 | 0 | **done 23/12**: `codeBy` is `"driver"`, spec-gate refused a trial edit of `src/` from the chat |
 | 5 | Container probe, early, because it is the largest risk | — | 1–2 | the measure in the row "container probe" of "Next releases" |
 | 6 | Money limit of a run (spec `limit1`, accepted) | G6 | 4–6 | a trap run stops at the limit |
 | 7 | A file of evidence for each run | G4 | 2–3 | criterion → test → exit code, in each PR |
