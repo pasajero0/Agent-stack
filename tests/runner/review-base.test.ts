@@ -1,6 +1,6 @@
 /** story1 AC-6: a job with a review base: a role that reads and `{files}` see from it; the guards keep the start of the run. */
 import { afterEach, describe, expect, it } from "vitest";
-import { headSha } from "../../src/run/adapters/git/git.js";
+import { headSha } from "../../src/adapters/git/git.js";
 import { runWorkflow } from "../../src/runner/cycle.js";
 import type { Answer, Job, RoleRequest } from "../../src/runner/types.js";
 import { committedFiles, git, log, ok, put, quiet, repo, workflows, writes } from "./cycle-fixtures.js";

@@ -4,8 +4,8 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { specAcIds } from "../run/adapters/run/plan-file.js";
-import { allowedList } from "../run/core/config/allow-list.js";
+import { specAcIds } from "./spec-ids.js";
+import { allowedList } from "../guards/allow-list.js";
 import { FIELDS, numberOf, parseTasks, type Task } from "./plan-parse.js";
 import { verifyProblems } from "./plan-verify.js";
 import type { WorkflowNames } from "../runner/types.js";

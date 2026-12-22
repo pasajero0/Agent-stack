@@ -1,4 +1,4 @@
-/** Item 2 of brief 22: the optional `runner` object of task.json, and the refusal of a task that has none under --runner. */
+/** Item 2 of brief 22: the optional `runner` object of task.json, and the refusal of a task that has none. */
 import { describe, expect, it } from "vitest";
 import { STOP_NAMES } from "../../src/switchboard/words.js";
 import { runEval } from "./helpers.js";
@@ -19,11 +19,7 @@ describe("eval task.json runner object", () => {
   });
 
   it("22.2: --runner refuses a picked task that has no object, with one line that names it", () => {
-    expect(refusal(["--runner"], null)).toEqual(["t1/task.json: runner: missing (needed with --runner)"]);
-  });
-
-  it("22.2: no flag, no object: the old way does not ask for it", () => {
-    expect(refusal([], null)).toEqual(["not started"]);
+    expect(refusal(["--runner"], null)).toEqual(["t1/task.json: runner: missing"]);
   });
 
   it("22.2: expect is needed", () => {

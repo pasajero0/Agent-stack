@@ -206,7 +206,7 @@ describe("relcheck1: the refusals of the release check", () => {
     addRunnerTask(join(root, "evals", "tasks"), "t2", { runner: null });
     commitAll(root, "t2");
     const r = await refused(root, []);
-    expect(lines(r.stdout)).toContain("refused: t2/task.json: runner: missing (needed with --runner)");
+    expect(lines(r.stdout)).toContain("refused: t2/task.json: runner: missing");
   });
 
   it("relcheck1 AC-14: a sample without plan and a task without runner give their two lines", async () => {
@@ -217,7 +217,7 @@ describe("relcheck1: the refusals of the release check", () => {
     const r = await refused(root, []);
     expect(lines(r.stdout)).toEqual([
       "refused: evals/story/sample.json has no text plan",
-      "refused: t2/task.json: runner: missing (needed with --runner)",
+      "refused: t2/task.json: runner: missing",
     ]);
   });
 

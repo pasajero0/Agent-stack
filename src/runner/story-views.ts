@@ -4,8 +4,9 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { headSha } from "../run/adapters/git/git.js";
-import { pidAlive, readLock } from "../run/core/run-file/store.js";
+import { headSha } from "../adapters/git/git.js";
+import { pidAlive } from "../utils/pid-alive.js";
+import { readLock } from "./lock-file.js";
 import { commitInHistory, uncommittedFiles } from "../guards/acceptance-mark.js";
 import { runFolder } from "../journal/run-folder.js";
 import { readState, STATE_FILE, type RunState } from "./state.js";

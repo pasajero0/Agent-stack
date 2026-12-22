@@ -100,22 +100,23 @@ describe("arrows between the folders of the runner", () => {
 });
 
 describe("layer rules of the folders of the runner", () => {
-  it("L1 AC-21: src/run/ importing a folder of the runner breaks a rule", () => {
-    put("src/switchboard/a.ts", mod("a"));
-    put("src/run/core/rules/r.ts", `/** r. */\nimport { x } from "../../../switchboard/a.js";\nexport const r = x;\n`);
-    expect(broken()).toContain("driver-does-not-use-the-line");
-  });
-
   it.each([
     ["src/run/flows/gates/f.ts"],
     ["src/run/blocks/gate/g.ts"],
     ["src/run/blocks/role/r.ts"],
     ["src/run/reports/stats/s.ts"],
     ["src/commands/c.ts"],
-    // Neighbours of the allowed files below: the rule names files, not folders.
+    // Other files of src/run/: no file of it is allowed.
     ["src/run/blocks/check/frozen.ts"],
     ["src/run/blocks/check/checks-more.ts"],
     ["src/run/core/config/modes.ts"],
+    ["src/run/adapters/git/g.ts"],
+    ["src/run/blocks/check/checks.ts"],
+    ["src/run/blocks/check/related-files.ts"],
+    ["src/run/blocks/check/test-files.ts"],
+    ["src/run/core/config/allow-list.ts"],
+    ["src/run/core/config/config.ts"],
+    ["src/run/core/config/gates-raw.ts"],
   ])("L1 AC-21: a folder of the runner importing %s breaks a rule", (target) => {
     put(target, mod("t"));
     const rel = target.replace(/^src\//, "").replace(/\.ts$/, ".js");
@@ -124,15 +125,8 @@ describe("layer rules of the folders of the runner", () => {
   });
 
   it.each([
-    ["src/run/adapters/git/g.ts"],
     ["src/utils/u.ts"],
     ["src/shared/s.ts"],
-    ["src/run/blocks/check/checks.ts"],
-    ["src/run/blocks/check/related-files.ts"],
-    ["src/run/blocks/check/test-files.ts"],
-    ["src/run/core/config/allow-list.ts"],
-    ["src/run/core/config/config.ts"],
-    ["src/run/core/config/gates-raw.ts"],
   ])(
     "L1 AC-21: a folder of the runner importing %s is allowed",
     (target) => {

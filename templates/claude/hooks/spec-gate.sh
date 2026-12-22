@@ -8,12 +8,12 @@
 #  3. The plan follows the spec: code waits until /plan has broken the spec into tasks
 #     (.claude/tmp/<stage>/subtasks.json), so verify has something to check.
 # In spec flow branch (gates.json → specFlow, AC-89) 1 is: the spec committed on this branch, no merge; the
-# human approves it at the driver's gate:spec-approve. 2 holds without the check against the base.
+# human approves it in the chat. 2 holds without the check against the base.
 # openPaths (docs, *.md, .claude/) stay open. gates.json → specGate: strict (default) | stage | off.
 # A repository with no commits yet is open too: there is nothing to merge a spec into before the scaffold.
-# So is a live task run of the driver on this branch (gates-lib: driver_run_on_branch).
-# gates.json → codeBy: "driver" (the default) closes code to everything but a live driver run on this branch,
-# any mode; "anyone" is the emergency exit.
+# So is a live run of the runner on this branch (gates-lib: runner_run_on_branch).
+# gates.json → codeBy: "driver" (the default) closes code to everything but a live run of the runner on this
+# branch; "anyone" is the emergency exit.
 set -euo pipefail
 # Without gates-lib.sh the source below would crash (exit 1) and let the call through (K9): block instead.
 lib="$(dirname "$0")/gates-lib.sh"
@@ -35,7 +35,7 @@ rel=$(rel_path "$path")
 case "$rel" in /*) exit 0 ;; esac # outside the project
 gate_list '.openPaths' | glob_match_any "$rel" && exit 0
 
-# codeBy: code changes only inside a driver call, so a chat runs the work through the driver (/drive)
+# codeBy: code changes only inside a run of the runner, so a chat starts a run (agent-stack start)
 # instead of doing it. Missing, null, "" and unknown values read as "driver"; "anyone" is the emergency exit
 # a human sets by hand. Checked before specGate, so "off" does not open it (drive1 AC-14).
 code_by=$(gate_get '.codeBy')
@@ -43,13 +43,13 @@ if [ "$code_by" != anyone ]; then
   if repo_is_empty; then
     # stdout JSON: a note on stderr with exit 0 is not shown to anyone.
     jq -n --arg m "spec-gate: codeBy \"${code_by:-driver}\" starts after the first commit; this edit is not held by it." '{systemMessage: $m}'
-  elif ! driver_run_on_branch; then
+  elif ! runner_run_on_branch; then
     case "$code_by" in
       "") why='gates.json → codeBy is not set, so it is "driver"' ;;
       driver) why='gates.json → codeBy is "driver"' ;;
       *) why="gates.json → codeBy is \"$code_by\", which is unknown, so it is read as \"driver\"" ;;
     esac
-    printf '%s\n' "Blocked by spec-gate ($rel): only the driver edits code here — $why. Run the work through the driver: /drive in this chat, or agent-stack run story \"<goal>\" (agent-stack run task \"<fix>\" for a small fix). If the driver itself is broken, a human opens the emergency exit: set \"codeBy\": \"anyone\" in .claude/gates.json by hand." >&2
+    printf '%s\n' "Blocked by spec-gate ($rel): only a run of the runner edits code here — $why. Start one: agent-stack start <workflow> \"<task>\" (for a small fix: agent-stack start task \"<fix>\"). If the runner itself is broken, a human opens the emergency exit: set \"codeBy\": \"anyone\" in .claude/gates.json by hand." >&2
     exit 2
   fi
 fi
@@ -69,8 +69,8 @@ deny() {
 # Spec flow (AC-83): how a human approves a spec. An unknown name opens nothing.
 flow=$(spec_flow) || deny "gates.json → specFlow \"$flow\" is not a spec flow; use one of: $SPEC_FLOWS."
 
-# A task run by the driver has no stage spec or plan: open only while that run is live on this branch.
-driver_run_on_branch quick && exit 0
+# A run of the runner has no stage spec or plan: open only while that run is live on this branch.
+runner_run_on_branch && exit 0
 
 stage=$(active_stage)
 if [ -z "$stage" ]; then

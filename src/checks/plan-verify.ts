@@ -1,8 +1,8 @@
 /** The Verify command of a task of a plan: one plain command that names its test file and can fail. */
 import { statSync } from "node:fs";
 import { resolve } from "node:path";
-import { neverFails } from "../run/adapters/run/plan-file.js";
-import { checkAllowed } from "../run/core/config/allow-list.js";
+import { neverFails } from "./never-fails.js";
+import { checkAllowed } from "../guards/allow-list.js";
 
 interface Scan {
   words: string[];

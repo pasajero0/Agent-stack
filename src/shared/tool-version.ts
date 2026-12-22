@@ -1,4 +1,4 @@
-/** agent-stack's own version (package.json): the shared kernel's one reader, used by the installer and the driver. */
+/** agent-stack's own version (package.json): the shared kernel's one reader, used by the installer and the runner. */
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";

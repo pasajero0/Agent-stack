@@ -48,7 +48,6 @@ describe("audit-release", () => {
     const report = readFileSync(join(tmp, "docs", "audit", "9.9.9.md"), "utf8");
     expect(report).toContain(tools.TOOLS[0].label);
     expect(report).toContain("complexity");
-    expect(report).toContain("driverCheck");
     expect(report).toContain("CODEMAP.md: fresh");
   });
 

@@ -1,13 +1,17 @@
 /** Shared setup for the eval tests: run scripts/eval.mjs with the fake claude, a temp out dir and a temp script copy. */
 import { spawnSync } from "../child-env.js";
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { afterAll } from "vitest";
 
 export const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 export const EVAL_SCRIPT = join(REPO_ROOT, "scripts", "eval.mjs");
-export const FAKE = join(REPO_ROOT, "tests", "run", "fake-claude.mjs");
+export const FAKE = join(REPO_ROOT, "tests", "helpers", "fake-claude.mjs");
+
+/** The fake claude is run as a program, so it needs the x bit. */
+export const makeFakeExecutable = (): void => chmodSync(FAKE, 0o755);
 
 export interface EvalResult {
   code: number | null;
@@ -28,8 +32,18 @@ export interface EvalOptions {
   input?: string;
 }
 
+const temps: string[] = [];
+
+/** Each test file that imports this module removes its temp folders after its last test. */
+afterAll(() => {
+  for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+/** A temp folder; it is removed after the last test of the file. */
 export function tempDir(prefix = "agent-stack-eval-"): string {
-  return mkdtempSync(join(tmpdir(), prefix));
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  temps.push(dir);
+  return dir;
 }
 
 /** Copies scripts/eval.mjs and the scripts/eval/ modules it imports into `<root>/scripts/`; returns the eval.mjs copy. */

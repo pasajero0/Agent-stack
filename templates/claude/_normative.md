@@ -25,9 +25,9 @@ prompts and commit bodies:
 
 ## Spec-driven workflow
 
-The driver runs the steps: `agent-stack run` in a terminal, or `/drive` from a chat. A chat does not write code
-itself: spec-gate refuses a chat's code edit (`codeBy` in `.claude/gates.json`). Each step keeps its rules in one
-file:
+The runner runs the steps: `agent-stack start <workflow> "<task>"`, in a terminal or from a chat. A chat does not
+write code itself: spec-gate refuses a chat's code edit (`codeBy` in `.claude/gates.json`). Each step keeps its
+rules in one file:
 
 | Step | Rules in |
 | --- | --- |
@@ -43,14 +43,14 @@ Hooks hold the steps:
 - **spec-gate** refuses code before the stage's spec is merged, and a chat's code edit (`codeBy`).
 - **cheat-guard** blocks skipped tests and suppressed checks (`.skip`, `@ts-ignore`, `any`, …).
 - **arch-guard** blocks new imports across layer boundaries.
-- **guard-file** blocks edits of the harness, the switchboard, role texts in `.claude/agents/`, skills in `.claude/skills/` and `.agents/skills/`, `AGENTS.md`, the driver's run folder, generated files and secrets.
+- **guard-file** blocks edits of the harness, the switchboard, role texts in `.claude/agents/`, skills in `.claude/skills/` and `.agents/skills/`, `AGENTS.md`, the run folders of the runner, generated files and secrets.
 
 **Drift, measured like a service.** `.claude/bin/health` measures what the branch changed (file size,
 new dependencies, project metrics such as complexity) against SLOs in `.claude/gates.json` and appends
 each run to `.claude/tmp/health.jsonl`. arch-guard blocks new imports across layer boundaries. A broken
-SLO or boundary is fixed — or justified in an ADR, after which the human raises the limit. Under the
-driver, gate:measure runs `health` and stops before gate:accept when an SLO is broken: the human fixes it or
-accepts it with a reason. In a chat nothing runs it for you.
+SLO or boundary is fixed — or justified in an ADR, after which the human raises the limit. In a run of the
+runner, the step `norms` runs `health` and stops the run when an SLO is broken: the human fixes it or accepts it
+with a reason (`agent-stack resume <run-id> --accept-norm "<reason>"`). In a chat nothing runs it for you.
 
 ## Modes
 
@@ -74,9 +74,9 @@ context — so do trivial things directly and delegate when it buys a cheaper mo
 | one task from subtasks.json | implementer | from `.claude/gates.json → routing` |
 | spec review, code review | spec-reviewer, code-reviewer | opus |
 
-Under the driver (`agent-stack run`), the implementer's model and effort come from `.claude/gates.json →
-routing`: the routing picks them from the task's tier × complexity (its cell), and a retry uses
-`routing.retry`. A chat runs the code with `/drive`. The implementer's own file
+In a run of the runner, the implementer's model and effort come from `.agents/switchboard/roles.json`. In a
+chat, `.claude/gates.json → routing` picks them from the task's tier × complexity (its cell), and a retry uses
+`routing.retry`. A chat runs the code with `agent-stack start`. The implementer's own file
 (`.claude/agents/implementer.md`) also sets a model and effort; they hold only when a chat calls the subagent
 itself, which a chat does not do for code. Every task ends green.
 

@@ -18,8 +18,7 @@ export const readsOwnClaude = (src) => FROM_ROOT.test(src) || LITERAL.test(src);
 export const leaksTemp = (src) => MKTEMP.test(src) && !REMOVE.test(src);
 
 // join(ROOT, "docs/metrics/runs.csv"), join(ROOT, "docs", "metrics", ...): a metrics path built from the repo root.
-// The driver reuses a green base-check across a commit that changes only docs/metrics/*.csv (GENERATED_DATA in
-// src/run/blocks/check/test-files.ts); that is true only while no test reads the repo's own tables.
+// The tables are generated data: a test that reads the repo's own ones turns red or green with a commit of numbers only.
 const METRICS_FROM_ROOT = new RegExp(`\\b(?:join|resolve)\\(\\s*(?:${ROOT_NAMES})\\s*,[^)]*["'\`]docs["'\`]?\\s*,?\\s*["'\`]?/?metrics\\b|\\b(?:join|resolve)\\(\\s*(?:${ROOT_NAMES})\\s*,[^)]*["'\`]docs/metrics\\b`);
 const METRICS_LITERAL = /\b(?:readFileSync|readdirSync|existsSync|statSync|readFile)\(\s*["'`]docs\/metrics\//;
 

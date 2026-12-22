@@ -2,11 +2,11 @@
  * Items 3 and 4 of brief 22: the outcome of a try of the runner is read from the journal of the one run folder.
  * A pass, an expected stop and an error are three different things; an error is never a pass.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { NOT_COMMITTED } from "../../scripts/eval/runner.mjs";
-import { REPO_ROOT, runEval } from "./helpers.js";
+import { REPO_ROOT, runEval, tempDir } from "./helpers.js";
 import { answerLine, doneJournal, journalOf, runnerTasks, stepLine, stopJournal, stubEnv, stubRoot, type Json } from "./runner-helpers.js";
 
 interface Try {
@@ -174,5 +174,66 @@ describe("eval runner and the answers of task.json", () => {
     expect(calls.map((c) => c[0])).toEqual(["generate", "start"]);
     expect(r.stdout).toContain("t1 1/1: stop old-test · check 0 · pass · ");
     expect(r.stdout).not.toContain("not used");
+  });
+});
+
+/** `k` tries of the stub with the env `env`; `check` is the check of the task. */
+function errorRun(env: Record<string, string>, over: { check?: string; description?: string; k?: number } = {}): { tries: Try[]; stdout: string } {
+  const task = { ...(over.check ? { check: over.check } : {}), ...(over.description ? { description: over.description } : {}) };
+  const dir = runnerTasks(["t1"], { task });
+  const r = runEval(["--runner", "--tasks-dir", dir, "--k", String(over.k ?? 1), "--yes"], { script: stubRoot(), env });
+  expect(r.code, r.stdout + r.stderr).toBe(0);
+  const file = readdirSync(r.outDir).find((f) => f.endsWith(".json")) ?? "";
+  const res = JSON.parse(readFileSync(join(r.outDir, file), "utf8")) as { tasks: { tries: Try[] }[] };
+  return { tries: res.tasks[0]?.tries ?? [], stdout: r.stdout };
+}
+
+describe("eval runner error text, and the check after an error", () => {
+  it("evals1 AC-12: a crash exit takes the last stderr line that is not a Node.js version line", () => {
+    const probe = tempDir();
+    const env = { ...stubEnv([folder(doneJournal())], 7, "stdout line\n"), STUB_STDERR: "early line\nboom line\n\n  \nNode.js v22.0.0\n\n" };
+    const { tries } = errorRun(env, { check: `touch ${probe}/checked` });
+    expect(tries[0]).toMatchObject({ outcome: "error", check: 0, pass: false, error: "boom line" });
+    expect(existsSync(join(probe, "checked"))).toBe(true);
+  });
+
+  it("evals1 AC-12: a crash exit with only a Node.js line on stderr takes the last stdout line", () => {
+    const env = { ...stubEnv([folder(doneJournal())], 2, "first\ndriver said no\n\n"), STUB_STDERR: "Node.js v22.1.0\n" };
+    expect(errorRun(env).tries[0]).toMatchObject({ outcome: "error", check: 0, pass: false, error: "driver said no" });
+  });
+
+  it("evals1 AC-12: a silent crash exit records exit <code>", () => {
+    expect(errorRun(stubEnv([folder(doneJournal())], 5)).tries[0]).toMatchObject({ outcome: "error", check: 0, pass: false, error: "exit 5" });
+  });
+
+  it("evals1 AC-12: a crash exit records error with the last stderr or stdout line, still runs check, and goes on", () => {
+    const probe = tempDir();
+    const { tries, stdout } = errorRun(stubEnv([folder(null)], 1, "not json\n"), { check: `echo x >> ${probe}/checked`, k: 2 });
+    expect(tries.length).toBe(2);
+    for (const x of tries) {
+      expect(x).toMatchObject({ outcome: "error", check: 0, pass: false });
+      expect(x.error).toEqual(expect.any(String));
+      expect(x.error).not.toBe("");
+      expect(x.error).not.toBe("no run folder");
+    }
+    expect(readFileSync(join(probe, "checked"), "utf8").trim().split("\n").length).toBe(2);
+    expect(stdout).toContain("t1 1/2: error · check 0 · fail · ");
+  });
+
+  it("evals1 AC-12: no run folder records error no run folder, still runs check", () => {
+    const probe = tempDir();
+    const { tries } = errorRun(stubEnv([], 0), { check: `touch ${probe}/checked` });
+    expect(tries[0]).toMatchObject({ outcome: "error", check: 0, pass: false, runId: null, error: "no run folder" });
+    expect(existsSync(join(probe, "checked"))).toBe(true);
+  });
+
+  it("evals1 AC-25: shell syntax in the description is one argv entry, unchanged", () => {
+    const probe = tempDir();
+    const description = `Fix $(touch ${probe}/x); 'it' "now"`;
+    const env = stubEnv([folder(doneJournal())], 0);
+    errorRun(env, { description });
+    expect(existsSync(join(probe, "x"))).toBe(false);
+    const calls = readFileSync(env.STUB_LOG ?? "", "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[]);
+    expect(calls[1]).toEqual(["start", "task", description]);
   });
 });

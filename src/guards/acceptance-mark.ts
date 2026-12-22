@@ -1,8 +1,8 @@
 /** The acceptance mark of a run (`.agents/accepted/<run-id>.json`, written only by `agent-stack accept`) and the checks of a gated start against it. */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { dirtyPaths, git } from "../run/adapters/git/git.js";
-import { isRunId } from "../run/core/run-file/store.js";
+import { dirtyPaths, git } from "../adapters/git/git.js";
+import { isRunId } from "../shared/run-id.js";
 import { isTexts } from "../shared/is-texts.js";
 import { isRecord } from "../utils/is-record.js";
 
@@ -25,7 +25,7 @@ export const uncommittedFiles = (dir: string): string[] => dirtyPaths(dir).filte
 
 export const markPath = (dir: string, id: string): string => join(dir, ACCEPTED_DIR, `${id}.json`);
 
-/** A path as a literal git pathspec (`[` and `*` are not globs). The same rule as `lit` in src/run/adapters/git/git.ts; the two merge when the old driver goes. */
+/** A path as a literal git pathspec (`[` and `*` are not globs). */
 const literal = (path: string): string => `:(literal)${path}`;
 
 /** A commit is hex only, so that a mark cannot put an option into a git command. */

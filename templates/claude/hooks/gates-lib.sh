@@ -238,8 +238,8 @@ glob_match_any() {
 # wrapper words or env assignments.
 CMD_START='(^|[;&|({`"'"'"'])[[:space:]]*((env|command|exec|nohup|time|sudo|then|do|else|!)[[:space:]]+)*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*'
 
-# SPEC_FLOWS — the spec flow names (AC-83). A copy of SPEC_FLOWS in src/run/spec-flow.ts, held equal to it
-# by tests/hooks/spec-flow.test.ts; the first is the default.
+# SPEC_FLOWS — the spec flow names (AC-83). The same list as the specFlow enum of gates.schema.json, held
+# equal to it by tests/hooks/spec-flow.test.ts; the first is the default.
 SPEC_FLOWS="merge branch"
 
 # spec_flow → gates.json → specFlow, or the default when unset. Exit 1 (printing the value) for a name not in
@@ -258,18 +258,9 @@ spec_flow() {
 # active_stage → stage id taken from the current git branch, so the agent cannot quietly point the
 # gates at another stage: the last path segment of the branch must match gates.json → stagePattern
 # (capture group 1; default: letters+digits at the start — A0-ingest, feat/A0-ingest, spec/A0 → A0).
-# In spec flow branch (AC-89) the stage of the live story or plan run that AGENT_STACK_RUN names on this branch comes
-# first: a work branch like v2-login would give v2.
 # Empty on a branch without a stage (main), on a detached HEAD, or outside git.
 active_stage() {
   local branch pattern s
-  if [ "$(spec_flow)" = "branch" ] && driver_run_on_branch task; then
-    s=$(jq -r '.stage // empty' "$PROJECT_DIR/.claude/tmp/runs/$AGENT_STACK_RUN/run.json" 2>/dev/null)
-    case "$s" in
-      "" | *[!A-Za-z0-9._-]* | .*) ;;
-      *) printf '%s' "$s"; return 0 ;;
-    esac
-  fi
   branch=$(git -C "$PROJECT_DIR" symbolic-ref --quiet --short HEAD 2>/dev/null) || return 0
   pattern=$(gate_get '.stagePattern')
   [ -n "$pattern" ] || pattern='^([A-Za-z]+[0-9]+)([-_.]|$)'
@@ -313,9 +304,11 @@ tasks_file() {
 
 # runner_run_on_branch — true only while AGENT_STACK_RUN names a live run of the runner (agent-stack start) on this branch:
 #   - the id is a well-formed run id, so it cannot point outside .claude/tmp/workflow-runs;
-#   - .claude/tmp/runs/lock (the lock the runner shares with the driver) holds that id and a live pid;
+#   - .claude/tmp/runs/lock (the lock of a run) holds that id and a live pid (kill -0; a pid of 0 or -1 would
+#     address a process group, so it never counts);
 #   - .claude/tmp/workflow-runs/<id>/run.json has that id, status running and the current branch.
-# guard-file blocks Edit/Write to workflow-runs, so only the runner writes there.
+# The variable alone opens nothing. guard-file blocks Edit/Write to the runs folder and to workflow-runs, so only
+# the runner writes there; forging it with Bash is the known blocklist gap.
 runner_run_on_branch() {
   local id=${AGENT_STACK_RUN:-} tmp pid branch id_re='^r-[0-9]{8}-[0-9]{6}$' pid_re='^[1-9][0-9]*$'
   [[ "$id" =~ $id_re ]] || return 1
@@ -329,36 +322,4 @@ runner_run_on_branch() {
   [ -n "$branch" ] || return 1
   jq -e --arg id "$id" --arg b "$branch" '.id == $id and .status == "running" and .branch == $b' \
     "$tmp/workflow-runs/$id/run.json" >/dev/null 2>&1
-}
-
-# driver_run_on_branch [mode] — true only while AGENT_STACK_RUN names a live driver run on this branch:
-#   - the id is a well-formed run id (r-<yyyymmdd>-<hhmmss>), so it cannot point outside the runs folder;
-#   - .claude/tmp/runs/lock holds that id and a positive pid that is alive (kill -0; 0 and -1 would
-#     address a process group, so they never count);
-#   - the run file says status running, branch = the current branch and, when given, a matching mode.
-#     Two mode schemes exist. A run file with no "names" key uses the old words: its mode must equal <mode>
-#     (quick, task). A run file with "names": "jira" uses the Jira words, one level up: the hook word quick
-#     matches a run of mode task, and task matches a run of mode story or plan (the planner of a story, ADR 0016);
-#     any other word matches nothing.
-#     Any other "names" value (null too) fails every mode check. With no <mode>, any mode matches.
-#   A live run of the runner (runner_run_on_branch) also counts, with no mode or any mode but task; it never matches task.
-# The variable alone opens nothing. guard-file blocks Edit/Write to the runs folder and to workflow-runs; forging it with Bash
-# is the known blocklist gap.
-driver_run_on_branch() {
-  local id=${AGENT_STACK_RUN:-} want=${1:-} runs pid branch id_re='^r-[0-9]{8}-[0-9]{6}$' pid_re='^[1-9][0-9]*$'
-  case "$want" in task) ;; *) runner_run_on_branch && return 0 ;; esac
-  [[ "$id" =~ $id_re ]] || return 1
-  runs="$PROJECT_DIR/.claude/tmp/runs"
-  [ -f "$runs/lock" ] && [ -f "$runs/$id/run.json" ] || return 1
-  pid=$(jq -r --arg id "$id" 'if .id == $id and (.pid | type) == "number" then .pid else empty end' \
-    "$runs/lock" 2>/dev/null) || return 1
-  [[ "$pid" =~ $pid_re ]] || return 1
-  kill -0 "$pid" 2>/dev/null || return 1
-  branch=$(git -C "$PROJECT_DIR" symbolic-ref --quiet --short HEAD 2>/dev/null) || return 1
-  [ -n "$branch" ] || return 1
-  jq -e --arg b "$branch" --arg m "$want" \
-    '.status == "running" and .branch == $b and ($m == "" or
-      (if has("names") then
-        (.names == "jira" and (($m == "quick" and .mode == "task") or ($m == "task" and (.mode == "story" or .mode == "plan"))))
-      else .mode == $m end))' "$runs/$id/run.json" >/dev/null 2>&1
 }

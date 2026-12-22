@@ -48,7 +48,7 @@ const asRun = { AGENT_STACK_RUN: ID };
 /** The hook function itself, with an optional mode. */
 function onBranch(dir: string, mode: string, env: Record<string, string> = asRun): number | null {
   const lib = join(dir, ".claude/hooks/gates-lib.sh");
-  return spawnSync("bash", ["-c", `. "${lib}"; driver_run_on_branch ${mode}`], { cwd: dir, env: { ...process.env, CLAUDE_PROJECT_DIR: dir, ...env } }).status;
+  return spawnSync("bash", ["-c", `. "${lib}"; runner_run_on_branch ${mode}`], { cwd: dir, env: { ...process.env, CLAUDE_PROJECT_DIR: dir, ...env } }).status;
 }
 
 describe("a live run of the runner opens code to its writer (B1)", () => {
@@ -108,7 +108,7 @@ describe("a live run of the runner opens code to its writer (B1)", () => {
     const env = setup(dir);
     const r = gate(dir, env);
     expect(r.code, r.stderr).toBe(2);
-    expect(r.stderr).toContain("only the driver edits code here");
+    expect(r.stderr).toContain("only a run of the runner edits code here");
   });
 
   it("the lock holds another id with a live pid, though the run file of AGENT_STACK_RUN is running here: blocked", () => {
@@ -124,19 +124,8 @@ describe("a live run of the runner opens code to its writer (B1)", () => {
     const dir = repo("strict");
     liveRun(dir);
     expect(onBranch(dir, "")).toBe(0);
-    expect(onBranch(dir, "task")).toBe(1);
     const r = gate(dir, asRun);
     expect(r.code, r.stderr).toBe(0);
-  });
-
-  it("the old driver is as before: its run file is not a run of the runner, and a task run is matched by mode task", () => {
-    const dir = repo("strict");
-    write(dir, ".claude/tmp/runs/lock", JSON.stringify({ id: ID, pid: LIVE }));
-    write(dir, `.claude/tmp/runs/${ID}/run.json`, JSON.stringify({ id: ID, mode: "task", status: "running", branch: BRANCH }));
-    expect(onBranch(dir, "task")).toBe(0);
-    expect(onBranch(dir, "")).toBe(0);
-    // the spec-gate hook still opens code only for the old words it knows: a task run on a branch with no stage is not enough
-    expect(gate(dir, asRun).code).toBe(2);
   });
 });
 
@@ -152,29 +141,6 @@ describe("guard-file keeps the agent out of the folder of the runner (B1)", () =
   it("an Edit of the journal there is blocked too", () => {
     const dir = repo("off");
     expect(runHook(dir, "guard-file.sh", edit(join(dir, `.claude/tmp/workflow-runs/${ID}/journal.jsonl`)), asRun).code).toBe(2);
-  });
-});
-
-describe("run-status with a run of the runner (B1)", () => {
-  const status = (dir: string) => spawnSync(join(dir, ".claude/bin/run-status"), [], { cwd: dir, encoding: "utf-8", input: "{}" });
-
-  it("a live run of the runner prints one true line and exits 0", () => {
-    const dir = repo("off");
-    liveRun(dir);
-    const r = status(dir);
-    expect(r.status).toBe(0);
-    expect(r.stdout).toBe(`workflow run ${ID} · running\n`);
-  });
-
-  it.each([
-    ["a dead pid", { pid: DEAD }],
-    ["status ended", { status: "ended" }],
-  ])("%s: prints nothing and exits 0", (_name, o) => {
-    const dir = repo("off");
-    liveRun(dir, o);
-    const r = status(dir);
-    expect(r.status).toBe(0);
-    expect(r.stdout).toBe("");
   });
 });
 

@@ -17,8 +17,8 @@ const isText = (v) => typeof v === "string" && v.trim() !== "";
 const expectOk = (v) => v === "done" || (typeof v === "string" && v.startsWith("stop ") && STOP_NAMES.includes(v.slice(5)));
 
 /** Every problem of the `runner` object of the task at `at`, as lines; `value` is what task.json holds (absent: undefined). */
-export function runnerProblems(at, value, needed) {
-  if (value === undefined) return needed ? [`${at}: runner: missing (needed with --runner)`] : [];
+export function runnerProblems(at, value) {
+  if (value === undefined) return [`${at}: runner: missing`];
   if (value === null || typeof value !== "object" || Array.isArray(value)) return [`${at}: runner: must be an object`];
   const problems = [];
   if (!Object.hasOwn(value, "expect")) problems.push(`${at}: runner.expect: missing`);

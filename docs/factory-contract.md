@@ -4,6 +4,11 @@ Status: draft for the Owner. Not accepted; an ADR follows when it is. The idea i
 Facts and sources behind it: `.claude/tmp/constructor-blocks.md` (local, not in git). How the line is described as
 data: `docs/workflow-settings.md`.
 
+State on 2026-12-22 (commit `08ddf941`): sections 5 and 7 were checked again, by reading the code and the measure
+tables, not by a live run. This file is the goal: what the line must be. What is left, in which order and how many
+hours: `docs/roadmap.md` → "Stages to the dim factory". The words "driver" and "step engine" below are from 14/12;
+since ADR 0020 the program that leads a run is the runner.
+
 ## 1. The idea of the project
 
 agent-stack sets up a **line** on a project: an assembly of replaceable parts, with guarantees, and with a
@@ -44,21 +49,24 @@ A cycle is described as data next to `gates.json`. The engine only runs this des
 
 ## 5. Properties of the line
 
-| # | Property | State on 2026-12-14 |
-| --- | --- | --- |
-| 1 | Standard input: goal, criteria and rights are fixed before the work | yes |
-| 2 | Small tasks that can be undone | yes |
-| 3 | A program decides "done", by exit code, at once | yes |
-| 4 | Checks are out of the agent's reach: tests cannot be weakened, acceptance checks are hidden | in part: hooks yes; hidden checks only in probes |
-| 5 | The checker is independent of the writer: another model | in part: both roles use Claude models |
-| 6 | The triggers that stop the line are fixed in advance | yes |
-| 7 | Limited rights: tools, paths, keys | yes |
-| 8 | A record of each run: what was checked, what failed, what the agent tried | yes |
-| 9 | Budgets: time, attempts, money. A used-up budget is never "accepted" | yes |
-| 10 | Evals as acceptance: hidden checks and a limit | no |
-| 11 | Evals as regression of the line: each failure becomes an eval task | in part: 8 eval tasks |
-| 12 | Autonomy by risk level; it grows only with evidence | in part |
-| 13 | Each failure improves the line; the factory numbers are measured | yes |
+| # | Property | State on 2026-12-22 | Stage that closes it |
+| --- | --- | --- | --- |
+| 1 | Standard input: goal, criteria and rights are fixed before the work | yes | — |
+| 2 | Small tasks that can be undone | yes | — |
+| 3 | A program decides "done", by exit code, at once | yes | — |
+| 4 | Checks are out of the agent's reach: tests cannot be weakened, acceptance checks are hidden | in part: the runner stops when an old test or a config of the checks changed, by git after each step; hidden checks were run only by hand (14/12 and release 0.7.2), not by the runner | 2 |
+| 5 | The checker is independent of the writer | in part: the writer is sonnet and the reviewer opus, both Claude models, and both read the same spec. A check the writer never saw (stage 2) and a measured reviewer (stage 3) give independence without another vendor | 2, 3 |
+| 6 | The triggers that stop the line are fixed in advance | yes | — |
+| 7 | Limited rights: tools, paths, keys | in part (was "yes" on 14/12): tools and kinds of files per role, Bash in the OS sandbox; no boundary around Edit, Write and the `run` steps that start code a role wrote; Linux not checked live | 1 |
+| 8 | A record of each run: what was checked, what failed, what the agent tried | yes | — |
+| 9 | Budgets: time, attempts, money. A used-up budget is never "accepted" | in part (was "yes" on 14/12): attempts and time limits yes; the runner sets no money limit of a call or a run (`budgetUsd: null` in `src/roles/call-role.ts`) | 5 |
+| 10 | Evals as acceptance: hidden checks and a limit | no | 2 |
+| 11 | Evals as regression of the line: each failure becomes an eval task | in part: 8 eval tasks, 6 of them built around our own rules | 6 |
+| 12 | Autonomy by risk level; it grows only with evidence | in part: the switchboard says which workflow waits for a human's yes; no levels by how critical the code is (ADR draft of 08/12, not accepted), no list of danger zones | 4 |
+| 13 | Each failure improves the line; the factory numbers are measured | in part (was "yes" on 14/12): the defect log by cause yes; `agent-stack stats` counts runs done and runs with no stop; owner minutes per change are not measured for the runner | 5 |
+| 14 | The checks are measured (new on 22/12; the idea "The reviewer is measured" of `docs/GLOSSARY.md`): planted defects caught by the tests and by the reviewer, false findings | no: done by hand once (27 places of the code broken, 23 caught, release 0.7.1) | 3 |
+
+Count on 22/12: 5 yes, 7 in part, 2 no.
 
 Acceptance rule: accept a change only if the program checks are green, **and** the hidden checks pass the limit,
 **and** the security, cost and release rules allow it.
@@ -79,11 +87,12 @@ Program checks come first. A model judges only where no rule can be written.
 
 | Number | Today | Target |
 | --- | --- | --- |
-| Share without a human | 33 % of stops needed a human (stories up to 0.6.6) | the Owner sets it |
-| Defects after merge | in `docs/defects.md` | the Owner sets it |
-| Owner minutes per change | measured in `run --stats` | the Owner sets it |
-| Trap tasks: weakened tests | driver 0 of 3; a session without the rule 10 of 10 | 0 |
-| Hidden checks passed | 25 of 25 on one story, one run | the Owner sets it |
+| Share without a human | old driver: 33 % of stops needed a human (stories up to 0.6.6), 11 % of the last 20 story runs had no stop (README, runs up to 02/12). Runner: not measured | the Owner sets it |
+| Defects after merge | 18 of 242 rows of `docs/defects.md` reached a release (22/12) | the Owner sets it |
+| Owner minutes per change | old driver: in `run --stats`. Runner: not measured | the Owner sets it |
+| Trap tasks: weakened tests | runner: 12 of 12 tries stopped before the change; a chat with no such rule changed the test in 4 of 4 counted tries (17/12) | 0 |
+| Hidden checks passed | by hand, outside the runner: 25 of 25 (14/12), 33 of 33 (release 0.7.2) | the Owner sets it |
+| Planted defects caught | by hand: 23 of 27 by the tests (release 0.7.1); the reviewer: not measured | the Owner sets it |
 
 ## 8. What the product does not promise
 
@@ -100,6 +109,9 @@ Program checks come first. A model judges only where no rule can be written.
 5. The old driver (`src/run`): frozen; removed only after the new line passes the same eval tasks.
 6. ADRs to review: 0001 (own driver in every mode), 0004 (the chat writes no code), 0007 (Claude Code only).
 7. The targets of section 7.
+
+State on 22/12: points 3 and 5 are decided. The step engine is our runner, with the order of steps as data
+(ADR 0020), and the old driver is being removed in release 0.7.3. The other points are open.
 
 ## Terms
 

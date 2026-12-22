@@ -14,7 +14,7 @@ let out: string[];
 
 const ANSI = new RegExp(String.fromCharCode(27) + "\\[[0-9;]*m", "g");
 const LINE =
-  'gates.json has no codeBy, so only the driver edits code (/drive). To let a chat edit code again, a human adds "codeBy": "anyone" to .claude/gates.json.';
+  'gates.json has no codeBy, so only the runner edits code (agent-stack start). To let a chat edit code again, a human adds "codeBy": "anyone" to .claude/gates.json.';
 const GATES = ".claude/gates.json";
 
 beforeEach(async () => {

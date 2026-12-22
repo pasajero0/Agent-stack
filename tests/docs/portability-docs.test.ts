@@ -57,7 +57,7 @@ describe("checks1 portability docs", () => {
     expect(t).not.toContain("bsdtar");
     expect(t).not.toContain("sed -i ''");
     const after = t.slice(t.indexOf(RULE_6) + RULE_6.length);
-    expect(after.startsWith("\n\n## Under the driver")).toBe(true);
+    expect(after).toMatch(/^\n\n## /);
   });
 
   it("checks1 AC-5: code-reviewer has one line and keeps the warning severity", () => {

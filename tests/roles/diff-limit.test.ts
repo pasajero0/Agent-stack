@@ -1,6 +1,6 @@
 /** story1 AC-8: a diff from a review base is cut at a file border when it is over 400 000 characters. */
 import { afterEach, describe, expect, it } from "vitest";
-import { headSha } from "../../src/run/adapters/git/git.js";
+import { headSha } from "../../src/adapters/git/git.js";
 import { taskDiff } from "../../src/roles/diff.js";
 import { spawnSync } from "../child-env.js";
 import { git, put } from "../runner/cycle-fixtures.js";

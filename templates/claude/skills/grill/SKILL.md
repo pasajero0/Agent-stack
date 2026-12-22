@@ -49,19 +49,3 @@ down. Nothing gets built during a grill. (Method after `grilling` in mattpocock/
 - **Still open** → listed under NEEDS HUMAN DECISION, never guessed.
 
 Finish with a short summary: decisions taken, ADRs written, edge cases captured, questions still open.
-
-## Under the driver
-
-The driver (`agent-stack run`) gives you the task description, a starting map and the stage ids in use.
-There is no chat: you ask one round, and the human answers at gate:answers.
-
-- You have Read, Glob and Grep only: look facts up yourself, do not delegate (step 3 names a subagent for
-  a chat).
-- Put the main questions in `questions` and the minor ones in `minor`, each as `{text, recommended}`.
-  0 to 5 main questions are valid; at most 10 minor.
-- If you found more than 10 minor questions, put the 10 that matter most in `minor`, and say in `bigger`,
-  in one line, that the work is probably bigger than stated and why.
-- Size the work: task, story or epic. Propose a stage id and a title; for an epic, a split into stages
-  (id and goal each).
-- Do not write ADRs or a spec: the section "Output" is for a chat. The spec role gets your questions with
-  the human's answers.

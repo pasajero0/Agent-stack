@@ -1,11 +1,13 @@
 /**
- * One run at a time in a repository: a run of the runner takes the lock of the old driver (`.claude/tmp/runs/lock`)
+ * One run at a time in a repository: a run of the runner takes the lock `.claude/tmp/runs/lock`
  * and writes `.claude/tmp/workflow-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { currentBranch } from "../run/adapters/git/git.js";
-import { acquireLock, isRunId, pidAlive, readLock, releaseLock, takeOverLock } from "../run/core/run-file/store.js";
+import { currentBranch } from "../adapters/git/git.js";
+import { isRunId } from "../shared/run-id.js";
+import { pidAlive } from "../utils/pid-alive.js";
+import { acquireLock, readLock, releaseLock, takeOverLock } from "./lock-file.js";
 import { runWorkflow } from "./cycle.js";
 import { cleanDead, startAwake } from "../guards/machine.js";
 import { resumeWorkflow } from "./resume.js";
@@ -14,8 +16,6 @@ import { WORKFLOW_RUNS_DIR, runFolder } from "../journal/run-folder.js";
 import type { Answer, Deps, Job } from "./types.js";
 
 const runFileOf = (dir: string, id: string): string => join(runFolder(dir, id), "run.json");
-
-const COMMANDS = ["agent-stack run --status", "agent-stack run --cancel"];
 
 const refuse = (...reasons: string[]): Answer => ({ kind: "refused", reasons });
 
@@ -74,26 +74,29 @@ function lostReason(dir: string, id: string): string | null {
 
 type Taken = { ok: true; notes: string[] } | { ok: false; answer: Answer };
 
-/** The refusal of a live run of the runner. It does not push to `--cancel`: that would free the lock of a live run. */
+/** The second line of a refusal whose lock no live run of the runner can be shown to hold. */
+const DELETE_IT = "if no run of agent-stack works in this repository, delete the file and start again";
+
+/** The refusal of a live run of the runner. The lock file goes only when the pid is not agent-stack: the run is live else. */
 const working = (id: string, pid: number): Answer =>
   refuse(
     `run ${id} of the runner is working (pid ${pid}); one run at a time`,
-    `if that pid is not agent-stack (the system reused the number), ${COMMANDS[1]} frees the lock`,
+    "if that pid is not agent-stack (the system reused the number), delete the file .claude/tmp/runs/lock and start again",
   );
 
 /** Takes the lock, or says why not; touches nothing when it refuses. */
 function take(dir: string, id: string, deps: Deps): Taken {
   if (acquireLock(dir, id, process.pid)) return { ok: true, notes: [] };
   const lock = readLock(dir);
-  if (lock === null) return { ok: false, answer: refuse(`an unreadable lock is in .claude/tmp/runs/lock; nothing is changed`, `see the run with ${COMMANDS[0]}; end it with ${COMMANDS[1]}:`, ...COMMANDS) };
+  if (lock === null) return { ok: false, answer: refuse("an unreadable lock is in .claude/tmp/runs/lock; nothing is changed", DELETE_IT) };
   const alive = pidAlive(lock.pid);
   const ofLine = existsSync(runFileOf(dir, lock.id));
-  // A run of the runner that took the lock a moment ago has no run file yet; the driver has its folder from the start.
+  // A run of the runner that took the lock a moment ago has no run file yet; a driver of 0.7.2 had its folder from the start.
   const ofDriver = existsSync(join(dir, ".claude", "tmp", "runs", lock.id, "run.json"));
   if (alive && (ofLine || !ofDriver)) return { ok: false, answer: working(lock.id, lock.pid) };
   if (!ofLine) {
     const who = `the lock of run ${lock.id} (pid ${lock.pid})`;
-    return { ok: false, answer: refuse(`${who} is in .claude/tmp/runs/lock and it is not a run of the runner; nothing is changed`, `see the run with ${COMMANDS[0]}; end it with ${COMMANDS[1]}:`, ...COMMANDS) };
+    return { ok: false, answer: refuse(`${who} is in .claude/tmp/runs/lock and it is not a run of the runner; nothing is changed`, DELETE_IT) };
   }
   try {
     takeOverLock(dir, id, process.pid, lock);
@@ -101,7 +104,7 @@ function take(dir: string, id: string, deps: Deps): Taken {
     return { ok: false, answer: refuse(message(e)) };
   }
   endDeadRun(dir, lock.id);
-  // What the dead run left alive carries its mark `<run id>:<pid>`: it is cleaned now, as the old driver does at a resume.
+  // What the dead run left alive carries its mark `<run id>:<pid>`: it is cleaned now.
   const left = cleanDead(deps, `${lock.id}:${lock.pid}`);
   return { ok: true, notes: [`the lock of run ${lock.id} (pid ${lock.pid}) was left by a dead run of the runner; it was taken over`, ...left] };
 }

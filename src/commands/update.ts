@@ -46,10 +46,7 @@ export async function updateCommand(
   }
   const plan = planUpdate(projectDir, built, { force: options.force });
   const keys = plan.routingKeysAdded;
-  const runChanges = [
-    ...(plan.runKeyMoved ? ["run.quickReviewLines moved to run.smallReviewLines"] : []),
-    ...(plan.runKeysAdded.length ? [`${plan.runKeysAdded.map((k) => `run.${k}`).join(", ")} added`] : []),
-  ].join("; ");
+  const runChanges = plan.runKeysAdded.length ? `${plan.runKeysAdded.map((k) => `run.${k}`).join(", ")} added` : "";
   const missing = await missingSandboxTools(options.platform ?? process.platform, options.exists ?? commandExists);
 
   if (options.dryRun) {
@@ -101,7 +98,6 @@ export async function updateCommand(
   );
   if (plan.routingAdded) log.dim("  added the routing block to .claude/gates.json");
   if (keys.length) log.dim(`  added ${keys.map((k) => `routing.${k}`).join(", ")} to .claude/gates.json`);
-  if (plan.runKeyMoved) log.dim("  moved run.quickReviewLines to run.smallReviewLines in .claude/gates.json");
   if (plan.runKeysAdded.length) log.dim(`  added ${plan.runKeysAdded.map((k) => `run.${k}`).join(", ")} to .claude/gates.json`);
   if (plan.schemaAdded) log.dim("  added $schema to .claude/gates.json");
   log.dim(
@@ -147,7 +143,7 @@ function reportExtras(projectDir: string, plan: UpdatePlan, missingTools: readon
   );
   if (gatesLacksCodeBy(projectDir)) {
     log.warn(
-      'gates.json has no codeBy, so only the driver edits code (/drive). To let a chat edit code again, a human adds "codeBy": "anyone" to .claude/gates.json.'
+      'gates.json has no codeBy, so only the runner edits code (agent-stack start). To let a chat edit code again, a human adds "codeBy": "anyone" to .claude/gates.json.'
     );
   }
   if (plan.noHashes) {

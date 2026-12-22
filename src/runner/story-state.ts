@@ -4,7 +4,7 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { isRunId } from "../run/core/run-file/store.js";
+import { isRunId } from "../shared/run-id.js";
 import { isTexts } from "../shared/is-texts.js";
 import { isRecord } from "../utils/is-record.js";
 import { writeAtomic } from "../utils/write-atomic.js";

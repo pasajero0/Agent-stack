@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseTasks } from "../../src/checks/plan-parse.js";
 import { planCheck } from "../../src/checks/plan-check.js";
-import { headSha } from "../../src/run/adapters/git/git.js";
+import { headSha } from "../../src/adapters/git/git.js";
 import { GATES, git, put, repo } from "../runner/cycle-fixtures.js";
 import { cleanProjects, copy, type Json } from "../runner/fixtures.js";
 

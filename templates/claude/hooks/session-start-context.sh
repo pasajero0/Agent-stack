@@ -92,7 +92,7 @@ if [ -n "$stage" ]; then
       if git -C "$PROJECT_DIR" cat-file -e "HEAD:$spec" 2>/dev/null; then
         echo "📋 Active stage: $stage — spec committed on this branch, no subtasks.json yet. Next: /plan $stage$closed."
       else
-        echo "📋 Active stage: $stage — no spec committed on this branch yet. Next: /spec $stage, commit it, then the human approves it (gate:spec-approve)."
+        echo "📋 Active stage: $stage — no spec committed on this branch yet. Next: /spec $stage, commit it, then the human approves it."
       fi
     elif ref=$(base_ref); [ -z "$ref" ]; then
       echo "📋 Active stage: $stage — base branch '$(gate_get '.baseBranch')' not found; set baseBranch in .claude/gates.json."
@@ -109,44 +109,6 @@ fi
 if [ "$(gate_get '.specGate')" != "off" ] && repo_is_empty; then
   echo "🌱 No commits yet: spec-gate stays open until the first commit — scaffold first."
   echo
-fi
-
-# Defect 131: a keep-awake left by a run that is not live (not waiting, and no live driver). Reads only.
-runs="$PROJECT_DIR/.claude/tmp/runs"
-left=""
-for f in "$runs"/r-*/awake.pid; do
-  [ -f "$f" ] || continue
-  id=$(basename "$(dirname "$f")")
-  status=$(jq -r '.status // empty' "$runs/$id/run.json" 2>/dev/null || true)
-  [ "$status" = "waiting" ] && continue
-  if [ "$status" = "running" ]; then
-    driver=$(jq -r --arg id "$id" 'select(.id == $id) | .pid // empty' "$runs/lock" 2>/dev/null || true)
-    case "$driver" in
-      ''|0*|*[!0-9]*) ;;
-      *) kill -0 "$driver" 2>/dev/null && continue ;;
-    esac
-  fi
-  while IFS= read -r pid || [ -n "$pid" ]; do
-    pid="${pid%$'\r'}"
-    case "$pid" in ''|0*|*[!0-9]*) continue ;; esac
-    # "Not permitted" means the process exists; any other failure means it is gone.
-    if ! err=$(LC_ALL=C; kill -0 "$pid" 2>&1); then
-      case "$err" in *"not permitted"*) ;; *) continue ;; esac
-    fi
-    # An empty answer: ps cannot check, so do not call the kill safe. Another program has the pid: the keep-awake is gone.
-    comm=$(ps -o comm= -p "$pid" 2>/dev/null || true)
-    line="⚠️ Leftover keep-awake of run $id (not live): pid $pid"
-    case "${comm##*/}" in
-      caffeinate|systemd-inhibit) line="$line. Stop it outside the sandbox: kill $pid" ;;
-      '') line="$line was not checked. Outside the sandbox, first confirm that it is caffeinate or systemd-inhibit: ps -p $pid -o comm= — then: kill $pid" ;;
-      *) continue ;;
-    esac
-    left="$left
-$line"
-  done <"$f"
-done
-if [ -n "$left" ]; then
-  printf '%s\n\n' "${left#?}"
 fi
 
 # A hook file that can never run: not registered in settings, or registered but not executable.

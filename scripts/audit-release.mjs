@@ -9,7 +9,6 @@ import { fileURLToPath } from "node:url";
 import { buildCodemap } from "./codemap.mjs";
 import { ENTRY_GUARDS, readBaseline, scan } from "./arch-scan.mjs";
 import { countHeaderless } from "./arch/headers.mjs";
-import { isCommentLine, tsFiles } from "./arch/core.mjs";
 import { scanTests } from "./arch/tests.mjs";
 import { scanDupLists } from "./arch/dup-lists.mjs";
 import { scanBlockTests } from "./arch/block-tests.mjs";
@@ -17,28 +16,15 @@ import { runTools } from "./arch/tools.mjs";
 
 const wordOf = (fn) => new RegExp(`(^|[^A-Za-z0-9_$])${fn}([^A-Za-z0-9_$]|$)`);
 
-/** Counts the src files that name `fn` outside comments. */
-function placesCalling(root, files, fn) {
-  const word = wordOf(fn);
-  return files.filter((f) =>
-    fs
-      .readFileSync(path.join(root, f), "utf8")
-      .split(/\r?\n/)
-      .some((l) => !isCommentLine(l.trim()) && word.test(l)),
-  ).length;
-}
-
 /** Returns `{ version, rows, stale, failed, report }` for the repo at `root`. */
 export function audit(root) {
   const base = readBaseline(path.join(root, "scripts", "arch-baseline.json"));
   const version = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version;
-  const files = tsFiles(root, "src");
   const found = scan(root);
   const entryBase = base.entries.filter((e) => ENTRY_GUARDS.some((g) => wordOf(g.fn).test(e.import))).length;
   const entryNow = found.filter((v) => ENTRY_GUARDS.some((g) => v.rule.endsWith(`: ${g.fn}`))).length;
   const tests = scanTests(root);
   const dups = scanDupLists(root);
-  const driverGuard = ENTRY_GUARDS.find((g) => g.fn === "driverCheck");
   const rows = [
     ["one-entry violations", entryNow, entryBase],
     ["duplicate rule list pairs", dups.count, (base.dupLists ?? []).length],
@@ -46,7 +32,6 @@ export function audit(root) {
     ["files without a header in src", countHeaderless(root), base.headerless ?? 0],
     ["test files that read the repo's own .claude/", tests.claude.length, (base.testsReadClaude ?? []).length],
     ["test files that leave temp folders", tests.tmp.length, (base.testsLeakTemp ?? []).length],
-    ["places that call driverCheck", placesCalling(root, files, "driverCheck"), driverGuard.allowed.length],
   ].map(([name, count, baseline]) => ({ name, count, baseline, over: count > baseline }));
 
   const mapFile = path.join(root, "CODEMAP.md");

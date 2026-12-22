@@ -1,6 +1,6 @@
 /** Builds the list of harness files (hooks, gates, agents, skills, settings) to write into a repository. */
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
-import { writeFile, mkdir, chmod, unlink } from "node:fs/promises";
+import { writeFile, mkdir, chmod, lstat, rmdir, unlink } from "node:fs/promises";
 import { join, dirname, relative, basename, posix, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { GeneratedFile } from "./types.js";
@@ -142,7 +142,7 @@ ${lines.join("\n")}
 ## Subagent delegation
 
 - **spec-reviewer** after writing or changing a spec, before its MR.
-- **implementer** — the driver runs it, and .claude/gates.json → routing picks its model and effort; a chat runs the work with /drive.
+- **implementer** — the runner runs it, and \`.agents/switchboard/roles.json\` holds its model and effort; a chat runs the work with \`agent-stack start\`.
 - **code-reviewer** after writing or modifying code.
 - **researcher** for fact lookups (cheap model).
 - **pattern-scout** to (re)generate \`.claude/rules/\` after structural changes.
@@ -247,10 +247,28 @@ export async function removeHarnessFiles(projectDir: string, paths: string[]): P
     try {
       await unlink(join(projectDir, p));
       log.success(`removed ${p}`);
+      await removeEmptyFolders(projectDir, p);
     } catch (e) {
       // The new manifest no longer lists it, so say so now — a later update will not see it again.
       log.warn(`could not remove ${p} (${e instanceof Error ? e.message : String(e)}) — delete it by hand`);
     }
+  }
+}
+
+/**
+ * Removes the folders that the removed file `path` left empty, the deepest first. Never `.claude`, its direct
+ * children or a folder outside it, and nothing behind a symlink. `rmdir` fails on a folder that holds any file.
+ */
+async function removeEmptyFolders(projectDir: string, path: string): Promise<void> {
+  const parts = posix.normalize(path).split("/").slice(0, -1);
+  if (parts[0] !== ".claude") return;
+  try {
+    for (let n = 1; n <= parts.length; n++) {
+      if ((await lstat(join(projectDir, ...parts.slice(0, n)))).isSymbolicLink()) return;
+    }
+    for (let n = parts.length; n > 2; n--) await rmdir(join(projectDir, ...parts.slice(0, n)));
+  } catch {
+    // Not empty, already gone or no permission: the folder stays, and the update goes on.
   }
 }
 

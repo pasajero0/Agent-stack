@@ -1,4 +1,4 @@
-// Blocks-without-a-test rule (ADR 0019 section 4). A block is a guarded function of the Blocks section of CODEMAP.md
+// Blocks-without-a-test rule (ADR 0019 section 4). A block is a guarded function of scripts/arch/entry.mjs
 // or a shared block named in docs/architecture.md. A block that src/ names and no file under tests/ names is counted.
 import fs from "node:fs";
 import path from "node:path";
@@ -6,22 +6,7 @@ import { tsFiles } from "./core.mjs";
 import { ENTRY_GUARDS } from "./entry.mjs";
 
 /** The shared blocks named in docs/architecture.md; the guarded functions come from ENTRY_GUARDS. */
-export const SHARED_BLOCKS = [
-  "runCheckStep",
-  "answerLoop",
-  "boundedRole",
-  "withTempIndex",
-  "endRun",
-  "readGatesRaw",
-  "splitFileCommand",
-  "coveredBy",
-  "readByTests",
-  "stripFrontmatter",
-  "hasTaskCommit",
-  "isTaskDone",
-  "DEFER_LIMITS",
-  "SIZES",
-];
+export const SHARED_BLOCKS = ["withTempIndex", "readGatesRaw", "splitFileCommand", "stripFrontmatter"];
 
 /** Every block name, sorted, without repeats. */
 export const blockNames = () => [...new Set([...ENTRY_GUARDS.map((g) => g.fn), ...SHARED_BLOCKS])].sort();

@@ -1,7 +1,7 @@
 /**
  * Skip marks: the one list of ways a test is skipped or focused (0.4.5, one source of truth). The frozen-tests
  * count (frozen.ts, AC-66) and cheat-guard's seed patterns (gates.ts → gates.json cheatPatterns) are both built
- * from it, so a mark added here reaches both. tests/run/skip-marks.test.ts checks each entry's two forms on the
+ * from it, so a mark added here reaches both. tests/shared/skip-marks.test.ts checks each entry's two forms on the
  * same example lines.
  */
 export interface SkipMark {

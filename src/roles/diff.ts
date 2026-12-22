@@ -1,7 +1,7 @@
 /** The work of the task as text for a reader: the changes against the start, then each new file in full. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { git, untrackedPaths } from "../run/adapters/git/git.js";
+import { git, untrackedPaths } from "../adapters/git/git.js";
 import { ACCEPTED_DIR, isMarkPath } from "../guards/acceptance-mark.js";
 
 const MAX_FILE_CHARS = 20_000;
@@ -16,7 +16,7 @@ interface Part {
   name: string | null;
 }
 
-// Started as a copy of taskDiffText in src/run/flows/task-cycle/review.ts (the runner and its blocks may not import a flow). It is no copy now: it keeps a whole new file up to MAX_FILE_CHARS with a note when cut, leaves out acceptance marks, and cuts a diff from a review base at a file border (AC-8). Do not merge the two without those.
+// The diff of the review keeps a whole new file up to MAX_FILE_CHARS with a note when cut, leaves out acceptance marks, and cuts a diff from a review base at a file border (AC-8).
 
 function newFile(dir: string, p: string): Part {
   let body: string;

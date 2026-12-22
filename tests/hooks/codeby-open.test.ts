@@ -56,16 +56,6 @@ function emptyRepo(codeBy: unknown): string {
   return dir;
 }
 
-/** What the driver writes for a live story run on `branch`: the run file and the lock. */
-function liveStoryRun(dir: string, branch: string): void {
-  write(
-    dir,
-    `.claude/tmp/runs/${RUN}/run.json`,
-    JSON.stringify({ id: RUN, mode: "story", names: "jira", status: "running", next: "spec", branch, stage: STAGE })
-  );
-  write(dir, ".claude/tmp/runs/lock", JSON.stringify({ id: RUN, pid: process.pid }));
-}
-
 const gate = (dir: string, input: unknown, env: Record<string, string> = NO_ENV) =>
   runHook(dir, "spec-gate.sh", input, env);
 const multiEdit = (file_path: string) => ({
@@ -194,20 +184,18 @@ describe("the generated openPaths keep docs and the harness open with any codeBy
     expect(g.openPaths).toEqual(["docs/*", "*.md", ".claude/*", ".gitignore"]);
   });
 
-  it.each(named(ALL))(
+  it.each(named(["anyone"]))(
     "drive1 AC-24: a driver role writes the spec and the glossary with codeBy %s",
     (_name, codeBy) => {
-      // A live story run on a stage branch whose spec is not merged yet: code is still closed for it.
+      // A stage branch whose spec is not merged yet: code is still closed there.
       const dir = repo(codeBy, BRANCH);
-      liveStoryRun(dir, BRANCH);
-      const env = { AGENT_STACK_RUN: RUN };
       for (const p of SPEC_AND_GLOSSARY) {
         for (const input of [writeTool(join(dir, p)), edit(join(dir, p))]) {
-          expect(gate(dir, input, env).code, p).toBe(0);
+          expect(gate(dir, input).code, p).toBe(0);
         }
       }
-      // Partner: the same driver call may not write code yet, so the spec passed through openPaths.
-      const code = gate(dir, edit(join(dir, "src/app.ts")), env);
+      // Partner: code may not be written yet, so the spec passed through openPaths.
+      const code = gate(dir, edit(join(dir, "src/app.ts")));
       expect(code.code).toBe(2);
       expect(code.stderr).toContain("not merged");
     }

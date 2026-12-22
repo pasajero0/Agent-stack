@@ -1,24 +1,24 @@
 /**
  * What a run of the runner does for the machine: it does not sleep (keep awake), no process of the run lives after it
- * (cleanup), and an overloaded machine is not loaded more (load wait). The tools are those of the old driver
- * (`src/run/adapters/`). Every io comes in through `Deps` with a real default, so a test passes a fake.
+ * (cleanup), and an overloaded machine is not loaded more (load wait). The tools are in `src/adapters/`.
+ * Every io comes in through `Deps` with a real default, so a test passes a fake.
  * Each job has its own switch, and a switch does one job only: `AGENT_STACK_KEEP_AWAKE=0` (keep awake),
  * `AGENT_STACK_SWEEP=0` (cleanup), `AGENT_STACK_LOAD_WAIT=0` (load wait). A job that is switched off is one warning
  * in the answer that names its switch.
  *
  * What the mark of the run cannot reach: a process started with `env -i`, through `sudo`, by launchd or by docker has no
  * `AGENT_STACK_OWNER`; cleanup does not find it. On macOS a process that changed its title after its marked parent died is
- * not found either, because the runner has no 2-second watch of the process list (the old driver has one).
+ * not found either, because the runner has no 2-second watch of the process list.
  * `caffeinate -s` holds the machine awake only on AC power.
  * On macOS `ps -E` hides the environment of Apple-signed programs (/bin/sleep, /bin/sh, tail): such a process is found only
- * through a marked parent that is still alive, and an orphan of it is not found (defect 193); the 2-second process watch of the
- * old driver is deferred together with the container idea.
+ * through a marked parent that is still alive, and an orphan of it is not found (defect 193); a 2-second watch of the process
+ * list is deferred together with the container idea.
  */
 import { spawn, type ChildProcess } from "node:child_process";
-import { keepAwake, type Spawner } from "../run/adapters/process/keep-awake.js";
-import { cleanup, markCheckOnce, ownerValue, realProcesses, type CleanupWhen, type ProcessIo } from "../run/adapters/process/leftovers.js";
-import { ownSet } from "../run/adapters/process/process-watch.js";
-import { loadText, realLoad, type LoadIo } from "../run/adapters/load/load-source.js";
+import { keepAwake, type Spawner } from "../adapters/process/keep-awake.js";
+import { cleanup, markCheckOnce, ownerValue, realProcesses, type CleanupWhen, type ProcessIo } from "../adapters/process/leftovers.js";
+import { ownSet } from "../adapters/process/process-watch.js";
+import { loadText, realLoad, type LoadIo } from "../adapters/load/load-source.js";
 import type { Deps, Run } from "../runner/types.js";
 
 const KEEP_AWAKE = "AGENT_STACK_KEEP_AWAKE";

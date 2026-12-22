@@ -7,27 +7,18 @@ import { defineConfig } from "vitest/config";
 const SLOW = [
   "tests/hooks/**/*.test.ts",
   "tests/e2e/**/*.test.ts",
-  "tests/run/engine-*.test.ts",
-  "tests/run/e2e.test.ts",
-  // defer1: these drive whole runs (startRun/resumeRun with git and the fake); one test took 4.2 s of the 5 s fast limit.
-  "tests/run/defer1-limit-card.test.ts",
   // Q1: the glossary words guard spawns git (git ls-files).
   "tests/docs/glossary-words.test.ts",
-  "tests/run/q1-limit-answers.test.ts",
-  "tests/run/frozen.test.ts",
-  // Q1: the spec-approve card tests drive whole runs.
-  "tests/run/spec-review-loop.test.ts",
-  "tests/run/git.test.ts",
-  "tests/run/process-group.test.ts",
-  "tests/run/progress.test.ts",
-  "tests/run/scout-prompts.test.ts",
-  "tests/run/timing.test.ts",
-  "tests/run/watch.test.ts",
-  // metrics1: the archive tests spawn the system tar, and the NFR test packs about 10 MB.
-  "tests/run/metrics-archive.test.ts",
-  // Q1: run-stdout-flush spawns node; the abort signal test spawns the fake claude and a grandchild.
-  "tests/run/run-stdout-flush.test.ts",
-  "tests/run/claude-abort.test.ts",
+  // driverout1: the copies of the cases of frozen.test.ts in the guards, each with a git repository per test.
+  "tests/guards/frozen-config.test.ts",
+  "tests/guards/frozen-manifest.test.ts",
+  "tests/adapters/git.test.ts",
+  // driverout1: moved from tests/run; spawns real process groups and, for SIGHUP, node with the signal handling.
+  "tests/adapters/process-group.test.ts",
+  // Q1: the abort signal test spawns the fake claude and a grandchild.
+  "tests/adapters/claude-abort.test.ts",
+  // driverout1: each case spawns node with the signal handling of the runner and a real process group.
+  "tests/adapters/signals.test.ts",
   // runstats1: builds the command with tsup and runs it in a child that is killed after 8 s (a FIFO must not hang it).
   "tests/journal/runstats1-fifo.test.ts",
   // start-built-cli: builds the command with tsup (a clean checkout has no dist/) and runs it in child processes.
@@ -40,6 +31,8 @@ const SLOW = [
   "tests/runner/story-end.test.ts",
   "tests/runner/story-refusals.test.ts",
   "tests/runner/story-repairs.test.ts",
+  // driverout1: one case runs start, resume and story with git and the fake claude; it takes 11 to 13 s.
+  "tests/switchboard/driverout1-run-config.test.ts",
   "tests/eval/**/*.test.ts",
   "tests/scripts/defect-causes-cli.test.ts",
   // blocks plan step 3: move-layers builds git repos in temp folders and spawns node and git.
@@ -49,14 +42,9 @@ const SLOW = [
   "tests/claude/sandbox-lists.test.ts",
   "tests/claude/sandbox-tools.test.ts",
   "tests/claude/sandbox-deny-write.test.ts",
+  // driverout1: runs the built command (tsup builds it in a child).
+  "tests/arch/driverout1-removed.test.ts",
 ];
-
-/**
- * watch1: the real-process tests use the real process list and real children. They run only with `pnpm test:procs`,
- * so a closed process list (a sandbox) does not make `pnpm test` red.
- */
-// List 2 item 4: engine-run-ends ends real runs by --cancel, kill -9 of the driver and the check timeout.
-const PROCS = ["tests/run/engine-leftovers.test.ts", "tests/run/engine-run-ends.test.ts"];
 
 export default defineConfig({
   test: {
@@ -66,25 +54,20 @@ export default defineConfig({
     maxWorkers: process.env.CI ? undefined : 4,
     // The tests must not depend on the machine: no probe for an outer OS sandbox, no token file (defect #57).
     // Q1: and no real keep-awake process (a detached caffeinate would outlive the test).
-    // evals1: and no probe of the process list before the first eval try (tests/eval/cleanup-off.test.ts turns it on).
-    env: { AGENT_STACK_OUTER_SANDBOX: "0", AGENT_STACK_KEEP_AWAKE: "0", AGENT_STACK_EVAL_PROCESS_PROBE: "0" },
+    env: { AGENT_STACK_OUTER_SANDBOX: "0", AGENT_STACK_KEEP_AWAKE: "0" },
     projects: [
       {
         extends: true,
         // 15 s a test (defects 43 and 50): on a loaded machine a fast test passed the 5 s default. That is load, not a hang.
-        test: { name: "fast", include: ["tests/**/*.test.ts"], exclude: [...SLOW, ...PROCS], testTimeout: 15_000 },
+        test: { name: "fast", include: ["tests/**/*.test.ts"], exclude: SLOW, testTimeout: 15_000 },
       },
       {
         extends: true,
         // Fewer processes on CI come from the CLI (`--maxWorkers`); locally the top-level `maxWorkers` caps them.
         // Vitest takes the worker count per run, not per project, so it is set at the top level.
-        // 20 s a test: a whole driver path spawns git and the fake many times, and passed 5.04 s under load.
-        // The setup file gives the engine-* tests a memo of `.claude/bin/allowed` (tests/run/allowed-memo.ts).
-        test: { name: "slow", include: SLOW, exclude: PROCS, pool: "forks", testTimeout: 20_000, setupFiles: ["tests/run/allowed-memo.setup.ts"] },
-      },
-      {
-        extends: true,
-        test: { name: "procs", include: PROCS, pool: "forks" },
+        // 20 s a test: a whole run spawns git and the fake many times, and passed 5.04 s under load.
+        // The setup file gives the engine-* tests a memo of `.claude/bin/allowed` (tests/helpers/allowed-memo.ts).
+        test: { name: "slow", include: SLOW, pool: "forks", testTimeout: 20_000, setupFiles: ["tests/helpers/allowed-memo.setup.ts"] },
       },
     ],
   },

@@ -50,13 +50,4 @@ describe("review1 docs", () => {
     expect(section).toContain("`fullPasses`");
     expect(section).toContain("#83");
   });
-
-  it("review1 AC-13: GLOSSARY Excerpts file and Full pass say the excerpts come in the reviewer prompt", () => {
-    const g = read("docs/GLOSSARY.md");
-    for (const term of ["- **Excerpts file**", "- **Full pass**"]) {
-      const entry = flat(between(g, term, "\n- **"));
-      expect(entry, term).toContain("Under the driver the excerpts come in the reviewer prompt");
-      expect(entry, term).toMatch(/the driver writes the files? from the spec role's answer/);
-    }
-  });
 });

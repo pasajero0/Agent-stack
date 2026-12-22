@@ -1,13 +1,13 @@
 /**
- * The tree of the work tree for the runner. As `workTree` of the old driver, with one more step: the temporary copy of the index
+ * The tree of the work tree for the runner. The temporary copy of the index
  * gets the mtime of the real index, rounded down to the whole second. A copy has a new mtime; git then trusts the stat data of
  * its entries and misses a change of the same size in the same second as the last write of the index ("racily clean").
  */
 import { existsSync, mkdtempSync, rmSync, statSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { git } from "../run/adapters/git/git.js";
-import { addTree, withTempIndex } from "../run/adapters/git/git-index.js";
+import { git } from "../adapters/git/git.js";
+import { addTree, withTempIndex } from "../adapters/git/git-index.js";
 
 /** The tree hash of the files as they are now (`.claude/tmp` left out), or null when git cannot say. */
 export function lineWorkTree(dir: string): string | null {

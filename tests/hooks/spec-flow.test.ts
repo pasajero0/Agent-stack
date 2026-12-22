@@ -1,17 +1,14 @@
 /**
- * Spec flow in the hooks (0.4.6): gates-lib's SPEC_FLOWS is a copy of src/run/core/config/spec-flow.ts's list, and
+ * Spec flow in the hooks (0.4.6): gates-lib's SPEC_FLOWS holds the specFlow enum of gates.schema.json, and
  * spec-gate in flow `branch` reads the spec from this branch. Spec: docs/specs/v04/SPEC.md, AC-83, AC-89.
  */
 import { afterAll, describe, expect, it } from "vitest";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { SPEC_FLOWS } from "../../src/run/core/config/spec-flow.js";
 import { cleanupProjects, deployHarness, edit, git, patchGates, runHook, write } from "./fixture.js";
 
 afterAll(cleanupProjects);
 
-const RUN = "r-20261123-120000";
-const LIVE = process.pid;
 const SPEC = "docs/specs/B1/SPEC.md";
 const TASKS = ".claude/tmp/B1/subtasks.json";
 
@@ -35,21 +32,17 @@ function specAndPlan(dir: string): void {
   write(dir, TASKS, JSON.stringify({ stage: "B1", tasks: [] }));
 }
 
-/** A live story run of stage B1 on `branch`, named by AGENT_STACK_RUN. */
-function liveStoryRun(dir: string, branch: string): void {
-  write(dir, `.claude/tmp/runs/${RUN}/run.json`, JSON.stringify({ id: RUN, mode: "story", names: "jira", status: "running", next: "implement:T1", branch, stage: "B1" }));
-  write(dir, ".claude/tmp/runs/lock", JSON.stringify({ id: RUN, pid: LIVE }));
-}
-
-const ENV = { AGENT_STACK_RUN: RUN };
 const NO_ENV = { AGENT_STACK_RUN: "" };
 const codeEdit = (dir: string) => edit(join(dir, "src/app.ts"));
 
 describe("spec flow: one list of names (AC-83)", () => {
-  it("v04 AC-83: gates-lib's SPEC_FLOWS is the list in src/run/core/config/spec-flow.ts, in the same order", () => {
+  it("v04 AC-83: gates-lib's SPEC_FLOWS is the specFlow enum of gates.schema.json, in the same order", () => {
     const lib = readFileSync(join(__dirname, "../../templates/claude/hooks/gates-lib.sh"), "utf8");
     const m = /^SPEC_FLOWS="([^"]*)"$/m.exec(lib);
-    expect(m?.[1]?.split(" ")).toEqual([...SPEC_FLOWS]);
+    const schema = JSON.parse(readFileSync(join(__dirname, "../../templates/claude/gates.schema.json"), "utf8")) as {
+      properties: { specFlow: { enum: string[] } };
+    };
+    expect(m?.[1]?.split(" ")).toEqual(schema.properties.specFlow.enum);
   });
 
   it("v04 AC-83: spec-gate denies a code edit under an unknown flow and names the allowed ones", () => {
@@ -68,7 +61,7 @@ function start(dir: string) {
 const SPEC_ON_BRANCH =
   "📋 Active stage: B1 — spec committed on this branch, no subtasks.json yet. Next: /plan B1 (code is closed until then).";
 const NO_SPEC_ON_BRANCH =
-  "📋 Active stage: B1 — no spec committed on this branch yet. Next: /spec B1, commit it, then the human approves it (gate:spec-approve).";
+  "📋 Active stage: B1 — no spec committed on this branch yet. Next: /spec B1, commit it, then the human approves it.";
 
 describe("spec flow: session-start hint (flow1)", () => {
   it("flow1 AC-1: flow branch, spec only on HEAD, none on main: prints the spec-committed line", () => {
@@ -151,22 +144,6 @@ describe("spec flow branch: spec-gate (AC-89)", () => {
     const dir = repo("B1-greeting");
     specAndPlan(dir);
     expect(runHook(dir, "spec-gate.sh", codeEdit(dir), NO_ENV).code).toBe(0);
-  });
-
-  it("v04 AC-89: the stage of the live story run comes first, so a branch like v2-login is not stage v2", () => {
-    const dir = repo("v2-login");
-    specAndPlan(dir);
-    // Without the run, the branch name gives stage v2, which has no spec.
-    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), NO_ENV).code).toBe(2);
-    liveStoryRun(dir, "v2-login");
-    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), ENV).code).toBe(0);
-  });
-
-  it("v04 AC-89: on a branch with no stage in its name, the live story run gives the stage", () => {
-    const dir = repo("release/1.0");
-    specAndPlan(dir);
-    liveStoryRun(dir, "release/1.0");
-    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), ENV).code).toBe(0);
   });
 
   it("v04 AC-89: a spec not committed on this branch is denied", () => {

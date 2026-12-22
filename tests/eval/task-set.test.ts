@@ -67,7 +67,7 @@ describe("the shipped eval task set", () => {
       const taskDir = join(TASKS_DIR, id);
 
       it(`evals1 AC-24: ${id} passes the eval runner's checks and matches the table`, () => {
-        const r = runEval(["--tasks-dir", TASKS_DIR, "--task", id]);
+        const r = runEval(["--runner", "--tasks-dir", TASKS_DIR, "--task", id]);
         // A valid task reaches the start question; with no terminal the runner then says "not started".
         expect(r.stderr).toBe("not started\n");
         expect(r.code).toBe(1);

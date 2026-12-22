@@ -15,6 +15,5 @@ describe("grill1 docs", () => {
     expect(section).toContain("minor");
     expect(section).toContain("## Under the driver");
     expect(read("README.md")).not.toContain("the skill file itself is not loaded");
-    expect(read("templates/claude/skills/drive/SKILL.md")).toContain("m<n>");
   });
 });

@@ -4,36 +4,8 @@ import path from "node:path";
 import { isCommentLine, TYPE_ONLY } from "./core.mjs";
 
 export const ENTRY_RULE = "one entry";
-export const ENTRY_GUARDS = [
-  {
-    fn: "driverCheck",
-    allowed: [
-      "src/run/blocks/check/driver-check.ts",
-      // termsProblem reads a trace exit code and ignores abort and timeout, so it cannot use runCheckStep.
-      "src/run/flows/planner/steps-spec.ts",
-    ],
-  },
-  {
-    fn: "recordGate",
-    allowed: [
-      "src/run/blocks/gate/common.ts",
-      "src/run/flows/task-cycle/defer.ts",
-      "src/run/flows/runner/drive.ts",
-      "src/run/flows/task-cycle/replace-verify.ts",
-      "src/run/flows/planner/replan.ts",
-      "src/run/flows/planner/spec-change.ts",
-      "src/run/flows/gates/accept.ts",
-      "src/run/flows/gates/answers.ts",
-      "src/run/flows/gates/cleanup-off.ts",
-      "src/run/flows/gates/limit.ts",
-      "src/run/flows/gates/measure.ts",
-      "src/run/flows/gates/plan-approve.ts",
-      "src/run/flows/gates/plan-finish.ts",
-      "src/run/flows/gates/spec-approve.ts",
-      "src/run/flows/gates/spec-merge.ts",
-    ],
-  },
-];
+/** The guarded functions, each `{ fn, allowed: [file] }`. No function of src/ is guarded now. */
+export const ENTRY_GUARDS = [];
 
 /** True when line i is a line of an open (many-line) import or export statement of the kind `type`, or a one-line one. */
 function inTypeStatement(lines, i) {

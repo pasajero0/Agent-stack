@@ -84,7 +84,7 @@ export async function runPaid(program, args, command, cwd, { deadline = null, li
   // A failed write just before this call has set a stop: no paid child starts after it.
   await haltHere();
   paid.started = true;
-  const pending = runChild(program, args, cwd, { kind: "driver", deadline, graceMs: LIMITS.graceSec * 1000 });
+  const pending = runChild(program, args, cwd, { kind: "cli", deadline, graceMs: LIMITS.graceSec * 1000 });
   const pid = state.current?.child.pid ?? null;
   if (pid !== null) {
     run.result.child = { group: pid, command };

@@ -45,12 +45,12 @@ describe("generate → full gate cycle on a TypeScript repo", () => {
     expect(statSync(join(dir, ".claude/bin/verify")).mode & 0o111).not.toBe(0);
 
     const src = join(dir, "src/app.ts");
-    // 0. The default: only the driver edits code, so a chat's code edit gets the refusal line (drive1).
+    // 0. The default: only a run of the runner edits code, so a chat's code edit gets the refusal line (drive1).
     expect(g.codeBy).toBe("driver");
     const chat = runHook(dir, "spec-gate.sh", edit(src), { AGENT_STACK_RUN: "" });
     expect(chat.code).toBe(2);
     expect(chat.stderr).toContain(
-      'Blocked by spec-gate (src/app.ts): only the driver edits code here — gates.json → codeBy is "driver".'
+      'Blocked by spec-gate (src/app.ts): only a run of the runner edits code here — gates.json → codeBy is "driver".'
     );
     // The steps below check spec-gate's spec and plan steps in a chat, so a human opens the emergency exit.
     patchGates(dir, { codeBy: "anyone" });

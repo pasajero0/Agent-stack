@@ -9,7 +9,7 @@ import { updateCommand } from "../../src/commands/update.js";
 import { switchboardCommand } from "../../src/commands/switchboard.js";
 import { printNextSteps } from "../../src/commands/next-steps.js";
 import { laterCommandLines } from "../../src/claude/switchboard-missing.js";
-import { specAcIds } from "../../src/run/adapters/run/plan-file.js";
+import { specAcIds } from "../../src/checks/spec-ids.js";
 import { pinPlatform } from "./pin-platform.js";
 
 pinPlatform();
@@ -179,21 +179,16 @@ describe("item 9: the folder of the acceptance marks exists after generate and u
 
 describe("item 4: the implementer can tell which program calls it", () => {
   const text = readFileSync(join(ROOT, "templates/claude/agents/implementer.md"), "utf-8");
-  const driverPrompt = readFileSync(join(ROOT, "src/run/adapters/prompts/prompts-task.ts"), "utf-8");
   const runnerPrompt = readFileSync(join(ROOT, "src/roles/prompt.ts"), "utf-8");
 
-  it("has a section for the runner, and keeps the one for the old driver (the old prompt needs it)", () => {
+  it("has a section for the runner", () => {
     expect(text).toMatch(/^## Under the runner/m);
-    expect(text).toMatch(/^## Under the driver[ \t]*$/m);
   });
 
   it("names a sentence of each prompt as the sign, and both sentences are in the prompts", () => {
     const runnerSign = "one step of a workflow that the runner runs";
-    const driverSign = "The driver has created the branch";
     expect(text).toContain(`"${runnerSign}`);
-    expect(text).toContain(`"${driverSign}`);
     expect(runnerPrompt).toContain(runnerSign);
-    expect(driverPrompt).toContain(driverSign);
   });
 
   it("names the one exception with the phrase that write-rules.ts uses", () => {

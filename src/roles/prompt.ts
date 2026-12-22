@@ -1,9 +1,9 @@
 /** The prompt of one call. The rules of the role are its agent file; the rest is the facts of this task. */
-import { allowedCommandLines } from "../run/adapters/claude/args.js";
-import type { CallCommands } from "../run/adapters/claude/types.js";
-import { cleanCommand } from "../run/core/config/allow-list.js";
-import { codemapBlocks, dataNotice, dataTag, loadAgent, portabilityLines } from "../run/adapters/prompts/prompt-load.js";
-import { currentBranch } from "../run/adapters/git/git.js";
+import { allowedCommandLines } from "../adapters/claude/args.js";
+import type { CallCommands } from "../adapters/claude/types.js";
+import { cleanCommand } from "../guards/allow-list.js";
+import { codemapCard, dataNotice, dataTag, loadAgent, portabilityLines } from "../adapters/prompts/prompt-load.js";
+import { currentBranch } from "../adapters/git/git.js";
 import { readAccepted } from "../guards/accepted-norms.js";
 import { writesCode } from "../switchboard/rules.js";
 import { hasNoCriteriaLine, WRITE } from "../switchboard/words.js";
@@ -39,17 +39,17 @@ function common(f: Facts, header: string[], tags: string[], rules: string): stri
       : "your last call gave no usable answer; call again and answer in the schema";
   const retry = f.retry.length === 0 ? [] : ["", `FROM THE PROGRAM (${again}):`, dataTag("previous_call", f.retry.join("\n"))];
   // CODEMAP.md is a file a writer may change, so a reader must not take it as rules.
-  const blocks = codemapBlocks(f.dir);
-  const codemap = blocks.length === 0 ? [] : ["", dataTag("codemap", blocks.join("\n")), ""];
+  const card = codemapCard(f.dir);
+  const codemap = card.length === 0 ? [] : ["", dataTag("codemap", card.join("\n")), ""];
   return [
     ...header,
     "",
-    `${rules} (${agentFile(request.name)}); where it says "the driver", the runner is meant:`,
+    `${rules} (${agentFile(request.name)}):`,
     "",
     loadAgent(f.dir, request.name),
     "",
     ...portabilityLines(f.dir),
-    dataNotice([...tags, ...(blocks.length === 0 ? [] : ["codemap"]), ...(request.feedback === null ? [] : ["feedback"]), ...(f.retry.length === 0 ? [] : ["previous_call"])]),
+    dataNotice([...tags, ...(card.length === 0 ? [] : ["codemap"]), ...(request.feedback === null ? [] : ["feedback"]), ...(f.retry.length === 0 ? [] : ["previous_call"])]),
     "",
     ...(request.role.skills?.length ? [UNATTENDED, ...skillLines(request.role.skills), ""] : []),
     ...codemap,

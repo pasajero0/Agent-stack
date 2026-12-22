@@ -26,8 +26,6 @@ argument-hint: "<stage id, e.g. A0>"
 2. **Write `.claude/tmp/$ARGUMENTS/subtasks.json`** (the file can be written once — after that only
    `.claude/bin/verify` updates it; to re-plan, `rm` it and write a new one). Claude Code asks the human to
    approve a write under `.claude/`; with no one to approve, the write is denied, so say that and stop.
-   Under the driver (`agent-stack run`), do not write the file at all: return the tasks, and the driver writes
-   it:
 
    ```json
    { "stage": "$ARGUMENTS",
@@ -46,24 +44,24 @@ argument-hint: "<stage id, e.g. A0>"
    - **Tests first, inside each task:** the task writes its failing tests, sees them
      fail, then writes the code that makes them pass. The test name rule lives in
      `.claude/agents/implementer.md`.
-   - **No task whose only work is to run every check.** The driver runs every verify again before the accept
-     gate. A verify that calls `.claude/bin/trace` must name its stage (`.claude/bin/trace <stage>`). A verify
+   - **No task whose only work is to run every check.** `.claude/bin/verify` already runs every verify. A
+     verify that calls `.claude/bin/trace` must name its stage (`.claude/bin/trace <stage>`). A verify
      must not call `.claude/bin/health`.
    - **`verify` is a real check of this task only** — tests filtered by AC id, a type check, a script.
      Never `true`, except a task that changes only documentation (Markdown, comments, no behaviour), whose
-     verify is `true`: the driver accepts exactly that. Never the whole suite unless the task is "everything
+     verify is `true`. Never the whole suite unless the task is "everything
      green".
    - **`verify` must be able to fail.** No `|| true`, `|| :`, `|| echo`, `|| exit 0`, `; true`, `; exit 0`,
      `set +e`, `set +o errexit`, `| tee` or `| cat`, and no last line `true` or `exit 0`: such a command passes
-     whatever the code does. The driver refuses a plan with one.
+     whatever the code does.
    - **A missing test file must be red.** A runner given a file list may skip a file that does not exist yet
      and pass. So a verify that names test files starts with `test -f <file> &&` for each one.
    - **Every verify is from the allowed commands only.** Run `.claude/bin/allowed --list` to see the list.
      A verify has no `$` and no backslash. A role cannot change the list: guard-file blocks an edit of
-     `.claude/gates.json`. The driver refuses a plan with a verify outside the list.
+     `.claude/gates.json`. `.claude/bin/verify` refuses a verify outside the list.
    - **One task = one reviewable step** (roughly one commit). Split anything bigger.
 3. **Assign a tier and a complexity** to each task (see `## Complexity`). Tier × complexity is the task's
-   cell; under the driver, `.claude/gates.json → routing` picks the implementer's model and effort for it:
+   cell; in a chat, `.claude/gates.json → routing` picks the implementer's model and effort for it:
 
    | Tier | When |
    | --- | --- |
@@ -71,11 +69,9 @@ argument-hint: "<stage id, e.g. A0>"
    | M | normal feature work across a few files |
    | L | new design, concurrency, data migration, security, money, auth |
 
-   Under the driver (`agent-stack run`), a retry runs on the retry route (`routing.retry`). If a task fails
-   `verify` twice, `/drive` and the driver use the model of `routing.retry` (`.claude/bin/verify` prints the hint).
+   If a task fails `verify` twice, use the model of `routing.retry` for the next attempt (`.claude/bin/verify` prints the hint).
 4. **Run `.claude/bin/verify`** once: every task should fail now (red). A `verify` that already passes
-   proves nothing — fix it, except a docs-only task's `true`, which is green by design. Under the driver, skip this step: the driver runs each task's verify before its
-   first attempt and notes one that is already green.
+   proves nothing — fix it, except a docs-only task's `true`, which is green by design.
 5. Show the plan to the human as a table (id, ACs, tier, complexity, verify) before implementing.
 
 ## Complexity
@@ -98,6 +94,5 @@ L · low. Every L task has a `splitReason`: one line, at most 80 characters, on 
 
 ## Then
 
-Under the driver (`agent-stack run`): stop here — the driver runs the tasks, checks and commits.
-
-A chat runs the code with `/drive`.
+A chat does not write the code itself: it runs each task with the runner,
+`agent-stack start task "<task>" --verify "<command>"`.

@@ -66,7 +66,7 @@ describe("block-tests", () => {
     const all = blockNames();
     for (const g of ENTRY_GUARDS) expect(all).toContain(g.fn);
     for (const s of SHARED_BLOCKS) expect(all).toContain(s);
-    expect(SHARED_BLOCKS).toHaveLength(14);
+    expect(SHARED_BLOCKS).toHaveLength(4);
   });
 
   it("R1 AC-4: the repo blocks without a test equal the baseline, and may only go down", () => {

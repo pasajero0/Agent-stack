@@ -2,7 +2,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runCheck } from "../run/blocks/check/checks.js";
+import { runCheck } from "./run-check.js";
 import { HEALTH_SCRIPT, type HealthRun } from "./norms.js";
 
 export interface HealthOptions {

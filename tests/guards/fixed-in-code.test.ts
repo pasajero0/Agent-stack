@@ -156,10 +156,12 @@ interface Exception extends Found {
 }
 
 const CLAUDE_ADAPTER = "the Claude adapter can start these models only; a role that names another model is refused";
+const GATES_DEFAULT = "the value of a key of gates.json when the project sets none; the project can change it there";
 const RULE_PATH = "the check after each step watches this path: a task that changes it stops";
 const CLAUDE_CODE = "a path of Claude Code that holds role texts and skills; Claude Code decides it, not us";
 
 export const EXCEPTIONS: Exception[] = [
+  { file: "src/roles/answer-schemas.ts", kind: "number", text: "minLength = 1", why: "the JSON schema of a writer's answer: an empty commit subject is refused" },
   { file: "src/roles/problems.ts", kind: "model", text: "opus", why: CLAUDE_ADAPTER },
   { file: "src/roles/problems.ts", kind: "model", text: "sonnet", why: CLAUDE_ADAPTER },
   { file: "src/roles/problems.ts", kind: "model", text: "haiku", why: CLAUDE_ADAPTER },
@@ -168,17 +170,26 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/roles/problems.ts", kind: "path", text: ".claude/skills/", why: CLAUDE_CODE },
   { file: "src/roles/diff.ts", kind: "number", text: "MAX_FILE_CHARS = 20_000", why: "a new file is cut at this many characters when a reader gets the diff of the task" },
   { file: "src/roles/diff.ts", kind: "path", text: ":(exclude).claude/tmp", why: "the diff that a reader gets leaves out the temporary files of the tools" },
+  { file: "src/switchboard/run-config.ts", kind: "number", text: "maxTurns = 60", why: GATES_DEFAULT },
+  { file: "src/switchboard/run-config.ts", kind: "number", text: "stepTimeoutMin = 30", why: GATES_DEFAULT },
+  { file: "src/switchboard/run-config.ts", kind: "number", text: "checkTimeoutMin = 15", why: GATES_DEFAULT },
+  { file: "src/switchboard/run-config.ts", kind: "number", text: "quietTimeoutMin = 5", why: GATES_DEFAULT },
+  { file: "src/switchboard/run-config.ts", kind: "number", text: "maxLoad = 40", why: GATES_DEFAULT },
   { file: "src/switchboard/index-file.ts", kind: "path", text: ".agents/switchboard", why: "the folder of the switchboard: the one place that names it" },
   { file: "src/switchboard/index-file.ts", kind: "path", text: ".agents", why: "the check that the parent folder of the switchboard is not a link" },
   { file: "src/guards/work-tree.ts", kind: "path", text: ":(exclude).claude/tmp", why: "the tree of the work tree leaves out the temporary files of the runner, as the old driver does" },
   { file: "src/runner/lock.ts", kind: "path", text: ".claude", why: "the lock and the run folders of the old driver, `.claude/tmp/runs`: the runner shares its lock" },
+  { file: "src/runner/lock-file.ts", kind: "path", text: ".claude", why: "the lock path `.claude/tmp/runs/lock`: shared with the old driver until it goes, and with the installed hooks after that" },
   { file: "src/journal/run-folder.ts", kind: "path", text: ".claude", why: "the folder of the runs of the runner, `.claude/tmp/workflow-runs`: the one place that names it; the hooks read the same path" },
+  { file: "src/journal/health-table.ts", kind: "path", text: ".claude/tmp/health.jsonl", why: "the health log that `bin/health` of the harness writes: `health.csv` reads it from this path" },
   { file: "src/guards/guard-check.ts", kind: "path", text: ".claude/settings.json", why: "the settings where the guard of the switchboard must be registered" },
   { file: "src/guards/guard-check.ts", kind: "path", text: ".claude/settings.local.json", why: "the personal settings: `disableAllHooks` may be set there" },
   { file: "src/guards/guard-check.ts", kind: "path", text: ".claude/hooks/guard-file.sh", why: "the file of the guard of the switchboard" },
   { file: "src/guards/guard-check.ts", kind: "path", text: ".claude/hooks/gates-lib.sh", why: "the shell library of the hooks: spec-gate needs runner_run_on_branch from it" },
   { file: "src/guards/watch.ts", kind: "path", text: ".agents/switchboard", why: RULE_PATH },
   { file: "src/guards/watch.ts", kind: "path", text: ".agents/accepted", why: RULE_PATH },
+  { file: "src/guards/allow-list.ts", kind: "path", text: ".claude/bin/allowed", why: "the one matcher of the allow list, a script of the harness: the one place of the runner that names it" },
+  { file: "src/guards/allow-list.ts", kind: "number", text: "ALLOWED_TIMEOUT_MS = 10_000", why: "the time limit of one call of the allow list script, a constant of allow1 with no key in gates.json" },
   { file: "src/guards/acceptance-mark.ts", kind: "path", text: ".agents/accepted", why: "the folder of the acceptance marks: the one place that names it; the hooks and the sandbox close the same path" },
   { file: "src/guards/watch.ts", kind: "path", text: ".agents/skills", why: RULE_PATH },
   { file: "src/guards/watch.ts", kind: "path", text: ".claude/gates.json", why: RULE_PATH },
@@ -190,6 +201,8 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/guards/watch.ts", kind: "path", text: ".claude/skills", why: RULE_PATH },
   { file: "src/guards/watch.ts", kind: "path", text: ".claude/rules", why: RULE_PATH },
   { file: "src/guards/watch.ts", kind: "path", text: ".claude/commands", why: RULE_PATH },
+  { file: "src/checks/run-check.ts", kind: "number", text: "FAILING_MAX_LINES = 40", why: "how many failing lines of a red check are kept, a constant of defect 60 with no key in gates.json" },
+  { file: "src/checks/run-check.ts", kind: "number", text: "FAILING_MAX_CHARS = 300", why: "the length of one kept failing line, a constant of defect 60 with no key in gates.json" },
   { file: "src/checks/norms.ts", kind: "path", text: ".claude/bin/health", why: "the script of the harness that the built-in run name `norms` runs: the one place that names it" },
   { file: "src/runner/start.ts", kind: "number", text: "attempts = 1", why: "a workflow that has no `attempts` gets one try: the first, with no way back" },
   { file: "src/runner/resume.ts", kind: "number", text: "attempts = 1", why: "a resumed run with a comment gets the tries of its workflow again; a workflow with no `attempts` has one" },

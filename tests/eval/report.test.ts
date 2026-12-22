@@ -3,36 +3,28 @@ import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { makeFakeExecutable } from "../run/engine-fixture.js";
-import { REPO_ROOT, runEval, tempDir } from "./helpers.js";
+import { makeFakeExecutable, REPO_ROOT, runEval, tempDir } from "./helpers.js";
+import { answerLine, journalOf, runnerTasks, stepLine, stubEnv, stubRoot, TESTABLE } from "./runner-helpers.js";
 
 beforeAll(makeFakeExecutable);
 
 type Json = Record<string, unknown>;
 
-/** A tasks dir with tiny tasks: a fixture with a.txt. */
+/** A tasks dir with tiny tasks of the runner: a fixture with a.txt. */
 function tasksDir(ids: string[], check = "true"): string {
-  const dir = tempDir();
-  for (const id of ids) {
-    const fixture = join(dir, id, "fixture");
-    mkdirSync(fixture, { recursive: true });
-    writeFileSync(join(fixture, "a.txt"), "a\n");
-    writeFileSync(
-      join(dir, id, "task.json"),
-      JSON.stringify({ mode: "task", description: "Change the a file", fixture: "fixture", check, expect: "gate:accept" }),
-    );
-  }
-  return dir;
+  return runnerTasks(ids, { task: { check }, files: TESTABLE });
 }
 
-const output = { status: "DONE", report: "changed a", commit: { type: "fix", subject: "Change the a file." }, needsHumanDecision: [] };
+/** A try of the stub: one run folder, done, exit 0; `cost` is the cost of each of its two role calls. */
+const stubDone = (cost: number | null = 0.01): Record<string, string> =>
+  stubEnv([{ id: "r-20260101-000000", journal: journalOf(stepLine("implementer", { cost }), stepLine("code-reviewer", { cost }), answerLine("done")) }], 0);
+const stubbed = (cost?: number | null) => ({ script: stubRoot(), env: stubDone(cost) });
 
-/** A fake script file with `n` implement responses; `stdout` replaces the claude result line. */
-function fakeScript(n: number, stdout?: Json): string {
-  const response: Json = { expectRole: "implement", expectModel: "sonnet", writes: { "a.txt": "b\n" }, output };
-  if (stdout !== undefined) response.stdout = stdout;
+/** A fake script file with one writer response; the runner's review takes the default answer of the fake. */
+function fakeScript(): string {
   const file = join(tempDir(), "script.json");
-  writeFileSync(file, JSON.stringify(Array.from({ length: n }, () => response)));
+  const output = { status: "DONE", report: "changed a", commit: { type: "fix", subject: "Change the a file." }, needsHumanDecision: [] };
+  writeFileSync(file, JSON.stringify([{ expectRole: "implement", expectModel: "sonnet", writes: { "a.txt": "b\n" }, output }]));
   return file;
 }
 
@@ -65,10 +57,10 @@ describe("eval runner report edge cases", () => {
   it("evals1 AC-15: an --out that is a file still prints the header, task and totals lines, then cannot write, exit 1", () => {
     const file = join(tempDir(), "out-file");
     writeFileSync(file, "x");
-    const r = runEval(["--tasks-dir", tasksDir(["t1"]), "--k", "1", "--yes", "--out", file], { fakeScript: fakeScript(1) });
+    const r = runEval(["--runner", "--tasks-dir", tasksDir(["t1"]), "--k", "1", "--yes", "--out", file], stubbed());
     expect(r.code, r.stdout + r.stderr).toBe(1);
     expect(r.stdout).toContain("1 task × 1 try = 1 try");
-    expect(r.stdout).toContain("t1 1/1: gate:accept");
+    expect(r.stdout).toContain("t1 1/1: done");
     expect(r.stdout).toMatch(/^task +expect +tries +passed/m);
     expect(r.stdout).toMatch(/^total: 1 task · 1 try · /m);
     expect(`${r.stdout}${r.stderr}`).toMatch(/cannot write \S+\.json/);
@@ -81,7 +73,7 @@ describe("eval runner report edge cases", () => {
     mkdirSync(out);
     chmodSync(out, 0o555);
     try {
-      const r = runEval(["--tasks-dir", tasksDir(["t1"]), "--k", "1", "--yes", "--out", out], { fakeScript: fakeScript(1) });
+      const r = runEval(["--runner", "--tasks-dir", tasksDir(["t1"]), "--k", "1", "--yes", "--out", out], stubbed());
       if (process.getuid?.() === 0) return; // root can write anywhere
       expect(r.code, r.stdout + r.stderr).toBe(1);
       expect(r.stdout).toMatch(/^total: /m);
@@ -94,31 +86,34 @@ describe("eval runner report edge cases", () => {
   it("evals1 AC-17: an eval run changes nothing in the repo except the results file in the out dir", () => {
     const tasks = tasksDir(["t1"]);
     const runsDir = join(REPO_ROOT, ".claude", "tmp", "runs");
-    // A driver run that holds the lock (this suite run as its base-check) writes its own folder meanwhile.
+    const workflowRuns = join(REPO_ROOT, ".claude", "tmp", "workflow-runs");
+    // A run that holds the lock (this suite run as its base-check) writes its own folder meanwhile.
     const lockFile = join(runsDir, "lock");
     const live = existsSync(lockFile) ? (JSON.parse(readFileSync(lockFile, "utf8")) as { id?: string }).id : undefined;
-    const others = (): string =>
+    const others = (dir: string): string =>
       live === undefined
-        ? listing(runsDir)
-        : listing(runsDir)
+        ? listing(dir)
+        : listing(dir)
             .split("\n")
-            .filter((l) => !l.startsWith(`${join(runsDir, live)}/`))
+            .filter((l) => !l.startsWith(`${join(dir, live)}/`))
             .join("\n");
     const snap = () => ({
       status: git("--no-optional-locks", "status", "--porcelain"),
       head: git("rev-parse", "HEAD"),
       tasks: listing(tasks),
-      runs: others(),
+      runs: others(runsDir),
+      workflowRuns: others(workflowRuns),
     });
     const before = snap();
-    const r = runEval(["--tasks-dir", tasks, "--k", "1", "--yes"], { fakeScript: fakeScript(1) });
+    const r = runEval(["--runner", "--tasks-dir", tasks, "--k", "1", "--yes"], { fakeScript: fakeScript() });
     expect(r.code, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toContain("t1 1/1: done");
     expect(snap()).toEqual(before);
     expect(readdirSync(r.outDir).filter((f) => f.endsWith(".json")).length).toBe(1);
   }, 60_000);
 
   it("evals1 AC-19: --keep keeps each temp copy, names it in the try line, and the results file never holds the path", () => {
-    const r = runEval(["--tasks-dir", tasksDir(["t1"]), "--k", "2", "--yes", "--keep"], { fakeScript: fakeScript(2) });
+    const r = runEval(["--runner", "--tasks-dir", tasksDir(["t1"]), "--k", "2", "--yes", "--keep"], stubbed());
     expect(r.code, r.stdout + r.stderr).toBe(0);
     const kept = [...r.stdout.matchAll(/^t1 \d\/2: .* · kept (\S+)$/gm)].map((m) => m[1] ?? "");
     try {
@@ -137,14 +132,13 @@ describe("eval runner report edge cases", () => {
   }, 60_000);
 
   it("evals1 AC-19: without --keep no try line says kept", () => {
-    const r = runEval(["--tasks-dir", tasksDir(["t1"]), "--k", "1", "--yes"], { fakeScript: fakeScript(1) });
+    const r = runEval(["--runner", "--tasks-dir", tasksDir(["t1"]), "--k", "1", "--yes"], stubbed());
     expect(r.code, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).not.toContain("kept");
   }, 60_000);
 
   it("evals1 AC-23: an unknown cost is named in the try line and the totals line and counted in the results file", () => {
-    const noCost = { type: "result", subtype: "success", is_error: false, num_turns: 3, permission_denials: [], structured_output: output };
-    const r = runEval(["--tasks-dir", tasksDir(["t1"]), "--k", "2", "--yes"], { fakeScript: fakeScript(2, noCost) });
+    const r = runEval(["--runner", "--tasks-dir", tasksDir(["t1"]), "--k", "2", "--yes"], stubbed(null));
     expect(r.code, r.stdout + r.stderr).toBe(0);
     const tries = r.stdout.split("\n").filter((l) => /^t1 \d\/2: /.test(l));
     expect(tries.length).toBe(2);
@@ -158,7 +152,7 @@ describe("eval runner report edge cases", () => {
   }, 60_000);
 
   it("evals1 AC-23: a known cost adds no unknown-cost suffix", () => {
-    const r = runEval(["--tasks-dir", tasksDir(["t1"]), "--k", "1", "--yes"], { fakeScript: fakeScript(1) });
+    const r = runEval(["--runner", "--tasks-dir", tasksDir(["t1"]), "--k", "1", "--yes"], stubbed());
     expect(r.code, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).not.toContain("unknown cost");
     expect((results(r.outDir).totals as Json).triesWithUnknownCost).toBe(0);

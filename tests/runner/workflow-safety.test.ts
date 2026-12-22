@@ -9,8 +9,6 @@ afterEach(cleanProjects);
 describe("runner: refuses to start", () => {
   const badGates = copy(GATES);
   badGates.run.checkTimeoutMin = "long";
-  const noRouting = copy(GATES);
-  delete noRouting.routing;
   const badCommand = copy(GATES);
   badCommand.commands.slow = 7;
   it.each<[string, () => string, string, string?]>([
@@ -21,8 +19,6 @@ describe("runner: refuses to start", () => {
     ["a detached HEAD", () => { const d = repo(); git(d, "checkout", "-q", "--detach"); return d; }, "detached"],
     ["a bad limit in gates.json", () => repo({ gates: badGates }), "checkTimeoutMin"],
     ["a command that is no text", () => repo({ gates: badCommand }), "gates.json: commands.slow must be a text or a list of texts"],
-    // The runner does not use routing (roles.json holds the model); loadRunConfig of the old driver wants it.
-    ["a gates.json with no routing", () => repo({ gates: noRouting }), "gates.json has no routing block"],
   ])("7: %s", async (_what, make, message, workflow) => {
     const dir = make();
     const before = snapshot(dir);
@@ -144,6 +140,30 @@ describe("runner: its own limits", () => {
     expect(answer).toMatchObject({ kind: "stop", name: "blocked" });
     expect(answer.kind === "stop" && answer.reason).toContain("checkTimeoutMin");
     expect(calls).toHaveLength(1);
+  });
+
+  it("9: a command silent for longer than checkSilentMin stops blocked, and the reason names that key", async () => {
+    const gates = copy(GATES) as Json;
+    gates.run.checkSilentMin = 0.02;
+    const steps = [STEPS[0]!, { step: "long", run: ["slow"], onRed: "code" }, STEPS[3]!];
+    const dir = repo({ gates, workflows: workflows(steps) });
+    const { answer, calls } = await play(dir, { implementer: [writes(dir)] });
+    expect(answer).toMatchObject({ kind: "stop", name: "blocked" });
+    expect(answer.kind === "stop" && answer.reason).toContain("run.checkSilentMin");
+    expect(calls).toHaveLength(1);
+  }, 60_000);
+
+  it("9: the reason for the next attempt has the failing line of a red check, also before a long output", async () => {
+    const dir = repo();
+    put(dir, "good.sh", 'if grep -q good work.txt; then exit 0; fi\necho "FAIL x"\nseq 1 60\nexit 1\n');
+    git(dir, "commit", "-q", "-am", "chore: a long red check");
+    const { answer, calls } = await play(dir, { implementer: [writes(dir, "bad\n"), writes(dir)] });
+    const back = calls.find((c) => c.name === "implementer" && c.attempt === 2);
+    expect(back?.feedback).toContain("FAIL x");
+    expect(back?.feedback).toContain("\n60");
+    // The output is longer than the tail that is kept, so the failing line does not come from the tail.
+    expect(back?.feedback).not.toContain("\n5\n");
+    expect(answer.kind).toBe("done");
   });
 
   it("10: a hook that refuses the commit is red with its text, then the next attempt commits", async () => {

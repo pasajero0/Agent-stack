@@ -1,15 +1,12 @@
 #!/usr/bin/env node
 // Code map from the code (ADR 0019). Writes CODEMAP.md of this repo; never edit that file by hand.
-// The layer list comes from the `forbidden` rules of .dependency-cruiser.cjs, the entry guards from scripts/arch-scan.mjs.
+// The layer list comes from the `forbidden` rules of .dependency-cruiser.cjs.
 // The output is sorted and has no dates.
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { countHeaderless, docLine } from "./arch/headers.mjs";
-import { scanBlockTests } from "./arch/block-tests.mjs";
-import { scanDupLists } from "./arch/dup-lists.mjs";
-import { ENTRY_GUARDS, ENTRY_RULE, scan } from "./arch-scan.mjs";
+import { docLine } from "./arch/headers.mjs";
 
 /** The most lines the architecture card may have; `buildCodemap` throws when the card is longer. */
 const CARD_MAX_LINES = 80;
@@ -93,7 +90,7 @@ const nonSrc = (root) => [
   "| Path | What |",
   "| --- | --- |",
   "| `templates/claude/` | The deployed harness: `hooks/`, `bin/` (`verify`, `trace`, `health`, `allowed`), `agents/`, `skills/`, `commands/`, `rules/`, `_normative.md` (CLAUDE.md sections). |",
-  "| `evals/` | Regression task set for the driver (not shipped): `tasks/<id>/`, results in `results/`. The runner is `scripts/eval.mjs`. |",
+  "| `evals/` | Regression task set for the runner (not shipped): `tasks/<id>/`, results in `results/`. The runner is `scripts/eval.mjs`. |",
   `| \`scripts/\` | Repo tools run by \`pnpm\`: \`arch-scan.mjs\` (in \`arch/\`: ${archModules(root)}), \`codemap.mjs\`, \`eval.mjs\`, \`preflight.mjs\` and others. |`,
   "| `tests/` | vitest, mirroring `src/`: `hooks/` runs the shell hooks in temp repos, `e2e/` runs `generate` end to end. |",
   "| `docs/` | `GLOSSARY.md`, `roadmap.md`, `adr/`, `specs/`. |",
@@ -101,26 +98,21 @@ const nonSrc = (root) => [
 
 /** Where a new thing goes: the rows of the architecture card. Data; `buildCodemap` checks each row against the tree. */
 const CARD_ROWS = [
-  ["gate", "`src/run/flows/gates/`", "`StepKind`, `GATES` in `src/run/core/rules/transitions.ts`; `recordGate` in `scripts/arch/entry.mjs`"],
-  ["check", "`src/run/blocks/check/`", "`driverCheck` in `scripts/arch/entry.mjs`"],
+  ["check", "`src/checks/` (a built-in check; a check of a project is a command in gates.json)", "`BUILT_IN_RUNS` in `src/switchboard/words.ts`"],
   [
     "role",
-    "`src/run/adapters/prompts/` (its prompt; a role is a definition, not a new file in src/run/blocks/role/, ADR 0019 §2)",
-    "`ROLES` in `src/run/core/config/lists.ts`; `roleSchemas` in `src/run/core/rules/role-schemas.ts`; `ROLE_TOOLS` in `src/run/adapters/claude/args.ts`; `CALL_ROLES` in `src/run/reports/stats/calls.ts`",
+    "`src/roles/` (only how a role is called; a new role is data: an entry in .agents/switchboard/roles.json and its agent file, no code)",
+    "`ROLE_TOOLS` in `src/adapters/claude/args.ts` for a new kind of call",
   ],
-  ["limit reason", "`src/run/core/types/`", "`LimitReason` in `src/run/core/types/types.ts`"],
+  ["stop reason", "`src/switchboard/`", "`STOP_NAMES` in `src/switchboard/words.ts`"],
   [
     "setting or limit value",
-    "`src/run/core/config/`",
-    "`DEFAULTS` in `src/run/core/config/config.ts` (a gates.json key, never a constant next to logic)",
+    "`src/switchboard/`",
+    "`DEFAULTS` in `src/switchboard/run-config.ts` (a gates.json key, never a constant next to logic); the description of the key in `templates/claude/gates.schema.json`",
   ],
-  ["report", "`src/run/reports/stats/` or `src/run/reports/metrics/`", "none"],
-  [
-    "type",
-    "the folder that uses it; `src/run/core/types/` when several folders use it (ADR 0019 §1b)",
-    "`src/run/core/types/types.ts`",
-  ],
-  ["constant", "`src/run/core/config/`", "a list: `SEVERITIES`, `IMPLEMENT_STATUSES`, `SPEC_VERDICTS`, `STEP_KINDS` in `src/run/core/config/lists.ts`"],
+  ["report", "`src/journal/`", "none"],
+  ["type", "the folder that uses it; `src/shared/` when several folders use it (ADR 0019 §1b)", "none"],
+  ["constant", "the folder that uses it; `src/shared/` when several folders use it", "none"],
 ];
 
 const ticks = (s) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
@@ -151,27 +143,11 @@ function checkCardRows(root) {
 }
 
 /** The lines of the architecture card (first section of CODEMAP.md). */
-function cardLines(root) {
+function cardLines() {
   const out = ["## Architecture card", "", "### Layers", ""];
   for (const l of layerRules()) out.push(`- ${l.comment}`);
   out.push("", "### Where a new thing goes", "", "| Kind | Folder | List it extends |", "| --- | --- | --- |");
   for (const [kind, folder, list] of CARD_ROWS) out.push(`| ${kind} | ${folder} | ${list} |`);
-  out.push("", "### Blocks and entry functions", "");
-  const dir = path.join(root, "src", "run", "blocks");
-  const names = fs.existsSync(dir)
-    ? fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort(cmp)
-    : [];
-  for (const n of names) {
-    const block = `src/run/blocks/${n}`;
-    const hit = ENTRY_GUARDS.flatMap((g) => [...g.allowed].sort(cmp).map((f) => [g.fn, f])).find(([, f]) => f.startsWith(`${block}/`));
-    if (!hit) {
-      out.push(`- \`${block}\` — entry: not guarded`);
-      continue;
-    }
-    const file = path.join(root, hit[1]);
-    const doc = fs.existsSync(file) ? docLine(fs.readFileSync(file, "utf8")) : "";
-    out.push(`- \`${block}\` — entry \`${hit[0]}\` (\`${hit[1]}\`): ${doc || "—"}`);
-  }
   out.push("");
   if (out.length > CARD_MAX_LINES) throw new Error(`Architecture card has ${out.length} lines; the limit is ${CARD_MAX_LINES}`);
   return out;
@@ -196,7 +172,7 @@ export function buildCodemap(root = ".") {
 
   // (0) architecture card; the rows are always checked against `root`
   checkCardRows(root);
-  out.push(...cardLines(root));
+  out.push(...cardLines());
 
   // (1) entry and wiring
   out.push("## Entry / wiring", "");
@@ -223,8 +199,7 @@ export function buildCodemap(root = ".") {
   for (const dir of folders) {
     out.push(`### ${dir}`, "");
     const probe = `${dir}/x.ts`;
-    // Only the first matching rule: the config lists the layer rules of a folder before the cross rule that covers every
-    // driver layer (that one is a rule, not a layer). The "### Layers" list of the card keeps all rules.
+    // Only the first matching rule names the layer. The "### Layers" list of the card keeps all rules.
     const layer = rules.find((l) => l.from.test(probe));
     out.push(`Layer: ${layer ? layer.name : "—"}`, "");
     for (const f of files.filter((x) => dirOf(x) === dir)) {
@@ -233,39 +208,7 @@ export function buildCodemap(root = ".") {
     out.push("");
   }
 
-  // (4) folder import edges
-  const edges = new Map();
-  for (const f of files) {
-    for (const spec of runtimeImports(texts.get(f))) {
-      const target = path.posix.normalize(path.posix.join(dirOf(f), spec));
-      const to = dirOf(target);
-      const from = dirOf(f);
-      if (to === from || !folders.includes(to)) continue;
-      const k = `${from} → ${to}`;
-      edges.set(k, (edges.get(k) ?? 0) + 1);
-    }
-  }
-  out.push("## Folder imports (runtime only)", "");
-  const keys = [...edges.keys()].sort(cmp);
-  if (keys.length === 0) out.push("none");
-  for (const k of keys) out.push(`- ${k}: ${edges.get(k)}`);
-  out.push("");
-
-  // (5) blocks
-  out.push("## Blocks", "");
-  for (const g of ENTRY_GUARDS) {
-    out.push(`Files allowed to call \`${g.fn}\`:`, "");
-    for (const f of [...g.allowed].sort(cmp)) out.push(`- \`${f}\``);
-    out.push("");
-  }
-  const found = scan(root);
-  const entry = found.filter((v) => v.rule.startsWith(`${ENTRY_RULE}:`)).length;
-  out.push(`- one-entry violations: ${entry}`);
-  out.push(`- files without a header: ${countHeaderless(root)}`);
-  out.push(`- duplicate rule list pairs: ${scanDupLists(root).count}`);
-  out.push(`- blocks without a test that names them: ${scanBlockTests(root).count}`, "");
-
-  // (6) the rest
+  // (4) the rest
   out.push("## Other folders", "", ...nonSrc(root), "");
   return out.join("\n");
 }
