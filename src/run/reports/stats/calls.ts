@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../../utils/is-record.js";
 import { ROLES } from "../../core/config/lists.js";
-import { classify, statsKind } from "../../core/rules/call-result.js";
+import { classify, statsKind } from "../../../adapters/claude/call-result.js";
 import { validateOutput } from "../../core/rules/schemas.js";
 import type { Role, RunFile } from "../../core/types/types.js";
 

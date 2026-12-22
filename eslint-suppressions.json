@@ -100,7 +100,7 @@
       "count": 1
     }
   },
-  "src/run/adapters/claude/result.ts": {
+  "src/adapters/claude/result.ts": {
     "complexity": {
       "count": 2
     }
@@ -267,7 +267,7 @@
       "count": 2
     }
   },
-  "src/run/core/rules/call-result.ts": {
+  "src/adapters/claude/call-result.ts": {
     "complexity": {
       "count": 1
     },

@@ -2,9 +2,9 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects } from "../hooks/fixture.js";
-import { parseResult } from "../../src/run/adapters/claude/result.js";
+import { parseResult } from "../../src/adapters/claude/result.js";
 import { startRun } from "../../src/run/flows/runner/index.js";
-import { lineSplitter, toolLine, toolLines } from "../../src/run/adapters/claude/stream-lines.js";
+import { lineSplitter, toolLine, toolLines } from "../../src/adapters/claude/stream-lines.js";
 import { runDir } from "../../src/run/core/run-file/store.js";
 import { impl, makeFakeExecutable, repo, text } from "./engine-fixture.js";
 

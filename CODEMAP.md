@@ -58,6 +58,16 @@ Layer: —
 - `cli.ts` — The commander program: it defines the CLI commands and wires each one to its command file.
 - `index.ts` — The entry point of the built CLI: it runs the program from cli.ts.
 
+### src/adapters/claude
+
+Layer: adapters take only adapters, helpers and shared
+
+- `call-result.ts` — Classifying the parsed `result` event of one Claude call: how the call ended, and its name in the stats.
+- `result.ts` — Reading the result of one Claude call: the stream events, the last `result` event, and how the call ended.
+- `stream-lines.ts` — Pure parsers of a claude stream: whole lines out of chunks, and one line per tool a role starts.
+- `test-permissions.ts` — Q1: the implement role's Bash permission for `commands.testFile`: test file paths only, never a folder.
+- `types-call.ts` — How one Claude call ended.
+
 ### src/adapters/env
 
 Layer: adapters take only adapters, helpers and shared
@@ -216,9 +226,6 @@ Layer: driver adapters import core and adapters
 
 - `args.ts` — The arguments of one Claude call: the scope, the child's env, and the argv (without the binary).
 - `claude.ts` — Starting Claude Code for one role and classifying how the call ended.
-- `result.ts` — Reading the result of one Claude call: the stream events, the last `result` event, and how the call ended.
-- `stream-lines.ts` — Pure parsers of a claude stream: whole lines out of chunks, and one line per tool a role starts.
-- `test-permissions.ts` — Q1: the implement role's Bash permission for `commands.testFile`: test file paths only, never a folder.
 - `types.ts` — The types of one Claude call: what it is given (`CallSpec`, `CallIo`, `CallScope`).
 
 ### src/run/adapters/env
@@ -314,7 +321,6 @@ Layer: driver core imports core only
 
 - `ac-titles.ts` — Q1, defect 127: the tests of a diff that pin an acceptance criterion and were changed.
 - `brief.ts` — The task brief's content checks and its file text (taskplan1 Contract, AC-7).
-- `call-result.ts` — Classifying the parsed `result` event of one Claude call: how the call ended, and its name in the stats.
 - `finding-text.ts` — The m1 cleaning of a spec finding text.
 - `fuse-text.ts` — The text of a fuse (AC-35).
 - `listed-changes.ts` — Q1: the changes to existing tests that the implementer lists with a reason (`testChanges` in its output), and the lines the review gets about changed tests and a replaced verify.
@@ -345,7 +351,6 @@ Layer: driver core imports core only
 
 Layer: driver core imports core only
 
-- `types-call.ts` — How one Claude call ended.
 - `types-load.ts` — Load guard types of the driver (`agent-stack run`).
 - `types-measure.ts` — Measurement types of the driver (`agent-stack run`).
 - `types-modules.ts` — Types that other run modules own (run config, spec flow, routing, run env, spec output, cleanup record, process entry).
@@ -540,6 +545,7 @@ Layer: helpers take nothing
 
 - src → src/commands: 16
 - src → src/shared: 1
+- src/adapters/claude → src/utils: 3
 - src/adapters/env → src/adapters/git: 1
 - src/adapters/git → src/shared: 1
 - src/adapters/prompts → src/shared: 2
@@ -598,9 +604,8 @@ Layer: helpers take nothing
 - src/roles → src/run/core/rules: 3
 - src/roles → src/switchboard: 5
 - src/roles → src/utils: 1
+- src/run/adapters/claude → src/adapters/claude: 4
 - src/run/adapters/claude → src/adapters/process: 2
-- src/run/adapters/claude → src/run/core/rules: 1
-- src/run/adapters/claude → src/utils: 2
 - src/run/adapters/env → src/run/core/rules: 2
 - src/run/adapters/env → src/run/core/run-file: 1
 - src/run/adapters/env → src/shared: 1
@@ -626,9 +631,9 @@ Layer: helpers take nothing
 - src/run/adapters/run → src/run/core/run-file: 1
 - src/run/adapters/run → src/shared: 5
 - src/run/adapters/run → src/utils: 1
+- src/run/blocks/check → src/adapters/claude: 1
 - src/run/blocks/check → src/adapters/git: 8
 - src/run/blocks/check → src/adapters/process: 1
-- src/run/blocks/check → src/run/adapters/claude: 1
 - src/run/blocks/check → src/run/adapters/env: 1
 - src/run/blocks/check → src/run/adapters/load: 2
 - src/run/blocks/check → src/run/adapters/process: 2
@@ -652,7 +657,7 @@ Layer: helpers take nothing
 - src/run/core/config → src/utils: 4
 - src/run/core/rules → src/run/core/config: 7
 - src/run/core/rules → src/shared: 2
-- src/run/core/rules → src/utils: 4
+- src/run/core/rules → src/utils: 3
 - src/run/core/run-file → src/run/core/config: 6
 - src/run/core/run-file → src/shared: 1
 - src/run/core/run-file → src/utils: 4
@@ -701,8 +706,8 @@ Layer: helpers take nothing
 - src/run/flows/runner → src/run/flows/task-cycle: 4
 - src/run/flows/runner → src/shared: 11
 - src/run/flows/runner → src/utils: 4
+- src/run/flows/task-cycle → src/adapters/claude: 1
 - src/run/flows/task-cycle → src/adapters/git: 8
-- src/run/flows/task-cycle → src/run/adapters/claude: 1
 - src/run/flows/task-cycle → src/run/adapters/load: 1
 - src/run/flows/task-cycle → src/run/adapters/prompts: 2
 - src/run/flows/task-cycle → src/run/adapters/run: 10
@@ -720,8 +725,9 @@ Layer: helpers take nothing
 - src/run/reports/metrics → src/run/core/run-file: 4
 - src/run/reports/metrics → src/run/reports/stats: 10
 - src/run/reports/metrics → src/utils: 7
+- src/run/reports/stats → src/adapters/claude: 1
 - src/run/reports/stats → src/run/core/config: 7
-- src/run/reports/stats → src/run/core/rules: 12
+- src/run/reports/stats → src/run/core/rules: 11
 - src/run/reports/stats → src/run/core/run-file: 2
 - src/run/reports/stats → src/run/reports/metrics: 5
 - src/run/reports/stats → src/shared: 4

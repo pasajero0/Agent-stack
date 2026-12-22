@@ -10,7 +10,7 @@ import { Interrupted, resumeHint, type Ctx } from "../../adapters/run/context.js
 import { planPath } from "../../adapters/run/plan-file.js";
 import { senseWhile } from "../../adapters/load/load-guard.js";
 import { valveCommand } from "../../adapters/load/load-valve.js";
-import { cutTarget } from "../../adapters/claude/stream-lines.js";
+import { cutTarget } from "../../../adapters/claude/stream-lines.js";
 import { dropVerifyLock, timedOutError } from "./task-core.js";
 
 /** Q1 AC-78: what the check's two lines say about it: its place among the step's commands, the final check, a rerun. */

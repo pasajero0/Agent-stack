@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects } from "../hooks/fixture.js";
 import { startRun } from "../../src/run/flows/runner/index.js";
-import { trackRepeat, type RepeatState } from "../../src/run/adapters/claude/result.js";
+import { trackRepeat, type RepeatState } from "../../src/adapters/claude/result.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Json, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);

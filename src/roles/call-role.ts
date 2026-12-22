@@ -4,7 +4,7 @@ import type { CallCommands, CallIo, CallSpec, Model } from "../run/adapters/clau
 import { loadRunConfig } from "../run/core/config/config.js";
 import { roleSchemas, validateOutput } from "../run/core/rules/schemas.js";
 import type { RunConfig } from "../run/core/types/types-modules.js";
-import type { CallOutcome } from "../run/core/types/types-call.js";
+import type { CallOutcome } from "../adapters/claude/types-call.js";
 import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { writesCode } from "../switchboard/rules.js";

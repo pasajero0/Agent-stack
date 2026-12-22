@@ -2,7 +2,7 @@
  * Pure parsers of a claude stream: whole lines out of chunks, and one line per tool a role starts.
  * Spec: docs/specs/v04/SPEC.md, AC-78. Moved out of engine/progress.ts so `claude.ts` does not import the step machine.
  */
-import { isRecord } from "../../../utils/is-record.js";
+import { isRecord } from "../../utils/is-record.js";
 
 /** The longest tool target shown, `…` included (AC-78). */
 const TARGET_MAX = 80;

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { callClaude } from "../../adapters/claude/claude.js";
 import { ownerValue } from "../../adapters/process/leftovers.js";
 import type { Model } from "../../adapters/claude/types.js";
-import type { CallOutcome } from "../../core/types/types-call.js";
+import type { CallOutcome } from "../../../adapters/claude/types-call.js";
 import { parseTaskStep } from "../../core/rules/task-step.js";
 import { validateOutput } from "../../core/rules/schemas.js";
 import { runDir, writeRun } from "../../core/run-file/store.js";

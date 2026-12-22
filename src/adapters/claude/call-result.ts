@@ -2,8 +2,8 @@
  * Classifying the parsed `result` event of one Claude call: how the call ended, and its name in the stats.
  * Pure: reads a plain object. Spec: docs/specs/v04/SPEC.md, AC-32, AC-35..38, AC-62.
  */
-import { isRecord } from "../../../utils/is-record.js";
-import type { CallOutcome } from "../types/types-call.js";
+import { isRecord } from "../../utils/is-record.js";
+import type { CallOutcome } from "./types-call.js";
 
 /** The longest denial line, with its "permission denied: " prefix (AC-32). */
 export const DENIAL_MAX = 120;

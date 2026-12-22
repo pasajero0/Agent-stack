@@ -8,7 +8,7 @@ import { parseImplement } from "../../core/rules/schemas-parse.js";
 import { type CheckItem, type Ctx, type StepHandler } from "../../adapters/run/context.js";
 import { checkName, runCheckParts, runCheckStep } from "../../blocks/check/driver-check.js";
 import { splitListed } from "../../blocks/check/frozen.js";
-import { cutTarget } from "../../adapters/claude/stream-lines.js";
+import { cutTarget } from "../../../adapters/claude/stream-lines.js";
 import { finishReplaceVerify } from "./replace-verify.js";
 import { changedTestFileTargets, failingTestFiles, noteGreen, testFileCommand, testFileCommands, workTree } from "../../blocks/check/test-files.js";
 import { baseOf, buildItems, dropVerifyLock,lintItems, taskOf, taskRelatedSources, timeoutWhy } from "../../blocks/check/task-core.js";
