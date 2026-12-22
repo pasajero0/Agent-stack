@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { dataTag } from "../../src/run/adapters/prompts/prompt-load.js";
+import { dataTag } from "../../src/adapters/prompts/prompt-load.js";
 import { implementPrompt, reviewPrompt } from "../../src/run/adapters/prompts/prompts-task.js";
 
 /** The shipped portability skill: implement and review prompts need it (checks1 AC-5). */

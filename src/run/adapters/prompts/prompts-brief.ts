@@ -5,7 +5,7 @@
  */
 import { MAX_BRIEF_FILES, MAX_BRIEF_GOAL, NEW_THING_KINDS } from "../../core/config/lists.js";
 import { COMPLEXITIES, TIERS } from "../../../shared/routing-check.js";
-import { codemapCard, dataNotice, dataTag } from "./prompt-load.js";
+import { codemapCard, dataNotice, dataTag } from "../../../adapters/prompts/prompt-load.js";
 
 const or = (items: readonly string[]): string => `${items.slice(0, -1).join(", ")} or ${items[items.length - 1] ?? ""}`;
 

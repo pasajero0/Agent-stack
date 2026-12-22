@@ -58,6 +58,12 @@ Layer: —
 - `cli.ts` — The commander program: it defines the CLI commands and wires each one to its command file.
 - `index.ts` — The entry point of the built CLI: it runs the program from cli.ts.
 
+### src/adapters/env
+
+Layer: adapters take only adapters, helpers and shared
+
+- `deprecated.ts` — Files marked for deletion (Q1): the first line (the second one after a `#!` line) starts with `@deprecated delete:` and a reason.
+
 ### src/adapters/git
 
 Layer: adapters take only adapters, helpers and shared
@@ -78,6 +84,12 @@ Layer: adapters take only adapters, helpers and shared
 - `outer-sandbox.ts` — The driver started inside an OS sandbox (a chat's sandboxed Bash on macOS).
 - `proc-list.ts` — The process list (stop1): reads it on macOS (`ps`) and Linux (`/proc` and `ps`) and parses it into entries.
 - `process-group.ts` — Defect 49: SIGKILL to the process group that a detached child leads, so what it started (test runners, servers) dies with it.
+
+### src/adapters/prompts
+
+Layer: adapters take only adapters, helpers and shared
+
+- `prompt-load.ts` — What the prompt builders share: loading the project's skills and agents, and wrapping data.
 
 ### src/checks
 
@@ -213,7 +225,6 @@ Layer: driver adapters import core and adapters
 
 Layer: driver adapters import core and adapters
 
-- `deprecated.ts` — Files marked for deletion (Q1): the first line (the second one after a `#!` line) starts with `@deprecated delete:` and a reason.
 - `env.ts` — The machine and tool versions a run started with, for `run.json` `env`.
 - `stale-build.ts` — Q1: `agent-stack run` from this package's own repository, with a build older than the source.
 - `timing.ts` — The time of a run: one entry per step, work and waiting time, and an estimate from earlier runs.
@@ -239,7 +250,6 @@ Layer: driver adapters import core and adapters
 
 Layer: driver adapters import core and adapters
 
-- `prompt-load.ts` — What the prompt builders share: loading the project's skills and agents, and wrapping data.
 - `prompts-brief.ts` — The plan prompt of a task run: the architecture card, the task description, the allow list and the brief rules.
 - `prompts-task.ts` — Prompt builders for the task roles: implement and review.
 - `prompts.ts` — Prompt builders for the driver's planning roles (scout, clarify, spec, plan).
@@ -530,7 +540,9 @@ Layer: helpers take nothing
 
 - src → src/commands: 16
 - src → src/shared: 1
+- src/adapters/env → src/adapters/git: 1
 - src/adapters/git → src/shared: 1
+- src/adapters/prompts → src/shared: 2
 - src/checks → src/guards: 4
 - src/checks → src/run/adapters/run: 2
 - src/checks → src/run/blocks/check: 4
@@ -541,6 +553,7 @@ Layer: helpers take nothing
 - src/claude → src/shared: 5
 - src/claude → src/switchboard: 9
 - src/claude → src/utils: 17
+- src/commands → src/adapters/env: 1
 - src/commands → src/adapters/git: 4
 - src/commands → src/claude: 15
 - src/commands → src/detect: 3
@@ -548,7 +561,7 @@ Layer: helpers take nothing
 - src/commands → src/journal: 9
 - src/commands → src/mcp: 4
 - src/commands → src/roles: 2
-- src/commands → src/run/adapters/env: 2
+- src/commands → src/run/adapters/env: 1
 - src/commands → src/run/adapters/process: 1
 - src/commands → src/run/core/config: 1
 - src/commands → src/run/core/run-file: 3
@@ -569,17 +582,18 @@ Layer: helpers take nothing
 - src/guards → src/shared: 3
 - src/guards → src/switchboard: 4
 - src/guards → src/utils: 7
+- src/journal → src/adapters/env: 1
 - src/journal → src/adapters/git: 1
-- src/journal → src/run/adapters/env: 1
 - src/journal → src/run/core/run-file: 1
 - src/journal → src/switchboard: 1
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1
 - src/roles → src/adapters/git: 2
 - src/roles → src/adapters/process: 1
+- src/roles → src/adapters/prompts: 2
 - src/roles → src/guards: 3
 - src/roles → src/run/adapters/claude: 2
-- src/roles → src/run/adapters/prompts: 3
+- src/roles → src/run/adapters/prompts: 1
 - src/roles → src/run/core/config: 2
 - src/roles → src/run/core/rules: 3
 - src/roles → src/switchboard: 5
@@ -587,7 +601,6 @@ Layer: helpers take nothing
 - src/run/adapters/claude → src/adapters/process: 2
 - src/run/adapters/claude → src/run/core/rules: 1
 - src/run/adapters/claude → src/utils: 2
-- src/run/adapters/env → src/adapters/git: 1
 - src/run/adapters/env → src/run/core/rules: 2
 - src/run/adapters/env → src/run/core/run-file: 1
 - src/run/adapters/env → src/shared: 1
@@ -600,11 +613,12 @@ Layer: helpers take nothing
 - src/run/adapters/process → src/run/core/config: 1
 - src/run/adapters/process → src/run/core/rules: 1
 - src/run/adapters/process → src/run/core/run-file: 3
+- src/run/adapters/prompts → src/adapters/prompts: 3
 - src/run/adapters/prompts → src/run/adapters/claude: 1
 - src/run/adapters/prompts → src/run/adapters/run: 1
 - src/run/adapters/prompts → src/run/core/config: 1
 - src/run/adapters/prompts → src/run/core/rules: 1
-- src/run/adapters/prompts → src/shared: 3
+- src/run/adapters/prompts → src/shared: 1
 - src/run/adapters/run → src/adapters/git: 1
 - src/run/adapters/run → src/run/adapters/prompts: 1
 - src/run/adapters/run → src/run/core/config: 2
@@ -642,8 +656,9 @@ Layer: helpers take nothing
 - src/run/core/run-file → src/run/core/config: 6
 - src/run/core/run-file → src/shared: 1
 - src/run/core/run-file → src/utils: 4
+- src/run/flows/gates → src/adapters/env: 1
 - src/run/flows/gates → src/adapters/git: 6
-- src/run/flows/gates → src/run/adapters/env: 4
+- src/run/flows/gates → src/run/adapters/env: 3
 - src/run/flows/gates → src/run/adapters/run: 16
 - src/run/flows/gates → src/run/blocks/check: 8
 - src/run/flows/gates → src/run/blocks/gate: 19
@@ -656,7 +671,8 @@ Layer: helpers take nothing
 - src/run/flows/gates → src/run/flows/task-cycle: 3
 - src/run/flows/gates → src/shared: 8
 - src/run/flows/planner → src/adapters/git: 7
-- src/run/flows/planner → src/run/adapters/prompts: 8
+- src/run/flows/planner → src/adapters/prompts: 1
+- src/run/flows/planner → src/run/adapters/prompts: 7
 - src/run/flows/planner → src/run/adapters/run: 21
 - src/run/flows/planner → src/run/blocks/check: 1
 - src/run/flows/planner → src/run/blocks/gate: 8
@@ -670,10 +686,10 @@ Layer: helpers take nothing
 - src/run/flows/planner → src/utils: 3
 - src/run/flows/runner → src/adapters/git: 4
 - src/run/flows/runner → src/adapters/process: 1
+- src/run/flows/runner → src/adapters/prompts: 1
 - src/run/flows/runner → src/run/adapters/env: 4
 - src/run/flows/runner → src/run/adapters/load: 1
 - src/run/flows/runner → src/run/adapters/process: 8
-- src/run/flows/runner → src/run/adapters/prompts: 1
 - src/run/flows/runner → src/run/adapters/run: 8
 - src/run/flows/runner → src/run/blocks/check: 1
 - src/run/flows/runner → src/run/blocks/gate: 5

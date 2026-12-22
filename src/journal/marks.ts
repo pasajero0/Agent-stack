@@ -1,6 +1,6 @@
 /** Files that this task marked for deletion: a role cannot delete a file, so it marks one, and the answer lists it for the human. */
 import { git } from "../adapters/git/git.js";
-import { markedFiles, markedLine, markReason, stillImported } from "../run/adapters/env/deprecated.js";
+import { markedFiles, markedLine, markReason, stillImported } from "../adapters/env/deprecated.js";
 
 /** The mark of a file at the base commit: its reason, or null when the file was absent or not marked there. */
 function markAtBase(dir: string, base: string, path: string): string | null {

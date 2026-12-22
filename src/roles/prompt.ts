@@ -2,7 +2,7 @@
 import { allowedCommandLines } from "../run/adapters/claude/args.js";
 import type { CallCommands } from "../run/adapters/claude/types.js";
 import { cleanCommand } from "../run/core/config/allow-list.js";
-import { codemapBlocks, dataNotice, dataTag, loadAgent, portabilityLines } from "../run/adapters/prompts/prompt-load.js";
+import { codemapBlocks, dataNotice, dataTag, loadAgent, portabilityLines } from "../adapters/prompts/prompt-load.js";
 import { currentBranch } from "../adapters/git/git.js";
 import { readAccepted } from "../guards/accepted-norms.js";
 import { writesCode } from "../switchboard/rules.js";

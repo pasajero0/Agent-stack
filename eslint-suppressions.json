@@ -105,7 +105,7 @@
       "count": 2
     }
   },
-  "src/run/adapters/env/deprecated.ts": {
+  "src/adapters/env/deprecated.ts": {
     "complexity": {
       "count": 1
     },

@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { isRecord } from "../../../utils/is-record.js";
 import { git, headSha, restorePaths } from "../../../adapters/git/git.js";
-import { codemapCard } from "../../adapters/prompts/prompt-load.js";
+import { codemapCard } from "../../../adapters/prompts/prompt-load.js";
 import { briefPrompt } from "../../adapters/prompts/prompts-brief.js";
 import { neverFails } from "../../adapters/run/plan-file.js";
 import { cancelHint, resumeHint, type Ctx, type StepHandler } from "../../adapters/run/context.js";

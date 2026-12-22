@@ -8,7 +8,7 @@ import { DEFAULT_STAGE_PATTERN } from "../../../shared/stage-pattern.js";
 import { loadRunConfig } from "../../core/config/config.js";
 import { requireAllowedAtStart } from "../../core/config/allow-list.js";
 import { runEnv } from "../../adapters/env/env.js";
-import { loadPortability } from "../../adapters/prompts/prompt-load.js";
+import { loadPortability } from "../../../adapters/prompts/prompt-load.js";
 import { RunError } from "../../../shared/errors.js";
 import { plansStory } from "../../core/config/modes.js";
 import { createBranch, currentBranch, headSha } from "../../../adapters/git/git.js";

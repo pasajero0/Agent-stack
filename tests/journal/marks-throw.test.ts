@@ -4,8 +4,8 @@ import { GATES, workflows, play, repo } from "../runner/cycle-fixtures.js";
 import { cleanProjects, copy, ROLES } from "../runner/fixtures.js";
 import { put } from "../runner/cycle-fixtures.js";
 
-vi.mock("../../src/run/adapters/env/deprecated.js", async (original) => ({
-  ...(await original<typeof import("../../src/run/adapters/env/deprecated.js")>()),
+vi.mock("../../src/adapters/env/deprecated.js", async (original) => ({
+  ...(await original<typeof import("../../src/adapters/env/deprecated.js")>()),
   markedFiles: () => {
     throw new Error("boom");
   },

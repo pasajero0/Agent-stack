@@ -7,7 +7,7 @@ import { allowedCommandLines } from "../claude/args.js";
 import { reviewChangeLines } from "../../core/rules/listed-changes.js";
 import type { TestConflict } from "../../core/rules/schemas.js";
 import { PLAN_FILE } from "../run/plan-file.js";
-import { codemapBlocks, codemapCard, dataNotice, dataTag, loadAgent, portabilityLines } from "./prompt-load.js";
+import { codemapBlocks, codemapCard, dataNotice, dataTag, loadAgent, portabilityLines } from "../../../adapters/prompts/prompt-load.js";
 
 /** One line for the implement and review prompts: how the role treats a skill the task names. */
 const SKILL_LINE =

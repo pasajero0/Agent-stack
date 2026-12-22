@@ -1,6 +1,6 @@
 /** Prompt builders for the driver's planning roles (scout, clarify, spec, plan). Spec: docs/specs/v04/SPEC.md, "Role prompts". */
 import type { AnswerRecord } from "../../core/types/types.js";
-import { codemapCard, loadSkill, loadSkillRules, mapSection } from "./prompt-load.js";
+import { codemapCard, loadSkill, loadSkillRules, mapSection } from "../../../adapters/prompts/prompt-load.js";
 
 /** The scout prompt (scout1 Contract, AC-3): the only role whose rules live in the prompt; there is no scout skill. */
 export function scoutPrompt(p: { description: string }): string {
