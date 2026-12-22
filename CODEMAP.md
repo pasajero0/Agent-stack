@@ -269,7 +269,7 @@ Layer: runner takes checks, guards, journal, switchboard
 
 Layer: shared kernel takes only helpers
 
-- `command.ts` — How hints name the driver, and the harness floor.
+- `command.ts` — How hints name the driver.
 - `errors.ts` — A refusal or error the driver reports to the user; `exitCode` is the process exit code.
 - `gates-raw.ts` — The one raw read of `.claude/gates.json` in the runner: builds the path once, reads and parses, never throws.
 - `hook-script.ts` — The name of a hook script of the project, read from a hook command of `settings.json`.

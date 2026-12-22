@@ -1,18 +1,10 @@
 /**
- * How hints name the driver, and the harness floor. Spec: docs/specs/v04/SPEC.md, Terms "Command name",
- * "Harness floor"; AC-72, AC-73.
+ * How hints name the driver. Spec: docs/specs/v04/SPEC.md, Terms "Command name"; AC-73.
  */
 import { execFileSync } from "node:child_process";
-import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
+import { accessSync, constants, realpathSync, statSync } from "node:fs";
 import { basename, delimiter, isAbsolute, join, sep } from "node:path";
 import { toolVersion } from "./tool-version.js";
-import { RunError } from "./errors.js";
-
-/**
- * The lowest harness this driver runs with (AC-72). 0.6.0 brought `.claude/bin/allowed`, which the driver calls
- * for every check command (allow1); before that the floor was 0.4.1, for the agent sections it reads (AC-67).
- */
-export const HARNESS_FLOOR = "0.6.0";
 
 const real = (p: string): string | null => {
   try {
@@ -78,34 +70,4 @@ export function commandName(
   }
   if (argv === process.argv) cached = name;
   return name;
-}
-
-/** `x.y.z` as numbers, or null. */
-function parts(v: unknown): [number, number, number] | null {
-  const m = typeof v === "string" ? /^(\d+)\.(\d+)\.(\d+)$/.exec(v) : null;
-  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
-}
-
-const below = (a: [number, number, number], b: [number, number, number]): boolean => {
-  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return (a[i] ?? 0) < (b[i] ?? 0);
-  return false;
-};
-
-/** AC-72: refuses a run on a harness older than the floor, or with no readable version, before any call. */
-export function requireHarness(projectDir: string): void {
-  let v: [number, number, number] | null = null;
-  let shown = "missing";
-  try {
-    const m: unknown = JSON.parse(readFileSync(join(projectDir, ".claude", ".harness.json"), "utf8"));
-    const tv = typeof m === "object" && m !== null ? (m as Record<string, unknown>)["templateVersion"] : undefined;
-    v = parts(tv);
-    if (v !== null) shown = String(tv);
-  } catch {
-    v = null;
-  }
-  const floor = parts(HARNESS_FLOOR);
-  if (floor === null) throw new Error(`bad HARNESS_FLOOR ${HARNESS_FLOOR}`);
-  if (v === null || below(v, floor)) {
-    throw new RunError(`The harness is ${shown}; this driver needs ${HARNESS_FLOOR} or later: run ${commandName()} update, then commit .claude/.`, 1);
-  }
 }

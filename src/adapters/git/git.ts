@@ -1,6 +1,6 @@
 /** Git helpers of the pipeline driver. Spec: docs/specs/v04/SPEC.md (Terms, Commits). */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RunError } from "../../shared/errors.js";
@@ -93,24 +93,6 @@ export function projectFiles(dir: string): { ok: boolean; files: string[]; stder
   return { ok: r.ok, files: [...new Set(splitZ(r.stdout))], stderr: r.stderr };
 }
 
-export function branchExists(dir: string, name: string): boolean {
-  return git(dir, ["show-ref", "--verify", "--quiet", `refs/heads/${name}`]).ok;
-}
-
-export function createBranch(dir: string, name: string, from: string): void {
-  mustGit(dir, ["checkout", "-q", "-b", name, from]);
-}
-
-export function checkout(dir: string, name: string): void {
-  mustGit(dir, ["checkout", "-q", name]);
-}
-
-/** `origin/<baseBranch>` when it exists, else `<baseBranch>`. */
-export function baseRef(dir: string, baseBranch: string): string {
-  const remote = `origin/${baseBranch}`;
-  return git(dir, ["rev-parse", "--verify", "--quiet", `${remote}^{commit}`]).ok ? remote : baseBranch;
-}
-
 export function existsOnRef(dir: string, ref: string, path: string): boolean {
   return git(dir, ["cat-file", "-e", `${ref}:${path}`]).ok;
 }
@@ -127,42 +109,6 @@ export function taskDiffPaths(dir: string, base: string): string[] {
     mustGit(dir, ["diff", "--name-only", "--no-renames", "-z", base, "--", ".", TMP_EXCLUDE])
   );
   return [...new Set([...tracked, ...untrackedPaths(dir)])].sort();
-}
-
-function countLines(path: string): number {
-  let text: string;
-  try {
-    text = readFileSync(path, "utf8");
-  } catch {
-    return 0;
-  }
-  if (text === "") return 0;
-  const newlines = text.split("\n").length - 1;
-  return text.endsWith("\n") ? newlines : newlines + 1;
-}
-
-/** Added plus deleted lines of `git … --numstat` output (LF or CRLF). Binary files show "-" and count as 0. */
-function numstatLines(out: string): number {
-  let total = 0;
-  for (const line of out.split(/\r?\n/)) {
-    const [added, deleted] = line.split("\t");
-    total += (Number(added) || 0) + (Number(deleted) || 0);
-  }
-  return total;
-}
-
-/** Added plus deleted lines since `base`, plus all lines of each untracked file. */
-export function diffLines(dir: string, base: string): number {
-  let total = numstatLines(mustGit(dir, ["diff", "--numstat", "--no-renames", base, "--", ".", TMP_EXCLUDE]));
-  for (const p of untrackedPaths(dir)) total += countLines(join(dir, p));
-  return total;
-}
-
-/** Human-readable stat of the task diff; untracked files are listed with their line counts. */
-export function diffStat(dir: string, base: string): string {
-  const stat = mustGit(dir, ["diff", "--stat", "--no-renames", base, "--", ".", TMP_EXCLUDE]).trimEnd();
-  const fresh = untrackedPaths(dir).map((p) => ` ${p} (new, ${countLines(join(dir, p))} lines)`);
-  return [stat, ...fresh].filter((s) => s !== "").join("\n");
 }
 
 function failed(r: GitResult): CommitResult {
@@ -225,24 +171,6 @@ export function commitPaths(dir: string, paths: string[], header: string, body?:
   return head.ok ? { ok: true, output: `${commit.stdout}${commit.stderr}`, sha: head.stdout.trim() } : failed(head);
 }
 
-/** Moves HEAD to `sha`, keeping the index and the working tree. */
-export function softReset(dir: string, sha: string): void {
-  mustGit(dir, ["reset", "--soft", sha]);
-}
-
-/** Restores each path to its state on `base`; a path that is not on `base` is removed. */
-export function restorePaths(dir: string, base: string, paths: string[]): void {
-  for (const p of paths) {
-    if (isTmp(p)) continue;
-    if (existsOnRef(dir, base, p)) {
-      mustGit(dir, ["checkout", "-q", base, "--", lit(p)]);
-    } else {
-      git(dir, ["rm", "-q", "-f", "--cached", "--ignore-unmatch", "--", lit(p)]);
-      rmSync(join(dir, p), { force: true });
-    }
-  }
-}
-
 /** Header that `@commitlint/config-conventional` accepts: lowercase scope and subject start, no period, ≤ 100. */
 /** A conventional `<type>(<scope>): ` or `<type>: ` at the start of a subject. */
 const TYPE_PREFIX = /^(feat|fix|refactor|test|docs|chore|perf|style|build|ci|revert)(\([^)]*\))?!?:\s*/i;
@@ -267,22 +195,4 @@ export function normaliseHeader(type: string, scope: string | null, subject: str
   text = text.charAt(0).toLowerCase() + text.slice(1);
   text = text.slice(0, Math.max(0, 100 - prefix.length)).replace(/[.\s]+$/, "");
   return `${prefix}${text}`;
-}
-
-/**
- * `[a-z0-9-]`, at most 40 characters, no leading or trailing dash; `run` when nothing is left.
- * A longer text is cut at the last whole word that fits (a single word over 40 is cut hard).
- */
-export function slugify(text: string): string {
-  const full = text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+/, "")
-    .replace(/-+$/, "");
-  let slug = full;
-  if (full.length > 40) {
-    const lastDash = full.lastIndexOf("-", 40);
-    slug = lastDash > 0 ? full.slice(0, lastDash) : full.slice(0, 40);
-  }
-  return slug === "" ? "run" : slug;
 }

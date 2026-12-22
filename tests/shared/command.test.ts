@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, w
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { toolVersion } from "../../src/shared/tool-version.js";
-import { commandName, HARNESS_FLOOR, requireHarness } from "../../src/shared/command.js";
+import { commandName } from "../../src/shared/command.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -92,32 +92,4 @@ describe("command name (AC-73)", () => {
     const { cli, bin } = layout("lib/node_modules/agent-stack");
     expect(commandName(["node", cli], { PATH: "" }, bin)).toBe("agent-stack");
   });
-});
-
-describe("harness floor (AC-72)", () => {
-  function project(manifest: string | null): string {
-    const dir = mkdtempSync(join(tmpdir(), "as-floor-"));
-    dirs.push(dir);
-    mkdirSync(join(dir, ".claude"));
-    if (manifest !== null) writeFileSync(join(dir, ".claude", ".harness.json"), manifest);
-    return dir;
-  }
-
-  it("v04 AC-72: a harness at or above the floor passes; numbers compare part by part", () => {
-    expect(() => requireHarness(project(JSON.stringify({ templateVersion: HARNESS_FLOOR })))).not.toThrow();
-    expect(() => requireHarness(project(JSON.stringify({ templateVersion: "0.10.0" })))).not.toThrow();
-  });
-
-  it("v04 AC-72: an older harness is refused with code 1 and the update hint", () => {
-    expect(() => requireHarness(project(JSON.stringify({ templateVersion: "0.4.0" })))).toThrow(
-      /The harness is 0\.4\.0; this driver needs 0\.6\.0 or later: run agent-stack update, then commit \.claude\//
-    );
-  });
-
-  it.each([null, "{ not json", JSON.stringify({}), JSON.stringify({ templateVersion: "0.4" })])(
-    "v04 AC-72: a missing or unreadable version counts as missing: %s",
-    (m) => {
-      expect(() => requireHarness(project(m))).toThrow(/The harness is missing; this driver needs/);
-    }
-  );
 });

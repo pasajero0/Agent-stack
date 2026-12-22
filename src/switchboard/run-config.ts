@@ -32,7 +32,7 @@ export interface RunnerConfig {
   /** The wait ends when the load is below this. */
   loadResume: number;
   /** `testFile`: a prefix that runs the test files given after it (e.g. `pnpm vitest run`); the implement role may use it. */
-  commands: { test: string; lint: string; testFile?: string; related?: string; full?: string; /** Commands that write files from the code. */ generate?: string[] };
+  commands: { test: string; lint: string; testFile?: string; /** Commands that write files from the code. */ generate?: string[] };
   lintMatch: string[];
   /** Test files (`gates.json → testGlobs`): their tests are frozen at a task's base. */
   testGlobs: string[];
@@ -110,6 +110,13 @@ function commandList(cmds: Obj, key: "generate"): { generate?: string[] } {
   return list.length > 0 ? { [key]: list } : {};
 }
 
+/** `commands.related` and `commands.full`: a value that is no string is refused; no code takes them from this reader. */
+function checkedOnly(cmds: Obj): Record<string, never> {
+  str(cmds, "related", "", "commands.related");
+  str(cmds, "full", "", "commands.full");
+  return {};
+}
+
 /** An optional object key: undefined (and, for `run`, null) means "use the defaults". */
 function obj(o: Obj, key: string, allowNull: boolean): Obj {
   const v = o[key];
@@ -141,8 +148,7 @@ export function loadRunnerConfig(projectDir: string): RunnerConfig {
       lint: str(cmds, "lint", "", "commands.lint"),
       // Optional: left out when absent or empty, so a config without it reads as before.
       ...(str(cmds, "testFile", "", "commands.testFile").trim() ? { testFile: str(cmds, "testFile", "", "commands.testFile").trim() } : {}),
-      ...(str(cmds, "related", "", "commands.related").trim() ? { related: str(cmds, "related", "", "commands.related").trim() } : {}),
-      ...(str(cmds, "full", "", "commands.full").trim() ? { full: str(cmds, "full", "", "commands.full").trim() } : {}),
+      ...checkedOnly(cmds),
       ...commandList(cmds, "generate"),
     },
     lintMatch: strings(parsed, "lintMatch"),

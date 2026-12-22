@@ -13,7 +13,7 @@
     "tests/hooks/review-fixes.test.ts",
     "tests/hooks/sandbox-tmp.test.ts"
   ],
-  "dead": 47,
+  "dead": 35,
   "deadEntries": [
     {"file":"src/claude/gates.ts","name":"CHEAT_PATTERNS"},
     {"file":"src/claude/gates.ts","name":"monorepoDocsLayout"},
@@ -26,7 +26,6 @@
     {"file":"src/detect/harness-params.ts","name":"detectStackFacts"},
     {"file":"src/detect/harness-params.ts","name":"forbiddenPmsFor"},
     {"file":"src/detect/harness-params.ts","name":"forgeFromRemote"},
-    {"file":"src/shared/command.ts","name":"HARNESS_FLOOR"},
     {"file":"src/adapters/git/git.ts","name":"isClean"},
     {"file":"src/adapters/claude/call-result.ts","name":"DENIAL_MAX"},
     {"file":"src/adapters/claude/call-result.ts","name":"denialLine"},
@@ -40,15 +39,6 @@
     {"file":"src/usage/collect.ts","name":"ingestLine"},
     {"file":"src/usage/collect.ts","name":"newState"},
     {"file":"src/usage/snapshot.ts","name":"snapshotPath"},
-    {"file":"src/adapters/git/git.ts","name":"baseRef"},
-    {"file":"src/adapters/git/git.ts","name":"branchExists"},
-    {"file":"src/adapters/git/git.ts","name":"checkout"},
-    {"file":"src/adapters/git/git.ts","name":"createBranch"},
-    {"file":"src/adapters/git/git.ts","name":"diffLines"},
-    {"file":"src/adapters/git/git.ts","name":"diffStat"},
-    {"file":"src/adapters/git/git.ts","name":"restorePaths"},
-    {"file":"src/adapters/git/git.ts","name":"slugify"},
-    {"file":"src/adapters/git/git.ts","name":"softReset"},
     {"file":"src/adapters/process/keep-awake.ts","name":"awakeCommand"},
     {"file":"src/adapters/process/proc-list.ts","name":"PS_MAX_BUFFER"},
     {"file":"src/adapters/process/proc-list.ts","name":"ProcEntry"},
@@ -59,9 +49,7 @@
     {"file":"src/adapters/process/proc-list.ts","name":"parseMacList"},
     {"file":"src/adapters/process/proc-list.ts","name":"procName"},
     {"file":"src/adapters/process/proc-list.ts","name":"psFailure"},
-    {"file":"src/adapters/prompts/prompt-load.ts","name":"loadSkill"},
-    {"file":"src/commands/metrics.ts","name":"metricsCommand"},
-    {"file":"src/shared/command.ts","name":"requireHarness"}
+    {"file":"src/commands/metrics.ts","name":"metricsCommand"}
   ],
   "entries": []
 }

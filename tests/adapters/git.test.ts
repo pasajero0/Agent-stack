@@ -1,28 +1,19 @@
 import { RunError } from "../../src/shared/errors.js";
 import { execFileSync } from "../child-env.js";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  baseRef,
-  branchExists,
-  checkout,
   commitPaths,
-  createBranch,
   currentBranch,
-  diffLines,
-  diffStat,
   dirtyPaths,
   existsOnRef,
   git,
   headSha,
   isClean,
   normaliseHeader,
-  restorePaths,
-  slugify,
-  softReset,
   taskDiffPaths,
 } from "../../src/adapters/git/git.js";
 
@@ -73,21 +64,13 @@ describe("clean tree", () => {
 describe("branches and refs", () => {
   it("v04 AC-55: create, check out and detect branches; detached HEAD gives null", () => {
     expect(currentBranch(dir)).toBe("main");
-    expect(branchExists(dir, "feat/x")).toBe(false);
-    createBranch(dir, "feat/x", "main");
+    sh("checkout", "-q", "-b", "feat/x", "main");
     expect(currentBranch(dir)).toBe("feat/x");
-    expect(branchExists(dir, "feat/x")).toBe(true);
-    checkout(dir, "main");
+    sh("checkout", "-q", "main");
     expect(currentBranch(dir)).toBe("main");
     sh("checkout", "-q", "--detach");
     expect(currentBranch(dir)).toBeNull();
     expect(headSha(dir)).toBe(sh("rev-parse", "HEAD"));
-  });
-
-  it("v04 AC-20: baseRef prefers origin/<branch> and falls back to <branch>", () => {
-    expect(baseRef(dir, "main")).toBe("main");
-    sh("update-ref", "refs/remotes/origin/main", "HEAD");
-    expect(baseRef(dir, "main")).toBe("origin/main");
   });
 
   it("v04 AC-20: existsOnRef tells whether a path is on a ref", () => {
@@ -111,22 +94,10 @@ describe("task diff", () => {
     expect(taskDiffPaths(dir, base)).toEqual(["a.txt", "src/new.ts"]);
   });
 
-  it("v04 AC-20: diff lines count added plus deleted, plus all lines of untracked files", () => {
-    const base = headSha(dir);
-    put("a.txt", "one\nTWO\nthree\n"); // +2 -1
-    put("src/new.ts", "a\nb\nc\n"); // +3
-    put(".claude/tmp/x.md", "1\n2\n3\n4\n5\n");
-    expect(diffLines(dir, base)).toBe(6);
-    expect(diffStat(dir, base)).toContain("a.txt");
-    expect(diffStat(dir, base)).toContain("src/new.ts");
-    expect(diffStat(dir, base)).not.toContain(".claude/tmp");
-  });
-
-  it("v04 AC-20: an empty task diff has no paths and zero lines", () => {
+  it("v04 AC-20: an empty task diff has no paths", () => {
     const base = headSha(dir);
     put(".claude/tmp/only.md", "x");
     expect(taskDiffPaths(dir, base)).toEqual([]);
-    expect(diffLines(dir, base)).toBe(0);
   });
 });
 
@@ -217,26 +188,6 @@ describe("commitPaths", () => {
     expect(r.output).toContain("hook says no");
     expect(headSha(dir)).toBe(before);
   });
-
-  it("v04 AC-55: softReset moves HEAD back and keeps the changes", () => {
-    const base = headSha(dir);
-    put("a.txt", "changed\n");
-    commitPaths(dir, ["a.txt"], "feat: x");
-    softReset(dir, base);
-    expect(headSha(dir)).toBe(base);
-    expect(readFileSync(join(dir, "a.txt"), "utf8")).toBe("changed\n");
-  });
-
-  it("v04 AC-20: restorePaths restores tracked paths and removes ones new since base", () => {
-    const base = headSha(dir);
-    put("a.txt", "changed\n");
-    put("new.txt", "n\n");
-    sh("add", "new.txt");
-    restorePaths(dir, base, ["a.txt", "new.txt"]);
-    expect(readFileSync(join(dir, "a.txt"), "utf8")).toBe("one\ntwo\n");
-    expect(existsSync(join(dir, "new.txt"))).toBe(false);
-    expect(isClean(dir)).toBe(true);
-  });
 });
 
 describe("headers", () => {
@@ -281,29 +232,6 @@ describe("headers", () => {
     }
   }, 60_000);
 
-  it("slugify keeps [a-z0-9-] and at most 40 characters", () => {
-    expect(slugify("Add the Thing, now!")).toBe("add-the-thing-now");
-    expect(slugify("  --A__B--  ")).toBe("a-b");
-    const s = slugify("word ".repeat(30));
-    expect(s.length).toBeLessThanOrEqual(40);
-    expect(s).toMatch(/^[a-z0-9-]+$/);
-    expect(s.endsWith("-")).toBe(false);
-  });
-
-  it("v04 AC-24: slugify cuts at the last whole word that fits in 40 characters", () => {
-    expect(slugify("A5 reverse text function and reverse npm script")).toBe("a5-reverse-text-function-and-reverse-npm");
-    // a word that ends exactly at 40 characters stays whole
-    expect(slugify(`${"a".repeat(39)}b next`)).toBe(`${"a".repeat(39)}b`);
-    // a single word longer than 40 is still cut hard
-    expect(slugify("x".repeat(60))).toBe("x".repeat(40));
-  });
-
-  it("v04 AC-20: slugify falls back to run for text without ASCII letters", () => {
-    expect(slugify("Добавить поле")).toBe("run");
-    expect(slugify("")).toBe("run");
-    expect(slugify("---")).toBe("run");
-  });
-
   it("v04 AC-20: normaliseHeader throws RunError(1) for an empty subject", () => {
     for (const subject of ["", "   \n\t"]) {
       let thrown: unknown = null;
@@ -326,17 +254,5 @@ describe("literal pathspecs", () => {
     expect(r.ok).toBe(true);
     expect(sh("show", "--name-only", "--format=", "HEAD")).toBe("src/[id].ts");
     expect(dirtyPaths(dir)).toEqual(["src/i.ts"]);
-  });
-
-  it("v04 AC-20: restorePaths restores src/[id].ts without touching src/i.ts", () => {
-    put("src/[id].ts", "x\n");
-    put("src/i.ts", "y\n");
-    commitPaths(dir, ["src/[id].ts", "src/i.ts"], "feat: both");
-    const base = headSha(dir);
-    put("src/[id].ts", "changed\n");
-    put("src/i.ts", "changed\n");
-    restorePaths(dir, base, ["src/[id].ts"]);
-    expect(readFileSync(join(dir, "src/[id].ts"), "utf8")).toBe("x\n");
-    expect(readFileSync(join(dir, "src/i.ts"), "utf8")).toBe("changed\n");
   });
 });
