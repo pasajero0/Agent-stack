@@ -156,6 +156,7 @@ interface Exception extends Found {
 }
 
 const CLAUDE_ADAPTER = "the Claude adapter can start these models only; a role that names another model is refused";
+const GATES_DEFAULT = "the value of a key of gates.json when the project sets none; the project can change it there";
 const RULE_PATH = "the check after each step watches this path: a task that changes it stops";
 const CLAUDE_CODE = "a path of Claude Code that holds role texts and skills; Claude Code decides it, not us";
 
@@ -168,6 +169,11 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/roles/problems.ts", kind: "path", text: ".claude/skills/", why: CLAUDE_CODE },
   { file: "src/roles/diff.ts", kind: "number", text: "MAX_FILE_CHARS = 20_000", why: "a new file is cut at this many characters when a reader gets the diff of the task" },
   { file: "src/roles/diff.ts", kind: "path", text: ":(exclude).claude/tmp", why: "the diff that a reader gets leaves out the temporary files of the tools" },
+  { file: "src/switchboard/run-config.ts", kind: "number", text: "maxTurns = 60", why: GATES_DEFAULT },
+  { file: "src/switchboard/run-config.ts", kind: "number", text: "stepTimeoutMin = 30", why: GATES_DEFAULT },
+  { file: "src/switchboard/run-config.ts", kind: "number", text: "checkTimeoutMin = 15", why: GATES_DEFAULT },
+  { file: "src/switchboard/run-config.ts", kind: "number", text: "quietTimeoutMin = 5", why: GATES_DEFAULT },
+  { file: "src/switchboard/run-config.ts", kind: "number", text: "maxLoad = 40", why: GATES_DEFAULT },
   { file: "src/switchboard/index-file.ts", kind: "path", text: ".agents/switchboard", why: "the folder of the switchboard: the one place that names it" },
   { file: "src/switchboard/index-file.ts", kind: "path", text: ".agents", why: "the check that the parent folder of the switchboard is not a link" },
   { file: "src/guards/work-tree.ts", kind: "path", text: ":(exclude).claude/tmp", why: "the tree of the work tree leaves out the temporary files of the runner, as the old driver does" },

@@ -1,6 +1,6 @@
 /** The checks before the first step. They only read: a refusal leaves the folder as it was. */
 import { dirtyPaths, git, headSha } from "../adapters/git/git.js";
-import { loadRunConfig } from "../run/core/config/config.js";
+import { loadRunnerConfig } from "../switchboard/run-config.js";
 import { loadBoard } from "../switchboard/load.js";
 import { checkRules, writesCode, type Findings } from "../switchboard/rules.js";
 import { runsTaskVerify, taskWorkflowFaults } from "../switchboard/story-rules.js";
@@ -114,7 +114,7 @@ function workflowNames(board: Board): WorkflowNames {
 /** The last checks (git, the guard) and the run itself. The task text names the accepted input, when there is one. */
 function build(job: Job, c: Checked, options: StartOptions): Started {
   const dir = job.projectDir;
-  const config = loadRunConfig(dir);
+  const config = loadRunnerConfig(dir);
   const problem = gitProblem(dir, c.watched.branch, config.baseBranch, options.resume === true);
   if (problem !== null) return no(problem);
   const lib = libProblem(dir);

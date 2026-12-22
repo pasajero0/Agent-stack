@@ -5,8 +5,10 @@ import type { Severity } from "../config/lists.js";
 import type { LoadSettings } from "./types-load.js";
 import type { Next } from "./types-steps.js";
 import type { CleanupWhen } from "../../../adapters/process/proc-types.js";
+import type { Complexity, Tier } from "../../../shared/routing-check.js";
 
 export type { CleanupWhen, OwnSet, ProcEntry } from "../../../adapters/process/proc-types.js";
+export type { Complexity, Tier };
 
 /** `{calls: n}`, `{usd: n}` or `"off"`. */
 export type Fuse = { calls: number } | { usd: number } | "off";
@@ -50,10 +52,6 @@ export interface RunConfig extends LoadSettings {
 
 /** How a human approves a spec; `spec-flow.ts` holds the list of names. */
 export type SpecFlow = "merge" | "branch";
-
-export type Tier = "S" | "M" | "L";
-
-export type Complexity = "low" | "medium" | "high";
 
 /** A routing that passed `checkRouting`: every value is a route string. */
 export type Routing = Record<Tier, Record<Complexity, string>> & { retry: string; risky: string; scout: string };

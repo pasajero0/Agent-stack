@@ -42,6 +42,8 @@ const SLOW = [
   "tests/runner/story-end.test.ts",
   "tests/runner/story-refusals.test.ts",
   "tests/runner/story-repairs.test.ts",
+  // driverout1: one case runs start, resume and story with git and the fake claude; it takes 11 to 13 s.
+  "tests/switchboard/driverout1-run-config.test.ts",
   "tests/eval/**/*.test.ts",
   "tests/scripts/defect-causes-cli.test.ts",
   // blocks plan step 3: move-layers builds git repos in temp folders and spawns node and git.

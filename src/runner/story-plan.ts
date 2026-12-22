@@ -4,7 +4,7 @@
  */
 import { basename, dirname, join } from "node:path";
 import { currentBranch, git } from "../adapters/git/git.js";
-import { loadRunConfig } from "../run/core/config/config.js";
+import { loadRunnerConfig } from "../switchboard/run-config.js";
 import { sameNumber } from "../checks/plan-check.js";
 import { numberOf, parseTasks, type Task } from "../checks/plan-parse.js";
 import { changedAccepted, gateCheck, readMark, resolveCommit, type Mark } from "../guards/acceptance-mark.js";
@@ -48,7 +48,7 @@ const no = (...reasons: string[]): Prepared => ({ ok: false, reasons });
 /** Why the branch does not fit; none when it does. A story stays on the branch it began on (AC-22). */
 function branchProblems(dir: string, state: StoryState | null): string[] {
   const branch = currentBranch(dir);
-  const base = loadRunConfig(dir).baseBranch;
+  const base = loadRunnerConfig(dir).baseBranch;
   if (branch === null) return ["HEAD is detached; check out the branch of the story"];
   if (branch === base) return [`the current branch is the base branch "${base}"; check out a branch for the story`];
   return state === null || state.branch === branch ? [] : [`the story began on the branch ${state.branch}, and the current branch is ${branch}; check out ${state.branch}`];

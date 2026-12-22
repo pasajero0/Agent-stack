@@ -2,7 +2,7 @@
 import { oldNameMistake } from "./old-names.js";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { readGatesRaw } from "../run/core/config/gates-raw.js";
+import { readGatesRaw } from "../shared/gates-raw.js";
 import { BOARD_DIR, filesOf, INDEX_FILE, MISSING_INDEX, type Files } from "./index-file.js";
 import { shapeMistakes } from "./shape.js";
 import { isRecord } from "../utils/is-record.js";
@@ -86,8 +86,8 @@ const gateOf = (raw: unknown): string[] | null => (isRecord(raw) ? strings(raw.a
 
 type Commands = Pick<Board, "commands" | "gatesProblem">;
 
-/** The `commands` of `.claude/gates.json`, or why they are unknown. `loadRunConfig` keeps only the six names the old
- * driver knows; a step may use any name. */
+/** The `commands` of `.claude/gates.json`, or why they are unknown. `loadRunnerConfig` keeps only the six names the
+ * runner knows; a step may use any name. */
 function commandsOf(dir: string, mistakes: string[]): Commands {
   const commands = new Map<string, string[]>();
   const raw = readGatesRaw(dir);

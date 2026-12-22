@@ -22,9 +22,6 @@ vi.mock("node:fs", async (orig) => {
 
 const TOKEN = "r-20261222-140000:4242";
 
-/** The two type imports of `Role` that task 3 moves (PLAN-B, "Callers to rewrite"). */
-const ROLE_TYPE = ["src/adapters/claude/args.ts", "src/adapters/claude/types.ts"].map((f) => `${f}: ../../run/core/types/types.js`);
-
 const fakeIo = (list: ProcEntry[] = [], killed: number[] = []): ProcessIo => ({
   read: () => list,
   readAsync: () => Promise.resolve(list),
@@ -37,7 +34,7 @@ const fakeIo = (list: ProcEntry[] = [], killed: number[] = []): ProcessIo => ({
 describe("driverout1: the process code of the runner", () => {
   it("driverout1 AC-3: src/guards/machine.ts, src/commands/line-output.ts and src/adapters import nothing from src/run", () => {
     const found = runImports(["src/guards/machine.ts", "src/commands/line-output.ts", "src/adapters"]);
-    expect(found.filter((line) => !ROLE_TYPE.includes(line.replace(/:\d+:/, ":")))).toEqual([]);
+    expect(found).toEqual([]);
   });
 
   it("driverout1 AC-14: on macOS the program is caffeinate -i -s -w <pid>, on Linux systemd-inhibit holds tail --pid=<pid> and gives agent-stack start as the reason", () => {

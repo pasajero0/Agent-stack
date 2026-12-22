@@ -1,9 +1,8 @@
 /** `callRole` for Claude Code: the kind of call follows `writes`; a call with no answer is made once more. */
 import { callClaude } from "../adapters/claude/claude.js";
 import type { CallCommands, CallIo, CallSpec, Model } from "../adapters/claude/types.js";
-import { loadRunConfig } from "../run/core/config/config.js";
+import { loadRunnerConfig, type RunnerConfig } from "../switchboard/run-config.js";
 import { roleSchemas, validateOutput } from "../run/core/rules/schemas.js";
-import type { RunConfig } from "../run/core/types/types-modules.js";
 import type { CallOutcome } from "../adapters/claude/types-call.js";
 import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -36,7 +35,7 @@ function chosen(request: RoleRequest): { model: Model; effort: string | undefine
   return { model: asModel(retry?.model ?? role.model), effort: role.writes.length > 0 ? (retry?.effort ?? role.effort) : undefined };
 }
 
-function specOf(request: RoleRequest, cfg: RunConfig): { spec: CallSpec; commands: CallCommands } {
+function specOf(request: RoleRequest, cfg: RunnerConfig): { spec: CallSpec; commands: CallCommands } {
   const { model, effort } = chosen(request);
   const base = { model, maxTurns: cfg.maxTurns, budgetUsd: null };
   const commands: CallCommands = {
@@ -113,7 +112,7 @@ export function claudeRoles(opts: RolesOptions): Deps {
   let lastReport = "";
   const traced = tracer(join(dirname(opts.callsDir), "trace.jsonl"));
 
-  const ioOf = (request: RoleRequest, cfg: RunConfig, prompt: string, kind: CallSpec["role"]): CallIo => ({
+  const ioOf = (request: RoleRequest, cfg: RunnerConfig, prompt: string, kind: CallSpec["role"]): CallIo => ({
     cwd: opts.projectDir,
     prompt,
     runId: opts.runId,
@@ -136,7 +135,7 @@ export function claudeRoles(opts: RolesOptions): Deps {
 
   async function callRole(request: RoleRequest): Promise<RoleAnswer> {
     const writer = request.role.writes.length > 0;
-    const cfg = loadRunConfig(opts.projectDir);
+    const cfg = loadRunnerConfig(opts.projectDir);
     const { spec, commands } = specOf(request, cfg);
     const hasVerify = request.task.verify.trim() !== "";
     const reasons: string[] = [];

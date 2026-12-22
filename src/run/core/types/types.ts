@@ -1,7 +1,8 @@
 /** Shared types of the pipeline driver (`agent-stack run`). Spec: docs/specs/v04/SPEC.md. */
-// Q1, F1: this file imports only the type files next to it; they never import it, so no import cycle closes here.
+// Q1, F1: this file imports only type files; they never import it, so no import cycle closes here.
 // Types of other modules and `RunConfig`: `types-modules.ts`; `Next`: `types-steps.ts`; load guard: `types-load.ts`.
-import type { DeferLimit, Mode, Role, Size } from "../config/lists.js";
+import type { DeferLimit, Mode, Size } from "../config/lists.js";
+import type { Role } from "../../../adapters/claude/types.js";
 import type { Next } from "./types-steps.js";
 import type { CleanupRecord, Fuse, RunEnv, SpecFlow } from "./types-modules.js";
 import type { LoadStop } from "./types-load.js";

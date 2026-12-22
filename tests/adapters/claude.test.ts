@@ -7,8 +7,7 @@ import { fileURLToPath } from "node:url";
 import { callClaude } from "../../src/adapters/claude/claude.js";
 import { buildArgs, callScope, PROJECT_ONLY_ENV } from "../../src/adapters/claude/args.js";
 import { DENIAL_MAX, denialLine } from "../../src/adapters/claude/call-result.js";
-import type { CallSpec, CallIo, CallScope } from "../../src/adapters/claude/types.js";
-import type { Role } from "../../src/run/core/types/types.js";
+import type { CallSpec, CallIo, CallScope, Role } from "../../src/adapters/claude/types.js";
 
 type Commands = { test: string; lint: string; verify: string };
 type Common = Pick<CallSpec, "model" | "maxTurns" | "schema" | "budgetUsd">;

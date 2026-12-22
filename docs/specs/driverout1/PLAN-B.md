@@ -420,6 +420,7 @@ is not given yet.
    | `tests/docs/{defer1,grill1,hitl,run-mode}-docs.test.ts` | 97-100 / 18 / 9-23 / 27-60, 84-92 | 9 |
    | `tests/eval/{run,cli,report,signals,effort1-tasks,fake-runs,task-set}.test.ts` | driver cases, listed by Task 9 | 9 |
    | `tests/eval/runner-flag.test.ts` | 45-46 | 12 |
+   | `tests/runner/workflow-safety.test.ts` | 12-13, 24-25: the refusal of a missing `routing`, which AC-10 removes (found by Task 3, added after the Owner's yes) | 3 |
    | `tests/runner/layers.test.ts` | 103-135 | 10 |
    | `tests/arch/taskplan1-card.test.ts` | 55-69, 71-96 / 38-39 / 35, 46 | 10 / 11 / 15a |
    | `tests/docs/metrics1-readme.test.ts` | the whole file goes | 11 |

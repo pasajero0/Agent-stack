@@ -9,8 +9,6 @@ afterEach(cleanProjects);
 describe("runner: refuses to start", () => {
   const badGates = copy(GATES);
   badGates.run.checkTimeoutMin = "long";
-  const noRouting = copy(GATES);
-  delete noRouting.routing;
   const badCommand = copy(GATES);
   badCommand.commands.slow = 7;
   it.each<[string, () => string, string, string?]>([
@@ -21,8 +19,6 @@ describe("runner: refuses to start", () => {
     ["a detached HEAD", () => { const d = repo(); git(d, "checkout", "-q", "--detach"); return d; }, "detached"],
     ["a bad limit in gates.json", () => repo({ gates: badGates }), "checkTimeoutMin"],
     ["a command that is no text", () => repo({ gates: badCommand }), "gates.json: commands.slow must be a text or a list of texts"],
-    // The runner does not use routing (roles.json holds the model); loadRunConfig of the old driver wants it.
-    ["a gates.json with no routing", () => repo({ gates: noRouting }), "gates.json has no routing block"],
   ])("7: %s", async (_what, make, message, workflow) => {
     const dir = make();
     const before = snapshot(dir);

@@ -1,0 +1,152 @@
+/** Reads the keys of `.claude/gates.json` that the runner uses, and fills in the defaults. */
+import { readGatesRaw } from "../shared/gates-raw.js";
+import { RunError } from "../shared/errors.js";
+import { commandName } from "../shared/command.js";
+import { isRecord } from "../utils/is-record.js";
+
+const DEFAULTS = {
+  maxTurns: 60,
+  stepTimeoutMin: 30,
+  checkTimeoutMin: 15,
+  checkSilentMin: 0,
+  quietTimeoutMin: 5,
+  loadWarn: 20,
+  maxLoad: 40,
+  loadResume: 20,
+  baseBranch: "main",
+};
+
+/** The gates.json values the runner needs, with the `run` key's defaults filled in. */
+export interface RunnerConfig {
+  maxTurns: number;
+  stepTimeoutMin: number;
+  checkTimeoutMin: number;
+  /** Minutes a check may print no new line before the runner stops it as hung and runs it once more; 0 is off. */
+  checkSilentMin: number;
+  /** Minutes a call may print nothing, with no Bash tool open, before the runner stops it. */
+  quietTimeoutMin: number;
+  /** Above this 1-minute load average the runner prints one warning line. */
+  loadWarn: number;
+  /** Above this load before a step the runner waits. */
+  maxLoad: number;
+  /** The wait ends when the load is below this. */
+  loadResume: number;
+  /** `testFile`: a prefix that runs the test files given after it (e.g. `pnpm vitest run`); the implement role may use it. */
+  commands: { test: string; lint: string; testFile?: string; related?: string; full?: string; /** Commands that write files from the code. */ generate?: string[] };
+  lintMatch: string[];
+  /** Test files (`gates.json → testGlobs`): their tests are frozen at a task's base. */
+  testGlobs: string[];
+  baseBranch: string;
+}
+
+type Obj = Record<string, unknown>;
+
+const isPositive = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
+const isPositiveInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
+
+function positive(o: Obj, key: string, fallback: number): number {
+  const v = o[key];
+  if (v === undefined) return fallback;
+  if (!isPositive(v)) throw new RunError(`gates.json run.${key} must be a number above 0; got ${JSON.stringify(v)}.`, 1);
+  return v;
+}
+
+/** The three load levels of the load guard; loadResume must be below maxLoad and loadWarn must not be above it. */
+function loadLevels(o: Obj): { loadWarn: number; maxLoad: number; loadResume: number } {
+  const loadWarn = positive(o, "loadWarn", DEFAULTS.loadWarn);
+  const maxLoad = positive(o, "maxLoad", DEFAULTS.maxLoad);
+  const loadResume = positive(o, "loadResume", DEFAULTS.loadResume);
+  if (loadResume >= maxLoad) {
+    throw new RunError(`gates.json run.loadResume (${loadResume}) must be below run.maxLoad (${maxLoad}). Fix .claude/gates.json.`, 1);
+  }
+  if (loadWarn > maxLoad) {
+    throw new RunError(`gates.json run.loadWarn (${loadWarn}) must not be above run.maxLoad (${maxLoad}). Fix .claude/gates.json.`, 1);
+  }
+  return { loadWarn, maxLoad, loadResume };
+}
+
+/** A number of minutes where 0 has its own meaning: `run.checkSilentMin` (0: no silence limit). */
+function minutesOrZero(o: Obj, key: "checkSilentMin"): number {
+  const v = o[key];
+  if (v === undefined) return DEFAULTS[key];
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0) {
+    throw new RunError(`gates.json run.${key} must be a number of minutes, 0 or above; got ${JSON.stringify(v)}. Fix .claude/gates.json.`, 1);
+  }
+  return v;
+}
+
+function positiveInt(o: Obj, key: string, fallback: number): number {
+  const v = o[key];
+  if (v === undefined) return fallback;
+  if (!isPositiveInt(v)) throw new RunError(`gates.json run.${key} must be a whole number above 0; got ${JSON.stringify(v)}.`, 1);
+  return v;
+}
+
+/** `name` is the key's path in gates.json, for the message. */
+function str(o: Obj, key: string, fallback: string, name: string = key): string {
+  const v = o[key];
+  if (v === undefined) return fallback;
+  if (typeof v !== "string") throw new RunError(`gates.json ${name} must be a string; got ${JSON.stringify(v)}.`, 1);
+  return v;
+}
+
+function strings(o: Obj, key: string): string[] {
+  const v = o[key];
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || !v.every((x): x is string => typeof x === "string")) {
+    throw new RunError(`gates.json ${key} must be an array of strings; got ${JSON.stringify(v)}.`, 1);
+  }
+  return v;
+}
+
+/** A list of commands, such as `commands.generate` (run after implement); left out when absent or empty. A bad entry refuses the run. */
+function commandList(cmds: Obj, key: "generate"): { generate?: string[] } {
+  const v = cmds[key];
+  if (v === undefined) return {};
+  if (!Array.isArray(v) || !v.every((x): x is string => typeof x === "string")) {
+    throw new RunError(`gates.json commands.${key} must be an array of strings; got ${JSON.stringify(v)}. Fix .claude/gates.json.`, 1);
+  }
+  const list = v.map((c) => c.trim()).filter((c) => c !== "");
+  return list.length > 0 ? { [key]: list } : {};
+}
+
+/** An optional object key: undefined (and, for `run`, null) means "use the defaults". */
+function obj(o: Obj, key: string, allowNull: boolean): Obj {
+  const v = o[key];
+  if (v === undefined || (allowNull && v === null)) return {};
+  if (!isRecord(v)) throw new RunError(`gates.json ${key} must be an object; got ${JSON.stringify(v)}.`, 1);
+  return v;
+}
+
+/** Reads `.claude/gates.json` and fills the `run` defaults. An invalid value is a `RunError` (exit 1). */
+export function loadRunnerConfig(projectDir: string): RunnerConfig {
+  const raw = readGatesRaw(projectDir);
+  const path = raw.path;
+  if (!raw.ok) throw new RunError(`Cannot read ${path}: ${raw.why}. Run \`${commandName()} generate\` or fix the file.`, 1);
+  const parsed = raw.value;
+  if (!isRecord(parsed)) throw new RunError(`${path} must contain a JSON object.`, 1);
+
+  const run = obj(parsed, "run", true);
+  const cmds = obj(parsed, "commands", false);
+
+  return {
+    maxTurns: positiveInt(run, "maxTurns", DEFAULTS.maxTurns),
+    stepTimeoutMin: positive(run, "stepTimeoutMin", DEFAULTS.stepTimeoutMin),
+    checkTimeoutMin: positive(run, "checkTimeoutMin", DEFAULTS.checkTimeoutMin),
+    checkSilentMin: minutesOrZero(run, "checkSilentMin"),
+    quietTimeoutMin: positive(run, "quietTimeoutMin", DEFAULTS.quietTimeoutMin),
+    ...loadLevels(run),
+    commands: {
+      test: str(cmds, "test", "", "commands.test"),
+      lint: str(cmds, "lint", "", "commands.lint"),
+      // Optional: left out when absent or empty, so a config without it reads as before.
+      ...(str(cmds, "testFile", "", "commands.testFile").trim() ? { testFile: str(cmds, "testFile", "", "commands.testFile").trim() } : {}),
+      ...(str(cmds, "related", "", "commands.related").trim() ? { related: str(cmds, "related", "", "commands.related").trim() } : {}),
+      ...(str(cmds, "full", "", "commands.full").trim() ? { full: str(cmds, "full", "", "commands.full").trim() } : {}),
+      ...commandList(cmds, "generate"),
+    },
+    lintMatch: strings(parsed, "lintMatch"),
+    testGlobs: strings(parsed, "testGlobs"),
+    baseBranch: str(parsed, "baseBranch", DEFAULTS.baseBranch),
+  };
+}

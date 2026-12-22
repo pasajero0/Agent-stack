@@ -2,13 +2,14 @@
  * The check of the routing block of `.claude/gates.json`, one copy for the installer and the driver. Pure.
  * The default values live in `templates/claude/_routing.json` only — no route value is written in this file.
  */
-import type { Complexity, Tier } from "../run/core/types/types.js";
 import { isRecord } from "../utils/is-record.js";
 
 export const MID = "·"; // U+00B7 MIDDLE DOT, the separator inside a route and a cell name
 
-export const TIERS = ["S", "M", "L"] as const satisfies readonly Tier[];
-export const COMPLEXITIES = ["low", "medium", "high"] as const satisfies readonly Complexity[];
+export const TIERS = ["S", "M", "L"] as const;
+export const COMPLEXITIES = ["low", "medium", "high"] as const;
+export type Tier = (typeof TIERS)[number];
+export type Complexity = (typeof COMPLEXITIES)[number];
 
 export interface Route {
   model: "opus" | "sonnet" | "haiku";

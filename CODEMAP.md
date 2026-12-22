@@ -493,6 +493,7 @@ Layer: shared kernel takes only helpers
 
 - `command.ts` — How hints name the driver, and the harness floor.
 - `errors.ts` — A refusal or error the driver reports to the user; `exitCode` is the process exit code.
+- `gates-raw.ts` — The one raw read of `.claude/gates.json` in the runner: builds the path once, reads and parses, never throws.
 - `hook-script.ts` — The name of a hook script of the project, read from a hook command of `settings.json`.
 - `is-texts.ts` — Is the value a list of texts?
 - `routing-check.ts` — The check of the routing block of `.claude/gates.json`, one copy for the installer and the driver.
@@ -512,6 +513,7 @@ Layer: switchboard takes nothing of the runner
 - `load.ts` — Reads the switchboard files and gates.json of a project, checks their shape, and builds the Board from what is usable.
 - `old-names.ts` — The names of the switchboard before 0.7.0: a switchboard that still has one is refused with one line that says what to rename.
 - `rules.ts` — Rules 2 to 8 of the switchboard: the checks that cross two places (a step and a role, a step and gates.json).
+- `run-config.ts` — Reads the keys of `.claude/gates.json` that the runner uses, and fills in the defaults.
 - `shape.ts` — Checks the shape of a switchboard file against its JSON Schema (ajv) and turns each ajv error into one line.
 - `story-hint.ts` — The hint of `agent-stack switchboard` for a command that the default leaves to the end of a story and the story file of the project does not.
 - `story-rules.ts` — The rules of the story file: each name must be a workflow or a command that suits its place, and each line says what to write.
@@ -603,9 +605,9 @@ Layer: helpers take nothing
 - src/roles → src/adapters/prompts: 2
 - src/roles → src/guards: 3
 - src/roles → src/run/adapters/prompts: 1
-- src/roles → src/run/core/config: 2
+- src/roles → src/run/core/config: 1
 - src/roles → src/run/core/rules: 3
-- src/roles → src/switchboard: 5
+- src/roles → src/switchboard: 6
 - src/roles → src/utils: 1
 - src/run/adapters/env → src/run/core/rules: 2
 - src/run/adapters/env → src/run/core/run-file: 1
@@ -737,13 +739,12 @@ Layer: helpers take nothing
 - src/runner → src/checks: 10
 - src/runner → src/guards: 30
 - src/runner → src/journal: 14
-- src/runner → src/run/core/config: 2
 - src/runner → src/shared: 9
-- src/runner → src/switchboard: 16
+- src/runner → src/switchboard: 18
 - src/runner → src/utils: 10
 - src/shared → src/utils: 1
-- src/switchboard → src/run/core/config: 1
-- src/switchboard → src/utils: 3
+- src/switchboard → src/shared: 4
+- src/switchboard → src/utils: 4
 - src/usage → src/utils: 2
 
 ## Blocks
