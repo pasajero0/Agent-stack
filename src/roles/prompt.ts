@@ -44,7 +44,7 @@ function common(f: Facts, header: string[], tags: string[], rules: string): stri
   return [
     ...header,
     "",
-    `${rules} (${agentFile(request.name)}); where it says "the driver", the runner is meant:`,
+    `${rules} (${agentFile(request.name)}):`,
     "",
     loadAgent(f.dir, request.name),
     "",
