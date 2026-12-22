@@ -6,7 +6,7 @@ import { spawnSync } from "../child-env.js";
 import { collectStats } from "../../src/run/reports/stats/collect.js";
 import { toCsv, type Cell } from "../../src/run/reports/metrics/csv.js";
 import { RUNS_COLUMNS, runsRows } from "../../src/run/reports/metrics/runs-table.js";
-import { commitLines } from "../../src/run/adapters/git/git.js";
+import { commitLines } from "../../src/adapters/git/git.js";
 import type { RunFile } from "../../src/run/core/types/types.js";
 
 const NOW = new Date("2026-01-05T00:10:00Z");

@@ -7,7 +7,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { isRecord } from "../../../utils/is-record.js";
 import { RunError } from "../../../shared/errors.js";
-import { git } from "../git/git.js";
+import { git } from "../../../adapters/git/git.js";
 import { plansStory } from "../../core/config/modes.js";
 import { newPlanPath, OLD_PLAN_FILE, PLAN_FILE, planPath, stageTmp } from "../../core/config/plan-path.js";
 import { isReservedId } from "../../core/rules/task-ids.js";

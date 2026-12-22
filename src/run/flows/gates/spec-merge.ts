@@ -2,7 +2,7 @@
  * gate:spec-merge: waits until the spec is on the base ref (exit 3 every time it is not, AC-10, AC-47); then creates
  * `<stage>-<slug>` from the base ref and goes to plan (AC-11).
  */
-import { baseRef, existsOnRef, headSha, slugify } from "../../adapters/git/git.js";
+import { baseRef, existsOnRef, headSha, slugify } from "../../../adapters/git/git.js";
 import { decisionFacts, Facts, showCard } from "../../blocks/gate/card.js";
 import { resumeHint, type StepHandler } from "../../adapters/run/context.js";
 import { specPath } from "../../adapters/run/plan-file.js";

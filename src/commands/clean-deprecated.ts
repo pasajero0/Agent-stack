@@ -7,7 +7,7 @@
 import { lstatSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { outOf } from "../utils/out-of.js";
-import { commitPaths, dirtyPaths, git } from "../run/adapters/git/git.js";
+import { commitPaths, dirtyPaths, git } from "../adapters/git/git.js";
 import { markedFiles, markedLine, stillImported } from "../run/adapters/env/deprecated.js";
 
 export interface CleanOptions {

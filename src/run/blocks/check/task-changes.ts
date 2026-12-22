@@ -3,7 +3,7 @@
  * human has not allowed, the test runner config changes that passed (defect 58), and the feedback text. It lives
  * here because `frozen.ts` is over the 300-line limit (ADR 0012).
  */
-import { git } from "../../adapters/git/git.js";
+import { git } from "../../../adapters/git/git.js";
 import { removedAcTitles, type ListedChange } from "../../core/rules/listed-changes.js";
 import type { CycleRecord } from "../../core/types/types.js";
 import { passedConfigChanges, testChanges } from "./frozen.js";

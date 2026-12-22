@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../../src/run/adapters/git/git.js", () => ({
+vi.mock("../../src/adapters/git/git.js", () => ({
   currentBranch: () => "run/x",
   headSha: () => "abc",
   dirtyPaths: () => [],

@@ -5,7 +5,7 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { basename, isAbsolute, join, posix } from "node:path";
 import { globMatch } from "./checks.js";
-import { existsOnRef, git } from "../../adapters/git/git.js";
+import { existsOnRef, git } from "../../../adapters/git/git.js";
 
 /** Check configs; a pattern with `/` matches the whole path, any other the file name in any folder. */
 const CHECK_CONFIGS: readonly string[] = [

@@ -6,8 +6,8 @@
 import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { RunError } from "../../../shared/errors.js";
-import { git, type GitResult } from "../../adapters/git/git.js";
-import { addTree, withTempIndex } from "../../adapters/git/git-index.js";
+import { git, type GitResult } from "../../../adapters/git/git.js";
+import { addTree, withTempIndex } from "../../../adapters/git/git-index.js";
 import { DEFER_LIMITS, type DeferLimit } from "../../core/config/lists.js";
 import { runDir, writeRun } from "../../core/run-file/store.js";
 import type { Deferred, CycleRecord } from "../../core/types/types.js";

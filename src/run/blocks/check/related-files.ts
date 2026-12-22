@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { dashSafe, shellQuote } from "./checks.js";
 import { RunError } from "../../../shared/errors.js";
-import { projectFiles } from "../../adapters/git/git.js";
+import { projectFiles } from "../../../adapters/git/git.js";
 import { isTestFile } from "./frozen.js";
 
 /** Q1: the code files that can have a related test; a document or a config file has none. */

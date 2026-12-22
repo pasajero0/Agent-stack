@@ -17,7 +17,7 @@ const SLOW = [
   "tests/run/frozen.test.ts",
   // Q1: the spec-approve card tests drive whole runs.
   "tests/run/spec-review-loop.test.ts",
-  "tests/run/git.test.ts",
+  "tests/adapters/git.test.ts",
   "tests/run/process-group.test.ts",
   "tests/run/progress.test.ts",
   "tests/run/scout-prompts.test.ts",

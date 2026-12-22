@@ -1,7 +1,7 @@
 /** The acceptance mark of a run (`.agents/accepted/<run-id>.json`, written only by `agent-stack accept`) and the checks of a gated start against it. */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { dirtyPaths, git } from "../run/adapters/git/git.js";
+import { dirtyPaths, git } from "../adapters/git/git.js";
 import { isRunId } from "../run/core/run-file/store.js";
 import { isTexts } from "../shared/is-texts.js";
 import { isRecord } from "../utils/is-record.js";

@@ -5,7 +5,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
-import { git } from "../run/adapters/git/git.js";
+import { git } from "../adapters/git/git.js";
 import { isTestFile } from "../run/blocks/check/frozen-config.js";
 import { isTexts } from "../shared/is-texts.js";
 import { isRecord } from "../utils/is-record.js";

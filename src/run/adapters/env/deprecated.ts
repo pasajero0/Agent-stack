@@ -5,7 +5,7 @@
  */
 import { closeSync, openSync, readFileSync, readSync } from "node:fs";
 import { dirname, join, normalize, posix } from "node:path";
-import { projectFiles } from "../git/git.js";
+import { projectFiles } from "../../../adapters/git/git.js";
 
 export interface Marked {
   path: string;

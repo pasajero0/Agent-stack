@@ -1,7 +1,7 @@
 /** story1 AC-7: a run that stopped keeps the commands it leaves out and its review base; a resume checks both. */
 import { readFileSync, writeFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { headSha } from "../../src/run/adapters/git/git.js";
+import { headSha } from "../../src/adapters/git/git.js";
 import { runWorkflowLocked } from "../../src/runner/lock.js";
 import { git, put, writes, workflows, type Play } from "./cycle-fixtures.js";
 import { cleanProjects, type Json } from "./fixtures.js";

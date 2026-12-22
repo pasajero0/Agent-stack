@@ -3,7 +3,7 @@
  * (cycle1).
  */
 import { failingText, verifyFailing, verifyTail, type CheckRun } from "../../blocks/check/checks.js";
-import { headSha } from "../../adapters/git/git.js";
+import { headSha } from "../../../adapters/git/git.js";
 import { parseImplement } from "../../core/rules/schemas-parse.js";
 import { type CheckItem, type Ctx, type StepHandler } from "../../adapters/run/context.js";
 import { checkName, runCheckParts, runCheckStep } from "../../blocks/check/driver-check.js";

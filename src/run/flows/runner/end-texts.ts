@@ -2,7 +2,7 @@
  * The texts the run prints at its end. Spec: AC-28. The gates are in gates/common.ts, gates/accept.ts and
  * gates/limit.ts.
  */
-import { commitSubject } from "../../adapters/git/git.js";
+import { commitSubject } from "../../../adapters/git/git.js";
 import { hasTaskCommit } from "../../core/rules/task-ids.js";
 import type { RunFile } from "../../core/types/types.js";
 import { deferredIds } from "../task-cycle/accept-card.js";

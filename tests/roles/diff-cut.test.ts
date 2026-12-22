@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { headSha } from "../../src/run/adapters/git/git.js";
+import { headSha } from "../../src/adapters/git/git.js";
 import { taskDiff } from "../../src/roles/diff.js";
 import { put } from "../runner/cycle-fixtures.js";
 import { cleanProjects } from "../runner/fixtures.js";

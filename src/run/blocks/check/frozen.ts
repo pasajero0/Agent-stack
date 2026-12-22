@@ -6,7 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { existsOnRef, git, taskDiffPaths } from "../../adapters/git/git.js";
+import { existsOnRef, git, taskDiffPaths } from "../../../adapters/git/git.js";
 import type { ListedChange } from "../../core/rules/listed-changes.js";
 import { SKIPS_REGEX } from "./skip-marks.js";
 import { changedConfigs, isCheckConfig, isTestFile, isTestRunnerConfig, kindOf } from "./frozen-config.js";

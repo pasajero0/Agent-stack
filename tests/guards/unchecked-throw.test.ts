@@ -4,8 +4,8 @@ import { workflows, play, repo, writes } from "../runner/cycle-fixtures.js";
 import { cleanProjects } from "../runner/fixtures.js";
 
 // Only the call that comes from unchecked.ts throws; the rest of the run needs the real git.
-vi.mock("../../src/run/adapters/git/git.js", async (original) => {
-  const real = await original<typeof import("../../src/run/adapters/git/git.js")>();
+vi.mock("../../src/adapters/git/git.js", async (original) => {
+  const real = await original<typeof import("../../src/adapters/git/git.js")>();
   return {
     ...real,
     taskDiffPaths: (...args: Parameters<typeof real.taskDiffPaths>) => {

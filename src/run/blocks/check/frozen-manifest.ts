@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { isRecord } from "../../../utils/is-record.js";
-import { existsOnRef, git } from "../../adapters/git/git.js";
+import { existsOnRef, git } from "../../../adapters/git/git.js";
 import { kindOf } from "./frozen-config.js";
 
 /** The dependency entries of a package manifest, as key paths. */

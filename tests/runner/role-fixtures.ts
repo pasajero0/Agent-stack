@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { headSha } from "../../src/run/adapters/git/git.js";
+import { headSha } from "../../src/adapters/git/git.js";
 import { claudeRoles } from "../../src/roles/call-role.js";
 import { runWorkflow } from "../../src/runner/cycle.js";
 import type { Answer, Deps, RoleRequest, Task } from "../../src/runner/types.js";

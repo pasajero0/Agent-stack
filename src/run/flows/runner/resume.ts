@@ -6,7 +6,7 @@ import { loadRunConfig } from "../../core/config/config.js";
 import { requireAllowedAtStart } from "../../core/config/allow-list.js";
 import { requireSameFlow } from "../../core/config/spec-flow.js";
 import { RunError } from "../../../shared/errors.js";
-import { branchExists, createBranch, currentBranch } from "../../adapters/git/git.js";
+import { branchExists, createBranch, currentBranch } from "../../../adapters/git/git.js";
 import { acquireLock, pidAlive, readLock, readRunStrict, takeOverLock, writeRun } from "../../core/run-file/store.js";
 import type { RunFile } from "../../core/types/types.js";
 import { findTask } from "../../adapters/run/context.js";

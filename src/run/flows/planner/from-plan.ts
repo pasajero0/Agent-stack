@@ -6,7 +6,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { RunError } from "../../../shared/errors.js";
-import { branchExists, git, slugify } from "../../adapters/git/git.js";
+import { branchExists, git, slugify } from "../../../adapters/git/git.js";
 import type { RunFile } from "../../core/types/types.js";
 import { commandName } from "../../../shared/command.js";
 import { newTask, type StartInput, type StartPlan } from "../../adapters/run/context.js";

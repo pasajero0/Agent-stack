@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { currentBranch } from "../../src/run/adapters/git/git.js";
+import { currentBranch } from "../../src/adapters/git/git.js";
 import { join } from "node:path";
 import { GATES, git, workflows, put } from "../runner/cycle-fixtures.js";
 import { afterEach, describe, expect, it } from "vitest";

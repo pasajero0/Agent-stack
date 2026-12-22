@@ -4,7 +4,7 @@
  * AC-25, AC-61, AC-68.
  */
 import { type CheckRun } from "../../blocks/check/checks.js";
-import { dirtyPaths, git, headSha } from "../../adapters/git/git.js";
+import { dirtyPaths, git, headSha } from "../../../adapters/git/git.js";
 import { fixId, isFixId } from "../../core/rules/task-ids.js";
 import { sha256 } from "../../blocks/gate/card.js";
 import { newTask, type Ctx } from "../../adapters/run/context.js";

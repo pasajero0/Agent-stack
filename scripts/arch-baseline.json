@@ -67,7 +67,7 @@
     {"file":"src/run/flows/runner/watch.ts","name":"watchView"},
     {"file":"src/run/adapters/run/gate.ts","name":"filePrompter"},
     {"file":"src/run/adapters/run/gate.ts","name":"terminalPrompter"},
-    {"file":"src/run/adapters/git/git.ts","name":"isClean"},
+    {"file":"src/adapters/git/git.ts","name":"isClean"},
     {"file":"src/run/adapters/process/leftovers.ts","name":"CleanupRecord"},
     {"file":"src/run/adapters/process/leftovers.ts","name":"scan"},
     {"file":"src/run/core/rules/call-result.ts","name":"DENIAL_MAX"},

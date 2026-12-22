@@ -4,7 +4,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { currentBranch } from "../run/adapters/git/git.js";
+import { currentBranch } from "../adapters/git/git.js";
 import { acquireLock, isRunId, pidAlive, readLock, releaseLock, takeOverLock } from "../run/core/run-file/store.js";
 import { runWorkflow } from "./cycle.js";
 import { cleanDead, startAwake } from "../guards/machine.js";

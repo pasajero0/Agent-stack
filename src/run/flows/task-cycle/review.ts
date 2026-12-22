@@ -3,7 +3,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { git, mustGit, untrackedPaths } from "../../adapters/git/git.js";
+import { git, mustGit, untrackedPaths } from "../../../adapters/git/git.js";
 import { unplannedFiles } from "../../core/rules/unplanned.js";
 import { briefFile } from "../planner/steps-brief.js";
 import { isFixId } from "../../core/rules/task-ids.js";

@@ -1,5 +1,5 @@
 /** The checks before the first step. They only read: a refusal leaves the folder as it was. */
-import { dirtyPaths, git, headSha } from "../run/adapters/git/git.js";
+import { dirtyPaths, git, headSha } from "../adapters/git/git.js";
 import { loadRunConfig } from "../run/core/config/config.js";
 import { loadBoard } from "../switchboard/load.js";
 import { checkRules, writesCode, type Findings } from "../switchboard/rules.js";

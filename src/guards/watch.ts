@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { currentBranch, git, headSha, mustGit } from "../run/adapters/git/git.js";
+import { currentBranch, git, headSha, mustGit } from "../adapters/git/git.js";
 import { shown } from "../utils/shown.js";
 import { workPaths } from "./task-paths.js";
 import { lineWorkTree } from "./work-tree.js";

@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { RunError } from "../../../shared/errors.js";
-import { headSha } from "../../adapters/git/git.js";
+import { headSha } from "../../../adapters/git/git.js";
 import { planPrompt } from "../../adapters/prompts/prompts.js";
 import { parsePlanOut } from "../../core/rules/schemas-parse.js";
 import type { PlanOutput } from "../../core/rules/schemas.js";

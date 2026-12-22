@@ -6,7 +6,7 @@ import { dirname, join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { metricsCommand, type MetricsFs, type MetricsOptions } from "../../src/commands/metrics.js";
 import { toCsv } from "../../src/run/reports/metrics/csv.js";
-import { commitLines } from "../../src/run/adapters/git/git.js";
+import { commitLines } from "../../src/adapters/git/git.js";
 import { RUNS_COLUMNS, runsRows } from "../../src/run/reports/metrics/runs-table.js";
 import { STEPS_COLUMNS, stepsRows } from "../../src/run/reports/metrics/steps-table.js";
 import { STOPS_COLUMNS } from "../../src/run/reports/metrics/stops-table.js";

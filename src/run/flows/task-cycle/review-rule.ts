@@ -5,7 +5,7 @@
 import { closeSync, lstatSync, openSync, readSync } from "node:fs";
 import { basename, join } from "node:path";
 import { globMatch } from "../../blocks/check/checks.js";
-import { diffLines, git, taskDiffPaths } from "../../adapters/git/git.js";
+import { diffLines, git, taskDiffPaths } from "../../../adapters/git/git.js";
 import type { RunConfig } from "../../core/types/types-modules.js";
 import { isCheckConfig } from "../../blocks/check/frozen-config.js";
 

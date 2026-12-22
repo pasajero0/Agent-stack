@@ -5,7 +5,7 @@
  * Exit codes: 0 done, 3 stop (a human answers, then calls the command again), 1 refused or aborted.
  */
 import { existsSync } from "node:fs";
-import { headSha } from "../run/adapters/git/git.js";
+import { headSha } from "../adapters/git/git.js";
 import { isRunId, newRunId } from "../run/core/run-file/store.js";
 import { runFolder } from "../journal/run-folder.js";
 import { uncommittedFiles } from "../guards/acceptance-mark.js";

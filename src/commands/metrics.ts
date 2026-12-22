@@ -7,7 +7,7 @@
  */
 import * as nodeFs from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { commitLines } from "../run/adapters/git/git.js";
+import { commitLines } from "../adapters/git/git.js";
 import { archiveRuns } from "../run/reports/metrics/archive.js";
 import { type Cell, toCsv } from "../run/reports/metrics/csv.js";
 import { RUNS_COLUMNS, runsRows } from "../run/reports/metrics/runs-table.js";

@@ -6,7 +6,7 @@
  * is allowed is skipped only while it is an ordinary file.
  */
 import { join } from "node:path";
-import { existsOnRef } from "../run/adapters/git/git.js";
+import { existsOnRef } from "../adapters/git/git.js";
 import { isTestFile, kindOf } from "../run/blocks/check/frozen-config.js";
 import { named } from "../run/blocks/check/frozen-manifest.js";
 

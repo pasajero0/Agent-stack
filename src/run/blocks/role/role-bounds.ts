@@ -4,7 +4,7 @@
  * remove the out-of-bounds paths.
  */
 import { RunError } from "../../../shared/errors.js";
-import { currentBranch, dirtyPaths, git, headSha, restorePaths, softReset } from "../../adapters/git/git.js";
+import { currentBranch, dirtyPaths, git, headSha, restorePaths, softReset } from "../../../adapters/git/git.js";
 import type { RoleResult } from "./call.js";
 import { resumeHint, type Ctx } from "../../adapters/run/context.js";
 import { toLimit } from "../../core/rules/to-limit.js";

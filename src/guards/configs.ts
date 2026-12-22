@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { isRecord } from "../utils/is-record.js";
-import { existsOnRef, git } from "../run/adapters/git/git.js";
+import { existsOnRef, git } from "../adapters/git/git.js";
 import { globMatch } from "../run/blocks/check/checks.js";
 import { changedConfigs, isCheckConfig, isTestFile, kindOf } from "../run/blocks/check/frozen-config.js";
 import { isManifest, manifestChanges, named } from "../run/blocks/check/frozen-manifest.js";

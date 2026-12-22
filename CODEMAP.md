@@ -58,6 +58,13 @@ Layer: —
 - `cli.ts` — The commander program: it defines the CLI commands and wires each one to its command file.
 - `index.ts` — The entry point of the built CLI: it runs the program from cli.ts.
 
+### src/adapters/git
+
+Layer: adapters take only adapters, helpers and shared
+
+- `git-index.ts` — A temporary git index of the pipeline driver: one work-tree snapshot that leaves the real index untouched.
+- `git.ts` — Git helpers of the pipeline driver.
+
 ### src/adapters/load
 
 Layer: adapters take only adapters, helpers and shared
@@ -210,13 +217,6 @@ Layer: driver adapters import core and adapters
 - `env.ts` — The machine and tool versions a run started with, for `run.json` `env`.
 - `stale-build.ts` — Q1: `agent-stack run` from this package's own repository, with a build older than the source.
 - `timing.ts` — The time of a run: one entry per step, work and waiting time, and an estimate from earlier runs.
-
-### src/run/adapters/git
-
-Layer: driver adapters import core and adapters
-
-- `git-index.ts` — A temporary git index of the pipeline driver: one work-tree snapshot that leaves the real index untouched.
-- `git.ts` — Git helpers of the pipeline driver.
 
 ### src/run/adapters/load
 
@@ -530,6 +530,7 @@ Layer: helpers take nothing
 
 - src → src/commands: 16
 - src → src/shared: 1
+- src/adapters/git → src/shared: 1
 - src/checks → src/guards: 4
 - src/checks → src/run/adapters/run: 2
 - src/checks → src/run/blocks/check: 4
@@ -540,6 +541,7 @@ Layer: helpers take nothing
 - src/claude → src/shared: 5
 - src/claude → src/switchboard: 9
 - src/claude → src/utils: 17
+- src/commands → src/adapters/git: 4
 - src/commands → src/claude: 15
 - src/commands → src/detect: 3
 - src/commands → src/guards: 2
@@ -547,7 +549,6 @@ Layer: helpers take nothing
 - src/commands → src/mcp: 4
 - src/commands → src/roles: 2
 - src/commands → src/run/adapters/env: 2
-- src/commands → src/run/adapters/git: 4
 - src/commands → src/run/adapters/process: 1
 - src/commands → src/run/core/config: 1
 - src/commands → src/run/core/run-file: 3
@@ -560,24 +561,24 @@ Layer: helpers take nothing
 - src/commands → src/usage: 4
 - src/commands → src/utils: 22
 - src/detect → src/utils: 1
+- src/guards → src/adapters/git: 9
 - src/guards → src/adapters/load: 1
-- src/guards → src/run/adapters/git: 9
 - src/guards → src/run/adapters/process: 3
 - src/guards → src/run/blocks/check: 10
 - src/guards → src/run/core/run-file: 1
 - src/guards → src/shared: 3
 - src/guards → src/switchboard: 4
 - src/guards → src/utils: 7
+- src/journal → src/adapters/git: 1
 - src/journal → src/run/adapters/env: 1
-- src/journal → src/run/adapters/git: 1
 - src/journal → src/run/core/run-file: 1
 - src/journal → src/switchboard: 1
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1
+- src/roles → src/adapters/git: 2
 - src/roles → src/adapters/process: 1
 - src/roles → src/guards: 3
 - src/roles → src/run/adapters/claude: 2
-- src/roles → src/run/adapters/git: 2
 - src/roles → src/run/adapters/prompts: 3
 - src/roles → src/run/core/config: 2
 - src/roles → src/run/core/rules: 3
@@ -586,11 +587,10 @@ Layer: helpers take nothing
 - src/run/adapters/claude → src/adapters/process: 2
 - src/run/adapters/claude → src/run/core/rules: 1
 - src/run/adapters/claude → src/utils: 2
-- src/run/adapters/env → src/run/adapters/git: 1
+- src/run/adapters/env → src/adapters/git: 1
 - src/run/adapters/env → src/run/core/rules: 2
 - src/run/adapters/env → src/run/core/run-file: 1
 - src/run/adapters/env → src/shared: 1
-- src/run/adapters/git → src/shared: 1
 - src/run/adapters/load → src/adapters/load: 1
 - src/run/adapters/load → src/run/adapters/process: 2
 - src/run/adapters/load → src/run/adapters/run: 1
@@ -605,17 +605,17 @@ Layer: helpers take nothing
 - src/run/adapters/prompts → src/run/core/config: 1
 - src/run/adapters/prompts → src/run/core/rules: 1
 - src/run/adapters/prompts → src/shared: 3
-- src/run/adapters/run → src/run/adapters/git: 1
+- src/run/adapters/run → src/adapters/git: 1
 - src/run/adapters/run → src/run/adapters/prompts: 1
 - src/run/adapters/run → src/run/core/config: 2
 - src/run/adapters/run → src/run/core/rules: 1
 - src/run/adapters/run → src/run/core/run-file: 1
 - src/run/adapters/run → src/shared: 5
 - src/run/adapters/run → src/utils: 1
+- src/run/blocks/check → src/adapters/git: 8
 - src/run/blocks/check → src/adapters/process: 1
 - src/run/blocks/check → src/run/adapters/claude: 1
 - src/run/blocks/check → src/run/adapters/env: 1
-- src/run/blocks/check → src/run/adapters/git: 8
 - src/run/blocks/check → src/run/adapters/load: 2
 - src/run/blocks/check → src/run/adapters/process: 2
 - src/run/blocks/check → src/run/adapters/run: 3
@@ -627,8 +627,8 @@ Layer: helpers take nothing
 - src/run/blocks/gate → src/run/adapters/run: 2
 - src/run/blocks/gate → src/run/core/rules: 2
 - src/run/blocks/gate → src/shared: 2
+- src/run/blocks/role → src/adapters/git: 1
 - src/run/blocks/role → src/run/adapters/claude: 1
-- src/run/blocks/role → src/run/adapters/git: 1
 - src/run/blocks/role → src/run/adapters/process: 2
 - src/run/blocks/role → src/run/adapters/run: 3
 - src/run/blocks/role → src/run/core/rules: 4
@@ -642,8 +642,8 @@ Layer: helpers take nothing
 - src/run/core/run-file → src/run/core/config: 6
 - src/run/core/run-file → src/shared: 1
 - src/run/core/run-file → src/utils: 4
+- src/run/flows/gates → src/adapters/git: 6
 - src/run/flows/gates → src/run/adapters/env: 4
-- src/run/flows/gates → src/run/adapters/git: 6
 - src/run/flows/gates → src/run/adapters/run: 16
 - src/run/flows/gates → src/run/blocks/check: 8
 - src/run/flows/gates → src/run/blocks/gate: 19
@@ -655,7 +655,7 @@ Layer: helpers take nothing
 - src/run/flows/gates → src/run/flows/runner: 1
 - src/run/flows/gates → src/run/flows/task-cycle: 3
 - src/run/flows/gates → src/shared: 8
-- src/run/flows/planner → src/run/adapters/git: 7
+- src/run/flows/planner → src/adapters/git: 7
 - src/run/flows/planner → src/run/adapters/prompts: 8
 - src/run/flows/planner → src/run/adapters/run: 21
 - src/run/flows/planner → src/run/blocks/check: 1
@@ -668,9 +668,9 @@ Layer: helpers take nothing
 - src/run/flows/planner → src/run/flows/task-cycle: 4
 - src/run/flows/planner → src/shared: 16
 - src/run/flows/planner → src/utils: 3
+- src/run/flows/runner → src/adapters/git: 4
 - src/run/flows/runner → src/adapters/process: 1
 - src/run/flows/runner → src/run/adapters/env: 4
-- src/run/flows/runner → src/run/adapters/git: 4
 - src/run/flows/runner → src/run/adapters/load: 1
 - src/run/flows/runner → src/run/adapters/process: 8
 - src/run/flows/runner → src/run/adapters/prompts: 1
@@ -685,8 +685,8 @@ Layer: helpers take nothing
 - src/run/flows/runner → src/run/flows/task-cycle: 4
 - src/run/flows/runner → src/shared: 11
 - src/run/flows/runner → src/utils: 4
+- src/run/flows/task-cycle → src/adapters/git: 8
 - src/run/flows/task-cycle → src/run/adapters/claude: 1
-- src/run/flows/task-cycle → src/run/adapters/git: 8
 - src/run/flows/task-cycle → src/run/adapters/load: 1
 - src/run/flows/task-cycle → src/run/adapters/prompts: 2
 - src/run/flows/task-cycle → src/run/adapters/run: 10
@@ -710,10 +710,10 @@ Layer: helpers take nothing
 - src/run/reports/stats → src/run/reports/metrics: 5
 - src/run/reports/stats → src/shared: 4
 - src/run/reports/stats → src/utils: 3
+- src/runner → src/adapters/git: 8
 - src/runner → src/checks: 10
 - src/runner → src/guards: 30
 - src/runner → src/journal: 14
-- src/runner → src/run/adapters/git: 8
 - src/runner → src/run/core/config: 2
 - src/runner → src/run/core/run-file: 6
 - src/runner → src/shared: 3

@@ -1,7 +1,7 @@
 /** `agent-stack accept <run-id>`: reads the journal of a finished run, shows what it made, and writes the acceptance mark of a human. */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { git } from "../run/adapters/git/git.js";
+import { git } from "../adapters/git/git.js";
 import { isRunId } from "../run/core/run-file/store.js";
 import { isRecord } from "../utils/is-record.js";
 import { notAHuman, ownTerminal } from "../guards/human.js";

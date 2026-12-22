@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { isRecord } from "../../../utils/is-record.js";
 import { RunError } from "../../../shared/errors.js";
 import { toLimit } from "../../core/rules/to-limit.js";
-import { currentBranch, git, headSha, softReset } from "../../adapters/git/git.js";
+import { currentBranch, git, headSha, softReset } from "../../../adapters/git/git.js";
 import { conflictText, implementPrompt } from "../../adapters/prompts/prompts-task.js";
 import type { ImplementOutput } from "../../core/rules/schemas.js";
 import { parseImplement } from "../../core/rules/schemas-parse.js";

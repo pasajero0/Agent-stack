@@ -4,7 +4,7 @@
  * can check (the base, the commits of the run). The decisions of a human (an old test that may change, a norm that is
  * accepted) are in `.agents/accepted/`, never in the state. The numbers of the attempts are cut to what the workflow allows.
  */
-import { git } from "../run/adapters/git/git.js";
+import { git } from "../adapters/git/git.js";
 import { resolveCommit } from "../guards/acceptance-mark.js";
 import type { RunState } from "./state.js";
 

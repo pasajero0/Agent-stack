@@ -1,7 +1,7 @@
 /** The work of the task as text for a reader: the changes against the start, then each new file in full. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { git, untrackedPaths } from "../run/adapters/git/git.js";
+import { git, untrackedPaths } from "../adapters/git/git.js";
 import { ACCEPTED_DIR, isMarkPath } from "../guards/acceptance-mark.js";
 
 const MAX_FILE_CHARS = 20_000;

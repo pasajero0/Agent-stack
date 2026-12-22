@@ -11,7 +11,7 @@ import { runEnv } from "../../adapters/env/env.js";
 import { loadPortability } from "../../adapters/prompts/prompt-load.js";
 import { RunError } from "../../../shared/errors.js";
 import { plansStory } from "../../core/config/modes.js";
-import { createBranch, currentBranch, headSha } from "../../adapters/git/git.js";
+import { createBranch, currentBranch, headSha } from "../../../adapters/git/git.js";
 import { acquireLock, createRunDir, newRunId, releaseLock, runDir, writeRun } from "../../core/run-file/store.js";
 import type { Mode, RunFile } from "../../core/types/types.js";
 import type { ExitCode } from "./loop.js";

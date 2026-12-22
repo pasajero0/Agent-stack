@@ -6,7 +6,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { RunError } from "../../../shared/errors.js";
-import { baseRef, commitPaths, commitSubject, currentBranch, dirtyPaths, headSha, normaliseHeader, restorePaths } from "../../adapters/git/git.js";
+import { baseRef, commitPaths, commitSubject, currentBranch, dirtyPaths, headSha, normaliseHeader, restorePaths } from "../../../adapters/git/git.js";
 import { specPrompt } from "../../adapters/prompts/prompts.js";
 import { parseSpecOut } from "../../core/rules/schemas-parse.js";
 import type { SpecOutput as SpecOut } from "../../core/rules/schemas.js";

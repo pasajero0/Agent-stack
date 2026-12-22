@@ -6,8 +6,8 @@
 import { existsSync, mkdtempSync, rmSync, statSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { git } from "../run/adapters/git/git.js";
-import { addTree, withTempIndex } from "../run/adapters/git/git-index.js";
+import { git } from "../adapters/git/git.js";
+import { addTree, withTempIndex } from "../adapters/git/git-index.js";
 
 /** The tree hash of the files as they are now (`.claude/tmp` left out), or null when git cannot say. */
 export function lineWorkTree(dir: string): string | null {

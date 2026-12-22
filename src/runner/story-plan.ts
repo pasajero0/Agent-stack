@@ -3,7 +3,7 @@
  * the tasks of the plan as it is in the last accepted commit. They only read: a refusal leaves the repository as it was.
  */
 import { basename, dirname, join } from "node:path";
-import { currentBranch, git } from "../run/adapters/git/git.js";
+import { currentBranch, git } from "../adapters/git/git.js";
 import { loadRunConfig } from "../run/core/config/config.js";
 import { sameNumber } from "../checks/plan-check.js";
 import { numberOf, parseTasks, type Task } from "../checks/plan-parse.js";

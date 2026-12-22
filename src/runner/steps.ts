@@ -1,5 +1,5 @@
 /** Runs one step. Its keys in the file decide the kind: `role` calls a role, `run` runs commands, neither commits. */
-import { commitPaths, mustGit, normaliseHeader } from "../run/adapters/git/git.js";
+import { commitPaths, mustGit, normaliseHeader } from "../adapters/git/git.js";
 import { isCommitStep } from "../switchboard/words.js";
 import type { Step } from "../switchboard/types.js";
 import { commandStep } from "../checks/commands.js";

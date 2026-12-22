@@ -7,7 +7,7 @@
  * the concern of this rule.
  */
 import { join } from "node:path";
-import { existsOnRef, git } from "../run/adapters/git/git.js";
+import { existsOnRef, git } from "../adapters/git/git.js";
 import { isCheckConfig, isTestFile, kindOf } from "../run/blocks/check/frozen-config.js";
 import { isManifest, named } from "../run/blocks/check/frozen-manifest.js";
 import { configChanges, isMoreConfig } from "./configs.js";

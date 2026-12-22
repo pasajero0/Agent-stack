@@ -5,7 +5,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { RunError } from "../../../shared/errors.js";
-import { headSha } from "../../adapters/git/git.js";
+import { headSha } from "../../../adapters/git/git.js";
 import { A, answerLoop, cardAnswers, decisionFacts, Facts, GateChanged, showCard } from "../../blocks/gate/card.js";
 import { resumeHint, type Ctx, type StepHandler } from "../../adapters/run/context.js";
 import { criteriaOf, readSpec, specAcIds, specPath, stageTmp } from "../../adapters/run/plan-file.js";

@@ -1,7 +1,7 @@
 /**
  * gate:accept and its card. Spec: AC-21, AC-22, AC-25, AC-46, AC-56, AC-61, AC-68, AC-88; measure2 AC-2, AC-5, AC-9.
  */
-import { diffStat, dirtyPaths, headSha } from "../../adapters/git/git.js";
+import { diffStat, dirtyPaths, headSha } from "../../../adapters/git/git.js";
 import { markedCardLines } from "../../adapters/env/deprecated.js";
 import { hasTaskCommit } from "../../core/rules/task-ids.js";
 import type { MeasureResult, Measures } from "../../core/types/types.js";

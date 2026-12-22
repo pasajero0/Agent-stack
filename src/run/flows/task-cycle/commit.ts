@@ -2,7 +2,7 @@
  * The commit step. Spec: docs/specs/v04/SPEC.md, AC-20, AC-25, AC-42, AC-46, AC-55; docs/specs/cycle1/SPEC.md
  * (cycle1).
  */
-import { commitPaths, commitSubject, dirtyPaths, git, headSha, normaliseHeader, taskDiffPaths } from "../../adapters/git/git.js";
+import { commitPaths, commitSubject, dirtyPaths, git, headSha, normaliseHeader, taskDiffPaths } from "../../../adapters/git/git.js";
 import type { StepHandler } from "../../adapters/run/context.js";
 import { baseOf, taskOf } from "../../blocks/check/task-core.js";
 import type { StepEvent } from "../../core/rules/transitions.js";

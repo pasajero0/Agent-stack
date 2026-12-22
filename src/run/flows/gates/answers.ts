@@ -5,7 +5,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RunError } from "../../../shared/errors.js";
-import { baseRef, branchExists, existsOnRef, git } from "../../adapters/git/git.js";
+import { baseRef, branchExists, existsOnRef, git } from "../../../adapters/git/git.js";
 import { SIZES, type Size } from "../../core/config/lists.js";
 import type { ClarifyOutput } from "../../core/rules/schemas.js";
 import { runDir } from "../../core/run-file/store.js";

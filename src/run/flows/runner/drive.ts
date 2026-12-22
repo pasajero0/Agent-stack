@@ -7,7 +7,7 @@ import { RunError } from "../../../shared/errors.js";
 import { answersPrompter, nonePrompter, selectPrompter, type Prompter } from "../../adapters/run/gate.js";
 import { endRun } from "./end-run.js";
 import { ask, recordGate } from "../../blocks/gate/common.js";
-import { dirtyPaths } from "../../adapters/git/git.js";
+import { dirtyPaths } from "../../../adapters/git/git.js";
 import { lockedRunState, readLock, writeRun } from "../../core/run-file/store.js";
 import { cleanupOffLine, markCheckOnce } from "../../adapters/process/leftovers.js";
 import { realProcesses, type ProcessIo } from "../../../adapters/process/proc-list.js";

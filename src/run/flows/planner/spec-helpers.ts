@@ -2,7 +2,7 @@
  * Helpers the spec step and the spec gates share; this module imports no step file, so a gate imports it without
  * a cycle. Spec: docs/specs/v04/SPEC.md, AC-54, AC-55, AC-87.
  */
-import { branchExists, checkout, createBranch, currentBranch } from "../../adapters/git/git.js";
+import { branchExists, checkout, createBranch, currentBranch } from "../../../adapters/git/git.js";
 import { RunError } from "../../../shared/errors.js";
 import type { ClarifyOutput } from "../../core/rules/schemas.js";
 import { parseClarify } from "../../core/rules/schemas-parse.js";
