@@ -34,14 +34,10 @@ if printf '%s' "$cmd" | grep -Eq "${CMD_START}git${GIT_OPTS}[[:space:]]+push([[:
   exit 2
 fi
 
-# The driver must be the bare command: joined with | && ; or a redirect, it runs inside the OS sandbox,
-# where it cannot see its processes. Only a command that starts the driver is checked (a mention passes).
-DRIVER='(agent-stack|(node[[:space:]]+)?[^[:space:];&|]*bin/cli\.mjs)[[:space:]]+run([[:space:]]|$)'
-# Quotes are cut on one line (newline -> \001), then a newline counts as a join (;).
+# cmd_trim: the command without its last newlines.
 cmd_trim=$cmd
 while [ "${cmd_trim%$'\n'}" != "$cmd_trim" ]; do cmd_trim=${cmd_trim%$'\n'}; done
-cmd_unquoted=$(printf '%s' "$cmd_trim" | tr '\n' '\001' | sed -E "s/\"[^\"]*\"//g; s/'[^']*'//g" | tr '\001' ';')
-# A subagent (agent_id in the hook input) or a role of the driver or the runner (AGENT_STACK_RUN) does not delete: it marks the
+# A subagent (agent_id in the hook input) or a role of the runner (AGENT_STACK_RUN) does not delete: it marks the
 # file "@deprecated delete: <reason>", and a human deletes all marked files at the end, in one step. Refused: rm, rmdir, unlink,
 # git rm, git clean (not -n / --dry-run), find -delete, find -exec rm, where a command starts. A text in quotes that only names
 # the command passes; the text of `bash -c '…'` is read. The chat is not touched. Each refusal adds one line to
@@ -56,7 +52,7 @@ DEL_DRY='[[:space:]](-[a-zA-Z]*n[a-zA-Z]*|--dry-run)([[:space:]=]|$)'
 # Not covered (a blocklist): a `$(…)` or backticks inside single quotes, and a backtick text inside double quotes of a `bash -c` text.
 delete_command() {
   local text seg soh=$'\001'
-  # One cut of the quotes, as cmd_unquoted, with the texts that are run opened first: `bash -c '…'`, `eval '…'`, `find -exec sh -c '…'`,
+  # One cut of the quotes, with the texts that are run opened first: `bash -c '…'`, `eval '…'`, `find -exec sh -c '…'`,
   # and `$(…)` or backticks inside double quotes. A newline is \001 until the end, so a text on a later line is read too.
   text=$(printf '%s' "$cmd_trim" | tr '\n' '\001' |
     sed -E \
@@ -114,26 +110,12 @@ case "$cmd" in
     fi ;;
 esac
 
-# Read-only forms start no run (--status, --stats, --watch): they may be piped. --resume starts one.
-DRIVER_READONLY='[[:space:]]--(status|stats|watch)([[:space:]=]|$|[;&|<>])'
-driver_readonly() {
-  printf '%s' "$1" | grep -Eq "${DRIVER_READONLY}" &&
-    ! printf '%s' "$1" | grep -Eq '[[:space:]]--resume([[:space:]=]|$|[;&|<>])'
-}
-if printf '%s' "$cmd_unquoted" | grep -Eq "${CMD_START}${DRIVER}" &&
-  ! driver_readonly "$cmd_unquoted" &&
-  { printf '%s' "$cmd_unquoted" | grep -Eq "${DRIVER}.*[|;&<>]" ||
-    printf '%s' "$cmd_unquoted" | grep -Eq "[|;&][[:space:]]*${DRIVER}"; }; then
-  echo "Blocked: the driver is joined with |, &&, ;, a redirect or & — such a command runs inside the OS sandbox, where the driver cannot see its processes. Run the driver as the bare command: agent-stack run <stage> ..." >&2
-  exit 2
-fi
-
 # `agent-stack init`, `generate`, `update` and `sync` write the switchboard and the generated files, and `accept` writes the
-# mark of a human on a run (`.agents/accepted/`): only a human runs them, in their own terminal. Same forms as the driver (the bare name, `node bin/cli.mjs`, `dlx`, `exec`, after
-# `cd … &&`, `;` or a pipe), also a package runner (npx, bunx, or a package manager with the name), `node_modules/.bin/agent-stack`,
+# mark of a human on a run (`.agents/accepted/`): only a human runs them, in their own terminal. Forms: the bare name, `node bin/cli.mjs`, `dlx`, `exec`, after
+# `cd … &&`, `;` or a pipe, also a package runner (npx, bunx, or a package manager with the name), `node_modules/.bin/agent-stack`,
 # a flag before `dlx`, a command that ends at `>`, `<` or a backtick, and a line continued with a backslash. A text in
-# quotes that only names the command is cut first, so it passes; a heredoc body that names the command stays refused,
-# as for the driver rule above. A quoted word with no space and no shell sign (`"agent-stack"`, `"$PWD/bin/cli.mjs"`) loses its
+# quotes that only names the command is cut first, so it passes; a heredoc body that names the command stays
+# refused. A quoted word with no space and no shell sign (`"agent-stack"`, `"$PWD/bin/cli.mjs"`) loses its
 # quotes first; a quoted path with spaces that ends in `bin/cli.mjs` stays one word (its spaces become \002 until the message).
 # `--dry-run` and `--help` only read, so they pass. A `bin/cli.mjs` word is ours when the package.json two levels above it is
 # named agent-stack (also from another project, in a folder of any name), when the path itself holds `agent-stack/bin/cli.mjs`,
@@ -234,35 +216,6 @@ while IFS= read -r seg; do
     exit 2
   fi
 done < <(printf '%s\n' "$cmd_mutate" | tr ';&|' '\n\n\n')
-
-# An absolute cli.mjs path (also ~ or $VAR) does not match the sandbox exclusion, so that driver runs inside
-# the sandbox too. Only a path inside the project is refused: there the relative form works. A checkout outside
-# the project (agent-stack run on another repo) has no relative form, so it passes.
-# Before the quote cut, a quoted path loses its quotes, and its spaces become \002 so it stays one word.
-cmd_paths=$(printf '%s' "$cmd_trim" | tr '\n' '\001' |
-  sed -E -e ':d' -e "s#\"([/~\$][^\" ]*) ([^\"]*bin/cli\.mjs)\"#\"\1${STX}\2\"#" -e 'td' \
-    -e ':s' -e "s#'(/[^' ]*) ([^']*bin/cli\.mjs)'#'\1${STX}\2'#" -e 'ts' \
-    -e "s#\"([/~\$][^\" ]*)\"/#\1/#g" \
-    -e "s#\"([/~\$][^\"]*bin/cli\.mjs)\"#\1#g" -e "s#'(/[^']*bin/cli\.mjs)'#\1#g" \
-    -e "s/\"[^\"]*\"//g" -e "s/'[^']*'//g" |
-  tr '\001' ';')
-DRIVER_ABSOLUTE='(([^[:space:];&|]*/)?node[[:space:]]+)?[/~$][^[:space:];&|]*bin/cli\.mjs[[:space:]]+run([[:space:]]|$)'
-# in_project <path word> — true for an absolute path inside the project (expand_word opens ~, $HOME, $PWD, $(pwd) and
-# $CLAUDE_PROJECT_DIR; another variable is unknown and does not count).
-in_project() {
-  expand_word "$1"
-  case "$XP" in /*) ;; *) return 1 ;; esac
-  case "$(rel_path "$XP")" in /*) return 1 ;; esac
-}
-if ! driver_readonly "$cmd_paths"; then
-  while IFS= read -r path_word; do
-    if [ -n "$path_word" ] && in_project "$path_word"; then
-      echo "Blocked: an absolute cli.mjs path inside this project runs the driver inside the OS sandbox. Use the relative form: node bin/cli.mjs run ... (installed bin: agent-stack run ...)." >&2
-      exit 2
-    fi
-  done < <(printf '%s\n' "$cmd_paths" | grep -oE "${CMD_START}${DRIVER_ABSOLUTE}" |
-    grep -oE '[/~$][^[:space:];&|]*bin/cli\.mjs' || true)
-fi
 
 # Merging a PR/MR is the human's approval (a merged spec opens the spec-gate) — never the agent's.
 if printf '%s' "$cmd" | grep -Eq "${CMD_START}((gh|glab)[[:space:]]+(pr|mr)[[:space:]]+merge|gh[[:space:]]+api[[:space:]].*/merge)"; then

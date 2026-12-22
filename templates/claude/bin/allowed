@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Check one command against the allow list (.claude/gates.json → run.allowedCommands) before the driver or
-# verify runs it (ADR-0002; the Contract "Matching" of docs/specs/allow1/SPEC.md). The one matcher: no other
+# Check one command against the allow list (.claude/gates.json → run.allowedCommands) before verify or
+# the runner runs it (ADR-0002; the Contract "Matching" of docs/specs/allow1/SPEC.md). The one matcher: no other
 # place holds these rules. bash 3.2: no declare -A, no ${x,,}, no mapfile.
 #
 # Usage: .claude/bin/allowed <command>

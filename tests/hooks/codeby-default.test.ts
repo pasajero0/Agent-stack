@@ -48,19 +48,14 @@ function emptyRepo(codeBy: unknown): string {
 
 interface RunFixture {
   id?: string;
-  mode?: string;
   status?: string;
   branch?: string;
 }
 
-/** What the driver writes: the run file and the lock. */
-function driverRun(dir: string, run: RunFixture = {}, lock: { id?: string; pid?: unknown } = {}): void {
+/** What the runner writes: its run file and the lock. */
+function runnerRun(dir: string, run: RunFixture = {}, lock: { id?: string; pid?: unknown } = {}): void {
   const id = run.id ?? RUN;
-  write(
-    dir,
-    `.claude/tmp/runs/${id}/run.json`,
-    JSON.stringify({ id, mode: "story", names: "jira", status: "running", next: "implement", branch: BRANCH, ...run })
-  );
+  write(dir, `.claude/tmp/workflow-runs/${id}/run.json`, JSON.stringify({ id, status: "running", branch: BRANCH, ...run }));
   write(dir, ".claude/tmp/runs/lock", JSON.stringify({ id: lock.id ?? id, pid: lock.pid ?? LIVE }));
 }
 
@@ -77,7 +72,7 @@ const codeEdits = (dir: string): Array<[string, unknown]> => [
 
 /** The Contract's refusal line for `path`, with `why` from its table. */
 const refusal = (path: string, why: string) =>
-  `Blocked by spec-gate (${path}): only the driver edits code here — ${why}. Run the work through the driver: /drive in this chat, or agent-stack run story "<goal>" (agent-stack run task "<fix>" for a small fix). If the driver itself is broken, a human opens the emergency exit: set "codeBy": "anyone" in .claude/gates.json by hand.\n`;
+  `Blocked by spec-gate (${path}): only a run of the runner edits code here — ${why}. Start one: agent-stack start <workflow> "<task>" (for a small fix: agent-stack start task "<fix>"). If the runner itself is broken, a human opens the emergency exit: set "codeBy": "anyone" in .claude/gates.json by hand.\n`;
 const NOT_SET = 'gates.json → codeBy is not set, so it is "driver"';
 const DRIVER = 'gates.json → codeBy is "driver"';
 const unknown = (v: string) => `gates.json → codeBy is "${v}", which is unknown, so it is read as "driver"`;
@@ -135,47 +130,46 @@ describe("a driver call of a live run on this branch passes the codeBy check", (
   it.each([...DRIVER_VALUES, ...UNKNOWN_VALUES])(
     "drive1 AC-15: codeBy %s lets a live story or task run edit code; with specGate off nothing else holds it",
     (_name, codeBy) => {
-      for (const mode of ["story", "task"]) {
-        const dir = repo(codeBy);
-        driverRun(dir, { mode });
-        for (const [rel, input] of codeEdits(dir)) {
-          const r = gate(dir, input, { AGENT_STACK_RUN: RUN });
-          expect(r.code, `${mode} ${rel}`).toBe(0);
-          expect(r.stdout + r.stderr).toBe("");
-        }
-        // Partner: the same edit from a chat is refused by codeBy.
-        expect(gate(dir, codeEdit(dir)).code).toBe(2);
+      const dir = repo(codeBy);
+      runnerRun(dir);
+      for (const [rel, input] of codeEdits(dir)) {
+        const r = gate(dir, input, { AGENT_STACK_RUN: RUN });
+        expect(r.code, rel).toBe(0);
+        expect(r.stdout + r.stderr).toBe("");
       }
+      // Partner: the same edit from a chat is refused by codeBy.
+      expect(gate(dir, codeEdit(dir)).code).toBe(2);
     }
   );
 
   it.each(DRIVER_VALUES)("drive1 AC-15: with codeBy %s the rest of spec-gate then decides for a live story run", (_name, codeBy) => {
-    // A stage branch whose spec is not merged: the stage check refuses the story run, not codeBy.
-    const dir = repo(codeBy, "strict", "A0-work");
-    driverRun(dir, { mode: "story", branch: "A0-work" });
-    const r = gate(dir, codeEdit(dir), { AGENT_STACK_RUN: RUN });
+    // A live run skips the stage checks: the stage branch with no merged spec does not hold it.
+    const dir = repo(codeBy, "strict", "A0-fix");
+    runnerRun(dir, { branch: "A0-fix" });
+    expect(gate(dir, codeEdit(dir), { AGENT_STACK_RUN: RUN }).code).toBe(0);
+  });
+
+  it('drive1 AC-15: with codeBy "anyone" and no run the stage checks decide, not codeBy', () => {
+    const dir = repo("anyone", "strict", "A0-work");
+    const r = gate(dir, codeEdit(dir));
     expect(r.code).toBe(2);
     expect(r.stderr).toContain("not merged");
     expect(r.stderr).not.toContain("codeBy");
-    // A task run skips the stage checks as before.
-    const task = repo(codeBy, "strict", "A0-fix");
-    driverRun(task, { mode: "task", branch: "A0-fix" });
-    expect(gate(task, codeEdit(task), { AGENT_STACK_RUN: RUN }).code).toBe(0);
   });
 });
 
 describe("a run that is not live, on another branch, or with a bad id opens nothing", () => {
   const cases: Array<[string, (dir: string) => void, string]> = [
-    ["a dead driver pid", (d) => driverRun(d, {}, { pid: DEAD }), RUN],
-    ["a lock pid of 0", (d) => driverRun(d, {}, { pid: 0 }), RUN],
-    ["a waiting run", (d) => driverRun(d, { status: "waiting" }), RUN],
-    ["a done run", (d) => driverRun(d, { status: "done" }), RUN],
-    ["no lock", (d) => write(d, `.claude/tmp/runs/${RUN}/run.json`, JSON.stringify({ id: RUN, mode: "story", names: "jira", status: "running", branch: BRANCH })), RUN],
-    ["a lock naming another run", (d) => driverRun(d, {}, { id: OTHER }), RUN],
-    ["a run on another branch", (d) => driverRun(d, { branch: "fix/other" }), RUN],
-    ["a malformed id", (d) => driverRun(d, { id: "r-2026112-120000" }), "r-2026112-120000"],
-    ["an id that leaves the runs folder", (d) => driverRun(d), `../runs/${RUN}`],
-    ["an id with a trailing newline", (d) => driverRun(d), `${RUN}\n`],
+    ["a dead driver pid", (d) => runnerRun(d, {}, { pid: DEAD }), RUN],
+    ["a lock pid of 0", (d) => runnerRun(d, {}, { pid: 0 }), RUN],
+    ["a waiting run", (d) => runnerRun(d, { status: "waiting" }), RUN],
+    ["a done run", (d) => runnerRun(d, { status: "done" }), RUN],
+    ["no lock", (d) => write(d, `.claude/tmp/workflow-runs/${RUN}/run.json`, JSON.stringify({ id: RUN, status: "running", branch: BRANCH })), RUN],
+    ["a lock naming another run", (d) => runnerRun(d, {}, { id: OTHER }), RUN],
+    ["a run on another branch", (d) => runnerRun(d, { branch: "fix/other" }), RUN],
+    ["a malformed id", (d) => runnerRun(d, { id: "r-2026112-120000" }), "r-2026112-120000"],
+    ["an id that leaves the runs folder", (d) => runnerRun(d), `../runs/${RUN}`],
+    ["an id with a trailing newline", (d) => runnerRun(d), `${RUN}\n`],
   ];
 
   for (const [name, codeBy, why] of DRIVER_VALUES) {
@@ -190,9 +184,9 @@ describe("a run that is not live, on another branch, or with a bad id opens noth
 
   it("drive1 AC-23: the same run passes while live, and is refused once its pid is dead", () => {
     const dir = repo(undefined);
-    driverRun(dir);
+    runnerRun(dir);
     expect(gate(dir, codeEdit(dir), { AGENT_STACK_RUN: RUN }).code).toBe(0);
-    driverRun(dir, {}, { pid: DEAD });
+    runnerRun(dir, {}, { pid: DEAD });
     expect(gate(dir, codeEdit(dir), { AGENT_STACK_RUN: RUN }).stderr).toBe(refusal("src/app.ts", NOT_SET));
   });
 });

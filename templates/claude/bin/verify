@@ -5,8 +5,7 @@
 # A stage planned until 0.6.9 has only the old plan file: it is read and updated in place (gates-lib: tasks_file).
 #
 # Usage: .claude/bin/verify [--dry] [TASK_ID ...]     (no ids → every task)
-#   --dry: the same guard and run, but nothing is recorded (no passes, no fails, no verify.log). The driver's
-#          start check uses it before a task's first attempt (v04 AC-63).
+#   --dry: the same guard and run, but nothing is recorded (no passes, no fails, no verify.log).
 #   Each verify is checked first by .claude/bin/allowed (the allow list, allow1), then by guard-bash.
 # Exit:  0 all requested tasks pass · 1 some fail · 2 no active stage / bad subtasks.json / the allow list cannot
 #        be read · 3 some requested verify is refused by the allow list (wins over 1)
@@ -211,7 +210,7 @@ while IFS= read -r id; do
     fi
     [ -n "$out" ] && printf '%s\n' "$out" | tail -n 20 | sed 's/^/    /'
     [ "${fails:-0}" -ge 2 ] 2>/dev/null &&
-      echo "    → $id failed twice: escalate — a retry runs on the model of \`routing.retry\` in .claude/gates.json, under the driver and under /drive (see /plan)."
+      echo "    → $id failed twice: escalate — a retry runs on the model of \`routing.retry\` in .claude/gates.json (see /plan)."
   fi
 done <<<"$ids"
 

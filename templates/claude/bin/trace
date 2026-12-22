@@ -11,7 +11,7 @@
 # Glossary: gates.json → glossary ("" turns the term check off), else docs/GLOSSARY.md; no file, no check.
 #
 # A light spec (exactly "light: true" in the frontmatter) is not traced for tests: exit 0 unless its terms fail.
-# --terms checks only the terms, so a spec can be checked before it has tests (/spec, and the driver's spec step).
+# --terms checks only the terms, so a spec can be checked before it has tests (/spec).
 #
 # Usage: .claude/bin/trace [--terms] [STAGE]      (default: the stage from the branch name)
 # Exit:  0 every criterion traced, no orphans, terms listed · 1 gaps · 2 no stage / no spec
@@ -89,7 +89,7 @@ if awk '{ sub(/\r$/, "") } NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---"
 fi
 
 # Criteria are defined by list items that start with their id: "- **AC-3:** WHEN …".
-# A criterion is a line `- **AC-n:** …`, one id per line, as the driver reads it (plan-file.ts specAcIds): a loose
+# A criterion is a line `- **AC-n:** …`, one id per line, as the plan check of the runner reads it (spec-ids.ts specAcIds): a loose
 # `- AC-3` line or a reference to another AC on the line is not one (0.4.5).
 defined=$(grep -E '^[[:space:]]*[-*][[:space:]]*\*\*AC-[0-9]+:\*\*' "$spec" |
   sed -E 's/^[[:space:]]*[-*][[:space:]]*\*\*(AC-[0-9]+):\*\*.*/\1/' | sort -u)

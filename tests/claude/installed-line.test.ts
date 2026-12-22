@@ -181,9 +181,8 @@ describe("item 4: the implementer can tell which program calls it", () => {
   const text = readFileSync(join(ROOT, "templates/claude/agents/implementer.md"), "utf-8");
   const runnerPrompt = readFileSync(join(ROOT, "src/roles/prompt.ts"), "utf-8");
 
-  it("has a section for the runner, and keeps the one for the old driver (the old prompt needs it)", () => {
+  it("has a section for the runner", () => {
     expect(text).toMatch(/^## Under the runner/m);
-    expect(text).toMatch(/^## Under the driver[ \t]*$/m);
   });
 
   it("names a sentence of each prompt as the sign, and both sentences are in the prompts", () => {

@@ -44,6 +44,6 @@ describe("runner with the template hooks (B1)", () => {
     const read = (name: string): string => readFileSync(join(dir, ".claude", "tmp", name), "utf8").trim();
     expect(read("with-run.code"), read("with-run.out")).toBe("0");
     expect(read("without.code")).toBe("2");
-    expect(read("without.out")).toContain("only the driver edits code here");
+    expect(read("without.out")).toContain("only a run of the runner edits code here");
   });
 });

@@ -14,7 +14,6 @@ describe("grill1 templates", () => {
 
   it("grill1 AC-8: the grill skill follows the Contract", () => {
     const s = read("skills/grill/SKILL.md");
-    expect(s).toMatch(/^## Under the driver$/m);
     expect(s).toContain("at most 5");
     expect(s).toContain("at most 10");
     expect(s).not.toContain("the whole current frontier");
@@ -22,9 +21,6 @@ describe("grill1 templates", () => {
     expect(desc).toContain("main and minor questions");
     expect(desc).not.toContain("until nothing is left open");
     expect(s.trimEnd().split("\n").length).toBeLessThanOrEqual(80);
-    const driver = s.slice(s.search(/^## Under the driver$/m)).replace(/\s+/g, " ");
-    for (const rule of ["gate:answers", "do not delegate", "`questions`", "`minor`", "`bigger`", "Size the work",
-      "Propose a stage id", "0 to 5 main"]) expect(driver).toContain(rule);
     expect(s.replace(/\s+/g, " ")).toContain("until the user stops");
   });
 });

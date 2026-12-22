@@ -54,39 +54,36 @@ const withoutOldNames = (file: string, text: string): string => {
 /** A text that must name an old word. The guard does not count it; it counts the rest of its line. */
 type Allowed = { file: string; text: string; reason: string };
 
-const OLD_RUN_FILE = "reads the mode word of a legacy run file";
+const OLD_HOOK_COPY = "a copy of a hook of 0.7.2, which keeps the old words";
 const OLD_PLAN = "reads a plan written under the old name tasks.json";
 const REMOVED_COMMAND = "refuses the removed command by its name";
 const REMOVED_MODE = "refuses the removed mode word";
 const REMOVED_FLAG = "refuses the removed health flag by its name (measure2 AC-14)";
 const HISTORY_TEXT = "pins a text of history (CHANGELOG, specs), which keeps the old words";
 const TEST_FILE_NAME = "names a test file that still has its old name";
-const LEGACY_HOOK_WORD = "legacy hook word";
 const OLD_SCOPE ="names the old commit scope, which commits made before ADR 0015 carry (defect 132)";
 
 const ALLOW: readonly Allowed[] = [
-  { file: "templates/claude/hooks/gates-lib.sh", text: '(quick, task). A run file with "names": "jira"', reason: OLD_RUN_FILE },
-  { file: "templates/claude/hooks/gates-lib.sh", text: "the hook word quick", reason: OLD_RUN_FILE },
-  { file: "templates/claude/hooks/gates-lib.sh", text: '($m == "quick" and .mode == "task")', reason: OLD_RUN_FILE },
-  { file: "templates/claude/hooks/spec-gate.sh", text: "driver_run_on_branch quick && exit 0", reason: OLD_RUN_FILE },
   { file: "templates/claude/hooks/gates-lib.sh", text: "subtasks.json, or the old tasks.json", reason: OLD_PLAN },
   { file: "templates/claude/hooks/gates-lib.sh", text: '[ -f "$d/tasks.json" ]; then', reason: OLD_PLAN },
   { file: "templates/claude/hooks/gates-lib.sh", text: `printf '%s' "$d/tasks.json"`, reason: OLD_PLAN },
   { file: "templates/claude/hooks/guard-file.sh", text: ".claude/tmp/*/subtasks.json|.claude/tmp/*/tasks.json)", reason: OLD_PLAN },
   { file: "templates/claude/hooks/guard-file.sh", text: 'for have in "$rel" "$dir/subtasks.json" "$dir/tasks.json"', reason: OLD_PLAN },
   { file: "templates/claude/hooks/spec-gate.sh", text: 'old_plan=".claude/tmp/$stage/tasks.json"', reason: OLD_PLAN },
+  // Fixtures: the hooks of 0.7.2, kept byte for byte (driverout1 AC-12).
+  { file: "tests/fixtures/driverout1/gates-lib-0.7.2.sh", text: 'subtasks.json, or the old tasks.json', reason: OLD_HOOK_COPY },
+  { file: "tests/fixtures/driverout1/gates-lib-0.7.2.sh", text: '[ -f "$d/tasks.json" ]; then', reason: OLD_HOOK_COPY },
+  { file: "tests/fixtures/driverout1/gates-lib-0.7.2.sh", text: `printf '%s' "$d/tasks.json"`, reason: OLD_HOOK_COPY },
+  { file: "tests/fixtures/driverout1/gates-lib-0.7.2.sh", text: '(quick, task). A run file with "names": "jira"', reason: OLD_HOOK_COPY },
+  { file: "tests/fixtures/driverout1/gates-lib-0.7.2.sh", text: "the hook word quick", reason: OLD_HOOK_COPY },
+  { file: "tests/fixtures/driverout1/gates-lib-0.7.2.sh", text: '($m == "quick" and .mode == "task")', reason: OLD_HOOK_COPY },
+  { file: "tests/fixtures/driverout1/spec-gate-0.7.2.sh", text: "driver_run_on_branch quick && exit 0", reason: OLD_HOOK_COPY },
+  { file: "tests/fixtures/driverout1/spec-gate-0.7.2.sh", text: 'old_plan=".claude/tmp/$stage/tasks.json"', reason: OLD_HOOK_COPY },
+
   { file: "README.md", text: "`run quick` is removed: it says to use `run task`", reason: REMOVED_COMMAND },
   { file: "CONTRIBUTING.md", text: "| `quick` | an old scope", reason: OLD_SCOPE },
   { file: "tests/e2e/toolchain.test.ts", text: 'commitMsgHook("fix(quick):', reason: OLD_SCOPE },
 
-  // Tests: a legacy run file (no names field), and the old word where another names value must not read it.
-  { file: "tests/hooks/run-hooks.test.ts", text: 'const LEGACY_ONE_CHANGE = { mode: "quick", names: undefined };', reason: OLD_RUN_FILE },
-  { file: "tests/hooks/run-hooks.test.ts", text: 'writeRun(dir, { mode: "quick", names: "jira", branch: "v2-login", stage: "B1" });', reason: OLD_RUN_FILE },
-  { file: "tests/hooks/run-hooks.test.ts", text: "names1 AC-6: a jira run of mode quick", reason: OLD_RUN_FILE },
-  { file: "tests/hooks/run-hooks.test.ts", text: 'writeRun(dir, { mode: "quick", names: names as unknown });', reason: OLD_RUN_FILE },
-  { file: "tests/hooks/run-hooks.test.ts", text: "gives no task bypass for quick or task", reason: OLD_RUN_FILE },
-  { file: "tests/hooks/run-hooks.test.ts", text: 'for (const mode of ["quick", "task"]) {', reason: OLD_RUN_FILE },
-  { file: "tests/hooks/run-hooks.test.ts", text: "does not match the hook word quick: no task bypass", reason: LEGACY_HOOK_WORD },
 
   // Tests: a stage that has only tasks.json.
   { file: "tests/hooks/gates.test.ts", text: 'const OLD = ".claude/tmp/A0/tasks.json";', reason: OLD_PLAN },

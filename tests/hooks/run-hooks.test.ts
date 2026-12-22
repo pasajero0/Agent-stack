@@ -22,11 +22,8 @@ const DEAD = 2 ** 22 + 12345; // above pid_max on macOS (99998) and Linux (at mo
 
 interface RunFixture {
   id?: string;
-  mode?: unknown;
   status?: string;
   branch?: string;
-  stage?: string;
-  names?: unknown;
 }
 
 /** A git repo with the harness, an initial commit on main, and work on `branch`. */
@@ -40,20 +37,13 @@ function repo(branch: string): string {
   return dir;
 }
 
-/** What the driver writes: the run file in the run folder. */
+/** What the runner writes: the run file in its run folder. */
 function writeRun(dir: string, run: RunFixture): void {
   const id = run.id ?? RUN;
-  write(
-    dir,
-    `.claude/tmp/runs/${id}/run.json`,
-    JSON.stringify({ id, mode: "task", names: "jira", status: "running", next: "implement", branch: "fix/login", ...run })
-  );
+  write(dir, `.claude/tmp/workflow-runs/${id}/run.json`, JSON.stringify({ id, status: "running", branch: "fix/login", ...run }));
 }
 
-/** A run file as 0.6.8 wrote it: no names field (JSON drops the undefined), with the old word for one change. */
-const LEGACY_ONE_CHANGE = { mode: "quick", names: undefined };
-
-/** What the driver writes: the lock, as src/run/core/run-file/store.ts acquireLock does. */
+/** What the runner writes: the lock, as src/runner/lock-file.ts acquireLock does. */
 function writeLock(dir: string, id: string, pid: unknown): void {
   write(dir, ".claude/tmp/runs/lock", JSON.stringify({ id, pid }));
 }
@@ -80,15 +70,8 @@ describe("spec-gate: task-run bypass", () => {
     expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(0);
   });
 
-  it("v04 AC-26: a legacy run file of one change, without names, still gets the bypass", () => {
-    const dir = repo("fix/login");
-    writeRun(dir, LEGACY_ONE_CHANGE);
-    writeLock(dir, RUN, LIVE);
-    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(0);
-  });
-
   it("v04 AC-26: the bypass comes before the stage checks", () => {
-    // A stage branch whose spec is not merged and has no subtasks.json: blocked without the driver.
+    // A stage branch whose spec is not merged and has no subtasks.json: blocked without a run.
     const dir = repo("A0-fix");
     expect(runHook(dir, "spec-gate.sh", codeEdit(dir), NO_ENV).stderr).toContain("not merged");
     writeRun(dir, { branch: "A0-fix" });
@@ -153,13 +136,6 @@ describe("spec-gate: task-run bypass", () => {
     expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(2);
   });
 
-  it("v04 AC-26: a story run does not bypass spec-gate", () => {
-    const dir = repo("fix/login");
-    writeRun(dir, { mode: "story" });
-    writeLock(dir, RUN, LIVE);
-    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(2);
-  });
-
   it("v04 AC-26: a lock naming another run opens nothing", () => {
     const dir = repo("fix/login");
     writeRun(dir, {});
@@ -179,82 +155,15 @@ describe("spec-gate: task-run bypass", () => {
 });
 
 describe("spec-gate: run files with Jira mode names (names1)", () => {
-  /** v2-login with B1's spec committed on the branch and its plan written, in spec flow branch. */
-  function stageRepo(): string {
-    const dir = anyoneRepo("v2-login");
-    patchGates(dir, { specFlow: "branch" });
-    write(dir, "docs/specs/B1/SPEC.md", "# spec\n\n- **AC-1:** THE SYSTEM SHALL exist.\n");
-    git(dir, "add", "-A");
-    git(dir, "commit", "-q", "-m", "docs(B1): spec");
-    write(dir, ".claude/tmp/B1/subtasks.json", JSON.stringify({ stage: "B1", tasks: [{ id: "T1", passes: false }] }));
-    return dir;
-  }
-
-  it("names1 AC-1: a live jira task run gets the task bypass", () => {
-    const dir = anyoneRepo("fix/login");
-    writeRun(dir, { mode: "task", names: "jira" });
-    writeLock(dir, RUN, LIVE);
-    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(0);
-  });
-
-  it("names1 AC-2: spec flow branch, a jira story run takes its stage B1 on v2-login", () => {
-    const dir = stageRepo();
-    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), NO_ENV).code).toBe(2);
-    writeRun(dir, { mode: "story", names: "jira", branch: "v2-login", stage: "B1" });
-    writeLock(dir, RUN, LIVE);
-    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(0);
-  });
-
-  it.each(["task", "story"])("names1 AC-3: codeBy driver passes for a live jira run of mode %s", (mode) => {
+  it.each(["task", "story"])("names1 AC-3: codeBy driver passes for a live jira run of mode %s", (_mode) => {
     const dir = repo("fix/login");
     patchGates(dir, { codeBy: "driver", specGate: "off" });
-    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), NO_ENV).stderr).toContain("only the driver edits code");
-    writeRun(dir, { mode, names: "jira" });
+    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), NO_ENV).stderr).toContain("only a run of the runner edits code");
+    writeRun(dir, {});
     writeLock(dir, RUN, LIVE);
     const r = runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN));
     expect(r.code).toBe(0);
-    expect(r.stderr).not.toContain("only the driver edits code");
-  });
-
-  it("names1 AC-5: a jira story run gets no task bypass", () => {
-    const dir = anyoneRepo("fix/login");
-    writeRun(dir, { mode: "story", names: "jira" });
-    writeLock(dir, RUN, LIVE);
-    const r = runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN));
-    expect(r.code).toBe(2);
-    expect(r.stderr).toContain("not on a stage branch");
-  });
-
-  it("ADR-0016 P1: a jira plan run matches the hook word task: it takes its stage B1 on v2-login", () => {
-    const dir = stageRepo();
-    writeRun(dir, { mode: "plan", names: "jira", branch: "v2-login", stage: "B1" });
-    writeLock(dir, RUN, LIVE);
-    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(0);
-  });
-
-  it("ADR-0016 P1: a jira plan run does not match the hook word quick: no task bypass", () => {
-    const dir = anyoneRepo("fix/login");
-    writeRun(dir, { mode: "plan", names: "jira" });
-    writeLock(dir, RUN, LIVE);
-    const r = runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN));
-    expect(r.code).toBe(2);
-    expect(r.stderr).toContain("not on a stage branch");
-  });
-
-  it("names1 AC-6: a jira run of mode quick does not take the run stage", () => {
-    const dir = stageRepo();
-    writeRun(dir, { mode: "quick", names: "jira", branch: "v2-login", stage: "B1" });
-    writeLock(dir, RUN, LIVE);
-    expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(2);
-  });
-
-  it("names1 AC-5: an unknown names value fails every mode check", () => {
-    for (const names of ["other", null]) {
-      const dir = anyoneRepo("fix/login");
-      writeRun(dir, { mode: "quick", names: names as unknown });
-      writeLock(dir, RUN, LIVE);
-      expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(2);
-    }
+    expect(r.stderr).not.toContain("only a run of the runner edits code");
   });
 
   it.each([
@@ -262,54 +171,16 @@ describe("spec-gate: run files with Jira mode names (names1)", () => {
     ["story", { status: "done" }],
     ["task", { branch: "fix/other" }],
     ["story", { branch: "fix/other" }],
-  ])("names1 AC-4: a jira %s run that is not live here, codeBy driver blocks (%j)", (mode, extra) => {
+  ])("names1 AC-4: a jira %s run that is not live here, codeBy driver blocks (%j)", (_mode, extra) => {
     const dir = repo("fix/login");
     patchGates(dir, { codeBy: "driver", specGate: "off" });
-    writeRun(dir, { mode, names: "jira", ...extra });
+    writeRun(dir, extra);
     writeLock(dir, RUN, LIVE);
     const r = runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN));
     expect(r.code).toBe(2);
-    expect(r.stderr).toContain("only the driver edits code");
+    expect(r.stderr).toContain("only a run of the runner edits code");
   });
 
-  it.each(["other", null, 1])("names1 AC-7: names %j gives no task bypass for quick or task", (names) => {
-    for (const mode of ["quick", "task"]) {
-      const dir = anyoneRepo("fix/login");
-      writeRun(dir, { mode, names });
-      writeLock(dir, RUN, LIVE);
-      expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(2);
-    }
-  });
-
-  it.each(["other", null, 1])("names1 AC-7: names %j gives no run stage for task or story", (names) => {
-    for (const mode of ["task", "story"]) {
-      const dir = stageRepo();
-      writeRun(dir, { mode, names, branch: "v2-login", stage: "B1" });
-      writeLock(dir, RUN, LIVE);
-      expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(2);
-    }
-  });
-
-  it.each(["other", null, 1])("names1 AC-7: names %j still passes the codeBy check", (names) => {
-    for (const mode of ["task", "story"]) {
-      const dir = repo("fix/login");
-      patchGates(dir, { codeBy: "driver", specGate: "off" });
-      writeRun(dir, { mode, names });
-      writeLock(dir, RUN, LIVE);
-      const r = runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN));
-      expect(r.code).toBe(0);
-      expect(r.stderr).not.toContain("only the driver edits code");
-    }
-  });
-
-  it.each([undefined, null, 1])("names1 AC-8: mode %j matches no mode check, with and without names jira", (mode) => {
-    for (const names of [undefined, "jira"]) {
-      const dir = anyoneRepo("fix/login");
-      writeRun(dir, { mode, names });
-      writeLock(dir, RUN, LIVE);
-      expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(2);
-    }
-  });
 });
 
 describe("guard-file: run folder", () => {
@@ -326,7 +197,7 @@ describe("guard-file: run folder", () => {
     for (const input of [edit(join(dir, rel)), writeTool(join(dir, rel), "{}")]) {
       const r = runHook(dir, "guard-file.sh", input);
       expect(r.code).toBe(2);
-      expect(r.stderr).toContain("only the driver");
+      expect(r.stderr).toContain("write the lock there");
     }
   });
 
@@ -362,7 +233,7 @@ describe("guard-file: symlinks are followed", () => {
   }
 
   it.each([
-    ["notes/l.json", "../.claude/tmp/runs/lock", "only the driver"],
+    ["notes/l.json", "../.claude/tmp/runs/lock", "write the lock there"],
     ["notes/h.sh", "../.claude/hooks/x.sh", "enforcement layer"],
     ["notes/s.json", "../.claude/settings.json", "enforcement layer"],
     ["notes/b", "../.claude/bin/verify", "enforcement layer"],
@@ -413,7 +284,7 @@ describe("spec-gate: codeBy driver (AC-71)", () => {
     const r = runHook(dir, "spec-gate.sh", codeEdit(dir), NO_ENV);
     expect(r.code).toBe(2);
     expect(r.stderr).toContain("codeBy is \"driver\"");
-    expect(r.stderr).toContain("/drive");
+    expect(r.stderr).toContain("agent-stack start");
     expect(r.stderr).toContain('set "codeBy": "anyone" in .claude/gates.json by hand');
     expect(runHook(dir, "spec-gate.sh", edit(join(dir, "docs/notes.md")), NO_ENV).code).toBe(0);
     expect(runHook(dir, "spec-gate.sh", writeTool(join(dir, "src/new.ts")), NO_ENV).code).toBe(2);
@@ -421,7 +292,7 @@ describe("spec-gate: codeBy driver (AC-71)", () => {
 
   it("v04 AC-71: a live driver call of any mode on its branch may edit code", () => {
     const dir = open("driver");
-    writeRun(dir, { mode: "task" });
+    writeRun(dir, {});
     writeLock(dir, RUN, LIVE);
     expect(runHook(dir, "spec-gate.sh", codeEdit(dir), env(RUN)).code).toBe(0);
     // The same run, interrupted: closed again.
