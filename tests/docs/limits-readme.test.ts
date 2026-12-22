@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { cleanDeprecatedCommand } from "../../src/commands/clean-deprecated.js";
-import { cannotAnalyse, directImporters, relatedCommand } from "../../src/run/blocks/check/related-files.js";
+import { cannotAnalyse, directImporters, relatedCommand } from "../../src/checks/related-files.js";
 import { markedFiles, stillImported } from "../../src/adapters/env/deprecated.js";
 
 const root = resolve(__dirname, "../..");

@@ -5,7 +5,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { CheckRun } from "../run/blocks/check/checks.js";
+import type { CheckRun } from "./run-check.js";
 import { acceptedNote, judge, parseBroken, readAccepted } from "../guards/accepted-norms.js";
 import type { Run, StepResult } from "../runner/types.js";
 

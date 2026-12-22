@@ -1,4 +1,28 @@
 {
+  "src/checks/related-files.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/checks/run-check.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/checks/test-timeouts.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
   "src/claude/provider.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1

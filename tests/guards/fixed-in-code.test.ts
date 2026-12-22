@@ -199,6 +199,8 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/guards/watch.ts", kind: "path", text: ".claude/skills", why: RULE_PATH },
   { file: "src/guards/watch.ts", kind: "path", text: ".claude/rules", why: RULE_PATH },
   { file: "src/guards/watch.ts", kind: "path", text: ".claude/commands", why: RULE_PATH },
+  { file: "src/checks/run-check.ts", kind: "number", text: "FAILING_MAX_LINES = 40", why: "how many failing lines of a red check are kept, a constant of defect 60 with no key in gates.json" },
+  { file: "src/checks/run-check.ts", kind: "number", text: "FAILING_MAX_CHARS = 300", why: "the length of one kept failing line, a constant of defect 60 with no key in gates.json" },
   { file: "src/checks/norms.ts", kind: "path", text: ".claude/bin/health", why: "the script of the harness that the built-in run name `norms` runs: the one place that names it" },
   { file: "src/runner/start.ts", kind: "number", text: "attempts = 1", why: "a workflow that has no `attempts` gets one try: the first, with no way back" },
   { file: "src/runner/resume.ts", kind: "number", text: "attempts = 1", why: "a resumed run with a comment gets the tries of its workflow again; a workflow with no `attempts` has one" },

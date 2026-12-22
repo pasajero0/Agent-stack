@@ -25,7 +25,7 @@ function spawnAllowed(projectDir: string, arg: string, timeoutMs: number): Spawn
     killSignal: "SIGKILL",
     stdio: ["ignore", "pipe", "pipe"],
   });
-  const code = r.error && "code" in r.error ? r.error.code : undefined;
+  const code = (r.error as NodeJS.ErrnoException | undefined)?.code;
   if (code === "ETIMEDOUT") return { ok: false, why: `${ALLOWED_SCRIPT} ran over ${timeoutMs / 1000} s` };
   if (r.error) return { ok: false, why: `${ALLOWED_SCRIPT} did not start (${r.error.message})` };
   if (r.status === null) return { ok: false, why: `${ALLOWED_SCRIPT} was stopped by ${r.signal ?? "a signal"}` };

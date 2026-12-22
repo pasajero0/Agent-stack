@@ -114,12 +114,18 @@ Layer: adapters take only adapters, helpers and shared
 Layer: checks takes guards, switchboard
 
 - `commands.ts` — A step with `run`: the named commands one after another, each checked against the allow list first.
+- `never-fails.ts` — AC-65: what makes a verify unable to fail, with the name the error shows.
 - `norms-run.ts` — Runs `.claude/bin/health` and keeps its whole output: `runCheck` keeps only the last lines, and a broken line may be above them.
 - `norms.ts` — The built-in run name `norms`: the harness script `.claude/bin/health` measures the files changed on the branch against the limits of gates.json.
 - `plan-check.ts` — The built-in run name `plan-check`: the PLAN.md that a run wrote, judged by code before a model reads it.
 - `plan-parse.ts` — The PLAN.md of the runner as text: its tasks and their fields, in the form that the plan-writer prescribes.
 - `plan-verify.ts` — The Verify command of a task of a plan: one plain command that names its test file and can fail.
+- `related-files.ts` — Q1: what the related check runs.
+- `run-check.ts` — Runs one check command (test, lint, typecheck) as a child process and reads its result.
+- `spec-ids.ts` — Criterion ids of a spec: every `- **AC-n:**` line, in order.
 - `step-commands.ts` — What a step runs, and what a role and a `{files}` command see, for one job.
+- `test-files.ts` — Q1: the changed files of a step, and a file command split to the length the allow list takes.
+- `test-timeouts.ts` — Defect 134: is a red vitest run red only because tests hit their time limit?
 
 ### src/claude
 
@@ -559,10 +565,12 @@ Layer: helpers take nothing
 - src/adapters/env → src/adapters/git: 1
 - src/adapters/git → src/shared: 1
 - src/adapters/prompts → src/shared: 2
-- src/checks → src/guards: 7
-- src/checks → src/run/adapters/run: 2
-- src/checks → src/run/blocks/check: 4
+- src/checks → src/adapters/git: 2
+- src/checks → src/adapters/process: 1
+- src/checks → src/guards: 8
+- src/checks → src/shared: 2
 - src/checks → src/switchboard: 3
+- src/checks → src/utils: 1
 - src/claude → src/detect: 1
 - src/claude → src/guards: 1
 - src/claude → src/shared: 5
@@ -775,7 +783,7 @@ Files allowed to call `recordGate`:
 
 - one-entry violations: 0
 - files without a header: 0
-- duplicate rule list pairs: 3
+- duplicate rule list pairs: 5
 - blocks without a test that names them: 4
 
 ## Other folders

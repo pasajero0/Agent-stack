@@ -21,7 +21,7 @@ export interface RunnerConfig {
   maxTurns: number;
   stepTimeoutMin: number;
   checkTimeoutMin: number;
-  /** Minutes a check may print no new line before the runner stops it as hung and runs it once more; 0 is off. */
+  /** Minutes a check may print no new line before the runner stops it as hung and ends the step as blocked; 0 is off. */
   checkSilentMin: number;
   /** Minutes a call may print nothing, with no Bash tool open, before the runner stops it. */
   quietTimeoutMin: number;

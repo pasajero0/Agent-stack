@@ -104,6 +104,8 @@ word "driverout1" in the commit body; Task 11 removes it.
 4. An old test outside `tests/run/` changes only its import paths, unless the task names the assertion.
 5. A new file in a runner folder that holds a path, a model or a number needs an entry with a reason in `EXCEPTIONS` of
    `tests/guards/fixed-in-code.test.ts`; run that test in every task (added after Task 1, defect 235).
+   No file there may hold a quoted step name (`code`, `checks`, `review`, `related`, `generate`), also not in `"code" in e`:
+   run `tests/runner/workflow.test.ts` in every task (added in Task 4b, defect 236).
    Before the commit, each of these exits 0: `pnpm typecheck`, `pnpm check:deps`, `pnpm check:dead`, `pnpm lint`; the
    `Verify:`; each changed or new test file of the fast group by name;
    `pnpm vitest run tests/arch tests/docs tests/runner/layers.test.ts`. Never a whole folder but `tests/arch` and `tests/docs`.

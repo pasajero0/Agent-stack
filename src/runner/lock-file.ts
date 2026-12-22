@@ -16,7 +16,7 @@ function checkId(id: string): void {
 
 const lockPath = (projectDir: string): string => join(runsRoot(projectDir), "lock");
 
-const isCode = (e: unknown, code: string): boolean => e instanceof Error && "code" in e && e.code === code;
+const isCode = (e: unknown, code: string): boolean => e instanceof Error && (e as NodeJS.ErrnoException).code === code;
 
 const lockTmp = (projectDir: string, pid: number): string => join(runsRoot(projectDir), `lock.${pid}.tmp`);
 

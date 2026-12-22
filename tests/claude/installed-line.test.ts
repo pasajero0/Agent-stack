@@ -9,7 +9,7 @@ import { updateCommand } from "../../src/commands/update.js";
 import { switchboardCommand } from "../../src/commands/switchboard.js";
 import { printNextSteps } from "../../src/commands/next-steps.js";
 import { laterCommandLines } from "../../src/claude/switchboard-missing.js";
-import { specAcIds } from "../../src/run/adapters/run/plan-file.js";
+import { specAcIds } from "../../src/checks/spec-ids.js";
 import { pinPlatform } from "./pin-platform.js";
 
 pinPlatform();
