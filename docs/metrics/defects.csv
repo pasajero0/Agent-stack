@@ -236,3 +236,4 @@ format,number,date,cause,class,guarded,release,escaped
 1,235,22/12,commit-not-gated-on-test,process,no,0.7.3,no
 1,236,22/12,commit-not-gated-on-test,process,no,0.7.3,no
 1,237,22/12,conclusion-from-partial-read,process,no,0.7.3,no
+1,238,22/12,commit-not-gated-on-test,process,no,0.7.3,no

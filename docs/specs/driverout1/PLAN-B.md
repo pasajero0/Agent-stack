@@ -460,6 +460,7 @@ is not given yet.
    | `tests/runner/workflow-safety.test.ts` | 12-13, 24-25: the refusal of a missing `routing`, which AC-10 removes (found by Task 3, added after the Owner's yes) | 3 |
    | `tests/runner/layers.test.ts` | 103-135 | 10 |
    | `tests/docs/allow1-docs.test.ts` | 26, 31: the new folder of `allow-list.ts` (found by the review, after the Owner's yes) | 4a |
+   | `tests/run/cycle-attempts.test.ts` | 58: a new `gates.json` has no `run.attempts` (red on CI, after the Owner's yes; the file goes in Task 11) | 7 |
    | `tests/child-env.test.ts` | 15: the new path of a moved test (found by the review, after the Owner's yes) | 8 |
    | `tests/guards/fixed-in-code.test.ts` | new exceptions for the constants that moved out of `src/run`, each with its reason (found by the review, after the Owner's yes) | 3-6 |
    | `tests/claude/q1-gates-schema.test.ts` | the exemption `top.add("language")`: no code of the runner reads the key (found by the review, after the Owner's yes) | 7 |
