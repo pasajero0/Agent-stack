@@ -161,6 +161,7 @@ const RULE_PATH = "the check after each step watches this path: a task that chan
 const CLAUDE_CODE = "a path of Claude Code that holds role texts and skills; Claude Code decides it, not us";
 
 export const EXCEPTIONS: Exception[] = [
+  { file: "src/roles/answer-schemas.ts", kind: "number", text: "minLength = 1", why: "the JSON schema of a writer's answer: an empty commit subject is refused" },
   { file: "src/roles/problems.ts", kind: "model", text: "opus", why: CLAUDE_ADAPTER },
   { file: "src/roles/problems.ts", kind: "model", text: "sonnet", why: CLAUDE_ADAPTER },
   { file: "src/roles/problems.ts", kind: "model", text: "haiku", why: CLAUDE_ADAPTER },

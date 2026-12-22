@@ -2,7 +2,6 @@
 import { callClaude } from "../adapters/claude/claude.js";
 import type { CallCommands, CallIo, CallSpec, Model } from "../adapters/claude/types.js";
 import { loadRunnerConfig, type RunnerConfig } from "../switchboard/run-config.js";
-import { roleSchemas, validateOutput } from "../run/core/rules/schemas.js";
 import type { CallOutcome } from "../adapters/claude/types-call.js";
 import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -10,6 +9,7 @@ import { writesCode } from "../switchboard/rules.js";
 import { ownerMark } from "../guards/machine.js";
 import type { CallInfo, Deps, RoleAnswer, RoleRequest, Tokens } from "../runner/types.js";
 import { interpret } from "./answer.js";
+import { roleSchemas, validateOutput, type AnswerRole } from "./answer-schemas.js";
 import { taskDiff } from "./diff.js";
 import { asModel, roleProblems } from "./problems.js";
 import { readerPrompt, writerPrompt } from "./prompt.js";
@@ -35,7 +35,7 @@ function chosen(request: RoleRequest): { model: Model; effort: string | undefine
   return { model: asModel(retry?.model ?? role.model), effort: role.writes.length > 0 ? (retry?.effort ?? role.effort) : undefined };
 }
 
-function specOf(request: RoleRequest, cfg: RunnerConfig): { spec: CallSpec; commands: CallCommands } {
+function specOf(request: RoleRequest, cfg: RunnerConfig): { spec: CallSpec & { role: AnswerRole }; commands: CallCommands } {
   const { model, effort } = chosen(request);
   const base = { model, maxTurns: cfg.maxTurns, budgetUsd: null };
   const commands: CallCommands = {
@@ -46,11 +46,11 @@ function specOf(request: RoleRequest, cfg: RunnerConfig): { spec: CallSpec; comm
     ...(cfg.commands.testFile === undefined || !writesCode(request.role) ? {} : { testFile: cfg.commands.testFile }),
     testGlobs: writesCode(request.role) ? cfg.testGlobs : [],
   };
-  const schema = (kind: "implement" | "review"): Record<string, unknown> => {
+  const schema = (kind: AnswerRole): Record<string, unknown> => {
     const { type, required, properties } = roleSchemas[kind];
     return { type, required, properties };
   };
-  const spec: CallSpec =
+  const spec: CallSpec & { role: AnswerRole } =
     request.role.writes.length > 0
       ? { ...base, role: "implement", schema: schema("implement"), commands, ...(effort === undefined ? {} : { effort }) }
       : { ...base, role: "review", schema: schema("review") };
@@ -112,7 +112,7 @@ export function claudeRoles(opts: RolesOptions): Deps {
   let lastReport = "";
   const traced = tracer(join(dirname(opts.callsDir), "trace.jsonl"));
 
-  const ioOf = (request: RoleRequest, cfg: RunnerConfig, prompt: string, kind: CallSpec["role"]): CallIo => ({
+  const ioOf = (request: RoleRequest, cfg: RunnerConfig, prompt: string, kind: AnswerRole): CallIo => ({
     cwd: opts.projectDir,
     prompt,
     runId: opts.runId,

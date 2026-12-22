@@ -5,7 +5,14 @@
     "src/checks/run-check.ts | src/run/blocks/check/checks.ts | --- fail, fail, not ok, ×, ✗",
     "src/guards/frozen-config.ts | src/run/blocks/check/frozen-config.ts | .eslintrc*, .github/workflows/*, .gitlab-ci.yml, .golangci.*, .ruff.toml, biome.json, biome.jsonc, clippy.toml, eslint.config.*, jest.config.*, playwright.config.*, pnpm-workspace.yaml, pytest.ini, ruff.toml, tox.ini, vitest.config.*, vitest.workspace.*",
     "src/guards/frozen-config.ts | src/run/blocks/check/frozen-config.ts | jest.config.*, playwright.config.*, vitest.config.*, vitest.workspace.*",
-    "src/guards/frozen-manifest.ts | src/run/blocks/check/frozen-manifest.ts | ava, eslintconfig, jest, mocha"
+    "src/guards/frozen-manifest.ts | src/run/blocks/check/frozen-manifest.ts | ava, eslintconfig, jest, mocha",
+    "src/roles/answer-schemas.ts | src/run/core/config/lists.ts | critical, suggestion, warning",
+    "src/roles/answer-schemas.ts | src/run/core/config/lists.ts | blocked, done, test_conflict",
+    "src/roles/answer-schemas.ts | src/run/core/config/lists.ts | fail, pass, unclear",
+    "src/roles/answer-schemas.ts | src/run/core/rules/role-schemas.ts | chore, docs, feat, fix, perf, refactor, test",
+    "src/roles/answer-schemas.ts | src/run/core/rules/role-schemas.ts | commit, needshumandecision, report, status",
+    "src/roles/answer-schemas.ts | src/run/core/rules/role-schemas.ts | criterion, reason, test",
+    "src/roles/answer-schemas.ts | src/run/core/rules/role-schemas.ts | findings, quality, spec, verifyproves"
   ],
   "blocksWithoutTest": ["DEFER_LIMITS", "SIZES", "hasTaskCommit", "isTaskDone"],
   "headerless": 0,

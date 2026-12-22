@@ -229,9 +229,12 @@ Layer: installer does not use the driver
 
 Layer: roles takes guards, switchboard
 
+- `answer-parse.ts` — Typed parsing of the answers of a role: each `parse*` validates with `validateOutput` (answer-schemas.ts), then returns the typed value or the mismatch text.
+- `answer-schemas.ts` — The JSON schemas of the answers of a role that writes and a role that reads (for `--json-schema`), and the hand-written validation against them.
 - `answer.ts` — What a role said, as the answer the runner reads.
 - `call-role.ts` — `callRole` for Claude Code: the kind of call follows `writes`; a call with no answer is made once more.
 - `diff.ts` — The work of the task as text for a reader: the changes against the start, then each new file in full.
+- `listed-changes.ts` — The changes to existing tests that a writer lists with a reason (`testChanges` in its output).
 - `problems.ts` — What stops a role of roles.json from running with Claude Code; the start of the runner refuses on each of these.
 - `prompt.ts` — The prompt of one call.
 - `trace.ts` — The trace of the calls of a run: one JSON line per tool line of a role, written as it happens; and what the call record says about tokens.
@@ -614,10 +617,8 @@ Layer: helpers take nothing
 - src/roles → src/adapters/process: 1
 - src/roles → src/adapters/prompts: 2
 - src/roles → src/guards: 4
-- src/roles → src/run/adapters/prompts: 1
-- src/roles → src/run/core/rules: 3
 - src/roles → src/switchboard: 6
-- src/roles → src/utils: 1
+- src/roles → src/utils: 4
 - src/run/adapters/env → src/run/core/rules: 2
 - src/run/adapters/env → src/run/core/run-file: 1
 - src/run/adapters/env → src/shared: 1
@@ -783,7 +784,7 @@ Files allowed to call `recordGate`:
 
 - one-entry violations: 0
 - files without a header: 0
-- duplicate rule list pairs: 5
+- duplicate rule list pairs: 12
 - blocks without a test that names them: 4
 
 ## Other folders
