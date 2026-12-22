@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.4 — in work
+
+- Each line of the run journal (`journal.jsonl`) has the key `agentStack`: the version of agent-stack that wrote it. A
+  journal of an older version has no such key, and `stats`, `accept` and `resume` still read it.
+
 ## 0.7.3 — The old driver is removed: `agent-stack run` is gone, the runner does the work
 
 Versions 0.7.0, 0.7.1 and 0.7.2 were never published. If you update from 0.6.14, their content below is part of this

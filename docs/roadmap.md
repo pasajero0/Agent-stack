@@ -117,13 +117,13 @@ between the steps; L3 = L2 plus the nine gates. Audit of 22/12 on `cac67899`: L1
 
 | Gate | "Yes" when | 22/12 |
 | --- | --- | --- |
-| G1 whole line | 10 real tasks of one type went through a workflow with no human between the steps | no |
+| G1 whole line | 10 real tasks of one type went through a workflow with no human between the steps |no: 1 of 10 (22/12, run `r-20261222-232203`) |
 | G2 code holds the order | an agent cannot skip a required check; product code does not go around the workflow | no |
 | G3 independent acceptance | the writer cannot see or change the checks that accept its work | no |
 | G4 evidence | each PR has a file that shows the working behaviour, not only green tests | no |
 | G5 isolation | a role works in a sandbox with no secrets and the least rights, Edit and Write included | no |
 | G6 stop | limits of attempts, time and money, then a human | no: no money limit |
-| G7 record | input, version, model, steps, checks, cost and result of each run are kept | yes; the package version was not found in the journal |
+| G7 record | input, version, model, steps, checks, cost and result of each run are kept | yes; the package version is in the journal since 0.7.4 (`e3ccb6f2`) |
 | G8 learning | 3 or more real failures became a check that catches the repeat | yes |
 | G9 checks are measured | the share of planted defects that the line catches is known | no: by hand once, 23 of 27 |
 
@@ -131,9 +131,9 @@ Order. Every hour is a guess from the pace given in the next section, not a meas
 
 | # | What | Closes | Hours | Proof |
 | --- | --- | --- | --- | --- |
-| 1 | Finish 0.7.3: the old driver goes, CI is green | — | 4–6 | no `src/run`, green CI on the head |
-| 2 | Tag and publish (the Owner). The published version is the frozen copy that builds the next one: a runner must not change the code it runs from | — | 0.25 | the version is on npm |
-| 3 | Probe: the published runner leads one task in this repository | — | 1 | one run `done`; never tried before |
+| 1 | Finish 0.7.3: the old driver goes, CI is green | — | 4–6 | **done 22/12** |
+| 2 | Tag and publish (the Owner). The published version is the frozen copy that builds the next one: a runner must not change the code it runs from | — | 0.25 | **done 22/12**: 0.7.3 is on npm |
+| 3 | Probe: the published runner leads one task in this repository | — | 1 | **done 22/12**: one run `done`, first attempt, 470 s, $0.40 |
 | 4 | Product code goes only through a workflow (**open: needs the Owner's yes**; `codeBy` is `anyone` today) | G2 | 0 | the setting in `gates.json` |
 | 5 | Container probe, early, because it is the largest risk | — | 1–2 | the measure in the row "container probe" of "Next releases" |
 | 6 | Money limit of a run (spec `limit1`, accepted) | G6 | 4–6 | a trap run stops at the limit |
