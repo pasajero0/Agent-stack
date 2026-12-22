@@ -1,38 +1,38 @@
 # Metrics
 
-What the driver runs of this repo cost and where their time went. Kept in git so the numbers survive a lost disk
-(until 0.6.1 they lived only in the git-ignored `.claude/tmp/`). Words follow [GLOSSARY](../GLOSSARY.md): run,
-step, stop, run archive, metrics tables. For the hook and harness numbers, see
-[usage-analytics](../usage-analytics.md); this folder covers runs only.
+The numbers of this repository. Kept in git so they survive a lost disk (until 0.6.1 they lived only in the
+git-ignored `.claude/tmp/`). Words follow [GLOSSARY](../GLOSSARY.md): metrics tables, run archive. For the hook and
+harness numbers, see [usage-analytics](../usage-analytics.md).
+
+The driver (`agent-stack run`) was removed in 0.7.3. Its six tables are frozen history: they show what the driver
+runs cost and where their time went, and nothing writes them now. Three tables are still written.
 
 | File | What | Language |
 |---|---|---|
-| `runs.csv`, `steps.csv`, `stops.csv`, `gates.csv`, `calls.csv`, `evals.csv`, `defects.csv`, `health.csv`, `tasks.csv` | the nine metrics tables: one row per run, step, limit stop, gate answer, call, eval result, defect, health measure, task | — |
-| `measures-2026-11.md` | one row per notable step: time, cost, actions, what took the time and why, the candidate fix | Russian (operator notes) |
+| `evals.csv`, `defects.csv`, `health.csv` | written by `agent-stack metrics`: one row per eval result, defect, health measure | — |
+| `runs.csv`, `steps.csv`, `stops.csv`, `gates.csv`, `calls.csv`, `tasks.csv` | frozen history of the driver: one row per run, step, limit stop, gate answer, call, task | — |
+| `measures-2026-11.md`, `measures-2026-12.md` | one row per notable step: time, cost, actions, what took the time and why, the candidate fix | Russian (operator notes) |
 | `operator-log-2026-11.md` | the operator's log of runs and gate answers, with the reason for each answer | Russian (operator notes) |
-| `runs/runs-<version>.tgz` | the run archive: the raw run records of `.claude/tmp/runs/` at the release | — |
+| `runs/runs-<version>.tgz` | the run archive of the driver: its raw run records at the release. No new archive is made | — |
 
 ## Commands
 
 ```text
-agent-stack metrics [--out <dir>]       write the nine tables into docs/metrics/ or <dir>
-agent-stack metrics archive <version>   write docs/metrics/runs/runs-<version>.tgz
+agent-stack metrics [--out <dir>]       write the three tables into docs/metrics/ or <dir>
 ```
 
-`metrics` leaves a live run out and prints a `left out:` line for it. `metrics archive` exits 1 when it refuses.
-
-## Rules for all three tables
+## Rules for all tables
 
 - **Format version.** The first column `format` (now `1`) is the format version. A new column is only added at the
   end; the version does not change for that. A removed, renamed or reordered column, or a changed meaning, raises
   it.
 - **Empty cell.** A value that is not known is an empty cell, never 0 and never a guess.
-- Rows are sorted by run id. Integers are plain decimals. `cost_usd` has six decimals. Times are ISO strings.
-- Two `metrics` calls over the same run records write byte-equal files.
+- Integers are plain decimals. `cost_usd` has six decimals. Times are ISO strings.
+- Two `metrics` calls over the same source files write byte-equal files.
 
-## `runs.csv`
+## `runs.csv` (frozen history of the driver)
 
-One row per run that is not live.
+One row per run that was not live. Rows of the six frozen tables are sorted by run id.
 
 | Column | Meaning |
 |---|---|
@@ -75,10 +75,10 @@ One row per run that is not live.
 | `stops_load` | limit stops with reason `load` (the load average stayed high before a step); after `stops_network` |
 | `cost_per_committed_task` | `cost_usd` of the run divided by its committed tasks (`commits`), so the cost of failed tries is in it; six decimals; empty when no task was committed. A call of unknown cost is not in it, as in `cost_usd`. The last column |
 
-## `tasks.csv`
+## `tasks.csv` (frozen history of the driver)
 
 One row per task of each run in `runs.csv`, in the order of the run record. A task of a plan that never started has a
-row too. The driver measures nothing new for this table. Calls and check lines belong to a task through its step
+row too. The driver measured nothing new for this table. Calls and check lines belong to a task through its step
 entries (`implement`, `checks`, `review`, `commit`), as in `steps.csv`.
 
 | Column | Meaning |
@@ -100,7 +100,7 @@ entries (`implement`, `checks`, `review`, `commit`), as in `steps.csv`.
 | `check_reruns` | how many red checks of the task the driver ran again; empty when the progress log has no check line for it |
 | `review_blocks` | how many of its review calls blocked |
 
-## `gates.csv`
+## `gates.csv` (frozen history of the driver)
 
 One row per gate answer of each run in `runs.csv`.
 
@@ -117,9 +117,9 @@ One row per gate answer of each run in `runs.csv`.
 | `by` | who answered: `chat` or `human` |
 | `ground` | on what ground: `policy` or `human` |
 
-## `calls.csv`
+## `calls.csv` (frozen history of the driver)
 
-One row per call file the run counts, so the outcome counts equal `run --stats`.
+One row per call file the run counted, so the outcome counts equal the run statistics of the driver.
 
 | Column | Meaning |
 |---|---|
@@ -194,15 +194,15 @@ One row per measure of each line in `.claude/tmp/health.jsonl`, measures sorted 
 
 ## Sources and skipped lines
 
-- `runs.csv`, `steps.csv`, `stops.csv`, `gates.csv`, `calls.csv`, `tasks.csv` come from the run records in
-  `.claude/tmp/runs/`.
+- `runs.csv`, `steps.csv`, `stops.csv`, `gates.csv`, `calls.csv`, `tasks.csv` came from the run records of the driver
+  in `.claude/tmp/runs/`. Nothing writes them now.
 - `evals.csv` comes from `evals/results/*.json`; `defects.csv` from `docs/defects.md`; `health.csv` from
   `.claude/tmp/health.jsonl`.
 - A file or line that cannot be read is skipped. `metrics` prints a `skipped:` line with the file (and line number)
   and the reason, and never writes a row for it. A source that does not exist gives an empty table, with no message.
 - An empty cell means unknown, in every table.
 
-## `steps.csv`
+## `steps.csv` (frozen history of the driver)
 
 One row per step entry of each run in `runs.csv`.
 
@@ -223,7 +223,7 @@ One row per step entry of each run in `runs.csv`.
 | `cache_write_tokens` | summed cache-write tokens of the linked calls |
 | `reads` | `Read` lines in the progress log inside the window of the entry |
 
-## `stops.csv`
+## `stops.csv` (frozen history of the driver)
 
 One row per limit stop of each run in `runs.csv`.
 
@@ -236,23 +236,11 @@ One row per limit stop of each run in `runs.csv`.
 | `answer` | the human's answer (`retry`, `raise`, `cancel`, `defer`, …); empty for an open stop |
 | `time` | start of the limit gate step of the stop |
 
-## Run archive
+## Run archive (frozen history of the driver)
 
-`agent-stack metrics archive <version>` packs run folders for the public repo. `<version>` looks like `1.2.3`
-or `1.2.3-rc.1`.
+The archives in `runs/` hold the run folders of the driver. No new archive is made. Before an archive was written, the
+driver replaced the machine paths (`<repo>`, `<tmp>`, `~`) and refused the archive on a secret, an e-mail or the home
+path.
 
-- **Only new run folders.** It packs only new run folders: those under `.claude/tmp/runs/` whose run id no earlier
-  `docs/metrics/runs/*.tgz` holds. A live run stops the command. An existing target file stops it too.
-- **Paths replaced.** In a temporary copy, the repo path becomes `<repo>`, temp folders become `<tmp>`, and the home
-  folder becomes `~`. The runs folder itself is only read.
-- **Five hit kinds.** The command then scans the copy. Each hit is one of `home path`, `api key`, `github token`,
-  `private key` or `e-mail`. A hit prints the file, the line and the kind, never the text.
-- **Allowed addresses.** An e-mail is not a hit when it uses a reserved test domain (`example.com`, `example.org`,
-  `example.net`, and names ending in `.example`, `.invalid`, `.test` or `.localhost`) or is a service address
-  (`noreply@anthropic.com`, `noreply@github.com`, `git@github.com`, `*@users.noreply.github.com`).
-- **No override.** One hit refuses the whole archive: no override, no flag, no file written. Fix the source and run
-  again.
-
-The archive still holds the full prompts and answers of the roles (this repo is public, and so is its code). Every
-number in the notes can be counted again from the archive, for example with `agent-stack run --stats --json`
-after unpacking it into `.claude/tmp/`.
+The archives hold the full prompts and answers of the roles (this repo is public, and so is its code). To count the
+numbers of the notes again, unpack an archive into `.claude/tmp/` and use version `v0.6.14` of agent-stack.

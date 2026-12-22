@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.7.3 — The old driver is removed: `agent-stack run` is gone, the runner does the work
+
+Versions 0.7.0, 0.7.1 and 0.7.2 were never published. If you update from 0.6.14, their content below is part of this
+release. The last published version with the driver is 0.6.14 (tag `v0.6.14`). The last commit on `main` with the
+driver is `41751d86`. Read the old code there.
+
+### What went
+
+- The driver (`src/run/`) and the command `agent-stack run`, with `run task`, `run story`, `run plan`, `--resume`,
+  `--status`, `--cancel`, `--watch` and `--stats`.
+- The command `agent-stack metrics archive`. `agent-stack metrics` now writes three tables: `evals.csv`, `defects.csv`
+  and `health.csv`. The six tables of the driver runs in `docs/metrics/` are not changed any more.
+- The skill `drive` (`/drive`) and `.claude/bin/run-status`.
+- The driver settings of `gates.json`: `run.fuse`, `run.attempts`, `run.reviewSkip`, `run.smallReviewLines` (also
+  `run.quickReviewLines`), `run.awakeAtGateMin` and `driverTargets`. Nothing reads them. `update` keeps them in your
+  file. The attempts of a workflow are in `.agents/switchboard/workflows.json`.
+- The runner does not check the lowest harness version. Run `agent-stack update` after the upgrade.
+
+### Upgrading from 0.6.14
+
+1. Finish or cancel a waiting run of the driver before the upgrade: the runner does not go on with it.
+2. Run `agent-stack update`. It removes `.claude/skills/drive` and `.claude/bin/run-status` if you did not change them;
+   a file that you changed stays, and `update` names it. It also writes the switchboard when `.agents/switchboard/` is
+   missing. Commit the result.
+3. If `.claude/settings.local.json` has a `statusLine` that names `run-status`, remove it by hand.
+4. Look in your `CLAUDE.md` for `agent-stack run` and `/drive`, and change these lines to `agent-stack start`. `update`
+   never changes `CLAUDE.md`, and every chat reads it.
+5. Start work in your own terminal. The runner does not start in the Bash of a Claude Code chat.
+
+| Before | Now |
+|---|---|
+| `agent-stack run task "<text>"` | `agent-stack start task "<text>" --verify "<command>"` |
+| `agent-stack run plan "<text>"` | `agent-stack start spec "<text>"`, `agent-stack accept <run-id>`, `agent-stack start plan "<text>" --after <run-id>`, `agent-stack accept <run-id>` |
+| `agent-stack run story "<text>"` | the four commands above, then `agent-stack story <plan-run-id>` |
+| `run --resume <id> --answer "<line>"` | `agent-stack resume <run-id>` with `--comment`, `--allow-test` or `--accept-norm` |
+| `run --stats` | `agent-stack stats` |
+
+The runner commits on your current branch and needs a branch that is not the base branch. It does not run a plan of the
+driver (`subtasks.json`). A run has no money limit yet.
+
+**If you changed `.claude/hooks/spec-gate.sh`,** `update` keeps your old file. It calls `driver_run_on_branch`, which
+the new `gates-lib.sh` does not have. So the hook blocks each edit of the runner (it fails closed; nothing opens by
+mistake). To fix it, move the file aside (`mv .claude/hooks/spec-gate.sh .claude/hooks/spec-gate.sh.old`), run
+`agent-stack update`, then put your change back into the new file. Or replace `driver_run_on_branch` with
+`runner_run_on_branch` in your old file by hand.
+
+**If you changed `.claude/agents/implementer.md`,** `update` keeps your old file. It has only the section "Under the
+driver", so the role does not read the rules of the runner. The guards of the runner still work. To fix it, move the
+file aside, run `agent-stack update`, then put your change back into the new file.
+
 ## 0.7.2 — The live checks of a release run with one command
 
 Versions 0.7.0 and 0.7.1 were never tagged or published: their content, below, is part of this release. Run

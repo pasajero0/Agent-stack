@@ -56,7 +56,6 @@ type Allowed = { file: string; text: string; reason: string };
 
 const OLD_HOOK_COPY = "a copy of a hook of 0.7.2, which keeps the old words";
 const OLD_PLAN = "reads a plan written under the old name tasks.json";
-const REMOVED_COMMAND = "refuses the removed command by its name";
 const REMOVED_MODE = "refuses the removed mode word";
 const REMOVED_FLAG = "refuses the removed health flag by its name (measure2 AC-14)";
 const HISTORY_TEXT = "pins a text of history (CHANGELOG, specs), which keeps the old words";
@@ -80,7 +79,6 @@ const ALLOW: readonly Allowed[] = [
   { file: "tests/fixtures/driverout1/spec-gate-0.7.2.sh", text: "driver_run_on_branch quick && exit 0", reason: OLD_HOOK_COPY },
   { file: "tests/fixtures/driverout1/spec-gate-0.7.2.sh", text: 'old_plan=".claude/tmp/$stage/tasks.json"', reason: OLD_HOOK_COPY },
 
-  { file: "README.md", text: "`run quick` is removed: it says to use `run task`", reason: REMOVED_COMMAND },
   { file: "CONTRIBUTING.md", text: "| `quick` | an old scope", reason: OLD_SCOPE },
   { file: "tests/e2e/toolchain.test.ts", text: 'commitMsgHook("fix(quick):', reason: OLD_SCOPE },
 

@@ -1,6 +1,6 @@
 # 0001. A driver program holds the pipeline order
 
-- **Status:** Accepted — approved by the merge of v0.4.0 (the human merge is the approval)
+- **Status:** Accepted — approved by the merge of v0.4.0 (the human merge is the approval). The driver was removed in 0.7.3; the runner holds the order now ([ADR 0020](0020-switchboard-holds-the-workflow.md))
 - **Decided:** 2026-11-18
 - **Recorded:** 2026-11-18
 - **Applies to:** All stages (project-wide decision)

@@ -45,3 +45,9 @@
 - **Exit:** after two working days the Owner decides. If the checks of the target fail (a step added with no change in
   the `task-cycle` code, three trap tasks, one usual story), `src/line/` is deleted and the old driver stays. If they pass, the
   shared modules move and the old driver goes with its tests, in one commit approved by the Owner.
+
+## Amendments
+
+- 2026-12-22, a deviation approved by the Owner (spec `driverout1`, D2): the shared modules moved first, in their own
+  commits, and the driver was removed after that, in 0.7.3. The text above says "in one commit". Point 4 (`src/run/` is
+  not changed for the new line) did not hold during the move.

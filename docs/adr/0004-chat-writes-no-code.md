@@ -1,6 +1,6 @@
 # 0004. The chat writes no code; a small fix is a quick run; `codeBy: "anyone"` is only an emergency exit
 
-- **Status:** Accepted — the human's approval in the chat, 2026-12-03
+- **Status:** Accepted — the human's approval in the chat, 2026-12-03. The driver was removed in 0.7.3: read `run quick` and `agent-stack run` below as `agent-stack start`
 - **Decided:** 2026-12-03 (replaces the draft of 2026-11-30 "the operator may commit small fixes itself")
 - **Recorded:** 2026-12-03
 - **Applies to:** Project-wide

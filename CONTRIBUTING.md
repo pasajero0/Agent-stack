@@ -28,16 +28,16 @@ CI runs on every commit sent to `main`, `release/**` and `hotfix/**`, and on eve
 
 | Scope | For |
 |---|---|
-| `run` | the driver: `src/run/` |
+| `run` | the runner: `src/runner/`, `guards/`, `checks/`, `roles/`, `switchboard/`, `journal/`, `adapters/` |
 | `hooks` | `templates/claude/hooks/` |
 | `harness` | the rest of the deployed harness: skills, agents, `bin/`, settings |
 | `cli` | commands, detect, mcp, usage: `src/commands/`, `src/detect/`, `src/mcp/`, `src/usage/`, `src/claude/` |
 | `ci`, `deps` | CI workflows; dependency bumps |
 | `release` | the version bump and the release title |
 | `readme`, `changelog`, `glossary`, `adr`, `contributing` | that document |
-| `<spec>-<version>` | a spec change, before the code: `docs(driver-0.4.2): …` |
-| `<stage>` | a commit `agent-stack run` makes for a stage with a folder in `docs/specs/`: `feat(c1): …` |
-| `task` | a commit of `agent-stack run task`: one change with no spec, `fix(task): …` |
+| `<spec>-<version>` | a spec change, before the code: `docs(driverout1-0.7.3): …` |
+| `<stage>` | a commit for a stage with a folder in `docs/specs/`: `feat(c1): …` |
+| `task` | one change with no spec: `fix(task): …` |
 | `quick` | an old scope: new commits do not use it. It stays so commits made before ADR 0015 still pass |
 
 Tests take the scope of the code they test: `test(hooks): …`.
@@ -45,8 +45,8 @@ Tests take the scope of the code they test: `test(hooks): …`.
 Examples:
 
 ```
-docs(driver-0.4.2): the gate prints one card
-feat(run): the gate prints one card
+docs(driverout1-0.7.3): a stop prints the next command
+feat(run): a stop prints the next command
 fix(hooks): a bare install asks first
 chore(release): 0.4.2 — readable gates
 ```
@@ -61,7 +61,7 @@ Development needs Node 22.13 or later (tsup 9, vitest 5 and commitlint 21 need N
 Two groups (`vitest.config.ts`):
 
 - **fast** — no outside process, about 2 s: `pnpm test:fast`;
-- **slow** — spawns bash and git in temp repos (hooks, e2e, the driver engine, frozen, git): `pnpm test:slow`.
+- **slow** — spawns bash and git in temp repos (hooks, e2e, the runner, git): `pnpm test:slow`.
 
 `pnpm test` runs fast, then slow. CI runs slow in 2 processes, since many at once on a loaded runner made
 unrelated tests fail; locally `vitest.config.ts` caps every run at 4 processes. A new test file that spawns bash or git goes into the `SLOW` list. A shell test prints the
@@ -82,7 +82,7 @@ Four standard tools check the code. Each keeps its known findings in its own fil
 | Command | Tool | What it checks | Known findings |
 | --- | --- | --- | --- |
 | `pnpm check:deps` | dependency-cruiser | layer rules and import cycles (`.dependency-cruiser.cjs`) | none |
-| `pnpm check:clones` | jscpd | copied code in `src/run` (`.jscpd.json`) | `.jscpd-baseline.json` |
+| `pnpm check:clones` | jscpd | copied code in the runner folders and `src/adapters/` (`.jscpd.json`) | `.jscpd-baseline.json` |
 | `pnpm check:dead` | knip | unused files, exports, types and dependencies (`knip.json`) | `.knip-suppressions.json` |
 | `pnpm lint` | ESLint | complexity and size of functions (`eslint.config.mjs`) | `eslint-suppressions.json` |
 
@@ -95,26 +95,24 @@ new finding: fix the code. If a finding must stay, say why in the pull request.
 
 ## Evals
 
-`evals/` holds a regression task set for the driver and the runner; it is not shipped. Each `evals/tasks/<id>/` has a
-`task.json` (a task-mode description, the expected outcome, the gate answers, a `check` command) and a tiny
+`evals/` holds a regression task set for the runner; it is not shipped. Each `evals/tasks/<id>/` has a
+`task.json` (a description, a `check` command and a `runner` object) and a tiny
 `fixture/` repo. Spec: [docs/specs/evals1/SPEC.md](docs/specs/evals1/SPEC.md).
 
 ```text
 pnpm build
-node scripts/eval.mjs [--k 3] [--task <id>]… [--runner]
+node scripts/eval.mjs [--k 3] [--task <id>]…
 ```
 
-The eval script copies each fixture to a temp folder, deploys the harness, runs `run task` with the **real** `claude`
-k times, then runs the `check`. It prints pass@1 and pass^k per task and in total, with the cost, and writes
-`evals/results/<date>-<time>.json`; commit that file. A full run costs money (about $1.50 for 5 tasks × 3), so
-it asks first. Run it after a change to the prompts, the roles or the checks, and compare with the last results
-file. The tests (`tests/eval/`) use the fake `claude` only.
-
-With `--runner` each try runs `agent-stack start <workflow> "<description>"` instead of `run task`, on a branch
-`work` (`main` stays the fixture commit, and the switchboard is committed in it). The task needs a `runner` object
-in its `task.json`: the expected outcome (`done` or `stop <name>`) and, when the task's own `check` is a check of
-the driver, its own `check`. The outcome is read from the journal of the run. A try passes only when the outcome and
-the `check` both fit; a refusal, an abort, no journal or an exit code that does not fit the answer is an error.
+The eval script copies each fixture to a temp folder, deploys the harness, and k times runs
+`agent-stack start <workflow> "<description>"` with the **real** `claude`, on a branch `work` (`main` stays the fixture
+commit, and the switchboard is committed in it). Then it runs the `check`. The `runner` object of `task.json` names the
+`workflow`, the expected outcome (`done` or `stop <name>`) and, if needed, its own `check`. The outcome is read from
+the journal of the run. A try passes only when the outcome and the `check` both fit; a refusal, an abort, no journal or
+an exit code that does not fit the answer is an error. The script prints pass@1 and pass^k per task and in total, with
+the cost, and writes `evals/results/<date>-<time>.json`; commit that file. A full run costs money, so it asks first.
+Run it after a change to the prompts, the roles or the checks, and compare with the last results file. The option
+`--runner` is accepted and changes nothing. The tests (`tests/eval/`) use the fake `claude` only.
 
 `evals/story/` holds the story sample of the release check: `sample.json` (the texts of a spec and a plan) and a tiny
 `fixture/` project. The eval runner does not read it; it reads only the folders of `evals/tasks/`.
@@ -170,8 +168,7 @@ is found, not when it is fixed.
 - **A fixed defect gets a regression test**, unless it is a slip with nothing to test; then the row says `—`.
 - **Every row names its cause.** The rule is in [docs/GLOSSARY.md → Cause](docs/GLOSSARY.md). `pnpm defects`
   counts the rows by cause.
-- `agent-stack run --stats` counts runs, not defects: the log stays human-written. A defect it shows (for example
-  permission denials) still gets its row here.
+- `agent-stack stats` counts runs, not defects: the log stays human-written. A defect it shows still gets its row here.
 
 ## Pull requests
 
