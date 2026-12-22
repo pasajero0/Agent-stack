@@ -1,26 +1,16 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-const FOLDERS = [
-  "src/run/flows/gates",
-  "src/run/blocks/check",
-  "src/run/adapters/prompts",
-  "src/run/core/types",
-  "src/run/core/config",
-  "src/run/reports/stats",
-  "src/run/reports/metrics",
-];
+const FOLDERS = ["src/checks", "src/roles", "src/switchboard", "src/journal", "src/shared"];
 
 /** The files the architecture card rows name, with the names each must hold. */
 const FILES: Record<string, string[]> = {
-  "scripts/arch/entry.mjs": ["recordGate", "driverCheck"],
-  "src/run/core/rules/transitions.ts": ["StepKind", "GATES"],
-  "src/run/core/types/types.ts": ["LimitReason"],
-  "src/run/core/rules/role-schemas.ts": ["roleSchemas"],
+  // No row names it: codemap.test.ts writes its modules of scripts/arch beside this file.
+  "scripts/arch/entry.mjs": [],
   "src/adapters/claude/args.ts": ["ROLE_TOOLS"],
-  "src/run/reports/stats/calls.ts": ["CALL_ROLES"],
-  "src/run/core/config/config.ts": ["DEFAULTS"],
-  "src/run/core/config/lists.ts": ["ROLES", "SEVERITIES", "IMPLEMENT_STATUSES", "SPEC_VERDICTS", "STEP_KINDS"],
+  "src/switchboard/words.ts": ["STOP_NAMES", "BUILT_IN_RUNS"],
+  "src/switchboard/run-config.ts": ["DEFAULTS"],
+  "templates/claude/gates.schema.json": [],
 };
 
 /** Gives a small temp tree the folders and files the card rows of scripts/codemap.mjs need. */

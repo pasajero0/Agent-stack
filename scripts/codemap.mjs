@@ -101,26 +101,21 @@ const nonSrc = (root) => [
 
 /** Where a new thing goes: the rows of the architecture card. Data; `buildCodemap` checks each row against the tree. */
 const CARD_ROWS = [
-  ["gate", "`src/run/flows/gates/`", "`StepKind`, `GATES` in `src/run/core/rules/transitions.ts`; `recordGate` in `scripts/arch/entry.mjs`"],
-  ["check", "`src/run/blocks/check/`", "`driverCheck` in `scripts/arch/entry.mjs`"],
+  ["check", "`src/checks/` (a built-in check; a check of a project is a command in gates.json)", "`BUILT_IN_RUNS` in `src/switchboard/words.ts`"],
   [
     "role",
-    "`src/run/adapters/prompts/` (its prompt; a role is a definition, not a new file in src/run/blocks/role/, ADR 0019 §2)",
-    "`ROLES` in `src/run/core/config/lists.ts`; `roleSchemas` in `src/run/core/rules/role-schemas.ts`; `ROLE_TOOLS` in `src/adapters/claude/args.ts`; `CALL_ROLES` in `src/run/reports/stats/calls.ts`",
+    "`src/roles/` (only how a role is called; a new role is data: an entry in .agents/switchboard/roles.json and its agent file, no code)",
+    "`ROLE_TOOLS` in `src/adapters/claude/args.ts` for a new kind of call",
   ],
-  ["limit reason", "`src/run/core/types/`", "`LimitReason` in `src/run/core/types/types.ts`"],
+  ["stop reason", "`src/switchboard/`", "`STOP_NAMES` in `src/switchboard/words.ts`"],
   [
     "setting or limit value",
-    "`src/run/core/config/`",
-    "`DEFAULTS` in `src/run/core/config/config.ts` (a gates.json key, never a constant next to logic)",
+    "`src/switchboard/`",
+    "`DEFAULTS` in `src/switchboard/run-config.ts` (a gates.json key, never a constant next to logic); the description of the key in `templates/claude/gates.schema.json`",
   ],
-  ["report", "`src/run/reports/stats/` or `src/run/reports/metrics/`", "none"],
-  [
-    "type",
-    "the folder that uses it; `src/run/core/types/` when several folders use it (ADR 0019 §1b)",
-    "`src/run/core/types/types.ts`",
-  ],
-  ["constant", "`src/run/core/config/`", "a list: `SEVERITIES`, `IMPLEMENT_STATUSES`, `SPEC_VERDICTS`, `STEP_KINDS` in `src/run/core/config/lists.ts`"],
+  ["report", "`src/journal/`", "none"],
+  ["type", "the folder that uses it; `src/shared/` when several folders use it (ADR 0019 §1b)", "none"],
+  ["constant", "the folder that uses it; `src/shared/` when several folders use it", "none"],
 ];
 
 const ticks = (s) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
