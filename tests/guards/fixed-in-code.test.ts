@@ -181,6 +181,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/runner/lock.ts", kind: "path", text: ".claude", why: "the lock and the run folders of the old driver, `.claude/tmp/runs`: the runner shares its lock" },
   { file: "src/runner/lock-file.ts", kind: "path", text: ".claude", why: "the lock path `.claude/tmp/runs/lock`: shared with the old driver until it goes, and with the installed hooks after that" },
   { file: "src/journal/run-folder.ts", kind: "path", text: ".claude", why: "the folder of the runs of the runner, `.claude/tmp/workflow-runs`: the one place that names it; the hooks read the same path" },
+  { file: "src/journal/health-table.ts", kind: "path", text: ".claude/tmp/health.jsonl", why: "the health log that `bin/health` of the harness writes: `health.csv` reads it from this path" },
   { file: "src/guards/guard-check.ts", kind: "path", text: ".claude/settings.json", why: "the settings where the guard of the switchboard must be registered" },
   { file: "src/guards/guard-check.ts", kind: "path", text: ".claude/settings.local.json", why: "the personal settings: `disableAllHooks` may be set there" },
   { file: "src/guards/guard-check.ts", kind: "path", text: ".claude/hooks/guard-file.sh", why: "the file of the guard of the switchboard" },

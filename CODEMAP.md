@@ -207,7 +207,12 @@ Layer: guards takes switchboard
 
 Layer: journal takes switchboard
 
+- `clean.ts` — Makes free text safe to print and to write in a table.
 - `copy.ts` — The copy of the switchboard that a run keeps, and the hash that says which settings the run had.
+- `csv.ts` — CSV writing for `agent-stack metrics` (spec metrics1, AC-2, AC-13).
+- `defects-table.ts` — The `defects.csv` table (spec metrics2, AC-7, AC-13, AC-15).
+- `evals-table.ts` — The `evals.csv` table (spec metrics2, AC-6, AC-13, AC-15).
+- `health-table.ts` — The `health.csv` table (spec metrics2, AC-8, AC-13, AC-15).
 - `journal.ts` — The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing.
 - `marks.ts` — Files that this task marked for deletion: a role cannot delete a file, so it marks one, and the answer lists it for the human.
 - `run-folder.ts` — The folder of the runs of the runner, and the folder of one run.
@@ -447,9 +452,7 @@ Layer: driver reports import core and reports
 - `clean.ts` — Path replacement and the secret scan for `agent-stack metrics archive` (spec metrics1, AC-5, AC-9, AC-15).
 - `csv.ts` — CSV writing for `agent-stack metrics` (spec metrics1, AC-2, AC-13).
 - `defects-table.ts` — The `defects.csv` table (spec metrics2, AC-7, AC-13, AC-15).
-- `evals-table.ts` — The `evals.csv` table (spec metrics2, AC-6, AC-13, AC-15).
 - `gates-table.ts` — The `gates.csv` table (spec metrics2, AC-4, AC-12, AC-15).
-- `health-table.ts` — The `health.csv` table (spec metrics2, AC-8, AC-13, AC-15).
 - `runs-measures.ts` — The measure columns of `runs.csv` (task Q1).
 - `runs-table.ts` — The `runs.csv` table (spec metrics1, AC-2).
 - `steps-table.ts` — The `steps.csv` table (spec metrics1, AC-3, AC-7).
@@ -585,14 +588,14 @@ Layer: helpers take nothing
 - src/commands → src/claude: 15
 - src/commands → src/detect: 3
 - src/commands → src/guards: 2
-- src/commands → src/journal: 9
+- src/commands → src/journal: 13
 - src/commands → src/mcp: 4
 - src/commands → src/roles: 2
 - src/commands → src/run/adapters/env: 1
 - src/commands → src/run/core/config: 1
 - src/commands → src/run/core/run-file: 1
 - src/commands → src/run/flows/runner: 1
-- src/commands → src/run/reports/metrics: 11
+- src/commands → src/run/reports/metrics: 7
 - src/commands → src/run/reports/stats: 3
 - src/commands → src/runner: 15
 - src/commands → src/shared: 6
@@ -610,6 +613,7 @@ Layer: helpers take nothing
 - src/journal → src/adapters/git: 1
 - src/journal → src/shared: 1
 - src/journal → src/switchboard: 1
+- src/journal → src/utils: 2
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1
 - src/roles → src/adapters/claude: 2
@@ -736,8 +740,8 @@ Layer: helpers take nothing
 - src/run/reports/metrics → src/run/core/config: 1
 - src/run/reports/metrics → src/run/core/rules: 9
 - src/run/reports/metrics → src/run/core/run-file: 4
-- src/run/reports/metrics → src/run/reports/stats: 10
-- src/run/reports/metrics → src/utils: 7
+- src/run/reports/metrics → src/run/reports/stats: 8
+- src/run/reports/metrics → src/utils: 5
 - src/run/reports/stats → src/adapters/claude: 1
 - src/run/reports/stats → src/run/core/config: 7
 - src/run/reports/stats → src/run/core/rules: 11
@@ -784,7 +788,7 @@ Files allowed to call `recordGate`:
 
 - one-entry violations: 0
 - files without a header: 0
-- duplicate rule list pairs: 12
+- duplicate rule list pairs: 13
 - blocks without a test that names them: 4
 
 ## Other folders

@@ -137,6 +137,22 @@
       "count": 1
     }
   },
+  "src/journal/defects-table.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/journal/health-table.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
   "src/roles/answer-parse.ts": {
     "complexity": {
       "count": 2
@@ -562,14 +578,6 @@
     }
   },
   "src/run/reports/metrics/defects-table.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/run/reports/metrics/health-table.ts": {
     "complexity": {
       "count": 1
     },

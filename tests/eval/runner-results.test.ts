@@ -2,7 +2,7 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { evalsTable } from "../../src/run/reports/metrics/evals-table.js";
+import { evalsTable } from "../../src/journal/evals-table.js";
 import { runEval, tempDir } from "./helpers.js";
 import { doneJournal, runnerTasks, stubEnv, stubRoot } from "./runner-helpers.js";
 

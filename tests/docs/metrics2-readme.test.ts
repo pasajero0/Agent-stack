@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CALLS_COLUMNS } from "../../src/run/reports/metrics/calls-table.js";
-import { DEFECTS_COLUMNS } from "../../src/run/reports/metrics/defects-table.js";
-import { EVALS_COLUMNS } from "../../src/run/reports/metrics/evals-table.js";
+import { DEFECTS_COLUMNS } from "../../src/journal/defects-table.js";
+import { EVALS_COLUMNS } from "../../src/journal/evals-table.js";
 import { GATES_COLUMNS } from "../../src/run/reports/metrics/gates-table.js";
-import { HEALTH_COLUMNS } from "../../src/run/reports/metrics/health-table.js";
+import { HEALTH_COLUMNS } from "../../src/journal/health-table.js";
 import { RUNS_COLUMNS } from "../../src/run/reports/metrics/runs-table.js";
 import { TASKS_COLUMNS } from "../../src/run/reports/metrics/tasks-table.js";
 

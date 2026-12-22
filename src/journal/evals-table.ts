@@ -4,8 +4,8 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { isRecord } from "../../../utils/is-record.js";
-import { clean } from "../stats/format.js";
+import { isRecord } from "../utils/is-record.js";
+import { clean } from "./clean.js";
 import { type Cell, costCell, METRICS_FORMAT } from "./csv.js";
 
 export const EVALS_COLUMNS: readonly string[] = [

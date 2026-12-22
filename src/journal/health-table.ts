@@ -5,8 +5,8 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { clean } from "../stats/format.js";
-import { isRecord } from "../../../utils/is-record.js";
+import { clean } from "./clean.js";
+import { isRecord } from "../utils/is-record.js";
 import { type Cell, METRICS_FORMAT } from "./csv.js";
 
 export const HEALTH_COLUMNS: readonly string[] = ["format", "at", "commit", "run_id", "measure", "value", "limit", "broke"];
