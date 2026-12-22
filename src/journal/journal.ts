@@ -1,6 +1,7 @@
 /** The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing. */
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { toolVersion } from "../shared/tool-version.js";
 import type { Step } from "../switchboard/types.js";
 import type { Answer, CallInfo, Run, StepLine, StepRecord } from "../runner/types.js";
 
@@ -21,6 +22,7 @@ export function stepLine(run: Run, step: Step, record: StepRecord, took: { secon
   return {
     type: "step",
     time: new Date().toISOString(),
+    agentStack: toolVersion(),
     task: run.job.task.id,
     workflow: run.job.workflow,
     step: step.step,
@@ -51,7 +53,7 @@ export function answerLine(job: { task: { id: string }; workflow: string; after?
   const { steps, ...rest } = answer;
   // `after`: the accepted run this run was started with; a run with no gate has no such key.
   const after = job.after === undefined ? {} : { after: job.after };
-  return { type: "answer", time: new Date().toISOString(), task: job.task.id, workflow: job.workflow, ...after, ...rest, steps: steps.length };
+  return { type: "answer", time: new Date().toISOString(), agentStack: toolVersion(), task: job.task.id, workflow: job.workflow, ...after, ...rest, steps: steps.length };
 }
 
 /** A step with a role made a call; a step with no role has no call and costs nothing. */

@@ -169,6 +169,8 @@ export interface StepRecord extends StepResult {
 export interface StepLine {
   type: "step";
   time: string;
+  /** The version of agent-stack that wrote the line; a journal of an older version has no such key. */
+  agentStack?: string;
   task: string;
   workflow: string;
   step: string;
