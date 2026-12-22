@@ -1,15 +1,12 @@
 #!/usr/bin/env node
 // Code map from the code (ADR 0019). Writes CODEMAP.md of this repo; never edit that file by hand.
-// The layer list comes from the `forbidden` rules of .dependency-cruiser.cjs, the entry guards from scripts/arch-scan.mjs.
+// The layer list comes from the `forbidden` rules of .dependency-cruiser.cjs.
 // The output is sorted and has no dates.
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { countHeaderless, docLine } from "./arch/headers.mjs";
-import { scanBlockTests } from "./arch/block-tests.mjs";
-import { scanDupLists } from "./arch/dup-lists.mjs";
-import { ENTRY_GUARDS, ENTRY_RULE, scan } from "./arch-scan.mjs";
+import { docLine } from "./arch/headers.mjs";
 
 /** The most lines the architecture card may have; `buildCodemap` throws when the card is longer. */
 const CARD_MAX_LINES = 80;
@@ -211,39 +208,7 @@ export function buildCodemap(root = ".") {
     out.push("");
   }
 
-  // (4) folder import edges
-  const edges = new Map();
-  for (const f of files) {
-    for (const spec of runtimeImports(texts.get(f))) {
-      const target = path.posix.normalize(path.posix.join(dirOf(f), spec));
-      const to = dirOf(target);
-      const from = dirOf(f);
-      if (to === from || !folders.includes(to)) continue;
-      const k = `${from} → ${to}`;
-      edges.set(k, (edges.get(k) ?? 0) + 1);
-    }
-  }
-  out.push("## Folder imports (runtime only)", "");
-  const keys = [...edges.keys()].sort(cmp);
-  if (keys.length === 0) out.push("none");
-  for (const k of keys) out.push(`- ${k}: ${edges.get(k)}`);
-  out.push("");
-
-  // (5) blocks
-  out.push("## Blocks", "");
-  for (const g of ENTRY_GUARDS) {
-    out.push(`Files allowed to call \`${g.fn}\`:`, "");
-    for (const f of [...g.allowed].sort(cmp)) out.push(`- \`${f}\``);
-    out.push("");
-  }
-  const found = scan(root);
-  const entry = found.filter((v) => v.rule.startsWith(`${ENTRY_RULE}:`)).length;
-  out.push(`- one-entry violations: ${entry}`);
-  out.push(`- files without a header: ${countHeaderless(root)}`);
-  out.push(`- duplicate rule list pairs: ${scanDupLists(root).count}`);
-  out.push(`- blocks without a test that names them: ${scanBlockTests(root).count}`, "");
-
-  // (6) the rest
+  // (4) the rest
   out.push("## Other folders", "", ...nonSrc(root), "");
   return out.join("\n");
 }

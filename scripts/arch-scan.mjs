@@ -6,13 +6,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { finish, keyOf, printViolations, readBaseline, tsFiles } from "./arch/core.mjs";
 import { countHeaderless } from "./arch/headers.mjs";
-import { ENTRY_GUARDS, ENTRY_RULE, scanEntries } from "./arch/entry.mjs";
+import { ENTRY_GUARDS, scanEntries } from "./arch/entry.mjs";
 import { scanTests } from "./arch/tests.mjs";
 import { scanBlockTests } from "./arch/block-tests.mjs";
 import { dupKey, scanDupLists } from "./arch/dup-lists.mjs";
 import { runTools } from "./arch/tools.mjs";
 
-export { ENTRY_GUARDS, ENTRY_RULE, keyOf, readBaseline };
+export { ENTRY_GUARDS, keyOf, readBaseline };
 
 /**
  * Scan `<root>/src/**\/*.ts` for the one-entry rule. Returns [{rule, file, line, import}] with `file` relative to root,

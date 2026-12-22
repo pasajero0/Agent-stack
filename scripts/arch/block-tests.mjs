@@ -1,4 +1,4 @@
-// Blocks-without-a-test rule (ADR 0019 section 4). A block is a guarded function of the Blocks section of CODEMAP.md
+// Blocks-without-a-test rule (ADR 0019 section 4). A block is a guarded function of scripts/arch/entry.mjs
 // or a shared block named in docs/architecture.md. A block that src/ names and no file under tests/ names is counted.
 import fs from "node:fs";
 import path from "node:path";

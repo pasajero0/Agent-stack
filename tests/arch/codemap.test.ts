@@ -41,7 +41,6 @@ describe("codemap", () => {
     expect(section).not.toContain("More text");
     expect(section).toContain("- `b.ts` — —");
     expect(section).toContain("Layer: helpers take nothing");
-    expect(text).toContain("- src/run → src/utils: 1");
     expect(buildCodemap(tmp)).toBe(text);
   });
 
@@ -68,13 +67,13 @@ describe("codemap", () => {
     expect(section).not.toContain("Only on f");
   });
 
-  it("codemap1 AC-4: the map has the Blocks section with the guards and the counts", () => {
+  it("codemap1 AC-4: the map has no Folder imports section and no Blocks section", () => {
     const text = buildCodemap(repo);
-    const blocks = text.split("\n## Blocks\n")[1]?.split("## Other folders")[0] ?? "";
-    expect(blocks).toMatch(/- one-entry violations: \d+/);
-    expect(blocks).toMatch(/- files without a header: \d+/);
-    expect(blocks).toMatch(/- duplicate rule list pairs: \d+/);
-    expect(blocks).toMatch(/- blocks without a test that names them: \d+/);
+    const file = readFileSync(join(repo, "CODEMAP.md"), "utf8");
+    for (const map of [text, file]) {
+      expect(map).not.toContain("## Folder imports");
+      expect(map).not.toContain("## Blocks");
+    }
   });
 
   it("codemap1 AC-6: a module of scripts/arch marked for deletion is left out of the scripts row", () => {

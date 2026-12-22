@@ -37,11 +37,10 @@ describe("taskplan1 card", () => {
     expect(card).toContain("| Kind | Folder | List it extends |");
   });
 
-  it("taskplan1 AC-1: two runs give the same text, the card has no date, the Blocks section stays", () => {
+  it("taskplan1 AC-1: two runs give the same text, the card has no date, the map file is that text", () => {
     const a = buildCodemap(repo);
     expect(buildCodemap(repo)).toBe(a);
     expect(cardOf(a).join("\n")).not.toMatch(/\d{4}-\d{2}-\d{2}/);
-    expect(a).toContain("## Blocks\n\n- one-entry violations: ");
     expect(readFileSync(join(repo, "CODEMAP.md"), "utf8")).toBe(a);
   });
 

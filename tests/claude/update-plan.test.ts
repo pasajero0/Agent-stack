@@ -1,9 +1,10 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { buildHarnessFiles, planUpdate } from "../../src/claude/harness.js";
+import { buildHarnessFiles, planUpdate, removeHarnessFiles } from "../../src/claude/harness.js";
+import { log } from "../../src/utils/logger.js";
 import { cleanupProjects, deployHarness, TS_PARAMS } from "../hooks/fixture.js";
 
 afterAll(cleanupProjects);
@@ -245,5 +246,71 @@ describe("planUpdate", () => {
     // a guard-bash.sh outside the project is the user's, not the harness's
     expect(next.hooks.PreToolUse.find((e: { matcher: string }) => e.matcher === "Read")).toBeDefined();
     expect(plan.customHooks).toContain("UserPromptSubmit: prompt hook");
+  });
+});
+
+describe("removeHarnessFiles and empty folders", () => {
+  const temps: string[] = [];
+  afterAll(() => temps.forEach((d) => rmSync(d, { recursive: true, force: true })));
+  const temp = () => {
+    const d = mkdtempSync(join(tmpdir(), "empty-dirs-"));
+    temps.push(d);
+    return d;
+  };
+  const put = (root: string, path: string) => {
+    mkdirSync(join(root, path, ".."), { recursive: true });
+    writeFileSync(join(root, path), "x\n");
+  };
+
+  it("removes the folders a removed file leaves empty, upwards", async () => {
+    const dir = temp();
+    put(dir, ".claude/skills/drive/refs/a.md");
+    put(dir, ".claude/skills/drive/SKILL.md");
+    put(dir, ".claude/skills/other/SKILL.md");
+    await removeHarnessFiles(dir, [".claude/skills/drive/SKILL.md", ".claude/skills/drive/refs/a.md"]);
+    expect(existsSync(join(dir, ".claude/skills/drive"))).toBe(false);
+    expect(existsSync(join(dir, ".claude/skills/other/SKILL.md"))).toBe(true);
+  });
+
+  it("keeps a folder that holds a user's file, also a hidden one", async () => {
+    const dir = temp();
+    const warn = vi.spyOn(log, "warn");
+    for (const name of ["mine.md", ".hidden"]) {
+      put(dir, `.claude/skills/${name}-dir/SKILL.md`);
+      put(dir, `.claude/skills/${name}-dir/${name}`);
+      await removeHarnessFiles(dir, [`.claude/skills/${name}-dir/SKILL.md`]);
+      expect(existsSync(join(dir, `.claude/skills/${name}-dir/${name}`))).toBe(true);
+    }
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("keeps .claude and its direct children when they become empty", async () => {
+    const dir = temp();
+    put(dir, ".claude/skills/drive/SKILL.md");
+    put(dir, ".claude/bin/old");
+    put(dir, ".claude/old.json");
+    await removeHarnessFiles(dir, [".claude/skills/drive/SKILL.md", ".claude/bin/old", ".claude/old.json"]);
+    expect(existsSync(join(dir, ".claude/skills/drive"))).toBe(false);
+    expect(existsSync(join(dir, ".claude/skills"))).toBe(true);
+    expect(existsSync(join(dir, ".claude/bin"))).toBe(true);
+  });
+
+  it("removes no folder outside .claude", async () => {
+    const dir = temp();
+    put(dir, "src/deep/er/x.md");
+    await removeHarnessFiles(dir, [".claude/../src/deep/er/x.md"]);
+    expect(existsSync(join(dir, "src/deep/er/x.md"))).toBe(false);
+    expect(existsSync(join(dir, "src/deep/er"))).toBe(true);
+  });
+
+  it("removes no folder behind a symlinked folder", async () => {
+    const dir = temp();
+    const outside = temp();
+    put(outside, "drive/SKILL.md");
+    mkdirSync(join(dir, ".claude"));
+    symlinkSync(outside, join(dir, ".claude/skills"));
+    await removeHarnessFiles(dir, [".claude/skills/drive/SKILL.md"]);
+    expect(existsSync(join(outside, "drive"))).toBe(true);
   });
 });

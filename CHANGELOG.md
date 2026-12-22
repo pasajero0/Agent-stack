@@ -16,7 +16,15 @@ driver is `41751d86`. Read the old code there.
 - The driver settings of `gates.json`: `run.fuse`, `run.attempts`, `run.reviewSkip`, `run.smallReviewLines` (also
   `run.quickReviewLines`), `run.awakeAtGateMin` and `driverTargets`. Nothing reads them. `update` keeps them in your
   file. The attempts of a workflow are in `.agents/switchboard/workflows.json`.
+- The sections `## Blocks` and `## Folder imports` of this repository's `CODEMAP.md`.
 - The runner does not check the lowest harness version. Run `agent-stack update` after the upgrade.
+
+### What changed
+
+- The roles of the runner get the section `## Architecture card` of `CODEMAP.md` (the layers, and where a new thing
+  goes). Before, they got the section `## Blocks`. A `CODEMAP.md` with no such section adds nothing to the prompt.
+- `agent-stack update` also removes a folder that is empty after it removed a harness file. It never removes a folder
+  that holds a file.
 
 ### Upgrading from 0.6.14
 

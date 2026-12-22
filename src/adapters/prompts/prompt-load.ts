@@ -37,16 +37,16 @@ export function loadAgent(projectDir: string, name: string, need?: { re: RegExp;
   return body;
 }
 
-/** The `## Blocks` section of CODEMAP.md, from its heading to the next `## ` heading; empty when there is none. */
-export function codemapBlocks(projectDir: string): string[] {
+/** The `## Architecture card` section of CODEMAP.md, from its heading to the next `## ` heading; empty when there is none. */
+export function codemapCard(projectDir: string): string[] {
   const file = join(projectDir, "CODEMAP.md");
   if (!existsSync(file)) return [];
   const lines = readFileSync(file, "utf8").split(/\r?\n/);
-  const start = lines.findIndex((l) => /^## Blocks[ \t]*$/.test(l));
+  const start = lines.findIndex((l) => /^## Architecture card[ \t]*$/.test(l));
   if (start < 0) return [];
   let end = lines.findIndex((l, i) => i > start && /^## /.test(l));
   if (end < 0) end = lines.length;
-  return ["", "Blocks (CODEMAP.md):", "", ...lines.slice(start, end)].map((l) => l.trimEnd()).filter((l, i, a) => !(i === a.length - 1 && l === ""));
+  return ["", "Architecture card (CODEMAP.md):", "", ...lines.slice(start, end)].map((l) => l.trimEnd()).filter((l, i, a) => !(i === a.length - 1 && l === ""));
 }
 
 /**

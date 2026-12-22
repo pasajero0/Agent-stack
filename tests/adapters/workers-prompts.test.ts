@@ -1,11 +1,11 @@
-/** driverout1 task 8: the kept reader of the CODEMAP Blocks section; tests/run tested it through the driver prompts. */
+/** driverout1 task 8: the reader of the CODEMAP architecture card for the role prompts. */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { codemapBlocks } from "../../src/adapters/prompts/prompt-load.js";
+import { codemapCard } from "../../src/adapters/prompts/prompt-load.js";
 
-const CODEMAP = "# Map\n\n## Layers\n\nlayer text\n\n## Blocks\n\nFiles allowed to call `x`:\n\n- `a.ts`\n\n## Other\n\nother text\n";
+const CODEMAP = "# Map\n\n## Before\n\nbefore text\n\n## Architecture card\n\n### Layers\n\n- `a.ts`\n\n## Other\n\nother text\n";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -20,14 +20,14 @@ function project(files: Record<string, string>): string {
 }
 
 describe("workers: prompts", () => {
-  it("workers AC-3: codemapBlocks gives the CODEMAP Blocks section, up to the next heading", () => {
-    expect(codemapBlocks(project({ "CODEMAP.md": CODEMAP }))).toEqual([
-      "", "Blocks (CODEMAP.md):", "", "## Blocks", "", "Files allowed to call `x`:", "", "- `a.ts`",
+  it("workers AC-3: codemapCard gives the CODEMAP architecture card, up to the next heading", () => {
+    expect(codemapCard(project({ "CODEMAP.md": CODEMAP }))).toEqual([
+      "", "Architecture card (CODEMAP.md):", "", "## Architecture card", "", "### Layers", "", "- `a.ts`",
     ]);
   });
 
-  it("workers AC-3: without CODEMAP or without the section there are no Blocks lines", () => {
-    expect(codemapBlocks(project({}))).toEqual([]);
-    expect(codemapBlocks(project({ "CODEMAP.md": "# Map\n\n## Layers\n\nlayer text\n" }))).toEqual([]);
+  it("workers AC-3: without CODEMAP or without the section there are no card lines", () => {
+    expect(codemapCard(project({}))).toEqual([]);
+    expect(codemapCard(project({ "CODEMAP.md": "# Map\n\n## Blocks\n\nblock text\n" }))).toEqual([]);
   });
 });
