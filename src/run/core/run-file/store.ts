@@ -3,10 +3,14 @@ import * as nodeFs from "node:fs";
 import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../../utils/is-record.js";
+import { pidAlive } from "../../../utils/pid-alive.js";
+import { isRunId, newRunId } from "../../../shared/run-id.js";
 import { RunError } from "../../../shared/errors.js";
 import { Malformed } from "./run-file-fields.js";
 import { RUN_NAMES, toRunFile } from "./run-file.js";
 import type { RunFile } from "../types/types.js";
+
+export { isRunId, newRunId, pidAlive };
 
 /**
  * `orphan`: the lock names a run whose folder is missing. `stale`: the lock is unreadable, or its run is
@@ -20,21 +24,7 @@ export interface RunFs {
   renameSync: (from: string, to: string) => void;
 }
 
-const pad = (n: number): string => String(n).padStart(2, "0");
-
-/** `r-<yyyymmdd>-<hhmmss>` in local time. */
-export function newRunId(now: Date): string {
-  const d = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
-  const t = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-  return `r-${d}-${t}`;
-}
-
 const runsRoot = (projectDir: string): string => join(projectDir, ".claude", "tmp", "runs");
-
-const RUN_ID = /^r-[0-9]{8}-[0-9]{6}$/;
-
-/** True for an id of the form `newRunId` makes; nothing else may name a path under the runs folder. */
-export const isRunId = (id: string): boolean => RUN_ID.test(id);
 
 function checkId(id: string): void {
   if (!isRunId(id)) throw new RunError(`Bad run id ${JSON.stringify(id)}: expected r-<yyyymmdd>-<hhmmss>.`, 1);
@@ -192,18 +182,6 @@ export function readLock(projectDir: string): { id: string; pid: number } | null
 
 export function releaseLock(projectDir: string): void {
   rmSync(lockPath(projectDir), { force: true });
-}
-
-/** Only a positive integer can be alive: `kill(0|-1, 0)` would probe a process group instead. */
-export function pidAlive(pid: number): boolean {
-  if (!isPid(pid)) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    // EPERM: the process exists but belongs to someone else.
-    return isCode(e, "EPERM");
-  }
 }
 
 /** State of the locked run; see `LockedRunState`. */

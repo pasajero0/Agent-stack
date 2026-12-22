@@ -95,8 +95,8 @@ describe("one run at a time (B1)", () => {
     const f = fake([doneWith(), reviewWith()]);
     const a = await runWorkflowLocked(job(dir, ID), deps(dir, f.env));
     expect(a.kind).toBe("refused");
-    expect(reasons(a)).toContain("agent-stack run --status");
-    expect(reasons(a)).toContain("agent-stack run --cancel");
+    expect(reasons(a)).toContain("if no run of agent-stack works in this repository, delete the file and start again");
+    expect(reasons(a)).toContain(".claude/tmp/runs/lock");
     expect(f.log()).toHaveLength(0);
     expect(readFileSync(lockFile(dir)).equals(before)).toBe(true);
     expect(existsSync(join(dir, ".claude", "tmp", "workflow-runs"))).toBe(false);
@@ -168,7 +168,7 @@ describe("one run at a time (B1)", () => {
     lockOf(dir, OLD, process.pid);
     const a = await go(dir);
     expect(reasons(a)).toContain("if that pid is not agent-stack (the system reused the number)");
-    expect(reasons(a)).toContain("agent-stack run --cancel");
+    expect(reasons(a)).toContain("delete the file .claude/tmp/runs/lock and start again");
   });
 
   it("a take-over then a refused start: the reasons carry the note, and the dead run is ended", async () => {

@@ -462,6 +462,7 @@ Layer: runner takes checks, guards, journal, switchboard
 
 - `accept.ts` — `agent-stack accept <run-id>`: reads the journal of a finished run, shows what it made, and writes the acceptance mark of a human.
 - `cycle.ts` — The runner: walks the steps of one workflow in the order of the file; one task in, a commit or a stop for a human out.
+- `lock-file.ts` — The lock of a run of the runner, `.claude/tmp/runs/lock` with `{ id, pid }`: one run at a time in a repository.
 - `lock.ts` — One run at a time in a repository: a run of the runner takes the lock of the old driver (`.claude/tmp/runs/lock`) and writes `.claude/tmp/workflow-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
 - `resume-checks.ts` — `agent-stack resume`: the checks before a stopped run goes on.
 - `resume-trust.ts` — What `agent-stack resume` trusts the state file for.
@@ -490,6 +491,7 @@ Layer: shared kernel takes only helpers
 - `hook-script.ts` — The name of a hook script of the project, read from a hook command of `settings.json`.
 - `is-texts.ts` — Is the value a list of texts?
 - `routing-check.ts` — The check of the routing block of `.claude/gates.json`, one copy for the installer and the driver.
+- `run-id.ts` — The id of a run, `r-<yyyymmdd>-<hhmmss>`: it names the folder of the run and the lock holds it.
 - `shell-word.ts` — A word for a shell: left as it is when it is plain, else in single quotes.
 - `skip-marks.ts` — Skip marks: the one list of ways a test is skipped or focused (0.4.5, one source of truth).
 - `stage-pattern.ts` — The default stage pattern: the shared kernel's one copy, read by the gates config and by the driver.
@@ -532,6 +534,7 @@ Layer: helpers take nothing
 - `is-record.ts` — A plain object: not null, not an array.
 - `logger.ts` — The console output helpers: coloured log lines, the banner and the spinner.
 - `out-of.ts` — The line writer of a command: its `out` option, else `console.log`.
+- `pid-alive.ts` — Is a process with this pid there?
 - `shell.ts` — Helpers to run shell commands and to check that a command exists.
 - `shown.ts` — A control character, a line break or a bidi control: they must never reach a terminal as they are.
 - `write-atomic.ts` — Writes a file so that a reader never sees half of it: a temp file, then a rename.
@@ -566,12 +569,12 @@ Layer: helpers take nothing
 - src/commands → src/run/adapters/env: 1
 - src/commands → src/run/adapters/process: 1
 - src/commands → src/run/core/config: 1
-- src/commands → src/run/core/run-file: 3
+- src/commands → src/run/core/run-file: 1
 - src/commands → src/run/flows/runner: 1
 - src/commands → src/run/reports/metrics: 11
 - src/commands → src/run/reports/stats: 3
 - src/commands → src/runner: 15
-- src/commands → src/shared: 4
+- src/commands → src/shared: 6
 - src/commands → src/switchboard: 7
 - src/commands → src/usage: 4
 - src/commands → src/utils: 22
@@ -580,13 +583,12 @@ Layer: helpers take nothing
 - src/guards → src/adapters/load: 1
 - src/guards → src/run/adapters/process: 3
 - src/guards → src/run/blocks/check: 10
-- src/guards → src/run/core/run-file: 1
-- src/guards → src/shared: 3
+- src/guards → src/shared: 4
 - src/guards → src/switchboard: 4
 - src/guards → src/utils: 7
 - src/journal → src/adapters/env: 1
 - src/journal → src/adapters/git: 1
-- src/journal → src/run/core/run-file: 1
+- src/journal → src/shared: 1
 - src/journal → src/switchboard: 1
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1
@@ -653,8 +655,8 @@ Layer: helpers take nothing
 - src/run/core/rules → src/shared: 2
 - src/run/core/rules → src/utils: 3
 - src/run/core/run-file → src/run/core/config: 6
-- src/run/core/run-file → src/shared: 1
-- src/run/core/run-file → src/utils: 4
+- src/run/core/run-file → src/shared: 2
+- src/run/core/run-file → src/utils: 5
 - src/run/flows/gates → src/adapters/env: 1
 - src/run/flows/gates → src/adapters/git: 6
 - src/run/flows/gates → src/run/adapters/env: 3
@@ -731,10 +733,9 @@ Layer: helpers take nothing
 - src/runner → src/guards: 30
 - src/runner → src/journal: 14
 - src/runner → src/run/core/config: 2
-- src/runner → src/run/core/run-file: 6
-- src/runner → src/shared: 3
+- src/runner → src/shared: 9
 - src/runner → src/switchboard: 16
-- src/runner → src/utils: 6
+- src/runner → src/utils: 10
 - src/shared → src/utils: 1
 - src/switchboard → src/run/core/config: 1
 - src/switchboard → src/utils: 3

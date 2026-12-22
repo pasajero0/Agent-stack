@@ -6,7 +6,7 @@
 import { loadBoard } from "../switchboard/load.js";
 import { START_EXAMPLE, unknownWorkflow } from "../switchboard/suggest.js";
 import type { Deps } from "../runner/types.js";
-import { newRunId } from "../run/core/run-file/store.js";
+import { newRunId } from "../shared/run-id.js";
 import { outOf } from "../utils/out-of.js";
 import { oneRun } from "./one-run.js";
 import { signalOf } from "./line-output.js";

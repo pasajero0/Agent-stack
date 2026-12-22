@@ -5,7 +5,7 @@
  */
 import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { pidAlive } from "../run/core/run-file/store.js";
+import { pidAlive } from "../utils/pid-alive.js";
 import { WORKFLOW_RUNS_DIR } from "../journal/run-folder.js";
 import { isRecord } from "../utils/is-record.js";
 import { isClosedFolder, SANDBOX } from "./lock.js";

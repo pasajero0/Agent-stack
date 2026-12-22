@@ -1,7 +1,7 @@
 /** Reads the journals of the runner for `agent-stack stats`: the valid lines of each counted run, the broken lines and the folders left out. */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { isRunId } from "../run/core/run-file/store.js";
+import { isRunId } from "../shared/run-id.js";
 import { WORKFLOW_RUNS_DIR } from "./run-folder.js";
 
 export type StatsLine =

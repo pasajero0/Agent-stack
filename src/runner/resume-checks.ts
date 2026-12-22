@@ -5,7 +5,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { currentBranch, git, headSha } from "../adapters/git/git.js";
-import { isRunId } from "../run/core/run-file/store.js";
+import { isRunId } from "../shared/run-id.js";
 import { readAccepted, parseBroken, type Measure } from "../guards/accepted-norms.js";
 import { notAllowable, readAllowed } from "../guards/allowed-tests.js";
 import { changedSince } from "../guards/watch.js";

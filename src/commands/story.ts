@@ -6,7 +6,7 @@
  */
 import { existsSync } from "node:fs";
 import { headSha } from "../adapters/git/git.js";
-import { isRunId, newRunId } from "../run/core/run-file/store.js";
+import { isRunId, newRunId } from "../shared/run-id.js";
 import { runFolder } from "../journal/run-folder.js";
 import { uncommittedFiles } from "../guards/acceptance-mark.js";
 import { doneOf, notRunOf } from "../runner/story-done.js";
