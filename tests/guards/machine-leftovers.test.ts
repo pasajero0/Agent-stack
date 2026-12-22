@@ -9,7 +9,7 @@ import { cleanProjects } from "../runner/fixtures.js";
 import { CHECK_ONLY, fakeLoad, fakeProcesses, ID, lockedWith, machineRepo, proc, walkWith, warningsOf } from "./machine-fixtures.js";
 import { runWorkflowLocked } from "../../src/runner/lock.js";
 import { ok } from "../runner/cycle-fixtures.js";
-import { ownerValue, realProcesses } from "../../src/run/adapters/process/leftovers.js";
+import { ownerValue, realProcesses } from "../../src/adapters/process/leftovers.js";
 
 afterEach(cleanProjects);
 

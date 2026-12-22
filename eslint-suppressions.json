@@ -126,7 +126,7 @@
       "count": 1
     }
   },
-  "src/run/adapters/process/leftovers.ts": {
+  "src/adapters/process/leftovers.ts": {
     "complexity": {
       "count": 1
     },

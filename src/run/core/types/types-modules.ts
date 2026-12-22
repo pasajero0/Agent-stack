@@ -4,6 +4,9 @@
 import type { Severity } from "../config/lists.js";
 import type { LoadSettings } from "./types-load.js";
 import type { Next } from "./types-steps.js";
+import type { CleanupWhen } from "../../../adapters/process/proc-types.js";
+
+export type { CleanupWhen, OwnSet, ProcEntry } from "../../../adapters/process/proc-types.js";
 
 /** `{calls: n}`, `{usd: n}` or `"off"`. */
 export type Fuse = { calls: number } | { usd: number } | "off";
@@ -83,9 +86,6 @@ export interface SpecReviewFinding {
   text: string;
 }
 
-/** Which end ran a cleanup. */
-export type CleanupWhen = "call" | "check" | "end" | "resume" | "load";
-
 /** One entry of `run.cleanups`. */
 export interface CleanupRecord {
   at: string;
@@ -94,25 +94,4 @@ export interface CleanupRecord {
   count: number;
   failed: number;
   killed: { name: string; ageSec: number | null }[];
-}
-
-/** One process of a reading of the process list. */
-export interface ProcEntry {
-  pid: number;
-  ppid: number;
-  pgid: number;
-  zombie: boolean;
-  ageSec: number | null;
-  name: string;
-  owner: string | null;
-  /** The start time; null when the list does not give it. */
-  start: string | null;
-}
-
-/** The own process set of one call or one check (watch1). */
-export interface OwnSet {
-  /** Applies the three rules to one reading; returns the entries that joined. */
-  add(list: ProcEntry[]): ProcEntry[];
-  /** The set entries: pid and start time. */
-  members(): { pid: number; start: string }[];
 }

@@ -15,9 +15,9 @@
  * old driver is deferred together with the container idea.
  */
 import { spawn, type ChildProcess } from "node:child_process";
-import { keepAwake, type Spawner } from "../run/adapters/process/keep-awake.js";
-import { cleanup, markCheckOnce, ownerValue, realProcesses, type CleanupWhen, type ProcessIo } from "../run/adapters/process/leftovers.js";
-import { ownSet } from "../run/adapters/process/process-watch.js";
+import { keepAwake, type Spawner } from "../adapters/process/keep-awake.js";
+import { cleanup, markCheckOnce, ownerValue, realProcesses, type CleanupWhen, type ProcessIo } from "../adapters/process/leftovers.js";
+import { ownSet } from "../adapters/process/process-watch.js";
 import { loadText, realLoad, type LoadIo } from "../adapters/load/load-source.js";
 import type { Deps, Run } from "../runner/types.js";
 

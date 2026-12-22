@@ -25,7 +25,7 @@
     "tests/run/spec-review-loop.test.ts",
     "tests/run/workers-prompts.test.ts"
   ],
-  "dead": 56,
+  "dead": 55,
   "deadEntries": [
     {"file":"src/claude/gates.ts","name":"CHEAT_PATTERNS"},
     {"file":"src/claude/gates.ts","name":"monorepoDocsLayout"},
@@ -50,7 +50,6 @@
     {"file":"src/run/flows/gates/measure.ts","name":"overLimitFiles"},
     {"file":"src/run/flows/gates/plan-approve.ts","name":"checksAbsent"},
     {"file":"src/run/flows/gates/plan-approve.ts","name":"isWideVerify"},
-    {"file":"src/run/adapters/process/keep-awake.ts","name":"awakeCommand"},
     {"file":"src/run/adapters/process/keep-awake.ts","name":"awakeKiller"},
     {"file":"src/run/adapters/process/keep-awake.ts","name":"detachedCommand"},
     {"file":"src/run/adapters/process/keep-awake.ts","name":"isAwakeProcess"},

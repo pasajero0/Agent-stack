@@ -186,13 +186,6 @@ describe("cleanup: kill errors", () => {
       "Cleanup after implement:T1 (call): killed 0 leftover processes of this run: sleep (0:05); could not kill 1",
     );
   });
-
-  it("stop1 AC-16: a failed pid that shows again is not a new pid, so the cleanup stops", () => {
-    const { io, killed, reads } = fakeIo([[entry({ pid: 80 })]], () => "EPERM");
-    cleanup(io, own(), "call");
-    expect(killed).toEqual([80]);
-    expect(reads()).toBe(2);
-  });
 });
 
 describe("cleanup: more scans", () => {

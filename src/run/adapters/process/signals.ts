@@ -1,15 +1,12 @@
-/** Handles the stop signals of the driver: it cleans up child processes and records the stop. */
+/** The part of the driver in the stop signals: it cleans up its live watches and records the stop. */
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, cleanupIsOff, cleanupLine, cleanupRecord } from "./leftovers.js";
 import type { ProcessIo } from "../../../adapters/process/proc-list.js";
-import { killLiveGroups } from "../../../adapters/process/process-group.js";
+import { abortOnSignals as abortGroups } from "../../../adapters/process/signals.js";
 import type { ProcessWatch } from "./process-watch.js";
 import { runDir, writeRun } from "../../core/run-file/store.js";
 import type { RunFile } from "../../core/types/types.js";
-
-/** The signals that end a run: SIGHUP (the terminal closed) ends it the same way SIGTERM does. */
-const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 
 /** A live watch (watch1): a process watch the engine started whose call or check is not cleaned up yet. */
 interface LiveWatch {
@@ -84,36 +81,11 @@ function readLiveWatches(): void {
 }
 
 /**
- * SIGINT/SIGTERM/SIGHUP abort the returned signal: the current call is killed, the run file written, exit 1
- * (AC-51). A second signal exits at once. Defect 49: every signal, an uncaught exception or unhandled rejection,
- * and process 'exit' also kill the live child groups (`killLiveGroups`), so no check or call outlives the driver.
- * watch1 AC-7: the first signal leaves the live watches to the engine, whose call or check ends as aborted and cleans
- * up with when `call` or `check`. Before that, it reads the process list into each live watch (`readLiveWatches`).
- * AC-8: an uncaught error and process 'exit' then clean up each live watch.
+ * The stop signals of the driver (`src/adapters/process/signals.ts`) with its live watches: watch1 AC-7: the first
+ * signal leaves them to the engine, whose call or check ends as aborted and cleans up with when `call` or `check`.
+ * Before that, it reads the process list into each live watch (`readLiveWatches`). AC-8: an uncaught error and
+ * process 'exit' then clean up each live watch.
  */
 export function abortOnSignals(): { signal: AbortSignal; dispose: () => void } {
-  const ac = new AbortController();
-  const on = (): void => {
-    if (ac.signal.aborted) process.exit(1);
-    // Before the abort: the abort kills the check's group at once (runCheck), and the group kill ends parents.
-    readLiveWatches();
-    ac.abort();
-    killLiveGroups();
-  };
-  // Synchronous; 'uncaughtExceptionMonitor' also sees an unhandled rejection and keeps Node's own exit and message.
-  const onEnd = (): void => {
-    killLiveGroups();
-    cleanUpLiveWatches();
-  };
-  for (const s of SIGNALS) process.on(s, on);
-  process.on("uncaughtExceptionMonitor", onEnd);
-  process.on("exit", onEnd);
-  return {
-    signal: ac.signal,
-    dispose: () => {
-      for (const s of SIGNALS) process.off(s, on);
-      process.off("uncaughtExceptionMonitor", onEnd);
-      process.off("exit", onEnd);
-    },
-  };
+  return abortGroups({ beforeAbort: readLiveWatches, atEnd: cleanUpLiveWatches });
 }

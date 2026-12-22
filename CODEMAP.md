@@ -94,9 +94,14 @@ Layer: adapters take only adapters, helpers and shared
 
 Layer: adapters take only adapters, helpers and shared
 
+- `keep-awake.ts` — Keep awake (Q1 load guard): while a run is live the machine does not sleep.
+- `leftovers.ts` — Leftover processes of a run (stop1).
 - `outer-sandbox.ts` — The driver started inside an OS sandbox (a chat's sandboxed Bash on macOS).
 - `proc-list.ts` — The process list (stop1): reads it on macOS (`ps`) and Linux (`/proc` and `ps`) and parses it into entries.
+- `proc-types.ts` — The types of one reading of the process list and of the own process set (`leftovers.ts`, `process-watch.ts`).
 - `process-group.ts` — Defect 49: SIGKILL to the process group that a detached child leads, so what it started (test runners, servers) dies with it.
+- `process-watch.ts` — The own process set of one call or one check (watch1): the processes the program counts as started by it, each a pid with its start time.
+- `signals.ts` — Handles the stop signals of the program: it kills the live child groups, so none outlives it.
 
 ### src/adapters/prompts
 
@@ -245,8 +250,8 @@ Layer: driver adapters import core and adapters
 - `child-watch.ts` — The watch of one spawned child (a Claude call or a check) and the cleanup after it (watch1); the cleanup of the leftover processes of a driver killed with SIGKILL, at `--resume` (stop1 AC-5).
 - `keep-awake.ts` — Keep awake (Q1 load guard): while a run is live the machine does not sleep.
 - `leftovers.ts` — Leftover processes of a run (stop1).
-- `process-watch.ts` — The own process set of one call or one check (watch1): the processes the driver counts as started by it, each a pid with its start time.
-- `signals.ts` — Handles the stop signals of the driver: it cleans up child processes and records the stop.
+- `process-watch.ts` — The process watch of the driver (watch1): it fills the own process set (`src/adapters/process/process-watch.ts`) while a call or check runs.
+- `signals.ts` — The part of the driver in the stop signals: it cleans up its live watches and records the stop.
 
 ### src/run/adapters/prompts
 
@@ -560,6 +565,7 @@ Layer: helpers take nothing
 - src/claude → src/utils: 17
 - src/commands → src/adapters/env: 1
 - src/commands → src/adapters/git: 4
+- src/commands → src/adapters/process: 1
 - src/commands → src/claude: 15
 - src/commands → src/detect: 3
 - src/commands → src/guards: 2
@@ -567,7 +573,6 @@ Layer: helpers take nothing
 - src/commands → src/mcp: 4
 - src/commands → src/roles: 2
 - src/commands → src/run/adapters/env: 1
-- src/commands → src/run/adapters/process: 1
 - src/commands → src/run/core/config: 1
 - src/commands → src/run/core/run-file: 1
 - src/commands → src/run/flows/runner: 1
@@ -581,7 +586,7 @@ Layer: helpers take nothing
 - src/detect → src/utils: 1
 - src/guards → src/adapters/git: 9
 - src/guards → src/adapters/load: 1
-- src/guards → src/run/adapters/process: 3
+- src/guards → src/adapters/process: 3
 - src/guards → src/run/blocks/check: 10
 - src/guards → src/shared: 4
 - src/guards → src/switchboard: 4
@@ -610,7 +615,7 @@ Layer: helpers take nothing
 - src/run/adapters/load → src/run/adapters/run: 1
 - src/run/adapters/load → src/run/core/rules: 1
 - src/run/adapters/load → src/utils: 1
-- src/run/adapters/process → src/adapters/process: 2
+- src/run/adapters/process → src/adapters/process: 7
 - src/run/adapters/process → src/run/core/config: 1
 - src/run/adapters/process → src/run/core/rules: 1
 - src/run/adapters/process → src/run/core/run-file: 3

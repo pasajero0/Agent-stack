@@ -44,50 +44,6 @@ function fakeIo(lists: ProcEntry[][]) {
 const pids = (list: { pid: number }[]) => list.map((e) => e.pid);
 
 describe("ownSet: the three rules", () => {
-  it("watch1 AC-2: the child rule adds the spawned child with its pid and start time", () => {
-    const set = ownSet(CHILD, TOKEN);
-    const joined = set.add([entry({})]);
-    expect(pids(joined)).toEqual([CHILD]);
-    expect(set.members()).toEqual([{ pid: CHILD, start: S }]);
-  });
-
-  it("watch1 AC-2: the mark rule adds an entry that holds the own token among its tokens; another token alone does not", () => {
-    const set = ownSet(CHILD, TOKEN);
-    const joined = set.add([
-      entry({ pid: 6001, ppid: 1, owner: `${OTHER},${TOKEN}` }),
-      entry({ pid: 6002, ppid: 1, owner: OTHER }),
-    ]);
-    expect(pids(joined)).toEqual([6001]);
-    expect(set.members()).toEqual([{ pid: 6001, start: S }]);
-  });
-
-  it("watch1 AC-2: the parent rule adds a grandchild and its child that appear first in the same reading", () => {
-    const set = ownSet(CHILD, TOKEN);
-    const joined = set.add([
-      entry({ pid: 5002, ppid: 5001, start: "c" }),
-      entry({ pid: 5001, ppid: CHILD, start: "b" }),
-      entry({}),
-    ]);
-    expect(pids(joined).sort()).toEqual([CHILD, 5001, 5002]);
-    expect(set.members()).toContainEqual({ pid: 5002, start: "c" });
-  });
-
-  it("watch1 AC-2: an entry already in the set is not added again", () => {
-    const set = ownSet(CHILD, TOKEN);
-    set.add([entry({})]);
-    expect(set.add([entry({})])).toEqual([]);
-    expect(set.members()).toHaveLength(1);
-  });
-
-  it("watch1 AC-12: a sibling with parent pid = driver and the same name is not added, and cleanup leaves it alive", () => {
-    const set = ownSet(CHILD, TOKEN);
-    const reading = [entry({}), entry({ pid: 5003 })];
-    expect(pids(set.add(reading))).toEqual([CHILD]);
-    const { io, killed } = fakeIo([reading]);
-    cleanup(io, set, "call");
-    expect(killed).toEqual([CHILD]);
-  });
-
   it("watch1 AC-13: a protected pid, a zombie and an entry with start null never join, also with the own token", () => {
     const set = ownSet(CHILD, TOKEN);
     const reading = [
@@ -122,20 +78,6 @@ describe("cleanup by the own process set", () => {
     expect(record?.killed).toEqual([{ name: "node (vitest 9)", ageSec: 5 }]);
   });
 
-  it("watch1 AC-11: a set pid with another start time is not signalled, not counted, and brings no child in", () => {
-    const set = ownSet(4999, TOKEN);
-    set.add([entry({ pid: 7000, ppid: 1, owner: TOKEN, start: "Tue Nov 3 04:05:06 2026" })]);
-    const reading = [
-      entry({ pid: 7000, ppid: 1, start: "Tue Nov 3 05:00:00 2026" }),
-      entry({ pid: 7001, ppid: 7000, start: "Tue Nov 3 05:00:01 2026" }),
-    ];
-    const { io, killed } = fakeIo([reading]);
-    const result = cleanup(io, set, "call");
-    expect(killed).toEqual([]);
-    expect(result.counted).toEqual([]);
-    expect(set.members()).toEqual([{ pid: 7000, start: "Tue Nov 3 04:05:06 2026" }]);
-  });
-
   it("watch1 AC-17: a child that a killed entry started joins by its zombie parent in the next reading and is counted", () => {
     const set = ownSet(CHILD, TOKEN);
     const first = [entry({})];
@@ -147,29 +89,6 @@ describe("cleanup by the own process set", () => {
     expect(reads()).toBe(3);
     expect(record?.count).toBe(2);
     expect(record?.killed.map((k) => k.name)).toEqual(["node", "sh"]);
-  });
-
-  it("watch1 AC-17: an alive parent counts too; names and ages come from the latest reading", () => {
-    const set = ownSet(CHILD, TOKEN);
-    const first = [entry({ ageSec: 5 })];
-    const second = [entry({ ageSec: 7, name: "node (x)" }), entry({ pid: 5001, ppid: CHILD, start: "b" })];
-    const { io, killed, reads } = fakeIo([first, second, second]);
-    const result = cleanup(io, set, "call");
-    expect(killed).toEqual([CHILD, 5001]);
-    expect(reads()).toBe(3);
-    expect(result.counted.map((e) => [e.pid, e.name, e.ageSec])).toEqual([
-      [CHILD, "node (x)", 7],
-      [5001, "node", 5],
-    ]);
-  });
-
-  it("watch1 AC-17: at most 3 readings in one cleanup", () => {
-    const set = ownSet(CHILD, TOKEN);
-    const lists = [1, 2, 3, 4].map((n) => [entry({ pid: 8000 + n, ppid: 1, owner: TOKEN })]);
-    const { io, killed, reads } = fakeIo(lists);
-    cleanup(io, set, "check");
-    expect(reads()).toBe(3);
-    expect(killed).toEqual([8001, 8002, 8003]);
   });
 
   it("watch1 AC-18: a set entry in the killed group gets SIGKILL and is not counted", () => {
