@@ -186,6 +186,8 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/guards/guard-check.ts", kind: "path", text: ".claude/hooks/gates-lib.sh", why: "the shell library of the hooks: spec-gate needs runner_run_on_branch from it" },
   { file: "src/guards/watch.ts", kind: "path", text: ".agents/switchboard", why: RULE_PATH },
   { file: "src/guards/watch.ts", kind: "path", text: ".agents/accepted", why: RULE_PATH },
+  { file: "src/guards/allow-list.ts", kind: "path", text: ".claude/bin/allowed", why: "the one matcher of the allow list, a script of the harness: the one place of the runner that names it" },
+  { file: "src/guards/allow-list.ts", kind: "number", text: "ALLOWED_TIMEOUT_MS = 10_000", why: "the time limit of one call of the allow list script, a constant of allow1 with no key in gates.json" },
   { file: "src/guards/acceptance-mark.ts", kind: "path", text: ".agents/accepted", why: "the folder of the acceptance marks: the one place that names it; the hooks and the sandbox close the same path" },
   { file: "src/guards/watch.ts", kind: "path", text: ".agents/skills", why: RULE_PATH },
   { file: "src/guards/watch.ts", kind: "path", text: ".claude/gates.json", why: RULE_PATH },

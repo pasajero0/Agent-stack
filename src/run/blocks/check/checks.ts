@@ -6,6 +6,9 @@ import { RunError } from "../../../shared/errors.js";
 import { trackGroup } from "../../../adapters/process/process-group.js";
 import { onlyTestTimeouts } from "../../core/rules/test-timeouts.js";
 import type { CheckResult } from "../../core/types/types.js";
+import { globMatch } from "../../../utils/glob-match.js";
+
+export { globMatch };
 
 const TAIL_LINES = 50;
 
@@ -158,39 +161,6 @@ export function verifyFailing(projectDir: string, stage: string): string {
 /** Defect 60: the failing lines, then the tail, as the base-check message and the task-check feedback show them. */
 export function failingText(failing: string, tail: string): string {
   return `Failing tests (from the whole output):\n${failing}\nLast lines of its output:\n${tail}`;
-}
-
-/** Bash `case` glob semantics: `*` matches `/` too. */
-export function globMatch(pattern: string, path: string): boolean {
-  let re = "";
-  for (let i = 0; i < pattern.length; i++) {
-    const c = pattern.charAt(i);
-    if (c === "*") re += ".*";
-    else if (c === "?") re += ".";
-    else if (c === "[") {
-      const end = pattern.indexOf("]", i + 2);
-      if (end === -1) {
-        re += "\\[";
-      } else {
-        let body = pattern.slice(i + 1, end);
-        let neg = false;
-        if (body.startsWith("!") || body.startsWith("^")) {
-          neg = true;
-          body = body.slice(1);
-        }
-        re += `[${neg ? "^" : ""}${body.replace(/[\\\]]/g, "\\$&")}]`;
-        i = end;
-      }
-    } else if (c === "\\" && i + 1 < pattern.length) {
-      i++;
-      re += pattern.charAt(i).replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
-    } else re += c.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
-  }
-  try {
-    return new RegExp(`^${re}$`, "s").test(path);
-  } catch {
-    return false;
-  }
 }
 
 /** `./name` for a relative path, so a name such as `--fix.ts` is not read as an option. */

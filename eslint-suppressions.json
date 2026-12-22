@@ -162,15 +162,12 @@
   },
   "src/run/blocks/check/checks.ts": {
     "complexity": {
-      "count": 3
+      "count": 2
     },
     "max-lines-per-function": {
       "count": 1
     },
     "max-params": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -621,6 +618,30 @@
     }
   },
   "src/usage/logs.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/guards/frozen-config.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/guards/frozen-manifest.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/utils/glob-match.ts": {
+    "complexity": {
+      "count": 1
+    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }

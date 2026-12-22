@@ -1,6 +1,10 @@
 {
   "clones": 36,
-  "dupLists": [],
+  "dupLists": [
+    "src/guards/frozen-config.ts | src/run/blocks/check/frozen-config.ts | .eslintrc*, .github/workflows/*, .gitlab-ci.yml, .golangci.*, .ruff.toml, biome.json, biome.jsonc, clippy.toml, eslint.config.*, jest.config.*, playwright.config.*, pnpm-workspace.yaml, pytest.ini, ruff.toml, tox.ini, vitest.config.*, vitest.workspace.*",
+    "src/guards/frozen-config.ts | src/run/blocks/check/frozen-config.ts | jest.config.*, playwright.config.*, vitest.config.*, vitest.workspace.*",
+    "src/guards/frozen-manifest.ts | src/run/blocks/check/frozen-manifest.ts | ava, eslintconfig, jest, mocha"
+  ],
   "blocksWithoutTest": ["DEFER_LIMITS", "SIZES", "hasTaskCommit", "isTaskDone"],
   "headerless": 0,
   "testsReadClaude": [

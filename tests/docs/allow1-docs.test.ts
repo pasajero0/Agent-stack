@@ -23,12 +23,12 @@ describe("allow1 docs", () => {
     expect(row).toMatch(/"run": \{ "allowedCommands": \["[^"]+"/);
   });
 
-  it("allow1 AC-15: CODEMAP names src/run/core/config/allow-list.ts and templates/claude/bin/allowed", () => {
+  it("allow1 AC-15: CODEMAP names src/guards/allow-list.ts and templates/claude/bin/allowed", () => {
     const codemap = read("CODEMAP.md");
     let heading = "";
     const named = codemap.split(/\r?\n/).filter((line) => {
       if (/^#+ /.test(line)) heading = line.replace(/^#+ /, "");
-      return heading.startsWith("src/run") && line.includes("`allow-list.ts`");
+      return heading.startsWith("src/guards") && line.includes("`allow-list.ts`");
     });
     expect(named.length).toBeGreaterThan(0);
     const templates = between(codemap, "| `templates/claude/`", "\n");

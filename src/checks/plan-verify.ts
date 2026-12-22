@@ -2,7 +2,7 @@
 import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { neverFails } from "../run/adapters/run/plan-file.js";
-import { checkAllowed } from "../run/core/config/allow-list.js";
+import { checkAllowed } from "../guards/allow-list.js";
 
 interface Scan {
   words: string[];

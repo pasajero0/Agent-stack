@@ -1,6 +1,6 @@
 /** What a role may write: the kind of each changed file against `writes` in the roles file, then the rules against the base. */
-import { isTestFile } from "../run/blocks/check/frozen-config.js";
-import { named } from "../run/blocks/check/frozen-manifest.js";
+import { isTestFile } from "./frozen-config.js";
+import { named } from "./frozen-manifest.js";
 import { writesCode } from "../switchboard/rules.js";
 import { WRITE, type WriteWord } from "../switchboard/words.js";
 import { configChanges } from "./configs.js";

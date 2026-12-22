@@ -7,8 +7,8 @@
  */
 import { join } from "node:path";
 import { existsOnRef } from "../adapters/git/git.js";
-import { isTestFile, kindOf } from "../run/blocks/check/frozen-config.js";
-import { named } from "../run/blocks/check/frozen-manifest.js";
+import { isTestFile, kindOf } from "./frozen-config.js";
+import { named } from "./frozen-manifest.js";
 
 /** What marks a test file (`globs`), and the old test files that a human allowed to change. */
 interface TestRules {

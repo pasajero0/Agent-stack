@@ -181,9 +181,12 @@ Layer: guards takes switchboard
 
 - `acceptance-mark.ts` — The acceptance mark of a run (`.agents/accepted/<run-id>.json`, written only by `agent-stack accept`) and the checks of a gated start against it.
 - `accepted-norms.ts` — The norms a human accepted: `.agents/accepted/norms.json`.
+- `allow-list.ts` — The calls of the allow list (allow1, ADR-0002): `.claude/bin/allowed`, the one matcher, with spawnSync (no shell, a 10 s limit).
 - `allowed-tests.ts` — The old test files that a human allowed a task to change: `.agents/accepted/<run-id>.tests.json`, written only by `agent-stack resume --allow-test`.
 - `configs.ts` — Rule of check configs and manifests: a task does not change what the checks run or which packages it uses.
 - `deletions.ts` — Rule of deletion: a role does not delete or rename a file.
+- `frozen-config.ts` — Which files are check configs, and which changes to a test runner config only list new test files.
+- `frozen-manifest.ts` — What changed in a package manifest, and the text helpers of the change lines.
 - `guard-check.ts` — Is the guard of the switchboard in force?
 - `human.ts` — The one check that a command is run by a human at a terminal: `accept` and `resume` share it.
 - `machine.ts` — What a run of the runner does for the machine: it does not sleep (keep awake), no process of the run lives after it (cleanup), and an overloaded machine is not loaded more (load wait).
@@ -538,6 +541,7 @@ Layer: helpers take nothing
 
 - `ask-human.ts` — Asks the human one question at the terminal and gives the answer.
 - `driver-targets.ts` — The targets of the driver (`gates.json → driverTargets`, slo1 D3).
+- `glob-match.ts` — The glob matcher of the check configs and of the lint file patterns.
 - `is-record.ts` — A plain object: not null, not an array.
 - `logger.ts` — The console output helpers: coloured log lines, the banner and the spinner.
 - `out-of.ts` — The line writer of a command: its `out` option, else `console.log`.
@@ -555,10 +559,9 @@ Layer: helpers take nothing
 - src/adapters/env → src/adapters/git: 1
 - src/adapters/git → src/shared: 1
 - src/adapters/prompts → src/shared: 2
-- src/checks → src/guards: 4
+- src/checks → src/guards: 7
 - src/checks → src/run/adapters/run: 2
 - src/checks → src/run/blocks/check: 4
-- src/checks → src/run/core/config: 3
 - src/checks → src/switchboard: 3
 - src/claude → src/detect: 1
 - src/claude → src/guards: 1
@@ -586,13 +589,12 @@ Layer: helpers take nothing
 - src/commands → src/usage: 4
 - src/commands → src/utils: 22
 - src/detect → src/utils: 1
-- src/guards → src/adapters/git: 9
+- src/guards → src/adapters/git: 11
 - src/guards → src/adapters/load: 1
 - src/guards → src/adapters/process: 3
-- src/guards → src/run/blocks/check: 10
 - src/guards → src/shared: 4
 - src/guards → src/switchboard: 4
-- src/guards → src/utils: 7
+- src/guards → src/utils: 10
 - src/journal → src/adapters/env: 1
 - src/journal → src/adapters/git: 1
 - src/journal → src/shared: 1
@@ -603,9 +605,8 @@ Layer: helpers take nothing
 - src/roles → src/adapters/git: 2
 - src/roles → src/adapters/process: 1
 - src/roles → src/adapters/prompts: 2
-- src/roles → src/guards: 3
+- src/roles → src/guards: 4
 - src/roles → src/run/adapters/prompts: 1
-- src/roles → src/run/core/config: 1
 - src/roles → src/run/core/rules: 3
 - src/roles → src/switchboard: 6
 - src/roles → src/utils: 1
@@ -645,7 +646,7 @@ Layer: helpers take nothing
 - src/run/blocks/check → src/run/core/rules: 2
 - src/run/blocks/check → src/run/core/run-file: 1
 - src/run/blocks/check → src/shared: 5
-- src/run/blocks/check → src/utils: 2
+- src/run/blocks/check → src/utils: 3
 - src/run/blocks/gate → src/run/adapters/run: 2
 - src/run/blocks/gate → src/run/core/rules: 2
 - src/run/blocks/gate → src/shared: 2
@@ -774,7 +775,7 @@ Files allowed to call `recordGate`:
 
 - one-entry violations: 0
 - files without a header: 0
-- duplicate rule list pairs: 0
+- duplicate rule list pairs: 3
 - blocks without a test that names them: 4
 
 ## Other folders

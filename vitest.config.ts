@@ -15,6 +15,9 @@ const SLOW = [
   "tests/docs/glossary-words.test.ts",
   "tests/run/q1-limit-answers.test.ts",
   "tests/run/frozen.test.ts",
+  // driverout1: the copies of the cases of frozen.test.ts in the guards, each with a git repository per test.
+  "tests/guards/frozen-config.test.ts",
+  "tests/guards/frozen-manifest.test.ts",
   // Q1: the spec-approve card tests drive whole runs.
   "tests/run/spec-review-loop.test.ts",
   "tests/adapters/git.test.ts",

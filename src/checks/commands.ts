@@ -2,7 +2,7 @@
 import { failingText, lintRuns, runCheck } from "../run/blocks/check/checks.js";
 import { cannotAnalyse, directImporters, relatedCommand, relatedSources } from "../run/blocks/check/related-files.js";
 import { changedFiles, splitFileCommand } from "../run/blocks/check/test-files.js";
-import { checkAllowed } from "../run/core/config/allow-list.js";
+import { checkAllowed } from "../guards/allow-list.js";
 import { NORMS, PLAN_CHECK, TASK_VERIFY } from "../switchboard/words.js";
 import { ownerMark } from "../guards/machine.js";
 import { healthMissing, HEALTH_SCRIPT, normsEnd, type HealthRun } from "./norms.js";
