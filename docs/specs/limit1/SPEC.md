@@ -255,7 +255,7 @@ of a task ($5), of a spec and a plan ($10) and of a story ($40); the other three
   the dollar is a computed price by the list price, not a bill; no key means no limit; the stop `cost-limit` and how to go on
   with `resume --more-usd <n>`; the story checks its limit only between runs, and a human raises it in `story.json`; the
   four token columns of `--csv` and `unknown`.
-- `CHANGELOG.md`, entry 0.7.3: the cost limit, the stop `cost-limit`, `--more-usd`, the token columns of `stats --csv`.
+- `CHANGELOG.md`, entry 0.7.4: the cost limit, the stop `cost-limit`, `--more-usd`, the token columns of `stats --csv`.
 - `docs/GLOSSARY.md`: entries **Cost limit** and **Computed price**; at **Resume** the switch `--more-usd`; at
   **Story (runner)** its cost limit.
 
@@ -281,3 +281,4 @@ not count. Full test groups run only on CI. Live, once, in the Owner's terminal:
   no `story --more-usd`; no per-run warning; money in whole units of $0.0001; the order of the build and the old tests that
   change are named; criteria for an unreadable added money file, a plain `resume`, an end run at the limit and `--from`.
 - 2026-12-22: the Owner accepted the spec; the default limits are decided (Open question 1).
+- 2026-12-22: the Owner moved the build of this spec from 0.7.3 to 0.7.4. Until then a run has no money limit.
