@@ -22,7 +22,7 @@ every code edit for the stage. So the spec must be good enough to build from wit
 
 ## Size budget
 
-Size the spec to the task. By the size confirmed at the answers gate:
+Size the spec to the task. By the size of the work, as the user confirmed it:
 
 | Size | At most |
 | --- | --- |
@@ -36,8 +36,8 @@ Cut first:
 - extra criteria: one criterion per behaviour, edge cases as sub-points;
 - a section that only restates the task.
 
-The budget is soft. If you go over it, write one line `Over budget: <why>` in the spec. The driver does not
-refuse a spec for size; the spec-approve card shows the line count, the criteria count, the budget and your line.
+The budget is soft. If you go over it, write one line `Over budget: <why>` in the spec. No program refuses a
+spec for size: at the hand over, tell the human the line count, the criteria count, the budget and your line.
 
 ## Steps (full spec)
 
@@ -75,7 +75,6 @@ refuse a spec for size; the spec-approve card shows the line count, the criteria
 7. **Review.** Run `.claude/bin/trace --terms <stage>` and fix what it names. Then review by one fixed loop.
    Say the pass in words each time: "full pass 1 of 3". Red means a critical finding; warnings and suggestions
    are the notes. The two review files live in the stage folder `.claude/tmp/<stage>/`, in chat.
-   Under the driver, return the excerpts, full passes and findings in your answer; the driver writes the two files; write nothing under .claude/.
    1. **Excerpts once.** Before you write, put the code and doc excerpts the spec stands on into
       `spec-excerpts.md` in the stage folder `.claude/tmp/<stage>/`, each with its path and line numbers. After that, you and the
       `spec-reviewer` read that file, not the code. Once, in the first full pass, the reviewer may name files
@@ -100,8 +99,7 @@ refuse a spec for size; the spec-approve card shows the line count, the criteria
 8. **Hand over.** Read `specFlow` in `.claude/gates.json` (missing means `merge`).
    - **`branch`:** commit the spec on the current branch and tell the human it is ready. The human's approval
      in the chat replaces the merge; plan and code follow on the same branch. Never on the base branch.
-     By hand (no driver), spec-gate takes the stage from the branch name, so name the branch after the stage
-     (`<stage>-<name>`); a run of the driver gives the stage itself.
+     spec-gate takes the stage from the branch name, so name the branch after the stage (`<stage>-<name>`).
    - **`merge`:** commit the spec (and its ADRs) on a branch `spec/<stage>` and tell the human it is ready:
      - **with a remote:** they push, open the MR, review and merge. Never push yourself.
      - **local only** (no `origin/<base>`): the human reviews the branch and merges it into the local base
@@ -117,8 +115,8 @@ Requirements change; the spec must stay true. Change it in the stage branch, **b
 
 1. Edit the criterion in place (do not leave the old one beside it) and add an entry under "## Changes":
    date — what changed (AC ids) — why (link the ADR if it was a decision).
-2. Commit it alone: `docs(<stage>): spec — <what changed>` (the form the driver uses; `spec:` is no Conventional
-   Commits type, so commitlint refuses it).
+2. Commit it alone: `docs(<stage>): spec — <what changed>` (`spec:` is no Conventional Commits type, so commitlint
+   refuses it).
 3. Then update the tests for the changed criteria (they must fail first), then the code.
 
 The spec-gate enforces the order: code is closed while the spec has uncommitted edits, or when it differs

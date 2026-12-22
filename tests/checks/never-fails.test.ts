@@ -1,5 +1,6 @@
 /** The cases of the driver tests (plan-file, prompts, taskplan1-brief) that pin src/checks/never-fails.ts. */
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { neverFails } from "../../src/checks/never-fails.js";
 
 describe("neverFails", () => {
@@ -48,4 +49,28 @@ describe("neverFails", () => {
   it("taskplan1 AC-7: a verify that never fails is found", () => {
     expect(neverFails("pnpm vitest run a.test.ts; true")).toBe("; true");
   });
+});
+
+describe("the plan skill and neverFails", () => {
+  const skill = readFileSync(new URL("../../templates/claude/skills/plan/SKILL.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const rule = /\*\*`verify` must be able to fail\.\*\*(.*?)such a command/.exec(skill)?.[1] ?? "";
+  const lastLine = /no last line (.*)$/.exec(rule)?.[1] ?? "";
+  const names = (text: string): string[] => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]!.replace(/\\\|/g, "|"));
+  const inline = names(rule.slice(0, rule.length - lastLine.length));
+
+  it("driverout1 AC-5: the skill names at least the forms it named before", () => {
+    expect(inline.length).toBeGreaterThanOrEqual(10);
+    expect(names(lastLine).length).toBeGreaterThanOrEqual(2);
+  });
+
+  for (const form of inline) {
+    it(`driverout1 AC-5: the form ${form} that the plan skill names is refused`, () => {
+      expect(neverFails(`pnpm test ${form}`)).not.toBeNull();
+    });
+  }
+  for (const form of names(lastLine)) {
+    it(`driverout1 AC-5: a last line ${form}, as the plan skill names it, is refused`, () => {
+      expect(neverFails(`pnpm test\n${form}`)).not.toBeNull();
+    });
+  }
 });
