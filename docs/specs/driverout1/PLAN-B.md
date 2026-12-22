@@ -394,7 +394,8 @@ Verify: pnpm vitest run tests/arch/driverout1-words.test.ts
 
 ## Needs a human decision (needsHumanDecision)
 
-Until the Owner says otherwise, the tasks follow the answer after each arrow.
+**Decided:** on 22/12/2026 the Owner said yes to all three decisions below, in the chat. The yes for Task 11 is separate and
+is not given yet.
 
 1. **Cuts before the removal.** D1 puts every cut and every home in a runner folder after the removal commit. This plan
    changes that order: it makes them before it, with temporary copies. → Yes: the removal is then only deletes, and each step

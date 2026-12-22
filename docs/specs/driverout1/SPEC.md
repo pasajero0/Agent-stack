@@ -276,3 +276,8 @@ whether the driver test files of `tests/eval/` also hold runner cases; the answe
 - 2026-12-22 — after the independent review: two phases (D1) and the deviation from ADR 0020 (D2); the lock stays (D3);
   `routing` and `codeBy` stay (D4, D5); no new `update` line (D6); homes table split by phase and filled; inventory of the
   other files; named test assertions that change; the implementer rules (AC-15); CI step `test:procs`; local checks only.
+- 2026-12-22: the Owner accepted the spec with the recommended answers of its open questions, and three amendments
+  (`PLAN-B.md`, "Needs a human decision"). They win over the text above where the two differ. (1) D1: the cuts and the homes
+  in runner folders are built before the removal commit, with temporary copies. (2) Homes of phase B: `leftovers.ts` and
+  `process-watch.ts` are cut, `time.ts` goes with the driver, `gates-raw.ts` is copied, `engine-fixture.ts` goes with the
+  driver. (3) AC-5: the old tests that may change are the full list of the plan.
