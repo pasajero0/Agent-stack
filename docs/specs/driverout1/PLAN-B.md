@@ -102,7 +102,9 @@ word "driverout1" in the commit body; Task 11 removes it.
 3. **A copied function keeps its body.** Change only imports, and drop only names that nothing outside the driver calls. Copy
    the test cases that pin it with the same titles into the mirror folder.
 4. An old test outside `tests/run/` changes only its import paths, unless the task names the assertion.
-5. Before the commit, each of these exits 0: `pnpm typecheck`, `pnpm check:deps`, `pnpm check:dead`, `pnpm lint`; the
+5. A new file in a runner folder that holds a path, a model or a number needs an entry with a reason in `EXCEPTIONS` of
+   `tests/guards/fixed-in-code.test.ts`; run that test in every task (added after Task 1, defect 235).
+   Before the commit, each of these exits 0: `pnpm typecheck`, `pnpm check:deps`, `pnpm check:dead`, `pnpm lint`; the
    `Verify:`; each changed or new test file of the fast group by name;
    `pnpm vitest run tests/arch tests/docs tests/runner/layers.test.ts`. Never a whole folder but `tests/arch` and `tests/docs`.
    A changed or new **slow** test file is run by name too, if it does not start the driver. If it starts the driver, only
@@ -229,6 +231,7 @@ Text: Some files of `tests/run/` hold the only tests of code that stays. Without
   To `tests/shared/`: `env.test.ts` and `engine-env.test.ts` (`toolVersion`), `scout-routing.test.ts` (`checkRouting`), `skip-marks.test.ts` (`SKIP_MARKS`, `CHEAT_PATTERNS`; the comment `src/shared/skip-marks.ts:4` takes the new path). A copy of an `engine-*` file gets a name without `engine-`.
   To `tests/commands/` (new folder): `clean-deprecated-delayed.test.ts`, and from `metrics-command`, `metrics2-command` and `metrics-tasks` the cases of a failed write and of temp file plus rename, for the three tables that stay.
   `normaliseHeader`: copy the case `task-ids.test.ts:43-47` to `tests/adapters/`, because `src/runner/steps.ts:96` uses it. `commitLines`: do not copy its cases; its one user is `runs.csv` (`src/commands/metrics.ts:100`), and Task 11 removes it.
+  Added after Task 2: the 13 parser cases of `tests/run/leftovers-read.test.ts` (`procName`, `etimeToAgeSec`, `parseMacList`, `psFailure`, `markReason`, `parseLinuxStat`) go to `tests/adapters/leftovers-read.test.ts` with the same titles. They test `src/adapters/process/proc-list.ts`, which stays. `pnpm check:dead` then names up to 7 exports that only these tests use: import the names from `proc-list.ts` and add each to the baseline `deadEntries`, listed in the commit body. Do not drop the tests.
   First check: `pnpm vitest list` with the new files shows each title in the group it had; `SLOW` gets the new path of each moved slow test. `scripts/arch-baseline.json` `testsLeakTemp` and `eslint-suppressions.json` follow a moved file.
   If another export of kept code turns out to have only driver users, do not copy its tests. List it in the commit body: the export goes in Task 11.
   New test file `tests/arch/driverout1-b-kept-tests.test.ts`: `driverout1 AC-5: each source file of src/adapters and src/shared that tests/run tested on 22/12 has a test outside tests/run that imports it` (the table of file pairs is in the test); `driverout1 AC-3: tests/adapters, tests/shared, tests/helpers and tests/commands import nothing from src/run or tests/run`.

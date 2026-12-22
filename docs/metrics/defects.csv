@@ -233,3 +233,4 @@ format,number,date,cause,class,guarded,release,escaped
 1,232,18/12,brief-not-checked-against-real-config,design,yes,0.7.2,no
 1,233,18/12,brief-not-checked-against-real-config,process,yes,0.7.2,no
 1,234,22/12,brief-not-checked-against-real-config,process,no,0.7.3,no
+1,235,22/12,commit-not-gated-on-test,process,no,0.7.3,no
