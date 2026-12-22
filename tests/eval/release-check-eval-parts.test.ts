@@ -88,10 +88,6 @@ describe("relcheck1: the eval runner parts and the story sample", () => {
       usd: 6,
       text: "8 tasks × 3 tries = 24 tries, about $6.00 with the real claude, through the runner.",
     });
-    const plain = estimateOf(5, 3, false);
-    expect(plain.tries).toBe(15);
-    expect(plain.usd).toBeCloseTo(1.5);
-    expect(plain.text).toBe("5 tasks × 3 tries = 15 tries, about $1.50 with the real claude.");
     expect(estimateOf(1, 1, true).text).toBe("1 task × 1 try = 1 try, about $0.25 with the real claude, through the runner.");
   });
 

@@ -9,6 +9,7 @@ const VALID = {
   fixture: "fixture",
   check: "true",
   expect: "finished",
+  runner: { expect: "done" },
 };
 
 /** Write <dir>/<id>/task.json (an object is stringified) and a fixture folder with one file. */
@@ -97,7 +98,7 @@ describe("eval runner refuses a bad task.json", () => {
   });
 
   it("evals1 AC-8: an unknown key with a control character prints it with ?, and no value is quoted", () => {
-    const got = run("t-5", `{"mode":"task","description":"SECRET-VALUE","fixture":"fixture","check":"true","expect":"finished","bad\\u0007key":"SECRET"}`);
+    const got = run("t-5", `{"mode":"task","description":"SECRET-VALUE","fixture":"fixture","check":"true","expect":"finished","runner":{"expect":"done"},"bad\\u0007key":"SECRET"}`);
     expect(got).toEqual(["t-5/task.json: unknown key bad?key"]);
   });
 

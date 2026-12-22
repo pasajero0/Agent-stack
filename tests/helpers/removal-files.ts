@@ -1,7 +1,7 @@
 /** The test files that still import the driver until it leaves the package (driverout1 Task 11): one list for every test. */
 
 /** The eval tests of the driver. */
-export const DRIVER_EVAL = ["answers", "cell", "cleanup-off", "driver-tries"].map((n) => `tests/eval/${n}.test.ts`);
+const DRIVER_EVAL = ["answers", "cell", "cleanup-off", "driver-tries"].map((n) => `tests/eval/${n}.test.ts`);
 
 /** The test files that the removal (Task 11) deletes; a listed file that is gone later is fine. */
 export const REMOVED = [

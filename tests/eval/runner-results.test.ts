@@ -1,6 +1,7 @@
 /** Item 7 of brief 22: the results file says which program ran, and `evals:check` and the metrics table still read it. */
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { evalsTable } from "../../src/journal/evals-table.js";
 import { runEval, tempDir } from "./helpers.js";
@@ -25,9 +26,16 @@ describe("eval results file of the runner", () => {
   });
 
   it("22.7: a run of the driver has no program key, which reads as the driver", () => {
-    const r = runEval(["--tasks-dir", runnerTasks(["a"]), "--k", "1", "--yes"], { script: stubRoot(), env: stubEnv([], 0) });
-    const file = readdirSync(r.outDir).find((f) => f.endsWith(".json")) ?? "";
-    expect(Object.keys(JSON.parse(readFileSync(join(r.outDir, file), "utf8")) as Json)).not.toContain("program");
+    // A stored results file of a driver run: no eval writes one now.
+    const name = "2026-11-25-000920.json";
+    const stored = fileURLToPath(new URL(`../../evals/results/${name}`, import.meta.url));
+    expect(Object.keys(JSON.parse(readFileSync(stored, "utf8")) as Json)).not.toContain("program");
+    const project = tempDir();
+    mkdirSync(join(project, "evals", "results"), { recursive: true });
+    copyFileSync(stored, join(project, "evals", "results", name));
+    const table = evalsTable(project);
+    expect(table.skipped).toEqual([]);
+    expect(table.rows).toHaveLength(1);
   });
 
   it("22.7: the metrics table reads a file of the runner as one row", () => {
