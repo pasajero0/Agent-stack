@@ -261,6 +261,22 @@ Text: Prove that nothing outside the driver needs it. Follow "The way of every t
   New test file `tests/arch/driverout1-b-wall.test.ts`: `driverout1 AC-3: outside src/run and tests/run only cli.ts, run.ts, metrics.ts and metrics-end.ts, metrics2-readme.test.ts and the test files of the removal import driver code` (uses `runImports` over `src/` and `tests/`; the allow list may only be a superset, so the test stays green after the removal); `driverout1 AC-3: a runner folder that imports src/run as a value breaks the layer check` (temp tree, as in `tests/runner/layers.test.ts`); `driverout1 AC-4: each path in the rows of "Where a new thing goes" exists and none is under src/run`. The last test reads only that table: `### Layers` (:13-19) still names the driver until Task 15a, and `### Blocks and entry functions` (:42-44) until Task 11.
 Verify: pnpm vitest run tests/arch/driverout1-b-wall.test.ts
 
+## Task 10b: kept tests hold the rules that only driver tests held
+Workflow: task
+Criteria: AC-5, AC-14
+Text: Added after the review of the tests of tasks 1 to 10 (120 small breaks of kept code in a copy without the driver; 36 stayed green). Tests only, no change of `src/`. Each new case is proved: break the named line, see the case fail for that reason, put the line back. The proof never breaks code of `src/adapters/process/` or a stop, kill or signal line.
+  Must be there before Task 11:
+  1. `tests/adapters/claude.test.ts`: `callClaude` with a small `quietMs` and the `quietAfterToolsMs` of the fake: a closed Read gives `quiet`; an open Bash gives `ok`; a closed Bash gives `quiet` (the last one has no test today).
+  2. A `claudeRoles` case with a small `quietTimeoutMin` and one with a small `stepTimeoutMin`: `src/roles/call-role.ts:122-123` pass both.
+  3. `tests/roles/answer-parse.test.ts`: `verifyProves: false` with no criteria does not block.
+  4. The runner stops a silent check at `checkSilentMin` and the reason names that key (pattern: "9: a command over the time limit" in `tests/runner/workflow-safety.test.ts`).
+  5. A red check that prints `FAIL x` and then 60 lines: the reason for the next attempt contains `FAIL x`.
+  6. `commitPaths(["a.txt"])` with `b.txt` staged: only `a.txt` is in the commit.
+  Short cases, one each: `related-files.ts` a failed `git ls-files` throws; `allow-list.ts` exit 1 with no `refused: ` line is a failed check; `lock-file.ts` a malformed run id, and a link error other than EEXIST; `answer-schemas.ts` the types of `needsHumanDecision` and `finding.line`; `answer.ts` the note of an unclear spec; `frozen-manifest.ts` `peerDependencies`; `frozen-config.ts` `tox.ini`, a glob entry, a `../` entry; `routing-check.ts` an unknown key inside a tier.
+  Repairs of tests: `tests/adapters/progress.test.ts:23` gets a second result event, so its title is true; the `killGroup` case for pid 1 uses a spy on `process.kill`, so a broken guard cannot signal the processes of the user; `tests/adapters/strip-frontmatter.test.ts:10` and `tempDir` of `tests/eval/helpers.ts:34` remove their temp folders.
+  If a new case is red on the code as it is, stop and report: that is a defect, not a test to change.
+Verify: pnpm vitest run tests/adapters/claude.test.ts
+
 ## Task 11: THE REMOVAL COMMIT, the driver leaves the package (waits for the Owner's yes)
 Workflow: task
 Criteria: AC-2, AC-6, AC-8
@@ -287,7 +303,7 @@ Verify: pnpm vitest run tests/arch/driverout1-removed.test.ts
 ## Task 11b: kept files lose the functions that only the driver called
 Workflow: task
 Criteria: AC-2
-Text: Added after the review of tasks 1 to 10. The Owner sees the list of this task together with the list of Task 11, and one yes covers both. A function of kept code with no caller in `src/`, only in tests, goes with the test cases that call only it. Known: `baseRef`, `branchExists`, `checkout`, `createBranch`, `diffLines`, `diffStat`, `restorePaths`, `slugify`, `softReset` of `src/adapters/git/git.ts`; `loadSkill` of `prompt-load.ts`; `requireHarness` of `src/shared/command.ts` (then its text leaves Task 17). An export that a test needs to reach code that runs stays, with its entry in `deadEntries` (for example `metricsCommand`, the parsers of `proc-list.ts`). The commit body names each function and each test title that goes.
+Text: Added after the review of tasks 1 to 10. The Owner sees the list of this task together with the list of Task 11, and one yes covers both. A function of kept code with no caller in `src/`, only in tests, goes with the test cases that call only it. Known: `baseRef`, `branchExists`, `checkout`, `createBranch`, `diffLines`, `diffStat`, `restorePaths`, `slugify`, `softReset` of `src/adapters/git/git.ts`; `loadSkill` of `prompt-load.ts`; `requireHarness` of `src/shared/command.ts` (then its text leaves Task 17). Also `commands.related` and `commands.full` of `src/switchboard/run-config.ts:144-145`: no kept code reads the two values; confirm it with a grep before they go. An export that a test needs to reach code that runs stays, with its entry in `deadEntries` (for example `metricsCommand`, the parsers of `proc-list.ts`). The commit body names each function and each test title that goes.
 Verify: pnpm check:dead
 
 ## Task 12: the eval runner starts only the runner
@@ -443,6 +459,11 @@ is not given yet.
    | `tests/eval/{runner-flag,runner-results}.test.ts` | 45-46 and "22.1: with no flag" / "22.7: a run of the driver" (the last two added in Task 9, after the Owner's yes) | 12 |
    | `tests/runner/workflow-safety.test.ts` | 12-13, 24-25: the refusal of a missing `routing`, which AC-10 removes (found by Task 3, added after the Owner's yes) | 3 |
    | `tests/runner/layers.test.ts` | 103-135 | 10 |
+   | `tests/docs/allow1-docs.test.ts` | 26, 31: the new folder of `allow-list.ts` (found by the review, after the Owner's yes) | 4a |
+   | `tests/child-env.test.ts` | 15: the new path of a moved test (found by the review, after the Owner's yes) | 8 |
+   | `tests/guards/fixed-in-code.test.ts` | new exceptions for the constants that moved out of `src/run`, each with its reason (found by the review, after the Owner's yes) | 3-6 |
+   | `tests/claude/q1-gates-schema.test.ts` | the exemption `top.add("language")`: no code of the runner reads the key (found by the review, after the Owner's yes) | 7 |
+   | `tests/claude/q1-run-settings.test.ts` | "cycle1 AC-12: update adds run.attempts and never reviewSkip" is gone and DEFAULTS has no driver keys (found by the review, after the Owner's yes) | 7 |
    | `tests/arch/taskplan1-card.test.ts` | 55-69, 71-96 / 38-39 / 35, 46 | 10 / 11 / 15a |
    | `tests/docs/metrics1-readme.test.ts` | the whole file goes | 11 |
    | `tests/docs/{metrics2-readme,glossary-words,one-name}.test.ts` | entries of the driver | 11, 13, 15b, 17 |
