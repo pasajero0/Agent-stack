@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { isRecord } from "../../../utils/is-record.js";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { git } from "../git/git.js";
 import { plansStory } from "../../core/config/modes.js";
 import { newPlanPath, OLD_PLAN_FILE, PLAN_FILE, planPath, stageTmp } from "../../core/config/plan-path.js";
@@ -14,7 +14,7 @@ import { isReservedId } from "../../core/rules/task-ids.js";
 import { criterionText } from "../prompts/prompts.js";
 import type { RunFile } from "../../core/types/types.js";
 import type { RunConfig } from "../../core/types/types-modules.js";
-import { commandName } from "../../core/config/command.js";
+import { commandName } from "../../../shared/command.js";
 import { COMPLEXITIES, TIERS } from "../../../shared/routing-check.js";
 import type { Complexity, Tier } from "./context.js";
 

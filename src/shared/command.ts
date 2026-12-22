@@ -5,8 +5,8 @@
 import { execFileSync } from "node:child_process";
 import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, delimiter, isAbsolute, join, sep } from "node:path";
-import { toolVersion } from "../../../shared/tool-version.js";
-import { RunError } from "../rules/errors.js";
+import { toolVersion } from "./tool-version.js";
+import { RunError } from "./errors.js";
 
 /**
  * The lowest harness this driver runs with (AC-72). 0.6.0 brought `.claude/bin/allowed`, which the driver calls

@@ -1,8 +1,8 @@
 /** What the prompt builders share: loading the project's skills and agents, and wrapping data. Spec: docs/specs/v04/SPEC.md, "Role prompts". */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { RunError } from "../../core/rules/errors.js";
-import { commandName } from "../../core/config/command.js";
+import { RunError } from "../../../shared/errors.js";
+import { commandName } from "../../../shared/command.js";
 
 /** The notice that tells a role the tagged text is data. Throws on an empty tag list. */
 export function dataNotice(tags: string[], extra: string[] = []): string {

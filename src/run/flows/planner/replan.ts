@@ -9,7 +9,7 @@
 import { copyFileSync, existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join, relative } from "node:path";
 import { isRecord } from "../../../utils/is-record.js";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { writeRun } from "../../core/run-file/store.js";
 import { isFixId, isTaskDone } from "../../core/rules/task-ids.js";
 import type { CycleRecord } from "../../core/types/types.js";

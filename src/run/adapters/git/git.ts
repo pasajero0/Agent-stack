@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 
 const TMP_DIR = ".claude/tmp";
 const TMP_EXCLUDE = `:(exclude)${TMP_DIR}`;

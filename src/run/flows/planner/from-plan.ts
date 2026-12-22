@@ -5,10 +5,10 @@
  */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { branchExists, git, slugify } from "../../adapters/git/git.js";
 import type { RunFile } from "../../core/types/types.js";
-import { commandName } from "../../core/config/command.js";
+import { commandName } from "../../../shared/command.js";
 import { newTask, type StartInput, type StartPlan } from "../../adapters/run/context.js";
 import { trackedPlanPath } from "./plan-commit.js";
 import { deletePlan, newPlanPath, parsePlan, specPath } from "../../adapters/run/plan-file.js";

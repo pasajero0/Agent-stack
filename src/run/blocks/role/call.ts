@@ -4,7 +4,7 @@
  * `RunError` (`oneCall`, scout1 AC-10). The fuse, the limits and the one call itself are in `call-limits.ts` and
  * `call-attempt.ts`.
  */
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import type { Model } from "../../adapters/claude/types.js";
 import type { Role } from "../../core/types/types.js";
 import { callOnce } from "./call-attempt.js";

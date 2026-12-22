@@ -5,7 +5,7 @@
 import { loadRunConfig } from "../../core/config/config.js";
 import { requireAllowedAtStart } from "../../core/config/allow-list.js";
 import { requireSameFlow } from "../../core/config/spec-flow.js";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { branchExists, createBranch, currentBranch } from "../../adapters/git/git.js";
 import { acquireLock, pidAlive, readLock, readRunStrict, takeOverLock, writeRun } from "../../core/run-file/store.js";
 import type { RunFile } from "../../core/types/types.js";
@@ -13,7 +13,7 @@ import { findTask } from "../../adapters/run/context.js";
 import type { ExitCode } from "./loop.js";
 import { parseNext } from "../../core/rules/transitions.js";
 import { requirePlanOnResume, specPath } from "../../adapters/run/plan-file.js";
-import { commandName, requireHarness } from "../../core/config/command.js";
+import { commandName, requireHarness } from "../../../shared/command.js";
 import { sweepAwake } from "../../adapters/process/keep-awake.js";
 import { cleanUpDeadDriver } from "../../adapters/process/child-watch.js";
 import { drive, guard, lockRefusal, modeSteps, refuseDirty, type EngineOptions } from "./drive.js";

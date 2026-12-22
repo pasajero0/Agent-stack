@@ -4,7 +4,7 @@
  * AC-5..AC-9, AC-13, AC-16, AC-22, AC-48, AC-49.
  */
 import { relative } from "node:path";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { clarifyPrompt } from "../../adapters/prompts/prompts.js";
 import { parseClarify } from "../../core/rules/schemas-parse.js";
 import { isFixId, isTaskDone } from "../../core/rules/task-ids.js";
@@ -21,7 +21,7 @@ import { stageOf } from "./spec-helpers.js";
 import { planHandlers } from "./steps-plan.js";
 import { specHandlers } from "./steps-spec.js";
 import { readMapLines, scout, scoutMapPath } from "./steps-scout.js";
-import { commandName } from "../../core/config/command.js";
+import { commandName } from "../../../shared/command.js";
 
 export { offeredStageId, stageIdProblem, usedStageIds } from "../gates/answers.js";
 

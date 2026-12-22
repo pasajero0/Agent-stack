@@ -5,7 +5,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { baseRef, commitPaths, commitSubject, git, headSha, normaliseHeader, restorePaths, softReset } from "../../adapters/git/git.js";
 import type { RunConfig } from "../../core/types/types-modules.js";
 import { resumeHint, type Ctx } from "../../adapters/run/context.js";

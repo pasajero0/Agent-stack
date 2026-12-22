@@ -9,7 +9,7 @@ import {
   selectPrompter,
   terminalPrompter,
 } from "../../src/run/adapters/run/gate.js";
-import { RunError } from "../../src/run/core/rules/errors.js";
+import { RunError } from "../../src/shared/errors.js";
 
 function tmpFile(content: string): string {
   const p = join(mkdtempSync(join(tmpdir(), "gate-")), "input.txt");

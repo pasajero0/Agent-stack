@@ -2,7 +2,7 @@
  * Gate cards: built once per gate, kept in the run file, printed for a person and given to a program as JSON.
  * Spec: docs/specs/v04/SPEC.md, Term "Gate card", Contract "Gate card", AC-68, AC-70.
  */
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import type { CardAnswer, CardGate, CardPrompt, GateCard } from "../../core/types/types.js";
 import type { Ctx } from "../../adapters/run/context.js";
 import { ask, NO_INPUT } from "./common.js";

@@ -3,7 +3,7 @@
  * AC-12, AC-40, AC-49. Undoing means: back to the branch, reset to the commit before the role, and restore or
  * remove the out-of-bounds paths.
  */
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { currentBranch, dirtyPaths, git, headSha, restorePaths, softReset } from "../../adapters/git/git.js";
 import type { RoleResult } from "./call.js";
 import { resumeHint, type Ctx } from "../../adapters/run/context.js";

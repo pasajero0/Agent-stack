@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { checkAllowed, checkFailed, cleanCommand } from "../../core/config/allow-list.js";
 import { runCheck, type CheckRun } from "./checks.js";
 import { isRecord } from "../../../utils/is-record.js";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { ownerValue } from "../../adapters/process/leftovers.js";
 import { cleanUpChild, watchChild, type ChildWatch } from "../../adapters/process/child-watch.js";
 import { Interrupted, resumeHint, type Ctx } from "../../adapters/run/context.js";

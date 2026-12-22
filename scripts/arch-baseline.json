@@ -42,7 +42,7 @@
     {"file":"src/detect/harness-params.ts","name":"forbiddenPmsFor"},
     {"file":"src/detect/harness-params.ts","name":"forgeFromRemote"},
     {"file":"src/run/blocks/check/checks.ts","name":"failingLines"},
-    {"file":"src/run/core/config/command.ts","name":"HARNESS_FLOOR"},
+    {"file":"src/shared/command.ts","name":"HARNESS_FLOOR"},
     {"file":"src/run/flows/task-cycle/checks.ts","name":"needsRerun"},
     {"file":"src/run/flows/task-cycle/implement.ts","name":"NETWORK_FEEDBACK"},
     {"file":"src/run/blocks/check/driver-check.ts","name":"checkResult"},

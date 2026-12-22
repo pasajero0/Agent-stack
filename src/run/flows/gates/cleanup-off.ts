@@ -3,12 +3,12 @@
  * a reason, the run stops here before the first step; `g` goes on (recorded in `run.gates`), `c` cancels.
  * It is not a step of the table: it runs before the loop and `run.next` stays where it was.
  */
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { nonePrompter } from "../../adapters/run/gate.js";
 import { writeRun } from "../../core/run-file/store.js";
 import type { CardAnswer } from "../../core/types/types.js";
 import { A, answerLoop, cardText, Facts, GateChanged, readAnswer, showCard } from "../../blocks/gate/card.js";
-import { commandName } from "../../core/config/command.js";
+import { commandName } from "../../../shared/command.js";
 import { resumeHint, type Ctx } from "../../adapters/run/context.js";
 import { answerSourceOf, ask, recordGate } from "../../blocks/gate/common.js";
 import { endRun } from "../runner/end-run.js";

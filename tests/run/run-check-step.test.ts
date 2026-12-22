@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CheckRun } from "../../src/run/blocks/check/checks.js";
 import type { Ctx } from "../../src/run/adapters/run/context.js";
 import { Interrupted } from "../../src/run/adapters/run/context.js";
-import { RunError } from "../../src/run/core/rules/errors.js";
+import { RunError } from "../../src/shared/errors.js";
 
 const next = vi.hoisted(() => ({ run: null as unknown }));
 vi.mock("../../src/run/blocks/check/checks.js", () => ({

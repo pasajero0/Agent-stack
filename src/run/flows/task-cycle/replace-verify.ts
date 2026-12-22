@@ -7,7 +7,7 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { checkAllowed, checkFailed } from "../../core/config/allow-list.js";
 import { isRecord } from "../../../utils/is-record.js";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { writeRun } from "../../core/run-file/store.js";
 import type { CycleRecord } from "../../core/types/types.js";
 import { invalid } from "../../blocks/gate/card.js";

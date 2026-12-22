@@ -15,7 +15,7 @@ import { neverFails } from "../../adapters/run/plan-file.js";
 import { cancelHint, resumeHint, type Ctx, type StepHandler } from "../../adapters/run/context.js";
 import { checkAllowed } from "../../core/config/allow-list.js";
 import { checkBrief, readBrief, renderBrief } from "../../core/rules/brief.js";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { parsePlanOut } from "../../core/rules/schemas-parse.js";
 import type { Brief, PlanOutput } from "../../core/rules/schemas.js";
 import { humanFeedback } from "../../blocks/gate/common.js";

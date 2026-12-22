@@ -2,7 +2,7 @@
  * The engine loop: the handler for `next` returns an event, the table gives the new `next`, the run file is
  * written, repeat. Ends at a gate without input (3), finished or cancelled (0), or a `RunError` (its code).
  */
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { nonePrompter } from "../../adapters/run/gate.js";
 import { readSpecFlow } from "../../core/config/config.js";
 import { requireSameFlow } from "../../core/config/spec-flow.js";

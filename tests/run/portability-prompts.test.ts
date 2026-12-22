@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { RunError } from "../../src/run/core/rules/errors.js";
+import { RunError } from "../../src/shared/errors.js";
 import { implementPrompt, reviewPrompt } from "../../src/run/adapters/prompts/prompts-task.js";
 
 const ROOT = new URL("../../", import.meta.url);

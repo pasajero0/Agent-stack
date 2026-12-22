@@ -3,7 +3,7 @@
  * AC-15, AC-24, AC-41. The steps live in cycle/; their helpers in task-core.ts.
  */
 import { failingText, type CheckRun } from "../../blocks/check/checks.js";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { resumeHint, type Ctx, type StepHandler } from "../../adapters/run/context.js";
 import { runCheckStep, type CheckNote } from "../../blocks/check/driver-check.js";
 import { settleLoad } from "../../adapters/load/load-guard.js";

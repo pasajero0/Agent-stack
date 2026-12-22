@@ -2,7 +2,7 @@
  * What every gate uses: the prompter wait, the gate record, the comment after `r`, the human's feedback and the
  * cost line. Spec: "Gate input", AC-21, AC-32, AC-57, AC-62, AC-70. Task-mode gates reuse `ask` and `recordGate`.
  */
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { fixNumber } from "../../core/rules/task-ids.js";
 import type { AnswerSource, GateRecord, RunFile } from "../../core/types/types.js";
 import { fuseText } from "../../core/rules/fuse-text.js";

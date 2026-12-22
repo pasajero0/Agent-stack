@@ -19,7 +19,7 @@ import {
   lockedRunState,
   type RunFs,
 } from "../../src/run/core/run-file/store.js";
-import { RunError } from "../../src/run/core/rules/errors.js";
+import { RunError } from "../../src/shared/errors.js";
 import type { RunFile, CycleRecord } from "../../src/run/core/types/types.js";
 
 let dir: string;

@@ -5,7 +5,7 @@
  */
 import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { git, type GitResult } from "../../adapters/git/git.js";
 import { addTree, withTempIndex } from "../../adapters/git/git-index.js";
 import { DEFER_LIMITS, type DeferLimit } from "../../core/config/lists.js";

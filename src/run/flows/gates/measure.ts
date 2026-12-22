@@ -7,7 +7,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { git, headSha } from "../../adapters/git/git.js";
 import { hasTaskCommit, isFixId } from "../../core/rules/task-ids.js";
 import type { CardAnswer, MeasureName, MeasureResult, Measures } from "../../core/types/types.js";

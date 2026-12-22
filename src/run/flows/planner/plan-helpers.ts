@@ -4,7 +4,7 @@
  * AC-18.
  */
 import { allowedList, checkFailed } from "../../core/config/allow-list.js";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { isRisky } from "../../adapters/prompts/prompts.js";
 import type { Routing } from "../../core/types/types.js";
 import { parseRoute, type Route } from "../../../shared/routing-check.js";

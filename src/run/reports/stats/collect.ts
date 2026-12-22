@@ -1,7 +1,7 @@
 /** Collect every run folder for `run --stats` (spec stats1, AC-2, AC-9, AC-12, AC-18, AC-20). Read-only. */
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { isRunId, pidAlive, readLock, readRunStrict, runDir } from "../../core/run-file/store.js";
 import type { Role, RunFile } from "../../core/types/types.js";
 import { CALL_KINDS, emptyRole, type RoleCalls, type RunCalls, readCalls } from "./calls.js";

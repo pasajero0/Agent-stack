@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-import { RunError } from "../../src/run/core/rules/errors.js";
+import { RunError } from "../../src/shared/errors.js";
 import { NEVER_FAILS_NAMES, neverFails } from "../../src/run/adapters/run/plan-file.js";
 import { clarifyPrompt, criterionText, isRisky, planPrompt, specPrompt } from "../../src/run/adapters/prompts/prompts.js";
 import { loadAgent, loadSkill } from "../../src/run/adapters/prompts/prompt-load.js";

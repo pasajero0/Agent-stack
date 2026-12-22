@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupProjects, git, write } from "../hooks/fixture.js";
 import { resumeRun } from "../../src/run/flows/runner/index.js";
-import { commandName } from "../../src/run/core/config/command.js";
+import { commandName } from "../../src/shared/command.js";
 import { readPlan } from "../../src/run/adapters/run/plan-file.js";
 import { loadRunConfig } from "../../src/run/core/config/config.js";
-import { RunError } from "../../src/run/core/rules/errors.js";
+import { RunError } from "../../src/shared/errors.js";
 import { makeFakeExecutable, text, type Json, type Repo, repo } from "./engine-fixture.js";
 import { patchRun, plan, planSubtasks, STAGE, TASKS_PATH, toPlanApprove, TWO_TASKS, WORK_BRANCH, type PlanSubtask } from "./engine-story-fixture.js";
 

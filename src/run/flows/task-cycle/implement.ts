@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../../utils/is-record.js";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { toLimit } from "../../core/rules/to-limit.js";
 import { currentBranch, git, headSha, softReset } from "../../adapters/git/git.js";
 import { conflictText, implementPrompt } from "../../adapters/prompts/prompts-task.js";
@@ -24,7 +24,7 @@ import { failAttempt } from "./retry.js";
 import { runGenerators } from "./generate.js";
 import { taskNext } from "../../core/rules/transitions.js";
 import { specChanged, toSpecApprove } from "../planner/spec-change.js";
-import { commandName } from "../../core/config/command.js";
+import { commandName } from "../../../shared/command.js";
 
 const short = (sha: string): string => sha.slice(0, 7);
 const CONTINUE = "continue from `git status`.";

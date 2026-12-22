@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { loadRunConfig } from "../../src/run/core/config/config.js";
-import { RunError } from "../../src/run/core/rules/errors.js";
+import { RunError } from "../../src/shared/errors.js";
 import { readRunStrict, runDir } from "../../src/run/core/run-file/store.js";
 import { statsRun } from "../../src/run/reports/stats/run.js";
 

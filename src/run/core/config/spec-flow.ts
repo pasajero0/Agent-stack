@@ -4,8 +4,8 @@
  * - `merge` (the default, a team): the spec comes on `spec/<stage>`; merging it into the base branch approves it.
  * - `branch` (one person): spec, plan and code stay in the current branch; gate:spec-approve approves it.
  */
-import { RunError } from "../rules/errors.js";
-import { commandName } from "./command.js";
+import { RunError } from "../../../shared/errors.js";
+import { commandName } from "../../../shared/command.js";
 import type { SpecFlow } from "../types/types.js";
 
 export const SPEC_FLOWS = ["merge", "branch"] as const satisfies readonly SpecFlow[];

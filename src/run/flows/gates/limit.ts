@@ -5,7 +5,7 @@
 import { allowedList, checkFailed, listSource } from "../../core/config/allow-list.js";
 import { loadRunConfig } from "../../core/config/config.js";
 import { DEFER_LIMITS } from "../../core/config/lists.js";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import type { LimitReason, RunFile, CycleRecord } from "../../core/types/types.js";
 import { defersOffered, limitAnswers, limitPrompt, refusedFacts } from "./limit-card.js";
 import { planName, requirePlanOnResume } from "../../adapters/run/plan-file.js";

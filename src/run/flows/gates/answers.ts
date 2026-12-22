@@ -4,14 +4,14 @@
  */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { baseRef, branchExists, existsOnRef, git } from "../../adapters/git/git.js";
 import { SIZES, type Size } from "../../core/config/lists.js";
 import type { ClarifyOutput } from "../../core/rules/schemas.js";
 import { runDir } from "../../core/run-file/store.js";
 import type { AnswerRecord } from "../../core/types/types.js";
 import { A, decisionFacts, Facts, invalid, showCard, type CardInput } from "../../blocks/gate/card.js";
-import { commandName } from "../../core/config/command.js";
+import { commandName } from "../../../shared/command.js";
 import { resumeHint, type Ctx, type StepHandler } from "../../adapters/run/context.js";
 import { proposalOf } from "../planner/spec-helpers.js";
 import type { StepEvent } from "../../core/rules/transitions.js";

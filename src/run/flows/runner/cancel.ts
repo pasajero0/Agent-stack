@@ -2,11 +2,11 @@
  * `run --cancel`: mark a run cancelled and free the lock; branches and commits stay. Spec: docs/specs/v04/SPEC.md,
  * "CLI", AC-28, AC-55.
  */
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { lockedRunState, pidAlive, readLock, readRunStrict, releaseLock, writeRun } from "../../core/run-file/store.js";
 import type { ExitCode } from "./loop.js";
 import { cancelledText } from "./end-texts.js";
-import { commandName } from "../../core/config/command.js";
+import { commandName } from "../../../shared/command.js";
 import { outOf } from "../../../utils/out-of.js";
 import { guard, type EngineOptions } from "./drive.js";
 import { sweepAwake } from "../../adapters/process/keep-awake.js";

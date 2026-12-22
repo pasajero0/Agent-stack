@@ -3,7 +3,7 @@ import * as nodeFs from "node:fs";
 import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../../utils/is-record.js";
-import { RunError } from "../rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { Malformed } from "./run-file-fields.js";
 import { RUN_NAMES, toRunFile } from "./run-file.js";
 import type { RunFile } from "../types/types.js";

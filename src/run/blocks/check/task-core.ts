@@ -5,7 +5,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { lintRuns, type CheckRun } from "./checks.js";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { taskDiffPaths } from "../../adapters/git/git.js";
 import { needsBuild } from "../../adapters/env/stale-build.js";
 import type { CycleRecord } from "../../core/types/types.js";

@@ -6,7 +6,7 @@
  */
 import { existsSync, lstatSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync, type Stats } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { scoutPrompt } from "../../adapters/prompts/prompts.js";
 import { parseRoute } from "../../../shared/routing-check.js";
 import { parseScout } from "../../core/rules/schemas-parse.js";

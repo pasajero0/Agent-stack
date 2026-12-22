@@ -5,7 +5,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { commitPaths, git, headSha, normaliseHeader } from "../../adapters/git/git.js";
 import { plansStory } from "../../core/config/modes.js";
 import { isTaskDone } from "../../core/rules/task-ids.js";

@@ -1,9 +1,9 @@
 /** Reads the driver config of a repository from `.claude/gates.json` and fills in the defaults. */
 import { readGatesRaw } from "./gates-raw.js";
 import { DEFAULT_STAGE_PATTERN } from "../../../shared/stage-pattern.js";
-import { RunError } from "../rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import type { Fuse, RunConfig } from "../types/types-modules.js";
-import { commandName } from "./command.js";
+import { commandName } from "../../../shared/command.js";
 import { DEFAULT_SPEC_FLOW, isSpecFlow, specFlowNames, type SpecFlow } from "./spec-flow.js";
 import { checkRouting } from "../../../shared/routing-check.js";
 import type { Routing } from "../types/types.js";

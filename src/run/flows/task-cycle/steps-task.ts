@@ -2,7 +2,7 @@
  * Task mode: `task/<slug>` from HEAD, base-check, plan (the task brief), task-1, and fix tasks fix-<k> from gate:accept.
  * Spec: docs/specs/v04/SPEC.md, AC-24, AC-25, AC-54; docs/specs/taskplan1/SPEC.md, AC-5, AC-9, AC-14.
  */
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { branchExists, slugify } from "../../adapters/git/git.js";
 import { parseCell } from "../../core/config/routing.js";
 import { isFixId, TASK_ID } from "../../core/rules/task-ids.js";

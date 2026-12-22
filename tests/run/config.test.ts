@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync, rmSync, mkdtempSync } from "nod
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { loadRunConfig, parseFuse } from "../../src/run/core/config/config.js";
-import { RunError } from "../../src/run/core/rules/errors.js";
+import { RunError } from "../../src/shared/errors.js";
 import { DEFAULT_STAGE_PATTERN } from "../../src/shared/stage-pattern.js";
 
 let dir: string;

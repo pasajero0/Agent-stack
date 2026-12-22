@@ -248,7 +248,7 @@
       "count": 1
     }
   },
-  "src/run/core/config/command.ts": {
+  "src/shared/command.ts": {
     "complexity": {
       "count": 1
     },

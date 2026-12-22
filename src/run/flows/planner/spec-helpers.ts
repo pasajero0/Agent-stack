@@ -3,14 +3,14 @@
  * a cycle. Spec: docs/specs/v04/SPEC.md, AC-54, AC-55, AC-87.
  */
 import { branchExists, checkout, createBranch, currentBranch } from "../../adapters/git/git.js";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import type { ClarifyOutput } from "../../core/rules/schemas.js";
 import { parseClarify } from "../../core/rules/schemas-parse.js";
 import type { GateRecord, RunFile } from "../../core/types/types.js";
 import { resumeHint, type Ctx } from "../../adapters/run/context.js";
 import type { RunConfig } from "../../core/types/types-modules.js";
 import { requireClean, under } from "../../blocks/role/role-bounds.js";
-import { commandName } from "../../core/config/command.js";
+import { commandName } from "../../../shared/command.js";
 
 /**
  * The spec size budget by the size confirmed at gate:answers. Why: run r-20261130-004515 (a task the human called

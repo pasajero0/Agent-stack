@@ -1,7 +1,7 @@
 /** The prompters that ask the human at a gate, from the terminal or from a file. */
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 
 /** `null` means no input is available: the caller records the gate and exits 3. */
 export interface Prompter {

@@ -9,7 +9,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { dashSafe, shellQuote } from "./checks.js";
-import { RunError } from "../../core/rules/errors.js";
+import { RunError } from "../../../shared/errors.js";
 import { projectFiles } from "../../adapters/git/git.js";
 import { isTestFile } from "./frozen.js";
 
