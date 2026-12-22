@@ -21,7 +21,8 @@ const SLOW = [
   // Q1: the spec-approve card tests drive whole runs.
   "tests/run/spec-review-loop.test.ts",
   "tests/adapters/git.test.ts",
-  "tests/run/process-group.test.ts",
+  // driverout1: moved from tests/run; spawns real process groups and, for SIGHUP, node with the signal handling.
+  "tests/adapters/process-group.test.ts",
   "tests/run/progress.test.ts",
   "tests/run/scout-prompts.test.ts",
   "tests/run/timing.test.ts",

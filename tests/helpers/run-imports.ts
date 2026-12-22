@@ -1,4 +1,4 @@
-/** Which files still take something from `src/run` or `tests/run` (driverout1 AC-3): the text of every import, mock and URL. */
+/** Which files still depend on the folders src/run or tests/run (driverout1 AC-3): the text of every import, mock and URL. */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";

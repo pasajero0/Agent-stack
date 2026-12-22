@@ -193,7 +193,7 @@ interface Driver {
   exited: (ms: number) => Promise<number | null>;
 }
 
-/** Starts tests/run/driver-leftovers.mjs on the repo, as tests/run/process-group.test.ts starts driver-hup.mjs. */
+/** Starts tests/run/driver-leftovers.mjs on the repo, as tests/adapters/process-group.test.ts starts driver-hup.mjs. */
 function startDriver(dir: string, mode: "signal" | "throw"): Driver {
   const proc = spawn(process.execPath, ["--experimental-transform-types", "--no-warnings", "--import", LOADER, DRIVER, dir, mode, childFile], {
     stdio: ["ignore", "pipe", "pipe"],

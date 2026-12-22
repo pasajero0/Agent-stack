@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { CHEAT_PATTERNS } from "../../src/claude/gates.js";
-import { SKIPS_REGEX } from "../../src/run/blocks/check/skip-marks.js";
 import { SKIP_MARKS } from "../../src/shared/skip-marks.js";
 
 /**
@@ -27,6 +26,9 @@ const EXAMPLES: Record<string, string[]> = {
   "Go t-Skip": [j("t", '.Skip("flaky")'), j("t", ".SkipNow()")],
   "Rust ignore attribute": [j("#[", "ignore]")],
 };
+
+/** Every JS form at once, global, as a count of skip marks reads them. */
+const SKIPS_REGEX = new RegExp(SKIP_MARKS.map((m) => m.js).join("|"), "g");
 
 /** A POSIX ERE from gates.json as a JS RegExp: only the classes the list uses. */
 const ere = (p: string): RegExp => new RegExp(p.replace(/\[\[:space:\]\]/g, "\\s"));

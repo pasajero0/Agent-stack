@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { spawnSync } from "../child-env.js";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FAKE, quickRepo } from "./engine-fixture.js";
-import { reviewPlan } from "../../src/run/flows/task-cycle/review-rule.js";
-import { loadRunConfig } from "../../src/run/core/config/config.js";
+import { fileURLToPath } from "node:url";
+
+const FAKE = fileURLToPath(new URL("./fake-claude.mjs", import.meta.url));
 
 let dir = "";
 let script = "";
@@ -95,19 +95,45 @@ describe("fake-claude roles: a call takes the response of its role", () => {
   });
 });
 
-describe("fake-claude roles: quickRepo", () => {
-  it("fake-claude roles: gates.json run.reviewSkip has every path and maxLines equal to smallReviewLines", () => {
-    const r = quickRepo({ run: { smallReviewLines: 7 } });
+describe("the fake claude's rules for the scout (scout1 AC-24)", () => {
+  /** Runs the fake once with one scripted response; returns its exit code. */
+  function fake(response: Record<string, unknown>, args: string[], prompt: string): number | null {
+    const dir = mkdtempSync(join(tmpdir(), "fake-scout-"));
     try {
-      const gates = JSON.parse(readFileSync(join(r.dir, ".claude", "gates.json"), "utf8")) as { run: { smallReviewLines: number; reviewSkip: { paths: string[]; maxLines: number } } };
-      expect(gates.run.reviewSkip.maxLines).toBe(7);
-      expect(gates.run.reviewSkip.maxLines).toBe(gates.run.smallReviewLines);
-      writeFileSync(join(r.dir, "README.md"), "# demo\nmore\n");
-      const cfg = loadRunConfig(r.dir);
-      expect(cfg.reviewSkip).toEqual({ paths: gates.run.reviewSkip.paths, maxLines: 7 });
-      expect(reviewPlan(r.dir, "HEAD", cfg, 0, null).review).toBe(false);
+      const script = join(dir, "script.json");
+      writeFileSync(script, JSON.stringify([response]));
+      const env = { ...process.env, FAKE_CLAUDE_SCRIPT: script };
+      delete env["FAKE_CLAUDE_LOG"];
+      return spawnSync(process.execPath, [FAKE, ...args], { cwd: dir, env, input: prompt }).status;
     } finally {
-      rmSync(r.dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true });
     }
+  }
+  const SCOUT = "# Role: scout\n";
+  const REVIEW = "# Role: review\n";
+  const out = { entries: [] };
+
+  it("scout1 AC-24: expectRole scout accepts any --model unless expectModel is set", () => {
+    const r = { expectRole: "scout", output: out };
+    expect(fake(r, ["--model", "haiku"], SCOUT)).toBe(0);
+    expect(fake(r, ["--model", "sonnet"], SCOUT)).toBe(0);
+    expect(fake(r, [], SCOUT)).toBe(9);
+    const m = { expectRole: "scout", expectModel: "haiku", output: out };
+    expect(fake(m, ["--model", "haiku"], SCOUT)).toBe(0);
+    expect(fake(m, ["--model", "opus"], SCOUT)).toBe(9);
+  });
+
+  it("scout1 AC-24: expectRole scout accepts --effort, checked by expectEffort when set", () => {
+    expect(fake({ expectRole: "scout", output: out }, ["--model", "haiku", "--effort", "low"], SCOUT)).toBe(0);
+    const e = { expectRole: "scout", expectEffort: "low", output: out };
+    expect(fake(e, ["--model", "haiku", "--effort", "low"], SCOUT)).toBe(0);
+    expect(fake(e, ["--model", "haiku", "--effort", "high"], SCOUT)).toBe(9);
+    expect(fake(e, ["--model", "haiku"], SCOUT)).toBe(9);
+  });
+
+  it("scout1 AC-24: a role other than implement or scout still exits 9 on --effort", () => {
+    const r = { expectRole: "review", output: {} };
+    expect(fake(r, ["--model", "opus"], REVIEW)).toBe(0);
+    expect(fake(r, ["--model", "opus", "--effort", "low"], REVIEW)).toBe(9);
   });
 });

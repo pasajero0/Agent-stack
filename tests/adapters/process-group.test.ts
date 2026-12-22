@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { runCheck } from "../../src/run/blocks/check/checks.js";
+import { runCheck } from "../../src/checks/run-check.js";
 import { callClaude } from "../../src/adapters/claude/claude.js";
 import type { CallIo } from "../../src/adapters/claude/types.js";
 import { killGroup, killLiveGroups, liveGroups } from "../../src/adapters/process/process-group.js";
@@ -13,7 +13,7 @@ import { killGroup, killLiveGroups, liveGroups } from "../../src/adapters/proces
 // Defect 49: what a check or a role call started must not outlive it.
 
 const FAKE = fileURLToPath(new URL("../helpers/fake-claude.mjs", import.meta.url));
-const DRIVER = fileURLToPath(new URL("./driver-hup.mjs", import.meta.url));
+const DRIVER = fileURLToPath(new URL("../helpers/driver-hup.mjs", import.meta.url));
 const LOADER = fileURLToPath(new URL("../helpers/ts-loader.mjs", import.meta.url));
 const SCHEMA = { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] };
 /** The result line of a successful call, as fake-claude.mjs prints it. */
