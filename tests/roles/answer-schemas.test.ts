@@ -48,6 +48,19 @@ describe("role schemas", () => {
   });
 });
 
+describe("types of optional and listed fields", () => {
+  it("driverout1 AC-5: needsHumanDecision that is not a list of strings is rejected", () => {
+    const impl = { status: "DONE", report: "r", commit: { type: "feat", subject: "s" } };
+    for (const needsHumanDecision of ["ask", [1]]) {
+      expect(validateOutput("implement", { ...impl, needsHumanDecision })).toMatch(/needsHumanDecision/);
+    }
+  });
+
+  it("driverout1 AC-5: a finding whose line is not a number is rejected", () => {
+    expect(validateOutput("review", review({ findings: [{ severity: "warning", text: "t", line: "3" }] }))).toMatch(/findings/);
+  });
+});
+
 describe("exact required arrays", () => {
   it("v04 AC-37: roleSchemas.required matches the spec's Role outputs", () => {
     expect(roleSchemas.implement.required).toEqual(["status", "report", "commit", "needsHumanDecision"]);

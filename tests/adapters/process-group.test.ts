@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { setTimeout as delay } from "node:timers/promises";
 import { spawn } from "../child-env.js";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -211,14 +211,25 @@ describe("killGroup", () => {
     const child = (): void => {
       fallback++;
     };
-    expect(() => killGroup(undefined)).not.toThrow();
-    expect(() => killGroup(0)).not.toThrow();
-    expect(() => killGroup(1)).not.toThrow();
-    expect(() => killGroup(process.pid)).not.toThrow();
-    // A pid far above any real one: ESRCH, ignored.
-    expect(() => killGroup(99_999_999)).not.toThrow();
-    killGroup(undefined, child);
-    expect(fallback).toBe(1);
+    // A spy that never signals: a broken guard must not reach the processes of the user.
+    const kill = vi.spyOn(process, "kill").mockImplementation(() => {
+      // As for a group with no member left.
+      throw Object.assign(new Error("kill ESRCH"), { code: "ESRCH" });
+    });
+    try {
+      expect(() => killGroup(undefined)).not.toThrow();
+      expect(() => killGroup(0)).not.toThrow();
+      expect(() => killGroup(1)).not.toThrow();
+      expect(() => killGroup(process.pid)).not.toThrow();
+      expect(kill).not.toHaveBeenCalled();
+      // A pid far above any real one: ESRCH, ignored.
+      expect(() => killGroup(99_999_999)).not.toThrow();
+      expect(kill.mock.calls).toEqual([[-99_999_999, "SIGKILL"]]);
+      killGroup(undefined, child);
+      expect(fallback).toBe(1);
+    } finally {
+      kill.mockRestore();
+    }
     expect(alive(process.pid)).toBe(true);
   });
 });

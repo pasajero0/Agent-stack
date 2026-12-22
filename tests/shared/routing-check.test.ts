@@ -44,6 +44,14 @@ describe("routing.scout", () => {
   });
 });
 
+describe("routing tiers", () => {
+  it("driverout1 AC-5: an unknown key inside a tier is a problem", () => {
+    const g = clone();
+    (g["S"] as Record<string, unknown>)["zzz"] = "opus·low";
+    expect(checkRouting(g)).toEqual([expect.stringContaining('routing.S."zzz"')]);
+  });
+});
+
 describe("one source of the default routing", () => {
   it("scout1 AC-27: no file under src/ has a route value", () => {
     const hits: string[] = [];

@@ -383,6 +383,28 @@ describe("callClaude with the fake claude", () => {
     expect(out).toMatchObject({ kind: "exec-error", turns: 4, costUsd: 0.4 });
   });
 
+  // The fake prints its tool lines and is silent: the quiet limit is wide enough for a slow start of node on a loaded machine.
+  const QUIET_MS = 3_000;
+  const silentAfter = (tool: { name: string; closed?: boolean }, silentMs: number) => [
+    { tools: [tool], quietAfterToolsMs: silentMs, output: { ok: true } },
+  ];
+  const quietCall = (responses: unknown[]) => callClaude(impl(), io(responses, { quietMs: QUIET_MS, timeoutMs: 30_000 }));
+
+  it("driverout1 AC-5: a silent call with a closed Read is stopped as quiet", async () => {
+    const out = await quietCall(silentAfter({ name: "Read", closed: true }, 20_000));
+    expect(out).toMatchObject({ kind: "quiet", costUsd: null });
+  }, 40_000);
+
+  it("driverout1 AC-5: a silent call with an open Bash is not stopped", async () => {
+    const out = await quietCall(silentAfter({ name: "Bash" }, QUIET_MS + 2_500));
+    expect(out).toMatchObject({ kind: "ok" });
+  }, 40_000);
+
+  it("driverout1 AC-5: a silent call with a closed Bash is stopped as quiet", async () => {
+    const out = await quietCall(silentAfter({ name: "Bash", closed: true }, 20_000));
+    expect(out).toMatchObject({ kind: "quiet", costUsd: null });
+  }, 40_000);
+
   /** A response whose exec starts a long-lived grandchild and records its pid, then keeps the fake busy. */
   const withGrandchild = (pidFile: string) => ({ exec: `sleep 30 & echo $! > '${pidFile}'; wait` });
   async function grandchildPid(pidFile: string): Promise<number> {

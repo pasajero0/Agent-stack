@@ -84,6 +84,12 @@ describe("frozen tests and check configs (AC-66)", () => {
     expect(changes(dir, base)).toEqual([]);
   });
 
+  it("driverout1 AC-5: a new peer dependency is a change", () => {
+    const { dir, base } = based({ "package.json": "{}\n" });
+    write(dir, "package.json", `${JSON.stringify({ peerDependencies: { react: "^19.0.0" } })}\n`);
+    expect(changes(dir, base)).toEqual(["new dependency react in package.json (peerDependencies: ^19.0.0)"]);
+  });
+
   it("driverout1 AC-5: a manifest is a package.json in any folder; a name in a change line is cleaned and never cut", () => {
     expect(["package.json", "a/b/package.json", "package-lock.json"].map(isManifest)).toEqual([true, true, false]);
     const long = "x".repeat(200);

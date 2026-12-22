@@ -1,9 +1,22 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { acquireLock, readLock, releaseLock, takeOverLock } from "../../src/runner/lock-file.js";
 import { RunError } from "../../src/shared/errors.js";
+
+/** When set, the next hard link fails with this code; else linkSync is the real one. */
+const link = vi.hoisted(() => ({ failWith: null as string | null }));
+vi.mock("node:fs", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:fs")>();
+  const linkSync: typeof real.linkSync = (from, to) => {
+    const code = link.failWith;
+    link.failWith = null;
+    if (code !== null) throw Object.assign(new Error(`link failed: ${code}`), { code });
+    real.linkSync(from, to);
+  };
+  return { ...real, linkSync };
+});
 
 let dir: string;
 beforeEach(() => {
@@ -29,6 +42,18 @@ describe("lock", () => {
     expect(acquireLock(dir, "r-20261118-000012", 222)).toBe(false);
     expect(readdirSync(join(dir, ".claude", "tmp", "runs"))).toEqual(["lock"]);
     expect(JSON.parse(readFileSync(lockFile(), "utf8"))).toEqual({ id: "r-20261118-000011", pid: 111 });
+  });
+
+  it("driverout1 AC-5: a malformed run id is refused and makes no lock", () => {
+    expect(() => acquireLock(dir, "../r-1", 111)).toThrow(RunError);
+    expect(readLock(dir)).toBeNull();
+    expect(existsSync(lockFile())).toBe(false);
+  });
+
+  it("driverout1 AC-5: a link error other than EEXIST is thrown, it is not read as a taken lock", () => {
+    link.failWith = "EPERM";
+    expect(() => acquireLock(dir, "r-20261118-000011", 111)).toThrow("link failed: EPERM");
+    expect(readdirSync(join(dir, ".claude", "tmp", "runs"))).toEqual([]);
   });
 
   it("v04 AC-30: takeOverLock replaces the lock's pid and leaves no temp or stale file", () => {

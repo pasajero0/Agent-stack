@@ -143,6 +143,16 @@ describe("commitPaths", () => {
     expect(dirtyPaths(dir)).toEqual(["b.txt"]);
   });
 
+  it("driverout1 AC-5: a path that was staged before and was not given stays out of the commit", () => {
+    put("a.txt", "changed\n");
+    put("b.txt", "b\n");
+    sh("add", "--", "b.txt");
+    const r = commitPaths(dir, ["a.txt"], "chore: only a");
+    expect(r.ok).toBe(true);
+    expect(sh("show", "--name-only", "--format=", "HEAD")).toBe("a.txt");
+    expect(sh("diff", "--cached", "--name-only")).toBe("b.txt");
+  });
+
   it("v04 AC-20: commits a deletion and a new file together", () => {
     put("new.txt", "n\n");
     rmSync(join(dir, "a.txt"));

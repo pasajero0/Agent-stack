@@ -615,3 +615,24 @@ describe("brief 24 item 3: the reviewer of a docs task reads its facts", () => {
     expect(plain.replace("Write the guide.", "")).toBe((await prompt("Write the guide.")).replace("Write the guide.", ""));
   });
 });
+
+describe("roles: the time limits of a call come from gates.json", () => {
+  /** A writer whose call prints nothing for 8 s, with these limits in gates.json; both calls of the role are alike. */
+  async function silentWriter(run: Json) {
+    const dir = roleRepo();
+    put(dir, ".claude/gates.json", JSON.stringify({ ...GATES, run: { ...(GATES.run as Json), ...run } }));
+    const silent = { ...doneWith(), sleepMs: 8_000 };
+    const f = fake([silent, silent]);
+    return deps(dir, f.env).callRole(request(dir, "implementer", writer));
+  }
+
+  it("driverout1 AC-5: quietTimeoutMin stops a silent call", async () => {
+    const answer = await silentWriter({ quietTimeoutMin: 0.05 });
+    expect(answer).toMatchObject({ kind: "blocked", reason: expect.stringMatching(/quiet: killed after \d+ s of silence/) });
+  }, 60_000);
+
+  it("driverout1 AC-5: stepTimeoutMin stops a call that runs too long", async () => {
+    const answer = await silentWriter({ stepTimeoutMin: 0.05 });
+    expect(answer).toMatchObject({ kind: "blocked", reason: expect.stringContaining("timeout: killed after") });
+  }, 60_000);
+});

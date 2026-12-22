@@ -55,7 +55,7 @@ describe("cycle1: one attempts limit", () => {
 
   it("cycle1 AC-12: a 0.6.8 run file with a task at attempts 3 stops at gate:limit attempts at its next failure and the card says attempts 3 of 2", async () => {
     const r = repo({ test: "test ! -f bad.txt" });
-    expect(runSettings(r).attempts).toBe(2);
+    expect(runSettings(r)).not.toHaveProperty("attempts");
     writeFileSync(join(r.dir, "bad.txt"), "x\n");
     const id = "r-20261201-000012";
     // A run file as 0.6.8 wrote it: killed during the checks of Q1, after a third attempt (0.6.8 allowed 3 in story mode).

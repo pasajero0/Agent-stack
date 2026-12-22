@@ -77,6 +77,17 @@ describe("Q1: directImporters", () => {
   });
 });
 
+describe("driverout1: a list of files that git cannot give", () => {
+  it("driverout1 AC-5: a failed git ls-files throws, it does not give an empty list", () => {
+    const dir = mkdtempSync(join(tmpdir(), "q1-nogit-"));
+    try {
+      expect(() => directImporters(dir, ["src/a.ts"], ["tests/*"])).toThrow(/git ls-files failed/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("Q1: a changed shell script", () => {
   let dir: string;
   const globs = ["tests/*"];

@@ -21,8 +21,8 @@ describe("tool lines (AC-78)", () => {
   });
 
   it("v04 AC-78: the result is the last result event; a line that is not JSON is skipped; none gives null", () => {
-    const stream = ['{"type":"system"}', "garbage", '{"type":"result","subtype":"success","num_turns":2}', ""].join("\n");
-    expect(parseResult(stream)?.["num_turns"]).toBe(2);
+    const stream = ['{"type":"system"}', "garbage", '{"type":"result","subtype":"success","num_turns":2}', '{"type":"result","subtype":"success","num_turns":5}', ""].join("\n");
+    expect(parseResult(stream)?.["num_turns"]).toBe(5);
     expect(parseResult('{"type":"assistant"}\nnot json\n')).toBeNull();
   });
 

@@ -1,5 +1,5 @@
 /** One frontmatter strip (stripFrontmatter) shared by loadAgent and loadSkillRules; tested through loadAgent. */
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -9,9 +9,13 @@ import { loadAgent } from "../../src/adapters/prompts/prompt-load.js";
 function bodyOf(text: string): string {
   const dir = mkdtempSync(join(tmpdir(), "strip-fm-"));
   const file = join(dir, ".claude", "agents", "a.md");
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, text);
-  return loadAgent(dir, "a");
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+    return loadAgent(dir, "a");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 describe("stripFrontmatter", () => {

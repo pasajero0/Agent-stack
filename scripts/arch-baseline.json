@@ -22,9 +22,7 @@
   ],
   "testsReadMetrics": [],
   "testsLeakTemp": [
-    "tests/adapters/strip-frontmatter.test.ts",
     "tests/detect/harness-params.test.ts",
-    "tests/eval/helpers.ts",
     "tests/hooks/review-fixes.test.ts",
     "tests/hooks/sandbox-tmp.test.ts",
     "tests/run/engine-replace-verify.test.ts",

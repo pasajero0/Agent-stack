@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { conflictText, isBlocking, parseImplement, parseReview } from "../../src/roles/answer-parse.js";
 import { roleSchemas } from "../../src/roles/answer-schemas.js";
+import { interpret } from "../../src/roles/answer.js";
 
 const review = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   spec: "pass",
@@ -71,6 +72,16 @@ describe("blocking review", () => {
       ],
     };
     expect(isBlocking(r)).toBe(false);
+  });
+
+  it("driverout1 AC-5: with no criteria, a verify that does not prove does not block", () => {
+    const r = { spec: "pass" as const, quality: "pass" as const, verifyProves: false, findings: [] };
+    expect(isBlocking(r, false)).toBe(false);
+  });
+
+  it("driverout1 AC-5: an unclear verdict on the spec is a note of the review", () => {
+    const said = interpret(false, review({ spec: "unclear" }), true);
+    expect(said).toMatchObject({ answer: { kind: "ok" }, warnings: [expect.stringContaining("unclear")] });
   });
 });
 

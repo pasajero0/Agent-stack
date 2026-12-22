@@ -142,6 +142,30 @@ describe("runner: its own limits", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("9: a command silent for longer than checkSilentMin stops blocked, and the reason names that key", async () => {
+    const gates = copy(GATES) as Json;
+    gates.run.checkSilentMin = 0.02;
+    const steps = [STEPS[0]!, { step: "long", run: ["slow"], onRed: "code" }, STEPS[3]!];
+    const dir = repo({ gates, workflows: workflows(steps) });
+    const { answer, calls } = await play(dir, { implementer: [writes(dir)] });
+    expect(answer).toMatchObject({ kind: "stop", name: "blocked" });
+    expect(answer.kind === "stop" && answer.reason).toContain("run.checkSilentMin");
+    expect(calls).toHaveLength(1);
+  }, 60_000);
+
+  it("9: the reason for the next attempt has the failing line of a red check, also before a long output", async () => {
+    const dir = repo();
+    put(dir, "good.sh", 'if grep -q good work.txt; then exit 0; fi\necho "FAIL x"\nseq 1 60\nexit 1\n');
+    git(dir, "commit", "-q", "-am", "chore: a long red check");
+    const { answer, calls } = await play(dir, { implementer: [writes(dir, "bad\n"), writes(dir)] });
+    const back = calls.find((c) => c.name === "implementer" && c.attempt === 2);
+    expect(back?.feedback).toContain("FAIL x");
+    expect(back?.feedback).toContain("\n60");
+    // The output is longer than the tail that is kept, so the failing line does not come from the tail.
+    expect(back?.feedback).not.toContain("\n5\n");
+    expect(answer.kind).toBe("done");
+  });
+
   it("10: a hook that refuses the commit is red with its text, then the next attempt commits", async () => {
     const dir = repo();
     hook(dir, "pre-commit", 'if [ -f no.txt ]; then echo "the hook says no"; exit 1; fi');

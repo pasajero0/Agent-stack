@@ -56,6 +56,12 @@ describe("allow1: a broken allow list check", () => {
     expect(allowedList(dir)).toEqual({ kind: "failed", why: ".claude/bin/allowed exited 7" });
   });
 
+  it("driverout1 AC-5: exit 1 with no refusal line is a failed check, not a refusal", () => {
+    const dir = project();
+    stub(dir, 'echo "something broke"\nexit 1');
+    expect(checkAllowed(dir, "true")).toEqual({ kind: "failed", why: ".claude/bin/allowed exited 1" });
+  });
+
   it("allow1 AC-5: a script that does not start fails the check", () => {
     const dir = project();
     stub(dir, "exit 0", 0o644);

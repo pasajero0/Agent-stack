@@ -1,7 +1,7 @@
 /** driverout1: the guards' copy of the check config rules; the cases of tests/run/frozen.test.ts that pin it. */
 import { afterEach, describe, expect, it } from "vitest";
 import { mkdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { write } from "../hooks/fixture.js";
 import { configChanges } from "../../src/guards/configs.js";
 import { isTestFile, kindOf } from "../../src/guards/frozen-config.js";
@@ -46,6 +46,12 @@ describe("frozen tests and check configs (AC-66)", () => {
     // A later edit of the same config is a new change, so an allowed one cannot be rewritten for free.
     write(dir, "vitest.config.ts", "export default { test: { exclude: ['src/**'] } };\n");
     expect(judge(dir, base).stops[2]).not.toBe(first[2]);
+  });
+
+  it("driverout1 AC-5: tox.ini is a check config", () => {
+    const { dir, base } = based({ "tox.ini": "[tox]\n" });
+    write(dir, "tox.ini", "[tox]\nskipsdist = true\n");
+    expect(judge(dir, base).stops).toEqual([`changed check config tox.ini (now ${sh(dir, "hash-object", "--", "tox.ini").slice(0, 7)})`]);
   });
 
   it("v04 AC-66: with testGlobs empty only the check configs are compared; a deleted config says so", () => {
@@ -103,6 +109,25 @@ describe("a test runner config that lists new test files only (Q1, defect 58)", 
     write(dir, "vitest.config.ts", withLines('      "tests/*.test.ts",'));
     write(dir, "tests/b.test.ts", JS);
     stopped(dir, base);
+  });
+
+  it("driverout1 AC-5: an entry with a glob character stops, also when a file with that name exists", () => {
+    const { dir, base } = start();
+    write(dir, "vitest.config.ts", withLines('      "tests/[id].test.ts",'));
+    write(dir, "tests/[id].test.ts", JS);
+    stopped(dir, base);
+  });
+
+  it("driverout1 AC-5: an entry that leaves the repository with ../ stops, also when the file exists", () => {
+    const { dir, base } = start();
+    const outside = `${basename(dir)}.test.ts`;
+    try {
+      write(dir, `../${outside}`, JS);
+      write(dir, "vitest.config.ts", withLines(`      "../${outside}",`));
+      stopped(dir, base);
+    } finally {
+      rmSync(join(dir, "..", outside), { force: true });
+    }
   });
 
   it("Q1: a path that existed at the base stops", () => {
