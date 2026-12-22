@@ -91,7 +91,7 @@ state of a run, switchboard, resume, acceptance mark.
 
 ## Contract
 
-`workflows.json` and `story.json` (the default values wait for Open question 1):
+`workflows.json` and `story.json` (the default values are the answer of Open question 1):
 
 ```json
 { "task": { "attempts": 2, "limitUsd": 5, "steps": [ ... ] } }
@@ -237,6 +237,9 @@ The four names are those of `docs/metrics/steps.csv`.
 
 ## Open questions
 
+None is open: the Owner accepted this spec on 2026-12-22 with the recommended answers below. The Owner named the limits
+of a task ($5), of a spec and a plan ($10) and of a story ($40); the other three were accepted with the spec.
+
 1. **Default limits that `generate` writes.** Recommended: task $5, docs $2, spec $10, plan $10, epic $10, story $40, and
    `story-end` $5. The value for `story-end` is a guess: no measured cost of an end run exists.
 2. **An unknown-cost step or call.** Recommended: the rule of AC-12. Why: a killed call may have run 30 minutes; counting it
@@ -277,3 +280,4 @@ not count. Full test groups run only on CI. Live, once, in the Owner's terminal:
   before the second call writes the step line; the story limit is checked only between runs, with no story money file and
   no `story --more-usd`; no per-run warning; money in whole units of $0.0001; the order of the build and the old tests that
   change are named; criteria for an unreadable added money file, a plain `resume`, an end run at the limit and `--from`.
+- 2026-12-22: the Owner accepted the spec; the default limits are decided (Open question 1).
