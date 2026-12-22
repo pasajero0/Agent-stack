@@ -9,6 +9,10 @@ agent-stack deploys a Claude Code harness and a driver (`agent-stack run`) that 
 model. Today it is a single-line software factory: a task goes in, a reviewed and checked change comes out, and the
 cost of each change is measured. Next goal: version 1.0, a stable tool that works on other people's projects.
 
+The goal in one line (accepted by the Owner on 14/12): a **dim factory** — a task goes in, an accepted change comes
+out, a human acts only at fixed points, programs check everything else. Its properties and their state:
+`docs/factory-contract.md`. What is left and in which order: "Stages to the dim factory" below.
+
 ## Rules that decide the order
 
 - **Quality floor first.** Speed work never drops quality below the last good measure; else we go back to it.
@@ -92,13 +96,94 @@ Done 09/12 on `release/0.6.13`: 1 `5b2ecac` `e69f98d`; 2 `335ef5c` `6f8f3b7`; 3 
 | 0.6.15 | simplify: fewer tests, then OpenSpec against our planner (Owner 12/12; analysis and numbers: `.claude/tmp/simplify-analysis-2026-12-12.md`) | In this order. (1) First commit: start the release and remove the old `hire1` commit scope (commitlint, CONTRIBUTING, its test). (2) **Tests: fewer and cheaper** (plan and invariants: `.claude/tmp/tests-plan.md`; data: `.claude/tmp/test-audit.md`). The audit is done (12/12): 331 files, 50.3K lines. Agreed 12/12: **A** remove the tests that pin docs wording (25 files, 1661 lines; brief `.claude/tmp/brief-tests-A.md`); **B** the tests of the printed `run --stats` screen (about 1.4K lines) wait for the Owner's list of `--stats` blocks; the CSV table tests check cells and stay; **D-1** find where the 7 s of a whole-run test go and fix it in one place (measured: about 150 git starts per test, 2 s of the 7); **D-2** a rule: a new rule gets a test of its block, a whole-run test only for a new scenario; **D-3** after decision 13, once: delete the whole-run tests the planner swap breaks and write block tests from the spec criteria (group D is 700 cases for 146 criteria); **C** planner tests (47 files, 8.8K) wait for step 5. A first version (move 30 files down now, 10–15 h) was dropped as too dear. Why first: 131 of 198 stops are about tests (test-conflict 91, tests-changed 40) and checks take 33 % of step time. Measure: test lines, seconds per group, test-conflict stops per run. (3) **Read OpenSpec 2.x again** against the 18/11 note (`.claude/tmp/sources/openspec-speckit-2026-11-18.md`): schemas, `validate`, `archive`, profiles, lifecycle actions, verify; list the ideas to take. (4) **Spec provider interface** (open decision 13): the driver asks one interface for the spec, its check, the task list and the close; our planner becomes its first implementation, with no change of behaviour. (5) **OpenSpec probe**, 1 day, in `~/projects/sandbox`: OpenSpec as the second implementation, the same story through both. Measure: minutes and $ per spec (now 18.7 min, $3.43), first pass (22 %), runs accepted with no reject (2 of 5), eval pass rate not lower. OpenSpec better → the planner (`flows/planner`, 1.8K lines, our spec and plan skills) is removed. (6) Metrics tables committed once per work session, not after each run (87 of 265 commits in 0.6.14); which report code goes (SLO, norm, formats) is the Owner's list. (7) `pnpm preflight` before the first push of a branch. (8) **Standard tools in place of our own scanners** (Owner decided 13/12: "if a standard tool exists, we use it; its metrics are common practice and we do not invent them"). Our scanners for layers, clones, dead exports and cyclomatic complexity are 568 lines plus their tests (`scripts/arch/layers.mjs`, `clones.mjs`, `dead.mjs`, `scripts/complexity.mjs`; all of `scripts/arch-scan.mjs`, `scripts/arch/` and `scripts/complexity.mjs` is 969 lines, the rest are the project's own scans and stay). They go; in their place, as devDependencies: dependency-cruiser (layers, cycles, coupling), jscpd (clones), knip (dead code), ESLint with `complexity`, `max-depth` and a cognitive-complexity rule. Order: list every metric the standard tools give and pick the ones we keep; set them up with the present numbers as the baseline; the ratchets and `audit:release` read the tools' output; then remove our scanners and their tests. The `arch-guard` hook stays bash: it runs in repos with no packages. **Held until step 5 decides** (they improve the planner that may go): (2) A detailed plan: it names the class or hook, where it goes and what it returns, and the reviewer checks the plan before any code; the implementer makes no decision of its own. Measure: runs accepted with no reject (11/12: 2 of 5). (3) Facts for the plan: a script gives the lists that must be complete (importers of a file, tests that name it, checks that pin the flow; cause of defect #158); the small model stays for meaning and for other languages, and its answer is marked "may be incomplete". First measure how often the scout misses on our runs. (4) The limits block and the classes (ADR 0019 §1b, §2a). |
 | 0.7.1 | the runner runs a whole story (Owner 17/12), right after the release of 0.7.0 | One command takes the tasks of an accepted plan one after the other; today a script of the chat does it. In a task: the cheap checks, the test of the task, the related tests. Once at the end of the story: a review of the whole story (it found what the reviews of the tasks could not see, defects 211, 213 and 214) and the full tests. Where the full tests run is a choice of the switchboard: on CI (a human pushes; in 0.7.1 the program does not watch the build, see Backlog) or on this machine when a project has no CI. Candidate: the program itself runs the test of a task before the code and says when it is green before the work (backlog 2.MK4), so "red before code" is not the word of a writer (defects 178, 192, 197). Measure: minutes a task with spec and plan, 16 in `runstats1`, about 11 by calculation with the new order of the checks, about 6 with the full tests once. Open: CI does not run on a `feat/**` branch today |
 | 0.7.2 | the live checks of a release run with one command (Owner 17/12; scope frozen) | One command of the repository runs a small story and the evals with the real claude: no question, it goes on after a break, it writes one result file (defects 169, 180, 227). Our own workflow builds it: `start spec`, `start plan`, then `agent-stack story`, the first real story of that command. It is not a change of the runner, so ADR 0020 point 5 holds. **Measure (the reason of the release): who keeps the order without a human, a usual chat with subagents or our workflow.** Part 1: the same accepted plan is built by both from one commit; compared are broken rules, stops (needed, not needed), minutes of the human, the report against the facts, hidden checks written before the start, time and price. Part 2: the 8 eval tasks × 3 for a usual chat; the runner has 24 of 24 on 0.7.0 and 0.7.1. **Result 17/12:** a chat with subagents built it, not our workflow: the runner cannot start in the shell of the chat and the Owner was away (defect 231). Part 2 is done; part 1 has the chat side only (`docs/metrics/measures-2026-12.md`, `docs/retro/0.7.2.md`) |
-| 0.7.3 | the old driver goes (Owner 17/12) | First the order of the records: at each release the numbers go to the tables, the conclusions to the documents, the raw run records to an archive outside this public repository; the Mac keeps the runs of the last release only. Then a list of everything the old driver can do, one line each: moved or dropped, the Owner says which. Then the shared files (67 of 161 files, about 7500 of 18 380 lines, counted 17/12) move out of `src/run/`, and the rest goes with its tests, the command `run`, the skill `drive` and their parts of the README, in one commit approved by the Owner (ADR 0020, Exit). The last version with the driver stays in its tag. Also here: the 16 test files that leave temp folders clean after themselves (defect 230); the guard of config files stops a fixture `package.json` with a script, so the runner cannot add such a fixture (`src/guards/configs.ts`); candidate: our workflow builds the plan `relcheck1` from commit `1c04515e`, the missing side of the comparison of 0.7.2 |
+| 0.7.3 | the old driver goes (Owner 17/12) | First the order of the records: at each release the numbers go to the tables, the conclusions to the documents, the raw run records to an archive outside this public repository; the Mac keeps the runs of the last release only. Then a list of everything the old driver can do, one line each: moved or dropped, the Owner says which. Then the shared files (67 of 161 files, about 7500 of 18 380 lines, counted 17/12) move out of `src/run/`, and the rest goes with its tests, the command `run`, the skill `drive` and their parts of the README, in one commit approved by the Owner (ADR 0020, Exit). The last version with the driver stays in its tag. Also here: the 16 test files that leave temp folders clean after themselves (defect 230); the guard of config files stops a fixture `package.json` with a script, so the runner cannot add such a fixture (`src/guards/configs.ts`); candidate: our workflow builds the plan `relcheck1` from commit `1c04515e`, the missing side of the comparison of 0.7.2. Added by the Owner on 22/12, two items about `CODEMAP.md`: (1) the runner gives the roles the `## Architecture card` section, not `## Blocks` (`src/roles/prompt.ts` takes only Blocks today, and only the old driver gives the card, so after the removal the roles would lose the layers and "where a new thing goes"); the lines of the card that name `src/run/` are written again for the new folders; (2) the sections `## Blocks` (it describes only the old driver) and `## Folder imports` (dependency-cruiser checks the same) leave the map; the generator and its test change with them. Measure: bytes of `CODEMAP.md` before and after (56 163 on 22/12), and the card is in the prompt of a role (a test) |
+| first after 0.7.3 | container probe (Owner 22/12; it was set aside on 16/12) | A probe of 1–2 h (guess of 16/12), not a feature: one run of the runner inside a container, with the roles and the checks inside, the human and the switchboard outside. Start from the dev container of Anthropic, login by `claude setup-token`. Why: the built-in sandbox covers only Bash, so Edit, Write, MCP, hooks and the `run` steps that start code of a role have no boundary (`docs/backlog.md`); the Claude Code documentation says that this sandbox is not enough for unattended runs. **Measure:** the 8 eval tasks pass as outside the container; a write outside the project, a read of a secret folder and a call to a host that is not listed fail from Edit, Write and a `run` step; seconds and dollars a task against the same tasks outside. The result decides: a container mode, or the reason why not |
+| second after 0.7.3 | hidden acceptance in the runner (Owner 22/12) | The only "no" of `docs/factory-contract.md` section 5 (property 10). The checks that accept a story are written from the accepted spec before the code, by a role that is not the writer. They are kept where the writer and the reviewer cannot read them. The end run of the story runs them, and a story below the limit is not done. Why: a writer cannot fit the code to a check it never saw, so this gives an independent check with no second model vendor. Done by hand twice, outside the runner: 25 of 25 (14/12) and 33 of 33 (0.7.2). Open before the spec: who writes the checks, where they are kept, the limit, and what the human sees when one fails. **Measure:** hidden checks passed per story; a trap task with green visible tests and a red hidden check must stop |
 | 0.7.x | code quality (Owner 09/12) | List 2 items 1, 3–11; a claude version check, `commands.build`; evals growth to 40–50 tasks, short plan by opus (decision 11), assurance levels, cost per role, the layer debt (ADR 0011) |
 | 0.8.x | the factory (Owner 09/12) | PR at the output, a task queue, night runs as the usual mode |
 | after 0.6.x | first outside project (К1) | a small project on another stack: N tasks at night, a PR in the morning, cost, review minutes |
 | 1.0 | stable tool | all nine criteria below |
 
 Not now: a second line of work on this machine. First: fast checks, a waiting load guard, a load measure (07/12).
+
+### The finish: level L3 (the Owner, 2026-12-22)
+
+**L3 is the finish of the building phase.** After it the Owner uses the tool on real work. L3 = all nine gates below
+are "yes" in a second audit. Work that closes no gate goes to the backlog until that audit, also a new kind of step
+and a new architecture. Where this section and "Stages to the dim factory" differ in order, this section wins.
+
+Levels: L1 = a human connects the steps; L2 = one type of task goes from the text to a ready change with no human
+between the steps; L3 = L2 plus the nine gates. Audit of 22/12 on `cac67899`: L1, 2 of 9 gates.
+
+| Gate | "Yes" when | 22/12 |
+| --- | --- | --- |
+| G1 whole line | 10 real tasks of one type went through a workflow with no human between the steps | no |
+| G2 code holds the order | an agent cannot skip a required check; product code does not go around the workflow | no |
+| G3 independent acceptance | the writer cannot see or change the checks that accept its work | no |
+| G4 evidence | each PR has a file that shows the working behaviour, not only green tests | no |
+| G5 isolation | a role works in a sandbox with no secrets and the least rights, Edit and Write included | no |
+| G6 stop | limits of attempts, time and money, then a human | no: no money limit |
+| G7 record | input, version, model, steps, checks, cost and result of each run are kept | yes; the package version was not found in the journal |
+| G8 learning | 3 or more real failures became a check that catches the repeat | yes |
+| G9 checks are measured | the share of planted defects that the line catches is known | no: by hand once, 23 of 27 |
+
+Order. Every hour is a guess from the pace given in the next section, not a measure:
+
+| # | What | Closes | Hours | Proof |
+| --- | --- | --- | --- | --- |
+| 1 | Finish 0.7.3: the old driver goes, CI is green | — | 4–6 | no `src/run`, green CI on the head |
+| 2 | Tag and publish (the Owner). The published version is the frozen copy that builds the next one: a runner must not change the code it runs from | — | 0.25 | the version is on npm |
+| 3 | Probe: the published runner leads one task in this repository | — | 1 | one run `done`; never tried before |
+| 4 | Product code goes only through a workflow (**open: needs the Owner's yes**; `codeBy` is `anyone` today) | G2 | 0 | the setting in `gates.json` |
+| 5 | Container probe, early, because it is the largest risk | — | 1–2 | the measure in the row "container probe" of "Next releases" |
+| 6 | Money limit of a run (spec `limit1`, accepted) | G6 | 4–6 | a trap run stops at the limit |
+| 7 | A file of evidence for each run | G4 | 2–3 | criterion → test → exit code, in each PR |
+| 8 | Hidden acceptance in a workflow | G3 | 5–7 | visible tests green, hidden check red: the story is not done |
+| 9 | Planted defects with one command, for the tests and for the reviewer | G9 | 4–6 | a table: share caught, by type |
+| 10 | Container mode, if the probe passed | G5 | 4–6 | a write outside the project and a read of a secret fail |
+| 11 | Second audit | — | not estimated | nine gates "yes" |
+
+The tasks of items 6–10 go through a workflow and count for G1. L2 is reached at 10 such tasks. Sum: 25–37 h, about
+$350–550. Target dates: L2 on 26/12, L3 on 31/12 only with no slip; 3–5 January is more likely.
+
+Risks: item 8 waits for four answers of the Owner (who writes the checks, where they are kept, the limit, what the
+human sees at a red one). If the container probe fails, G5 stays open and L3 is not reached.
+
+### Stages to the dim factory
+
+Written 2026-12-22 at the Owner's order. The order up to L3 is now in the section above; the rest is not accepted
+yet. The goal and its 14 properties: `docs/factory-contract.md`
+(sections 1 and 5). This table is only the order and the size of what is left. A stage is done when its property
+says "yes" there.
+
+Pace, the source of every hour below: release 0.7.1 (one story, 36 criteria, about 5000 lines with tests) took
+4 h 16 min and $59; release 0.7.2 (1300 lines of scripts) took 2 h 17 min of build and $83; the removal of the old
+driver moves at about 12 min a task (8 tasks in 1 h 43 min, 22/12). So one story with spec, plan, reviews and the
+live check is 4–6 h and $60–85. Every number in the Hours column is a guess from this pace, not a measure.
+
+| # | Stage | Property it closes | Hours (guess) |
+| --- | --- | --- | --- |
+| 0 | The old driver goes (0.7.3, in work: 8 of 20 tasks of phase B on 22/12) | none; it frees the code for the rest | 4–6: 12 tasks, the review of the whole, CI, the release check |
+| 1 | Container probe; if it passes, a container mode for a run | 7: a boundary around Edit, Write and the `run` steps | 1–2 for the probe (guess of 16/12, never tried); 4–6 for the mode |
+| 2 | Hidden acceptance in the runner | 10; 4 in full; a part of 5 | 5–7: the four open points with the Owner, then one story |
+| 3 | The checks are measured: (a) the runner sees a new test red before the code and breaks the code once after green; (b) the reviewer on diffs with planted defects: catch rate and false findings | 14; a part of 5 | 8–12: two stories, and eval runs (money not estimated) |
+| 4 | Levels by class of change: first the measure "evals with review off", then the ADR draft accepted or rejected, then the map of critical paths and the danger zones | 12 | 5–8 |
+| 5 | Numbers from the journal of the runner: owner minutes per change, share without a human; a money limit of a run | 9 and 13; the Owner sets the targets of section 7 | 4–6 |
+| 6 | Evals as regression: each failure becomes an eval task; 8 tasks grow to 40–50, 3–5 of them neutral tasks from real repositories; the control arm is printed in the README | 11 | 6–10, mostly writing tasks |
+| 7 | Queue and PR at the output; the night run is the usual mode (0.8.x) | the picture "day, night, morning" of the goal | 8–12: two stories |
+| 8 | First outside project (К1) | section 8: "other projects" | 1–2 days by the calendar; the fixes it finds are not estimated |
+
+Sum of stages 0–7: 45–69 h of work of the line and the Owner's answers, about 10–14 pieces of release size. At the
+pace of 15/12–22/12 (one such piece a day) that is 2–3 weeks by the calendar, and $600–1200 (guess: pieces × $60–85).
+Stages 1, 2, 3 and 5 make the line a dim factory on this repository; stage 7 makes it work at night; stages 6 and 8
+are the proof for other people.
+
+Not a stage, the Owner decides if they enter the goal (raised 22/12, from outside material):
+- Checks by properties with generated inputs ("a repeated request never charges twice"). It belongs to the tests of a
+  project, so for us it would be a skill or a line of the spec rubric, not a part of the runner.
+- Reading a random sample of accepted changes (60 with no defect bound the defect rate at about 5 %). Cheap if stage 5
+  lists the accepted commits; it needs a human hour per sample.
+- Canary release, production metrics and automatic rollback: outside our border. The line ends at the commit or the PR.
 
 **Criteria for 1.0** (decision 26/11, extended 07/12):
 
