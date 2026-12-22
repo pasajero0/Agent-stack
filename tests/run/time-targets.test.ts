@@ -1,8 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { driverTargetDefaults } from "../../src/claude/gates.js";
 import { readDriverTargets } from "../../src/run/core/config/targets.js";
 import { statsRun } from "../../src/run/reports/stats/run.js";
@@ -46,16 +45,6 @@ describe("time targets", () => {
         expect(r.targets[field]).toBe(20);
         expect(r.warnings).toEqual([`gates.json → driverTargets.${field} ${JSON.stringify(bad)} is not valid; using 20`]);
       }
-    }
-  });
-
-  it("time targets: the schema allows only a number above 0", () => {
-    const path = fileURLToPath(new URL("../../templates/claude/gates.schema.json", import.meta.url));
-    const schema = JSON.parse(readFileSync(path, "utf-8")) as {
-      properties: { driverTargets: { properties: Record<string, Record<string, unknown>> } };
-    };
-    for (const field of FIELDS) {
-      expect(schema.properties.driverTargets.properties[field]).toMatchObject({ type: "number", exclusiveMinimum: 0, default: 20 });
     }
   });
 

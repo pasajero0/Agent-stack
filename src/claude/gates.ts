@@ -10,7 +10,7 @@ export type GateMode = "interactive" | "autonomous";
 /** strict: no code edit without a merged spec for the active stage. stage: only while a stage is active. */
 export type SpecGateMode = "strict" | "stage" | "off";
 
-/** driver: code changes only through the driver (default). anyone: the emergency exit, set by hand. */
+/** driver: code changes only through a run (default). anyone: the emergency exit, set by hand. */
 export type CodeBy = "driver" | "anyone";
 
 /**
@@ -18,7 +18,7 @@ export type CodeBy = "driver" | "anyone";
  * harness works the same for any language. Edited by a human (guard-file blocks the agent).
  */
 export interface GatesConfig {
-  /** The path of the JSON Schema deployed next to the file (Q1). Editors read it; the driver and hooks ignore it. */
+  /** The path of the JSON Schema deployed next to the file (Q1). Editors read it; the runner and hooks ignore it. */
   $schema: string;
   mode: GateMode;
   baseBranch: string;
@@ -28,7 +28,7 @@ export interface GatesConfig {
   stagePattern: string;
   specGate: SpecGateMode;
   /**
-   * Who may edit code outside `openPaths` (spec-gate). "driver": only a driver call of a live run on this
+   * Who may edit code outside `openPaths` (spec-gate). "driver": only a call of a live run on this
    * branch; a missing or unknown value reads as "driver". "anyone": the emergency exit a human sets by hand.
    */
   codeBy: CodeBy;
@@ -63,7 +63,7 @@ export interface GatesConfig {
   sandbox: { allowedDomains: string[] };
   /** Which model and effort each task runs on; the default is `templates/claude/_routing.json`. */
   routing: Record<string, unknown>;
-  /** Driver settings. `allowedCommands`: written by `generate` from `allowed --list`; absent = the default list. */
+  /** Run settings. `allowedCommands`: written by `generate` from `allowed --list`; absent = the default list. */
   run?: { allowedCommands?: string[]; [key: string]: unknown };
 }
 
@@ -124,24 +124,19 @@ export function monorepoDocsLayout(docsDir: string): string[] {
 }
 
 /**
- * The run settings the driver reads, with their defaults (Q1). `generate` writes them into a new gates.json, and
+ * The run settings the runner reads, with their defaults (Q1). `generate` writes them into a new gates.json, and
  * `update` adds the ones an existing gates.json lacks. A fresh object each time: the caller may keep it.
  */
 export function runSettingDefaults(): Record<string, unknown> {
   return {
     maxTurns: 60,
-    fuse: { calls: 40 },
     stepTimeoutMin: 30,
     checkTimeoutMin: 15,
     checkSilentMin: 0,
     quietTimeoutMin: 5,
-    smallReviewLines: 120,
-    // cycle1: run.reviewSkip is never written here; absent means every task is reviewed.
-    attempts: 2,
     loadWarn: 20,
     maxLoad: 40,
     loadResume: 20,
-    awakeAtGateMin: 20,
   };
 }
 

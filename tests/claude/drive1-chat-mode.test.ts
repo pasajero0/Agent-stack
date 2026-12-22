@@ -39,7 +39,7 @@ describe("drive1 chat mode removed", () => {
     const line = harnessSrc.split("\n").find((l) => l.includes("**implementer**"))!;
     expect(line).toBeDefined();
     expect(line).not.toContain("by hand");
-    expect(line).toContain("/drive");
+    expect(line).toContain("agent-stack start");
     expect(read("bin/verify")).not.toContain("by hand");
   });
 });

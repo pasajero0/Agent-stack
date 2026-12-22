@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { runSettingDefaults } from "../../src/claude/gates.js";
 import { loadRunConfig } from "../../src/run/core/config/config.js";
 import { runDir, writeRun } from "../../src/run/core/run-file/store.js";
 import type { RunFile } from "../../src/run/core/types/types.js";
@@ -234,7 +233,6 @@ describe("Q1 keep AC-6: run.awakeAtGateMin", () => {
 
   it("Q1 keep AC-6: defaults to 20, takes 0 and other numbers, refuses a negative or a text", () => {
     expect(config({}).awakeAtGateMin).toBe(20);
-    expect(runSettingDefaults().awakeAtGateMin).toBe(20);
     expect(config({ awakeAtGateMin: 0 }).awakeAtGateMin).toBe(0);
     expect(config({ awakeAtGateMin: 45 }).awakeAtGateMin).toBe(45);
     expect(() => config({ awakeAtGateMin: -1 })).toThrow(/run\.awakeAtGateMin/);

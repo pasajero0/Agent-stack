@@ -142,7 +142,7 @@ ${lines.join("\n")}
 ## Subagent delegation
 
 - **spec-reviewer** after writing or changing a spec, before its MR.
-- **implementer** — the driver runs it, and .claude/gates.json → routing picks its model and effort; a chat runs the work with /drive.
+- **implementer** — the runner runs it, and \`.agents/switchboard/roles.json\` holds its model and effort; a chat runs the work with \`agent-stack start\`.
 - **code-reviewer** after writing or modifying code.
 - **researcher** for fact lookups (cheap model).
 - **pattern-scout** to (re)generate \`.claude/rules/\` after structural changes.

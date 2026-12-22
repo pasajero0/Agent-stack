@@ -317,6 +317,7 @@ Text: Change only Markdown of `templates/claude/`. No file may hold the word "dr
   `skills/plan/SKILL.md`: the skill and `subtasks.json` stay; only its driver lines go (:29, :49, :54, :58, :63, :66, :74-77, :101). The sentence at :75 becomes exactly: "If a task fails `verify` twice, use the model of `routing.retry` for the next attempt (`.claude/bin/verify` prints the hint)." The assertion `routing-texts.test.ts:93` reads it and stays unchanged.
   `skills/spec/SKILL.md` (:39, :78, :103-104, :120), `skills/grill/SKILL.md` (its section "Under the driver", :53), `_normative.md` (:28, :46, :52, :77-79): the driver lines say what the runner or a human in the chat does; if a line has no meaning without the driver, it goes.
   `agents/spec-reviewer.md` and `agents/line-spec-reviewer.md` (:3): both stay; each description says who uses it without the driver (the skill `spec` uses the first, the workflow `spec` of the runner the second).
+  Added in Task 7: no code of the runner reads the key `language` of `gates.json`; only the driver and the skill `drive` did. The key stays in 0.7.3, as `routing` does. The report names each kept text that still uses it, or says that there is none.
   Check: `pnpm vitest run tests/claude/harness.test.ts tests/claude/skill-files.test.ts tests/claude/routing-texts.test.ts tests/claude/grill1-templates.test.ts tests/claude/installed-line.test.ts tests/docs`.
 Verify: grep -q "never the full test command" templates/claude/agents/implementer.md
 
@@ -417,6 +418,7 @@ is not given yet.
    | `tests/claude/routing-texts.test.ts` | 101-104; 108-113 leave with the skill `drive` | 7, 9 |
    | `tests/claude/q1-run-settings.test.ts` | the cases of the moved key | 7 |
    | `tests/claude/q1-gates-schema.test.ts` | 9-10, 46, 87, 90, 94-99, 114, 120-130, 161 | 7 |
+   | `tests/claude/drive1-chat-mode.test.ts` | 42: the text of `harness.ts` that Task 7 changes (added in Task 7, after the Owner's yes; the file goes in Task 11) | 7 |
    | `tests/hooks/spec-flow.test.ts` | 8, 49-53 / 39-45, 70-71, 156-170 | 7 / 13 |
    | `tests/claude/harness.test.ts`, `skill-files.test.ts` | 85 / 169 | 9 |
    | `tests/docs/{defer1,grill1,hitl,run-mode}-docs.test.ts` | 97-100 / 18 / 9-23 / 27-60, 84-92 | 9 |

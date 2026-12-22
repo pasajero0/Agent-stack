@@ -94,13 +94,13 @@ describe("routing texts", () => {
     expect(implementerDescription()).toContain(".claude/gates.json → routing");
   });
 
-  it("effort1 AC-22: the generated CLAUDE.md line on the implementer points to routing", () => {
+  it("effort1 AC-22: the generated CLAUDE.md line on the implementer points to the roles file", () => {
     const claude = buildHarnessFiles(TS_PARAMS).find((f) => f.path === "CLAUDE.md")!.content;
     const line = claude.split("\n").find((l) => l.includes("**implementer**"));
     expect(line).toBeDefined();
     expect(line!.replace(/\*\*/g, "")).toContain(
-      "implementer — the driver runs it, and .claude/gates.json → routing picks its model and effort; " +
-        "a chat runs the work with /drive.",
+      "implementer — the runner runs it, and `.agents/switchboard/roles.json` holds its model and effort; " +
+        "a chat runs the work with `agent-stack start`.",
     );
     expect(claude).not.toMatch(/model (per|by) tier/);
   });

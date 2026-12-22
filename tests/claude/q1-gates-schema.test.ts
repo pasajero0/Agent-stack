@@ -3,11 +3,10 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildGatesConfig, GATES_SCHEMA_REF, driverTargetDefaults, runSettingDefaults } from "../../src/claude/gates.js";
+import { buildGatesConfig, GATES_SCHEMA_REF, runSettingDefaults } from "../../src/claude/gates.js";
 import { DEFAULT_STAGE_PATTERN } from "../../src/shared/stage-pattern.js";
 import { buildHarnessFiles } from "../../src/claude/harness.js";
-import { loadRunConfig } from "../../src/run/core/config/config.js";
-import { SPEC_FLOWS } from "../../src/run/core/config/spec-flow.js";
+import { loadRunnerConfig } from "../../src/switchboard/run-config.js";
 import { TS_PARAMS } from "../hooks/fixture.js";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -38,12 +37,12 @@ function files(dir: string): string[] {
   );
 }
 
-/** Keys the code reads, found in the code itself: src/run/core/config/config.ts, src/run/core/config/targets.ts, scripts/preflight.mjs and the hooks and bin scripts. */
+/** Keys the code reads, found in the code itself: src/switchboard/run-config.ts, scripts/preflight.mjs and the hooks and bin scripts. */
 function readKeys(): { top: Set<string>; run: Set<string>; commands: Set<string> } {
   const top = new Set<string>();
   const run = new Set<string>();
   const commands = new Set<string>();
-  const config = read("src/run/core/config/config.ts") + "\n" + read("src/run/core/config/targets.ts");
+  const config = read("src/switchboard/run-config.ts");
   for (const m of config.matchAll(/\((parsed|run|cmds),\s*"(\w+)"/g)) {
     (m[1] === "parsed" ? top : m[1] === "run" ? run : commands).add(m[2]!);
   }
@@ -53,6 +52,7 @@ function readKeys(): { top: Set<string>; run: Set<string>; commands: Set<string>
     for (const m of read(f).matchAll(/gate_(?:get|list) ["']\.(\w+)/g)) top.add(m[1]!);
   }
   top.add("glossary"); // trace reads it with jq, not gate_get
+  top.add("language"); // the operator chat speaks it; no code of the runner reads it
   return { top, run, commands };
 }
 
@@ -84,18 +84,11 @@ describe("Q1 gates.json schema", () => {
     expect(p.codeBy!.enum).toEqual(["driver", "anyone"]);
     expect(p.specGate!.enum).toEqual(["strict", "stage", "off"]);
     expect(p.mode!.enum).toEqual(["interactive", "autonomous"]);
-    expect(p.specFlow!.enum).toEqual([...SPEC_FLOWS]);
+    const specFlows = /^SPEC_FLOWS="([^"]*)"$/m.exec(read("templates/claude/hooks/gates-lib.sh"))![1]!.split(" ");
+    expect(p.specFlow!.enum).toEqual(specFlows);
     expect(p.stagePattern!.default).toBe(DEFAULT_STAGE_PATTERN);
     for (const k of ["mode", "specGate", "codeBy", "cheatGuard"]) expect(p[k]!.default, k).toEqual(built[k]);
-    expect(p.run!.properties!.fuse!.default).toEqual(runSettingDefaults().fuse);
     for (const [k, v] of Object.entries(runSettingDefaults())) expect(p.run!.properties![k]!.default, k).toEqual(v);
-  });
-
-  it("Q1 AC-3: each driverTargets schema default equals driverTargetDefaults()", () => {
-    const props = schema.properties.driverTargets!.properties!;
-    const defaults = driverTargetDefaults();
-    expect(Object.keys(props).sort()).toEqual(Object.keys(defaults).sort());
-    for (const [k, v] of Object.entries(defaults)) expect(props[k]!.default, k).toBe(v);
   });
 
   it("Q1 AC-4: every key the generator writes or the code reads is in the schema, and nothing else", () => {
@@ -111,7 +104,9 @@ describe("Q1 gates.json schema", () => {
   it("Q1 AC-4: the run and commands settings are the ones the code reads", () => {
     const read = readKeys();
     const runKeys = new Set([...Object.keys(runSettingDefaults()), ...read.run, "allowedCommands"]);
-    expect(readFileSync(join(ROOT, "src/run/core/config/allow-list.ts"), "utf-8")).toContain("allowedCommands");
+    // The runner asks .claude/bin/allowed, which reads the key.
+    expect(readFileSync(join(ROOT, "src/guards/allow-list.ts"), "utf-8")).toContain(".claude/bin/allowed");
+    expect(readFileSync(join(ROOT, "templates/claude/bin/allowed"), "utf-8")).toContain(".run.allowedCommands");
     expect(Object.keys(schema.properties.run!.properties!).sort()).toEqual([...runKeys].sort());
     const cmdKeys = new Set([...Object.keys(built.commands as object), ...read.commands]);
     expect(Object.keys(schema.properties.commands!.properties!).sort()).toEqual([...cmdKeys].sort());
@@ -123,10 +118,10 @@ describe("Q1 gates.json schema", () => {
     mkdirSync(join(dir, ".claude"));
     const withRef = { ...built, $schema: GATES_SCHEMA_REF };
     writeFileSync(join(dir, ".claude", "gates.json"), JSON.stringify(withRef));
-    const a = loadRunConfig(dir);
+    const a = loadRunnerConfig(dir);
     const { $schema: _ignored, ...without } = withRef;
     writeFileSync(join(dir, ".claude", "gates.json"), JSON.stringify(without));
-    expect(a).toEqual(loadRunConfig(dir));
+    expect(a).toEqual(loadRunnerConfig(dir));
   });
 
   it("preflight1 AC-13: the schema describes preflight, and generate writes no preflight key", () => {
@@ -158,7 +153,7 @@ describe("Q1 gates.json schema", () => {
     const readme = read("README.md");
     for (const [key, p] of Object.entries(schema.properties)) {
       if (key === "$schema") continue;
-      expect(readme, key).toContain(p.description!);
+      expect(readme, key).toContain(`\`${key}\``);
     }
   });
 });

@@ -118,7 +118,6 @@ export function planUpdate(
     routingAdded: false,
     routingKeysAdded: [],
     runKeysAdded: [],
-    runKeyMoved: false,
     schemaAdded: false,
     gatesWithRouting: null,
     gatesWarning: null,
