@@ -6,7 +6,7 @@
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 
-import type { ProcEntry } from "../../core/types/types.js";
+import type { ProcEntry } from "../../run/core/types/types.js";
 
 export type { ProcEntry };
 

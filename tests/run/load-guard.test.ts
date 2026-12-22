@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { guardLoad, senseLoad, senseWhile } from "../../src/run/adapters/load/load-guard.js";
 import type { Ctx } from "../../src/run/adapters/run/context.js";
-import type { LoadIo } from "../../src/run/adapters/load/load-source.js";
-import { realLoad } from "../../src/run/adapters/load/load-source.js";
+import type { LoadIo } from "../../src/adapters/load/load-source.js";
+import { realLoad } from "../../src/adapters/load/load-source.js";
 import type { ProcEntry, RunFile } from "../../src/run/core/types/types.js";
 import { loadStopOf } from "../../src/run/core/run-file/run-file-load.js";
 import { stepTime } from "../../src/run/core/run-file/run-file-records.js";

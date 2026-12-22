@@ -20,7 +20,7 @@ import { cleanupProjects } from "../hooks/fixture.js";
 import { DESC, impl, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 
 const DRIVER = fileURLToPath(new URL("./driver-leftovers.mjs", import.meta.url));
-const LOADER = fileURLToPath(new URL("./ts-loader.mjs", import.meta.url));
+const LOADER = fileURLToPath(new URL("../helpers/ts-loader.mjs", import.meta.url));
 
 /** The title of the leftover, as vitest gives its workers. */
 const TITLE = "node (vitest 9)";

@@ -18,7 +18,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { keepAwake, type Spawner } from "../run/adapters/process/keep-awake.js";
 import { cleanup, markCheckOnce, ownerValue, realProcesses, type CleanupWhen, type ProcessIo } from "../run/adapters/process/leftovers.js";
 import { ownSet } from "../run/adapters/process/process-watch.js";
-import { loadText, realLoad, type LoadIo } from "../run/adapters/load/load-source.js";
+import { loadText, realLoad, type LoadIo } from "../adapters/load/load-source.js";
 import type { Deps, Run } from "../runner/types.js";
 
 const KEEP_AWAKE = "AGENT_STACK_KEEP_AWAKE";

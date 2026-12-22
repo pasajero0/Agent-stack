@@ -1,5 +1,5 @@
 /** Fakes for the tests of the machine guard of the runner: the process list, the load source, and a run over a temp repo. */
-import type { LoadIo } from "../../src/run/adapters/load/load-source.js";
+import type { LoadIo } from "../../src/adapters/load/load-source.js";
 import { ownerValue, type ProcEntry, type ProcessIo } from "../../src/run/adapters/process/leftovers.js";
 import { runWorkflow } from "../../src/runner/cycle.js";
 import { runWorkflowLocked } from "../../src/runner/lock.js";

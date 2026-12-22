@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { RunError } from "../../core/rules/errors.js";
-import { trackGroup } from "../../adapters/process/process-group.js";
+import { trackGroup } from "../../../adapters/process/process-group.js";
 import { onlyTestTimeouts } from "../../core/rules/test-timeouts.js";
 import type { CheckResult } from "../../core/types/types.js";
 

@@ -13,8 +13,8 @@ import { LOOP_REPEATS, parseResult, trackBash, trackRepeat, type RepeatState } f
 import { classify, statsKind } from "../../core/rules/call-result.js";
 import type { CallOutcome } from "../../core/types/types-call.js";
 import type { CallIo, CallSpec } from "./types.js";
-import { insideOuterSandbox, NO_TOKEN_MESSAGE, outerSandboxEnv } from "../process/outer-sandbox.js";
-import { trackGroup } from "../process/process-group.js";
+import { insideOuterSandbox, NO_TOKEN_MESSAGE, outerSandboxEnv } from "../../../adapters/process/outer-sandbox.js";
+import { trackGroup } from "../../../adapters/process/process-group.js";
 
 /**
  * Runs one Claude call: prompt on stdin, `AGENT_STACK_RUN` and `AGENT_STACK_OWNER` set; records `calls/<n>-<role>.json`.

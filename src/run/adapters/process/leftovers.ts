@@ -5,7 +5,7 @@
  */
 
 import { clock } from "../../core/rules/time.js";
-import type { ProcessIo } from "./proc-list.js";
+import type { ProcessIo } from "../../../adapters/process/proc-list.js";
 import type { CleanupRecord, CleanupWhen, Next, OwnSet, ProcEntry } from "../../core/types/types.js";
 
 export {
@@ -20,7 +20,7 @@ export {
   realProcesses,
   type ProcEntry,
   type ProcessIo,
-} from "./proc-list.js";
+} from "../../../adapters/process/proc-list.js";
 
 /** The mark-check answer per io, for the life of the process: null passed, a string is the cleanup-off reason. */
 const markAnswers = new WeakMap<ProcessIo, string | null>();

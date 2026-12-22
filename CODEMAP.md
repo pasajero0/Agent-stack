@@ -8,6 +8,7 @@
 
 - helpers take nothing: src/utils/* imports only helpers
 - shared kernel takes only helpers: src/shared/* imports only src/utils and src/shared
+- adapters take only adapters, helpers and shared: src/adapters/** imports only src/adapters, src/utils and src/shared
 - installer does not use the driver: src/claude/*, src/detect/*, src/mcp/*, src/usage/*
 - driver core imports core only: src/run/core/*/**
 - driver adapters import core and adapters: src/run/adapters/*/**
@@ -16,12 +17,12 @@
 - driver reports import core and reports: src/run/reports/*/**
 - driver does not use the installer or the entry: src/run/*/*/* never imports src/commands, claude, detect, mcp, usage
 - driver does not use the runner: src/run/* never imports src/runner, guards, checks, roles, switchboard, journal
-- runner takes checks, guards, journal, switchboard: src/runner/** imports src/runner, checks, guards, journal, switchboard, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
-- checks takes guards, switchboard: src/checks/** imports src/checks, guards, switchboard, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
-- guards takes switchboard: src/guards/** imports src/guards, switchboard, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
-- roles takes guards, switchboard: src/roles/** imports src/roles, guards, switchboard, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
-- journal takes switchboard: src/journal/** imports src/journal, switchboard, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
-- switchboard takes nothing of the runner: src/switchboard/** imports src/switchboard, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
+- runner takes checks, guards, journal, switchboard: src/runner/** imports src/runner, checks, guards, journal, switchboard, src/adapters, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
+- checks takes guards, switchboard: src/checks/** imports src/checks, guards, switchboard, src/adapters, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
+- guards takes switchboard: src/guards/** imports src/guards, switchboard, src/adapters, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
+- roles takes guards, switchboard: src/roles/** imports src/roles, guards, switchboard, src/adapters, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
+- journal takes switchboard: src/journal/** imports src/journal, switchboard, src/adapters, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
+- switchboard takes nothing of the runner: src/switchboard/** imports src/switchboard, src/adapters, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names
 
 ### Where a new thing goes
 
@@ -56,6 +57,20 @@ Layer: —
 
 - `cli.ts` — The commander program: it defines the CLI commands and wires each one to its command file.
 - `index.ts` — The entry point of the built CLI: it runs the program from cli.ts.
+
+### src/adapters/load
+
+Layer: adapters take only adapters, helpers and shared
+
+- `load-source.ts` — The load source of the driver (Q1 load guard): the 1-minute load average, the waits and the timings of the load pause.
+
+### src/adapters/process
+
+Layer: adapters take only adapters, helpers and shared
+
+- `outer-sandbox.ts` — The driver started inside an OS sandbox (a chat's sandboxed Bash on macOS).
+- `proc-list.ts` — The process list (stop1): reads it on macOS (`ps`) and Linux (`/proc` and `ps`) and parses it into entries.
+- `process-group.ts` — Defect 49: SIGKILL to the process group that a detached child leads, so what it started (test runners, servers) dies with it.
 
 ### src/checks
 
@@ -208,7 +223,6 @@ Layer: driver adapters import core and adapters
 Layer: driver adapters import core and adapters
 
 - `load-guard.ts` — The load guard of the driver (Q1), in layers: (1) the sensor reads the 1-minute load average before each step and once a minute while a check runs, and writes it to progress.log and the step's entry; (2) the light prints one warning line above `run.loadWarn`; (3) the load pause, before a step above `run.maxLoad`, cleans up the run's own processes and waits until the load is below `run.loadResume`, and after `holdMs` stops at gate:limit `load`.
-- `load-source.ts` — The load source of the driver (Q1 load guard): the 1-minute load average, the waits and the timings of the load pause.
 - `load-valve.ts` — The valve of the load guard (Q1): a vitest check runs with two workers; gates.json is not changed.
 
 ### src/run/adapters/process
@@ -218,9 +232,6 @@ Layer: driver adapters import core and adapters
 - `child-watch.ts` — The watch of one spawned child (a Claude call or a check) and the cleanup after it (watch1); the cleanup of the leftover processes of a driver killed with SIGKILL, at `--resume` (stop1 AC-5).
 - `keep-awake.ts` — Keep awake (Q1 load guard): while a run is live the machine does not sleep.
 - `leftovers.ts` — Leftover processes of a run (stop1).
-- `outer-sandbox.ts` — The driver started inside an OS sandbox (a chat's sandboxed Bash on macOS).
-- `proc-list.ts` — The process list (stop1): reads it on macOS (`ps`) and Linux (`/proc` and `ps`) and parses it into entries.
-- `process-group.ts` — Defect 49: SIGKILL to the process group that a detached child leads, so what it started (test runners, servers) dies with it.
 - `process-watch.ts` — The own process set of one call or one check (watch1): the processes the driver counts as started by it, each a pid with its start time.
 - `signals.ts` — Handles the stop signals of the driver: it cleans up child processes and records the stop.
 
@@ -549,8 +560,8 @@ Layer: helpers take nothing
 - src/commands → src/usage: 4
 - src/commands → src/utils: 22
 - src/detect → src/utils: 1
+- src/guards → src/adapters/load: 1
 - src/guards → src/run/adapters/git: 9
-- src/guards → src/run/adapters/load: 1
 - src/guards → src/run/adapters/process: 3
 - src/guards → src/run/blocks/check: 10
 - src/guards → src/run/core/run-file: 1
@@ -563,16 +574,16 @@ Layer: helpers take nothing
 - src/journal → src/switchboard: 1
 - src/mcp → src/claude: 1
 - src/mcp → src/utils: 1
+- src/roles → src/adapters/process: 1
 - src/roles → src/guards: 3
 - src/roles → src/run/adapters/claude: 2
 - src/roles → src/run/adapters/git: 2
-- src/roles → src/run/adapters/process: 1
 - src/roles → src/run/adapters/prompts: 3
 - src/roles → src/run/core/config: 2
 - src/roles → src/run/core/rules: 3
 - src/roles → src/switchboard: 5
 - src/roles → src/utils: 1
-- src/run/adapters/claude → src/run/adapters/process: 2
+- src/run/adapters/claude → src/adapters/process: 2
 - src/run/adapters/claude → src/run/core/rules: 1
 - src/run/adapters/claude → src/utils: 2
 - src/run/adapters/env → src/run/adapters/git: 1
@@ -580,10 +591,12 @@ Layer: helpers take nothing
 - src/run/adapters/env → src/run/core/run-file: 1
 - src/run/adapters/env → src/shared: 1
 - src/run/adapters/git → src/run/core/rules: 1
+- src/run/adapters/load → src/adapters/load: 1
 - src/run/adapters/load → src/run/adapters/process: 2
 - src/run/adapters/load → src/run/adapters/run: 1
 - src/run/adapters/load → src/run/core/rules: 1
 - src/run/adapters/load → src/utils: 1
+- src/run/adapters/process → src/adapters/process: 2
 - src/run/adapters/process → src/run/core/config: 1
 - src/run/adapters/process → src/run/core/rules: 1
 - src/run/adapters/process → src/run/core/run-file: 3
@@ -599,11 +612,12 @@ Layer: helpers take nothing
 - src/run/adapters/run → src/run/core/run-file: 1
 - src/run/adapters/run → src/shared: 1
 - src/run/adapters/run → src/utils: 1
+- src/run/blocks/check → src/adapters/process: 1
 - src/run/blocks/check → src/run/adapters/claude: 1
 - src/run/blocks/check → src/run/adapters/env: 1
 - src/run/blocks/check → src/run/adapters/git: 8
 - src/run/blocks/check → src/run/adapters/load: 2
-- src/run/blocks/check → src/run/adapters/process: 3
+- src/run/blocks/check → src/run/adapters/process: 2
 - src/run/blocks/check → src/run/adapters/run: 3
 - src/run/blocks/check → src/run/core/config: 1
 - src/run/blocks/check → src/run/core/rules: 6
@@ -653,10 +667,11 @@ Layer: helpers take nothing
 - src/run/flows/planner → src/run/flows/task-cycle: 4
 - src/run/flows/planner → src/shared: 2
 - src/run/flows/planner → src/utils: 3
+- src/run/flows/runner → src/adapters/process: 1
 - src/run/flows/runner → src/run/adapters/env: 4
 - src/run/flows/runner → src/run/adapters/git: 4
 - src/run/flows/runner → src/run/adapters/load: 1
-- src/run/flows/runner → src/run/adapters/process: 9
+- src/run/flows/runner → src/run/adapters/process: 8
 - src/run/flows/runner → src/run/adapters/prompts: 1
 - src/run/flows/runner → src/run/adapters/run: 8
 - src/run/flows/runner → src/run/blocks/check: 1

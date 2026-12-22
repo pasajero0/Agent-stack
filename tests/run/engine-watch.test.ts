@@ -28,8 +28,8 @@ function scripted(body: string, gates: { lint?: string; run?: Json } = {}): Repo
 
 /** watch1 AC-16: `sandbox.on` makes `callClaude` see an outer sandbox (the refusal case); off for every other test. */
 const sandbox = vi.hoisted(() => ({ on: false }));
-vi.mock("../../src/run/adapters/process/outer-sandbox.js", async (importOriginal) => {
-  const real = await importOriginal<typeof import("../../src/run/adapters/process/outer-sandbox.js")>();
+vi.mock("../../src/adapters/process/outer-sandbox.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../src/adapters/process/outer-sandbox.js")>();
   return {
     ...real,
     insideOuterSandbox: (env: Readonly<Record<string, string | undefined>>): boolean => sandbox.on || real.insideOuterSandbox(env),

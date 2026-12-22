@@ -6,7 +6,7 @@
  * Nothing here reads the load on a platform that has none (the source returns null).
  */
 import { cleanup, cleanupLine, cleanupOn, cleanupRecord } from "../process/leftovers.js";
-import { loadText, realLoad, type LoadIo } from "./load-source.js";
+import { loadText, realLoad, type LoadIo } from "../../../adapters/load/load-source.js";
 import { ownSet } from "../process/process-watch.js";
 import { Interrupted, type Ctx } from "../run/context.js";
 import { toLimit } from "../../core/rules/to-limit.js";

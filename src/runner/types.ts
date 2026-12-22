@@ -1,6 +1,6 @@
 /** What goes into the runner (a job and the role call) and what comes out (one answer with the record of each step). */
-import type { LoadIo } from "../run/adapters/load/load-source.js";
-import type { ProcessIo } from "../run/adapters/process/proc-list.js";
+import type { LoadIo } from "../adapters/load/load-source.js";
+import type { ProcessIo } from "../adapters/process/proc-list.js";
 import type { RunConfig } from "../run/core/types/types-modules.js";
 import type { Files } from "../switchboard/index-file.js";
 import type { Workflow, Role } from "../switchboard/types.js";

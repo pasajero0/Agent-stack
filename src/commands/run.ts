@@ -11,7 +11,7 @@ import {
 import { fstatSync } from "node:fs";
 import { statsRun } from "../run/reports/stats/run.js";
 import { commandName } from "../run/core/config/command.js";
-import type { ProcessIo } from "../run/adapters/process/proc-list.js";
+import type { ProcessIo } from "../adapters/process/proc-list.js";
 import { CELLS } from "../run/core/config/routing.js";
 import { show } from "../shared/routing-check.js";
 import { ANSWER_BY, ANSWER_GROUND } from "../run/core/run-file/run-file-records.js";

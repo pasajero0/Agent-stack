@@ -5,7 +5,7 @@
  */
 
 import { procKey, protectedPids } from "./leftovers.js";
-import type { ProcessIo } from "./proc-list.js";
+import type { ProcessIo } from "../../../adapters/process/proc-list.js";
 import type { OwnSet, ProcEntry } from "../../core/types/types.js";
 
 /**

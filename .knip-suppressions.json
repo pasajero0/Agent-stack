@@ -30,7 +30,7 @@
         "linuxStart": {}
       }
     },
-    "src/run/adapters/process/proc-list.ts": {
+    "src/adapters/process/proc-list.ts": {
       "exports": {
         "linuxStart": {}
       }

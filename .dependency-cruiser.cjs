@@ -13,7 +13,7 @@ const LINE_FILES = ["^src/run/blocks/check/(?:checks|frozen-config|frozen-manife
 
 // The six folders of the runner (brief 21): one block of the map is one folder of src/.
 const LINE_FOLDER = "^src/(?:runner|guards|checks|roles|switchboard|journal)/";
-// Who may import whom as a run-time value (a type-only import is free). Every folder may also use src/run/adapters, src/utils,
+// Who may import whom as a run-time value (a type-only import is free). Every folder may also use src/adapters, src/run/adapters, src/utils,
 // src/shared and the files of LINE_FILES. The runner never imports roles: the command hands them in.
 const LINE_ARROWS = [
   { folder: "runner", name: "runner-takes-checks-guards-journal-and-switchboard", takes: ["checks", "guards", "journal", "switchboard"] },
@@ -30,10 +30,10 @@ function lineFolderRules() {
     const list = takes.length > 0 ? takes.join(", ") + ", " : "";
     return {
       name,
-      comment: `${folder} takes ${takes.length > 0 ? takes.join(", ") : "nothing of the runner"}: src/${folder}/** imports src/${folder}, ${list}src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names`,
+      comment: `${folder} takes ${takes.length > 0 ? takes.join(", ") : "nothing of the runner"}: src/${folder}/** imports src/${folder}, ${list}src/adapters, src/run/adapters, src/utils and src/shared, and the files of src/run that LINE_FILES names`,
       severity: "error",
       from: { path: `^src/${folder}/` },
-      to: { path: "^src/", pathNot: [`^src/(?:${own}|utils|shared|run/adapters)/`, ...LINE_FILES], dependencyTypesNot: TYPE_ONLY },
+      to: { path: "^src/", pathNot: [`^src/(?:${own}|utils|shared|adapters|run/adapters)/`, ...LINE_FILES], dependencyTypesNot: TYPE_ONLY },
     };
   });
 }
@@ -54,6 +54,13 @@ module.exports = {
       severity: "error",
       from: { path: "^src/shared/[^/]+$" },
       to: { pathNot: "^src/(?:utils|shared)/", dependencyTypes: LOCAL, dependencyTypesNot: TYPE_ONLY },
+    },
+    {
+      name: "adapters-take-only-adapters-helpers-and-shared",
+      comment: "adapters take only adapters, helpers and shared: src/adapters/** imports only src/adapters, src/utils and src/shared",
+      severity: "error",
+      from: { path: "^src/adapters/" },
+      to: { pathNot: "^src/(?:adapters|utils|shared)/", dependencyTypes: LOCAL, dependencyTypesNot: TYPE_ONLY },
     },
     {
       name: "installer-does-not-use-the-driver",

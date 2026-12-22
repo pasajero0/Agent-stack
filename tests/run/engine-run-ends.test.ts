@@ -20,7 +20,7 @@ import { cleanupProjects } from "../hooks/fixture.js";
 import { DESC, makeFakeExecutable, repo, text, type Repo } from "./engine-fixture.js";
 
 const DRIVER = fileURLToPath(new URL("./driver-ends.mjs", import.meta.url));
-const LOADER = fileURLToPath(new URL("./ts-loader.mjs", import.meta.url));
+const LOADER = fileURLToPath(new URL("../helpers/ts-loader.mjs", import.meta.url));
 
 /** The grandchild: a titled node that waits until it is killed. */
 const GRANDCHILD = `process.title = "node (run-ends grandchild)"; setInterval(() => {}, 60000);`;

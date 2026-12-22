@@ -134,12 +134,12 @@
       "count": 1
     }
   },
-  "src/run/adapters/process/proc-list.ts": {
+  "src/adapters/process/proc-list.ts": {
     "complexity": {
       "count": 2
     }
   },
-  "src/run/adapters/process/process-group.ts": {
+  "src/adapters/process/process-group.ts": {
     "complexity": {
       "count": 1
     }

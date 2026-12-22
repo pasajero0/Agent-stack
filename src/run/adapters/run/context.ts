@@ -10,8 +10,8 @@ import type { RunConfig } from "../../core/types/types-modules.js";
 import type { StepEvent, StepKind } from "../../core/rules/transitions.js";
 import type { Brief } from "../../core/rules/schemas.js";
 import { commandName } from "../../core/config/command.js";
-import type { ProcessIo } from "../process/proc-list.js";
-import type { LoadIo } from "../load/load-source.js";
+import type { ProcessIo } from "../../../adapters/process/proc-list.js";
+import type { LoadIo } from "../../../adapters/load/load-source.js";
 
 export interface Ctx {
   projectDir: string;

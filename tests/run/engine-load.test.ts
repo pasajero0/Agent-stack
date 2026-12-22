@@ -10,7 +10,7 @@ import { cleanupProjects } from "../hooks/fixture.js";
 import { EventEmitter } from "node:events";
 import type { ChildProcess } from "node:child_process";
 import { resumeRun, startRun } from "../../src/run/flows/runner/index.js";
-import type { LoadIo } from "../../src/run/adapters/load/load-source.js";
+import type { LoadIo } from "../../src/adapters/load/load-source.js";
 import { DESC, impl, makeFakeExecutable, quickRepo, repo, text, type Repo } from "./engine-fixture.js";
 
 beforeAll(makeFakeExecutable);
