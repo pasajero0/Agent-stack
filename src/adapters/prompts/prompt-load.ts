@@ -61,27 +61,11 @@ export function codemapBlocks(projectDir: string): string[] {
   return ["", "Blocks (CODEMAP.md):", "", ...lines.slice(start, end)].map((l) => l.trimEnd()).filter((l, i, a) => !(i === a.length - 1 && l === ""));
 }
 
-/** From the `## Architecture card` heading line up to the next `## ` heading or the end of the text. */
-const CARD_SECTION = /^## Architecture card[ \t]*\r?$[\s\S]*?(?=^## |(?![\s\S]))/m;
-
-/**
- * The `## Architecture card` section of CODEMAP.md (taskplan1): an empty line, a header, the section up to the next
- * `## ` heading; empty when CODEMAP.md or the section is missing.
- */
-export function codemapCard(projectDir: string): string[] {
-  const file = join(projectDir, "CODEMAP.md");
-  const section = existsSync(file) ? CARD_SECTION.exec(readFileSync(file, "utf8")) : null;
-  if (section === null) return [];
-  const body = section[0].split(/\r?\n/).map((l) => l.trimEnd());
-  while (body[body.length - 1] === "") body.pop();
-  return ["", "Architecture card (CODEMAP.md):", "", ...body];
-}
-
 /**
  * The body of `.claude/skills/<name>/SKILL.md` without its frontmatter, `${CLAUDE_SKILL_DIR}` and `$ARGUMENTS`
  * filled (grill1 Contract). `need` is a part the driver relies on; an old copy without it must stop the run.
  */
-export function loadSkillRules(projectDir: string, name: string, args: string, need: { re: RegExp; what: string }): string {
+function loadSkillRules(projectDir: string, name: string, args: string, need: { re: RegExp; what: string }): string {
   const skillDir = join(projectDir, ".claude", "skills", name);
   const file = join(skillDir, "SKILL.md");
   if (!existsSync(file)) throw new RunError(`skill not found: ${file} (run ${commandName()} update)`, 1);
@@ -102,16 +86,6 @@ export function loadPortability(projectDir: string): string {
 /** The portability lines of the implement and review prompts (checks1 Contract): header, empty line, body, empty line. */
 export function portabilityLines(projectDir: string): string[] {
   return ["Portability rules (.claude/skills/portability/SKILL.md):", "", loadPortability(projectDir), ""];
-}
-
-/** The map section (scout1 Contract "The map section", AC-5, AC-17): an empty line, the heading, the entry lines; none with no lines. */
-export function mapSection(map: readonly string[] | undefined): string[] {
-  if (!map || map.length === 0) return [];
-  return [
-    "",
-    "Starting map (from the driver's scout, a cheap read-only call; it can miss places or be wrong). Read these places first; read a whole file only when the listed lines are not enough:",
-    ...map,
-  ];
 }
 
 /**

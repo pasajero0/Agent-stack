@@ -13,8 +13,6 @@ afterEach(() => vi.unstubAllEnvs());
 /** Test files that may import node:child_process directly: path under tests/ → why. */
 const EXEMPT: Record<string, string> = {
   "adapters/leftovers-read.test.ts": "mocks node:child_process with vi.fn and feeds fake `ps` output; it starts no process",
-  "run/cycle-review-rule.test.ts": "wraps spawnSync in vi.fn to count the driver's calls; the process still comes from the code under test",
-  "run/engine-run-ends.test.ts": "real processes: it signals and inspects real children",
 };
 
 const CP = String.raw`["'](?:node:)?child_process["']`;

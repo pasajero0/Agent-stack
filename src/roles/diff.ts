@@ -16,7 +16,7 @@ interface Part {
   name: string | null;
 }
 
-// Started as a copy of taskDiffText in src/run/flows/task-cycle/review.ts (the runner and its blocks may not import a flow). It is no copy now: it keeps a whole new file up to MAX_FILE_CHARS with a note when cut, leaves out acceptance marks, and cuts a diff from a review base at a file border (AC-8). Do not merge the two without those.
+// The diff of the review keeps a whole new file up to MAX_FILE_CHARS with a note when cut, leaves out acceptance marks, and cuts a diff from a review base at a file border (AC-8).
 
 function newFile(dir: string, p: string): Part {
   let body: string;

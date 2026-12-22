@@ -19,7 +19,6 @@
     "test": "pnpm test:fast && pnpm test:slow",
     "test:fast": "vitest run --project fast",
     "test:slow": "vitest run --project slow",
-    "test:procs": "vitest run --project procs",
     "test:watch": "vitest",
     "test:durations": "node scripts/test-durations.mjs",
     "typecheck": "tsc --noEmit",

@@ -7,30 +7,15 @@ import { defineConfig } from "vitest/config";
 const SLOW = [
   "tests/hooks/**/*.test.ts",
   "tests/e2e/**/*.test.ts",
-  "tests/run/engine-*.test.ts",
-  "tests/run/e2e.test.ts",
-  // defer1: these drive whole runs (startRun/resumeRun with git and the fake); one test took 4.2 s of the 5 s fast limit.
-  "tests/run/defer1-limit-card.test.ts",
   // Q1: the glossary words guard spawns git (git ls-files).
   "tests/docs/glossary-words.test.ts",
-  "tests/run/q1-limit-answers.test.ts",
-  "tests/run/frozen.test.ts",
   // driverout1: the copies of the cases of frozen.test.ts in the guards, each with a git repository per test.
   "tests/guards/frozen-config.test.ts",
   "tests/guards/frozen-manifest.test.ts",
-  // Q1: the spec-approve card tests drive whole runs.
-  "tests/run/spec-review-loop.test.ts",
   "tests/adapters/git.test.ts",
   // driverout1: moved from tests/run; spawns real process groups and, for SIGHUP, node with the signal handling.
   "tests/adapters/process-group.test.ts",
-  "tests/run/progress.test.ts",
-  "tests/run/scout-prompts.test.ts",
-  "tests/run/timing.test.ts",
-  "tests/run/watch.test.ts",
-  // metrics1: the archive tests spawn the system tar, and the NFR test packs about 10 MB.
-  "tests/run/metrics-archive.test.ts",
-  // Q1: run-stdout-flush spawns node; the abort signal test spawns the fake claude and a grandchild.
-  "tests/run/run-stdout-flush.test.ts",
+  // Q1: the abort signal test spawns the fake claude and a grandchild.
   "tests/adapters/claude-abort.test.ts",
   // driverout1: each case spawns node with the signal handling of the runner and a real process group.
   "tests/adapters/signals.test.ts",
@@ -57,16 +42,9 @@ const SLOW = [
   "tests/claude/sandbox-lists.test.ts",
   "tests/claude/sandbox-tools.test.ts",
   "tests/claude/sandbox-deny-write.test.ts",
-  // driverout1: the run-status cases, moved from tests/hooks; bash and git in a temp repo. Goes with the skill drive.
-  "tests/claude/drive-skill-cases.test.ts",
+  // driverout1: runs the built command (tsup builds it in a child).
+  "tests/arch/driverout1-removed.test.ts",
 ];
-
-/**
- * watch1: the real-process tests use the real process list and real children. They run only with `pnpm test:procs`,
- * so a closed process list (a sandbox) does not make `pnpm test` red.
- */
-// List 2 item 4: engine-run-ends ends real runs by --cancel, kill -9 of the driver and the check timeout.
-const PROCS = ["tests/run/engine-leftovers.test.ts", "tests/run/engine-run-ends.test.ts"];
 
 export default defineConfig({
   test: {
@@ -82,7 +60,7 @@ export default defineConfig({
       {
         extends: true,
         // 15 s a test (defects 43 and 50): on a loaded machine a fast test passed the 5 s default. That is load, not a hang.
-        test: { name: "fast", include: ["tests/**/*.test.ts"], exclude: [...SLOW, ...PROCS], testTimeout: 15_000 },
+        test: { name: "fast", include: ["tests/**/*.test.ts"], exclude: SLOW, testTimeout: 15_000 },
       },
       {
         extends: true,
@@ -90,11 +68,7 @@ export default defineConfig({
         // Vitest takes the worker count per run, not per project, so it is set at the top level.
         // 20 s a test: a whole driver path spawns git and the fake many times, and passed 5.04 s under load.
         // The setup file gives the engine-* tests a memo of `.claude/bin/allowed` (tests/helpers/allowed-memo.ts).
-        test: { name: "slow", include: SLOW, exclude: PROCS, pool: "forks", testTimeout: 20_000, setupFiles: ["tests/helpers/allowed-memo.setup.ts"] },
-      },
-      {
-        extends: true,
-        test: { name: "procs", include: PROCS, pool: "forks" },
+        test: { name: "slow", include: SLOW, pool: "forks", testTimeout: 20_000, setupFiles: ["tests/helpers/allowed-memo.setup.ts"] },
       },
     ],
   },

@@ -92,7 +92,11 @@ describe("codemap", () => {
   });
 
   it("codemap1 AC-7: a folder of the driver shows its own layer only, the card keeps every rule", () => {
-    const text = buildCodemap(repo);
+    tmp = mkdtempSync(join(tmpdir(), "codemap-"));
+    seedCardTree(tmp);
+    mkdirSync(join(tmp, "src", "run", "core", "types"), { recursive: true });
+    writeFileSync(join(tmp, "src", "run", "core", "types", "a.ts"), "/** A. */\n");
+    const text = buildCodemap(tmp);
     const section = text.split("### src/run/core/types")[1]?.split("###")[0] ?? "";
     expect(section).toContain("Layer: driver core imports core only\n");
     expect(section).not.toContain("does not use the installer");

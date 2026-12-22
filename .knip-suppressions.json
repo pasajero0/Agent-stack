@@ -25,47 +25,15 @@
         "keepUserSettings": {}
       }
     },
-    "src/run/adapters/process/leftovers.ts": {
-      "exports": {
-        "linuxStart": {}
-      }
-    },
     "src/adapters/process/proc-list.ts": {
       "exports": {
         "linuxStart": {}
-      }
-    },
-    "src/run/core/rules/schemas.ts": {
-      "types": {
-        "CommitType": {},
-        "RoleSchema": {}
-      }
-    },
-    "src/run/core/types/types.ts": {
-      "types": {
-        "LoadSettings": {}
-      }
-    },
-    "src/run/flows/gates/answers.ts": {
-      "exports": {
-        "stageIdProblem": {}
-      }
-    },
-    "src/run/flows/planner/steps-story.ts": {
-      "exports": {
-        "stageIdProblem": {},
-        "usedStageIds": {}
       }
     },
     "src/usage/collect.ts": {
       "types": {
         "Counts": {},
         "TokenRow": {}
-      }
-    },
-    "tests/run/engine-story-fixture.ts": {
-      "exports": {
-        "TITLE": {}
       }
     }
   }

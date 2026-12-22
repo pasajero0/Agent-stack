@@ -10,7 +10,7 @@ export type Spawner = (cmd: string, args: string[]) => ChildProcess;
 
 const linkedSpawn: Spawner = (cmd, args) => spawn(cmd, args, { stdio: "ignore" });
 
-export const inhibit = (...hold: string[]): { cmd: string; args: string[] } => ({
+const inhibit = (...hold: string[]): { cmd: string; args: string[] } => ({
   cmd: "systemd-inhibit",
   args: ["--what=idle:sleep", "--who=agent-stack", "--why=agent-stack start", "--mode=block", ...hold],
 });

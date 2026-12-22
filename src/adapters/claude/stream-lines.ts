@@ -16,7 +16,7 @@ export function toolLine(name: string, input: unknown): string {
 }
 
 /** Text on one line and cut to 80, `…` included (AC-78). */
-export function cutTarget(raw: string): string {
+function cutTarget(raw: string): string {
   const one = raw.replace(/\s+/g, " ").trim();
   return one.length <= TARGET_MAX ? one : `${one.slice(0, TARGET_MAX - 1)}…`;
 }

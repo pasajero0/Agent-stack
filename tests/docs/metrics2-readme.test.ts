@@ -1,15 +1,105 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CALLS_COLUMNS } from "../../src/run/reports/metrics/calls-table.js";
 import { DEFECTS_COLUMNS } from "../../src/journal/defects-table.js";
 import { EVALS_COLUMNS } from "../../src/journal/evals-table.js";
-import { GATES_COLUMNS } from "../../src/run/reports/metrics/gates-table.js";
 import { HEALTH_COLUMNS } from "../../src/journal/health-table.js";
-import { RUNS_COLUMNS } from "../../src/run/reports/metrics/runs-table.js";
-import { TASKS_COLUMNS } from "../../src/run/reports/metrics/tasks-table.js";
 
 const read = (p: string): string => readFileSync(resolve(__dirname, "../..", p), "utf8");
+
+/** The columns of the tables that the removed driver wrote: the files of docs/metrics stay, so the README still explains them. */
+const RUNS_COLUMNS: readonly string[] = [
+  "format",
+  "run_id",
+  "date",
+  "mode",
+  "stage",
+  "status",
+  "tasks",
+  "first_pass",
+  "attempts",
+  "gate_answers",
+  "stops_attempts",
+  "stops_blocked",
+  "stops_review_loop",
+  "stops_fuse",
+  "stops_decision",
+  "stops_test_conflict",
+  "stops_tests_changed",
+  "stops_refused_command",
+  "stops_unknown",
+  "quiet_stops",
+  "deferred",
+  "calls",
+  "work_sec",
+  "wait_sec",
+  "cost_usd",
+  "cost_unknown_calls",
+  "cleanup_off",
+  "size",
+  "plan_estimate_sec",
+  "commits",
+  "changed_lines",
+  "test_sec",
+  "model_sec",
+  "min_per_100_lines",
+  "description",
+  "stops_network",
+  "stops_load",
+  "cost_per_committed_task",
+];
+
+const GATES_COLUMNS: readonly string[] = [
+  "format",
+  "run_id",
+  "gate",
+  "answer",
+  "asked",
+  "answered",
+  "wait_sec",
+  "has_comment",
+  "by",
+  "ground",
+];
+
+const CALLS_COLUMNS: readonly string[] = [
+  "format",
+  "run_id",
+  "call_no",
+  "role",
+  "step_no",
+  "step",
+  "model",
+  "effort",
+  "outcome",
+  "turns",
+  "duration_ms",
+  "cost_usd",
+  "input_tokens",
+  "output_tokens",
+  "cache_read_tokens",
+  "cache_write_tokens",
+  "denials",
+];
+
+const TASKS_COLUMNS: readonly string[] = [
+  "format",
+  "run_id",
+  "task",
+  "kind",
+  "attempts",
+  "first_pass",
+  "committed",
+  "work_sec",
+  "checks_sec",
+  "cost_usd",
+  "cost_implement_usd",
+  "cost_review_usd",
+  "cost_other_usd",
+  "models",
+  "check_reruns",
+  "review_blocks",
+];
 
 const FILES = ["runs.csv", "steps.csv", "stops.csv", "gates.csv", "calls.csv", "evals.csv", "defects.csv", "health.csv", "tasks.csv"];
 

@@ -11,7 +11,6 @@ export const SHARED_BLOCKS = [
   "answerLoop",
   "boundedRole",
   "withTempIndex",
-  "endRun",
   "readGatesRaw",
   "splitFileCommand",
   "coveredBy",

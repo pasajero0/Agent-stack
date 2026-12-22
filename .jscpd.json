@@ -1,5 +1,5 @@
 {
-  "path": ["src/run", "src/adapters"],
+  "path": ["src/adapters"],
   "format": ["typescript"],
   "minTokens": 60,
   "ignoreIdentifiers": "blind",

@@ -140,9 +140,6 @@ export function runSettingDefaults(): Record<string, unknown> {
   };
 }
 
-/** The driver's targets live in the shared kernel; the installer still offers them from here. */
-export { driverTargetDefaults } from "../utils/driver-targets.js";
-
 /** Where gates.json points to its schema: the file `generate` and `update` deploy next to it (Q1). */
 export const GATES_SCHEMA_REF = "./gates.schema.json";
 

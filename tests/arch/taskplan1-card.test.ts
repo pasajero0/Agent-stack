@@ -35,8 +35,6 @@ describe("taskplan1 card", () => {
     expect(card).toContain("### Blocks and entry functions");
     expect(card).toContain("- helpers take nothing: src/utils/*");
     expect(card).toContain("| Kind | Folder | List it extends |");
-    expect(card).toContain("- `src/run/blocks/check` — entry `driverCheck` (`src/run/blocks/check/driver-check.ts`):");
-    expect(card).toContain("- `src/run/blocks/role` — entry: not guarded");
   });
 
   it("taskplan1 AC-1: two runs give the same text, the card has no date, the Blocks section stays", () => {

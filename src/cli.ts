@@ -7,7 +7,6 @@ import { generateCommand } from "./commands/generate.js";
 import { updateCommand } from "./commands/update.js";
 import { syncCommand } from "./commands/sync.js";
 import { usageCommand } from "./commands/usage.js";
-import { runAction } from "./commands/run.js";
 import { cleanDeprecatedAction } from "./commands/clean-deprecated.js";
 import { acceptCommand } from "./commands/accept.js";
 import { resumeCommand } from "./commands/resume.js";
@@ -15,7 +14,7 @@ import { switchboardCommand } from "./commands/switchboard.js";
 import { statsCommand } from "./commands/stats.js";
 import { startCommand } from "./commands/start.js";
 import { storyCommand } from "./commands/story.js";
-import { metricsAction, metricsArchiveAction } from "./commands/metrics.js";
+import { metricsAction } from "./commands/metrics.js";
 import { toolVersion } from "./shared/tool-version.js";
 
 export const program = new Command();
@@ -77,25 +76,6 @@ program
   .action(usageCommand);
 
 program
-  .command("run")
-  .description('Drive the pipeline: run task|plan|story "<description>", or --resume / --status / --cancel a run')
-  .argument("[mode]", "task (one change), plan (a spec and a plan, no code), story (a feature)")
-  .argument("[description]", "what to build or fix")
-  .option("--stage <id>", "with run plan or run story: stage id the task gate proposes (still validated)")
-  .option("--from-plan <stage>", "with run story: run the plan that run plan committed for this stage; no planner step, no description")
-  .option("--cell <cell>", "with run task: the routing cell task-1 uses instead of M·medium, e.g. L·low")
-  .option("--resume [id]", "continue a waiting or interrupted run (default: the locked one)")
-  .option("--status [id]", "print the run; change nothing")
-  .option("--cancel [id]", "cancel a waiting or interrupted run")
-  .option("--watch [id]", "show the run live until it ends (default: the locked one); change nothing")
-  .option("--answer <text>", 'with --resume: one line of input for the gate the run waits at; repeat it; "" is Enter', (v: string, all: string[]) => [...all, v], [] as string[])
-  .option("--by <who>", "with --resume and --answer: who gave the answers, chat or human")
-  .option("--ground <why>", "with --resume and --answer: the ground of the answers, policy or human")
-  .option("--stats", "print counts and the driver SLO over every run in this repo; change nothing")
-  .option("--json", "with --status or --stats: print the run and its gate card, or the stats, as JSON")
-  .action(runAction);
-
-program
   .command("clean-deprecated")
   .description("List the files marked '@deprecated delete:'; with --yes remove them in one commit (a human runs it)")
   .option("--yes", "remove the files and commit")
@@ -147,13 +127,8 @@ program
   .option("--accept-norm <reason>", "the broken code norm is accepted on this branch, with a reason (a human at a terminal)")
   .action(async (runId: string, options) => process.exit(await resumeCommand(runId, { allowTest: options.allowTest, ...(options.comment === undefined ? {} : { comment: options.comment }), ...(options.acceptNorm === undefined ? {} : { acceptNorm: options.acceptNorm }) })));
 
-const metrics = program
+program
   .command("metrics")
-  .description("Write runs.csv, steps.csv, stops.csv, gates.csv, calls.csv, evals.csv, defects.csv, health.csv and tasks.csv into docs/metrics/ from the run records, the eval results, docs/defects.md and .claude/tmp/health.jsonl; change no run or source")
-  .option("--out <dir>", "write the nine files into this folder instead of docs/metrics/")
+  .description("Write evals.csv, defects.csv and health.csv into docs/metrics/ from the eval results, docs/defects.md and .claude/tmp/health.jsonl; change no run or source")
+  .option("--out <dir>", "write the three files into this folder instead of docs/metrics/")
   .action(metricsAction);
-
-metrics
-  .command("archive <version>")
-  .description("Pack the run folders no earlier archive holds into docs/metrics/runs/runs-<version>.tgz, paths replaced")
-  .action(metricsArchiveAction);

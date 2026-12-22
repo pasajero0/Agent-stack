@@ -2,10 +2,9 @@
 import * as fs from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { awakeCommand } from "../../src/adapters/process/keep-awake.js";
-import { cleanup, cleanupIsOff, markCheckOnce, type ProcessIo } from "../../src/adapters/process/leftovers.js";
+import { cleanup, type ProcessIo } from "../../src/adapters/process/leftovers.js";
 import { ownSet } from "../../src/adapters/process/process-watch.js";
 import type { ProcEntry } from "../../src/adapters/process/proc-types.js";
-import * as driver from "../../src/run/adapters/process/leftovers.js";
 import { runImports } from "../helpers/run-imports.js";
 
 vi.mock("node:fs", async (orig) => {
@@ -43,19 +42,6 @@ describe("driverout1: the process code of the runner", () => {
       cmd: "systemd-inhibit",
       args: ["--what=idle:sleep", "--who=agent-stack", "--why=agent-stack start", "--mode=block", "tail", "--pid=42", "-f", "/dev/null"],
     });
-  });
-
-  it("driverout1 AC-14: the driver file and the new home share one answer of the mark check", () => {
-    const viaDriver = fakeIo();
-    expect(markCheckOnce(viaDriver)).toBeNull();
-    expect(driver.turnCleanupOff(viaDriver, "gone")).toBe(true);
-    expect(cleanupIsOff(viaDriver)).toBe(true);
-    expect(markCheckOnce(viaDriver)).toBe("gone");
-
-    const viaHome: ProcessIo = { ...fakeIo(), markCheck: () => "no list" };
-    expect(markCheckOnce(viaHome)).toBe("no list");
-    expect(driver.cleanupIsOff(viaHome)).toBe(true);
-    expect(driver.cleanupOn(viaHome)).toBe(false);
   });
 
   it("driverout1 AC-14: cleanup kills the marked processes, not the program, and writes no file under .claude/tmp/runs", () => {

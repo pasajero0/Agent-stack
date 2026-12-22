@@ -16,7 +16,7 @@ export function ownSet(child: number, ownToken: string): OwnSet {
 }
 
 /** A process set: an entry joins by `direct`, then by the parent rule until no entry joins. */
-export function processSet(direct: (e: ProcEntry) => boolean): OwnSet {
+function processSet(direct: (e: ProcEntry) => boolean): OwnSet {
   const entries = new Map<string, { pid: number; start: string }>();
   const has = (e: ProcEntry): boolean => e.start !== null && entries.has(procKey(e.pid, e.start));
 

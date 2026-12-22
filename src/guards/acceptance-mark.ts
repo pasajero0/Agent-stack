@@ -25,7 +25,7 @@ export const uncommittedFiles = (dir: string): string[] => dirtyPaths(dir).filte
 
 export const markPath = (dir: string, id: string): string => join(dir, ACCEPTED_DIR, `${id}.json`);
 
-/** A path as a literal git pathspec (`[` and `*` are not globs). The same rule as `lit` in src/run/adapters/git/git.ts; the two merge when the old driver goes. */
+/** A path as a literal git pathspec (`[` and `*` are not globs). */
 const literal = (path: string): string => `:(literal)${path}`;
 
 /** A commit is hex only, so that a mark cannot put an option into a git command. */

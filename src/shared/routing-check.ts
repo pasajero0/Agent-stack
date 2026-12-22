@@ -4,14 +4,12 @@
  */
 import { isRecord } from "../utils/is-record.js";
 
-export const MID = "·"; // U+00B7 MIDDLE DOT, the separator inside a route and a cell name
+const MID = "·"; // U+00B7 MIDDLE DOT, the separator inside a route and a cell name
 
-export const TIERS = ["S", "M", "L"] as const;
-export const COMPLEXITIES = ["low", "medium", "high"] as const;
-export type Tier = (typeof TIERS)[number];
-export type Complexity = (typeof COMPLEXITIES)[number];
+const TIERS = ["S", "M", "L"] as const;
+const COMPLEXITIES = ["low", "medium", "high"] as const;
 
-export interface Route {
+interface Route {
   model: "opus" | "sonnet" | "haiku";
   effort: string;
 }
@@ -19,7 +17,7 @@ export interface Route {
 const ROUTE_PATTERN = /^(opus|sonnet|haiku)·(low|medium|high|xhigh|max)$/;
 
 /** "<model>·<effort>" → {model, effort}; null if the value breaks the route pattern. */
-export function parseRoute(value: unknown): Route | null {
+function parseRoute(value: unknown): Route | null {
   if (typeof value !== "string") return null;
   const m = ROUTE_PATTERN.exec(value);
   // ROUTE_PATTERN limits group 1 to the three models.
@@ -29,7 +27,7 @@ export function parseRoute(value: unknown): Route | null {
 const has = (o: Record<string, unknown>, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
 
 /** JSON.stringify, then U+007F–U+009F shown as `?`, so a value cannot fake a line. */
-export function show(v: unknown): string {
+function show(v: unknown): string {
   return (JSON.stringify(v) ?? String(v)).replace(/[\u007f-\u009f]/g, "?");
 }
 

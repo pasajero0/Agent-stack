@@ -1,7 +1,7 @@
 /**
  * What a run of the runner does for the machine: it does not sleep (keep awake), no process of the run lives after it
- * (cleanup), and an overloaded machine is not loaded more (load wait). The tools are those of the old driver
- * (`src/run/adapters/`). Every io comes in through `Deps` with a real default, so a test passes a fake.
+ * (cleanup), and an overloaded machine is not loaded more (load wait). The tools are in `src/adapters/`.
+ * Every io comes in through `Deps` with a real default, so a test passes a fake.
  * Each job has its own switch, and a switch does one job only: `AGENT_STACK_KEEP_AWAKE=0` (keep awake),
  * `AGENT_STACK_SWEEP=0` (cleanup), `AGENT_STACK_LOAD_WAIT=0` (load wait). A job that is switched off is one warning
  * in the answer that names its switch.

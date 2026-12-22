@@ -87,11 +87,6 @@ export function headSha(dir: string): string {
   return mustGit(dir, ["rev-parse", "HEAD"]).trim();
 }
 
-/** The subject of a commit (`HEAD` when none is given), trimmed; "" when git cannot show it. */
-export function commitSubject(dir: string, commit = "HEAD"): string {
-  return git(dir, ["log", "-1", "--format=%s", commit]).stdout.trim();
-}
-
 /** Tracked and untracked files that git does not ignore; `ok` is false when git failed. */
 export function projectFiles(dir: string): { ok: boolean; files: string[]; stderr: string } {
   const r = git(dir, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
@@ -154,12 +149,6 @@ function numstatLines(out: string): number {
     total += (Number(added) || 0) + (Number(deleted) || 0);
   }
   return total;
-}
-
-/** Added plus deleted lines of one commit; 0 when git cannot show it. */
-export function commitLines(dir: string, commit: string): number {
-  const r = git(dir, ["show", "--numstat", "--format=", "--no-renames", commit]);
-  return r.ok ? numstatLines(r.stdout) : 0;
 }
 
 /** Added plus deleted lines since `base`, plus all lines of each untracked file. */
