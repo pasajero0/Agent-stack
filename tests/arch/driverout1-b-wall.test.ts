@@ -73,7 +73,7 @@ describe("driverout1 Task 10", () => {
 
   it("driverout1 AC-4: each path in the rows of \"Where a new thing goes\" exists and none is under src/run", () => {
     const map = readFileSync(join(REPO, "CODEMAP.md"), "utf8");
-    const table = map.split("### Where a new thing goes")[1]?.split("### Blocks and entry functions")[0] ?? "";
+    const table = map.split("### Where a new thing goes")[1]?.split("## Entry / wiring")[0] ?? "";
     const paths = [...table.matchAll(/`([^`]+)`/g)].map((m) => m[1]!).filter((t) => t.includes("/"));
     expect(paths.length).toBeGreaterThan(0);
     expect(paths.filter((p) => !existsSync(join(REPO, p)))).toEqual([]);

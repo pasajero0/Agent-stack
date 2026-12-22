@@ -8,7 +8,6 @@ const TEMP_TREE = "text of a temp tree";
 
 /** Specifiers that are not imports: a test writes them as the text of a file in a temp folder. */
 export const FIXTURE_TEXTS: Record<string, { specifiers: string[]; reason: string }> = {
-  "tests/arch/deps-rules.test.ts": { specifiers: ["../run/core/g/r.js"], reason: TEMP_TREE },
   "tests/arch/driverout1-process.test.ts": { specifiers: ["../run/core/rules/r.js"], reason: TEMP_TREE },
   "tests/arch/old-scanners.test.ts": { specifiers: ["../run/y.js", "../run/z.js", "../run/q.js", "../run/w.js"], reason: TEMP_TREE },
   "tests/arch/driverout1-b-store.test.ts": {

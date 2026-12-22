@@ -97,17 +97,17 @@ describe("old scanners", () => {
   });
 
   it("ADR0019 AC-9: a copied function gives one pair, also with other identifiers", () => {
-    put("src/run/a.ts", LONG_FN(["f", "a", "b", "c", "d", "e", "g"]));
-    put("src/run/b.ts", LONG_FN(["alpha", "x", "y", "z", "w", "err", "load"]));
+    put("src/runner/a.ts", LONG_FN(["f", "a", "b", "c", "d", "e", "g"]));
+    put("src/runner/b.ts", LONG_FN(["alpha", "x", "y", "z", "w", "err", "load"]));
     const { count, pairs } = scanClones(root);
     expect(count).toBe(1);
     expect(pairs[0].n).toBeGreaterThanOrEqual(70);
-    expect(pairs[0].a).toContain("src/run/a.ts");
+    expect(pairs[0].a).toContain("src/runner/a.ts");
   });
 
   it("ADR0019 AC-10: a short copy does not count, and a comment or other file place does not matter", () => {
-    put("src/run/a.ts", `// one\n${SHORT_FN(["f", "a", "b", "c", "d"])}`);
-    put("src/run/b.ts", SHORT_FN(["g", "p", "q", "r", "s"]));
+    put("src/runner/a.ts", `// one\n${SHORT_FN(["f", "a", "b", "c", "d"])}`);
+    put("src/runner/b.ts", SHORT_FN(["g", "p", "q", "r", "s"]));
     put("src/other/c.ts", LONG_FN(["f", "a", "b", "c", "d", "e", "g"]));
     put("src/other/d.ts", LONG_FN(["f", "a", "b", "c", "d", "e", "g"]));
     expect(scanClones(root).count).toBe(0);
@@ -117,8 +117,8 @@ describe("old scanners", () => {
     const tail = (n: string[]) =>
       `function t(${n[1]}) {\n  switch (${n[1]}.kind) {\n    case "a": return ${n[2]}.map((${n[3]}) => ${n[3]} + 1);\n    case "b": throw new Error("b");\n    default: break;\n  }\n  let ${n[4]} = 0;\n  do { ${n[4]}++; } while (${n[4]} < 5);\n  return [${n[4]}, ${n[5]}, ${n[6]}];\n}\n`;
     const block = (n: string[]) => LONG_FN(n) + tail(n);
-    put("src/run/a.ts", block(["f", "a", "b", "c", "d", "e", "g"]));
-    put("src/run/b.ts", block(["q", "w", "x", "y", "z", "u", "v"]));
+    put("src/runner/a.ts", block(["f", "a", "b", "c", "d", "e", "g"]));
+    put("src/runner/b.ts", block(["q", "w", "x", "y", "z", "u", "v"]));
     const { count, pairs } = scanClones(root);
     expect(count).toBe(1);
     expect(pairs[0].n).toBeGreaterThanOrEqual(120);
@@ -126,16 +126,10 @@ describe("old scanners", () => {
 
   it("fix-1 AC-12: a repeated row region shifted against itself counts as one pair", () => {
     const rows = Array.from({ length: 8 }, () => `  { id: "x", to: ["y"], on: 1, off: 2 },\n`).join("");
-    put("src/run/a.ts", `export const T = [\n${rows}];\n`);
-    put("src/run/b.ts", `export const U = [\n${rows}];\n`);
+    put("src/runner/a.ts", `export const T = [\n${rows}];\n`);
+    put("src/runner/b.ts", `export const U = [\n${rows}];\n`);
     // a-b, a-a, b-b: one region pair each, not one per shift
     expect(scanClones(root).count).toBeLessThanOrEqual(3);
-  });
-
-  it("fix-1 AC-13: a file in DATA_FILES adds no pair", () => {
-    put("src/run/core/rules/transitions.ts", LONG_FN(["f", "a", "b", "c", "d", "e", "g"]).repeat(2));
-    put("src/run/c.ts", LONG_FN(["f", "a", "b", "c", "d", "e", "g"]));
-    expect(scanClones(root).count).toBe(0);
   });
 
   const deadNames = (r: string): string[] => scanDead(r).dead.map((d) => `${d.file}:${d.name}`);

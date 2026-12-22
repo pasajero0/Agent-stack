@@ -27,6 +27,7 @@ const baselineFile = JSON.parse(readFileSync(join(repo, "scripts/arch-baseline.j
   headerless: number;
 };
 const baseline = baselineFile.entries;
+const { ENTRY_GUARDS } = (await import(scriptUrl)) as { ENTRY_GUARDS: { fn: string; allowed: string[] }[] };
 const { countHeaderless } = (await import(new URL("../../scripts/arch/headers.mjs", import.meta.url).href)) as {
   countHeaderless: (root?: string) => number;
 };
@@ -68,6 +69,15 @@ describe("arch-scan headers", () => {
 });
 
 describe("arch-scan", () => {
+  // The repo guards no function now, so the cases of the rule put their own two guards in the list and take them out.
+  const ALLOWED = "src/checks/allowed.ts";
+  const guard = (): void => {
+    ENTRY_GUARDS.push({ fn: "driverCheck", allowed: [ALLOWED] }, { fn: "recordGate", allowed: [] });
+  };
+  afterEach(() => {
+    ENTRY_GUARDS.length = 0;
+  });
+
   it("ADR0019 AC-1: the repo scan finds only baseline entries", () => {
     const known = new Set(baseline.map(keyOf));
     const fresh = scan(repo).filter((v) => !known.has(keyOf(v)));
@@ -87,31 +97,36 @@ describe("arch-scan", () => {
 
   it("ADR0019 AC-6: a new file calling driverCheck is found, an allowed file is not", () => {
     const call = `import { driverCheck } from "./driver-check.js";\nawait driverCheck(ctx, "x", "y");\n`;
-    put("src/run/engine/new-step.ts", call);
-    put("src/run/flows/planner/steps-spec.ts", call);
+    guard();
+    put("src/runner/new-step.ts", call);
+    put(ALLOWED, call);
     const found = scan(root);
     expect(found.map((v) => [v.rule, v.file, v.line])).toEqual([
-      ["one entry: driverCheck", "src/run/engine/new-step.ts", 1],
-      ["one entry: driverCheck", "src/run/engine/new-step.ts", 2],
+      ["one entry: driverCheck", "src/runner/new-step.ts", 1],
+      ["one entry: driverCheck", "src/runner/new-step.ts", 2],
     ]);
   });
 
   it("T1 AC-1: an allowed file that no longer names its guarded function is a violation", () => {
-    put("src/run/flows/planner/steps-spec.ts", "export const a = 1;\n");
+    guard();
+    put(ALLOWED, "export const a = 1;\n");
     const found = scan(root);
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatchObject({ rule: "one entry: driverCheck", file: "src/run/flows/planner/steps-spec.ts" });
+    expect(found[0]).toMatchObject({ rule: "one entry: driverCheck", file: ALLOWED });
     expect(found[0].import).toBe("allowed file no longer calls driverCheck: remove it from the list");
   });
 
   it("ADR0019 AC-7: a type-only import of a guarded function is not a call", () => {
+    guard();
+    // The allowed file of driverCheck names it, so only the files below can break the rule.
+    put(ALLOWED, "driverCheck();\n");
     put(
-      "src/run/engine/t.ts",
+      "src/runner/t.ts",
       `import type { recordGate } from "./gates/common.js";\nimport type {\n  driverCheck,\n} from "./driver-check.js";\nexport type { recordGate as R } from "./gates/common.js";\n`,
     );
     expect(scan(root)).toEqual([]);
-    put("src/run/engine/u.ts", `import type { X } from "./x.js";\nfunction f() {\n  recordGate(ctx, "g", "d");\n}\n`);
-    expect(scan(root).map((v) => [v.file, v.line])).toEqual([["src/run/engine/u.ts", 3]]);
+    put("src/runner/u.ts", `import type { X } from "./x.js";\nfunction f() {\n  recordGate(ctx, "g", "d");\n}\n`);
+    expect(scan(root).map((v) => [v.file, v.line])).toEqual([["src/runner/u.ts", 3]]);
   });
 
 });

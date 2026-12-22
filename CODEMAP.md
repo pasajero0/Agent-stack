@@ -9,14 +9,7 @@
 - helpers take nothing: src/utils/* imports only helpers
 - shared kernel takes only helpers: src/shared/* imports only src/utils and src/shared
 - adapters take only adapters, helpers and shared: src/adapters/** imports only src/adapters, src/utils and src/shared
-- installer does not use the driver: src/claude/*, src/detect/*, src/mcp/*, src/usage/*
-- driver core imports core only: src/run/core/*/**
-- driver adapters import core and adapters: src/run/adapters/*/**
-- driver blocks import core, adapters and their own block: src/run/blocks/*/**
-- driver flows import core, adapters, blocks and flows: src/run/flows/*/**
-- driver reports import core and reports: src/run/reports/*/**
-- driver does not use the installer or the entry: src/run/*/*/* never imports src/commands, claude, detect, mcp, usage
-- driver does not use the runner: src/run/* never imports src/runner, guards, checks, roles, switchboard, journal
+- installer does not use the commands: src/claude/*, src/detect/*, src/mcp/*, src/usage/*
 - runner takes checks, guards, journal, switchboard: src/runner/** imports src/runner, checks, guards, journal, switchboard, src/adapters, src/utils and src/shared
 - checks takes guards, switchboard: src/checks/** imports src/checks, guards, switchboard, src/adapters, src/utils and src/shared
 - guards takes switchboard: src/guards/** imports src/guards, switchboard, src/adapters, src/utils and src/shared
@@ -35,9 +28,6 @@
 | report | `src/journal/` | none |
 | type | the folder that uses it; `src/shared/` when several folders use it (ADR 0019 §1b) | none |
 | constant | the folder that uses it; `src/shared/` when several folders use it | none |
-
-### Blocks and entry functions
-
 
 ## Entry / wiring
 
@@ -125,7 +115,7 @@ Layer: checks takes guards, switchboard
 
 ### src/claude
 
-Layer: installer does not use the driver
+Layer: installer does not use the commands
 
 - `gates.ts` — The types and the builder of the gates config (`.claude/gates.json`) that the harness deploys.
 - `harness.ts` — Builds the list of harness files (hooks, gates, agents, skills, settings) to write into a repository.
@@ -170,7 +160,7 @@ Layer: —
 
 ### src/detect
 
-Layer: installer does not use the driver
+Layer: installer does not use the commands
 
 - `harness-params.ts` — Detects the stack, the package manager, the monorepo layout and the forge of a repository.
 - `project.ts` — Detects whether the folder is an existing project, and reads its context.
@@ -218,7 +208,7 @@ Layer: journal takes switchboard
 
 ### src/mcp
 
-Layer: installer does not use the driver
+Layer: installer does not use the commands
 
 - `catalog.ts` — Loads the MCP server catalog from `mcp/catalog.json`.
 - `installer.ts` — Installs the chosen MCP servers through the provider, one by one, with a spinner.
@@ -303,7 +293,7 @@ Layer: switchboard takes nothing of the runner
 
 ### src/usage
 
-Layer: installer does not use the driver
+Layer: installer does not use the commands
 
 - `collect.ts` — Reads the Claude Code session logs and counts the tools, skills, agents and hooks that were used.
 - `inventory.ts` — Lists what the harness installed in `.claude/` and which parts were never used.
@@ -393,29 +383,6 @@ Layer: helpers take nothing
 
 ## Blocks
 
-Files allowed to call `driverCheck`:
-
-- `src/run/blocks/check/driver-check.ts`
-- `src/run/flows/planner/steps-spec.ts`
-
-Files allowed to call `recordGate`:
-
-- `src/run/blocks/gate/common.ts`
-- `src/run/flows/gates/accept.ts`
-- `src/run/flows/gates/answers.ts`
-- `src/run/flows/gates/cleanup-off.ts`
-- `src/run/flows/gates/limit.ts`
-- `src/run/flows/gates/measure.ts`
-- `src/run/flows/gates/plan-approve.ts`
-- `src/run/flows/gates/plan-finish.ts`
-- `src/run/flows/gates/spec-approve.ts`
-- `src/run/flows/gates/spec-merge.ts`
-- `src/run/flows/planner/replan.ts`
-- `src/run/flows/planner/spec-change.ts`
-- `src/run/flows/runner/drive.ts`
-- `src/run/flows/task-cycle/defer.ts`
-- `src/run/flows/task-cycle/replace-verify.ts`
-
 - one-entry violations: 0
 - files without a header: 0
 - duplicate rule list pairs: 0
@@ -426,7 +393,7 @@ Files allowed to call `recordGate`:
 | Path | What |
 | --- | --- |
 | `templates/claude/` | The deployed harness: `hooks/`, `bin/` (`verify`, `trace`, `health`, `allowed`), `agents/`, `skills/`, `commands/`, `rules/`, `_normative.md` (CLAUDE.md sections). |
-| `evals/` | Regression task set for the driver (not shipped): `tasks/<id>/`, results in `results/`. The runner is `scripts/eval.mjs`. |
+| `evals/` | Regression task set for the runner (not shipped): `tasks/<id>/`, results in `results/`. The runner is `scripts/eval.mjs`. |
 | `scripts/` | Repo tools run by `pnpm`: `arch-scan.mjs` (in `arch/`: one module per rule: `block-tests`, `dup-lists`, `headers`, `tests`, `tools`; shared code: `core`, `entry`), `codemap.mjs`, `eval.mjs`, `preflight.mjs` and others. |
 | `tests/` | vitest, mirroring `src/`: `hooks/` runs the shell hooks in temp repos, `e2e/` runs `generate` end to end. |
 | `docs/` | `GLOSSARY.md`, `roadmap.md`, `adr/`, `specs/`. |

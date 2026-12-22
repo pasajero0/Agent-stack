@@ -1,5 +1,5 @@
 // @deprecated delete: replaced by jscpd (.jscpd.json)
-// Clone ratchet (ADR 0019). A clone pair is two places in src/run/**/*.ts with the same CLONE_MIN tokens.
+// Clone ratchet (ADR 0019). A clone pair is two places, in the folders that .jscpd.json scans, with the same CLONE_MIN tokens.
 // Tokens: no comments; identifiers -> I, strings -> S, numbers -> N; keywords and punctuation stay.
 import fs from "node:fs";
 import path from "node:path";
@@ -13,10 +13,8 @@ const CLONE_KEYWORDS = new Set(
 );
 // A window seen in more than CLONE_MAX_PLACES places keeps its first places only: it still gives pairs, so it counts.
 const CLONE_MAX_PLACES = 50;
-// Files that are data tables: their rows look alike by design, so the clone count skips them.
-export const DATA_FILES = [
-  { file: "src/run/core/rules/transitions.ts", reason: "the step transition table: one row per step, rows share one shape" },
-];
+// The folders to scan, one list with the jscpd check: the `path` of the .jscpd.json of this repo.
+const FOLDERS = JSON.parse(fs.readFileSync(new URL("../../.jscpd.json", import.meta.url), "utf8")).path;
 const TOKEN_RE =
   /(\/\*[\s\S]*?\*\/|\/\/[^\n]*)|(\n)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|([A-Za-z_$][\w$]*)|(\d+(?:\.\d+)?)|(\S)/g;
 
@@ -40,12 +38,11 @@ export function tokenize(src) {
 
 /** Returns {count, pairs}; pairs are [{n, a, b}] longest first, a and b as "file:first-last". */
 export function scanClones(root = ".") {
-  const files = tsFiles(root, path.join("src", "run"));
+  const files = FOLDERS.flatMap((folder) => tsFiles(root, folder));
   if (files.length === 0) return { count: 0, pairs: [] };
   const toks = {};
   const index = new Map();
   for (const f of files) {
-    if (DATA_FILES.some((d) => d.file === f)) continue;
     const t = tokenize(fs.readFileSync(path.join(root, f), "utf8"));
     toks[f] = t;
     for (let i = 0; i + CLONE_MIN <= t.length; i++) {

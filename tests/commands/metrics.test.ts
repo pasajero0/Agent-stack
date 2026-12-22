@@ -1,7 +1,6 @@
 /**
  * driverout1 task 8: the cases of tests/run/metrics-command.test.ts and metrics2-command.test.ts about the three tables
- * that stay (evals, defects, health): a failed write, temp file plus rename, --out and the sources. The command still
- * writes the driver tables too until the removal, so each assertion looks at the three kept names only.
+ * that stay (evals, defects, health): a failed write, temp file plus rename, --out and the sources.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as fs from "node:fs";

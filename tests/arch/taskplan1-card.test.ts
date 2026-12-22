@@ -32,7 +32,7 @@ describe("taskplan1 card", () => {
     const card = cardOf(text).join("\n");
     expect(card).toContain("### Layers");
     expect(card).toContain("### Where a new thing goes");
-    expect(card).toContain("### Blocks and entry functions");
+    expect(card).not.toContain("### Blocks and entry functions");
     expect(card).toContain("- helpers take nothing: src/utils/*");
     expect(card).toContain("| Kind | Folder | List it extends |");
   });
@@ -41,7 +41,7 @@ describe("taskplan1 card", () => {
     const a = buildCodemap(repo);
     expect(buildCodemap(repo)).toBe(a);
     expect(cardOf(a).join("\n")).not.toMatch(/\d{4}-\d{2}-\d{2}/);
-    expect(a).toContain("## Blocks\n\nFiles allowed to call `driverCheck`:\n");
+    expect(a).toContain("## Blocks\n\n- one-entry violations: ");
     expect(readFileSync(join(repo, "CODEMAP.md"), "utf8")).toBe(a);
   });
 

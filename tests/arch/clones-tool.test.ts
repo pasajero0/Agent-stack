@@ -1,6 +1,4 @@
 // Clone ratchet by the standard tool (jscpd): the repo's .jscpd.json settings plus a baseline file.
-// .jscpd.json ignores **/core/rules/transitions.ts: it is the step transition table, one row per step,
-// and the rows share one shape (the reason once lived only in scripts/arch/clones.mjs, to be removed).
 // "failOnNewClones": 0 means "fail when there are more than 0 new clones".
 import fs from "node:fs";
 import os from "node:os";
@@ -40,7 +38,7 @@ function write(files: Record<string, string>): void {
   for (const [name, src] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), src);
 }
 
-// Repo settings, but scan the temp folder: the config's src/run path is replaced by the path argument.
+// Repo settings, but scan the temp folder: the config's paths are replaced by the path argument.
 function jscpd(baseline: string, ...extra: string[]) {
   return spawnSync(JSCPD, ["--config", CONFIG, "--baseline", baseline, ...extra, "--no-gitignore", "--no-colors", "--no-tips", dir], {
     cwd: dir,

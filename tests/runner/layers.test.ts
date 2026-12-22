@@ -100,12 +100,6 @@ describe("arrows between the folders of the runner", () => {
 });
 
 describe("layer rules of the folders of the runner", () => {
-  it("L1 AC-21: src/run/ importing a folder of the runner breaks a rule", () => {
-    put("src/switchboard/a.ts", mod("a"));
-    put("src/run/core/rules/r.ts", `/** r. */\nimport { x } from "../../../switchboard/a.js";\nexport const r = x;\n`);
-    expect(broken()).toContain("driver-does-not-use-the-line");
-  });
-
   it.each([
     ["src/run/flows/gates/f.ts"],
     ["src/run/blocks/gate/g.ts"],

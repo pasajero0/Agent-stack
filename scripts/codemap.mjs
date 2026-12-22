@@ -93,7 +93,7 @@ const nonSrc = (root) => [
   "| Path | What |",
   "| --- | --- |",
   "| `templates/claude/` | The deployed harness: `hooks/`, `bin/` (`verify`, `trace`, `health`, `allowed`), `agents/`, `skills/`, `commands/`, `rules/`, `_normative.md` (CLAUDE.md sections). |",
-  "| `evals/` | Regression task set for the driver (not shipped): `tasks/<id>/`, results in `results/`. The runner is `scripts/eval.mjs`. |",
+  "| `evals/` | Regression task set for the runner (not shipped): `tasks/<id>/`, results in `results/`. The runner is `scripts/eval.mjs`. |",
   `| \`scripts/\` | Repo tools run by \`pnpm\`: \`arch-scan.mjs\` (in \`arch/\`: ${archModules(root)}), \`codemap.mjs\`, \`eval.mjs\`, \`preflight.mjs\` and others. |`,
   "| `tests/` | vitest, mirroring `src/`: `hooks/` runs the shell hooks in temp repos, `e2e/` runs `generate` end to end. |",
   "| `docs/` | `GLOSSARY.md`, `roadmap.md`, `adr/`, `specs/`. |",
@@ -146,27 +146,11 @@ function checkCardRows(root) {
 }
 
 /** The lines of the architecture card (first section of CODEMAP.md). */
-function cardLines(root) {
+function cardLines() {
   const out = ["## Architecture card", "", "### Layers", ""];
   for (const l of layerRules()) out.push(`- ${l.comment}`);
   out.push("", "### Where a new thing goes", "", "| Kind | Folder | List it extends |", "| --- | --- | --- |");
   for (const [kind, folder, list] of CARD_ROWS) out.push(`| ${kind} | ${folder} | ${list} |`);
-  out.push("", "### Blocks and entry functions", "");
-  const dir = path.join(root, "src", "run", "blocks");
-  const names = fs.existsSync(dir)
-    ? fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort(cmp)
-    : [];
-  for (const n of names) {
-    const block = `src/run/blocks/${n}`;
-    const hit = ENTRY_GUARDS.flatMap((g) => [...g.allowed].sort(cmp).map((f) => [g.fn, f])).find(([, f]) => f.startsWith(`${block}/`));
-    if (!hit) {
-      out.push(`- \`${block}\` — entry: not guarded`);
-      continue;
-    }
-    const file = path.join(root, hit[1]);
-    const doc = fs.existsSync(file) ? docLine(fs.readFileSync(file, "utf8")) : "";
-    out.push(`- \`${block}\` — entry \`${hit[0]}\` (\`${hit[1]}\`): ${doc || "—"}`);
-  }
   out.push("");
   if (out.length > CARD_MAX_LINES) throw new Error(`Architecture card has ${out.length} lines; the limit is ${CARD_MAX_LINES}`);
   return out;
@@ -191,7 +175,7 @@ export function buildCodemap(root = ".") {
 
   // (0) architecture card; the rows are always checked against `root`
   checkCardRows(root);
-  out.push(...cardLines(root));
+  out.push(...cardLines());
 
   // (1) entry and wiring
   out.push("## Entry / wiring", "");
@@ -218,8 +202,7 @@ export function buildCodemap(root = ".") {
   for (const dir of folders) {
     out.push(`### ${dir}`, "");
     const probe = `${dir}/x.ts`;
-    // Only the first matching rule: the config lists the layer rules of a folder before the cross rule that covers every
-    // driver layer (that one is a rule, not a layer). The "### Layers" list of the card keeps all rules.
+    // Only the first matching rule names the layer. The "### Layers" list of the card keeps all rules.
     const layer = rules.find((l) => l.from.test(probe));
     out.push(`Layer: ${layer ? layer.name : "—"}`, "");
     for (const f of files.filter((x) => dirOf(x) === dir)) {

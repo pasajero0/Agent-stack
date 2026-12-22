@@ -6,21 +6,7 @@ import { tsFiles } from "./core.mjs";
 import { ENTRY_GUARDS } from "./entry.mjs";
 
 /** The shared blocks named in docs/architecture.md; the guarded functions come from ENTRY_GUARDS. */
-export const SHARED_BLOCKS = [
-  "runCheckStep",
-  "answerLoop",
-  "boundedRole",
-  "withTempIndex",
-  "readGatesRaw",
-  "splitFileCommand",
-  "coveredBy",
-  "readByTests",
-  "stripFrontmatter",
-  "hasTaskCommit",
-  "isTaskDone",
-  "DEFER_LIMITS",
-  "SIZES",
-];
+export const SHARED_BLOCKS = ["withTempIndex", "readGatesRaw", "splitFileCommand", "stripFrontmatter"];
 
 /** Every block name, sorted, without repeats. */
 export const blockNames = () => [...new Set([...ENTRY_GUARDS.map((g) => g.fn), ...SHARED_BLOCKS])].sort();
