@@ -171,6 +171,7 @@ Layer: guards takes switchboard
 
 - `acceptance-mark.ts` — The acceptance mark of a run (`.agents/accepted/<run-id>.json`, written only by `agent-stack accept`) and the checks of a gated start against it.
 - `accepted-norms.ts` — The norms a human accepted: `.agents/accepted/norms.json`.
+- `added-money.ts` — The added money of a run: `.agents/accepted/<run-id>.usd.json`, `{ version: 1, run, added: [{ usd, time }] }`.
 - `allow-list.ts` — The calls of the allow list (allow1, ADR-0002): `.claude/bin/allowed`, the one matcher, with spawnSync (no shell, a 10 s limit).
 - `allowed-tests.ts` — The old test files that a human allowed a task to change: `.agents/accepted/<run-id>.tests.json`, written only by `agent-stack resume --allow-test`.
 - `configs.ts` — Rule of check configs and manifests: a task does not change what the checks run or which packages it uses.
@@ -200,6 +201,7 @@ Layer: journal takes switchboard
 - `journal.ts` — The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing.
 - `marks.ts` — Files that this task marked for deletion: a role cannot delete a file, so it marks one, and the answer lists it for the human.
 - `run-folder.ts` — The folder of the runs of the runner, and the folder of one run.
+- `spend.ts` — What the role steps of one journal file cost: the known costs in money units, and how many steps have an unknown cost.
 - `stats-cost.ts` — Costs for `agent-stack stats`: the sum of the known costs, the commits, cost per run and per commit, and the steps whose cost is unknown.
 - `stats-count.ts` — Counts the runs of the runner: one summary for each run, then one group for each workflow and for all.
 - `stats-csv.ts` — The CSV of `agent-stack stats --csv`: one line per counted run, and the safe write of the file.
@@ -237,6 +239,7 @@ Layer: runner takes checks, guards, journal, switchboard
 - `cycle.ts` — The runner: walks the steps of one workflow in the order of the file; one task in, a commit or a stop for a human out.
 - `lock-file.ts` — The lock of a run of the runner, `.claude/tmp/runs/lock` with `{ id, pid }`: one run at a time in a repository.
 - `lock.ts` — One run at a time in a repository: a run of the runner takes the lock `.claude/tmp/runs/lock` and writes `.claude/tmp/workflow-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
+- `money.ts` — The money of a run: its cost limit, what it spent, what is left, and the texts of the stop `cost-limit`.
 - `resume-checks.ts` — `agent-stack resume`: the checks before a stopped run goes on.
 - `resume-trust.ts` — What `agent-stack resume` trusts the state file for.
 - `resume.ts` — The second half of `agent-stack resume`, after the checks (`resume-checks.ts`) and the lock: the run is built again from its state, and goes on from the step the options of the human point to.
@@ -264,6 +267,7 @@ Layer: shared kernel takes only helpers
 - `gates-raw.ts` — The one raw read of `.claude/gates.json` in the runner: builds the path once, reads and parses, never throws.
 - `hook-script.ts` — The name of a hook script of the project, read from a hook command of `settings.json`.
 - `is-texts.ts` — Is the value a list of texts?
+- `money.ts` — Money in whole units of $0.0001, so that a sum and a comparison never meet a float error.
 - `routing-check.ts` — The check of the routing block of `.claude/gates.json`, one copy.
 - `run-id.ts` — The id of a run, `r-<yyyymmdd>-<hhmmss>`: it names the folder of the run and the lock holds it.
 - `shell-word.ts` — A word for a shell: left as it is when it is plain, else in single quotes.

@@ -47,6 +47,8 @@ export interface RoleRequest {
   allowedTests?: string[];
   /** The call must end soon after the abort; the runner waits for it. */
   signal?: AbortSignal;
+  /** What the run has left, in money units, and what a call of unknown cost counts as; absent for a run with no cost limit. */
+  money?: { leftUnits: number; unknownUnits: number };
 }
 
 export interface Tokens {
@@ -80,7 +82,7 @@ export interface CallInfo {
 
 export type RoleAnswer = (
   | { kind: "ok"; commit?: CommitText }
-  | { kind: "red" | "blocked" | "old-test" | "aborted"; reason: string }
+  | { kind: "red" | "blocked" | "old-test" | "aborted" | "cost-limit"; reason: string }
 ) & {
   call?: CallInfo;
   /** What the role asked a human (`needsHumanDecision`) in this call. */
@@ -138,7 +140,7 @@ export interface CommandRecord {
 
 /** How one step ended. */
 export interface StepResult {
-  outcome: "ok" | "red" | "blocked" | "old-test" | "aborted" | "norms";
+  outcome: "ok" | "red" | "blocked" | "old-test" | "aborted" | "norms" | "cost-limit";
   /** Why it is not ok. */
   reason?: string;
   commands?: CommandRecord[];
@@ -213,7 +215,7 @@ export type Answer =
   /** `commit` is the last commit, null when no step of the file commits. */
   | ({ kind: "done"; commit: string | null; steps: StepRecord[]; warnings: string[] } & Basis)
   /** `oldTests`: the old test files the program found changed, for the line that tells a human how to go on. `red`: the stop is the end of the run at a red step (a story tells it from a stop for another reason). */
-  | ({ kind: "stop"; name: StopName; questions: string[]; reason: string; steps: StepRecord[]; warnings: string[]; oldTests?: string[]; red?: true } & Basis)
+  | ({ kind: "stop"; name: StopName; questions: string[]; reason: string; steps: StepRecord[]; warnings: string[]; oldTests?: string[]; red?: true; spentUsd?: number; limitUsd?: number; unknownCostSteps?: number } & Basis)
   | ({ kind: "aborted"; steps: StepRecord[]; warnings: string[] } & Basis)
   /** It did not start, and nothing is changed; each reason says what to fix. */
   | { kind: "refused"; reasons: string[] };
@@ -263,6 +265,8 @@ export interface Run {
   restartAt?: number;
   /** The files that the last role call wrote against the rules of writes (not old tests), with the tree from before that call; null when none. */
   wrong: Wrong | null;
+  /** What the next role call has left, from `money.ts`; undefined for a run with no cost limit. */
+  money?: { leftUnits: number; unknownUnits: number };
   /** True while a step is at work: only then are the changes of a killed run the changes of that role. */
   atWork: boolean;
   /** The records before this index do not count as checks of the code: a human changed code by hand after them. */

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { crashText } from "./common.mjs";
 
 /** The stops of the runner: the same list as `STOP_NAMES` in src/switchboard/words.ts (a test compares the two). */
-export const STOP_NAMES = ["attempts-used", "old-test", "blocked", "norms"];
+export const STOP_NAMES = ["attempts-used", "old-test", "blocked", "norms", "cost-limit"];
 
 /** The start of the warning of a done run that left changed files; the line in src/runner/cycle.ts (a test ties the two). */
 export const NOT_COMMITTED = "changed files are not committed";

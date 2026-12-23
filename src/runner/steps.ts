@@ -50,7 +50,7 @@ async function roleStep(run: Run, who: { name: string; step: string }, deps: Dep
   const { attempt, feedback } = run;
   run.feedback = null;
   const allowed = run.allowedTests.length === 0 ? {} : { allowedTests: run.allowedTests };
-  const request = { name, step, role, task, attempt, feedback, base: seenFrom(run), report: run.lastReport, ...storyFacts(run), ...allowed, ...ranSinceWriter(run), ...(signal ? { signal } : {}) };
+  const request = { name, step, role, task, attempt, feedback, base: seenFrom(run), report: run.lastReport, ...storyFacts(run), ...allowed, ...ranSinceWriter(run), ...(run.money ? { money: run.money } : {}), ...(signal ? { signal } : {}) };
   const { answer, wrote, before } = await callRole(projectDir, request, deps, heard);
   if (answer.report !== undefined) run.lastReport = answer.report;
   const call = answer.call === undefined ? {} : { call: answer.call };
