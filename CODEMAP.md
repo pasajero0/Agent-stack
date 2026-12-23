@@ -149,6 +149,7 @@ Layer: —
 - `metrics.ts` — `agent-stack metrics [--out <dir>]` (spec metrics1, AC-1, AC-11; metrics2, AC-1, AC-13): writes three files: evals.csv, defects.csv and health.csv.
 - `next-steps.ts` — The next-steps text that `generate` and `init` print after the harness is written.
 - `one-run.ts` — One run of the runner as a command part: the roles, the job, the lines printed for each step and for the end.
+- `resume-popup.ts` — `agent-stack resume --popup`: the yes of a human came in the popup of Claude Code, so no question is asked; the words of its refusals.
 - `resume.ts` — `agent-stack resume <run-id> [--comment "<text>"] [--allow-test <path>]...
 - `start.ts` — `agent-stack start <workflow> "<task text>"`: runs one task through the named workflow of the switchboard with Claude Code.
 - `stats.ts` — `agent-stack stats [--since <YYYY-MM-DD>] [--csv <file>]`: reads the journals of the runner under `.claude/tmp/workflow-runs/` and prints one table.

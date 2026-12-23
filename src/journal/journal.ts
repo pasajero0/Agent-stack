@@ -82,6 +82,12 @@ export function totalText(lines: Counted[]): string {
   return `total: ${seconds}s, ${atLeast}${calls} role call${calls === 1 ? "" : "s"}, cost ${cost}`;
 }
 
+/** One decision of a human in a yes line: `{ allowTest: [paths] }`, `{ acceptNorm: reason }`, `{ moreUsd: n }` or `{ ruleFiles: [paths] }`. */
+export type YesDecision = { allowTest: string[] } | { acceptNorm: string } | { moreUsd: number } | { ruleFiles: string[] };
+
+/** The journal line of a resume with decisions of a human: how the yes came (`popup` or `terminal`) and what it was for. */
+export const yesLine = (run: string, by: "popup" | "terminal", decisions: YesDecision[], time = new Date().toISOString()): object => ({ type: "yes", time, run, by, decisions });
+
 export function appendLine(file: string, line: object): void {
   mkdirSync(dirname(file), { recursive: true });
   appendFileSync(file, `${JSON.stringify(line)}\n`);

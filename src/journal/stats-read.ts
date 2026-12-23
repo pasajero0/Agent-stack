@@ -91,9 +91,11 @@ function badRecord(r: Rec): string | null {
 }
 
 /** A valid line, or the reason it is broken. */
-function parseLine(text: string): { line: StatsLine } | { reason: string } {
+function parseLine(text: string): { line: StatsLine } | { reason: string } | { passed: true } {
   const r = parseObject(text);
   if (typeof r === "string") return { reason: r };
+  // The yes line of a resume (a decision of a human) is no run line and no broken line.
+  if (r["type"] === "yes") return { passed: true };
   const bad = badRecord(r);
   if (bad !== null) return { reason: bad };
   // The fields were checked one by one above, so the record has the shape of StatsLine.
@@ -139,7 +141,7 @@ function readJournal(out: StatsRead, name: string, file: string): void {
   pieces.forEach((piece, i) => {
     const got = parseLine(piece);
     if ("line" in got) lines.push(got.line);
-    else out.skipped.push(`skipped line: ${name}/journal.jsonl:${i + 1}: ${got.reason}`);
+    else if ("reason" in got) out.skipped.push(`skipped line: ${name}/journal.jsonl:${i + 1}: ${got.reason}`);
   });
   if (lines.length > 0) out.runs.push({ id: name, lines });
   else out.leftOut.push(`left out: ${name} — no valid line`);

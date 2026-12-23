@@ -6,10 +6,13 @@
 import { prepareAccept, writeMark } from "../runner/accept.js";
 import { askHuman } from "../utils/ask-human.js";
 import { outOf } from "../utils/out-of.js";
+import { byOf } from "./resume-popup.js";
 
 export interface AcceptIo {
   /** `--yes`: the human has read what the run made; needed when there is no terminal. */
   yes?: boolean;
+  /** `--popup`: the yes was given in the popup of Claude Code (the operator chat); no terminal is needed. */
+  popup?: boolean;
   projectDir?: string;
   out?: (line: string) => void;
   /** The environment the check of a human reads; tests give their own. */
@@ -22,7 +25,8 @@ export interface AcceptIo {
 
 /** The yes of the human: `--yes`, or the word `yes` typed at a terminal. A line says why not, when it is not given. */
 async function agreed(id: string, io: AcceptIo, out: (line: string) => void): Promise<boolean> {
-  if (io.yes === true) return true;
+  // With --popup the yes was given in the popup of Claude Code: nothing is asked here.
+  if (io.yes === true || io.popup === true) return true;
   if ((io.tty ?? process.stdin.isTTY) !== true) {
     out(`refused: there is no terminal to ask in; read the lines above, then run: agent-stack accept ${id} --yes`);
     return false;
@@ -36,11 +40,11 @@ export async function acceptCommand(runId: string, io: AcceptIo = {}): Promise<0
   const out = outOf(io);
   try {
     const dir = io.projectDir ?? process.cwd();
-    const found = prepareAccept(dir, runId, io.env ?? process.env);
+    const found = prepareAccept(dir, runId, io.env ?? process.env, io.popup === true);
     for (const l of found.lines) out(l);
     if (found.kind !== "ready") return found.kind === "already" ? 0 : 1;
     if (!(await agreed(runId, io, out))) return 1;
-    out(`mark: ${writeMark(dir, found.mark)}`);
+    out(`mark: ${writeMark(dir, { ...found.mark, by: byOf(io) })}`);
     return 0;
   } catch (e) {
     out(`error: ${e instanceof Error ? e.message : String(e)}`);

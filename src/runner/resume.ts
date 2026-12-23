@@ -10,7 +10,7 @@ import { centsOf } from "./resume-money.js";
 import { addAllowed, allowedLine, withoutAllowedLine } from "../guards/allowed-tests.js";
 import { continueWorkflow } from "./cycle.js";
 import { watch, changedSince } from "../guards/watch.js";
-import { appendLine, QUESTION_PREFIX, questionNotes, stepLine } from "../journal/journal.js";
+import { appendLine, QUESTION_PREFIX, questionNotes, stepLine, yesLine, type YesDecision } from "../journal/journal.js";
 import type { ResumePlan } from "./resume-checks.js";
 import { jobOfState } from "./resume-checks.js";
 import { capOf } from "./resume-trust.js";
@@ -144,6 +144,19 @@ function apply(run: Run, plan: ResumePlan): void {
   if (needsChecks(run, plan)) run.checksFrom = run.records.length;
 }
 
+/** The yes line (answer A10): last, after the other decisions; none when the human decided nothing. `cents` is the added money, or null. */
+function writeYes(run: Run, plan: ResumePlan, cents: number | null): void {
+  const { acceptNorm, allowTest } = plan.options;
+  const decisions: YesDecision[] = [
+    ...(allowTest.length > 0 ? [{ allowTest }] : []),
+    ...(acceptNorm === undefined ? [] : [{ acceptNorm: acceptNorm.trim() }]),
+    ...(cents === null ? [] : [{ moreUsd: cents / 100 }]),
+    ...(plan.ruleFiles.length > 0 ? [{ ruleFiles: plan.ruleFiles }] : []),
+  ];
+  const { journal } = run.job;
+  if (journal !== undefined && decisions.length > 0) appendLine(journal, yesLine(plan.state.id, plan.by ?? "terminal", decisions));
+}
+
 /**
  * The decisions of the human are written first: the rule files are read after, so the new files are no change of the run.
  * The added money is written last: after a failed write of another decision there is no money entry, so a second try adds it once.
@@ -155,6 +168,7 @@ function writeDecisions(run: Run, plan: ResumePlan): string | null {
     if (acceptNorm !== undefined) addAccepted(run.job.projectDir, plan.measures, { branch: plan.state.branch ?? "", run: plan.state.id, reason: acceptNorm.trim() });
     const cents = moreUsd === undefined ? null : centsOf(moreUsd);
     if (cents !== null) addMoney(run.job.projectDir, plan.state.id, cents / 100, new Date().toISOString());
+    writeYes(run, plan, cents);
     return null;
   } catch (e) {
     return e instanceof Error ? e.message : String(e);
