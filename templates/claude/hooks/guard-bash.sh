@@ -188,6 +188,8 @@ RUN_ID_RE='^r-[0-9]{8}-[0-9]{6}$'
 PW_PLAIN='[^][:blank:]'"'"'"`$;&|<>(){}*?~#\\[]'
 PW_DQ='"[^"$`\\]*"'
 POPUP_WORD='^('"${PW_PLAIN}"'+|'"'"'[^'"'"']*'"'"'|'"${PW_DQ}"')(.*)$'
+# Only the space and the tab part two words, as in the shell: a locale may count U+2003 as blank, the shell does not.
+PW_GAP=$'^[ \t]+(.*)$'
 P_LOADED=""
 P_AGENT=""
 P_MODE=""
@@ -242,7 +244,7 @@ popup_tokens() { # the words of the whole command into PW (a word keeps its quot
   case "$rest" in *$'\n'*) popup_refuse "it holds a newline" ;; esac
   PWN=0
   while :; do
-    if [[ $rest =~ ^[[:blank:]]+(.*)$ ]]; then rest=${BASH_REMATCH[1]}; fi
+    if [[ $rest =~ $PW_GAP ]]; then rest=${BASH_REMATCH[1]}; fi
     if [ -z "$rest" ]; then break; fi
     popup_sign "$rest"
     if [[ $rest =~ $POPUP_WORD ]]; then
@@ -435,8 +437,8 @@ popup_try() { # popup_try <part> — a part that names a command of the CLI and 
     out=$(jq -R -s -r '
       split("\n") | map(fromjson? | select(type == "object")) as $l
       | ([$l[] | select(.type == "answer")] | last) as $a
-      | [ (($a.kind // "") | tostring),
-          (($a.workflow // "") | tostring),
+      | [ (($a.kind // "") | tostring | gsub("[[:cntrl:]]"; " ")),
+          (($a.workflow // "") | tostring | gsub("[[:cntrl:]]"; " ")),
           (if $a.guaranteed == false then "0" else "1" end),
           ([($a.warnings // [])[]? | strings | select(startswith("question for a human: "))] | unique | length | tostring)
         ] | join("\u001f")' "$jfile" 2>/dev/null) || out=""
@@ -446,11 +448,11 @@ popup_try() { # popup_try <part> — a part that names a command of the CLI and 
       exit 2
     fi
     # A run with no guarantees is never covered: the whole check of the mode runs, then the popup asks.
-    if [ "$guar" = 0 ] && [ -n "$CW" ]; then CW=""; popup_mode_full; fi
+    if [ "$guar" != 1 ] && [ -n "$CW" ]; then CW=""; popup_mode_full; fi
     popup_cover_cwd
     popup_cut "$wf"
     PR="Accept run $id of the workflow $PC."
-    if [ "$guar" = 0 ]; then PR="$PR NO GUARANTEES."; fi
+    if [ "$guar" != 1 ]; then PR="$PR NO GUARANTEES."; fi
     if [ -n "$CW" ]; then popup_allow "$PR Open questions: ${nq:-0}."; fi
     PR="$PR Open questions: ${nq:-0}. Yes writes the acceptance mark: a workflow gated after this run may start."
     popup_ask "$PR"
@@ -531,6 +533,20 @@ popup_closed() {
   if popup_names_only; then return 0; fi
   popup_try "$cmd_trim"
 }
+# A backslash and a newline: the shell takes the pair out also inside a word (`acc\<newline>ept` is accept), and in a comment it
+# ends the comment. cmd_joined has a space there, so the words are read apart. Only the letters, digits and hyphens of the
+# command are looked at, in lower case; a command with no such pair starts no process.
+popup_joined() {
+  local letters
+  case "$cmd_trim" in *$'\\\n'*) ;; *) return 0 ;; esac
+  letters=$(printf '%s' "$cmd_trim" | LC_ALL=C tr -cd 'A-Za-z0-9-' | LC_ALL=C tr 'A-Z' 'a-z')
+  case "$letters" in *--popup*) ;; *) return 0 ;; esac
+  if [[ $letters == *agent-stack* ]] || { agent_stack_project && [[ $letters == *accept* || $letters == *resume* ]]; }; then
+    if popup_names_only; then return 0; fi
+    popup_try "$cmd_trim"
+  fi
+}
+popup_joined
 # The popup word is looked for with the quote marks and backslashes taken out: `--pop"up"` is the word --popup too.
 cmd_plain=${cmd_joined//\"/}
 cmd_plain=${cmd_plain//\'/}
