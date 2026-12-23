@@ -369,6 +369,8 @@ The human on the loop (left out of `onloop1`, 23/12):
 - guard-bash cuts the quoted texts of a plain `accept` or `resume` in the wrong order too (defect 251): a double quote mark inside single quotes hides
   the command from the hook. The program refuses it as its second check.
 - A test that compares guard-bash with a real shell on random commands, with a stub in place of the CLI (defect 251).
+- A finding of a review can hold a line `Criteria: none`; the text of the fix run then tells the reviewer that the task is a document
+  (`src/runner/story-text.ts`, `fixText`). Nothing is let through: the reviewer gets one more, stricter sentence.
 - A popup of guard-bash that a human can decide from (defect 257): no question when the words of an install stand only in the text of a
   search or a message; the reason names what is installed and from where, in the language of `language.chat`.
 - The prompt of a writer names the command of `commands.test`, so that the role runs it before it hands over. On 23/12 the first checks were
