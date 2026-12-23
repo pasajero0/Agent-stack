@@ -13,6 +13,7 @@ import { notAHuman, ownTerminal } from "../guards/human.js";
 import { ownerMark } from "../guards/machine.js";
 import { HEALTH_SCRIPT, isBroken } from "../checks/norms.js";
 import { runHealth } from "../checks/norms-run.js";
+import { moneyProblems } from "./resume-money.js";
 import { baseProblem, stepProblem, storyProblems } from "./resume-trust.js";
 import { resolveCommit } from "../guards/acceptance-mark.js";
 import { loadBoard } from "../switchboard/load.js";
@@ -29,6 +30,8 @@ export interface ResumeOptions {
   comment?: string;
   allowTest: string[];
   acceptNorm?: string;
+  /** Dollars to add to the money limit of the run, as typed; a human at a terminal. */
+  moreUsd?: string;
 }
 
 /** The names that the story file leaves to the end now; read only for a state that leaves something out. */
@@ -100,10 +103,11 @@ function movedHead(dir: string, last: string, head: string): string {
 
 /** `--allow-test` and `--accept-norm` are the decisions of a human: never from inside Claude Code, and only at a terminal. */
 function humanProblems(id: string, options: ResumeOptions, who: { human: Record<string, string | undefined>; tty: boolean }): string[] {
-  const asks = options.allowTest.length > 0 || options.acceptNorm !== undefined;
+  const asks = options.allowTest.length > 0 || options.acceptNorm !== undefined || options.moreUsd !== undefined;
   if (!asks) return [];
-  if (notAHuman(who.human)) return [`${ownTerminal(`agent-stack resume ${id}`, who.human)} (--allow-test and --accept-norm are decisions of a human)`];
-  return who.tty ? [] : [`there is no terminal to ask in; --allow-test and --accept-norm are decisions of a human: run agent-stack resume ${id} in your own terminal`];
+  const names = "--allow-test, --accept-norm and --more-usd";
+  if (notAHuman(who.human)) return [`${ownTerminal(`agent-stack resume ${id}`, who.human)} (${names} are decisions of a human)`];
+  return who.tty ? [] : [`there is no terminal to ask in; ${names} are decisions of a human: run agent-stack resume ${id} in your own terminal`];
 }
 
 function allowProblems(run: Run, state: RunState, options: ResumeOptions): string[] {
@@ -204,6 +208,7 @@ function refusals(f: Found, permit: ReturnType<typeof readAllowed>, hand: Return
     ...wrongProblems(dir, state),
     ...("why" in hand ? [hand.why] : []),
     ...allowProblems(run, state, options),
+    ...moneyProblems(run, state, options.moreUsd),
     ...(options.acceptNorm === undefined ? [] : acceptProblems(state, options.acceptNorm)),
   ];
 }

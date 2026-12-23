@@ -5,6 +5,8 @@
 import { readFileSync } from "node:fs";
 import { isReviewNote, WRITE } from "../switchboard/words.js";
 import { addAccepted } from "../guards/accepted-norms.js";
+import { addMoney } from "../guards/added-money.js";
+import { centsOf } from "./resume-money.js";
 import { addAllowed, allowedLine, withoutAllowedLine } from "../guards/allowed-tests.js";
 import { continueWorkflow } from "./cycle.js";
 import { watch, changedSince } from "../guards/watch.js";
@@ -144,8 +146,10 @@ function apply(run: Run, plan: ResumePlan): void {
 
 /** The decisions of the human are written first: the rule files are read after, so the new files are no change of the run. */
 function writeDecisions(run: Run, plan: ResumePlan): string | null {
-  const { acceptNorm, allowTest } = plan.options;
+  const { acceptNorm, allowTest, moreUsd } = plan.options;
   try {
+    const cents = moreUsd === undefined ? null : centsOf(moreUsd);
+    if (cents !== null) addMoney(run.job.projectDir, plan.state.id, cents / 100, new Date().toISOString());
     if (allowTest.length > 0) addAllowed(run.job.projectDir, plan.state.id, allowTest);
     if (acceptNorm !== undefined) addAccepted(run.job.projectDir, plan.measures, { branch: plan.state.branch ?? "", run: plan.state.id, reason: acceptNorm.trim() });
     return null;

@@ -125,7 +125,8 @@ program
   .option("--comment <text>", "an answer or an instruction for the roles; it gives the run new attempts")
   .option("--allow-test <path>", "this run may change this old test file; repeat it for more files (a human at a terminal)", (v: string, all: string[]) => [...all, v], [] as string[])
   .option("--accept-norm <reason>", "the broken code norm is accepted on this branch, with a reason (a human at a terminal)")
-  .action(async (runId: string, options) => process.exit(await resumeCommand(runId, { allowTest: options.allowTest, ...(options.comment === undefined ? {} : { comment: options.comment }), ...(options.acceptNorm === undefined ? {} : { acceptNorm: options.acceptNorm }) })));
+  .option("--more-usd <n>", "add n dollars to the money limit of a run that stopped with cost-limit; n has at most 2 decimals (a human at a terminal)")
+  .action(async (runId: string, options) => process.exit(await resumeCommand(runId, { allowTest: options.allowTest, ...(options.comment === undefined ? {} : { comment: options.comment }), ...(options.acceptNorm === undefined ? {} : { acceptNorm: options.acceptNorm }), ...(options.moreUsd === undefined ? {} : { moreUsd: options.moreUsd }) })));
 
 program
   .command("metrics")

@@ -2,6 +2,9 @@
 
 const UNITS_PER_DOLLAR = 10_000;
 
+/** Units in one cent. */
+export const UNITS_PER_CENT = 100;
+
 /** The least remainder, in units ($0.01), that starts a role call. */
 export const LEAST_LEFT_UNITS = 100;
 

@@ -241,6 +241,7 @@ Layer: runner takes checks, guards, journal, switchboard
 - `lock.ts` — One run at a time in a repository: a run of the runner takes the lock `.claude/tmp/runs/lock` and writes `.claude/tmp/workflow-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
 - `money.ts` — The money of a run: its cost limit, what it spent, what is left, and the texts of the stop `cost-limit`.
 - `resume-checks.ts` — `agent-stack resume`: the checks before a stopped run goes on.
+- `resume-money.ts` — `agent-stack resume --more-usd <n>`: the form of `n`, and the refusals about money.
 - `resume-trust.ts` — What `agent-stack resume` trusts the state file for.
 - `resume.ts` — The second half of `agent-stack resume`, after the checks (`resume-checks.ts`) and the lock: the run is built again from its state, and goes on from the step the options of the human point to.
 - `start.ts` — The checks before the first step.

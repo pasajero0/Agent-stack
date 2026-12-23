@@ -26,6 +26,8 @@ export interface ResumeOptions {
   allowTest?: string[];
   /** The broken norm is accepted, with a reason; a human at a terminal. */
   acceptNorm?: string;
+  /** Dollars to add to the money limit of the run, as typed; a human at a terminal. */
+  moreUsd?: string;
 }
 
 export interface ResumeIo {

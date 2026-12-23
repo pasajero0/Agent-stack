@@ -1,5 +1,5 @@
 /** The money of a run: its cost limit, what it spent, what is left, and the texts of the stop `cost-limit`. */
-import { readAddedMoney } from "../guards/added-money.js";
+import { readAddedMoney, type BadAddedMoney } from "../guards/added-money.js";
 import { readSpend, type Spend } from "../journal/spend.js";
 import { dollarsOf, dollarsText, LEAST_LEFT_UNITS, unitsOf } from "../shared/money.js";
 import type { Run } from "./types.js";
@@ -13,7 +13,8 @@ interface RunMoney {
   unknownUnits: number;
 }
 
-type MoneyCheck = { kind: "none" } | { kind: "broken"; reason: string } | { kind: "ok"; money: RunMoney };
+/** `added` is there when the added money file is what cannot be used. */
+type MoneyCheck = { kind: "none" } | { kind: "broken"; reason: string; added?: BadAddedMoney } | { kind: "ok"; money: RunMoney };
 
 /** An unknown cost counts as the highest known cost of the run; with none known, as the limit of the workflow without the added money; never 0. */
 function unknownCost(spend: Spend, baseUnits: number): number {
@@ -22,11 +23,11 @@ function unknownCost(spend: Spend, baseUnits: number): number {
 }
 
 /** The money of the run now. A run whose workflow has no `limitUsd` reads no file. */
-function checkMoney(run: Run): MoneyCheck {
+export function checkMoney(run: Run): MoneyCheck {
   const { limitUsd } = run.workflow;
   if (limitUsd === undefined) return { kind: "none" };
   const added = readAddedMoney(run.job.projectDir, run.job.task.id);
-  if (!added.ok) return { kind: "broken", reason: added.reason };
+  if (!added.ok) return { kind: "broken", reason: `the added money file ${added.file} cannot be used (${added.why}); repair or remove it`, added };
   const { journal } = run.job;
   let spend: Spend = { costs: [], unknown: 0 };
   try {
