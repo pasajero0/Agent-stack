@@ -25,6 +25,7 @@ interface MergeReport {
   switches: string[];
   keys: Record<"sandbox" | Place, string[]>; // other keys of each object place
   entries: Record<Place, string[]>; // denyRead, then allowedDomains entries
+  excluded: string[]; // the user's excludedCommands entries
   warnings: string[];
   replaced: Record<"objects" | "lists", string[]>; // the six places: the objects first, then the lists
   readable: string[]; // removed secret folders, in the secret folders' order (AC-18)
@@ -112,6 +113,18 @@ function mergeDenyWrite(user: Record<string, unknown>, harness: readonly string[
   return mergeList(list, harness.filter((h) => !removed.includes(h)), before, path, r.entries.filesystem);
 }
 
+/** `sandbox.excludedCommands`, as denyRead: absent → the harness entries; not a list → them and a "replaced" line. */
+function mergeExcluded(user: Record<string, unknown>, harness: readonly string[], r: MergeReport): unknown[] {
+  const path = "sandbox.excludedCommands";
+  if (!Object.hasOwn(user, "excludedCommands")) return [...harness];
+  const list = user.excludedCommands;
+  if (!Array.isArray(list)) {
+    r.replaced.lists.push(replaced(path, "a list"));
+    return [...harness];
+  }
+  return mergeList(list, harness, [], path, r.excluded);
+}
+
 /**
  * `sandbox.filesystem.allowWrite`: the harness paths, then the user's (not one the harness wrote last time).
  * No key when the harness writes none and the user has none.
@@ -165,6 +178,7 @@ export function mergeSandbox(
     switches: [],
     keys: { sandbox: [], filesystem: [], network: [] },
     entries: { filesystem: [], network: [] },
+    excluded: [],
     warnings: [],
     replaced: { objects: [], lists: [] },
     readable: [],
@@ -190,6 +204,7 @@ export function mergeSandbox(
   mergeAllowWrite(user, writes, before.allowWrite ?? [], fsOut, r);
   out.filesystem = fsOut;
   out.network = mergePlace(user, "network", harness.network.allowedDomains, before.allowedDomains, r);
+  out.excludedCommands = mergeExcluded(user, harness.excludedCommands, r);
   for (const [k, v] of Object.entries(user)) {
     if (Object.hasOwn(out, k) || k === "__proto__") continue;
     out[k] = v;
@@ -205,6 +220,7 @@ export function mergeSandbox(
       ...r.keys.network,
       ...r.entries.filesystem,
       ...r.entries.network,
+      ...r.excluded,
     ],
     lines: [...r.warnings, ...r.replaced.objects, ...r.replaced.lists, ...r.readable, ...r.writable].map(warn),
   };

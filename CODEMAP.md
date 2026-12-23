@@ -120,6 +120,7 @@ Layer: installer does not use the commands
 - `gates.ts` — The types and the builder of the gates config (`.claude/gates.json`) that the harness deploys.
 - `harness.ts` — Builds the list of harness files (hooks, gates, agents, skills, settings) to write into a repository.
 - `hooks-block.ts` — The hooks block of settings.json: which hook script runs on which Claude Code event.
+- `own-project.ts` — Is the project agent-stack itself?
 - `permissions.ts` — The channels that go past the OS sandbox (Bash only): Claude in Chrome tools, WebFetch and MCP tools; and the release branch push, the one push guard-bash lets through to these rules.
 - `project-commands.ts` — The commands of `.claude/gates.json` of a project, as the file has them.
 - `provider.ts` — The Claude Code provider: it detects the install and adds or removes MCP servers through the `claude` command.

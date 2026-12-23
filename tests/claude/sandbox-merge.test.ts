@@ -183,16 +183,16 @@ describe("sandbox1: other keys and list entries", () => {
       "excludedCommands",
       "autoAllowBashIfSandboxed",
     ]);
-    expect(sandbox.excludedCommands).toEqual(["docker"]);
+    expect(sandbox.excludedCommands).toEqual(["agent-stack accept * --popup", "agent-stack resume * --popup", "docker"]);
     expect(sandbox.filesystem).toEqual({ denyRead: [...SECRET_FOLDERS], denyWrite: DENY_WRITE, allowWrite: ["/tmp/x"] });
     expect(Object.keys(sandbox.filesystem as object)).toEqual(["denyRead", "denyWrite", "allowWrite"]);
     expect(sandbox.network).toEqual({ allowedDomains: detected, deniedDomains: ["bad.com"] });
     expect(Object.keys(sandbox.network as object)).toEqual(["allowedDomains", "deniedDomains"]);
     expect(sandboxKept()).toEqual([
-      "sandbox.excludedCommands",
       "sandbox.autoAllowBashIfSandboxed",
       "sandbox.filesystem.allowWrite",
       "sandbox.network.deniedDomains",
+      "sandbox.excludedCommands: docker",
     ]);
     expect(warnings()).toEqual([]);
   });
@@ -281,13 +281,13 @@ describe("sandbox1: wrong-typed places", () => {
     expect(sandbox.enabled).toBe(false);
     expect(sandbox.filesystem).toEqual({ denyRead: [...SECRET_FOLDERS], denyWrite: DENY_WRITE });
     expect(sandbox.network).toEqual({ allowedDomains: detected });
-    expect(sandbox.excludedCommands).toEqual(["x"]);
+    expect(sandbox.excludedCommands).toEqual(["agent-stack accept * --popup", "agent-stack resume * --popup", "x"]);
     expect(warnings()).toEqual([
       WARN.enabled("false"),
       replacedObject("sandbox.filesystem"),
       replacedObject("sandbox.network"),
     ]);
-    expect(sandboxKept()).toEqual(["sandbox.enabled: false", "sandbox.excludedCommands"]);
+    expect(sandboxKept()).toEqual(["sandbox.enabled: false", "sandbox.excludedCommands: x"]);
   });
 
   it("sandbox1 AC-13: a denyRead or allowedDomains that is not a list is replaced; keys around it stay", async () => {

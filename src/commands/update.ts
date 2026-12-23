@@ -11,6 +11,7 @@ import {
   type UpdatePlan,
 } from "../claude/harness.js";
 import { CODE_BY_DEFAULT, CODE_BY_VALUES } from "../claude/gates.js";
+import { isAgentStackProject } from "../claude/own-project.js";
 import { missingSandboxTools, toolsLine } from "../claude/sandbox.js";
 import { commandsOf } from "../claude/project-commands.js";
 import { boardExists, defaultFiles, ensureAcceptedDir, installSwitchboard, schemaPlan, writeSchemas } from "../claude/switchboard-default.js";
@@ -37,15 +38,16 @@ export async function updateCommand(
   }
 
   const params = await detectHarnessParams(projectDir);
+  const ownProject = isAgentStackProject(projectDir);
   let built;
   try {
-    built = buildHarnessFiles(params, options.templatesDir);
+    built = buildHarnessFiles(params, options.templatesDir, ownProject);
   } catch (e) {
     if (!(e instanceof RoutingTemplateError)) throw e;
     log.error(e.message);
     process.exit(1);
   }
-  const plan = planUpdate(projectDir, built, { force: options.force });
+  const plan = planUpdate(projectDir, built, { force: options.force, ownProject });
   const keys = plan.routingKeysAdded;
   const runChanges = plan.runKeysAdded.length ? `${plan.runKeysAdded.map((k) => `run.${k}`).join(", ")} added` : "";
   const missing = await missingSandboxTools(options.platform ?? process.platform, options.exists ?? commandExists);
