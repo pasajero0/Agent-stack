@@ -222,16 +222,27 @@ it here first.
   not an ancestor of the base of the run, or when a left-out command is not in `atEnd` of the story file now. It is not
   `run --resume` of the old driver. `--more-usd <n>` is for a human at a terminal: it only adds money to this one run (see
   **Cost limit**).
-- **Allowed old test** — an old test file that a human allowed one run to change (`--allow-test`). The rule of old tests skips
+- **Allowed old test** — an old test file that one run may change, because a human or the operator allowed it (`--allow-test`).
+  The operator gives its reason in `--comment`. The rule of old tests skips
   exactly these paths, and only while the path is an ordinary file. Deleting or replacing one still stops the run: the
   permission is to change. The paths are in `.agents/accepted/<run-id>.tests.json`. The answer of a done run has the warning
-  `old test files changed with the permission of a human`. Before the popup, the operator runs the test groups that the
+  `old test files changed with the permission of a human` (or `of the operator`). Before the popup, the operator runs the test groups that the
   change touches and names every old test file in one command, so the human answers one time.
 - **Popup yes** — a yes that the human gave in the popup of Claude Code for a popup form (`accept <run-id> --popup` or
-  `resume <run-id> [options] --popup`); in the terminal and, through Remote Control, on the phone.
-- **Yes line** — one journal line `{ "type": "yes" }` that `resume` writes after a decision of a human, with `by` (`popup`
-  or `terminal`) and the decisions.
-- **Accepted norms (`.agents/accepted/norms.json`)** — the broken norms that a human accepted (`--accept-norm`): the name of
+  `resume <run-id> [options] --popup`); in the terminal and, through Remote Control, on the phone. No popup opens when
+  `run.operatorAnswers` covers the command: see **Operator's yes**.
+- **Operator's yes** — a yes that the operator chat gives itself, because the Owner named the decision in
+  `run.operatorAnswers` of `.claude/gates.json`: `accept`, `allow-test` or `accept-norm`. The operator runs the popup form,
+  and guard-bash answers `allow`. The records say `"by": "operator"`, and the roles hear that the operator, not a human,
+  allowed it. More money, a changed rule file and `accept` of a run with no guarantees always wait for a human (ADR 0023).
+- **Yes line** — one journal line `{ "type": "yes" }` that `resume` writes after a decision, with `by` (`popup`, `terminal` or
+  `operator`) and the decisions. The text of `--comment` has a line of its own, `{ "type": "comment" }`, with who gave it.
+- **Story report** — the Markdown file `.claude/tmp/workflow-runs/story-<plan-run-id>.report.md` that the program writes at
+  each end of a story: what was done point by point, the decisions and who gave them, the questions and the review notes,
+  what is not proven, and how to undo the commits. Its facts come from the journals, the marks and git. A text of a role is
+  a quote. No model writes it.
+- **Accepted norms (`.agents/accepted/norms.json`)** — the broken norms that a human or the operator accepted
+  (`--accept-norm`; an entry of the operator has `"by": "operator"`): the name of
   the measure, the file (for `maxFileLines`), the accepted value, the branch, the run, the reason and the time. They are read
   from the output of `.claude/bin/health`, never from `health.jsonl`. The step `norms` is ok when each broken measure is
   accepted on this branch with a value not smaller than the value now; the answer then has a warning with the file, the value and
@@ -244,7 +255,8 @@ it here first.
   `plan` starts only with a run of `spec` that a human accepted. A start with no `--after <run-id>` of that kind is
   refused before any model call. It is not a gate of the old driver and not `.claude/gates.json`.
 - **Acceptance mark** — `.agents/accepted/<run-id>.json`: the run, its workflow, its commits, the files they changed and the
-  time. Only `agent-stack accept <run-id>` writes it, after a yes in a terminal or a popup yes. It holds `by` (`popup` or `terminal`; a mark from before 0.7.4 has none). A gated start reads it and
+  time. Only `agent-stack accept <run-id>` writes it, after a yes in a terminal, a popup yes or an operator's yes. It holds
+  `by` (`popup`, `terminal` or `operator`; a mark from before 0.7.4 has none). A gated start reads it and
   refuses when a commit of it is not in the history of HEAD, or a file of it changed after the yes. The one other writer is
   the release check: it runs `accept --yes` only in its own temp project, which is thrown away.
 - **Run with no guarantees** — a run of the runner that started, or went on, with the guard of the switchboard off:
@@ -308,11 +320,12 @@ The word "orchestrator" is not used: in the industry it names who decides the or
 - **Run modes** — how much of a run the human decides. Three names on one scale:
   - **Human in the loop** — semi-autonomous: the human approves actions as they happen. Here: a chat session
     where the human answers the gates.
-  - **Human on the loop** — autonomous: the Owner sets the policy (the intent, in the evening), watches, steps in
-    on exceptions and checks the result (the PR, in the morning). The operator chat closes the gates. Here: a
-    night session with the operator. The runner keeps the five decisions for a human (`accept`, `--allow-test`,
-    `--accept-norm`, `--more-usd` and a changed rule file), in a terminal or in a popup, in every mode. At night the
-    operator opens no popup unless the human said that they are near.
+  - **Human on the loop** — autonomous: the Owner sets the policy (the intent, and the list `run.operatorAnswers` in
+    `gates.json`), watches, steps in on exceptions and reads one report at the end. The operator chat closes the gates.
+    The runner keeps five decisions for a human (`accept`, `--allow-test`, `--accept-norm`, `--more-usd` and a changed
+    rule file), in a terminal or in a popup. The list gives the first three to the operator, each one by its name (see
+    **Operator's yes**). More money and a changed rule file always wait for a human. At night the operator opens no popup
+    unless the human said that they are near.
   - **Human out of the loop** — fully autonomous: even merge happens without the Owner. Not used and not
     wanted: merge is by hand only.
 - **HITL** — short for human in the loop. In a message of the operator chat it marks whether the human is
@@ -345,7 +358,8 @@ The word "orchestrator" is not used: in the industry it names who decides the or
 - **Operator chat** (оператор) — a Claude Code chat that helps the human work with the runner: it says which command to
   start, reads the answer of a run and reports. It does no step's work itself; the roles do. By default (`codeBy`
   `"driver"`) spec-gate holds this: code edits outside `openPaths` and outside a run of the runner are refused. It
-  speaks `language.chat` (English by default) and keeps terms in `language.terms`.
+  speaks `language.chat` (English by default) and keeps terms in `language.terms`. When `run.operatorAnswers` names an
+  answer, the chat gives it itself: the recommended answer, with its reason.
 - **Related check** — the run name `related`: it runs `commands.related` on the test files that import a changed source
   file directly (a static import or require of its relative path). The default `task` workflow runs it after the review
   and before the commit. No key or no source file: no command. A changed file that is not JS or TS, path aliases

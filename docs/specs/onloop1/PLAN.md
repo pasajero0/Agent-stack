@@ -3,7 +3,10 @@
 Goal (the Owner, 23/12/2026): the work stops for the human only in a critical case. At the end the human sees the whole
 picture: what was done point by point, the remarks and the decisions.
 
-Spec: [SPEC.md](SPEC.md). Ten tasks. The order: 1 to 5, then 8 and 9, then 6 and 7; Task 10 is the live check.
+Spec: [SPEC.md](SPEC.md). Tasks 1 to 7 are the plan of 23/12, 19:33. The chat then put Tasks 8 to 10 into it while it ran, and the
+Owner stopped that: a plan is walked to its end first, and the shortcomings go into one list and a second plan. Task 8 was built.
+Task 10 was built in the run of Task 5 (`d4bc0aa8`), because both needed the same old test file. Task 9 is not built here: it goes
+to the second plan, `onloop2`, with the other shortcomings.
 
 1. Task 1: the setting, the hook answer `allow`, and the mode at the session start.
 2. Task 2: `accept` and `resume` find out whose yes it is and write it down.
@@ -13,8 +16,8 @@ Spec: [SPEC.md](SPEC.md). Ten tasks. The order: 1 to 5, then 8 and 9, then 6 and
 6. Task 6: the test "no human from the spec to the report". It is the guard of the goal.
 7. Task 7: the documents.
 8. Task 8: repairs of guard-bash after a review of Task 1 by four readers on 23/12.
-9. Task 9: repairs of the records after a review of Tasks 2 and 3 by four readers on 23/12.
-10. Task 10: a repair of the report that needs an old test. It is the live probe P1.
+9. Task 9: repairs of the records after a review of Tasks 2 and 3 by four readers on 23/12. Moved to `onloop2`.
+10. Task 10: a repair of the report that needs an old test. Built with Task 5.
 
 Each code task has new test files; no old test changes. Each test of a criterion is named `onloop1 AC-<n>: <behaviour>`. No
 code file under `src/` grows over 300 lines; a function has at most 60 lines and complexity 10. Each new `.ts` file starts with
@@ -22,8 +25,8 @@ a header comment. No new dependency. No export that only tests use (`pnpm check:
 Write no new line with the word "driver" in `src/`, `templates/`, `scripts/` and the config files
 (`tests/arch/driverout1-words.test.ts`).
 
-The live check of the spec (probe P1) is Task 10. Before it the Owner builds, updates the harness and sets the list, while no run
-is stopped. No other task waits for it.
+The live check of the spec (probe P1) is the second plan: the Owner builds, updates the harness and sets the list, while no run is
+stopped, and then the operator chat leads `onloop2` from its spec to its report.
 
 ## Answers the tasks follow
 

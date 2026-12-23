@@ -240,7 +240,7 @@ accepted run changed after the yes.
 
 ### Who answers
 
-Source: ADR 0005; `docs/GLOSSARY.md`, Run modes.
+Source: ADR 0005 and 0023; `docs/GLOSSARY.md`, Run modes.
 
 ```mermaid
 flowchart LR
@@ -250,10 +250,12 @@ flowchart LR
   op -- "hard stop" --> hu
 ```
 
-`accept`, `--allow-test` and `--accept-norm` are for a human at a terminal in every mode. Hard stops — the operator
-always asks the human: a check command with network, `rm` or a path outside the repo; high machine load; a fact only
-the human can probe; anything irreversible; a red result is never accepted. Push, merge and tag stay with the human in
-every mode. The mode is the operator's rule, not a runner setting.
+`accept`, `--allow-test` and `--accept-norm` wait for a human, at a terminal or in the popup. The Owner can give each of
+them to the operator chat: the list `run.operatorAnswers` in `.claude/gates.json`. The records then say `operator`. More
+money, a changed rule file and `accept` of a run with no guarantees wait for a human in every mode. Hard stops — the
+operator always asks the human: a check command with network, `rm` or a path outside the repo; high machine load; a fact
+only the human can probe; anything irreversible; a red result is never accepted. A push to the base branch, merge, tag
+and publish stay with the human in every mode.
 
 ## 3. One task
 

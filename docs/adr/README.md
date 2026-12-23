@@ -44,3 +44,4 @@ A later change to an accepted ADR goes into its `## Amendments` with a date.
 | [0020](0020-switchboard-holds-the-workflow.md) | The switchboard holds the workflow; a new line is built beside the old driver | Accepted |
 | [0021](0021-a-story-is-a-list-of-runs.md) | A story is a list of usual runs, and its settings are data | Accepted |
 | [0022](0022-the-yes-of-a-human-in-a-popup.md) | The yes of a human is given in a popup of Claude Code; `excludedCommands` holds the exact popup forms only | Accepted |
+| [0023](0023-human-on-the-loop-in-the-runner.md) | Human on the loop in the runner: the Owner names the answers that the operator gives itself; one story report | Accepted |

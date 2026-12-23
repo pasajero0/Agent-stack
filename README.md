@@ -107,7 +107,7 @@ What the popup shows:
 - `resume`: the run, and for each option its path, the norm reason or the amount, and what the yes allows.
 
 A yes runs the command outside the sandbox. A no changes nothing and ends the turn of the chat. The mark and the journal
-say how the yes came: `by` is `popup` or `terminal`.
+say how the yes came: `by` is `popup`, `terminal` or `operator` (see **Human on the loop**).
 
 guard-bash refuses the popup form, and opens no popup, when:
 
@@ -119,6 +119,43 @@ guard-bash refuses the popup form, and opens no popup, when:
 
 guard-bash now also refuses `resume --more-usd` without `--popup` in the operator chat. At night the operator opens no
 popup unless the human said that they are near.
+
+**Human on the loop.** By default a human gives each yes. The Owner can name the answers that the operator chat gives
+itself, in `.claude/gates.json`:
+
+```json
+{ "run": { "operatorAnswers": ["accept", "allow-test", "accept-norm"] } }
+```
+
+For these answers no popup opens. The operator runs the same popup form, and the mark and the journal say
+`"by": "operator"`. For `--allow-test` the operator gives its reason in `--comment`. These always wait for a human: more
+money, a changed rule file, `accept` of a run with no guarantees, a push to the base branch, merge, tag, publish, delete
+and the protection settings.
+
+The steps of the operator:
+
+1. Start `spec` with the goal.
+2. Read the spec, its questions and the notes of its review. Then run `agent-stack accept <run-id> --popup`.
+3. Do the same with `plan`.
+4. Run `agent-stack story <plan-run-id>`.
+5. At a stop, give the recommended answer and the reason.
+6. Ask the human only for what always waits for a human.
+7. Read the story report. Push the work branch and open the pull request.
+8. If CI is red, start a `task` run that repairs it, and push again.
+9. Show the human one report.
+10. The human merges, or asks for a change. A small change is a `task` run. A changed spec starts these steps again.
+
+**The story report.** Each end of `agent-stack story` writes `.claude/tmp/workflow-runs/story-<plan-run-id>.report.md`: what
+was done point by point, the decisions and who gave them, the questions and the review notes, what is not proven, and how
+to undo the commits. The facts come from the journals, the marks and git. No model writes it.
+
+Two limits:
+
+- The Owner sets the list, and the operator accepts runs, while no run is stopped. After a changed `gates.json` or a new
+  mark, the next `resume` of a stopped run waits for a human.
+- From the operator chat, `start`, `story` and a `resume` with only `--comment` need `sandbox.excludedCommands` entries that
+  the Owner adds by hand: `agent-stack start *`, `agent-stack story *` and `agent-stack resume *`. Without them run these
+  commands in your own terminal.
 
 **A whole story.** `agent-stack story <plan-run-id>` runs the tasks of an accepted plan, one after the other. The id is the
 run of the workflow `plan` that you accepted (step 4 above). One call does this:
@@ -256,7 +293,7 @@ CODEMAP.md                 # where things live — a stub to fill in (yours afte
 │   │                      #   (yours after generate; update never changes them)
 │   └── schema/            #   the schemas of these four files — the package's, written again by every
 │                          #   generate, init and update
-└── accepted/              # the marks of `agent-stack accept`; an empty folder at first, only a human writes here
+└── accepted/              # the marks of `agent-stack accept`; an empty folder at first, only agent-stack writes here
 .claude/
 ├── gates.json             # every stack-specific value the hooks read — human-edited (yours after generate)
 ├── gates.schema.json      # the words, allowed values and defaults of gates.json, for your editor
@@ -396,6 +433,7 @@ Detected for node, python, go and rust (other stacks get empty defaults to fill 
 | `language` | the operator chat's language: `{ "chat": "ru", "terms": "en" }`; both default to `en`. Optional, not in the seed |
 | `sandbox` | `allowedDomains`: the domains Bash may reach inside the OS sandbox. `generate` seeds it from detection (the package manager's registry, plus `github.com` and `api.github.com` for GitHub); `update` reads it and writes it into `settings.json`. An empty list means Bash has no network. To add a domain, edit the list, then run `update` |
 | `run.allowedCommands` | the allow list: the commands the runner may run as checks (a task's verify, the test and lint commands). A command outside the list is refused: it does not run and the run stops as `blocked` (the old driver called this `refused-command`). To add one, put it in the list, for example `"run": { "allowedCommands": ["pnpm vitest run", "pnpm tsc --noEmit"] }`. Optional |
+| `run.operatorAnswers` | the answers that the operator chat gives itself, with no popup: a list with any of `accept`, `allow-test` and `accept-norm`. Absent or empty: a human gives each yes. More money, a changed rule file and `accept` of a run with no guarantees always wait for a human. See **Human on the loop** in [The runner](#the-runner-agent-stack-start). Optional, not in the seed |
 | `layers` | architecture boundaries, empty until an ADR sets them: `[{"name": "domain stays pure", "files": ["src/domain/*"], "forbid": ["infra/"], "adr": "docs/adr/0011-layers.md"}]`. While it is empty, arch-guard checks nothing |
 
 **The settings by group.** `generate` and `update` deploy `.claude/gates.schema.json` next to `gates.json`, and
@@ -453,9 +491,9 @@ The agent cannot edit `gates.json`, `settings*.json`, `hooks/` or `bin/`, nor th
 | `agent-stack detect` | Report project context + whether Claude Code is installed |
 | `agent-stack mcp install` / `list` | MCP servers from the catalog |
 | `agent-stack start <workflow> "<text>"` | The runner: run one task through a workflow of the switchboard. `--verify <command>` proves the task; `--after <run-id>` is the accepted run that a gated workflow (`plan`) needs. See [The runner](#the-runner-agent-stack-start) |
-| `agent-stack story <plan-run-id>` | The runner: run all tasks of an accepted plan, then one end run (a review of the whole story, and the full tests if the settings say so). Goes on after a stop with the same command. `--from <n>` or `--from end`: you did the earlier tasks by hand. See [The runner](#the-runner-agent-stack-start) |
-| `agent-stack accept <run-id>` | A human accepts a finished run: shows its commits and files, asks for `yes` (`--yes` when there is no terminal) and writes the mark in `.agents/accepted/` |
-| `agent-stack resume <run-id>` | Go on with a stopped run: `--comment <text>`, `--allow-test <path>` (repeat), `--accept-norm <reason>` |
+| `agent-stack story <plan-run-id>` | The runner: run all tasks of an accepted plan, then one end run (a review of the whole story, and the full tests if the settings say so). Each end writes the story report. Goes on after a stop with the same command. `--from <n>` or `--from end`: you did the earlier tasks by hand. See [The runner](#the-runner-agent-stack-start) |
+| `agent-stack accept <run-id>` | Accept a finished run: shows its commits and files, asks a human for `yes` (`--yes` when there is no terminal) and writes the mark in `.agents/accepted/`. `--popup`: the yes comes from the popup of Claude Code, or from the operator chat when `run.operatorAnswers` names `accept` |
+| `agent-stack resume <run-id>` | Go on with a stopped run: `--comment <text>`, `--allow-test <path>` (repeat), `--accept-norm <reason>`, `--more-usd <n>`, `--rule-file <path>` (repeat), `--popup` |
 | `agent-stack switchboard` | Check the switchboard and print one line for each workflow; `--diagram` prints Mermaid. Writes nothing |
 | `agent-stack stats` | How the runner worked, read from the journals of its runs: runs, ends, stops, steps green at the first attempt, work and wait seconds, costs. `--since <YYYY-MM-DD>`, `--csv <file>`. It changes no journal; with `--csv` it writes that one file. See [The runner](#the-runner-agent-stack-start) |
 | `agent-stack metrics` | Write three tables (`evals.csv`, `defects.csv`, `health.csv`) into `docs/metrics/`; `--out <dir>` for another folder. What each column means: [docs/metrics/README.md](docs/metrics/README.md) |
@@ -465,7 +503,9 @@ with it is `41751d86` (0.7.2, never tagged). To update, see [CHANGELOG.md](CHANG
 
 ## Limits — read before trusting it
 
-- **A run has no money limit yet.** Attempts and time limits bound it, not dollars.
+- **The money limit is no exact wall.** The runner checks it before each role call and gives the call what is left. How far
+  Claude Code lets one call go past it is not checked. The dollar is a computed price, not a bill. A workflow with no
+  `limitUsd` has no limit.
 - **Cleanup has known limits.** The runner finds a leftover process by the run mark in its environment. It does not
   find one started with `env -i`, `sudo`, launchd or docker, or on macOS an orphan of a system program
   (`sleep`, `sh`, `tail`). If the process list cannot be read, the run says so in a warning.

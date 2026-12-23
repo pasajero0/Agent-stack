@@ -7,6 +7,13 @@
   <path>` names each changed rule file of a popup resume. The acceptance mark has `by` (`popup` or `terminal`), and a
   resume with a decision of a human writes a yes line in the journal.
 - `generate` and `update` write two `sandbox.excludedCommands` entries: the exact popup forms of `accept` and `resume`.
+- Human on the loop (ADR 0023). The key `run.operatorAnswers` in `gates.json` names the answers that the operator chat gives
+  itself: `accept`, `allow-test`, `accept-norm`. For these no popup opens, and the records say `"by": "operator"`. More
+  money, a changed rule file and a run with no guarantees always wait for a human. The session start prints the mode.
+- Each end of `agent-stack story` writes a story report, `story-<plan-run-id>.report.md`, next to the runs: what was done,
+  the decisions, the questions, what is not proven, and how to undo it.
+- A resume with `--comment` writes a comment line to the journal, with who gave the comment. The roles hear `The operator
+  answered after a stop` when the call came from Claude Code.
 - guard-bash now refuses `resume --more-usd` without `--popup` too, as it does for `--allow-test` and `--accept-norm`.
 - A money limit for a run and for a story. The key `limitUsd` is in `workflows.json` (one run) and in `story.json` (all runs
   of a story). The dollar is a computed price by the list price, not a bill. A run that reaches its limit stops with the new

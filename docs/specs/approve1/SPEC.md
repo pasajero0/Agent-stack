@@ -281,5 +281,6 @@ sandbox and the `*` in the middle of an entry). The report names the host, the N
 - 2026-12-23, after a review of four readers — a line join inside a word (`--pop\<newline>up`) passed, defect 258; Task 8 of
   `onloop1` closes it. What stays open, because the hook reads a text and does not run it: a script file; a word that the shell
   builds (`$'\x61gent-stack'`, `agent${x}-stack`, a glob); in a project of a user a path to the built file of our package
-  (`…/agent-stack/dist/index.js`). Each of them runs inside the sandbox, which closes `.agents/accepted/` for writing. The repair
+  (`…/agent-stack/dist/index.js`), and another spelling of the path to `bin/cli.mjs`: `bin//cli.mjs`, a line join inside it, or
+  `cd …/agent-stack/bin && node cli.mjs`. Each of them runs inside the sandbox, which closes `.agents/accepted/` for writing. The repair
   of the whole class is a proof that the program itself checks; it is in the backlog.

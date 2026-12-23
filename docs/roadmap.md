@@ -24,13 +24,14 @@ out, a human acts only at fixed points, programs check everything else. Its prop
 
 ## Current release: 0.7.4 (branch `release/0.7.4`): the human on the loop
 
-| Part | State on 23/12 |
+| Part | State on 24/12, 00:10 |
 | --- | --- |
 | Money limit of a run and of a story (`limit1`, gate G6) | built: 7 tasks, 54 min, $12.33. Not seen yet: a real run that reaches its limit |
 | The yes of a human in a popup of Claude Code (`approve1`, ADR 0022) | built: 4 tasks, 29 min, $6.06, and one repair run, 32 min, $2.48. `accept` was tried live; `resume` with a popup only in tests |
-| No popup form passes guard-bash without a popup (defect 250) | built: 2 task runs, 77 min, $5.35. Compared with a real shell on 5000 random commands: none got past the hook. `rg --pre` still does (defect 254): Task 1 of `onloop1` closes it. A script file does too; its repair is in the backlog |
+| No popup form passes guard-bash without a popup (defect 250) | built: 2 task runs, 77 min, $5.35. Compared with a real shell on 5000 random commands: none got past the hook. `rg --pre` did (defect 254); Task 1 of `onloop1` closed it. A script file still does; its repair is in the backlog |
 | A finding of the reviewer is not lost (`findings1`): 6 of the 15 defects that got through in work of the runner were named by a reviewer | built: 2 task runs, 59 min, $3.19. 18 min and $0.99 of it were one attempt too many: a trial of the chat had overloaded the Mac (defect 256) |
-| The operator answers, the human reads one report (`onloop1`, carries ADR 0005 to the runner) | the spec and the plan are written; task 1 of 7 is built |
+| The operator answers, the human reads one report (`onloop1`, carries ADR 0005 to the runner) | built: 6 tasks of the plan and 1 repair in 7 task runs, 91 min, $14.66; the chat wrote the documents (task 7). A test goes from the spec to the report with calls of the operator chat only. Not seen yet: an answer of the operator in a real chat |
+| The second plan: the shortcomings of `onloop1` (`onloop2`) | the list is written: 20 repairs and 3 changed rules of the story report. It is the real story on the build of this branch before the release: the operator chat leads it from the spec to the report with no question |
 | Comparison on the large task (`relcheck1` from `1c04515e`) | not started |
 
 **The cycle that the Owner ordered on 23/12.** The work stops for the human only for a critical thing: merge and release, money
@@ -366,6 +367,11 @@ The human on the loop (left out of `onloop1`, 23/12):
 - The program asks for a proof that guard-bash asked (defect 250). Today `--popup` with `CLAUDECODE` set is enough for it, so a
   script file that holds the command passes where the sandbox is off. Idea, not tried: the hook writes a one-time ticket for the
   exact command when it asks, and the program uses it up.
+- guard-bash refuses a harmless command that has a line join and only reads a file with the popup word, for example `sed -n '/--popup/p' \` and
+  the path in the next line. Repair: look only at a join that stands inside a word (a review of `onloop1`, 23/12).
+- The story report says `no end run ran` when `--from` forgot the end run that ran. Nothing false is proven by it, but the words are wrong.
+- A role cannot remove a file that it made itself in this run, so a stray file goes into the commit (defect 264). `.vitest/` is not in
+  `.gitignore`.
 - guard-bash cuts the quoted texts of a plain `accept` or `resume` in the wrong order too (defect 251): a double quote mark inside single quotes hides
   the command from the hook. The program refuses it as its second check.
 - A test that compares guard-bash with a real shell on random commands, with a stub in place of the CLI (defect 251).
