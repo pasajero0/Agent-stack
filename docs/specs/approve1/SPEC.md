@@ -72,7 +72,8 @@ exact popup forms only**. The docs task records both in ADR 0022. Decided here, 
    `CLAUDECODE` set looks the same with or without a yes. The sandbox is the second lock for a hidden form
    (`guard-bash.sh:127` names the gaps: `xargs`, a command in a variable; also a script file). A role or a subagent that
    runs the exact form leaves the sandbox; guard-bash (AC-7) and the program (AC-11) refuse it. Where the sandbox is
-   off, the hook is the only lock.
+   off, the hook is the only lock. The hook knew the commands from a list of forms, and everyday forms were not on it
+   (defect 250), so AC-16 turns the rule round: what is not the exact form is refused.
 2. **An open popup may hold the chat.** P4 is open. Covered by the rule "no popup at night" and by AC-8.
 3. **A mode with no permission questions.** Covered by the allow list of modes (AC-8).
 
@@ -167,6 +168,7 @@ exact popup forms only**. The docs task records both in ADR 0022. Decided here, 
 - **AC-9:** IF a popup form of `resume` has none of `--allow-test`, `--accept-norm`, `--more-usd` and `--rule-file`, THEN guard-bash SHALL refuse with exit 2, open no popup, and say "this resume carries no decision of a human: run it without --popup" (partner of AC-2).
 - **AC-10:** IF the operator chat runs `accept` or a `resume` with `--allow-test`, `--accept-norm` or `--more-usd` without `--popup`, THEN guard-bash SHALL refuse with exit 2 and the old line, and add "or, in the operator chat, add --popup to the same command" only when the hook input has no `agent_id` and no run variable is set (partner of AC-1, AC-2).
 - **AC-11:** IF a `--popup` call runs with `AGENT_STACK_RUN` or `AGENT_STACK_OWNER` set, or without `CLAUDECODE`, or `resume` gets `--rule-file` without `--popup`, THEN THE SYSTEM SHALL refuse with exit 1 and write no mark, no decision file and no journal line; with a run variable the line is the old line of `src/guards/human.ts:17`, without the word `--popup`; with no `CLAUDECODE` the line says that `--popup` is for the operator chat; for `--rule-file` the line says that it goes only with `--popup` (partner of AC-3, AC-4).
+- **AC-16:** IF a command holds the word `--popup` at a place where the shell runs it, holds at such a place also the CLI (the name `agent-stack`, with or without a path, a scope or a version; a `bin/cli.mjs` that is ours; or, in an agent-stack project, the word `accept` or `resume`), and the whole command is not the popup form, THEN guard-bash SHALL refuse it with exit 2 and open no popup, whatever stands before, between or after these words: a redirect (`agent-stack resume <run-id> 2>/dev/null --more-usd 50 --popup`, `agent-stack 2>/dev/null accept <run-id> --popup`), `timeout 600`, `caffeinate -i`, `nice -n 5`, `xargs`, an option of `node`, or a variable in place of the verb. Such a place is: outside quotes; inside `$(…)` or backticks, also within double quotes (`out="$(agent-stack accept <run-id> --popup)"`); in the text of `bash -c`, `sh -c`, `zsh -c` or `eval`, also after `timeout` or `xargs`. The refusal for a subagent and a role stays the one of AC-7. A quoted text that only names the form (a commit message, a search) SHALL pass, as before (partner of AC-1, AC-2).
 
 ### Edge cases
 
@@ -265,3 +267,6 @@ sandbox and the `*` in the middle of an entry). The report names the host, the N
 - 2026-12-23 — Review: a wrong-typed `excludedCommands` and a non-string entry follow the rule of `denyRead`
   (new AC-14, the partner of AC-5). The old AC-14 (the run id and the journal of a popup `accept`) is now part of
   AC-13, so the spec keeps 15 criteria.
+- 2026-12-23, after the story — New AC-16, defect 250: a security check after the push found that a redirect hides a popup
+  form from guard-bash. A trial of the hook alone, with made-up input, then found `timeout`, `caffeinate`, `nice`, `xargs`,
+  `"$(…)"` and a variable. A plain task run builds it; the release 0.7.4 waits for it.
