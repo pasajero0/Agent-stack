@@ -30,7 +30,7 @@ out, a human acts only at fixed points, programs check everything else. Its prop
 | The yes of a human in a popup of Claude Code (`approve1`, ADR 0022) | built: 4 tasks, 29 min, $6.06, and one repair run, 32 min, $2.48. `accept` was tried live; `resume` with a popup only in tests |
 | No popup form passes guard-bash without a popup (defect 250) | built: 2 task runs, 77 min, $5.35. Compared with a real shell on 5000 random commands: none got past the hook. `rg --pre` still does (defect 254): Task 1 of `onloop1` closes it. A script file does too; its repair is in the backlog |
 | A finding of the reviewer is not lost (`findings1`): 6 of the 15 defects that got through in work of the runner were named by a reviewer | built: 2 task runs, 59 min, $3.19. 18 min and $0.99 of it were one attempt too many: a trial of the chat had overloaded the Mac (defect 256) |
-| The operator answers, the human reads one report (`onloop1`, carries ADR 0005 to the runner) | the spec and the plan are written; the build is next |
+| The operator answers, the human reads one report (`onloop1`, carries ADR 0005 to the runner) | the spec and the plan are written; task 1 of 7 is built |
 | Comparison on the large task (`relcheck1` from `1c04515e`) | not started |
 
 **The cycle that the Owner ordered on 23/12.** The work stops for the human only for a critical thing: merge and release, money
@@ -369,6 +369,10 @@ The human on the loop (left out of `onloop1`, 23/12):
 - guard-bash cuts the quoted texts of a plain `accept` or `resume` in the wrong order too (defect 251): a double quote mark inside single quotes hides
   the command from the hook. The program refuses it as its second check.
 - A test that compares guard-bash with a real shell on random commands, with a stub in place of the CLI (defect 251).
+- A popup of guard-bash that a human can decide from (defect 257): no question when the words of an install stand only in the text of a
+  search or a message; the reason names what is installed and from where, in the language of `language.chat`.
+- The prompt of a writer names the command of `commands.test`, so that the role runs it before it hands over. On 23/12 the first checks were
+  red in 7 of 20 runs of `task`, and each red one cost a second attempt.
 - The false alarm "a rule file changed" after a push with `-u` in another terminal: it writes the branch keys of `.git/config`
   (`src/guards/watch.ts`, `src/runner/resume-checks.ts`), and the stopped run then waits for a human.
 - `accept` and `resume` lose no open question: a file that a human allowed closes a question by a part of its text
