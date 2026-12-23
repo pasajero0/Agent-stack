@@ -2,6 +2,7 @@
   "$schema": "./schema/workflows.schema.json",
   "task": {
     "attempts": 2,
+    "limitUsd": 5,
     "steps": [
       { "step": "code",     "role": "implementer" },
       { "step": "generate", "run": ["generate"],       "onRed": "code" },
@@ -14,6 +15,7 @@
   },
   "docs": {
     "attempts": 2,
+    "limitUsd": 2,
     "steps": [
       { "step": "write",    "role": "doc-writer" },
       { "step": "checks",   "run": ["task-verify", "test"], "onRed": "write" },
@@ -23,6 +25,7 @@
   },
   "spec": {
     "attempts": 3,
+    "limitUsd": 10,
     "steps": [
       { "step": "write",    "role": "spec-writer" },
       { "step": "review",   "role": "line-spec-reviewer", "onRed": "write" },
@@ -31,6 +34,7 @@
   },
   "plan": {
     "attempts": 3,
+    "limitUsd": 10,
     "steps": [
       { "step": "write",    "role": "plan-writer" },
       { "step": "plan-check", "run": ["plan-check"],  "onRed": "write" },
@@ -40,6 +44,7 @@
   },
   "epic": {
     "attempts": 3,
+    "limitUsd": 10,
     "steps": [
       { "step": "split",    "role": "plan-writer" },
       { "step": "review",   "role": "plan-reviewer",   "onRed": "split" },
@@ -47,6 +52,7 @@
     ]
   },
   "story-end": {
+    "limitUsd": 5,
     "steps": [
       { "step": "review",   "role": "code-reviewer" },
       { "step": "checks",   "run": ["test"] }

@@ -4,8 +4,16 @@ import { join } from "node:path";
 import { isRunId } from "../shared/run-id.js";
 import { WORKFLOW_RUNS_DIR } from "./run-folder.js";
 
+/** The tokens of a step: four whole numbers of 0 or more. */
+interface StepTokens {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+}
+
 export type StatsLine =
-  | { type: "step"; time: string; workflow: string; step: string; attempt: number; seconds: number; outcome: string; role: string | null; model: string | null; commit: string | null; cost: number | null; calls: number | null }
+  | { type: "step"; time: string; workflow: string; step: string; attempt: number; seconds: number; outcome: string; role: string | null; model: string | null; commit: string | null; cost: number | null; calls: number | null; tokens: StepTokens | null }
   | { type: "answer"; time: string; workflow: string; kind: "done" | "stop" | "aborted"; name?: string }
   | { type: "start"; time: string; workflow?: string };
 
@@ -87,8 +95,22 @@ function parseLine(text: string): { line: StatsLine } | { reason: string } {
   const r = parseObject(text);
   if (typeof r === "string") return { reason: r };
   const bad = badRecord(r);
+  if (bad !== null) return { reason: bad };
   // The fields were checked one by one above, so the record has the shape of StatsLine.
-  return bad === null ? { line: r as unknown as StatsLine } : { reason: bad };
+  const line = r as unknown as StatsLine;
+  // The tokens of a step line are never a reason to skip it: a missing or bad value is unknown (null).
+  if (line.type === "step") line.tokens = goodTokens(r["tokens"]);
+  return { line };
+}
+
+/** The tokens of a step line when they are four whole numbers of 0 or more; null when missing, null or bad. */
+function goodTokens(v: unknown): StepTokens | null {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
+  const t = v as Rec;
+  const whole: Check = (n) => Number.isInteger(n) && (n as number) >= 0;
+  const keys = ["input", "output", "cacheRead", "cacheWrite"] as const;
+  if (Object.keys(t).length !== keys.length || !keys.every((k) => whole(t[k]))) return null;
+  return { input: t["input"] as number, output: t["output"] as number, cacheRead: t["cacheRead"] as number, cacheWrite: t["cacheWrite"] as number };
 }
 
 /** What a path is: `file`, `missing`, or the reason it cannot be used. */

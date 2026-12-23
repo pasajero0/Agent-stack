@@ -5,6 +5,7 @@
 import { laterCommandLines } from "../claude/switchboard-missing.js";
 import { outOf } from "../utils/out-of.js";
 import { drawBoard, gatedName } from "../switchboard/diagram.js";
+import { limitHintLines } from "../switchboard/limit-hint.js";
 import { loadBoard } from "../switchboard/load.js";
 import { checkRules } from "../switchboard/rules.js";
 import { storyHintLines } from "../switchboard/story-hint.js";
@@ -45,6 +46,7 @@ function printBoard(board: Board, warnings: Warning[], dir: string, out: (line: 
   for (const [name, p] of board.workflows) out(`${gatedName(name, board.gates.get(name))}: ${p.steps.map((s) => s.step).join(" → ")}`);
   if (board.story !== null) out(storyLine(board.story));
   for (const w of warnings) out(`warning: ${board.files.workflows}: ${w.workflow}: ${w.text}`);
+  limitHintLines(board).forEach(out);
   laterCommandLines(dir).forEach(out);
   storyHintLines(board).forEach(out);
 }

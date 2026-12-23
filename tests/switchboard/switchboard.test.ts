@@ -9,7 +9,10 @@ describe("switchboard check", () => {
   it("L1 AC-10: the drafts pass and give the step line", async () => {
     const r = await board(project());
     expect(r.code).toBe(0);
-    expect(r.lines).toEqual(["task: code → generate → checks → review → related → commit"]);
+    expect(r.lines).toEqual([
+      "task: code → generate → checks → review → related → commit",
+      'warning: workflows.json: no limitUsd in task: the runner sets no money limit for them; add "limitUsd": <dollars>',
+    ]);
   });
 
   it("L1 AC-1: an unknown key is named with the place and a hint", async () => {
@@ -178,7 +181,10 @@ describe("switchboard check", () => {
     const roles = { $schema: "./roles.schema.json", ...copy(ROLES) };
     const r = await board(project({ workflows: p, roles }));
     expect(r.code).toBe(0);
-    expect(r.lines).toEqual(["task: code → generate → checks → review → related → commit"]);
+    expect(r.lines).toEqual([
+      "task: code → generate → checks → review → related → commit",
+      'warning: workflows.json: no limitUsd in task: the runner sets no money limit for them; add "limitUsd": <dollars>',
+    ]);
   });
 
   it("L1 AC-26: a file with no workflow or no role is a mistake", async () => {

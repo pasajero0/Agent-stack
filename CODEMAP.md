@@ -284,6 +284,7 @@ Layer: switchboard takes nothing of the runner
 - `command-check.ts` — What is wrong with a command name that a step (`run`) or the story file (`atEnd`) uses: the one place that decides it.
 - `diagram.ts` — Draws the Board as Mermaid text: a box per step in order, an arrow back per onRed, a hexagon for the stops.
 - `index-file.ts` — The index of the switchboard, `switchboard.json`: which files the switchboard is made of, and the checks of its paths.
+- `limit-hint.ts` — The lines of `agent-stack switchboard` that say which workflows, and the story, have no money limit.
 - `load.ts` — Reads the switchboard files and gates.json of a project, checks their shape, and builds the Board from what is usable.
 - `old-names.ts` — The names of the switchboard before 0.7.0: a switchboard that still has one is refused with one line that says what to rename.
 - `rules.ts` — Rules 2 to 8 of the switchboard: the checks that cross two places (a step and a role, a step and gates.json).
