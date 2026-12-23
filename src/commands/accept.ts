@@ -6,7 +6,6 @@
 import { prepareAccept, writeMark } from "../runner/accept.js";
 import { askHuman } from "../utils/ask-human.js";
 import { outOf } from "../utils/out-of.js";
-import { byOf } from "./resume-popup.js";
 
 export interface AcceptIo {
   /** `--yes`: the human has read what the run made; needed when there is no terminal. */
@@ -44,7 +43,7 @@ export async function acceptCommand(runId: string, io: AcceptIo = {}): Promise<0
     for (const l of found.lines) out(l);
     if (found.kind !== "ready") return found.kind === "already" ? 0 : 1;
     if (!(await agreed(runId, io, out))) return 1;
-    out(`mark: ${writeMark(dir, { ...found.mark, by: byOf(io) })}`);
+    out(`mark: ${writeMark(dir, { ...found.mark, by: found.by })}`);
     return 0;
   } catch (e) {
     out(`error: ${e instanceof Error ? e.message : String(e)}`);

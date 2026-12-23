@@ -14,9 +14,6 @@ const RULE_FILE_ALONE = "--rule-file goes only with --popup; in your own termina
 /** The refusal line of `--rule-file` without `--popup`; null when it is not the case. */
 export const ruleFileAlone = (o: Pick<ResumeOptions, "popup" | "ruleFile">): string | null => ((o.ruleFile ?? []).length > 0 && o.popup !== true ? RULE_FILE_ALONE : null);
 
-/** How the yes came, for the plan of the resume. */
-export const byOf = (o: Pick<ResumeOptions, "popup">): "popup" | "terminal" => (o.popup === true ? "popup" : "terminal");
-
 /** The command that a human types for a popup resume with exactly these rule files (answer A9). */
 function popupCommand(call: Call, files: string[]): string {
   const o = call.options;

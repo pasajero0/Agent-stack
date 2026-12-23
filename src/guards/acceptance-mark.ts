@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { dirtyPaths, git } from "../adapters/git/git.js";
 import { isRunId } from "../shared/run-id.js";
 import { isTexts } from "../shared/is-texts.js";
+import type { YesBy } from "../shared/yes-by.js";
 import { isRecord } from "../utils/is-record.js";
 
 export const ACCEPTED_DIR = ".agents/accepted";
@@ -16,7 +17,7 @@ export interface Mark {
   files: string[];
   time: string;
   /** How the yes came: in the popup of Claude Code, or at a terminal. A mark from before 0.7.4 has none. */
-  by?: "popup" | "terminal";
+  by?: YesBy;
 }
 
 /** A path of git (from the root) inside the folder of the marks: a mark is never a change of the work tree. */
@@ -97,7 +98,7 @@ function changedAfter(dir: string, mark: Mark, until: string): string | null {
 }
 
 /** The line that tells the task what it builds on. */
-export const acceptedLine = (mark: Mark): string => `Accepted input (run ${mark.run}, workflow ${mark.workflow}, accepted by a human): ${mark.files.join(", ")}.`;
+export const acceptedLine = (mark: Mark): string => `Accepted input (run ${mark.run}, workflow ${mark.workflow}, accepted by ${mark.by === "operator" ? "the operator" : "a human"}): ${mark.files.join(", ")}.`;
 
 /** What the start was given for the gate: `run` is `--after`; `until` is the commit the accepted files are compared at (HEAD when absent). */
 export interface Given {

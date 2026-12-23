@@ -184,6 +184,7 @@ Layer: guards takes switchboard
 - `human.ts` — The one check that a command is run by a human at a terminal: `accept` and `resume` share it.
 - `machine.ts` — What a run of the runner does for the machine: it does not sleep (keep awake), no process of the run lives after it (cleanup), and an overloaded machine is not loaded more (load wait).
 - `old-tests.ts` — Rule of old tests: a test file that exists at the base is not touched at all.
+- `operator-yes.ts` — The rule of a covered command: whether the operator chat may give the yes of a `--popup` call itself, from `run.operatorAnswers`.
 - `task-paths.ts` — The files of a task: the one rule for every place of the runner that lists them.
 - `the-verify.ts` — One comparison for two folders: a command whose whole text is the verify of the task.
 - `unchecked.ts` — Code that no check saw: the run still ends as done, but it has no guarantees.
@@ -279,6 +280,7 @@ Layer: shared kernel takes only helpers
 - `skip-marks.ts` — Skip marks: the one list of ways a test is skipped or focused (0.4.5, one source of truth).
 - `stage-pattern.ts` — The default stage pattern: the shared kernel's one copy, read by the gates config.
 - `tool-version.ts` — agent-stack's own version (package.json): the shared kernel's one reader, used by the installer and the runner.
+- `yes-by.ts` — How a yes came: the operator chat answered itself (the list of `run.operatorAnswers`), a human in the popup of Claude Code, or a human at a terminal.
 
 ### src/switchboard
 

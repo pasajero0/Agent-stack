@@ -251,7 +251,7 @@ export interface Run {
   /** The commands of gates.json by name. */
   commands: Map<string, string[]>;
   /** The other keys of gates.json that the runner uses. */
-  config: Pick<RunnerConfig, "lintMatch" | "testGlobs" | "checkTimeoutMin" | "checkSilentMin" | "loadWarn" | "maxLoad" | "loadResume">;
+  config: Pick<RunnerConfig, "lintMatch" | "testGlobs" | "checkTimeoutMin" | "checkSilentMin" | "loadWarn" | "maxLoad" | "loadResume" | "operatorAnswers">;
   /** The commit the task started from. */
   base: string;
   /** What only the program may change while the task runs. */

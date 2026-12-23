@@ -11,6 +11,8 @@ import { notAllowable, readAllowed } from "../guards/allowed-tests.js";
 import { changedSince } from "../guards/watch.js";
 import { notAHuman, ownTerminal, popupProblem } from "../guards/human.js";
 import { ownerMark } from "../guards/machine.js";
+import { operatorCovers } from "../guards/operator-yes.js";
+import type { YesBy } from "../shared/yes-by.js";
 import { HEALTH_SCRIPT, isBroken } from "../checks/norms.js";
 import { runHealth } from "../checks/norms-run.js";
 import { moneyProblems } from "./resume-money.js";
@@ -58,7 +60,7 @@ export interface ResumePlan {
   /** A commit that a kill hid from the state (the run was killed after the commit step); null when none. */
   recovered: string | null;
   /** How the yes of the human came; a plan without it writes `terminal` in the yes line. */
-  by?: "popup" | "terminal";
+  by?: YesBy;
 }
 
 export type Prepared = { kind: "refused"; reasons: string[] } | { kind: "ready"; plan: ResumePlan };
@@ -117,8 +119,21 @@ function humanProblems(id: string, options: ResumeOptions, who: { human: Record<
   return who.tty ? [] : [`there is no terminal to ask in; ${names} are decisions of a human: run agent-stack resume ${id} in your own terminal`];
 }
 
-function allowProblems(run: Run, state: RunState, options: ResumeOptions): string[] {
+/** How the yes came: `operator` when the list of the settings covers a `--popup` call, `popup` for another one, else `terminal`. */
+const yesBy = (run: Run, options: ResumeOptions): YesBy => {
+  if (options.popup !== true) return "terminal";
+  return operatorCovers(run.config.operatorAnswers, { resume: options }) ? "operator" : "popup";
+};
+
+const NEEDS_COMMENT = `--allow-test of the operator needs --comment "<why each old test must change>"`;
+
+function allowProblems(run: Run, state: RunState, options: ResumeOptions, by: YesBy): string[] {
   if (options.allowTest.length === 0) return [];
+  const bare = by === "operator" && (options.comment ?? "").trim() === "" ? [NEEDS_COMMENT] : [];
+  return [...bare, ...allowedProblems(run, state, options)];
+}
+
+function allowedProblems(run: Run, state: RunState, options: ResumeOptions): string[] {
   if (state.stop?.name !== "old-test") return [`--allow-test needs a run that stopped with old-test; this run ${state.stop === null ? `is ${state.status}` : `stopped with ${state.stop.name}`}`];
   return options.allowTest.flatMap((p) => notAllowable(run.job.projectDir, state.base, run.config.testGlobs, p) ?? []);
 }
@@ -202,11 +217,12 @@ interface Found {
   state: RunState;
   options: ResumeOptions;
   where: { recovered: string | null };
+  by: YesBy;
 }
 
 /** The refusals of the state against the repository and the options of the human, in the order they are told. */
 function refusals(f: Found, permit: ReturnType<typeof readAllowed>, hand: ReturnType<typeof changedByHand>): string[] {
-  const { run, state, options, where } = f;
+  const { run, state, options, where, by } = f;
   const dir = run.job.projectDir;
   return [
     ...[stepProblem(state, run.workflow.steps), baseProblem(dir, state, where.recovered)].flatMap((p) => p ?? []),
@@ -214,7 +230,7 @@ function refusals(f: Found, permit: ReturnType<typeof readAllowed>, hand: Return
     ...("why" in permit ? [permit.why] : []),
     ...wrongProblems(dir, state),
     ...("why" in hand ? [hand.why] : []),
-    ...allowProblems(run, state, options),
+    ...allowProblems(run, state, options, by),
     ...moneyProblems(run, state, options.moreUsd),
     ...(options.acceptNorm === undefined ? [] : acceptProblems(state, options.acceptNorm)),
   ];
@@ -233,13 +249,14 @@ export async function prepareResume(call: ResumeCall, options: ResumeOptions, de
   if (!started.ok) return no(...early, ...started.reasons);
   const { run } = started;
   const permit = readAllowed(dir, id);
+  const by = yesBy(run, options);
   const hand = changedByHand(dir, state, run.workflow.steps);
-  const reasons = [...early, ...refusals({ run, state, options, where }, permit, hand)];
+  const reasons = [...early, ...refusals({ run, state, options, where, by }, permit, hand)];
   if (reasons.length > 0) return no(...reasons);
   const norms = await normsToAccept(run, state, options);
   if ("why" in norms) return no(...norms.why);
   const allowed = "paths" in permit ? permit.paths : [];
-  const plan = { state, options, ruleFiles: differing(state.watched, run), handChanged: "files" in hand ? hand.files : [], measures: norms.measures, allowed, head: headSha(dir), recovered: where.recovered };
+  const plan = { state, options, ruleFiles: differing(state.watched, run), handChanged: "files" in hand ? hand.files : [], measures: norms.measures, allowed, head: headSha(dir), recovered: where.recovered, by };
   return { kind: "ready", plan };
 }
 

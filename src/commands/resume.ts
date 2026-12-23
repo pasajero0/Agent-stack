@@ -7,7 +7,7 @@
 import { join } from "node:path";
 import { claudeRoles } from "../roles/call-role.js";
 import { notAHuman, ownTerminal } from "../guards/human.js";
-import { byOf, popupYes, ruleFileAlone, type Call } from "./resume-popup.js";
+import { popupYes, ruleFileAlone, type Call } from "./resume-popup.js";
 import { totalText } from "../journal/journal.js";
 import { resumeLocked } from "../runner/lock.js";
 import { jobOfState, prepareResume, type ResumePlan } from "../runner/resume-checks.js";
@@ -94,7 +94,7 @@ async function attempt(call: Call, g: Going, out: (line: string) => void): Promi
   // With `--popup` the yes is checked also when no rule file changed: a `--rule-file` then names files that are not there.
   const no = found.plan.ruleFiles.length > 0 ? await rulesYes(call, found.plan.ruleFiles, g.io, out) : popupYes(call, []);
   if (no !== null) return fail(refusal(no), out);
-  return await goOn(id, { ...found.plan, by: byOf(options) }, g, out);
+  return await goOn(id, { ...found.plan, by: found.plan.by ?? "terminal" }, g, out);
 }
 
 function fail(lines: string[], out: (line: string) => void): 1 {
