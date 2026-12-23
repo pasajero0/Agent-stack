@@ -18,7 +18,7 @@ Do not name a branch like a tag (`v0.4.2`): git then cannot tell them apart.
 
 A **hotfix** — an urgent fix of a released version — gets its own branch from that version's tag:
 `hotfix/<next version>`, e.g. `git switch -c hotfix/0.4.4 v0.4.3`. It holds only the fix (spec change, test,
-code, release commit), one PR, squash, tag. Other work waits for the next release.
+code, release commit), one PR, a merge commit, tag. Other work waits for the next release.
 
 CI runs on every commit sent to `main`, `release/**` and `hotfix/**`, and on every pull request.
 
@@ -178,7 +178,8 @@ is found, not when it is fixed.
   the full check on the branch that received it, so the oldest branch proves the whole before it goes into `main`.
   One tag, for the highest version. For this reason CI accepts a `package.json` version later than the version in
   the branch name; an earlier one still fails.
-- **Squash and merge only.** The PR title becomes the commit on the branch that receives it:
+- **Merge commit, no squash** (Owner 23/12). Each commit keeps its own name and its id: the acceptance marks in
+  `.agents/accepted/` name commit ids. The PR title is the first line of the merge commit:
   `feat(release): <version> — <title>`. Example: `feat(release): 0.4.2 — readable gates (#4)`. Every PR of a train
   needs such a title too: the next PR of the train lints that commit (defect #233).
 - **The title states a fact a user can check**: what they get or what changed (`Node 22 and current
@@ -196,6 +197,6 @@ is found, not when it is fixed.
 
 ## Tags
 
-`v<version>`, annotated, on the squash commit on `main`: `git tag -a v0.4.2 <sha> -m "0.4.2 — <title>"`.
+`v<version>`, annotated, on the merge commit on `main`: `git tag -a v0.4.2 <sha> -m "0.4.2 — <title>"`.
 
 `git push` is manual: the maintainer pushes the branch and the tag.
