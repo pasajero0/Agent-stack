@@ -114,7 +114,7 @@ export interface Done {
   cost: string;
   /** The commands of `atEnd` that no step of the end workflow runs. */
   notRun: string[];
-  /** The runs that had no guarantees (the guard of the switchboard was off). */
+  /** The runs that had no guarantees. */
   unguarded: string[];
 }
 
@@ -128,7 +128,7 @@ export function doneLines(d: Done): string[] {
     `commits: ${d.commits.length === 0 ? "none" : d.commits.map((c) => c.slice(0, 7)).join(", ")}`,
     `minutes: ${d.minutes}`,
     `cost: ${d.cost}`,
-    ...(d.unguarded.length === 0 ? [] : [`no guarantees: ${d.unguarded.join(", ")}; the guard of the switchboard was off in these runs`]),
+    ...(d.unguarded.length === 0 ? [] : [`no guarantees: ${d.unguarded.join(", ")}; the warnings of each run say why`]),
     ...(d.notRun.length === 0 ? [] : [`not run: ${d.notRun.join(", ")}; no step of the end workflow runs it. Push the branch yourself; CI decides.`]),
   ];
 }

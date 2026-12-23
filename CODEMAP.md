@@ -185,6 +185,7 @@ Layer: guards takes switchboard
 - `machine.ts` — What a run of the runner does for the machine: it does not sleep (keep awake), no process of the run lives after it (cleanup), and an overloaded machine is not loaded more (load wait).
 - `old-tests.ts` — Rule of old tests: a test file that exists at the base is not touched at all.
 - `task-paths.ts` — The files of a task: the one rule for every place of the runner that lists them.
+- `the-verify.ts` — One comparison for two folders: a command whose whole text is the verify of the task.
 - `unchecked.ts` — Code that no check saw: the run still ends as done, but it has no guarantees.
 - `watch.ts` — What the program watches while a task runs: the files that hold its rules, the branch, HEAD, and a role that must not write.
 - `work-tree.ts` — The tree of the work tree for the runner.

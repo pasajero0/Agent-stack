@@ -16,7 +16,7 @@ import { storyMoneyStop } from "../runner/story-money.js";
 import { prepareStory, type StoryPlan } from "../runner/story-plan.js";
 import { takeStoryLock } from "../runner/story-lock.js";
 import { readStoryState, writeStoryState, type StoryState } from "../runner/story-state.js";
-import { endText, fixText, taskText, type Paths } from "../runner/story-text.js";
+import { endText, fixText, permitsOf, taskText, type Paths } from "../runner/story-text.js";
 import { answerableEnd, commitsOf, viewsOf, type Given } from "../runner/story-views.js";
 import type { Answer, Deps } from "../runner/types.js";
 import { outOf } from "../utils/out-of.js";
@@ -98,10 +98,10 @@ function taskSpec(plan: StoryPlan, n: string): Spec {
   return { kind: "task", task: t.n, run: { workflow: t.workflow, text: taskText(t, pathsOf(plan)), verify: t.verify, extra: left(plan) } };
 }
 
-function endSpec(live: Live, views: Record<string, RunView>): Spec {
+function endSpec(live: Live, views: Record<string, RunView>, dir: string): Spec {
   const { plan, st } = live;
   const made = commitsOf(st.runs, views);
-  const text = endText({ paths: pathsOf(plan), tasks: plan.tasks, commits: made.byTask, byHand: st.byHand, fixCommits: made.fix });
+  const text = endText({ paths: pathsOf(plan), tasks: plan.tasks, commits: made.byTask, byHand: st.byHand, fixCommits: made.fix, allowed: permitsOf(dir, st.runs) });
   return { kind: "end", run: { workflow: plan.story.end, text, verify: "", extra: { reviewBase: plan.last } } };
 }
 
@@ -116,9 +116,9 @@ function fixSpec(live: Live): Spec {
 }
 
 /** What a run of this step is: the entry of the state, and the job. */
-function specOf(live: Live, views: Record<string, RunView>, step: Step): Spec {
+function specOf(live: Live, views: Record<string, RunView>, step: Step, dir: string): Spec {
   if (step.kind === "task") return taskSpec(live.plan, step.n);
-  return step.kind === "end" ? endSpec(live, views) : fixSpec(live);
+  return step.kind === "end" ? endSpec(live, views, dir) : fixSpec(live);
 }
 
 function resultOf(answer: Answer): Just["result"] {
@@ -128,7 +128,7 @@ function resultOf(answer: Answer): Just["result"] {
 
 /** Writes the state with the new run, then runs it: a kill between the two loses no run (AC-31). */
 async function launch(ctx: Ctx, live: Live, step: Step, views: Record<string, RunView>): Promise<void> {
-  const spec = specOf(live, views, step);
+  const spec = specOf(live, views, step, ctx.dir);
   const id = freshId(ctx, live.st);
   const entry: StoryRun = { id, kind: spec.kind, ...(spec.task === undefined ? {} : { task: spec.task }) };
   live.st = { ...live.st, runs: [...live.st.runs, entry] };

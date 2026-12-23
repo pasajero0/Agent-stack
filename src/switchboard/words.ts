@@ -40,6 +40,12 @@ const NOT_CHECKS: readonly string[] = [NORMS, PLAN_CHECK];
 /** A command counts as a check when it is any other than `generate`, `norms` and `plan-check`. The one place that says it. */
 export const isCheck = (name: string): boolean => name !== GENERATE && !NOT_CHECKS.includes(name);
 
+/** The command that only lints: it is a check, but it can prove no behaviour. */
+export const LINT = "lint";
+
+/** A command that can prove behaviour: a check whose name is not `lint`. The one place that says it. */
+export const canProve = (name: string): boolean => isCheck(name) && name !== LINT;
+
 /** The names in `run` that are not commands of gates.json: the runner itself runs them. */
 const BUILT_IN_RUNS: readonly string[] = [TASK_VERIFY, PLAN_CHECK, NORMS];
 
