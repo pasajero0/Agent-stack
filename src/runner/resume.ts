@@ -144,14 +144,17 @@ function apply(run: Run, plan: ResumePlan): void {
   if (needsChecks(run, plan)) run.checksFrom = run.records.length;
 }
 
-/** The decisions of the human are written first: the rule files are read after, so the new files are no change of the run. */
+/**
+ * The decisions of the human are written first: the rule files are read after, so the new files are no change of the run.
+ * The added money is written last: after a failed write of another decision there is no money entry, so a second try adds it once.
+ */
 function writeDecisions(run: Run, plan: ResumePlan): string | null {
   const { acceptNorm, allowTest, moreUsd } = plan.options;
   try {
-    const cents = moreUsd === undefined ? null : centsOf(moreUsd);
-    if (cents !== null) addMoney(run.job.projectDir, plan.state.id, cents / 100, new Date().toISOString());
     if (allowTest.length > 0) addAllowed(run.job.projectDir, plan.state.id, allowTest);
     if (acceptNorm !== undefined) addAccepted(run.job.projectDir, plan.measures, { branch: plan.state.branch ?? "", run: plan.state.id, reason: acceptNorm.trim() });
+    const cents = moreUsd === undefined ? null : centsOf(moreUsd);
+    if (cents !== null) addMoney(run.job.projectDir, plan.state.id, cents / 100, new Date().toISOString());
     return null;
   } catch (e) {
     return e instanceof Error ? e.message : String(e);
