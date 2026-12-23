@@ -268,8 +268,9 @@ The word "orchestrator" is not used: in the industry it names who decides the or
   end run. Each task is a usual run. The plan run (the accepted run of a workflow named in `after`) gives the story its id. The
   settings are the story file `story.json` of the switchboard. It has a **Cost limit**, checked only between runs.
 - **Cost limit** — the money a run may spend. For a run: `limitUsd` of its workflow plus the money a human added with
-  `resume --more-usd <n>`. For a story: `limitUsd` of `story.json`. At the limit a run stops with `cost-limit`. No key
-  means no limit. The sum is a **Computed price**.
+  `resume --more-usd <n>`. For a story: `limitUsd` of `story.json`. No key means no limit. At its limit a run stops with
+  `cost-limit`. A story checks its limit before each next run; at the limit it does not start that run, and a human
+  raises `limitUsd` in `story.json`. The sum is a **Computed price**.
 - **Computed price** — tokens × the public list price, as Claude Code reports it in `total_cost_usd`. It is not a bill: under
   a subscription nobody pays it.
 - **Story state** — `.claude/tmp/workflow-runs/story-<plan-run-id>.json`: the ids of the runs of a story, its branch, the commit
