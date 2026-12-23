@@ -12,6 +12,7 @@ import { uncommittedFiles } from "../guards/acceptance-mark.js";
 import { doneOf, notRunOf } from "../runner/story-done.js";
 import { doneLines, stopLines, type Say } from "../runner/story-lines.js";
 import { applyFrom, fixVerify, next, type Just, type Next, type RunKind, type RunView, type StoryRun } from "../runner/story-next.js";
+import { storyMoneyStop } from "../runner/story-money.js";
 import { prepareStory, type StoryPlan } from "../runner/story-plan.js";
 import { takeStoryLock } from "../runner/story-lock.js";
 import { readStoryState, writeStoryState, type StoryState } from "../runner/story-state.js";
@@ -161,13 +162,16 @@ function sayDifferences(ctx: Ctx, live: Live, views: Record<string, RunView>): v
   }
 }
 
+/** limit1 AC-15: the last run stopped with `cost-limit`, so the lines name `resume --more-usd`. */
+const moneySaid = (answer: Answer | undefined): Pick<Say, "moreMoney"> => (answer?.kind === "stop" && answer.name === "cost-limit" ? { moreMoney: true } : {});
+
 /** What the lines of a stop name: the plan, the tasks, the end run that is red, the end run a human may answer, the commit of an unsaved run. */
 function sayOf(ctx: Ctx, live: Live, step: Extract<Next, { kind: "stop" }>): Say {
   const end = endSaid(live);
   const answerEnd = step.run?.kind === "fix" ? answerableEnd(ctx.dir, live.st.runs) : undefined;
   const answer = live.last?.answer;
   const made = answer?.kind === "done" ? (answer.commit ?? undefined) : undefined;
-  return { plan: ctx.planId, tasks: live.plan.tasks.map((t) => t.n), unsavedCommit: made, ...(end === undefined ? {} : { end }), ...(answerEnd === undefined ? {} : { answerEnd }) };
+  return { plan: ctx.planId, tasks: live.plan.tasks.map((t) => t.n), unsavedCommit: made, ...moneySaid(answer), ...(end === undefined ? {} : { end }), ...(answerEnd === undefined ? {} : { answerEnd }) };
 }
 
 /** The end of the story: the lines for a stop or for a done story, and the exit code. */
@@ -190,6 +194,11 @@ async function goOn(ctx: Ctx, live: Live): Promise<0 | 1 | 3> {
     if (ctx.signal.aborted) {
       ctx.out("aborted: no later run was started");
       return 1;
+    }
+    const broke = storyMoneyStop(ctx.dir, live.plan, ctx.planId, live.st.runs);
+    if (broke !== null) {
+      for (const l of broke) ctx.out(l);
+      return 3;
     }
     await launch(ctx, live, step, views);
   }

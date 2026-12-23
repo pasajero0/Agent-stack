@@ -14,6 +14,8 @@ export interface Say {
   answerEnd?: string;
   /** The commit that a task run made, when its answer says done but its state does not (it is probably in the history of HEAD). */
   unsavedCommit?: string | undefined;
+  /** The last run of the call stopped with `cost-limit` (limit1 AC-15): the lines name `resume --more-usd`. */
+  moreMoney?: boolean;
 }
 
 type Stop = Extract<Next, { kind: "stop" }>;
@@ -69,11 +71,15 @@ function unsavedWays(a: Ask): string[] {
   return [first, ...made, ...rest];
 }
 
+/** After a stop `cost-limit`: the human adds money to the run; for an end run, then calls the story again. */
+const more = (a: Ask, then: string): string[] =>
+  a.say.moreMoney === true && a.stop.run !== undefined ? [`next: agent-stack resume ${a.stop.run.id} --more-usd <n>${then}`] : [];
+
 /** The lines for each reason to stop. */
 const LINES: Record<Why, (a: Ask) => string[]> = {
-  stopped: (a) => [`story stop: ${a.name} stopped; answer it as the lines above say`, `next: ${story(a.say.plan)}   (after the answer)`, ...disagree(a)],
+  stopped: (a) => [`story stop: ${a.name} stopped; answer it as the lines above say`, `next: ${story(a.say.plan)}   (after the answer)`, ...disagree(a), ...more(a, "")],
   ended: (a) => [`story stop: ${a.name} did not end; no later run was started`, `next: ${story(a.say.plan)}   (after you fixed what the lines above name)`],
-  "end-stopped": (a) => [`story stop: ${a.name} stopped, and it is not red, so no fix run follows`, `next: ${story(a.say.plan)}   (after the answer)`],
+  "end-stopped": (a) => [`story stop: ${a.name} stopped, and it is not red, so no fix run follows`, `next: ${story(a.say.plan)}   (after the answer)`, ...more(a, `, then ${story(a.say.plan)}`)],
   "red-no-fix": (a) => (a.say.end === undefined ? [`story stop: ${a.name} is red and no fix run is left`] : foundLines(a.say, a.say.end)),
   alive: (a) => [`story stop: ${a.name} is at work in another process (pid ${detail(a, "?")}); wait for it, then call the command again`],
   open: (a) => [`story stop: ${a.name} stopped, and nobody went on with it`, ...(a.stop.run === undefined ? [] : [`next: agent-stack resume ${a.stop.run.id}`]), ...ways(a), ...disagree(a)],

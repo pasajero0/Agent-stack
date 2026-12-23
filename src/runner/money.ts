@@ -17,7 +17,7 @@ interface RunMoney {
 type MoneyCheck = { kind: "none" } | { kind: "broken"; reason: string; added?: BadAddedMoney } | { kind: "ok"; money: RunMoney };
 
 /** An unknown cost counts as the highest known cost of the run; with none known, as the limit of the workflow without the added money; never 0. */
-function unknownCost(spend: Spend, baseUnits: number): number {
+export function unknownCost(spend: Spend, baseUnits: number): number {
   const highest = Math.max(0, ...spend.costs);
   return highest > 0 ? highest : baseUnits;
 }
