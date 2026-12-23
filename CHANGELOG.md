@@ -2,15 +2,23 @@
 
 ## 0.7.4 — in work
 
+- The popup yes. In the operator chat of Claude Code, `agent-stack accept <run-id> --popup` and
+  `agent-stack resume <run-id> [options] --popup` ask the human in the popup of Claude Code, also on the phone. `--rule-file
+  <path>` names each changed rule file of a popup resume. The acceptance mark has `by` (`popup` or `terminal`), and a
+  resume with a decision of a human writes a yes line in the journal.
+- `generate` and `update` write two `sandbox.excludedCommands` entries: the exact popup forms of `accept` and `resume`.
+- guard-bash now refuses `resume --more-usd` without `--popup` too, as it does for `--allow-test` and `--accept-norm`.
 - A money limit for a run and for a story. The key `limitUsd` is in `workflows.json` (one run) and in `story.json` (all runs
   of a story). The dollar is a computed price by the list price, not a bill. A run that reaches its limit stops with the new
   stop `cost-limit`. Go on with `agent-stack resume <run-id> --more-usd <n>`. A story checks its limit between runs. A
   switchboard with no `limitUsd` has no limit.
 - `agent-stack stats --csv` has four token columns: `input_tokens`, `output_tokens`, `cache_read_tokens` and
   `cache_write_tokens`. A run with a role step that has no tokens has `unknown` in all four.
-
 - Each line of the run journal (`journal.jsonl`) has the key `agentStack`: the version of agent-stack that wrote it. A
   journal of an older version has no such key, and `stats`, `accept` and `resume` still read it.
+- The commit of the runner ends with a trailer line that names its run: `Run:` and the run id.
+- `agent-stack update` warns when `codeBy` in `gates.json` has an unknown value.
+- The count of test files that leave temp folders no longer reads comments.
 
 ## 0.7.3 — The old driver is removed: `agent-stack run` is gone, the runner does the work
 

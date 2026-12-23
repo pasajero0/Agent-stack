@@ -20,6 +20,11 @@
     },
     "end": { "type": "string", "minLength": 1, "description": "The workflow of the end run: it judges the whole story, and writes no file and makes no commit." },
     "fix": { "type": "string", "minLength": 1, "description": "The workflow of a fix run: it mends what a red end run found." },
-    "fixes": { "type": "integer", "minimum": 0, "description": "How many fix runs one call of the story command may start." }
+    "fixes": { "type": "integer", "minimum": 0, "description": "How many fix runs one call of the story command may start." },
+    "limitUsd": {
+      "type": "number",
+      "minimum": 0.01,
+      "description": "The cost limit of all runs of one story together, in dollars of computed price (tokens times the public list price), not a bill. No key means no money limit."
+    }
   }
 }

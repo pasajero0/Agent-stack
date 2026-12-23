@@ -10,7 +10,7 @@ import { centsOf } from "./resume-money.js";
 import { addAllowed, allowedLine, withoutAllowedLine } from "../guards/allowed-tests.js";
 import { continueWorkflow } from "./cycle.js";
 import { watch, changedSince } from "../guards/watch.js";
-import { appendLine, QUESTION_PREFIX, questionNotes, stepLine } from "../journal/journal.js";
+import { appendLine, QUESTION_PREFIX, questionNotes, stepLine, yesLine, type YesDecision } from "../journal/journal.js";
 import type { ResumePlan } from "./resume-checks.js";
 import { jobOfState } from "./resume-checks.js";
 import { capOf } from "./resume-trust.js";
@@ -86,8 +86,13 @@ function startAt(run: Run, plan: ResumePlan): number {
 /** A human answered with a comment: the questions and the review notes of the attempts before the answer are no longer open. They stay in the journal. */
 const closedByAnswer = (options: ResumePlan["options"], note: string): boolean => options.comment !== undefined && (note.startsWith(QUESTION_PREFIX) || isReviewNote(note));
 
+/** After a stop `old-test`, a question that names a file that the human allowed (`--allow-test`) is answered by that. Every other question stays open. */
+const closedByAllow = (plan: ResumePlan, note: string): boolean =>
+  plan.state.stop?.name === "old-test" && note.startsWith(QUESTION_PREFIX) && plan.options.allowTest.some((file) => note.includes(file));
+
 /** A resume with no comment is no answer: the questions of the step that stopped are still open, so they are warnings of the run again. */
-const openQuestions = (plan: ResumePlan): string[] => (plan.options.comment === undefined ? questionNotes({ questions: plan.state.stop?.questions ?? [] }) : []);
+const openQuestions = (plan: ResumePlan): string[] =>
+  plan.options.comment === undefined ? questionNotes({ questions: plan.state.stop?.questions ?? [] }).filter((note) => !closedByAllow(plan, note)) : [];
 
 /** The notes that only a resume has: what a human changed, and what a human accepted. */
 function notesOf(plan: ResumePlan): string[] {
@@ -132,7 +137,7 @@ function apply(run: Run, plan: ResumePlan): void {
   run.base = state.base;
   run.watched = { ...watch(run.job.projectDir), lastCommit: plan.recovered ?? state.lastCommit };
   run.records = [...state.records];
-  run.warnings = unique([...state.warnings.filter((w) => !closedByAnswer(options, w)), ...run.warnings, ...openQuestions(plan), ...notesOf(plan)]);
+  run.warnings = unique([...state.warnings.filter((w) => !closedByAnswer(options, w) && !closedByAllow(plan, w)), ...run.warnings, ...openQuestions(plan), ...notesOf(plan)]);
   run.guaranteed = state.guaranteed && run.guaranteed;
   run.switchboard = state.switchboard;
   run.allowedTests = unique([...plan.allowed, ...options.allowTest]);
@@ -142,6 +147,19 @@ function apply(run: Run, plan: ResumePlan): void {
   if (plan.recovered !== null) recoverCommit(run, plan, plan.recovered);
   // Code that a human wrote by hand is seen by no check yet: what ran before does not count for it.
   if (needsChecks(run, plan)) run.checksFrom = run.records.length;
+}
+
+/** The yes line (answer A10): last, after the other decisions; none when the human decided nothing. `cents` is the added money, or null. */
+function writeYes(run: Run, plan: ResumePlan, cents: number | null): void {
+  const { acceptNorm, allowTest } = plan.options;
+  const decisions: YesDecision[] = [
+    ...(allowTest.length > 0 ? [{ allowTest }] : []),
+    ...(acceptNorm === undefined ? [] : [{ acceptNorm: acceptNorm.trim() }]),
+    ...(cents === null ? [] : [{ moreUsd: cents / 100 }]),
+    ...(plan.ruleFiles.length > 0 ? [{ ruleFiles: plan.ruleFiles }] : []),
+  ];
+  const { journal } = run.job;
+  if (journal !== undefined && decisions.length > 0) appendLine(journal, yesLine(plan.state.id, plan.by ?? "terminal", decisions));
 }
 
 /**
@@ -154,6 +172,7 @@ function writeDecisions(run: Run, plan: ResumePlan): string | null {
     if (allowTest.length > 0) addAllowed(run.job.projectDir, plan.state.id, allowTest);
     if (acceptNorm !== undefined) addAccepted(run.job.projectDir, plan.measures, { branch: plan.state.branch ?? "", run: plan.state.id, reason: acceptNorm.trim() });
     const cents = moreUsd === undefined ? null : centsOf(moreUsd);
+    writeYes(run, plan, cents);
     if (cents !== null) addMoney(run.job.projectDir, plan.state.id, cents / 100, new Date().toISOString());
     return null;
   } catch (e) {

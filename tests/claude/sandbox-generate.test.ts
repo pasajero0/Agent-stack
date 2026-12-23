@@ -53,7 +53,11 @@ ${EXPECTED_HARNESS_WRITE_PATHS.map((p) => `        "${p}"`).join(",\n")}
         "github.com",
         "api.github.com"
       ]
-    }
+    },
+    "excludedCommands": [
+      "agent-stack accept * --popup",
+      "agent-stack resume * --popup"
+    ]
   },`;
 
 const content = (params: HarnessParams, path: string): string =>
@@ -70,8 +74,8 @@ function sandboxLines(settings: string): string[] {
 describe("sandbox1: the generated sandbox block", () => {
   it("sandbox1 AC-1: settings.json holds the exact Contract block for pnpm + gh", () => {
     const lines = sandboxLines(content(TS_PARAMS, ".claude/settings.json"));
-    // The 34 fixed lines of the block, plus one line per harness write path.
-    expect(lines).toHaveLength(34 + EXPECTED_HARNESS_WRITE_PATHS.length);
+    // The 38 fixed lines of the block, plus one line per harness write path.
+    expect(lines).toHaveLength(38 +EXPECTED_HARNESS_WRITE_PATHS.length);
     expect(lines.join("\n")).toBe(CONTRACT_BLOCK);
   });
 
@@ -84,6 +88,7 @@ describe("sandbox1: the generated sandbox block", () => {
       "failIfUnavailable",
       "filesystem",
       "network",
+      "excludedCommands",
     ]);
     expect(Object.keys(s.sandbox.filesystem)).toEqual(["denyRead", "denyWrite", "allowWrite"]);
     expect(Object.keys(s.sandbox.network)).toEqual(["allowedDomains"]);
@@ -99,6 +104,7 @@ describe("sandbox1: the generated sandbox block", () => {
       failIfUnavailable: true,
       filesystem: { denyRead: SECRETS, denyWrite: [...EXPECTED_HARNESS_WRITE_PATHS] },
       network: { allowedDomains: ["a.com"] },
+      excludedCommands: ["agent-stack accept * --popup", "agent-stack resume * --popup"],
     });
   });
 

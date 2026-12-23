@@ -9,7 +9,7 @@ import { isRunId } from "../shared/run-id.js";
 import { readAccepted, parseBroken, type Measure } from "../guards/accepted-norms.js";
 import { notAllowable, readAllowed } from "../guards/allowed-tests.js";
 import { changedSince } from "../guards/watch.js";
-import { notAHuman, ownTerminal } from "../guards/human.js";
+import { notAHuman, ownTerminal, popupProblem } from "../guards/human.js";
 import { ownerMark } from "../guards/machine.js";
 import { HEALTH_SCRIPT, isBroken } from "../checks/norms.js";
 import { runHealth } from "../checks/norms-run.js";
@@ -32,6 +32,10 @@ export interface ResumeOptions {
   acceptNorm?: string;
   /** Dollars to add to the money limit of the run, as typed; a human at a terminal. */
   moreUsd?: string;
+  /** The yes was given in the popup of Claude Code (the operator chat), not at a terminal. */
+  popup?: boolean;
+  /** The changed rule files that the popup yes covers; only with `popup`. */
+  ruleFile?: string[];
 }
 
 /** The names that the story file leaves to the end now; read only for a state that leaves something out. */
@@ -53,6 +57,8 @@ export interface ResumePlan {
   head: string;
   /** A commit that a kill hid from the state (the run was killed after the commit step); null when none. */
   recovered: string | null;
+  /** How the yes of the human came; a plan without it writes `terminal` in the yes line. */
+  by?: "popup" | "terminal";
 }
 
 export type Prepared = { kind: "refused"; reasons: string[] } | { kind: "ready"; plan: ResumePlan };
@@ -103,6 +109,7 @@ function movedHead(dir: string, last: string, head: string): string {
 
 /** `--allow-test` and `--accept-norm` are the decisions of a human: never from inside Claude Code, and only at a terminal. */
 function humanProblems(id: string, options: ResumeOptions, who: { human: Record<string, string | undefined>; tty: boolean }): string[] {
+  if (options.popup === true) return [popupProblem(`agent-stack resume ${id}`, who.human) ?? []].flat();
   const asks = options.allowTest.length > 0 || options.acceptNorm !== undefined || options.moreUsd !== undefined;
   if (!asks) return [];
   const names = "--allow-test, --accept-norm and --more-usd";

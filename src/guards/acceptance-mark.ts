@@ -15,6 +15,8 @@ export interface Mark {
   commits: string[];
   files: string[];
   time: string;
+  /** How the yes came: in the popup of Claude Code, or at a terminal. A mark from before 0.7.4 has none. */
+  by?: "popup" | "terminal";
 }
 
 /** A path of git (from the root) inside the folder of the marks: a mark is never a change of the work tree. */

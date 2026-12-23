@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { git } from "../adapters/git/git.js";
 import { isRunId } from "../shared/run-id.js";
 import { isRecord } from "../utils/is-record.js";
-import { notAHuman, ownTerminal } from "../guards/human.js";
+import { notAHuman, ownTerminal, popupProblem } from "../guards/human.js";
 import { QUESTION_PREFIX } from "../journal/journal.js";
 import { isReviewNote } from "../switchboard/words.js";
 import { ACCEPTED_DIR, markPath, readMark, resolveCommit, type Mark } from "../guards/acceptance-mark.js";
@@ -89,9 +89,17 @@ function problem(id: string, read: Read | null): string | null {
   return commitsOf(read).length === 0 ? `run ${id} made no commit; there is nothing to accept` : null;
 }
 
+/** Why the caller is no human for `accept`: with `--popup` the operator chat passes; else only a terminal of a human. */
+function humanProblem(id: string, env: Record<string, string | undefined>, popup: boolean): string | null {
+  const command = `agent-stack accept ${id}`;
+  if (popup) return popupProblem(command, env);
+  return notAHuman(env) ? ownTerminal(command, env) : null;
+}
+
 /** `env` is the environment of the caller: the mark must come from a human at a terminal, never from inside Claude Code. */
-export function prepareAccept(dir: string, id: string, env: Record<string, string | undefined>): Prepared {
-  if (notAHuman(env)) return refused(ownTerminal(`agent-stack accept ${id}`, env));
+export function prepareAccept(dir: string, id: string, env: Record<string, string | undefined>, popup = false): Prepared {
+  const wrong = humanProblem(id, env, popup);
+  if (wrong !== null) return refused(wrong);
   const file = join(dir, WORKFLOW_RUNS_DIR, id, "journal.jsonl");
   const read = isRunId(id) && existsSync(file) ? readJournal(file) : null;
   const why = problem(id, read);

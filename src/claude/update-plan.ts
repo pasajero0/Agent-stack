@@ -99,7 +99,7 @@ export function keepCustomHooks(
 export function planUpdate(
   projectDir: string,
   files: GeneratedFile[],
-  options: { force?: boolean } = {}
+  options: { force?: boolean; ownProject?: boolean } = {}
 ): UpdatePlan {
   const plan: UpdatePlan = {
     created: [],
@@ -161,7 +161,7 @@ export function planUpdate(
     }
     if (f.path === SETTINGS) {
       const writes = builtWritePaths(f.content);
-      f = { ...f, content: withDomains(f.content, source.domains) };
+      f = { ...f, content: withDomains(f.content, source.domains, options.ownProject) };
       nextSandbox = generatedSandbox(source.domains, writes);
     }
     if (f.path === SETTINGS && existsSync(full)) {

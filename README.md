@@ -86,8 +86,39 @@ test. The output names the stop and prints the commands to go on, each after `ne
 | `agent-stack resume <run-id> --accept-norm "<reason>"` | Stop `norms`: you accept the broken code limit on this branch, with a reason. |
 | `agent-stack resume <run-id> --more-usd <n>` | Stop `cost-limit`: you add `n` dollars to this run (see **The money limit**). |
 
-`--allow-test`, `--accept-norm` and `--more-usd` need a human at a terminal. Plain `agent-stack resume <run-id>` goes on without an answer;
+`--allow-test`, `--accept-norm` and `--more-usd` need a human at a terminal, or a popup yes (below). Plain `agent-stack resume <run-id>` goes on without an answer;
 code that you changed after the stop is checked again.
+
+**A popup yes (from the phone).** In the operator chat of Claude Code, the human can give these yes answers in the popup of
+Claude Code instead of a terminal. The popup also shows on the phone, through Remote Control. The chat runs the popup form,
+with `--popup` as the last word and nothing else in the command:
+
+- `agent-stack accept <run-id> --popup`
+- `agent-stack resume <run-id> [options] --popup`
+
+In an agent-stack project write `node bin/cli.mjs` instead of `agent-stack`, after `pnpm build`. If the changed rule files
+stop a resume, add `--rule-file <path>`, one for each changed rule file. `--rule-file` goes only with `--popup`. If the list
+is not exactly the changed files, the resume is refused and prints the exact command.
+
+What the popup shows:
+
+- `accept`: the run, its workflow, `NO GUARANTEES` when the run has no guarantees, the number of open questions, and what the
+  yes does (it writes the acceptance mark).
+- `resume`: the run, and for each option its path, the norm reason or the amount, and what the yes allows.
+
+A yes runs the command outside the sandbox. A no changes nothing and ends the turn of the chat. The mark and the journal
+say how the yes came: `by` is `popup` or `terminal`.
+
+guard-bash refuses the popup form, and opens no popup, when:
+
+- the caller is a role of a run or a subagent;
+- the permission mode is not `default`, `acceptEdits` or `auto`, or the hook input has no mode;
+- `gates.json` has `mode: autonomous`;
+- the command is not the whole popup form (for example a `;`, a pipe or a prefix);
+- a `resume` has no decision (`--allow-test`, `--accept-norm`, `--more-usd` or `--rule-file`).
+
+guard-bash now also refuses `resume --more-usd` without `--popup` in the operator chat. At night the operator opens no
+popup unless the human said that they are near.
 
 **A whole story.** `agent-stack story <plan-run-id>` runs the tasks of an accepted plan, one after the other. The id is the
 run of the workflow `plan` that you accepted (step 4 above). One call does this:
@@ -530,7 +561,10 @@ with it is `41751d86` (0.7.2, never tagged). To update, see [CHANGELOG.md](CHANG
     `allowUnsandboxedCommands: false`. For a lock the repo cannot loosen, put this block in managed settings, or
     pass it with `--settings`:
     `{"sandbox": {"enabled": true, "failIfUnavailable": true, "allowUnsandboxedCommands": false}}`.
-  - `sandbox.excludedCommands` runs a command outside the sandbox.
+  - `sandbox.excludedCommands` runs a command outside the sandbox. `generate` and `update` write two entries, for the popup
+    yes only: `agent-stack accept * --popup` and `agent-stack resume * --popup` (in an agent-stack project
+    `node bin/cli.mjs accept * --popup` and `node bin/cli.mjs resume * --popup`). Your own entries stay after them.
+    Nothing wider is written (ADR 0022).
   - **Linux and WSL2:** the sandbox needs `bwrap` and `socat`. Without them every Bash command fails
     (`failIfUnavailable`). `generate` and `update` warn when one is missing. `agent-stack detect` reports whether
     they are found, not whether the sandbox starts.
