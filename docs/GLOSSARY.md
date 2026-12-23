@@ -35,12 +35,13 @@ it here first.
   study of 655 firms (Chen, Stratton, Harvard, 2026) — "AI substantially increases code output but has smaller
   effects on final software output", "Code review becomes the bottleneck". The way out is the Assurance level
   (review as deep as the code is critical) and a review whose catch rate is measured, not less review.
-- **Review as triage.** The machine reviews first; the human reads what it found, not the whole diff. Each finding
-  carries a severity (critical / warning / suggestion — red / yellow / green), the place (`file:line`), the excerpt
-  and the reason the reviewer thinks so. Findings come sorted, critical first. The human reads every critical
-  finding with its code, skims the warnings, and may skip the suggestions. The human gate is a decision on findings
-  ("fix", "accept", "the reviewer is wrong"), not a line-by-line read. Same shape as a machine pre-review of legal
-  contracts, where the lawyer reads the flagged clauses with their reasons (our own example:
+- **Review as triage.** The machine reviews first, and nobody reads the whole diff. Each finding carries a severity
+  (critical / warning / suggestion — red / yellow / green), the place (`file:line`) and the reason the reviewer thinks
+  so. The severity says who acts. Critical: the program does the wrong thing in a case that can happen, also a rare one;
+  the runner sends the work back by itself. Warning: the code is right today, and the change costs later; the operator
+  repairs it or writes down why not. Suggestion: all else. After a red review the next writer and the next reviewer get
+  all findings. The human reads the report at the end, not the diff (the Owner, 23/12/2026). Same shape as a machine
+  pre-review of legal contracts, where the lawyer reads the flagged clauses with their reasons (our own example:
   `pasajero0/contract-review`, findings high / medium / low with clause, excerpt and explanation). This is how
   review speeds work up instead of being the limit (Amdahl's law for review).
 - **The reviewer is measured.** A reviewer the human relies on must have numbers, at least: (1) catch rate — on
@@ -250,8 +251,10 @@ it here first.
   `guard-file.sh` is not registered for Edit and Write, is not executable, is an older version, or hooks are disabled. The
   run still starts, because taking the guard off is the right of the human. It prints `NO GUARANTEES`, its first warning
   names what is missing, and its answer and journal say `guaranteed: false`. A second cause: the task changed a file that
-  is not documentation, and no check ended with exit 0 after the last step of a role that writes code or tests and after
-  the last `generate` that ran. A check is each command other than `generate`. The run is still done, with its commit.
+  is not documentation, and no command that can prove behaviour ended with exit 0 after the last step of a role that
+  writes code or tests and after the last `generate` that ran. The commands `lint`, `generate`, `norms` and `plan-check`
+  prove no behaviour; the command of the task proves none when its text is the text of `lint`. When only `lint` was green,
+  the warning says so. The run is still done, with its commit.
 - **Full check** — the optional command `commands.full`. A workflow or `story.json → atEnd` may name it, so the choice
   of where the full tests run is data.
 

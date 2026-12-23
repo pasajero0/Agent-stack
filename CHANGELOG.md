@@ -17,6 +17,12 @@
 - Each line of the run journal (`journal.jsonl`) has the key `agentStack`: the version of agent-stack that wrote it. A
   journal of an older version has no such key, and `stats`, `accept` and `resume` still read it.
 - The commit of the runner ends with a trailer line that names its run: `Run:` and the run id.
+- After a red review the next writer and the next reviewer get all findings, not only the ones that block. The stops
+  `attempts-used` and `blocked` and the fix run of a story name them too.
+- A run whose code only `lint` checked has no guarantees, and `agent-stack switchboard` warns of such a workflow. A story
+  that ends done names its runs with no guarantees.
+- The file of the reviewer says what each severity means: wrong behaviour is critical, also in a rare case. The reviewer
+  of a whole story hears which old tests a human allowed a run to change.
 - `agent-stack update` warns when `codeBy` in `gates.json` has an unknown value.
 - The count of test files that leave temp folders no longer reads comments.
 

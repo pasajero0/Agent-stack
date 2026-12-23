@@ -269,6 +269,9 @@ flowchart LR
 
 - `attempts` of the workflow (2 in the default `task`).
 - A step with `onRed` sends the run back to the named step. `norms` has none: a human decides.
+- A red review sends all its findings back to the writer: first what blocks, then the others. The next reviewer of the
+  step gets them too. A critical finding blocks. A warning does not block: it stands in the answer, and the operator acts
+  on it.
 - A story task leaves out the commands that `story.json → atEnd` names; the end run runs them.
 
 ### When a run stops
@@ -281,6 +284,7 @@ Source: `src/switchboard/words.ts` (the stop names), `src/runner/resume.ts`.
 | `old-test` | an old test contradicts the task, or a role changed it | `resume --allow-test <path>` or `--comment` |
 | `blocked` | the task cannot go on | remove the cause, then `resume` |
 | `norms` | a code norm is over its limit | split the file, or `resume --accept-norm "<reason>"` |
+| `cost-limit` | the money limit of the run is reached | `resume --more-usd <n>` |
 
 ## 4. Inside `src/`: two modules on a shared kernel
 
