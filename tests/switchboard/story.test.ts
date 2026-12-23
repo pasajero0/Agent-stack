@@ -390,7 +390,7 @@ describe("story1 AC-2: the default switchboard", () => {
     const dir = installed({ test: "t", lint: "l {file}", generate: ["g"], related: "r {files}" });
     const loaded = loadBoard(dir);
     expect(loaded.mistakes).toEqual([]);
-    expect(loaded.board?.story).toEqual(GOOD);
+    expect(loaded.board?.story).toEqual({ ...GOOD, limitUsd: 40 });
     const r = await board(dir);
     expect(r.code, r.text).toBe(0);
     expect(r.text).not.toContain("warning");

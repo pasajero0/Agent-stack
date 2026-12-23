@@ -1,12 +1,27 @@
 /** The CSV of `agent-stack stats --csv`: one line per counted run, and the safe write of the file. */
 import { accessSync, closeSync, constants, fchmodSync, lstatSync, openSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
+import { isRoleStep } from "./journal.js";
 import { commitsOf, costOf } from "./stats-cost.js";
 import { WORKFLOW_RUNS_DIR } from "./run-folder.js";
 import { summarize } from "./stats-count.js";
 import type { StatsRun } from "./stats-read.js";
 
-const HEADER = "run,workflow,end,stops,work_seconds,wait_seconds,cost_usd,unknown_cost_steps,commits";
+const HEADER = "run,workflow,end,stops,work_seconds,wait_seconds,cost_usd,unknown_cost_steps,commits,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens";
+
+/** The four token cells of a run: the sums over its role steps; `unknown` in all four when a role step has no tokens. */
+function tokenCells(run: StatsRun): string[] {
+  const sum = [0, 0, 0, 0];
+  for (const l of run.lines) {
+    if (l.type !== "step" || !isRoleStep(l)) continue;
+    if (l.tokens === null) return ["unknown", "unknown", "unknown", "unknown"];
+    sum[0]! += l.tokens.input;
+    sum[1]! += l.tokens.output;
+    sum[2]! += l.tokens.cacheRead;
+    sum[3]! += l.tokens.cacheWrite;
+  }
+  return sum.map(String);
+}
 
 /** A field as RFC 4180 has it: in quotes, with each quote doubled, when it holds a comma, a quote or a line end. */
 const field = (v: string | number): string => (/[",\r\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
@@ -18,6 +33,7 @@ function lineOf(run: StatsRun): string {
   return [
     s.id, s.workflow, s.end, s.stops.length, Math.round(s.work), Math.round(s.wait),
     cost.unknown > 0 ? "unknown" : cost.sum.toFixed(2), cost.unknown, commitsOf(s.costSteps),
+    ...tokenCells(run),
   ].map(field).join(",");
 }
 
