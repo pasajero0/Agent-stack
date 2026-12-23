@@ -120,7 +120,11 @@ A file with no new key is read as before: the decision is a human's.
 | `A human answered after a stop: <text>` | `The operator answered after a stop: <text>`; each line break of the text is a space here |
 | `old test files changed with the permission of a human: <paths>` | `old test files changed with the permission of the operator: <paths>` |
 | `a human accepted a broken norm: …`, `norm accepted by a human: …` | `the operator accepted a broken norm: …`, `norm accepted by the operator: …` |
+| the text of the end run of a story (`findings1`): `- a human allowed run <id> to change old tests: <paths>` | `- the operator, not a human, allowed run <id> to change old tests: <paths>` |
 | the prompt of a reader: `A human accepted these norms on this branch. They are decided: do not report them.` | for the entries of the operator: `The operator, not a human, accepted these norms on this branch. Report one when its reason does not hold.` |
+
+In the text of the end run the last sentence is `Do not report that these files changed. Report a check that is gone or weaker and
+that the spec does not explain.` for both.
 
 When a human allowed one old test of a run and the operator another, the roles hear one line with all paths, once: the
 operator's. A reader of a run with `"operator": true` also gets this rule outside the task text, because the task text is data for it:
