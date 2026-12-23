@@ -1,12 +1,12 @@
 # Roadmap
 
 The one plan of agent-stack: where we are, what comes next, what is open. Detail and history live in the archive
-files (last section). Done work lives in `CHANGELOG.md` and `docs/retro/`. State: 2026-12-12, `main` = `2405eb7e` (0.6.14 released).
+files (last section). Done work lives in `CHANGELOG.md` and `docs/retro/`. State: 2026-12-23, `main` = `96452747` (0.7.3 released).
 
 ## Goal
 
-agent-stack deploys a Claude Code harness and a driver (`agent-stack run`) that holds the pipeline order outside the
-model. Today it is a single-line software factory: a task goes in, a reviewed and checked change comes out, and the
+agent-stack deploys a Claude Code harness and a runner (`agent-stack start`, `agent-stack story`) that holds the order of the
+steps outside the model. Today it is a single-line software factory: a task goes in, a reviewed and checked change comes out, and the
 cost of each change is measured. Next goal: version 1.0, a stable tool that works on other people's projects.
 
 The goal in one line (accepted by the Owner on 14/12): a **dim factory** — a task goes in, an accepted change comes
@@ -20,9 +20,29 @@ out, a human acts only at fixed points, programs check everything else. Its prop
 - **Standard tool first** (Owner 13/12). If a standard tool does the job, we use it and its common metrics; we write
   our own only when no tool fits, and the plan names the tools that were checked.
 - **Frozen content.** A new idea goes to the backlog. Only the Owner changes the order of releases.
-- **Versions by theme:** 0.4.x the driver, 0.5.x security and isolation, 0.6.x the driver, second round.
+- **Versions by theme:** 0.4.x the driver, 0.5.x security and isolation, 0.6.x the driver, second round, 0.7.x the runner.
 
-## Current release: 0.6.12 (branch `release/0.6.12`): speed and measures
+## Current release: 0.7.4 (branch `release/0.7.4`): the human on the loop
+
+| Part | State on 23/12 |
+| --- | --- |
+| Money limit of a run and of a story (`limit1`, gate G6) | built: 7 tasks, 54 min, $12.33. Not seen yet: a real run that reaches its limit |
+| The yes of a human in a popup of Claude Code (`approve1`, ADR 0022) | built: 4 tasks, 29 min, $6.06, and one repair run, 32 min, $2.48. `accept` was tried live; `resume` with a popup only in tests |
+| No popup form passes guard-bash without a popup (defect 250) | open; **the release waits for it** |
+| The operator answers, the human reads one report (`onloop1`, carries ADR 0005 to the runner) | the spec and the plan are written; the build is next |
+| Comparison on the large task (`relcheck1` from `1c04515e`) | not started |
+
+**The cycle that the Owner ordered on 23/12.** The work stops for the human only for a critical thing: merge and release, money
+over the limit, delete, secrets and protection settings, a push that changes the publish workflow. All else goes on:
+
+1. The operator starts the spec, the plan and the story, and answers each stop with the recommended answer.
+2. It pushes the work branch and opens the pull request. CI runs the full tests; a red CI becomes a new run.
+3. It shows one report: what was done, point by point; the remarks; the decisions and how to undo each one.
+4. The human merges, or asks for a change. A small change is one task run. A larger one changes the spec, and the new plan holds
+   only the difference from the code that is there.
+5. The cause of a new cycle goes to `docs/defects.md` and becomes a check.
+
+## Release 0.6.12 (done): speed and measures
 
 Start numbers (retro 0.6.11): work per task 20.3 min, first attempt 81 %, checks 72 % of work (goal under 50 %
 not met), 10 runs, $20.21. Evals on 0.6.11 (08/12, `629af6b`): 8 eval tasks × k 3, pass 1.00, $3.96, 575 s.
@@ -117,12 +137,12 @@ between the steps; L3 = L2 plus the nine gates. Audit of 22/12 on `cac67899`: L1
 
 | Gate | "Yes" when | 22/12 |
 | --- | --- | --- |
-| G1 whole line | 10 real tasks of one type went through a workflow with no human between the steps |no: 1 of 10 (22/12, run `r-20261222-232203`) |
+| G1 whole line | 10 real tasks of one type went through a workflow with no human between the steps |yes by the count of the operator on 23/12: 11 runs of the workflow `task` made a commit with no stop, of 16 started; the second audit decides |
 | G2 code holds the order | an agent cannot skip a required check; product code does not go around the workflow |not yet: `codeBy` is `"driver"` since 23/12; the second audit decides |
 | G3 independent acceptance | the writer cannot see or change the checks that accept its work | no |
 | G4 evidence | each PR has a file that shows the working behaviour, not only green tests | no |
 | G5 isolation | a role works in a sandbox with no secrets and the least rights, Edit and Write included | no |
-| G6 stop | limits of attempts, time and money, then a human | no: no money limit |
+| G6 stop | limits of attempts, time and money, then a human | not yet: the money limit is built (0.7.4, `limit1`); it counts when the release is installed here and a run stopped at its limit |
 | G7 record | input, version, model, steps, checks, cost and result of each run are kept | yes; the package version is in the journal since 0.7.4 (`e3ccb6f2`) |
 | G8 learning | 3 or more real failures became a check that catches the repeat | yes |
 | G9 checks are measured | the share of planted defects that the line catches is known | no: by hand once, 23 of 27 |
@@ -136,7 +156,7 @@ Order. Every hour is a guess from the pace given in the next section, not a meas
 | 3 | Probe: the published runner leads one task in this repository | — | 1 | **done 22/12**: one run `done`, first attempt, 470 s, $0.40 |
 | 4 | Product code goes only through a workflow (the Owner's yes: 23/12) | G2 | 0 | **done 23/12**: `codeBy` is `"driver"`, spec-gate refused a trial edit of `src/` from the chat |
 | 5 | Container probe, early, because it is the largest risk | — | 1–2 | the measure in the row "container probe" of "Next releases" |
-| 6 | Money limit of a run (spec `limit1`, accepted) | G6 | 4–6 | a trap run stops at the limit |
+| 6 | Money limit of a run (spec `limit1`, accepted) | G6 | 4–6 | **built 23/12** in 54 min of runs, $12.33; open: a trap run stops at the limit |
 | 7 | A file of evidence for each run. Tests alone do not close G4, so the runner also runs the changed behaviour for real and keeps what it saw (Owner 23/12) | G4 | 2–3, set before 23/12, not estimated again | in each PR: criterion → test → exit code, **and** a real run: the command, its output, its exit code (for a project with a UI: a screenshot or a short video) |
 | 8 | Hidden acceptance in a workflow | G3 | 5–7 | visible tests green, hidden check red: the story is not done |
 | 9 | Planted defects with one command, for the tests and for the reviewer. The reviewer is measured twice: with the report of the writer, as today (`src/roles/prompt.ts`, `writer_report`), and without it (Owner 23/12) | G9 | 4–6, set before 23/12, not estimated again | a table: share caught, by type, with and without the report |
@@ -148,6 +168,17 @@ $350–550. Target dates: L2 on 26/12, L3 on 31/12 only with no slip; 3–5 Janu
 
 Risks: item 8 waits for four answers of the Owner (who writes the checks, where they are kept, the limit, what the
 human sees at a red one). If the container probe fails, G5 stays open and L3 is not reached.
+
+**Conditions of the container probe** (item 5), found on 23/12 by reading and with `test -w` from the shell of the chat:
+
+- The program that stays on the machine is an installed version. Nothing from the shared folder starts outside the sandbox.
+- `.git/config`, `.husky`, `.claude`, `.agents/switchboard` and `.agents/accepted` are read-only inside; or the container has a
+  clone of its own.
+- The checks cannot write the journal of the run: guard-bash takes the text of its popup from it.
+- The container has its own `node_modules`: those of the Mac are built for darwin-arm64.
+- The login token of Claude does not reach the checks. Today a check gets the whole environment of the runner
+  (`src/checks/run-check.ts`). The container gets no GitHub key.
+- The lock of a run works by a process id, and an id says nothing across the border (`src/runner/lock.ts`).
 
 ### Stages to the dim factory
 
@@ -325,11 +356,34 @@ Runner and story (left out of 0.7.1, spec `story1`):
 - Two rare races of the story command, found by reading, not seen: (1) a usual `start` in another terminal in the same second takes the run id that the story just chose, and the story then counts that run as its task; (2) three story commands at one dead lock: two of them may hold it. Repair: the view of a run checks that its task is the one of the story; the lock is read again before each write of the story state.
 - The live checks of a release in a CI job with an API key, so that nobody sits at the Mac; about $8 a release at the prices of 17/12 is a guess. Open for the Owner.
 
-The yes of the human in Claude Code (stage `approve1`, accepted for 0.7.4, Owner 23/12; after tasks 6 and 7 of `limit1`):
-- `accept`, `resume --allow-test`, `--accept-norm`, `--more-usd` and a resume after a changed rule file ask through a
-  popup in Claude Code, also on the phone (Remote Control). Today only a terminal of the human can give this yes, so
-  work stops while the human is away. The refusal for a role of a run stays. First a live probe: does an "ask" of a
-  hook reach the phone in auto mode. Open for the Owner: the hook is then the only lock against the chat.
+The human on the loop (left out of `onloop1`, 23/12):
+- A plan only for the difference after a changed spec: the plan writer gets the old plan and the code that is there.
+- A field `Old tests:` in the plan: the old tests that must change, named before the code. Then a writer does not stop at them.
+- One command from the goal to the report: spec, plan, story, report.
+- The minutes that a run waits at a stop, in `agent-stack stats`. On 23/12 they were counted by hand.
+- Each question of a role has a recommended answer.
+- The program asks for a proof that guard-bash asked (defect 250). Today `--popup` with `CLAUDECODE` set is enough for it, so a
+  script file that holds the command passes where the sandbox is off. Idea, not tried: the hook writes a one-time ticket for the
+  exact command when it asks, and the program uses it up.
+- The false alarm "a rule file changed" after a push with `-u` in another terminal: it writes the branch keys of `.git/config`
+  (`src/guards/watch.ts`, `src/runner/resume-checks.ts`), and the stopped run then waits for a human.
+- `accept` and `resume` lose no open question: a file that a human allowed closes a question by a part of its text
+  (`src/runner/resume.ts`, `closedByAllow`).
+- Small leftovers of `limit1` and `approve1`: the text that names `--more-usd` is built in two places
+  (`src/commands/line-output.ts`, `src/runner/story-lines.ts`); `ResumeOptions` is copied in `src/commands/resume.ts`; the
+  comment above `writeYes` is out of date; a refusal of `resume` can say "nothing is changed" after an allowed test or a norm was
+  written; one test in `tests/runner/approve1-repairs.test.ts` carries the id of another criterion; a test with `chmod` fails as
+  root.
+
+Files in a wrong block (read on 23/12: about 20 of the 186 files of `src/`; the cards of the blocks are in the project map):
+- to the runner: `src/commands/story.ts` (the loop of the story), `src/journal/marks.ts`, `src/guards/machine.ts`,
+  `src/checks/step-commands.ts`; to the guards: `src/runner/accept.ts`; to the journal: `src/roles/trace.ts`, `src/usage/`.
+- to the adapters: `src/guards/work-tree.ts`, `src/utils/shell.ts`; to the roles: `src/adapters/prompts/prompt-load.ts`,
+  `src/adapters/claude/test-permissions.ts`; to the checks: a part of `src/guards/accepted-norms.ts`.
+- to the install: `src/shared/routing-check.ts`, `src/shared/stage-pattern.ts`, `src/shared/skip-marks.ts`; to the switchboard:
+  `src/shared/gates-raw.ts`. No card names `src/commands/clean-deprecated.ts` and `src/adapters/env/deprecated.ts`.
+- `docs/architecture.md` says that only the adapters touch the outside, and four files start processes themselves:
+  `src/checks/run-check.ts`, `src/shared/command.ts`, `src/guards/machine.ts`, `src/guards/allow-list.ts`.
 
 Who did it and who accepts it (Owner 23/12, from an outside video on review of agent code; both close no L3 gate):
 - The commit of the runner names its run, for example a trailer `Run: r-20261222-232203`. Today git does not show which

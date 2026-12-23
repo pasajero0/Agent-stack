@@ -3,12 +3,12 @@
 What agent-stack is made of, how one run goes, and where the architecture is going and why. Words follow
 `docs/GLOSSARY.md`. Decisions are in `docs/adr/`.
 
-State: 0.7.3, 2026-12-22. Facts are checked against the folders of `src/` and the rules of `.dependency-cruiser.cjs`;
+State: 0.7.4, 2026-12-23. Facts are checked against the folders of `src/` and the rules of `.dependency-cruiser.cjs`;
 each section names its source.
 
 ## The blocks
 
-The runner, the workflow and the operator in one picture. Grey with a dashed border means planned, not built. Words follow `docs/GLOSSARY.md`.
+The runner, the workflow and the operator in one picture. Every block is built. Words follow `docs/GLOSSARY.md`.
 Source: the folders of `src/` and `.dependency-cruiser.cjs`; the diagrams are the ones the Owner accepted on 2026-12-17.
 
 ### 1. The blocks
@@ -39,16 +39,14 @@ flowchart TB
   runner --> roles
   runner --> checks
   guards ==>|"watch every step"| runner
-  runner --> journal -.-> metrics
+  runner --> journal --> metrics
   install -->|"puts the switchboard, hooks and roles into a project"| board
-  evals -.->|"runs known tasks through it"| runner
+  evals -->|"runs known tasks through it"| runner
 
   classDef person fill:#a5d8ff,stroke:#1e1e1e,color:#1e1e1e
   classDef ready fill:#b2f2bb,stroke:#1e1e1e,color:#1e1e1e
-  classDef later fill:#e9ecef,stroke:#868e96,color:#495057,stroke-dasharray:5 5
   class human,operator person
-  class board,runner,roles,checks,guards,install,journal ready
-  class metrics,evals later
+  class board,runner,roles,checks,guards,install,journal,metrics,evals ready
 ```
 
 ### 2. Where the guards act in a run
