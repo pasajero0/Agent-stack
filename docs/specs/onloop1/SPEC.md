@@ -106,7 +106,8 @@ stopped.
 
 - acceptance mark and yes line: `by` is `popup`, `terminal` or `operator`;
 - `.agents/accepted/<run-id>.tests.json`: a new optional key `"operator": true`, when the operator allowed one of `paths`;
-- `.agents/accepted/norms.json`: a new optional key `"by": "operator"` of an entry;
+- `.agents/accepted/norms.json`: a new optional key `"by": "operator"` of an entry. `--accept-norm` accepts only the broken
+  norms that no entry accepts yet, so an older entry keeps its author and its reason;
 - comment line: `{ "type": "comment", "time", "run", "by": "human" | "operator", "text" }`, the text as given.
 
 A file with no new key is read as before: the decision is a human's.
@@ -202,7 +203,8 @@ The rules of the report:
 - `result` is `story done`, or `stopped: ` and the first line of the stop without `story stop: `.
 - The minutes and the cost of a run come from its step lines. With no step line, or with a step line that has no number of
   seconds or an unknown cost, the value is `not known`, never 0. With no known spec run it says `spec run: not known`.
-- The line `story` counts the runs of the story and the forgotten ones that started.
+- The line `story` gives the minutes, the cost and the number of the same runs: the runs of the story and the forgotten ones that
+  started. The plan run and the spec run are not in it; they have the next line.
 - **Done.** The word of a task, an end run or a fix run comes from what git and the state say of its newest run: `done`;
   `stopped with <name>`; `aborted`; `ended with no answer` (killed); `did not start`; `at work in another process`;
   `not counted: <why>` (a lost commit, a difference, a state that cannot be used). A journal that says `done` is not enough.
@@ -335,3 +337,5 @@ None. The Owner may change each point of "Decided here" after the report.
 
 - 2026-12-23 — first text, after a review by five readers and one skeptic (53 findings held) and a point check by three readers (16
   more findings). All are in the text.
+- 2026-12-23, after a review of Tasks 2 and 3 by four readers — `--accept-norm` accepts only what no entry accepts yet (defect 260).
+  Tasks 8 and 9 of the plan hold the repairs.

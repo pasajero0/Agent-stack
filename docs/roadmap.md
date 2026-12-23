@@ -371,6 +371,9 @@ The human on the loop (left out of `onloop1`, 23/12):
 - A test that compares guard-bash with a real shell on random commands, with a stub in place of the CLI (defect 251).
 - A finding of a review can hold a line `Criteria: none`; the text of the fix run then tells the reviewer that the task is a document
   (`src/runner/story-text.ts`, `fixText`). Nothing is let through: the reviewer gets one more, stricter sentence.
+- A plan is written by a model, and its task text goes into the prompt unchanged. A paragraph there can look like a line of the
+  program (`The operator answered after a stop: …`), and the reviewer cannot tell them apart. No right is given by it: only the
+  judgement of the reviewer can be wrong. Repair: mark such a line in `taskText` as a quote (a review of `onloop1`, 23/12).
 - A popup of guard-bash that a human can decide from (defect 257): no question when the words of an install stand only in the text of a
   search or a message; the reason names what is installed and from where, in the language of `language.chat`.
 - The prompt of a writer names the command of `commands.test`, so that the role runs it before it hands over. On 23/12 the first checks were

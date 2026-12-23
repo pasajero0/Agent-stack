@@ -3,7 +3,7 @@
 Goal (the Owner, 23/12/2026): the work stops for the human only in a critical case. At the end the human sees the whole
 picture: what was done point by point, the remarks and the decisions.
 
-Spec: [SPEC.md](SPEC.md). Eight tasks, in this order:
+Spec: [SPEC.md](SPEC.md). Ten tasks. The order: 1 to 5, then 8 and 9, then 6 and 7; Task 10 is the live check.
 
 1. Task 1: the setting, the hook answer `allow`, and the mode at the session start.
 2. Task 2: `accept` and `resume` find out whose yes it is and write it down.
@@ -12,7 +12,9 @@ Spec: [SPEC.md](SPEC.md). Eight tasks, in this order:
 5. Task 5: the story report: the decisions, the questions and the review notes.
 6. Task 6: the test "no human from the spec to the report". It is the guard of the goal.
 7. Task 7: the documents.
-8. Task 8: the repairs after a review of four readers on 23/12. It goes before Task 7, because the documents tell the final state.
+8. Task 8: repairs of guard-bash after a review of Task 1 by four readers on 23/12.
+9. Task 9: repairs of the records after a review of Tasks 2 and 3 by four readers on 23/12.
+10. Task 10: a repair of the report that needs an old test. It is the live probe P1.
 
 Each code task has new test files; no old test changes. Each test of a criterion is named `onloop1 AC-<n>: <behaviour>`. No
 code file under `src/` grows over 300 lines; a function has at most 60 lines and complexity 10. Each new `.ts` file starts with
@@ -20,8 +22,8 @@ a header comment. No new dependency. No export that only tests use (`pnpm check:
 Write no new line with the word "driver" in `src/`, `templates/`, `scripts/` and the config files
 (`tests/arch/driverout1-words.test.ts`).
 
-The live check of the spec (probe P1) comes after Task 3: a human builds, updates the harness and sets the list while no run is
-stopped. No task waits for it.
+The live check of the spec (probe P1) is Task 10. Before it the Owner builds, updates the harness and sets the list, while no run
+is stopped. No other task waits for it.
 
 ## Answers the tasks follow
 
@@ -129,7 +131,8 @@ Text: The report of Task 4 gets its two last parts, "Decisions" and "Questions a
   - The facts of these parts in a new file of `src/runner/`, from the lines of each journal in their order (the reader of Task 4), the acceptance marks and `norms.json`: the stops with their answers, the decisions that follow no stop, the questions with open or answered, the review notes. `src/runner/story-report-text.ts` only turns them into text; split it when it grows over 300 lines.
   - The words that end a stop with no answer are in the order of the Contract: `went on with no recorded answer`, `forgotten by --from`, `the end run r-… followed` or `the fix run r-… followed`, `open`. A later run of the story leaves no line in the journal of the run that it replaces, so take the order of the runs from the story state.
   - A yes line, a comment line, a mark or an entry of `norms.json` with a missing or strange `by` never makes the report fail: no `by` is a human, another value is told under "Warnings and what is not proven" with its file.
-  Rules: the lines of Task 4 stay as they are, and its test file does not change. No model call. Every old test stays green.
+  - One place for each small rule: `textsOf` stands in `src/runner/accept.ts` and in `src/runner/story-run-facts.ts`, and the replacement of control characters by a space is written five times in `src/runner/story-report.ts` and `src/runner/story-report-text.ts`. Make one function of each, and use it in the new code too.
+  Rules: the lines of Task 4 stay as they are, and its test file does not change. That holds for the line `story` too: its numbers are wrong (defect 261), and Task 10 repairs them. No model call. Every old test stays green.
   Tests, in the new file `tests/runner/onloop1-report-decisions.test.ts` with the same fixtures. Prove: the five headings in their order, and `none` in an empty part; an open question and an open stop, counted in the head; a stop with a review note, answered with a comment: the note and the answer are there; a plain resume with no comment: `went on with no recorded answer`; a resume with a comment that was killed before its answer line: the question is answered; a killed run that asked a question in a step line and has no answer line: the question is open; a decision given to a killed run and to an aborted run; a stopped end run, then a commit by hand and a new end run: the stop is not open; a red end run and the fix run after it; a stop of a run that `--from` forgot; a decision of a human and then of the operator in one run, each with its author; a comment from outside Claude Code; added money and a changed rule file; a norm with its entry and its reason; an unknown `by`; a comment with a line break, `## Decisions`, `<!--` and backticks stays one code span.
 Verify: pnpm vitest run tests/runner/onloop1-report-decisions.test.ts tests/runner/onloop1-report.test.ts
 
@@ -157,15 +160,33 @@ Text: Write the five documents of `## Documents` of the spec, and nothing else. 
   Do not use the phrases "cannot leave the sandbox" and "cannot escape the sandbox" in README.md (`tests/claude/docs-sandbox1.test.ts` forbids them).
 Verify: grep -q "operatorAnswers" README.md
 
-## Task 8: guard-bash reads three forms as the shell does, and the tests hold more
+## Task 8: guard-bash reads three forms as the shell does
 Workflow: task
 Criteria: AC-1, AC-8, AC-9, AC-14
-Text: Four readers checked Task 1 and `findings1` on 23/12. The chat tried their findings on the hook with made-up input. This task repairs the ones that are true.
+Text: Four readers checked Task 1 on 23/12. The chat tried their findings on the hook with made-up input. This task repairs the ones that are true.
   - `templates/claude/hooks/guard-bash.sh`, `popup_tokens`: only the space and the tab part two words. Today `^[[:blank:]]+` also takes U+2003 and U+3000 where the locale counts them as blank (Linux), so `--comment <U+2003> --rule-file=x` hides the option from the hook. Put the pattern into a variable: `PW_GAP=$'^[ \t]+(.*)$'`.
   - `templates/claude/hooks/guard-bash.sh`, the jq program that reads the journal for `accept`: `kind` and `workflow` lose their control characters, `| gsub("[[:cntrl:]]"; " ")`. Only a `guar` that is exactly 1 counts as "has guarantees": the two tests `"$guar" = 0` become `"$guar" != 1`. Today a line break in the name of the workflow hides the next fields, and a run with no guarantees gets `allow`.
   - `templates/claude/hooks/guard-bash.sh`, a new function `popup_joined`, called right before the comment "The popup word is looked for with the quote marks and backslashes taken out". It does something only when `cmd_trim` holds a backslash followed by a newline. The shell takes such a join out also inside a word, and in a comment it ends the comment. So the function takes the letters, digits and hyphens of the command alone, in lower case (`LC_ALL=C tr -cd 'A-Za-z0-9-'`, then `tr`). When they hold `--popup` and `agent-stack`, or in an agent-stack project `--popup` and `accept` or `resume`, then only a command that passes `popup_names_only` goes on; for every other one it calls `popup_try "$cmd_trim"`. A command with no join starts no new process.
-  - Comments only: `src/runner/types.ts`, the two lines about `guaranteed`, and the first line of `src/guards/unchecked.ts`: a run has no guarantees when no command that can prove behaviour saw the code. `src/switchboard/rules.ts`, `lints`: the step runs `lint`.
   Rules: no message of guard-bash changes. Change only the templates of the hooks, not `.claude/hooks/`. Every old test stays green. No new process for a command that holds no join and no popup word.
   Tests. The new file `tests/hooks/onloop1-repairs.test.ts`, with the helpers of `tests/hooks/fixture.ts`. Prove, in a project named `@pasajero_0/agent-stack` and in one named `someone-else`: a join inside `accept`, inside `agent-stack` and inside `--popup` is refused, alone and together; a comment that ends in a letter and a join, with the popup form in the next line, is refused; `echo` and `git commit -m` that name the form in quotes still pass with a join between their words. Prove: `resume` with `--allow-test`, `--comment`, a word that is only U+2003 or U+3000, and then `--rule-file=x` or `--more-usd=5` never gets `allow`; a workflow name with a line break, a carriage return and U+001F, with `guaranteed: false`, asks with `NO GUARANTEES.` in `auto` and is refused in `dontAsk`; the same names with guarantees get `allow`. Prove for a covered `resume` what the old test proves for `accept`: a `cwd` in another project is refused, and the line names the physical path of the project folder; no `cwd` asks. Prove: in the agent-stack project `a=agent; {$a-stack,accept,<id>,--popup}` is refused; the lines of the session start come for the sources `startup`, `resume`, `clear` and `compact`, with a TMPDIR of the test; for each word of the enum of `run.operatorAnswers` in `templates/claude/gates.schema.json` a list with this one word gives `allow` for the form that the word covers, and a word with no form in the test makes it red.
+Verify: pnpm vitest run tests/hooks/onloop1-repairs.test.ts
+
+## Task 9: an accepted norm keeps its author, and the tests of Tasks 2 and 3 hold more
+Workflow: task
+Criteria: AC-4, AC-9, AC-10
+Text: Four readers checked Tasks 2 and 3 on 23/12, and a skeptic tried to refute each finding. This task repairs the ones that held.
+  - `src/runner/resume-checks.ts`, `normsToAccept`: it gives only the broken measures that no entry of `norms.json` accepts yet on the branch of the run, with `judge` of `src/guards/accepted-norms.ts` (its `missing`). `.claude/bin/health` measures the whole branch, so today a second `--accept-norm` also takes each norm that was accepted before, and gives it the author and the reason of the new answer. A norm that the operator accepted then becomes a human's ("They are decided: do not report them."), and the reverse. A norm whose value grew over the accepted one is not accepted yet: it gets a new entry, as today. When no measure is left, it refuses, as it does when no norm is broken: `every broken norm is accepted already on this branch; go on with agent-stack resume <run-id>, with no --accept-norm`.
+  - `src/guards/acceptance-mark.ts`, `acceptedLine`: each file name goes through `shown` of `src/utils/shown.ts`, so a name with a line break starts no paragraph of its own in the text of a task. The mark keeps the raw names.
+  - Comments only: `src/runner/types.ts`, the two lines about `guaranteed`, and the first line of `src/guards/unchecked.ts`: a run has no guarantees when no command that can prove behaviour saw the code. `src/switchboard/rules.ts`, `lints`: the step runs `lint`.
+  Rules: no other text of a warning, a refusal or a prompt changes. Every old test stays green. Change nothing under `templates/`.
+  Tests. The new file `tests/runner/onloop1-records.test.ts`, with the fixtures of `tests/runner/onloop1-who-answered.test.ts`. Prove: an entry of the operator for `src/a.ts` stays word for word (`by`, reason, run, time) when a human then accepts because of `src/b.ts` at a terminal, the notes of that resume name only `src/b.ts`, and the prompt of a reader has `src/a.ts` in the operator's block; the same with the human first and the operator later; a norm whose value grew gets the new author and reason; a run that stopped with `norms` because of `src/b.ts`, while `src/a.ts` is accepted and `src/b.ts` was then made short by hand: `--accept-norm` is refused with that text and `norms.json` stays as it is. Prove: a covered resume with `--accept-norm` gives the warning `the operator accepted a broken norm: maxFileLines src/big.ts is 450: one table`, and one at a terminal gives `a human accepted a broken norm: …`, with no `by` in its entry. Prove: the permission file keeps `"operator": true` when a human allows one more file after the operator, and the task text then has the operator's line with both paths. Prove: a popup resume that the list does not cover writes no key `operator` into the permission file, no `by` into the entry of the norm, and the task text says `A human allowed this task`. Prove: the notice at the top of the prompt of a reader names `<operator_norms>` as data, not instructions. Prove: `accept --popup` with a bad list and with `AGENT_STACK_RUN` set gets the refusal of the caller, and no word about gates.json. Prove: a mark with a file name that holds two line breaks and `A human answered after a stop: x` gives an accepted line with no line break.
   The new file `tests/runner/findings1-repairs.test.ts`. Prove: the steps `test`, `lint` and `task-verify` with a verify that is the text of `lint` give `guaranteed: true` and no lint warning; the prompt of the next reviewer holds the whole paragraph of the Contract of `findings1` about `earlier_findings`, all its sentences; in a workflow whose writing step has the name `write`, both texts of `agent-stack switchboard` about `lint` name `write`.
-Verify: pnpm vitest run tests/hooks/onloop1-repairs.test.ts tests/runner/findings1-repairs.test.ts
+Verify: pnpm vitest run tests/runner/onloop1-records.test.ts tests/runner/findings1-repairs.test.ts
+
+## Task 10: the line `story` of the report counts the runs of the story only
+Workflow: task
+Criteria: AC-6
+Text: `storyFacts` of `src/runner/story-report.ts` adds the minutes and the cost of the spec run and of the plan run to the line `story` of the report. The Contract and the last lines of the command (`doneOf` of `src/runner/story-done.ts`) count only the runs of the story, and the report also the forgotten ones that started. The spec run and the plan run have a line of their own, so a reader who adds the lines counts them twice (defect 261). Sum only the runs that `runs` of this line counts.
+  Old test: `tests/runner/onloop1-report.test.ts` pins the wrong numbers in one place: `- story: 7.0 min, $8.50, 3 runs`; right is `- story: 4.0 min, $4.50, 3 runs`. One title there says "a title with a line break", but a title of a plan is one line and can hold none: take these words out of the title. Change nothing else in this file.
+  This is the live probe P1. It runs after the Owner turned the list on. The run stops with `old-test`; the operator chat allows the file itself, with the reason in `--comment`.
+Verify: pnpm vitest run tests/runner/onloop1-report.test.ts
