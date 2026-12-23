@@ -94,7 +94,7 @@ function commitStep(run: Run): StepResult {
   if (paths.length === 0) return { outcome: "blocked", reason: "the task changed no file; there is nothing to commit" };
   // The scope is that of a single task.
   const header = normaliseHeader(run.commitText?.type ?? "chore", "task", run.commitText?.subject ?? defaultSubject(task));
-  const c = commitPaths(dir, paths, header);
+  const c = commitPaths(dir, paths, header, `Run: ${task.id}`);
   if (!c.ok || c.sha === null) return { outcome: "red", reason: `git refused the commit "${header}":\n${c.output.trim()}` };
   run.watched.lastCommit = c.sha;
   return { outcome: "ok", commit: c.sha, ...notes };
