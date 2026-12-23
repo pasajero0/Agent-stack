@@ -23,6 +23,8 @@ export interface StoryState {
   byHand: string[];
   /** The runs of the story, in the order they were started. */
   runs: StoryRun[];
+  /** The runs that `--from` took out of `runs`; left out when there is none. Only the story report reads it. */
+  forgotten?: StoryRun[];
 }
 
 const storyStatePath = (dir: string, plan: string): string => join(dir, WORKFLOW_RUNS_DIR, `story-${plan}.json`);
@@ -36,9 +38,12 @@ function isRun(v: unknown): v is StoryRun {
   return (v.kind === "end" || v.kind === "fix") && v.task === undefined;
 }
 
+/** The optional key `forgotten`: absent, or a list of run entries, checked like `runs`. */
+const isForgotten = (v: unknown): boolean => v === undefined || (Array.isArray(v) && v.every(isRun));
+
 /** Does the value have the shape of the state of the story of `plan`? Each key is checked, so a hand-made file is refused. */
 function isState(v: unknown, plan: string): v is StoryState {
-  return isRecord(v) && v.version === 1 && v.plan === plan && isText(v.branch) && isText(v.began) && isTexts(v.byHand) && Array.isArray(v.runs) && v.runs.every(isRun);
+  return isRecord(v) && v.version === 1 && v.plan === plan && isText(v.branch) && isText(v.began) && isTexts(v.byHand) && Array.isArray(v.runs) && v.runs.every(isRun) && isForgotten(v.forgotten);
 }
 
 /** The state of the story, `missing` for a first call, or why the file cannot be used (it is never overwritten then). */

@@ -204,6 +204,7 @@ Layer: journal takes switchboard
 - `health-table.ts` — The `health.csv` table (spec metrics2, AC-8, AC-13, AC-15).
 - `journal.ts` — The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing.
 - `marks.ts` — Files that this task marked for deletion: a role cannot delete a file, so it marks one, and the answer lists it for the human.
+- `read-journal.ts` — The one reader of the journal of one run: its lines that are JSON objects, in their order, and the number of lines it could not read.
 - `run-folder.ts` — The folder of the runs of the runner, and the folder of one run.
 - `spend.ts` — What the role steps of one journal file cost: the known costs in money units, and how many steps have an unknown cost.
 - `stats-cost.ts` — Costs for `agent-stack stats`: the sum of the known costs, the commits, cost per run and per commit, and the steps whose cost is unknown.
@@ -259,6 +260,11 @@ Layer: runner takes checks, guards, journal, switchboard
 - `story-next.ts` — What a story does next (story1 AC-16 to AC-30).
 - `story-notes.ts` — The two facts that a story gives a run and that change what the run proves: the commands it leaves to the end of the story, and the review base from which the reader sees the work.
 - `story-plan.ts` — The checks before the first run of a story (story1 AC-9 to AC-12, AC-22): the accepted plan run, the branch, the switchboard and the tasks of the plan as it is in the last accepted commit.
+- `story-report-git.ts` — What git says for "To undo" of the story report: the commits of `<began>..HEAD` with the run of each, and why the range may be unusable.
+- `story-report-text.ts` — The story report as Markdown text: pure, from the record of facts (`story-report-types.ts`).
+- `story-report-types.ts` — The facts of the story report (onloop1 AC-6): one record that `story-report.ts` makes and `story-report-text.ts` turns into text.
+- `story-report.ts` — The story report (onloop1 AC-6, AC-13): from the plan, the story state and the views of the runs it makes one record of facts, then the text, then the file `story-<plan-run-id>.report.md`.
+- `story-run-facts.ts` — What the journal of one run says, for the story report: the minutes, the cost, the commits, the answer line and what could not be read.
 - `story-state.ts` — The story state (`.claude/tmp/workflow-runs/story-<plan-run-id>.json`, written only by the program) and the story lock (`story-lock.ts`).
 - `story-text.ts` — The texts that a run of a story gives its roles (story1 AC-14, AC-23, AC-24): the text of a task run, of the end run and of a fix run.
 - `story-views.ts` — What the state of each run of a story and git say of it (story1 AC-17, AC-19, AC-20): done, lost a commit, left out other commands, stopped, at work in another process, or no state.

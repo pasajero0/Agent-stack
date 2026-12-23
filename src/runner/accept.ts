@@ -1,9 +1,9 @@
 /** `agent-stack accept <run-id>`: reads the journal of a finished run, shows what it made, and writes the acceptance mark of a human. */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { readJournal } from "../journal/read-journal.js";
 import { join } from "node:path";
 import { git } from "../adapters/git/git.js";
 import { isRunId } from "../shared/run-id.js";
-import { isRecord } from "../utils/is-record.js";
 import { loadRunnerConfig } from "../switchboard/run-config.js";
 import { operatorCovers } from "../guards/operator-yes.js";
 import type { YesBy } from "../shared/yes-by.js";
@@ -19,18 +19,10 @@ interface Read {
   steps: Record<string, unknown>[];
 }
 
-function readJournal(file: string): Read {
-  const lines = readFileSync(file, "utf8").split("\n").filter((l) => l.trim() !== "");
-  const parsed = lines.flatMap((l) => {
-    try {
-      const v: unknown = JSON.parse(l);
-      return isRecord(v) ? [v] : [];
-    } catch {
-      return [];
-    }
-  });
-  const answers = parsed.filter((l) => l.type === "answer");
-  return { answer: answers.at(-1) ?? null, steps: parsed.filter((l) => l.type === "step") };
+function readRun(file: string): Read {
+  const { lines } = readJournal(file);
+  const answers = lines.filter((l) => l.type === "answer");
+  return { answer: answers.at(-1) ?? null, steps: lines.filter((l) => l.type === "step") };
 }
 
 const textsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -106,7 +98,7 @@ export function prepareAccept(dir: string, id: string, env: Record<string, strin
   // Only a `--popup` call reads the settings; a bad list is refused here, also for a run that is already accepted (the RunError is the refusal).
   const list = popup ? loadRunnerConfig(dir).operatorAnswers : undefined;
   const file = join(dir, WORKFLOW_RUNS_DIR, id, "journal.jsonl");
-  const read = isRunId(id) && existsSync(file) ? readJournal(file) : null;
+  const read = isRunId(id) && existsSync(file) ? readRun(file) : null;
   const why = problem(id, read);
   if (why !== null || read === null) return refused(why ?? `run ${id} is unknown`);
   // A mark that cannot be read, or is not a mark of this run, is replaced; a good one is left as it is.

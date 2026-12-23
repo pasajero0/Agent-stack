@@ -13,6 +13,7 @@ import { doneOf, notRunOf } from "../runner/story-done.js";
 import { doneLines, stopLines, type Say } from "../runner/story-lines.js";
 import { applyFrom, fixVerify, next, type Just, type Next, type RunKind, type RunView, type StoryRun } from "../runner/story-next.js";
 import { storyMoneyStop } from "../runner/story-money.js";
+import { reportLine } from "../runner/story-report.js";
 import { prepareStory, type StoryPlan } from "../runner/story-plan.js";
 import { takeStoryLock } from "../runner/story-lock.js";
 import { readStoryState, writeStoryState, type StoryState } from "../runner/story-state.js";
@@ -177,12 +178,19 @@ function sayOf(ctx: Ctx, live: Live, step: Extract<Next, { kind: "stop" }>): Say
 /** The end of the story: the lines for a stop or for a done story, and the exit code. */
 function finish(ctx: Ctx, live: Live, views: Record<string, RunView>, step: Extract<Next, { kind: "stop" | "done" }>): 0 | 1 | 3 {
   if (step.kind === "done") {
-    for (const l of doneLines(doneOf({ dir: ctx.dir, plan: live.plan, st: live.st }, views, step.again))) ctx.out(l);
+    const lines = doneLines(doneOf({ dir: ctx.dir, plan: live.plan, st: live.st }, views, step.again));
+    ctx.out(reportLine({ dir: ctx.dir, plan: live.plan, st: live.st, views, result: "story done" }));
+    for (const l of lines) ctx.out(l);
     return 0;
   }
-  for (const l of stopLines(step, sayOf(ctx, live, step))) ctx.out(l);
+  const lines = stopLines(step, sayOf(ctx, live, step));
+  ctx.out(reportLine({ dir: ctx.dir, plan: live.plan, st: live.st, views, result: stoppedText(lines) }));
+  for (const l of lines) ctx.out(l);
   return step.code;
 }
+
+/** The result of a stopped story: `stopped: ` and the first line of the stop, without `story stop: `. */
+const stoppedText = (lines: string[]): string => `stopped: ${(lines[0] ?? "").replace(/^story stop: /, "")}`;
 
 async function goOn(ctx: Ctx, live: Live): Promise<0 | 1 | 3> {
   const numbers = live.plan.tasks.map((t) => t.n);
@@ -197,6 +205,7 @@ async function goOn(ctx: Ctx, live: Live): Promise<0 | 1 | 3> {
     }
     const broke = storyMoneyStop(ctx.dir, live.plan, ctx.planId, live.st.runs);
     if (broke !== null) {
+      ctx.out(reportLine({ dir: ctx.dir, plan: live.plan, st: live.st, views, result: stoppedText(broke) }));
       for (const l of broke) ctx.out(l);
       return 3;
     }
@@ -232,7 +241,9 @@ function withFrom(ctx: Ctx, plan: StoryPlan, st: StoryState, from: string | unde
     refuse(ctx.out, [`the work tree has uncommitted files: ${dirty.join(", ")}`, `they may be the work of a stopped run; commit them, put them aside with \`git stash\`${resumeWay(st, views)}, then call the command again`]);
     return null;
   }
-  const changed = { ...st, byHand: moved.byHand, runs: moved.runs };
+  // The runs that `--from` takes out are kept for the story report; the key is left out when there is none.
+  const forgotten = [...(st.forgotten ?? []), ...st.runs.filter((r) => !moved.runs.some((m) => m.id === r.id))];
+  const changed = { ...st, byHand: moved.byHand, runs: moved.runs, ...(forgotten.length === 0 ? {} : { forgotten }) };
   writeStoryState(ctx.dir, changed);
   ctx.wrote = true;
   return changed;

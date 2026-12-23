@@ -2,13 +2,12 @@
  * The second half of `agent-stack resume`, after the checks (`resume-checks.ts`) and the lock: the run is built again from its
  * state, and goes on from the step the options of the human point to. The run keeps its id, its folder and its journal.
  */
-import { readFileSync } from "node:fs";
+import { readJournal } from "../journal/read-journal.js";
 import { isReviewNote, WRITE } from "../switchboard/words.js";
 import { addAccepted } from "../guards/accepted-norms.js";
 import { addMoney } from "../guards/added-money.js";
 import { centsOf } from "./resume-money.js";
 import { addAllowed, allowedLine, readAllowed, withoutAllowedLine } from "../guards/allowed-tests.js";
-import { isRecord } from "../utils/is-record.js";
 import { continueWorkflow } from "./cycle.js";
 import { watch, changedSince } from "../guards/watch.js";
 import { appendLine, commentLine, QUESTION_PREFIX, questionNotes, stepLine, yesLine, type YesDecision } from "../journal/journal.js";
@@ -107,16 +106,14 @@ function notesOf(plan: ResumePlan): string[] {
   return [...hand, ...norms];
 }
 
-/** Does a step line of the journal have this commit? Only its `commit` counts, so a comment that names the sha hides nothing. */
-const hasCommitLine = (text: string, sha: string): boolean =>
-  text.split(/\r?\n/).some((l) => {
-    try {
-      const line: unknown = JSON.parse(l);
-      return isRecord(line) && line["type"] === "step" && line["commit"] === sha;
-    } catch {
-      return false;
-    }
-  });
+/** Does a step line of the journal have this commit? Only its `commit` counts, so a comment that names the sha hides nothing. A journal that is not there has none. */
+function hasCommitLine(file: string, sha: string): boolean {
+  try {
+    return readJournal(file).lines.some((l) => l["type"] === "step" && l["commit"] === sha);
+  } catch {
+    return false;
+  }
+}
 
 /** The commit step made its commit, and the run was killed before its state was written: the record, and the line of the journal, are made now. */
 function recoverCommit(run: Run, plan: ResumePlan, sha: string): void {
@@ -127,13 +124,7 @@ function recoverCommit(run: Run, plan: ResumePlan, sha: string): void {
   run.warnings.push(`the commit ${sha.slice(0, 7)} was made before the state of the run was written (the run was killed after it); the run goes on after it`);
   const { journal } = run.job;
   if (journal === undefined) return;
-  let text = "";
-  try {
-    text = readFileSync(journal, "utf8");
-  } catch {
-    // no journal yet: the line is the first
-  }
-  if (!hasCommitLine(text, sha)) appendLine(journal, stepLine(run, step, record, { seconds: 0, load: null }));
+  if (!hasCommitLine(journal, sha)) appendLine(journal, stepLine(run, step, record, { seconds: 0, load: null }));
 }
 
 /** The attempts: a comment gives as many new ones as the workflow has; the cap of the state is cut to what the workflow allows. */
@@ -169,17 +160,20 @@ function apply(run: Run, plan: ResumePlan): void {
   if (needsChecks(run, plan)) run.checksFrom = run.records.length;
 }
 
-/** The permission file, the accepted norms (the operator's yes marks both) and the comment line, which comes before the yes line. */
+/**
+ * Writes the permission file and the accepted norms (the operator's yes marks both), then the comment line, right before the yes line.
+ * A failed write of a file throws before the comment line, so a refused resume leaves no comment line in the journal.
+ */
 function writeFiles(run: Run, plan: ResumePlan): void {
   const { acceptNorm, allowTest, comment } = plan.options;
   const { journal } = run.job;
-  if (journal !== undefined && comment !== undefined) appendLine(journal, commentLine(plan.state.id, plan.commentBy ?? "human", comment));
   const operator = plan.by === "operator";
   if (allowTest.length > 0) addAllowed(run.job.projectDir, plan.state.id, allowTest, operator);
   if (acceptNorm !== undefined) addAccepted(run.job.projectDir, plan.measures, { branch: plan.state.branch ?? "", run: plan.state.id, reason: acceptNorm.trim(), ...(operator ? { by: "operator" as const } : {}) });
+  if (journal !== undefined && comment !== undefined) appendLine(journal, commentLine(plan.state.id, plan.commentBy ?? "human", comment));
 }
 
-/** The comment line, then the yes line (answer A10): last, after the other decisions; no yes line when the human decided nothing. `cents` is the added money, or null. */
+/** Writes the yes line only (answer A10): last, after the files and the comment line; no yes line when the human decided nothing. `cents` is the added money, or null. */
 function writeYes(run: Run, plan: ResumePlan, cents: number | null): void {
   const { acceptNorm, allowTest } = plan.options;
   const decisions: YesDecision[] = [
