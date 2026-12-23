@@ -86,8 +86,13 @@ function startAt(run: Run, plan: ResumePlan): number {
 /** A human answered with a comment: the questions and the review notes of the attempts before the answer are no longer open. They stay in the journal. */
 const closedByAnswer = (options: ResumePlan["options"], note: string): boolean => options.comment !== undefined && (note.startsWith(QUESTION_PREFIX) || isReviewNote(note));
 
+/** After a stop `old-test`, a question that names a file that the human allowed (`--allow-test`) is answered by that. Every other question stays open. */
+const closedByAllow = (plan: ResumePlan, note: string): boolean =>
+  plan.state.stop?.name === "old-test" && note.startsWith(QUESTION_PREFIX) && plan.options.allowTest.some((file) => note.includes(file));
+
 /** A resume with no comment is no answer: the questions of the step that stopped are still open, so they are warnings of the run again. */
-const openQuestions = (plan: ResumePlan): string[] => (plan.options.comment === undefined ? questionNotes({ questions: plan.state.stop?.questions ?? [] }) : []);
+const openQuestions = (plan: ResumePlan): string[] =>
+  plan.options.comment === undefined ? questionNotes({ questions: plan.state.stop?.questions ?? [] }).filter((note) => !closedByAllow(plan, note)) : [];
 
 /** The notes that only a resume has: what a human changed, and what a human accepted. */
 function notesOf(plan: ResumePlan): string[] {
@@ -132,7 +137,7 @@ function apply(run: Run, plan: ResumePlan): void {
   run.base = state.base;
   run.watched = { ...watch(run.job.projectDir), lastCommit: plan.recovered ?? state.lastCommit };
   run.records = [...state.records];
-  run.warnings = unique([...state.warnings.filter((w) => !closedByAnswer(options, w)), ...run.warnings, ...openQuestions(plan), ...notesOf(plan)]);
+  run.warnings = unique([...state.warnings.filter((w) => !closedByAnswer(options, w) && !closedByAllow(plan, w)), ...run.warnings, ...openQuestions(plan), ...notesOf(plan)]);
   run.guaranteed = state.guaranteed && run.guaranteed;
   run.switchboard = state.switchboard;
   run.allowedTests = unique([...plan.allowed, ...options.allowTest]);
@@ -167,8 +172,8 @@ function writeDecisions(run: Run, plan: ResumePlan): string | null {
     if (allowTest.length > 0) addAllowed(run.job.projectDir, plan.state.id, allowTest);
     if (acceptNorm !== undefined) addAccepted(run.job.projectDir, plan.measures, { branch: plan.state.branch ?? "", run: plan.state.id, reason: acceptNorm.trim() });
     const cents = moreUsd === undefined ? null : centsOf(moreUsd);
-    if (cents !== null) addMoney(run.job.projectDir, plan.state.id, cents / 100, new Date().toISOString());
     writeYes(run, plan, cents);
+    if (cents !== null) addMoney(run.job.projectDir, plan.state.id, cents / 100, new Date().toISOString());
     return null;
   } catch (e) {
     return e instanceof Error ? e.message : String(e);

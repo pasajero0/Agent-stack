@@ -415,7 +415,10 @@ popup_try() { # popup_try <part> — a part that names a command of the CLI and 
 }
 # A popup form inside the text of `bash -c '…'`, `sh -c`, `zsh -c` or `eval '…'` is no whole command: the quote cut below hides that
 # text, so it is opened here, as delete_command opens it, and refused by the same checks (AC-13).
-if [[ $cmd_trim == *--popup* ]] && [[ $cmd_trim == *sh*-*c* || $cmd_trim == *eval* ]]; then
+# Only a command that holds such a call is opened: OPEN_SED changes the text only where a real call opens a quote.
+popup_flat=$(printf '%s' "$cmd_trim" | tr '\n' '\001')
+popup_open=$(printf '%s' "$popup_flat" | sed -E -e "$OPEN_SED")
+if [[ $cmd_trim == *--popup* ]] && [ "$popup_open" != "$popup_flat" ]; then
   while IFS= read -r seg; do
     seg=${seg//\'/}
     seg=${seg//\"/}
