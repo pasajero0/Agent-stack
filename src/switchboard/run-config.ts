@@ -37,7 +37,14 @@ export interface RunnerConfig {
   /** Test files (`gates.json → testGlobs`): their tests are frozen at a task's base. */
   testGlobs: string[];
   baseBranch: string;
+  /** `run.operatorAnswers`: the popup forms the operator chat answers itself. Left out when absent or empty. */
+  operatorAnswers?: OperatorWord[];
 }
+
+type OperatorWord = "accept" | "allow-test" | "accept-norm";
+/** The words of the list, in this order; the enum of the schema holds the same words (a test compares them). */
+const OPERATOR_WORD: Readonly<Record<OperatorWord, true>> = { accept: true, "allow-test": true, "accept-norm": true };
+const OPERATOR_WORDS = Object.keys(OPERATOR_WORD) as OperatorWord[]; // the keys of a Record<OperatorWord, …> are OperatorWord
 
 type Obj = Record<string, unknown>;
 
@@ -110,6 +117,21 @@ function commandList(cmds: Obj, key: "generate"): { generate?: string[] } {
   return list.length > 0 ? { [key]: list } : {};
 }
 
+/** `run.operatorAnswers`: a list of the three words, left out when absent or empty. Anything else refuses the run. */
+function operatorList(o: Obj, key: "operatorAnswers"): { operatorAnswers?: OperatorWord[] } {
+  const v = o[key];
+  if (v === undefined) return {};
+  const ok = Array.isArray(v) && v.every((x): x is OperatorWord => OPERATOR_WORDS.some((w) => w === x));
+  if (!ok) {
+    throw new RunError(
+      `gates.json run.${key} may hold only accept, allow-test and accept-norm; got ${JSON.stringify(v)}. Money and a changed rule file always wait for a human. Fix .claude/gates.json.`,
+      1
+    );
+  }
+  const words = OPERATOR_WORDS.filter((w) => v.includes(w));
+  return words.length > 0 ? { [key]: words } : {};
+}
+
 /** `commands.related` and `commands.full`: a value that is no string is refused; no code takes them from this reader. */
 function checkedOnly(cmds: Obj): Record<string, never> {
   str(cmds, "related", "", "commands.related");
@@ -154,5 +176,6 @@ export function loadRunnerConfig(projectDir: string): RunnerConfig {
     lintMatch: strings(parsed, "lintMatch"),
     testGlobs: strings(parsed, "testGlobs"),
     baseBranch: str(parsed, "baseBranch", DEFAULTS.baseBranch),
+    ...operatorList(run, "operatorAnswers"),
   };
 }

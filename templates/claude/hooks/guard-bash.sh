@@ -191,11 +191,12 @@ POPUP_WORD='^('"${PW_PLAIN}"'+|'"'"'[^'"'"']*'"'"'|'"${PW_DQ}"')(.*)$'
 P_LOADED=""
 P_AGENT=""
 P_MODE=""
-popup_input() { # agent_id and permission_mode of the hook input, one jq call
+P_CWD=""
+popup_input() { # agent_id, permission_mode and cwd of the hook input, one jq call
   [ -n "$P_LOADED" ] && return 0
   local out
-  out=$(printf '%s' "$HOOK_INPUT" | jq -r '[((.agent_id // "") | tostring), ((.permission_mode // "") | tostring)] | join("\u001f")' 2>/dev/null) || out=""
-  IFS=$'\037' read -r P_AGENT P_MODE <<<"$out" || true
+  out=$(printf '%s' "$HOOK_INPUT" | jq -r '[((.agent_id // "") | tostring), ((.permission_mode // "") | tostring), ((.cwd // "") | tostring)] | join("\u001f")' 2>/dev/null) || out=""
+  IFS=$'\037' read -r P_AGENT P_MODE P_CWD <<<"$out" || true
   P_LOADED=1
 }
 popup_short() { # a word for a message: at most 40 characters
@@ -279,6 +280,62 @@ popup_ask() { # popup_ask <reason> — the popup
   jq -n --arg r "$1" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: $r}}'
   exit 0
 }
+popup_mode_full() { # the checks of the permission mode (AC-8) for a form that asks
+  case "$P_MODE" in
+    default | acceptEdits | auto) ;;
+    *)
+      echo "Blocked: the popup asks only in the permission modes default, acceptEdits and auto; this chat is in ${P_MODE:-no mode}. Ask the human to run, in their own terminal: $(popup_terminal_cmd)" >&2
+      exit 2 ;;
+  esac
+  if [ "$(gate_get '.mode')" = "autonomous" ]; then
+    echo "Blocked: autonomous mode opens no popup. Record it under NEEDS HUMAN DECISION and move on." >&2
+    exit 2
+  fi
+}
+popup_op_has() { # is the word in run.operatorAnswers? (OPS holds the valid words, one per line)
+  case $'\n'"$OPS"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac
+  return 1
+}
+# Answers A2 and A3 of onloop1: sets CW to the words of the list that cover this form, in the order accept, allow-test,
+# accept-norm, joined with ", "; CW is empty when the list does not cover it. accept: the word accept (the journal may still
+# say no guarantees, see popup_try). resume: the word of each of --allow-test and --accept-norm that is given; never with
+# --more-usd or --rule-file.
+popup_cover_words() {
+  CW=""
+  OPS=$(gate_operator_answers)
+  [ -n "$OPS" ] || return 0
+  case "$verb" in
+    accept)
+      if popup_op_has accept; then CW=accept; fi ;;
+    resume)
+      if [ "$nR" -gt 0 ] || [ -n "$have_usd" ] || { [ "$nA" -eq 0 ] && [ -z "$have_norm" ]; }; then return 0; fi
+      if [ "$nA" -gt 0 ]; then
+        if popup_op_has allow-test; then CW=allow-test; else return 0; fi
+      fi
+      if [ -n "$have_norm" ]; then
+        if popup_op_has accept-norm; then CW="${CW:+$CW, }accept-norm"; else CW=""; fi
+      fi ;;
+  esac
+  return 0
+}
+# AC-14: a list holds for its own project only. The folder of the call and the project folder are compared as physical paths.
+# No cwd in the hook input: the form counts as not covered, so the whole check of the mode runs and the popup asks.
+popup_cover_cwd() {
+  local here proj
+  [ -n "$CW" ] || return 0
+  if [ -z "$P_CWD" ]; then CW=""; popup_mode_full; return 0; fi
+  here=$(canon_dir "$P_CWD") || here=""
+  proj=$(canon_dir "$PROJECT_DIR") || proj=""
+  if [ -z "$here" ] || [ "$here" != "$proj" ]; then
+    echo "Blocked: the list of run.operatorAnswers holds only for $proj. Run the same command from that folder." >&2
+    exit 2
+  fi
+}
+popup_allow() { # popup_allow <reason> — the answer for a covered form: no popup (AC-1, AC-2)
+  jq -n --arg r "$1 The operator answers: run.operatorAnswers in .claude/gates.json names $CW." \
+    '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: $r}}'
+  exit 0
+}
 popup_try() { # popup_try <part> — a part that names a command of the CLI and holds --popup
   local seg=$1 verb="" what i w v opt val j popup_end="" id out kind wf guar nq jfile
   P_ALLOW=() P_RULE=()
@@ -353,17 +410,9 @@ popup_try() { # popup_try <part> — a part that names a command of the CLI and 
     esac
   done
   if [ -z "$popup_end" ]; then popup_refuse "the form does not end with --popup"; fi
-  # 3. The mode (AC-8).
-  case "$P_MODE" in
-    default | acceptEdits | auto) ;;
-    *)
-      echo "Blocked: the popup asks only in the permission modes default, acceptEdits and auto; this chat is in ${P_MODE:-no mode}. Ask the human to run, in their own terminal: $(popup_terminal_cmd)" >&2
-      exit 2 ;;
-  esac
-  if [ "$(gate_get '.mode')" = "autonomous" ]; then
-    echo "Blocked: autonomous mode opens no popup. Record it under NEEDS HUMAN DECISION and move on." >&2
-    exit 2
-  fi
+  # 3. The mode (AC-8). A form that the list covers (AC-1, AC-2) opens no popup: only the mode plan is refused here.
+  popup_cover_words
+  if [ -z "$CW" ] || [ "$P_MODE" = plan ]; then popup_mode_full; fi
   # 4. A resume with no decision (AC-9).
   if [ "$verb" = resume ] && [ "$nA" -eq 0 ] && [ "$nR" -eq 0 ] && [ -z "$have_norm" ] && [ -z "$have_usd" ]; then
     echo "Blocked: this resume carries no decision of a human: run it without --popup" >&2
@@ -396,12 +445,17 @@ popup_try() { # popup_try <part> — a part that names a command of the CLI and 
       echo "Blocked: run $id is not done (its last answer is ${kind:-missing}); only a done run can be accepted" >&2
       exit 2
     fi
+    # A run with no guarantees is never covered: the whole check of the mode runs, then the popup asks.
+    if [ "$guar" = 0 ] && [ -n "$CW" ]; then CW=""; popup_mode_full; fi
+    popup_cover_cwd
     popup_cut "$wf"
     PR="Accept run $id of the workflow $PC."
     if [ "$guar" = 0 ]; then PR="$PR NO GUARANTEES."; fi
+    if [ -n "$CW" ]; then popup_allow "$PR Open questions: ${nq:-0}."; fi
     PR="$PR Open questions: ${nq:-0}. Yes writes the acceptance mark: a workflow gated after this run may start."
     popup_ask "$PR"
   fi
+  popup_cover_cwd
   # The reason of a resume (AC-2, AC-15): at most 10 paths of a kind; over 600 characters, the last rule files go first.
   sa=$nA sr=$nR
   if [ "$sa" -gt 10 ]; then sa=10; fi
@@ -411,6 +465,7 @@ popup_try() { # popup_try <part> — a part that names a command of the CLI and 
     if [ "$sr" -gt 0 ]; then sr=$((sr - 1)); elif [ "$sa" -gt 0 ]; then sa=$((sa - 1)); else break; fi
     popup_resume_reason
   done
+  if [ -n "$CW" ]; then popup_allow "$PR"; fi
   popup_ask "$PR"
 }
 # A backslash at the end of a line joins it with the next one.
@@ -440,18 +495,20 @@ quote_cut() { # quote_cut <drop|keep>
 #     what the shell runs, and popup_try decides;
 # (a) it does not hold both --popup and our CLI;
 # (c) each simple command starts with a word of POPUP_RUNS_RE; a simple command that starts with STX is not on the list.
-# sort and git grep are not on the list: --compress-program and -O (--open-files-in-pager) run a value through the shell.
-POPUP_RUNS_RE='^[[:space:]]*(cd|echo|printf|cat|head|tail|wc|uniq|cut|ls|grep|rg|git[[:space:]]+(add|commit|diff|log|show|status|tag)|agent-stack[[:space:]]+(start|story))([[:space:]]|$)'
+# sort, git grep and rg are not on the list: --compress-program, -O (--open-files-in-pager) and --pre run a program that the
+# command names.
+POPUP_RUNS_RE='^[[:space:]]*(cd|echo|printf|cat|head|tail|wc|uniq|cut|ls|grep|git[[:space:]]+(add|commit|diff|log|show|status|tag)|agent-stack[[:space:]]+(start|story))([[:space:]]|$)'
 popup_ours() { # popup_ours <text> — does the text hold our CLI?
   local t=$1 m
-  if printf '%s' "$t" | grep -Eq '(^|[[:space:];&|(`/@=])agent-stack(@[^[:space:];&|]*)?([[:space:];&|)`]|$)'; then return 0; fi
+  # A name is found by its edges: a letter, a digit, _, . or - before it, or one of those and / after it, makes another word.
+  if printf '%s' "$t" | grep -Eiq '(^|[^[:alnum:]_.-])agent-stack([^[:alnum:]_./-]|$)'; then return 0; fi
   case "$t" in
     *bin/cli.mjs*)
       while IFS= read -r m; do
         if [ -n "$m" ] && cli_ours "$t" "$m"; then return 0; fi
       done < <(printf '%s' "$t" | grep -oE "$MUTATE_CLI" || true) ;;
   esac
-  agent_stack_project && printf '%s' "$t" | grep -Eq '(^|[[:space:];&|(`])(accept|resume)([[:space:];&|)`]|$)'
+  agent_stack_project && printf '%s' "$t" | grep -Eq '(^|[^[:alnum:]_.-])(accept|resume)([^[:alnum:]_.-]|$)'
 }
 popup_names_only() { # (b), (a) and (c) of AC-16, on the whole command
   local left t seg

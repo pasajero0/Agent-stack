@@ -20,6 +20,15 @@ gate_list() {
   jq -r "($1 // [])[]" "$GATES_FILE" 2>/dev/null || true
 }
 
+# gate_operator_answers → the words of run.operatorAnswers, one per line. Nothing when the key is absent or empty, and nothing
+# when it is not valid: a list counts only when it is an array and each item is accept, allow-test or accept-norm.
+gate_operator_answers() {
+  [ -f "$GATES_FILE" ] || return 0
+  jq -r '(try .run.operatorAnswers catch null) as $l
+    | if ($l | type) == "array" and ($l | map(. == "accept" or . == "allow-test" or . == "accept-norm") | all) then $l[] else empty end' \
+    "$GATES_FILE" 2>/dev/null || true
+}
+
 # How a hook behaves when it fails itself (K9). Two kinds of hook:
 #   - a guard (arch-guard, cheat-guard, guard-bash, guard-file, spec-gate) blocks: exit 2 and one line on stderr
 #     with the cause and the fix. A crashed hook (exit 1, 5, …) is a non-blocking error: the tool call would pass.

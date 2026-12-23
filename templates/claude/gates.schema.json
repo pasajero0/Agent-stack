@@ -241,6 +241,12 @@
         "loadWarn": { "type": "number", "exclusiveMinimum": 0, "description": "The 1-minute load average above which the runner prints a warning.", "default": 20 },
         "maxLoad": { "type": "number", "exclusiveMinimum": 0, "description": "The 1-minute load average above which the runner cleans up its own processes and waits before a step.", "default": 40 },
         "loadResume": { "type": "number", "exclusiveMinimum": 0, "description": "The runner waits until the 1-minute load average is below this, then goes on.", "default": 20 },
+        "operatorAnswers": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["accept", "allow-test", "accept-norm"] },
+          "description": "The popup forms the operator chat answers itself, so no popup opens (human on the loop). accept: a done run with guarantees is accepted, so a gated workflow may start. allow-test: a stopped run may change the old test files that --allow-test names; the operator gives its reason in --comment. accept-norm: a broken code norm is accepted on the branch, with its reason. More money (--more-usd) and a changed rule file (--rule-file) always wait for a human, and so do a run with no guarantees, a push to the base branch, merge, tag, publish, delete and the protection settings. Absent or empty: a human answers everything."
+        },
         "allowedCommands": {
           "type": "array",
           "items": { "type": "string" },
