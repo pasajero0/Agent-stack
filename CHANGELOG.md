@@ -2,6 +2,12 @@
 
 ## 0.7.4 — in work
 
+- The popup yes. In the operator chat of Claude Code, `agent-stack accept <run-id> --popup` and
+  `agent-stack resume <run-id> [options] --popup` ask the human in the popup of Claude Code, also on the phone. `--rule-file
+  <path>` names each changed rule file of a popup resume. The acceptance mark has `by` (`popup` or `terminal`), and a
+  resume with a decision of a human writes a yes line in the journal.
+- `generate` and `update` write two `sandbox.excludedCommands` entries: the exact popup forms of `accept` and `resume`.
+- guard-bash now refuses `resume --more-usd` without `--popup` too, as it does for `--allow-test` and `--accept-norm`.
 - A money limit for a run and for a story. The key `limitUsd` is in `workflows.json` (one run) and in `story.json` (all runs
   of a story). The dollar is a computed price by the list price, not a bill. A run that reaches its limit stops with the new
   stop `cost-limit`. Go on with `agent-stack resume <run-id> --more-usd <n>`. A story checks its limit between runs. A

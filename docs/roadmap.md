@@ -325,7 +325,7 @@ Runner and story (left out of 0.7.1, spec `story1`):
 - Two rare races of the story command, found by reading, not seen: (1) a usual `start` in another terminal in the same second takes the run id that the story just chose, and the story then counts that run as its task; (2) three story commands at one dead lock: two of them may hold it. Repair: the view of a run checks that its task is the one of the story; the lock is read again before each write of the story state.
 - The live checks of a release in a CI job with an API key, so that nobody sits at the Mac; about $8 a release at the prices of 17/12 is a guess. Open for the Owner.
 
-The yes of the human in Claude Code (accepted for 0.7.4, Owner 23/12; after tasks 6 and 7 of `limit1`):
+The yes of the human in Claude Code (stage `approve1`, accepted for 0.7.4, Owner 23/12; after tasks 6 and 7 of `limit1`):
 - `accept`, `resume --allow-test`, `--accept-norm`, `--more-usd` and a resume after a changed rule file ask through a
   popup in Claude Code, also on the phone (Remote Control). Today only a terminal of the human can give this yes, so
   work stops while the human is away. The refusal for a role of a run stays. First a live probe: does an "ask" of a
