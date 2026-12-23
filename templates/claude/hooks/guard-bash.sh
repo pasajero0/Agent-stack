@@ -416,24 +416,39 @@ popup_try() { # popup_try <part> — a part that names a command of the CLI and 
 # A popup form inside the text of `bash -c '…'`, `sh -c`, `zsh -c` or `eval '…'` is no whole command: the quote cut below hides that
 # text, so it is opened here, as delete_command opens it, and refused by the same checks (AC-13).
 # Only a command that holds such a call is opened: OPEN_SED changes the text only where a real call opens a quote.
-popup_flat=$(printf '%s' "$cmd_trim" | tr '\n' '\001')
-popup_open=$(printf '%s' "$popup_flat" | sed -E -e "$OPEN_SED")
-if [[ $cmd_trim == *--popup* ]] && [ "$popup_open" != "$popup_flat" ]; then
-  while IFS= read -r seg; do
-    seg=${seg//\'/}
-    seg=${seg//\"/}
-    case "$seg" in *--popup*) ;; *) continue ;; esac
-    if printf '%s' "$seg" | grep -Eq "${CMD_START}${MUTATE_ENVOPTS}${MUTATE_RUNNER}${MUTATE_NAME}${MUTATE_END}"; then
-      popup_try "$seg"
-    fi
-    case "$seg" in
-      *bin/cli.mjs*)
-        if agent_stack_project && printf '%s' "$seg" | grep -Eq "${CMD_START}${MUTATE_ENVOPTS}${MUTATE_RUNNER}${MUTATE_CLI}${MUTATE_END}"; then
-          popup_try "$seg"
-        fi ;;
-    esac
-  done < <(printf '%s\n' "$cmd_trim" | tr '\n' '\001' | sed -E -e "$OPEN_SED" | tr '\001' ';' | tr ';&|(`' '\n\n\n\n\n')
-fi
+#
+# AC-16, the one closed rule (defect 250): not a list of forms. The command is cut to the text that the shell runs: the text of
+# `bash -c`, `sh -c`, `zsh -c` and `eval` is opened (also after `timeout`, `xargs` and other words), `$(…)` and backticks inside
+# double quotes are opened, every other quoted text is dropped. If that text holds --popup and our CLI (the name agent-stack; our
+# own bin/cli.mjs; in an agent-stack project, the word accept or resume), popup_try reads the WHOLE command: it asks for
+# the exact popup form, and it refuses everything else. Where it stands (a redirect, a prefix, a variable) does not matter.
+OPEN_ANY="s/(^|[;&|({\`${SOH}])[[:space:]]*([^;&|(){}\`'\"${SOH}]*[[:space:]])?(((ba|z)?sh[[:space:]]+-[a-zA-Z]*c)|eval)[[:space:]]+['\"]/\1 ; /g"
+popup_closed() {
+  local ex m
+  ex=$(printf '%s' "${cmd_trim//$'\\\n'/ }" | tr '\n' '\001' |
+    sed -E -e "$OPEN_ANY" \
+      -e 's/"[^"]*\$\(([^)]*)\)[^"]*"/ ; \1 ; /g' \
+      -e 's/"[^"]*`([^`]*)`[^"]*"/ ; \1 ; /g' \
+      -e ':d' -e "s#\"([^\"' ;&|<>]*) ([^\"';&|<>]*bin/cli\.mjs)\"#\"\1${STX}\2\"#" -e 'td' \
+      -e ':s' -e "s#'([^'\" ;&|<>]*) ([^'\";&|<>]*bin/cli\.mjs)'#'\1${STX}\2'#" -e 'ts' \
+      -e "s/\"([^\"'[:space:];&|<>]*)\"/\1/g" -e "s/'([^'\"[:space:];&|<>]*)'/\1/g" \
+      -e 's/"[^"]*"//g' -e "s/'[^']*'//g" -e "s/[\"']//g" |
+    tr '\001' ';')
+  case "$ex" in *--popup*) ;; *) return 0 ;; esac
+  if printf '%s' "$ex" | grep -Eq '(^|[[:space:];&|(`/@=])agent-stack(@[^[:space:];&|]*)?([[:space:];&|)`]|$)'; then
+    popup_try "$cmd_trim"
+  fi
+  case "$ex" in
+    *bin/cli.mjs*)
+      m=$(printf '%s' "$ex" | grep -oE "$MUTATE_CLI" | head -1 || true)
+      if [ -n "$m" ] && cli_ours "$ex" "$m"; then popup_try "$cmd_trim"; fi ;;
+    *)
+      if agent_stack_project && printf '%s' "$ex" | grep -Eq '(^|[[:space:];&|(`])(accept|resume)([[:space:];&|)`]|$)'; then
+        popup_try "$cmd_trim"
+      fi ;;
+  esac
+}
+if [[ $cmd_trim == *--popup* ]]; then popup_closed; fi
 
 # A backslash at the end of a line joins it with the next one. Before the quote cut, a quoted path with spaces that ends in
 # bin/cli.mjs keeps its spaces as \002 (two loops); then a quoted word with no space and no shell sign loses its quotes,
