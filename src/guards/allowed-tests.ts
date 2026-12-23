@@ -18,7 +18,7 @@ import type { Run } from "../runner/types.js";
 const permitFile =(id: string): string => `${ACCEPTED_DIR}/${id}.tests.json`;
 
 /** The files allowed for run `id`; a file that is not there allows nothing, and is no problem. A file that cannot be read says why. */
-export function readAllowed(dir: string, id: string): { paths: string[] } | { why: string } {
+export function readAllowed(dir: string, id: string): { paths: string[]; operator?: true } | { why: string } {
   const file = join(dir, permitFile(id));
   if (!existsSync(file)) return { paths: [] };
   let data: unknown;
@@ -30,15 +30,16 @@ export function readAllowed(dir: string, id: string): { paths: string[] } | { wh
   if (!isRecord(data) || data.run !== id || !isTexts(data.paths) || typeof data.time !== "string") {
     return { why: `the permission file ${permitFile(id)} cannot be read: it is not the permission of run ${id}; it allows nothing` };
   }
-  return { paths: data.paths };
+  return data.operator === true ? { paths: data.paths, operator: true } : { paths: data.paths };
 }
 
-/** Adds the paths to the permission file of the run. Throws when the file is there and cannot be read. */
-export function addAllowed(dir: string, id: string, paths: string[]): void {
+/** Adds the paths to the permission file of the run; `operator` marks the file as the operator's, and the mark stays. Throws when the file is there and cannot be read. */
+export function addAllowed(dir: string, id: string, paths: string[], operator = false): void {
   const read = readAllowed(dir, id);
   if ("why" in read) throw new Error(read.why);
   const all = [...new Set([...read.paths, ...paths])];
-  writeAtomic(join(dir, permitFile(id)), JSON.stringify({ version: 1, run: id, paths: all, time: new Date().toISOString() }, null, 2) + "\n");
+  const mark = operator || read.operator === true ? { operator: true } : {};
+  writeAtomic(join(dir, permitFile(id)), JSON.stringify({ version: 1, run: id, paths: all, ...mark, time: new Date().toISOString() }, null, 2) + "\n");
 }
 
 /** The git mode of `path` in `base` (100644, 100755, 120000 link, 040000 folder, 160000 submodule); null when there is no entry. */
@@ -66,18 +67,20 @@ function modeProblem(mode: string | null, path: string, base: string): string | 
 }
 
 const ALLOWED_START = "A human allowed this task to change these old test files: ";
+const OPERATOR_START = "The operator, not a human, allowed this task to change these old test files: ";
 
 /** The line that the roles read in the task text. */
-export const allowedLine = (paths: string[]): string => `${ALLOWED_START}${paths.join(", ")}`;
+export const allowedLine = (paths: string[], operator = false): string => `${operator ? OPERATOR_START : ALLOWED_START}${paths.join(", ")}`;
 
-/** The task text without an earlier line of `allowedLine`: a resume says the whole list again, once. */
+/** The task text without an earlier line of `allowedLine` (a human's or the operator's): a resume says the whole list again, once. */
 export const withoutAllowedLine = (text: string): string =>
-  text.split("\n\n").filter((paragraph) => !paragraph.startsWith(ALLOWED_START)).join("\n\n");
+  text.split("\n\n").filter((paragraph) => !paragraph.startsWith(ALLOWED_START) && !paragraph.startsWith(OPERATOR_START)).join("\n\n");
 
 /** The warning of a done run: the allowed old test files that the task changed. None when no allowed file changed. */
 export function allowedWarning(run: Run): string[] {
   if (run.allowedTests.length === 0) return [];
   const changed = new Set(taskPaths(run.job.projectDir, run.base));
   const used = run.allowedTests.filter((p) => changed.has(p));
-  return used.length === 0 ? [] : [`old test files changed with the permission of a human: ${used.join(", ")}`];
+  const who = run.operatorAllowed === true ? "the operator" : "a human";
+  return used.length === 0 ? [] : [`old test files changed with the permission of ${who}: ${used.join(", ")}`];
 }

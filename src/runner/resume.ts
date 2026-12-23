@@ -7,10 +7,11 @@ import { isReviewNote, WRITE } from "../switchboard/words.js";
 import { addAccepted } from "../guards/accepted-norms.js";
 import { addMoney } from "../guards/added-money.js";
 import { centsOf } from "./resume-money.js";
-import { addAllowed, allowedLine, withoutAllowedLine } from "../guards/allowed-tests.js";
+import { addAllowed, allowedLine, readAllowed, withoutAllowedLine } from "../guards/allowed-tests.js";
+import { isRecord } from "../utils/is-record.js";
 import { continueWorkflow } from "./cycle.js";
 import { watch, changedSince } from "../guards/watch.js";
-import { appendLine, QUESTION_PREFIX, questionNotes, stepLine, yesLine, type YesDecision } from "../journal/journal.js";
+import { appendLine, commentLine, QUESTION_PREFIX, questionNotes, stepLine, yesLine, type YesDecision } from "../journal/journal.js";
 import type { ResumePlan } from "./resume-checks.js";
 import { jobOfState } from "./resume-checks.js";
 import { capOf } from "./resume-trust.js";
@@ -20,11 +21,15 @@ import { afterRole, fresh, stepWritesCode, wordOf, wrongFiles } from "../guards/
 
 const unique = (list: string[]): string[] => [...new Set(list)];
 
-/** The task text with the answers of the human added at its end, each as its own paragraph; the comment is the last. */
-function textOf(plan: ResumePlan): string {
+/** The answer line of a comment: a human's as given; the operator's is one paragraph, each line break a space. */
+const answerLine = (plan: ResumePlan, comment: string): string =>
+  plan.commentBy === "operator" ? `The operator answered after a stop: ${comment.replace(/\r\n|\r|\n/g, " ")}` : `A human answered after a stop: ${comment}`;
+
+/** The task text with the answers added at its end, each as its own paragraph; the comment is the last. `operator`: the operator allowed old tests. */
+function textOf(plan: ResumePlan, operator: boolean): string {
   const { options } = plan;
   const paths = unique([...plan.allowed, ...options.allowTest]);
-  const added = [...(paths.length > 0 ? [allowedLine(paths)] : []), ...(options.comment === undefined ? [] : [`A human answered after a stop: ${options.comment}`])];
+  const added = [...(paths.length > 0 ? [allowedLine(paths, operator)] : []), ...(options.comment === undefined ? [] : [answerLine(plan, options.comment)])];
   // The text of the state holds the line of an earlier resume: it is said again with the whole list, never twice.
   return [withoutAllowedLine(plan.state.task.text), ...added].join("\n\n");
 }
@@ -97,9 +102,21 @@ const openQuestions = (plan: ResumePlan): string[] =>
 /** The notes that only a resume has: what a human changed, and what a human accepted. */
 function notesOf(plan: ResumePlan): string[] {
   const hand = plan.handChanged.length === 0 ? [] : [`files were changed by hand since the run stopped; they will be in the commit of the task: ${plan.handChanged.join(", ")}`];
-  const norms = plan.measures.map((m) => `a human accepted a broken norm: ${m.name}${m.file === undefined ? "" : ` ${m.file}`} is ${m.value}: ${plan.options.acceptNorm ?? ""}`);
+  const who = plan.by === "operator" ? "the operator" : "a human";
+  const norms = plan.measures.map((m) => `${who} accepted a broken norm: ${m.name}${m.file === undefined ? "" : ` ${m.file}`} is ${m.value}: ${plan.options.acceptNorm ?? ""}`);
   return [...hand, ...norms];
 }
+
+/** Does a step line of the journal have this commit? Only its `commit` counts, so a comment that names the sha hides nothing. */
+const hasCommitLine = (text: string, sha: string): boolean =>
+  text.split(/\r?\n/).some((l) => {
+    try {
+      const line: unknown = JSON.parse(l);
+      return isRecord(line) && line["type"] === "step" && line["commit"] === sha;
+    } catch {
+      return false;
+    }
+  });
 
 /** The commit step made its commit, and the run was killed before its state was written: the record, and the line of the journal, are made now. */
 function recoverCommit(run: Run, plan: ResumePlan, sha: string): void {
@@ -116,7 +133,7 @@ function recoverCommit(run: Run, plan: ResumePlan, sha: string): void {
   } catch {
     // no journal yet: the line is the first
   }
-  if (!text.includes(sha)) appendLine(journal, stepLine(run, step, record, { seconds: 0, load: null }));
+  if (!hasCommitLine(text, sha)) appendLine(journal, stepLine(run, step, record, { seconds: 0, load: null }));
 }
 
 /** The attempts: a comment gives as many new ones as the workflow has; the cap of the state is cut to what the workflow allows. */
@@ -133,7 +150,9 @@ function setAttempts(run: Run, plan: ResumePlan): void {
 /** The run of the state, with the answers of the human applied. */
 function apply(run: Run, plan: ResumePlan): void {
   const { state, options } = plan;
-  run.job = { ...run.job, task: { ...run.job.task, text: textOf(plan) } };
+  const permit = readAllowed(run.job.projectDir, state.id);
+  const operator = "paths" in permit && permit.operator === true;
+  run.job = { ...run.job, task: { ...run.job.task, text: textOf(plan, operator) } };
   run.base = state.base;
   run.watched = { ...watch(run.job.projectDir), lastCommit: plan.recovered ?? state.lastCommit };
   run.records = [...state.records];
@@ -141,6 +160,7 @@ function apply(run: Run, plan: ResumePlan): void {
   run.guaranteed = state.guaranteed && run.guaranteed;
   run.switchboard = state.switchboard;
   run.allowedTests = unique([...plan.allowed, ...options.allowTest]);
+  if (operator) run.operatorAllowed = true;
   run.lastReport = state.lastReport;
   run.commitText = state.commitText;
   setAttempts(run, plan);
@@ -149,7 +169,17 @@ function apply(run: Run, plan: ResumePlan): void {
   if (needsChecks(run, plan)) run.checksFrom = run.records.length;
 }
 
-/** The yes line (answer A10): last, after the other decisions; none when the human decided nothing. `cents` is the added money, or null. */
+/** The permission file, the accepted norms (the operator's yes marks both) and the comment line, which comes before the yes line. */
+function writeFiles(run: Run, plan: ResumePlan): void {
+  const { acceptNorm, allowTest, comment } = plan.options;
+  const { journal } = run.job;
+  if (journal !== undefined && comment !== undefined) appendLine(journal, commentLine(plan.state.id, plan.commentBy ?? "human", comment));
+  const operator = plan.by === "operator";
+  if (allowTest.length > 0) addAllowed(run.job.projectDir, plan.state.id, allowTest, operator);
+  if (acceptNorm !== undefined) addAccepted(run.job.projectDir, plan.measures, { branch: plan.state.branch ?? "", run: plan.state.id, reason: acceptNorm.trim(), ...(operator ? { by: "operator" as const } : {}) });
+}
+
+/** The comment line, then the yes line (answer A10): last, after the other decisions; no yes line when the human decided nothing. `cents` is the added money, or null. */
 function writeYes(run: Run, plan: ResumePlan, cents: number | null): void {
   const { acceptNorm, allowTest } = plan.options;
   const decisions: YesDecision[] = [
@@ -167,10 +197,9 @@ function writeYes(run: Run, plan: ResumePlan, cents: number | null): void {
  * The added money is written last: after a failed write of another decision there is no money entry, so a second try adds it once.
  */
 function writeDecisions(run: Run, plan: ResumePlan): string | null {
-  const { acceptNorm, allowTest, moreUsd } = plan.options;
+  const { moreUsd } = plan.options;
   try {
-    if (allowTest.length > 0) addAllowed(run.job.projectDir, plan.state.id, allowTest);
-    if (acceptNorm !== undefined) addAccepted(run.job.projectDir, plan.measures, { branch: plan.state.branch ?? "", run: plan.state.id, reason: acceptNorm.trim() });
+    writeFiles(run, plan);
     const cents = moreUsd === undefined ? null : centsOf(moreUsd);
     writeYes(run, plan, cents);
     if (cents !== null) addMoney(run.job.projectDir, plan.state.id, cents / 100, new Date().toISOString());

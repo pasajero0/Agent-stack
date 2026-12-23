@@ -37,6 +37,8 @@ export interface EndFacts {
 export interface Permit {
   run: string;
   paths: string[] | null;
+  /** The operator, not a human, allowed them. */
+  operator?: true;
 }
 
 /** The permission of each run of the story that has one, in the order of the runs. */
@@ -44,14 +46,14 @@ export function permitsOf(dir: string, runs: { id: string }[]): Permit[] {
   return runs.flatMap((r): Permit[] => {
     const read = readAllowed(dir, r.id);
     if ("why" in read) return [{ run: r.id, paths: null }];
-    return read.paths.length === 0 ? [] : [{ run: r.id, paths: read.paths }];
+    return read.paths.length === 0 ? [] : [{ run: r.id, paths: read.paths, ...(read.operator === true ? { operator: true as const } : {}) }];
   });
 }
 
 /** The lines of the end text about the permissions of humans; none when there are none. */
 function permitLines(allowed: Permit[]): string[] {
   if (allowed.length === 0) return [];
-  const lines = allowed.map((a) => (a.paths === null ? `- the permission file of run ${a.run} cannot be read` : `- a human allowed run ${a.run} to change old tests: ${a.paths.join(", ")}`));
+  const lines = allowed.map((a) => (a.paths === null ? `- the permission file of run ${a.run} cannot be read` : `- ${a.operator === true ? "the operator, not a human, allowed" : "a human allowed"} run ${a.run} to change old tests: ${a.paths.join(", ")}`));
   const named = allowed.some((a) => a.paths !== null);
   return ["", ...lines, ...(named ? ["Do not report that these files changed. Report a check that is gone or weaker and that the spec does not explain."] : [])];
 }

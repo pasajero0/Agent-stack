@@ -26,6 +26,8 @@ export interface AcceptedNorm extends Measure {
   run: string;
   reason: string;
   time: string;
+  /** `operator` when the operator accepted it; left out for a human. */
+  by?: string;
 }
 
 const ROW = /^\s+(\S+)\s+(\d+)\s+limit\s+\S+\s+BROKEN(?:\s|$)/;
@@ -108,10 +110,10 @@ export function judge(measures: Measure[], entries: AcceptedNorm[], branch: stri
 
 /** The note of an accepted measure: the file, the value and the reason. */
 export const acceptedNote = (m: Measure, n: AcceptedNorm): string =>
-  `norm accepted by a human: ${m.name}${m.file === undefined ? "" : ` ${m.file}`} is ${m.value} (accepted at ${n.value} on ${n.branch}, run ${n.run}): ${n.reason}`;
+  `norm accepted by ${n.by === "operator" ? "the operator" : "a human"}: ${m.name}${m.file === undefined ? "" : ` ${m.file}`} is ${m.value} (accepted at ${n.value} on ${n.branch}, run ${n.run}): ${n.reason}`;
 
 /** Adds the measures to the file; an entry of the same measure on the same branch is replaced. Throws when the file cannot be read. */
-export function addAccepted(dir: string, measures: Measure[], by: { branch: string; run: string; reason: string }): void {
+export function addAccepted(dir: string, measures: Measure[], by: { branch: string; run: string; reason: string; by?: "operator" }): void {
   const read = readAccepted(dir);
   if ("why" in read) throw new Error(read.why);
   const time = new Date().toISOString();

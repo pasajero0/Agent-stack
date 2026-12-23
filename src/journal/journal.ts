@@ -2,7 +2,7 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { toolVersion } from "../shared/tool-version.js";
-import type { YesBy } from "../shared/yes-by.js";
+import type { CommentBy, YesBy } from "../shared/yes-by.js";
 import type { Step } from "../switchboard/types.js";
 import type { Answer, CallInfo, Run, StepLine, StepRecord } from "../runner/types.js";
 
@@ -88,6 +88,9 @@ export type YesDecision = { allowTest: string[] } | { acceptNorm: string } | { m
 
 /** The journal line of a resume with decisions of a human: how the yes came (`popup` or `terminal`) and what it was for. */
 export const yesLine = (run: string, by: YesBy, decisions: YesDecision[], time = new Date().toISOString()): object => ({ type: "yes", time, run, by, decisions });
+
+/** The journal line of the `--comment` of a resume: who wrote it, and the text as given. */
+export const commentLine = (run: string, by: CommentBy, text: string, time = new Date().toISOString()): object => ({ type: "comment", time, run, by, text });
 
 export function appendLine(file: string, line: object): void {
   mkdirSync(dirname(file), { recursive: true });

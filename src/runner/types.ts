@@ -47,6 +47,8 @@ export interface RoleRequest {
   earlierFindings?: string;
   /** The old test files a human allowed this task to change; empty for most tasks. */
   allowedTests?: string[];
+  /** The operator, not a human, allowed those old test files. */
+  operatorAllowed?: boolean;
   /** The call must end soon after the abort; the runner waits for it. */
   signal?: AbortSignal;
   /** What the run has left, in money units, and what a call of unknown cost counts as; absent for a run with no cost limit. */
@@ -261,6 +263,8 @@ export interface Run {
   attemptCap: number;
   /** The old test files that a human allowed this task to change (`agent-stack resume --allow-test`). */
   allowedTests: string[];
+  /** The operator, not a human, allowed some of them; left out otherwise. */
+  operatorAllowed?: boolean;
   /** The report of the last writer: the reviewer reads it, also in a part of the run that began after a stop. */
   lastReport: string;
   /** Where a run that stops goes on, when that is not the step that ran last; set by the program. */

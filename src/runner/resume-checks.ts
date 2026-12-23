@@ -12,7 +12,7 @@ import { changedSince } from "../guards/watch.js";
 import { notAHuman, ownTerminal, popupProblem } from "../guards/human.js";
 import { ownerMark } from "../guards/machine.js";
 import { operatorCovers } from "../guards/operator-yes.js";
-import type { YesBy } from "../shared/yes-by.js";
+import type { CommentBy, YesBy } from "../shared/yes-by.js";
 import { HEALTH_SCRIPT, isBroken } from "../checks/norms.js";
 import { runHealth } from "../checks/norms-run.js";
 import { moneyProblems } from "./resume-money.js";
@@ -61,6 +61,8 @@ export interface ResumePlan {
   recovered: string | null;
   /** How the yes of the human came; a plan without it writes `terminal` in the yes line. */
   by?: YesBy;
+  /** Who wrote the comment; a plan without it means a human. */
+  commentBy?: CommentBy;
 }
 
 export type Prepared = { kind: "refused"; reasons: string[] } | { kind: "ready"; plan: ResumePlan };
@@ -256,7 +258,7 @@ export async function prepareResume(call: ResumeCall, options: ResumeOptions, de
   const norms = await normsToAccept(run, state, options);
   if ("why" in norms) return no(...norms.why);
   const allowed = "paths" in permit ? permit.paths : [];
-  const plan = { state, options, ruleFiles: differing(state.watched, run), handChanged: "files" in hand ? hand.files : [], measures: norms.measures, allowed, head: headSha(dir), recovered: where.recovered, by };
+  const plan = { state, options, ruleFiles: differing(state.watched, run), handChanged: "files" in hand ? hand.files : [], measures: norms.measures, allowed, head: headSha(dir), recovered: where.recovered, by, commentBy: notAHuman(call.human) ? ("operator" as const) : ("human" as const) };
   return { kind: "ready", plan };
 }
 
