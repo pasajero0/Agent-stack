@@ -168,20 +168,22 @@ The four names are those of `docs/metrics/steps.csv`.
 - **Must not:** add a dependency; add an environment variable that turns off a limit; change `scripts/release-check.mjs`
   and its `--limit-usd`; change a role, `roles.json` or the review step; write `.agents/switchboard/`, `.claude/gates.json`,
   settings or hooks of this repository. Check: review; `git diff --stat` names none of these paths.
-- **Order of the build (a precondition, done by the Owner).** `tests/claude/switchboard-default.test.ts:53-57` needs the
-  default `workflows.json` of `templates/switchboard/default/` to equal `.agents/switchboard/workflows.json` (`story-end`
-  left out). The running build refuses an unknown key `limitUsd` (`additionalProperties: false`,
-  `templates/switchboard/workflows.schema.json:12`). So: (1) the tasks that accept the key are built (`pnpm build`); (2) the
-  Owner adds the same `limitUsd` values by hand to `.agents/switchboard/workflows.json` (agents never write there);
-  (3) only then a task changes the default files of `templates/switchboard/default/`.
+- **The switchboard of this repository gets its limits after the release 0.7.4 (the Owner, 2026-12-23).** The published
+  runner 0.7.3, which builds 0.7.4, refuses the unknown key `limitUsd`. So the default files of
+  `templates/switchboard/default/` get the limits now, and the Owner adds them to `.agents/switchboard/` after the
+  release. Until then `tests/claude/switchboard-default.test.ts` leaves out two things on both sides: the key `limitUsd`
+  of a workflow, and the name `test` in the checks step of `task`, which the Owner sets there by hand (`ec3a0530`).
 - **Old tests that change, and nothing else in `tests/`:**
   - `tests/journal/runstats1-csv.test.ts`: the header and each expected CSV line gain the four token cells.
   - `tests/switchboard/switchboard.test.ts:12` and `:181`: the expected lines gain the one warning line of AC-9 for
     `task`. If the builder finds another test that compares the whole output of `agent-stack switchboard` for a board with
     no `limitUsd`, it gains the same line and the plan names it.
+  - Allowed by the Owner on 2026-12-23 (`--allow-test`, run `r-20261223-022715`): `tests/claude/switchboard-default.test.ts`
+    (the two things above); `tests/switchboard/story.test.ts` (the default story has `limitUsd` 40);
+    `tests/journal/runstats1-edges.test.ts` (two expected CSV lines gain the four token cells).
   - Unchanged: `tests/runner/cycle-fixtures.ts:35-37` (a run with no limit prints nothing new),
-    `tests/switchboard/story.test.ts` (the story line stays), `tests/switchboard/diagram.test.ts:64` (it checks the
-    start of the list), `tests/eval/runner-tasks.test.ts:52`, `tests/claude/switchboard-default.test.ts`.
+    `tests/switchboard/diagram.test.ts:64` (it checks the
+    start of the list), `tests/eval/runner-tasks.test.ts:52`.
 - **Must keep:** `start`, `resume` and `story` behave as in 0.7.2 for a switchboard with no `limitUsd`; journals of 0.7.2
   are read; the first nine CSV columns keep their names and order; `--comment`, `--allow-test` and `--accept-norm` keep
   their rules. Check: the unchanged tests above; review of the diff of `tests/`.
@@ -285,3 +287,6 @@ not count. Full test groups run only on CI. Live, once, in the Owner's terminal:
 - 2026-12-22: the Owner moved the build of this spec from 0.7.3 to 0.7.4. Until then a run has no money limit.
 - 2026-12-23: paths and line numbers brought up to date with 0.7.4, after release 0.7.3 removed `src/run/`; no criterion,
   decision, number of the Contract, output text or answer changed.
+- 2026-12-23: decisions of the Owner during the build: the limits of `.agents/switchboard/` come after the release 0.7.4,
+  and three more old tests may change. After the end review: a journal that exists but cannot be read stops the story, no
+  run starts, and the second line is `next: repair the file <file>, then: agent-stack story <plan-run-id>`.
