@@ -4,10 +4,13 @@ import { join } from "node:path";
 import { costText, QUESTION_PREFIX } from "../journal/journal.js";
 import { readJournal } from "../journal/read-journal.js";
 import { runFolder } from "../journal/run-folder.js";
+import { textsOf } from "../shared/is-texts.js";
 import { isReviewNote } from "../switchboard/words.js";
 
 export interface RunFact {
   id: string;
+  /** Every line of the journal that is a JSON object, in order; empty when the journal is missing or cannot be read. */
+  lines: Record<string, unknown>[];
   /** No journal file. */
   missing: boolean;
   seconds: number | null;
@@ -25,8 +28,6 @@ export interface RunFact {
 }
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-
-const textsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
 /** The seconds of the step lines; null when there is no step line or a line has no good number. */
 function secondsOf(steps: Record<string, unknown>[]): number | null {
@@ -49,7 +50,7 @@ function dollarsOf(steps: Record<string, unknown>[]): number | null {
   return m === null ? null : Number(m[1]);
 }
 
-const empty = (id: string, over: Partial<RunFact>): RunFact => ({ id, missing: false, seconds: null, dollars: null, commits: [], steps: [], answer: null, warnings: [], noGuarantee: false, problems: [], ...over });
+const empty = (id: string, over: Partial<RunFact>): RunFact => ({ id, lines: [], missing: false, seconds: null, dollars: null, commits: [], steps: [], answer: null, warnings: [], noGuarantee: false, problems: [], ...over });
 
 export function runFact(dir: string, id: string): RunFact {
   const file = join(runFolder(dir, id), "journal.jsonl");
@@ -65,5 +66,5 @@ export function runFact(dir: string, id: string): RunFact {
   const commits = [...new Set(steps.flatMap((s) => (typeof s["commit"] === "string" ? [s["commit"]] : [])))];
   const warnings = [...new Set(textsOf(answer?.["warnings"]).filter((w) => !w.startsWith(QUESTION_PREFIX) && !isReviewNote(w)))];
   const lost = read.bad === 0 ? [] : [`${read.bad} ${read.bad === 1 ? "line" : "lines"} of its journal cannot be read`];
-  return { id, missing: false, seconds: secondsOf(steps), dollars: dollarsOf(steps), commits, steps, answer, warnings, noGuarantee: answer?.["guaranteed"] === false, problems: lost };
+  return { id, lines: read.lines, missing: false, seconds: secondsOf(steps), dollars: dollarsOf(steps), commits, steps, answer, warnings, noGuarantee: answer?.["guaranteed"] === false, problems: lost };
 }

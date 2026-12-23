@@ -48,6 +48,43 @@ interface Undo {
   specCommit: string;
 }
 
+/** Who gave an answer: the operator, a human, or a value of `by` that no word of the contract names. */
+export type Author = "operator" | "human" | "unknown";
+
+/** One thing a human or the operator decided, under a stop or alone. */
+export interface Said {
+  kind: "comment" | "allow" | "norm" | "money" | "rules";
+  by: Author;
+  /** The comment, the reason of an accepted norm, or the added money (`$2.00`); empty for the other kinds. */
+  text: string;
+  /** The old test files that were allowed, or the rule files that changed. */
+  paths: string[];
+  /** The entries of `norms.json` that an accepted norm made. */
+  entries: { text: string; by: Author }[];
+}
+
+/** What a decision group is about: a stop (`end` is the word that closes it with no answer), an accepted run, or a run with no stop. */
+type DecisionHead =
+  | { kind: "stop"; name: string; reason: string; end: string | null }
+  | { kind: "accepted"; by: Author }
+  | { kind: "orphan"; word: string };
+
+/** One line of "Decisions" with the answers under it. */
+export interface Decision {
+  run: string;
+  /** `spec`, `plan`, `task 1`, `the end run`, `the fix run`. */
+  label: string;
+  head: DecisionHead;
+  said: Said[];
+}
+
+/** One line of "Questions and review notes". */
+export interface Note {
+  kind: "open question" | "answered question" | "review note";
+  run: string;
+  text: string;
+}
+
 export interface StoryFacts {
   planId: string;
   result: string;
@@ -70,6 +107,10 @@ export interface StoryFacts {
   noGuarantee: string[];
   /** What the report could not read: `r-…: <why>`. */
   problems: string[];
+  decisions: Decision[];
+  notes: Note[];
+  /** What is open: the questions and the stops that no answer, no later run and no `--from` closed. */
+  open: { questions: number; stops: number };
   warned: Warned[];
   undo: Undo;
 }

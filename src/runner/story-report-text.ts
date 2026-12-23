@@ -1,18 +1,20 @@
 /** The story report as Markdown text: pure, from the record of facts (`story-report-types.ts`). A text of a role or of a plan is a quote in one code span. */
+import { oneLine } from "../utils/one-line.js";
+import { decisionLines, noteLines } from "./story-report-decisions-text.js";
+import { span } from "./story-report-span.js";
 import type { OtherRun, StoryFacts, TaskFact, Warned } from "./story-report-types.js";
-
-/** A quote: one code span on one line. Each line break and control character is a space; the fence has one more backtick than the longest row in the text. Nothing is cut. */
-function span(text: string): string {
-  const flat = text.replace(/\p{Cc}/gu, " ");
-  const longest = Math.max(0, ...(flat.match(/`+/g) ?? []).map((m) => m.length));
-  const fence = "`".repeat(longest + 1);
-  const pad = /^[` ]|[` ]$/.test(flat) || flat === "" ? " " : "";
-  return `${fence}${pad}${flat}${pad}${fence}`;
-}
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 const worked = (w: { minutes: string; cost: string }): string => `${w.minutes}, ${w.cost}`;
+
+/** The line `open` of the head: the questions and the stops that wait for an answer. */
+function openText(o: StoryFacts["open"]): string {
+  const parts: string[] = [];
+  if (o.questions > 0) parts.push(plural(o.questions, "question", "questions"));
+  if (o.stops > 0) parts.push(plural(o.stops, "stop", "stops"));
+  return parts.length === 0 ? "none" : parts.join(", ");
+}
 
 function head(f: StoryFacts): string[] {
   const hand = f.byHand === 0 ? "" : `, ${f.byHand} of them by hand`;
@@ -22,10 +24,11 @@ function head(f: StoryFacts): string[] {
     `# Report of the story ${f.planId}`,
     "",
     `- result: ${f.result}`,
-    `- branch: ${f.branch.replace(/\p{Cc}/gu, " ")}; the runner did not push it`,
+    `- branch: ${oneLine(f.branch)}; the runner did not push it`,
     `- tasks: ${f.done} of ${f.tasks.length} done${hand}`,
     `- story: ${worked(f.story)}, ${plural(f.story.runs, "run", "runs")}${forgotten}`,
     `- plan run ${f.planId}: ${worked(f.plan)}; ${spec}`,
+    `- open: ${openText(f.open)}`,
   ];
 }
 
@@ -48,7 +51,7 @@ function warnings(f: StoryFacts): string[] {
     ...(end.names.length === 0 ? [] : [`- ${end.ran ? "the last end run did not run" : "no end run ran"}: ${end.names.join(", ")}`]),
     ...(f.noGuarantee.length === 0 ? [] : [`- ${f.noGuarantee.join(", ")} had no guarantees`]),
     ...f.handTasks.map((n) => `- task ${n} was done by hand: no run checked it`),
-    ...f.problems.map((p) => `- ${p.replace(/\p{Cc}/gu, " ")}`),
+    ...f.problems.map((p) => `- ${oneLine(p)}`),
     ...f.warned.map(warnLine),
   ];
   return ["## Warnings and what is not proven", "", ...(lines.length === 0 ? ["- none"] : lines)];
@@ -56,12 +59,12 @@ function warnings(f: StoryFacts): string[] {
 
 function undo(f: StoryFacts): string[] {
   const u = f.undo;
-  const whole = u.noCommand === null ? (u.commits.length === 0 ? "the story made no commit" : `the whole story: \`git revert --no-edit ${u.began.slice(0, 7)}..HEAD\``) : `no command for the whole story: ${u.noCommand.replace(/\p{Cc}/gu, " ")}`;
+  const whole = u.noCommand === null ? (u.commits.length === 0 ? "the story made no commit" : `the whole story: \`git revert --no-edit ${u.began.slice(0, 7)}..HEAD\``) : `no command for the whole story: ${oneLine(u.noCommand)}`;
   return ["## To undo", "", `- ${whole}`, ...u.commits.map((c) => `- ${c.sha.slice(0, 7)} ${span(c.subject)}: ${c.label}`), `- before the story: plan run ${u.planCommit}; spec run ${u.specCommit}`];
 }
 
-/** The head and the parts; the part "Decisions" and the part "Questions and review notes" of Task 5 stand between "Done" and "Warnings". */
+/** The head and the five parts, in the order of the Contract. */
 export function reportText(f: StoryFacts): string {
-  const parts = [head(f), done(f), warnings(f), undo(f)];
+  const parts = [head(f), done(f), decisionLines(f.decisions), noteLines(f.notes), warnings(f), undo(f)];
   return `${parts.map((p) => p.join("\n")).join("\n\n")}\n`;
 }

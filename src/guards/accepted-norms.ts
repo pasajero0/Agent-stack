@@ -11,7 +11,7 @@ import { isRecord } from "../utils/is-record.js";
 import { writeAtomic } from "../utils/write-atomic.js";
 import { ACCEPTED_DIR } from "./acceptance-mark.js";
 
-const NORMS_FILE =`${ACCEPTED_DIR}/norms.json`;
+export const NORMS_FILE =`${ACCEPTED_DIR}/norms.json`;
 
 /** One broken measure: its name, the file for a measure of files (`maxFileLines`), and the value now. */
 export interface Measure {

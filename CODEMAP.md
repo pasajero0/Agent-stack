@@ -253,6 +253,7 @@ Layer: runner takes checks, guards, journal, switchboard
 - `state.ts` — The state of a run: `state.json` in the run folder.
 - `steps.ts` — Runs one step.
 - `stopped-runs.ts` — Finds the run that a human can go on with: not done, on this branch, with HEAD where the run left it.
+- `story-decisions.ts` — The decisions, the questions and the review notes of the story report (onloop1 AC-6, AC-13): from the lines of each journal in their order, the acceptance marks and `norms.json`.
 - `story-done.ts` — What a story that is done says of itself (story1 AC-28, AC-29): the counts, the commits, the minutes and the cost of its runs.
 - `story-lines.ts` — What the story command prints besides the lines of each run: why the story stops and which command goes on (story1 AC-16, AC-19 to AC-21, AC-25, AC-27), and how it ends (AC-28 to AC-30).
 - `story-lock.ts` — The story lock (`story.lock` in `workflow-runs`): one story command at a time in a repository.
@@ -260,7 +261,9 @@ Layer: runner takes checks, guards, journal, switchboard
 - `story-next.ts` — What a story does next (story1 AC-16 to AC-30).
 - `story-notes.ts` — The two facts that a story gives a run and that change what the run proves: the commands it leaves to the end of the story, and the review base from which the reader sees the work.
 - `story-plan.ts` — The checks before the first run of a story (story1 AC-9 to AC-12, AC-22): the accepted plan run, the branch, the switchboard and the tasks of the plan as it is in the last accepted commit.
+- `story-report-decisions-text.ts` — The parts "Decisions" and "Questions and review notes" of the story report as Markdown lines: pure, from the facts of `story-decisions.ts`.
 - `story-report-git.ts` — What git says for "To undo" of the story report: the commits of `<began>..HEAD` with the run of each, and why the range may be unusable.
+- `story-report-span.ts` — The code span of the story report: the one way a text of a role, a plan or a human enters the Markdown.
 - `story-report-text.ts` — The story report as Markdown text: pure, from the record of facts (`story-report-types.ts`).
 - `story-report-types.ts` — The facts of the story report (onloop1 AC-6): one record that `story-report.ts` makes and `story-report-text.ts` turns into text.
 - `story-report.ts` — The story report (onloop1 AC-6, AC-13): from the plan, the story state and the views of the runs it makes one record of facts, then the text, then the file `story-<plan-run-id>.report.md`.
@@ -326,6 +329,7 @@ Layer: helpers take nothing
 - `glob-match.ts` — The glob matcher of the check configs and of the lint file patterns.
 - `is-record.ts` — A plain object: not null, not an array.
 - `logger.ts` — The console output helpers: coloured log lines, the banner and the spinner.
+- `one-line.ts` — A text on one line: each control character, a line break included, is a space.
 - `out-of.ts` — The line writer of a command: its `out` option, else `console.log`.
 - `pid-alive.ts` — Is a process with this pid there?
 - `shell.ts` — Helpers to run shell commands and to check that a command exists.

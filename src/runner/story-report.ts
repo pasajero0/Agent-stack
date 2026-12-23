@@ -7,7 +7,9 @@ import { join, posix } from "node:path";
 import { isRunId } from "../shared/run-id.js";
 import { isRecord } from "../utils/is-record.js";
 import { WORKFLOW_RUNS_DIR } from "../journal/run-folder.js";
+import { oneLine } from "../utils/one-line.js";
 import { writeAtomic } from "../utils/write-atomic.js";
+import { decisionFacts, type ScanRun } from "./story-decisions.js";
 import { notRun, notRunOf } from "./story-done.js";
 import type { RunView, StoryRun } from "./story-next.js";
 import type { StoryPlan, StoryTask } from "./story-plan.js";
@@ -44,8 +46,6 @@ const minutesText = (s: number | null): string => (s === null ? NOT_KNOWN : `${(
 const costText = (d: number | null): string => (d === null ? NOT_KNOWN : `$${d.toFixed(2)}`);
 
 const workedOf = (facts: RunFact[]): Worked => ({ minutes: minutesText(sum(facts.map((f) => f.seconds))), cost: costText(sum(facts.map((f) => f.dollars))) });
-
-const oneLine = (text: string): string => text.replace(/\p{Cc}/gu, " ");
 
 const fact = (k: Known, id: string): RunFact => k.facts.get(id) ?? runFact(k.input.dir, id);
 
@@ -127,13 +127,29 @@ const labelOf = (r: StoryRun, forgotten: boolean): string => {
   return forgotten ? `${what}, forgotten by --from` : what;
 };
 
+/** The runs whose journals tell the decisions and the questions: the spec run, the plan run, the runs of the story, the forgotten ones. */
+function scanRuns(k: Known, specId: string | null): ScanRun[] {
+  const { st } = k.input;
+  const of = (id: string, label: string, over: Partial<ScanRun> = {}): ScanRun => ({ id, label, lines: fact(k, id).lines, forgotten: false, followed: null, accepted: false, ...over });
+  const followedBy = (r: StoryRun, at: number): string | null => {
+    const later = r.kind === "task" ? undefined : st.runs.slice(at + 1).find((x) => x.kind !== "task");
+    return later === undefined ? null : `${later.kind === "end" ? "the end run" : "the fix run"} ${later.id} followed`;
+  };
+  return [
+    ...(specId === null ? [] : [of(specId, "spec", { accepted: true })]),
+    of(st.plan, "plan", { accepted: true }),
+    ...st.runs.map((r, at) => of(r.id, labelOf(r, false), { followed: followedBy(r, at) })),
+    ...k.forgotten.map((r) => of(r.id, labelOf(r, false), { forgotten: true })),
+  ];
+}
+
 function undoOf(k: Known, specFact: RunFact | null): StoryFacts["undo"] {
   const { input } = k;
   const made: Made[] = [
     ...input.st.runs.flatMap((r) => fact(k, r.id).commits.map((sha) => ({ sha, label: labelOf(r, false) }))),
     ...k.forgotten.flatMap((r) => fact(k, r.id).commits.map((sha) => ({ sha, label: labelOf(r, true) }))),
   ];
-  const found = storyCommits(input.dir, input.st.began, made);
+  const found = storyCommits(input.dir, input.st.began, made, [input.st.plan, ...(specFact === null ? [] : [specFact.id]), ...input.st.runs.map((r) => r.id), ...k.forgotten.map((r) => r.id)]);
   const spec = specFact?.commits.at(-1) ?? (typeof specFact?.answer?.["commit"] === "string" ? specFact.answer["commit"] : null);
   return {
     began: input.st.began,
@@ -174,7 +190,9 @@ function storyFacts(input: ReportInput): StoryFacts {
     const v = viewOf(k, id);
     return fact(k, id).noGuarantee || (v.kind === "done" && v.unguarded === true);
   });
+  const told = decisionFacts(input.dir, scanRuns(k, specId));
   return {
+    ...told,
     planId: st.plan,
     result: input.result,
     branch: st.branch,
@@ -182,14 +200,14 @@ function storyFacts(input: ReportInput): StoryFacts {
     done: tasks.filter((t) => t.word === "done" || t.word === "done by hand").length,
     byHand: tasks.filter((t) => t.word === "done by hand").length,
     others: otherRuns(k),
-    story: { ...workedOf([...(specId === null ? [] : [fact(k, specId)]), fact(k, st.plan), ...started.map((id) => fact(k, id))]), runs: started.length, forgotten: k.forgotten.filter((r) => started.includes(r.id)).length },
+    story: { ...workedOf(started.map((id) => fact(k, id))), runs: started.length,forgotten: k.forgotten.filter((r) => started.includes(r.id)).length },
     plan: workedOf([fact(k, st.plan)]),
     spec: specId === null ? null : { id: specId, ...workedOf([fact(k, specId)]) },
     notRunAtEnd: notRun(plan),
     endNotRun: endNotRun(k),
     handTasks: st.byHand,
     noGuarantee: unguarded,
-    problems: problemsOf(k, allIds),
+    problems: [...problemsOf(k, allIds), ...told.problems],
     warned: warnedOf(k, allIds),
     undo: undoOf(k, specId === null ? null : fact(k, specId)),
   };

@@ -107,7 +107,7 @@ describe("onloop1 AC-6: a story that is done writes the report", () => {
     expect(again.code).toBe(0);
     const text = reportOf(dir);
     const h = head(text);
-    expect(h).toContain("- story: 7.0 min, $8.50, 3 runs");
+    expect(h).toContain("- story: 4.0 min, $4.50, 3 runs");
     expect(h).toContain(`- plan run ${PLAN_ID}: 1.0 min, $1.00; spec run ${SPEC_ID}: 2.0 min, $3.00`);
     const done = part(text, "Done, point by point");
     expect(lineOf(done, "- task 1,")).toContain("; 1.0 min, $1.50;");
@@ -253,7 +253,7 @@ describe("onloop1 AC-6: a story that is done writes the report", () => {
     expect(undo[0]).toMatch(/^- no command for the whole story: the range [0-9a-f]{7}\.\.HEAD has a merge commit$/);
   });
 
-  it("onloop1 AC-6: a title with a line break, ## Decisions, <!-- and backticks stays one code span", async () => {
+  it("onloop1 AC-6: a title with ## Decisions, <!-- and backticks stays one code span", async () => {
     const title = "A `<!--` ## Decisions ``x``";
     const dir = await storyRepo({ plan: planText(2).replace("change number 1", title) });
     await story(dir, [...task(1), ...task(2), END]);
@@ -261,7 +261,7 @@ describe("onloop1 AC-6: a story that is done writes the report", () => {
     const line = lineOf(part(text, "Done, point by point"), "- task 1,");
     expect(line.startsWith("- task 1, ```")).toBe(true);
     expect(line).toContain(` ${title} \`\`\`: done;`);
-    expect(text.split("\n")).not.toContain("## Decisions");
+    expect(text.split("\n").filter((l) => l === "## Decisions")).toHaveLength(1);
   });
 
   it("onloop1 AC-6: a warning with line breaks, a control character and backticks is one line and one code span", async () => {
@@ -272,7 +272,7 @@ describe("onloop1 AC-6: a story that is done writes the report", () => {
     await story(dir, []);
     const lines = part(reportOf(dir), "Warnings and what is not proven");
     expect(lines).toContain(`- warning, ${id}: \`\`\` one two  ## Decisions  \`x\` \`\`y\`\` \` \`\`\``);
-    expect(reportOf(dir).split("\n")).not.toContain("## Decisions");
+    expect(reportOf(dir).split("\n").filter((l) => l === "## Decisions")).toHaveLength(1);
   });
 
   it("onloop1 AC-6: agent-stack stats prints nothing about the report file", async () => {

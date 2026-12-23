@@ -7,6 +7,7 @@ import { isRunId } from "../shared/run-id.js";
 import { loadRunnerConfig } from "../switchboard/run-config.js";
 import { operatorCovers } from "../guards/operator-yes.js";
 import type { YesBy } from "../shared/yes-by.js";
+import { textsOf } from "../shared/is-texts.js";
 import { notAHuman, ownTerminal, popupProblem } from "../guards/human.js";
 import { QUESTION_PREFIX } from "../journal/journal.js";
 import { isReviewNote } from "../switchboard/words.js";
@@ -24,8 +25,6 @@ function readRun(file: string): Read {
   const answers = lines.filter((l) => l.type === "answer");
   return { answer: answers.at(-1) ?? null, steps: lines.filter((l) => l.type === "step") };
 }
-
-const textsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
 /** The commits of the steps in order, each once; the last commit of the answer when no step line has one. */
 function commitsOf(read: Read): string[] {
