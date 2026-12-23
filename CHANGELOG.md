@@ -2,6 +2,13 @@
 
 ## 0.7.4 — in work
 
+- A money limit for a run and for a story. The key `limitUsd` is in `workflows.json` (one run) and in `story.json` (all runs
+  of a story). The dollar is a computed price by the list price, not a bill. A run that reaches its limit stops with the new
+  stop `cost-limit`. Go on with `agent-stack resume <run-id> --more-usd <n>`. A story checks its limit between runs. A
+  switchboard with no `limitUsd` has no limit.
+- `agent-stack stats --csv` has four token columns: `input_tokens`, `output_tokens`, `cache_read_tokens` and
+  `cache_write_tokens`. A run with a role step that has no tokens has `unknown` in all four.
+
 - Each line of the run journal (`journal.jsonl`) has the key `agentStack`: the version of agent-stack that wrote it. A
   journal of an older version has no such key, and `stats`, `accept` and `resume` still read it.
 

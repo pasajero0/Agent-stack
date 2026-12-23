@@ -219,7 +219,8 @@ it here first.
   `yes` of a human at a terminal. A run of a story keeps two facts over a resume: the commands it leaves out and its
   **Review base**. The resume says so in a warning, and is refused when the review base is not a commit of the repository or
   not an ancestor of the base of the run, or when a left-out command is not in `atEnd` of the story file now. It is not
-  `run --resume` of the old driver.
+  `run --resume` of the old driver. `--more-usd <n>` is for a human at a terminal: it only adds money to this one run (see
+  **Cost limit**).
 - **Allowed old test** — an old test file that a human allowed one run to change (`--allow-test`). The rule of old tests skips
   exactly these paths, and only while the path is an ordinary file. Deleting or replacing one still stops the run: the
   permission is to change. The paths are in `.agents/accepted/<run-id>.tests.json`. The answer of a done run has the warning
@@ -265,7 +266,12 @@ The word "orchestrator" is not used: in the industry it names who decides the or
 - **Step, run, role** — see the entries **Step**, **Run** and **Role**.
 - **Story (runner)** — the tasks of an accepted plan, run one after the other by `agent-stack story <plan-run-id>`, then one
   end run. Each task is a usual run. The plan run (the accepted run of a workflow named in `after`) gives the story its id. The
-  settings are the story file `story.json` of the switchboard.
+  settings are the story file `story.json` of the switchboard. It has a **Cost limit**, checked only between runs.
+- **Cost limit** — the money a run may spend. For a run: `limitUsd` of its workflow plus the money a human added with
+  `resume --more-usd <n>`. For a story: `limitUsd` of `story.json`. At the limit a run stops with `cost-limit`. No key
+  means no limit. The sum is a **Computed price**.
+- **Computed price** — tokens × the public list price, as Claude Code reports it in `total_cost_usd`. It is not a bill: under
+  a subscription nobody pays it.
 - **Story state** — `.claude/tmp/workflow-runs/story-<plan-run-id>.json`: the ids of the runs of a story, its branch, the commit
   where it began and the tasks that a human did by hand (`--from`). Only the program writes it. Whether a task is done is read
   from the state of its run and from git, not from this file.

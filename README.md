@@ -84,8 +84,9 @@ test. The output names the stop and prints the commands to go on, each after `ne
 | `agent-stack resume <run-id> --comment "<answer>"` | Answer the question of the stop, or give the roles an instruction. The run gets new attempts. |
 | `agent-stack resume <run-id> --allow-test <path>` | Stop `old-test`: this run may change that old test file. Repeat the option for more files. |
 | `agent-stack resume <run-id> --accept-norm "<reason>"` | Stop `norms`: you accept the broken code limit on this branch, with a reason. |
+| `agent-stack resume <run-id> --more-usd <n>` | Stop `cost-limit`: you add `n` dollars to this run (see **The money limit**). |
 
-`--allow-test` and `--accept-norm` need a human at a terminal. Plain `agent-stack resume <run-id>` goes on without an answer;
+`--allow-test`, `--accept-norm` and `--more-usd` need a human at a terminal. Plain `agent-stack resume <run-id>` goes on without an answer;
 code that you changed after the stop is checked again.
 
 **A whole story.** `agent-stack story <plan-run-id>` runs the tasks of an accepted plan, one after the other. The id is the
@@ -117,7 +118,8 @@ before, but `agent-stack story` is refused. The default file:
   "atEnd": ["test"],
   "end": "story-end",
   "fix": "task",
-  "fixes": 1
+  "fixes": 1,
+  "limitUsd": 40
 }
 ```
 
@@ -128,6 +130,7 @@ before, but `agent-stack story` is refused. The default file:
 | `end` | The workflow of the end run. The default `story-end` has the step `review` (role `code-reviewer`), then the step `checks` (`run: ["test"]`) |
 | `fix` | The workflow of a fix run |
 | `fixes` | How many fix runs one call may start; 0 or more |
+| `limitUsd` | The money limit of all runs of the story together, in dollars (0.01 or more). Optional; no key means no limit. See **The money limit** |
 
 Only a human changes these files. `agent-stack switchboard` checks them and prints one line for the story.
 
@@ -184,8 +187,33 @@ The waiting seconds also hold the time the runner waited for a lower load of the
 changes no journal; with `--csv` it writes that one file. `--csv` refuses a symbolic link, any path inside
 `.claude/tmp/workflow-runs/`, and an older file that this user may not write.
 If a cost is not known, it is printed in words (`at least $x.xx` or `unknown`), never as 0.
+The `--csv` file has four token columns after the first nine: `input_tokens`, `output_tokens`, `cache_read_tokens` and
+`cache_write_tokens`. When a role step of a run has no tokens, the run has `unknown` in all four.
 
-A run has no money limit yet.
+**The money limit.** The key `limitUsd` sets the money limit of one run of a workflow, in `workflows.json`, and of a whole
+story, in `story.json`. It is a number of 0.01 or more. The default values:
+
+| File | Workflow or story | `limitUsd` |
+|---|---|---|
+| `workflows.json` | `task` | 5 |
+| `workflows.json` | `docs` | 2 |
+| `workflows.json` | `spec`, `plan`, `epic` | 10 each |
+| `workflows.json` | `story-end` | 5 |
+| `story.json` | the story | 40 |
+
+```json
+{ "task": { "attempts": 2, "limitUsd": 5, "steps": [ ... ] } }
+```
+
+- The dollar is a **computed price**: tokens × the public list price, as Claude Code reports it. It is not a bill. Under a
+  subscription nobody pays this sum.
+- A workflow or story with no `limitUsd` has no limit. `agent-stack switchboard` prints one warning line for it.
+- Before each role call, the runner adds up what the run spent. It starts the call only when money is left, and it gives the
+  call what is left. When the money is gone, the run stops with `stop: cost-limit` (exit code 3). The edits of the role stay.
+- To go on, run `agent-stack resume <run-id> --more-usd <n>`. For example, `--more-usd 2` adds two dollars to this run. The
+  switch only adds money to one run.
+- A story checks its limit only between runs. A story may pass its limit by at most the limit of one run. To raise it, edit
+  `limitUsd` in `story.json`; then call `agent-stack story <plan-run-id>` again.
 
 ## What it deploys
 
