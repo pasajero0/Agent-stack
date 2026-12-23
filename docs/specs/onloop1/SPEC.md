@@ -224,7 +224,8 @@ The rules of the report:
 - The same warning of more runs is one line with the ids of the runs.
 - The commands that did not run: `no step of the end workflow runs: <names>; CI decides` for the names of `atEnd` that the end
   workflow has not; `the last end run did not run: <names>`, or `no end run ran: <names>`, for the commands of the end workflow.
-- "To undo" lists the commits of `<began>..HEAD`, the newest first. A commit of no run is `by hand`. When `began` is not in the
+- "To undo" lists the commits of `<began>..HEAD`, the newest first. A commit of no run is `by hand`. A commit whose message has the
+  trailer `Run: <run-id>` of a run that is not in this story says `run r-…, not of this story`. When `began` is not in the
   history of HEAD, or the range has a merge commit, there is no command for the whole story: the part says why, and lists only the
   commits of the runs that are in the history of HEAD.
 - A quote is one code span on one line: each line break and control character is a space, and the fence has one more backtick
