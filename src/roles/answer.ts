@@ -4,6 +4,7 @@ import { REVIEW_NOTE } from "../switchboard/words.js";
 import type { RoleAnswer } from "../runner/types.js";
 
 const where = (f: Finding): string => (f.file === undefined ? "" : f.line === undefined ? ` (${f.file})` : ` (${f.file}:${f.line})`);
+const ALSO_FOUND = "also found, these do not block; mend one only when it explains an item above or is a small change in the same place:";
 const line = (f: Finding): string => `${f.severity}: ${f.text}${where(f)}`;
 
 function writerAnswer(out: ImplementOutput): RoleAnswer {
@@ -32,7 +33,12 @@ function readerAnswer(r: ReviewOutput, hasVerify: boolean): RoleAnswer {
     ...(!r.verifyProves && hasVerify ? ["the verify does not prove the task"] : []),
     ...r.findings.filter((f) => f.severity === "critical").map(line),
   ];
-  return { kind: "red", reason: items.join("\n") };
+  const more = [
+    ...(r.spec === "unclear" ? ["the verdict on the spec is unclear"] : []),
+    ...r.findings.filter((f) => f.severity !== "critical").map(line),
+  ];
+  const also = more.length === 0 ? [] : [ALSO_FOUND, ...more];
+  return { kind: "red", reason: [...items, ...also].join("\n") };
 }
 
 export interface Said {

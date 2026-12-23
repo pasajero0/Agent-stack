@@ -128,17 +128,21 @@ function acceptedNormLines(dir: string): string[] {
 /** What a reader is told about a story: the commands that wait for its end. Nothing for a usual run. */
 const storyLines = (r: RoleRequest): string[] => ((r.leftToEnd ?? []).length === 0 ? [] : ["", `Left to the end of the story, not run in this task: ${(r.leftToEnd ?? []).join(", ")}`]);
 
+const EARLIER_SENTENCE =
+  "The last review of this step found the items in earlier_findings. Check each one against the diff. Report an item again, with its severity, when it is still there. Leave out an item that an answer in the task text settles.";
+
 const diffLabel = (r: RoleRequest): string =>
   r.fromReviewBase === true ? "Diff (the work since the review base; it may hold the work of earlier tasks of the story):" : "Diff (the work since the start of the task):";
 
 export function readerPrompt(f: Facts & { diff: string; report: string }): string {
   const { request } = f;
   const norms = acceptedNormLines(f.dir);
+  const earlier = request.earlierFindings ?? "";
   return [
     ...common(
       f,
       ["# Role: review", "", "The runner cut this diff for you. You review only: read and search with Read, Glob and Grep; you must not edit files, run shell commands, commit or branch."],
-      ["task_description", ...(request.ran.length > 0 ? ["commands_ran"] : []), "diff", "writer_report", ...(norms.length > 0 ? ["accepted_norms"] : [])],
+      ["task_description", ...(request.ran.length > 0 ? ["commands_ran"] : []), "diff", ...(earlier === "" ? [] : ["earlier_findings"]), "writer_report", ...(norms.length > 0 ? ["accepted_norms"] : [])],
       "Review rules",
     ),
     "",
@@ -150,6 +154,7 @@ export function readerPrompt(f: Facts & { diff: string; report: string }): strin
     diffLabel(request),
     dataTag("diff", f.diff),
     "",
+    ...(earlier === "" ? [] : [EARLIER_SENTENCE, dataTag("earlier_findings", earlier), ""]),
     "UNVERIFIED CLAIMS FROM THE WRITER (check them against the diff, do not trust them):",
     dataTag("writer_report", f.report === "" ? "(no report)" : f.report),
     "",

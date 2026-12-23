@@ -43,6 +43,8 @@ export interface RoleRequest {
   afterWriter: boolean;
   /** The report of the last writer, from the state of the run; the reader reads it. Absent: the roles' own memory of the process. */
   report?: string;
+  /** What the last review of this step found (its red text, or its notes when it was green); a reader is told. Absent when it found nothing. */
+  earlierFindings?: string;
   /** The old test files a human allowed this task to change; empty for most tasks. */
   allowedTests?: string[];
   /** The call must end soon after the abort; the runner waits for it. */

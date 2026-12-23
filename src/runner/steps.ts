@@ -1,7 +1,7 @@
 /** Runs one step. Its keys in the file decide the kind: `role` calls a role, `run` runs commands, neither commits. */
 import { commitPaths, mustGit, normaliseHeader } from "../adapters/git/git.js";
-import { isCommitStep } from "../switchboard/words.js";
-import type { Step } from "../switchboard/types.js";
+import { isCommitStep, isReviewNote } from "../switchboard/words.js";
+import type { Role, Step } from "../switchboard/types.js";
 import { commandStep } from "../checks/commands.js";
 import { leftToEnd, seenFrom } from "../checks/step-commands.js";
 import { changedSince, treeNow } from "../guards/watch.js";
@@ -42,6 +42,21 @@ function storyFacts(run: Run): Pick<RoleRequest, "fromReviewBase" | "leftToEnd">
   return { ...(run.job.reviewBase === undefined ? {} : { fromReviewBase: true }), ...(left === undefined ? {} : { leftToEnd: left }) };
 }
 
+/** What the last review of this step found: from the newest record of the step that is red or ok. The state reader does not check the fields, so check them here. */
+function earlierFindings(run: Run, role: Role, step: string): Pick<RoleRequest, "earlierFindings"> {
+  if (role.writes.length > 0) return {};
+  const last = [...run.records].reverse().find((r) => r.step === step && (r.outcome === "red" || r.outcome === "ok"));
+  if (last === undefined) return {};
+  const notes: unknown = last.call?.warnings;
+  const text =
+    last.outcome === "red"
+      ? last.reason
+      : Array.isArray(notes) && notes.every((n) => typeof n === "string")
+        ? (notes as string[]).filter(isReviewNote).join("\n")
+        : "";
+  return typeof text === "string" && text.trim() !== "" ? { earlierFindings: text } : {};
+}
+
 async function roleStep(run: Run, who: { name: string; step: string }, deps: Deps, heard: Heard): Promise<StepResult> {
   const { name, step } = who;
   const role = run.roles.get(name);
@@ -50,7 +65,7 @@ async function roleStep(run: Run, who: { name: string; step: string }, deps: Dep
   const { attempt, feedback } = run;
   run.feedback = null;
   const allowed = run.allowedTests.length === 0 ? {} : { allowedTests: run.allowedTests };
-  const request = { name, step, role, task, attempt, feedback, base: seenFrom(run), report: run.lastReport, ...storyFacts(run), ...allowed, ...ranSinceWriter(run), ...(run.money ? { money: run.money } : {}), ...(signal ? { signal } : {}) };
+  const request = { name, step, role, task, attempt, feedback, base: seenFrom(run), report: run.lastReport, ...storyFacts(run), ...earlierFindings(run, role, step), ...allowed, ...ranSinceWriter(run), ...(run.money ? { money: run.money } : {}), ...(signal ? { signal } : {}) };
   const { answer, wrote, before } = await callRole(projectDir, request, deps, heard);
   if (answer.report !== undefined) run.lastReport = answer.report;
   const call = answer.call === undefined ? {} : { call: answer.call };
