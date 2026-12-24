@@ -24,14 +24,14 @@ out, a human acts only at fixed points, programs check everything else. Its prop
 
 ## Current release: 0.7.4 (branch `release/0.7.4`): the human on the loop
 
-| Part | State on 24/12, 00:10 |
+| Part | State on 24/12, 03:00 |
 | --- | --- |
 | Money limit of a run and of a story (`limit1`, gate G6) | built: 7 tasks, 54 min, $12.33. Not seen yet: a real run that reaches its limit |
 | The yes of a human in a popup of Claude Code (`approve1`, ADR 0022) | built: 4 tasks, 29 min, $6.06, and one repair run, 32 min, $2.48. `accept` was tried live; `resume` with a popup only in tests |
 | No popup form passes guard-bash without a popup (defect 250) | built: 2 task runs, 77 min, $5.35. Compared with a real shell on 5000 random commands: none got past the hook. `rg --pre` did (defect 254); Task 1 of `onloop1` closed it. A script file still does; its repair is in the backlog |
 | A finding of the reviewer is not lost (`findings1`): 6 of the 15 defects that got through in work of the runner were named by a reviewer | built: 2 task runs, 59 min, $3.19. 18 min and $0.99 of it were one attempt too many: a trial of the chat had overloaded the Mac (defect 256) |
-| The operator answers, the human reads one report (`onloop1`, carries ADR 0005 to the runner) | built: 6 tasks of the plan and 1 repair in 7 task runs, 91 min, $14.66; the chat wrote the documents (task 7). A test goes from the spec to the report with calls of the operator chat only. Not seen yet: an answer of the operator in a real chat |
-| The second plan: the shortcomings of `onloop1` (`onloop2`) | the list is written: 20 repairs and 3 changed rules of the story report. It is the real story on the build of this branch before the release: the operator chat leads it from the spec to the report with no question |
+| The operator answers, the human reads one report (`onloop1`, carries ADR 0005 to the runner) | built: 6 tasks of the plan and 1 repair in 7 task runs, 91 min, $14.66; the chat wrote the documents (task 7). A test goes from the spec to the report with calls of the operator chat only. Seen on 24/12 in a real chat: five answers of the operator (two `accept`, three to `old-test`), and no popup opened |
+| The second plan: the shortcomings of `onloop1` (`onloop2`) | built on 24/12: 26 repairs and 3 changed rules of the story report, in one story of 5 tasks and an end run: 70 min, $9.86; its spec and plan, each with one correction run, $7.90. It was the real story on the build of this branch before the release: the operator chat led it from the spec to the report with no question to the Owner. One run stopped on a time limit of an old test while its code was right (defect 268). The readers of the chat found no blocker; about 40 small findings wait as known limits. No third round (defect 270): the Owner asked for an error budget, the proposal is not accepted yet |
 | Comparison on the large task (`relcheck1` from `1c04515e`) | not started |
 
 **The cycle that the Owner ordered on 23/12.** The work stops for the human only for a critical thing: merge and release, money

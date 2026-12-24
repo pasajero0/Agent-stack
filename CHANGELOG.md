@@ -12,6 +12,23 @@
   money, a changed rule file and a run with no guarantees always wait for a human. The session start prints the mode.
 - Each end of `agent-stack story` writes a story report, `story-<plan-run-id>.report.md`, next to the runs: what was done,
   the decisions, the questions, what is not proven, and how to undo it.
+- The story report says only facts. A killed run (state `running`, no live lock) has the word `ended with no answer`. Each
+  run gets its commits once, and a commit that no run claims gets the label of the run that its trailer `Run:` names. The
+  report adds the costs once and rounds once, as the line `cost:` of `agent-stack story` does. A review note that the last
+  review of its step no longer has is a `review note of an earlier attempt`. An open question of a run with an acceptance
+  mark is a `question accepted with the run` and no longer counts as open. The command for the whole story is `git revert
+  --no-edit <began>..<head>`, with both short shas. The warnings name a missing journal or a missing acceptance mark of the
+  plan run and of the spec run, and a yes line with a decision that cannot be read. "To undo" lists only real commits, also
+  when git shows signatures. An unsafe character in a quoted text (a line break, U+2028, U+2029, a bidi control) becomes a
+  space.
+- `agent-stack resume --accept-norm` writes only the broken measures that are not accepted yet on the branch. An older entry
+  of `norms.json` keeps its author, its run and its reason. The yes line names the written measures in `norms`. If every
+  broken measure is accepted already, the resume refuses with exit 1 and writes nothing.
+- An answer to the stop `old-test` with `--allow-test` keeps the attempt, also with `--comment`. Before, the comment moved
+  the writer to the model of a retry.
+- `generate` and `update` write the same two `sandbox.excludedCommands` entries in every project, in the project of
+  agent-stack too: the popup forms of the installed `agent-stack`. `update` in the project of agent-stack takes the two old
+  `node bin/cli.mjs` entries out. There guard-bash refuses the popup form of the local build.
 - A resume with `--comment` writes a comment line to the journal, with who gave the comment. The roles hear `The operator
   answered after a stop` when the call came from Claude Code.
 - guard-bash now refuses `resume --more-usd` without `--popup` too, as it does for `--allow-test` and `--accept-norm`.
