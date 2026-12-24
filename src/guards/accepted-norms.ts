@@ -108,9 +108,12 @@ export function judge(measures: Measure[], entries: AcceptedNorm[], branch: stri
   return { taken, missing };
 }
 
+/** One text of a measure: `<name>[ <file>] is <value>`. */
+export const measureText = (m: Measure): string => `${m.name}${m.file === undefined ? "" : ` ${m.file}`} is ${m.value}`;
+
 /** The note of an accepted measure: the file, the value and the reason. */
 export const acceptedNote = (m: Measure, n: AcceptedNorm): string =>
-  `norm accepted by ${n.by === "operator" ? "the operator" : "a human"}: ${m.name}${m.file === undefined ? "" : ` ${m.file}`} is ${m.value} (accepted at ${n.value} on ${n.branch}, run ${n.run}): ${n.reason}`;
+  `norm accepted by ${n.by === "operator" ? "the operator" : "a human"}: ${measureText(m)} (accepted at ${n.value} on ${n.branch}, run ${n.run}): ${n.reason}`;
 
 /** Adds the measures to the file; an entry of the same measure on the same branch is replaced. Throws when the file cannot be read. */
 export function addAccepted(dir: string, measures: Measure[], by: { branch: string; run: string; reason: string; by?: "operator" }): void {

@@ -6,6 +6,7 @@ import { isRunId } from "../shared/run-id.js";
 import { isTexts } from "../shared/is-texts.js";
 import type { YesBy } from "../shared/yes-by.js";
 import { isRecord } from "../utils/is-record.js";
+import { shown } from "../utils/shown.js";
 
 export const ACCEPTED_DIR = ".agents/accepted";
 
@@ -98,7 +99,7 @@ function changedAfter(dir: string, mark: Mark, until: string): string | null {
 }
 
 /** The line that tells the task what it builds on. */
-export const acceptedLine = (mark: Mark): string => `Accepted input (run ${mark.run}, workflow ${mark.workflow}, accepted by ${mark.by === "operator" ? "the operator" : "a human"}): ${mark.files.join(", ")}.`;
+export const acceptedLine = (mark: Mark): string => `Accepted input (run ${mark.run}, workflow ${mark.workflow}, accepted by ${mark.by === "operator" ? "the operator" : "a human"}): ${mark.files.map(shown).join(", ")}.`;
 
 /** What the start was given for the gate: `run` is `--after`; `until` is the commit the accepted files are compared at (HEAD when absent). */
 export interface Given {

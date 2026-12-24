@@ -17,6 +17,7 @@ import { capOf } from "./resume-trust.js";
 import { start } from "./start.js";
 import type { Answer, Deps, Job, Run } from "./types.js";
 import { afterRole, fresh, stepWritesCode, wordOf, wrongFiles } from "../guards/writes.js";
+import { measureText } from "../guards/accepted-norms.js";
 
 const unique = (list: string[]): string[] => [...new Set(list)];
 
@@ -102,7 +103,7 @@ const openQuestions = (plan: ResumePlan): string[] =>
 function notesOf(plan: ResumePlan): string[] {
   const hand = plan.handChanged.length === 0 ? [] : [`files were changed by hand since the run stopped; they will be in the commit of the task: ${plan.handChanged.join(", ")}`];
   const who = plan.by === "operator" ? "the operator" : "a human";
-  const norms = plan.measures.map((m) => `${who} accepted a broken norm: ${m.name}${m.file === undefined ? "" : ` ${m.file}`} is ${m.value}: ${plan.options.acceptNorm ?? ""}`);
+  const norms = plan.measures.map((m) => `${who} accepted a broken norm: ${measureText(m)}: ${plan.options.acceptNorm ?? ""}`);
   return [...hand, ...norms];
 }
 
@@ -127,14 +128,18 @@ function recoverCommit(run: Run, plan: ResumePlan, sha: string): void {
   if (!hasCommitLine(journal, sha)) appendLine(journal, stepLine(run, step, record, { seconds: 0, load: null }));
 }
 
-/** The attempts: a comment gives as many new ones as the workflow has; the cap of the state is cut to what the workflow allows. */
+/**
+ * The attempts: a comment gives as many new ones as the workflow has; the cap of the state is cut to what the workflow allows.
+ * With `--allow-test` and a comment the attempt stays, and the cap counts it: the old test was the only reason of the stop.
+ */
 function setAttempts(run: Run, plan: ResumePlan): void {
   const { state } = plan;
   const answered = plan.options.comment !== undefined;
+  const sameAttempt = answered && plan.options.allowTest.length > 0;
   const attempts = run.workflow.attempts ?? 1;
   const { attempt, cap } = capOf(state, attempts);
-  run.attempt = answered ? attempt + 1 : attempt;
-  run.attemptCap = answered ? attempt + attempts : cap;
+  run.attempt = answered && !sameAttempt ? attempt + 1 : attempt;
+  run.attemptCap = sameAttempt ? attempt + attempts - 1 : answered ? attempt + attempts : cap;
   run.feedback = answered ? (state.stop?.reason ?? null) : state.feedback;
 }
 
@@ -178,7 +183,7 @@ function writeYes(run: Run, plan: ResumePlan, cents: number | null): void {
   const { acceptNorm, allowTest } = plan.options;
   const decisions: YesDecision[] = [
     ...(allowTest.length > 0 ? [{ allowTest }] : []),
-    ...(acceptNorm === undefined ? [] : [{ acceptNorm: acceptNorm.trim() }]),
+    ...(acceptNorm === undefined ? [] : [{ acceptNorm: acceptNorm.trim(), norms: plan.measures.map(measureText) }]),
     ...(cents === null ? [] : [{ moreUsd: cents / 100 }]),
     ...(plan.ruleFiles.length > 0 ? [{ ruleFiles: plan.ruleFiles }] : []),
   ];

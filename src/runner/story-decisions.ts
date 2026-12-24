@@ -4,7 +4,7 @@
  */
 import { existsSync } from "node:fs";
 import { ACCEPTED_DIR, markPath, readMark } from "../guards/acceptance-mark.js";
-import { NORMS_FILE, readAccepted, type AcceptedNorm } from "../guards/accepted-norms.js";
+import { NORMS_FILE, measureText, readAccepted, type AcceptedNorm } from "../guards/accepted-norms.js";
 import { QUESTION_PREFIX } from "../journal/journal.js";
 import { WORKFLOW_RUNS_DIR } from "../journal/run-folder.js";
 import { isTexts, textsOf } from "../shared/is-texts.js";
@@ -68,7 +68,7 @@ function normsOf(ctx: Ctx): AcceptedNorm[] {
 function entriesOf(id: string, reason: string, ctx: Ctx): { text: string; by: Author }[] {
   return normsOf(ctx)
     .filter((e) => e.run === id && e.reason === reason)
-    .map((e) => ({ text: `${e.name}${e.file === undefined ? "" : ` ${e.file}`} is ${e.value}`, by: authorOf(e.by, [], `${id}: an entry of ${NORMS_FILE}`, ctx) }));
+    .map((e) => ({ text: measureText(e), by: authorOf(e.by, [], `${id}: an entry of ${NORMS_FILE}`, ctx) }));
 }
 
 const said = (kind: Said["kind"], by: Author, over: Partial<Said>): Said => ({ kind, by, text: "", paths: [], entries: [], ...over });
@@ -78,7 +78,7 @@ function decisionOf(d: Rec, by: Author, id: string, ctx: Ctx): Said[] {
   const { allowTest, acceptNorm, moreUsd, ruleFiles } = d;
   const out: Said[] = [];
   if (isTexts(allowTest)) out.push(said("allow", by, { paths: allowTest }));
-  if (typeof acceptNorm === "string") out.push(said("norm", by, { text: acceptNorm, entries: entriesOf(id, acceptNorm, ctx) }));
+  if (typeof acceptNorm === "string") out.push(said("norm", by, { text: acceptNorm, entries: isTexts(d["norms"]) ? d["norms"].map((text) => ({ text, by })) : entriesOf(id, acceptNorm, ctx) }));
   if (typeof moreUsd === "number") out.push(said("money", by, { text: `$${moreUsd.toFixed(2)}` }));
   if (isTexts(ruleFiles)) out.push(said("rules", by, { paths: ruleFiles }));
   return out;

@@ -84,7 +84,7 @@ export function totalText(lines: Counted[]): string {
 }
 
 /** One decision of a human in a yes line: `{ allowTest: [paths] }`, `{ acceptNorm: reason }`, `{ moreUsd: n }` or `{ ruleFiles: [paths] }`. */
-export type YesDecision = { allowTest: string[] } | { acceptNorm: string } | { moreUsd: number } | { ruleFiles: string[] };
+export type YesDecision = { allowTest: string[] } | { acceptNorm: string; norms: string[] } | { moreUsd: number } | { ruleFiles: string[] };
 
 /** The journal line of a resume with decisions of a human: how the yes came (`popup` or `terminal`) and what it was for. */
 export const yesLine = (run: string, by: YesBy, decisions: YesDecision[], time = new Date().toISOString()): object => ({ type: "yes", time, run, by, decisions });

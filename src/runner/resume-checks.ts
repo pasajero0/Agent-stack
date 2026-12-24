@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { currentBranch, git, headSha } from "../adapters/git/git.js";
 import { isRunId } from "../shared/run-id.js";
-import { readAccepted, parseBroken, type Measure } from "../guards/accepted-norms.js";
+import { judge, readAccepted, parseBroken, type Measure } from "../guards/accepted-norms.js";
 import { notAllowable, readAllowed } from "../guards/allowed-tests.js";
 import { changedSince } from "../guards/watch.js";
 import { notAHuman, ownTerminal, popupProblem } from "../guards/human.js";
@@ -151,7 +151,10 @@ async function normsToAccept(run: Run, state: RunState, options: ResumeOptions):
   if (read.unread.length > 0) return { why: [`these broken measures could not be read from the output of ${HEALTH_SCRIPT}: ${read.unread.join(", ")}; they are not accepted`] };
   if (read.measures.length === 0) return { why: [`no broken measure could be read from the output of ${HEALTH_SCRIPT}; nothing is accepted`] };
   const file = readAccepted(dir);
-  return "why" in file ? { why: [`${file.why}; repair or remove the file, then accept again`] } : { measures: read.measures };
+  if ("why" in file) return { why: [`${file.why}; repair or remove the file, then accept again`] };
+  const { missing } = judge(read.measures, file.entries, state.branch);
+  if (missing.length === 0) return { why: [`every broken norm is accepted already on this branch; go on with agent-stack resume ${task.id}, with no --accept-norm`] };
+  return { measures: missing };
 }
 
 /** The rule files that differ from the start of the run, sorted. */

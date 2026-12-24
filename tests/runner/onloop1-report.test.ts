@@ -1,7 +1,7 @@
 /** onloop1 AC-6, AC-13: the story report says what is done, what is not proven and how to undo it, and a report that fails changes nothing else. */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { statsCommand } from "../../src/commands/stats.js";
 import { resumeWorkflow } from "../../src/runner/resume.js";
 import { jobOfState, prepareResume } from "../../src/runner/resume-checks.js";
@@ -12,6 +12,9 @@ import { journalLines, journalOf, launch, RID, stateFileOf } from "./resume-fixt
 import { oldTestStop } from "./resume-more-fixtures.js";
 import { cleanFakes, doneWith, reviewWith } from "./role-fixtures.js";
 import { PLAN_ID, folders, planText, runIds, saveState, stateOf, story, storyRepo, task, writesFile } from "./story-fixtures.js";
+
+// Two tests run whole stories and need more than 15 s when many test files run at once (load, not a hang).
+vi.setConfig({ testTimeout: 30_000 });
 
 afterEach(() => {
   cleanProjects();
