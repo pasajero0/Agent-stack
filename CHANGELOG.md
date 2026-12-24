@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.4 — in work
+## 0.7.4 — A money limit for runs, the yes of a human in a popup, three answers of the operator chat, a story report
 
 - The popup yes. In the operator chat of Claude Code, `agent-stack accept <run-id> --popup` and
   `agent-stack resume <run-id> [options] --popup` ask the human in the popup of Claude Code, also on the phone. `--rule-file
