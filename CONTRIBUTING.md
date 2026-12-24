@@ -122,7 +122,10 @@ For a release, raise the version in `package.json` first, then run the evals: th
 
 **Release order** (the results file must say `dirty: false`):
 
-1. First commit: the version in `package.json`, `CHANGELOG.md` and the defect rows.
+1. First commit: the version in `package.json`, `CHANGELOG.md` and the defect rows. Before this commit, sort the open
+   findings by the rule of the error budget (`docs/GLOSSARY.md`, Ideas, Error budget). Repair each blocker, or ask the
+   Owner to accept it by name. Write the known limits into the places that the rule names. For a blocker found after
+   this step, do the same; after a repair that changes code, start again at step 2.
 2. Run `pnpm build`, then `node scripts/release-check.mjs` in your own terminal, not in Claude Code. It asks nothing.
    It runs two parts with the real `claude`, one after the other:
    - Part `story`: in a temp project it makes a spec, a plan of two small tasks, and runs `agent-stack story`. Then it
@@ -145,7 +148,8 @@ For a release, raise the version in `package.json` first, then run the evals: th
    runs it before `pnpm pack`. `pnpm test` does not run it: the README changes only at release.
 5. Retro: `docs/retro/<version>.md`, before the merge. It answers four questions with numbers that name their
    source: the numbers (wall time, commits, runs, cost, red CI pushes, evals, run speed, `health`), what went well,
-   what went badly, and what to improve and how each improvement is measured. Example: `docs/retro/0.6.8.md`.
+   what went badly, and what to improve and how each improvement is measured. Example: `docs/retro/0.6.8.md`. The
+   retro also gives the state of the error budget.
 6. Before the push, run `pnpm preflight`. Its items come from `.claude/gates.json → preflight`: each has a `name`
    and a `command`. A command may use three placeholders: `{branch}` (the current branch), `{version}` (from a
    `release/<version>` branch) and `{base}` (the merge base of `HEAD` and `origin/<baseBranch>`, else

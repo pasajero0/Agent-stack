@@ -66,7 +66,8 @@ it here first.
   blocks a new copy of a block's shape; ratchet tests keep the count of copies and layer violations from growing
   (ADR 0019). Recorded miss: `rule-in-two-places`, 10 defects (#8 to #148).
 - **Foundation never waits.** An item that stops rot (structure, reuse, one source of truth, a ratchet, decision
-  tracking) goes into the current release plan, never into the backlog. Recorded miss: the layer moves of ADR 0011
+  tracking) goes into the current release plan, never into the backlog. Found after the last plan of a release, it
+  goes into the first plan of the next release (Error budget). Recorded miss: the layer moves of ADR 0011
   (planned for 0.6.8, not done by 0.6.13, #147) and the patterns skill approved 01/12 sat in the backlog.
 - **Install skills, build the runner.** Outside skills are installed the normal way into `.claude/skills/` (any skill the user wants); the factory owns the workflows: which task uses which skill (the planner), the contracts and the code checks around them. Replaces "Hire workers" (Owner 10/12 evening). The idea to copy outside skills and agents into the harness and pin them was tried on 9 and 10 December 2026 and dropped, because it took long to build and needed endless checking.
 - **One source of rules.** A rule lives in one place: a skill or an agent. The roles of the runner load them and add
@@ -80,6 +81,49 @@ it here first.
   for it in the next release; at 3 rows with no test and no planned check (`planned: <version>` in the `Test`
   cell), `pnpm defects --check` fails in CI and the release does not merge. This entry is the one place of the
   rule.
+- **Error budget** — the rule that gives a release a border. The Owner asked for it on 24/12/2026. Before a release the
+  operator chat starts repairs only for blockers. It writes every other open finding down as a known limit, and new
+  work goes on. This entry is the one place of the rule.
+  - **Blocker** — an open finding that does harm in usual work. The harms: a wrong result; a line of the story report
+    that says a false thing about the result, the decisions or the money; lost work; a wrong record of who decided;
+    money over the limit; a red CI.
+  - A way past a guard that the release adds is a blocker also in a rare case, because a model can search for it on
+    purpose. A release does not make the protection weaker than the release before it. A way that an older release has
+    too is a known limit, and the list names these ways before its other lines.
+  - A gap of a hook with a wall behind it is a known limit (A hook catches mistakes). The wall counts when a probe
+    showed it on the machine of the release check, with the settings that the harness writes and with each entry that
+    README tells an Owner to add.
+  - Only the Owner lets a release go out with an open blocker, and names it. It then stands at the top of the list and
+    is the first task of the next plan.
+  - **Known limit** — every other open finding. Examples: a weak test of right code, noise, code that could be cleaner.
+    A rare case is one too, such as a failed write to the disk or a hand edit of git. For a warning of a reviewer, its
+    line in the list is the written reason why nobody repaired it (Review as triage).
+  - The operator chat sorts the open findings about what the release holds, and about the checks of this repository
+    that judge it. The sources: the review notes of the runs, the deep review and the open rows of `docs/defects.md`.
+    When a reader and the operator chat sort a finding differently, its line names the votes and the reason, and the
+    report names it to the Owner.
+  - The known limits stand in four places. `CHANGELOG.md` names the ones that a user of the package can meet. The text
+    of the pull request and the report of the operator chat to the Owner name the main ones. `docs/roadmap.md`, Known
+    limits, holds the list, one line each; a repaired line leaves it.
+  - The budget is at most 4 errors in the window, the time of the last 20 task runs. An error is one of three events: a
+    task run that stopped with `attempts-used` or `blocked`, or because a step failed; a blocker found after "done"; a
+    red CI after a push. A stop that asks about the rules, such as `old-test`, is no error. The window and the number 4
+    are start values of the operator chat: on 24/12, 16 of 20 task runs had no stop by an error. The Owner sets the
+    target.
+  - With more than 4 errors the budget is spent: the next plan holds only repairs. First a blocker that the Owner
+    accepted and the causes that repeat (the cause names of `docs/defects.md`), then the rest of the list. With 4 or
+    fewer, new work goes on and the list waits. Two kinds never wait: a cause that repeats (Cause) and an item that
+    stops rot (Foundation never waits).
+  - The count is of events with a consequence, never of findings. A reviewer model always finds something, so the
+    number of findings measures how hard the search was.
+  - A deep review, by subagents that the operator chat starts, runs once for a release, not after each plan. The checks
+    and reviews of the runner, and CI, judge each plan.
+  - Inside a run nothing changes: Review as triage holds.
+  - A model does not judge its own budget. Today the operator chat counts the errors at the end of each plan, from the
+    journals, CI and the list of findings. It writes the state into `docs/roadmap.md`, Known limits, and the retro of a
+    release repeats it. The program does not count them yet.
+  - Recorded miss: defect 270. Every finding of a review went into a second plan, 26 rows with about 5 blockers, and the
+    release took a second day.
 - **The harness is stack-agnostic.** Stack-specific settings live in `.claude/gates.json`; fixed checks that
   are the same for every project live in the hooks, so `update` can deliver them.
 
@@ -691,8 +735,9 @@ metrics tables use them. Each entry describes the driver as it was; nothing belo
   chat; `human`) and `ground` (`policy`: the Owner's policy; `human`: the human's word). The operator chat passes
   them with `run --resume --by … --ground …`; a terminal answer is `human`/`human`. An unknown source stays absent.
 - **Driver SLO** — a target for a share of good runs or tasks over a window, the last 20 runs of a mode — for
-  example "75 % of tasks pass on the first attempt". The gap between the target and 100 % is the error budget;
-  when it is spent, new features wait and the driver's reliability is fixed first.
+  example "75 % of tasks pass on the first attempt". The gap between the target and 100 % was the error budget of the
+  old driver; when it was spent, new features waited and the driver's reliability was fixed first. The rule in force
+  today: Ideas, Error budget.
 - **Throughput** — how much work the driver does for its time and money: tasks per hour of work, cost per task,
   minutes a run waited for a human, plan estimate against actual time. Release sizes come from it.
 - **Rework** — work the driver does again on a task: every step entry of a task from its second `implement` entry
