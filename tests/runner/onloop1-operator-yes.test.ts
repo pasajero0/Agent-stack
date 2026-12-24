@@ -11,7 +11,7 @@ import { cleanProjects, type Json } from "./fixtures.js";
 import { commitFile, gatedRepo, handJournal, ID, ID2, runLine } from "./gate-fixtures.js";
 import { cleanFakes, doneWith, fake, reviewWith, roleRepo } from "./role-fixtures.js";
 import { commitFiles, forge, refusedResume } from "./resume-more-fixtures.js";
-import { folderBytes, journalLines, launch, resume, RID, stateOf } from "./resume-fixtures.js";
+import { folderBytes, journalLines, journalOf, launch, resume, RID, stateOf } from "./resume-fixtures.js";
 import { PLAN_ID, story, storyRepo } from "./story-fixtures.js";
 
 afterEach(() => {
@@ -255,9 +255,12 @@ describe("onloop1 AC-9: the callers that are no operator chat", () => {
 
   it("onloop1 AC-9: resume --popup with AGENT_STACK_RUN set is refused with a full list, and nothing is written", async () => {
     const dir = await stoppedRun(["accept", "allow-test", "accept-norm"]);
+    const files = [journalOf(dir), join(dir, ".agents/accepted", `${RID}.tests.json`), join(dir, ".agents/accepted/norms.json")];
+    const read = (): (string | null)[] => files.map((f) => (existsSync(f) ? readFileSync(f, "utf8") : null));
+    const before = read();
     const text = await refusedResume(dir, ALLOW, { io: { human: RUN, tty: false } });
     expect(text).toContain("AGENT_STACK_RUN is set here");
-    expect(RID).toMatch(/^r-/);
+    expect(read()).toEqual(before);
   });
 });
 

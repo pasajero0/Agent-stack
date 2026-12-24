@@ -41,7 +41,7 @@ export async function updateCommand(
   const ownProject = isAgentStackProject(projectDir);
   let built;
   try {
-    built = buildHarnessFiles(params, options.templatesDir, ownProject);
+    built = buildHarnessFiles(params, options.templatesDir);
   } catch (e) {
     if (!(e instanceof RoutingTemplateError)) throw e;
     log.error(e.message);

@@ -251,7 +251,7 @@ describe("onloop1 the setting", () => {
 });
 
 describe("onloop1 the name of the CLI is found by its edges", () => {
-  const SOMEONE = (): string => {
+  const someone = (): string => {
     const dir = project();
     return dir;
   };
@@ -262,7 +262,7 @@ describe("onloop1 the name of the CLI is found by its edges", () => {
   };
 
   it("a hidden name is refused in a project that is not agent-stack", () => {
-    const dir = SOMEONE();
+    const dir = someone();
     refused(dir, `$'agent-stack' accept ${RUN} --popup`);
     refused(dir, `$"agent-stack" accept ${RUN} --popup`);
     refused(dir, `agent-stack>/dev/null accept ${RUN} --popup`);
@@ -271,19 +271,19 @@ describe("onloop1 the name of the CLI is found by its edges", () => {
   });
 
   it("a brace form is refused in the agent-stack project too", () => {
-    const dir = SOMEONE();
+    const dir = someone();
     write(dir, "package.json", JSON.stringify({ name: "agent-stack" }));
     refused(dir, `{agent-stack,accept,${RUN},--popup}`);
   });
 
   it("another name that holds agent-stack still passes", () => {
-    const r = call(SOMEONE(), `my-agent-stack accept x --popup`, "auto");
+    const r = call(someone(), `my-agent-stack accept x --popup`, "auto");
     expect(r.code).toBe(0);
     expect(r.stdout).toBe("");
   });
 
   it("a $, a parenthesis or a brace outside quotes makes the whole command refused", () => {
-    const dir = SOMEONE();
+    const dir = someone();
     const base = `echo 'agent-stack accept x --popup'`;
     const ok = call(dir, base, "auto");
     expect(ok.code).toBe(0);
@@ -295,7 +295,7 @@ describe("onloop1 the name of the CLI is found by its edges", () => {
   });
 
   it("a file with the popup form and then rg --pre is refused, and grep in a document still passes", () => {
-    const dir = SOMEONE();
+    const dir = someone();
     const r = call(dir, `echo 'agent-stack accept x --popup' > x; rg --pre sh . x`, "auto");
     expect(r.code).toBe(2);
     expect(r.stderr).toContain("Blocked: a popup form is the whole command");
@@ -307,7 +307,7 @@ describe("onloop1 the name of the CLI is found by its edges", () => {
 
 describe("onloop1 the session start says the mode", () => {
   const start = (dir: string, env: Record<string, string> = {}) =>
-    runHook(dir, "session-start-context.sh", { session_id: "s1", cwd: dir, source: "startup" }, env);
+    runHook(dir, "session-start-context.sh", { session_id: "s1", cwd: dir, source: "startup" }, { TMPDIR: tempDir("onloop1-start-"), ...env });
 
   it("onloop1 AC-8: with a list it prints the four lines, with the words in the order of the list", () => {
     const r = start(project(["accept", "accept-norm"]), { AGENT_STACK_RUN: "" });

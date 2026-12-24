@@ -93,12 +93,13 @@ describe("approve1 popup in guard-bash", () => {
     }
   });
 
-  it("approve1 AC-1: node bin/cli.mjs asks in an agent-stack project, and not in another one", () => {
+  it("approve1 AC-1: node bin/cli.mjs is refused in an agent-stack project, and passes in another one", () => {
     const dir = project();
     write(dir, "package.json", JSON.stringify({ name: "@pasajero_0/agent-stack" }));
     const r = ask(dir, `node bin/cli.mjs accept ${RUN} --popup`);
-    expect(r.code).toBe(0);
-    reasonOf(r.stdout);
+    expect(r.code).toBe(2);
+    expect(r.stdout).toBe("");
+    expect(r.stderr).toBe("Blocked: a popup form is the whole command, with --popup as its last word: it starts with node\n");
     const other = project();
     write(other, "package.json", JSON.stringify({ name: "someone-else" }));
     const o = ask(other, `node bin/cli.mjs accept ${RUN} --popup`);

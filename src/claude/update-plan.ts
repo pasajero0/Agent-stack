@@ -161,7 +161,7 @@ export function planUpdate(
     }
     if (f.path === SETTINGS) {
       const writes = builtWritePaths(f.content);
-      f = { ...f, content: withDomains(f.content, source.domains, options.ownProject) };
+      f = { ...f, content: withDomains(f.content, source.domains) };
       nextSandbox = generatedSandbox(source.domains, writes);
     }
     if (f.path === SETTINGS && existsSync(full)) {
@@ -177,7 +177,7 @@ export function planUpdate(
         continue;
       }
       const settings = keepUserSettings(raw, merged.content, before.generatedAllow, before.generatedPermissions);
-      const sandbox = mergeSandbox(raw, settings.content, before.generatedSandbox);
+      const sandbox = mergeSandbox(raw, settings.content, before.generatedSandbox, options.ownProject);
       plan.customSettings = [...settings.kept, ...sandbox.kept];
       plan.permissionLines = settings.lines;
       plan.sandboxLines = sandbox.lines;

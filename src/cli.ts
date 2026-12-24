@@ -113,7 +113,7 @@ program
 
 program
   .command("accept")
-  .description("Accept a finished run of the runner, so a gated workflow can start after it; a human runs it in their own terminal")
+  .description("Accept a finished run of the runner, so a gated workflow can start after it; a human runs it in their own terminal or, in the operator chat, agent-stack accept <run-id> --popup")
   .argument("<run-id>", "the id of a run that ended done with a commit")
   .option("--yes", "do not ask: the human has read what the run made (needed when there is no terminal)")
   .option("--popup", "the yes was given in the popup of Claude Code (the operator chat)")

@@ -90,11 +90,10 @@ export interface SandboxBlock {
   excludedCommands: string[];
 }
 
-/** The popup forms leave the sandbox (approve1); agent-stack's own project runs its built CLI instead. */
+/** The popup forms leave the sandbox (approve1). */
 const POPUP_COMMANDS = ["agent-stack accept * --popup", "agent-stack resume * --popup"];
-const OWN_POPUP_COMMANDS = ["node bin/cli.mjs accept * --popup", "node bin/cli.mjs resume * --popup"];
 
-export function buildSandboxBlock(domains: readonly string[], writePaths: readonly string[] = [], ownProject = false): SandboxBlock {
+export function buildSandboxBlock(domains: readonly string[], writePaths: readonly string[] = []): SandboxBlock {
   return {
     enabled: true,
     allowUnsandboxedCommands: false,
@@ -105,7 +104,7 @@ export function buildSandboxBlock(domains: readonly string[], writePaths: readon
       ...(writePaths.length ? { allowWrite: [...writePaths] } : {}),
     },
     network: { allowedDomains: [...domains] },
-    excludedCommands: [...(ownProject ? OWN_POPUP_COMMANDS : POPUP_COMMANDS)],
+    excludedCommands: [...POPUP_COMMANDS],
   };
 }
 
@@ -152,9 +151,9 @@ export function generatedSandbox(domains: readonly string[], writePaths: readonl
 }
 
 /** A built settings.json with its sandbox block rebuilt for `domains`; the key keeps its place. */
-export function withDomains(settings: string, domains: readonly string[], ownProject = false): string {
+export function withDomains(settings: string, domains: readonly string[]): string {
   const s = JSON.parse(settings) as Record<string, unknown>;
   const old = isRecord(s.sandbox) && isRecord(s.sandbox.filesystem) ? s.sandbox.filesystem.allowWrite : undefined;
-  s.sandbox = buildSandboxBlock(domains, strings(old), ownProject);
+  s.sandbox = buildSandboxBlock(domains, strings(old));
   return JSON.stringify(s, null, 2) + "\n";
 }

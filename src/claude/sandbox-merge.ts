@@ -113,8 +113,11 @@ function mergeDenyWrite(user: Record<string, unknown>, harness: readonly string[
   return mergeList(list, harness.filter((h) => !removed.includes(h)), before, path, r.entries.filesystem);
 }
 
+/** The two entries that an earlier version wrote in the project of agent-stack. */
+const OLD_OWN_POPUP = ["node bin/cli.mjs accept * --popup", "node bin/cli.mjs resume * --popup"];
+
 /** `sandbox.excludedCommands`, as denyRead: absent → the harness entries; not a list → them and a "replaced" line. */
-function mergeExcluded(user: Record<string, unknown>, harness: readonly string[], r: MergeReport): unknown[] {
+function mergeExcluded(user: Record<string, unknown>, harness: readonly string[], r: MergeReport, ownProject = false): unknown[] {
   const path = "sandbox.excludedCommands";
   if (!Object.hasOwn(user, "excludedCommands")) return [...harness];
   const list = user.excludedCommands;
@@ -122,7 +125,9 @@ function mergeExcluded(user: Record<string, unknown>, harness: readonly string[]
     r.replaced.lists.push(replaced(path, "a list"));
     return [...harness];
   }
-  return mergeList(list, harness, [], path, r.excluded);
+  // In agent-stack's own project the two old local-build entries are ours of an earlier version: they go out.
+  const before = ownProject ? OLD_OWN_POPUP : [];
+  return mergeList(list, harness, before, path, r.excluded);
 }
 
 /**
@@ -157,7 +162,8 @@ function mergeAllowWrite(user: Record<string, unknown>, harness: readonly string
 export function mergeSandbox(
   existing: string,
   merged: string,
-  before: GeneratedSandbox
+  before: GeneratedSandbox,
+  ownProject = false
 ): { content: string; kept: string[]; lines: SandboxLine[] } {
   const none = { content: merged, kept: [], lines: [] };
   let old: unknown;
@@ -204,7 +210,7 @@ export function mergeSandbox(
   mergeAllowWrite(user, writes, before.allowWrite ?? [], fsOut, r);
   out.filesystem = fsOut;
   out.network = mergePlace(user, "network", harness.network.allowedDomains, before.allowedDomains, r);
-  out.excludedCommands = mergeExcluded(user, harness.excludedCommands, r);
+  out.excludedCommands = mergeExcluded(user, harness.excludedCommands, r, ownProject);
   for (const [k, v] of Object.entries(user)) {
     if (Object.hasOwn(out, k) || k === "__proto__") continue;
     out[k] = v;

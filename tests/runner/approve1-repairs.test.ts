@@ -69,7 +69,7 @@ describe("approve1 repairs: an allowed old test closes its question", () => {
     return answer["warnings"] as string[];
   };
 
-  it("approve1 AC-1: after --allow-test the question that names the allowed file is not open, every other question stays", async () => {
+  it("after --allow-test the question that names the allowed file is not open, every other question stays", async () => {
     const dir = await asked();
     await resume(dir, { implementer: [writes(dir)] }, { allowTest: ["a.test.js"] });
     const warnings = lastWarnings(dir);
@@ -77,7 +77,7 @@ describe("approve1 repairs: an allowed old test closes its question", () => {
     expect(warnings).toContain(OTHER);
   });
 
-  it("approve1 AC-1: with no --allow-test both questions stay open", async () => {
+  it("with no --allow-test both questions stay open", async () => {
     const dir = await asked();
     await resume(dir, { implementer: [writes(dir)] }, {});
     const warnings = lastWarnings(dir);

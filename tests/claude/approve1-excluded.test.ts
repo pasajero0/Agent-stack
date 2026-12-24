@@ -10,7 +10,6 @@ import { pinPlatform } from "./pin-platform.js";
 pinPlatform();
 
 const PLAIN = ["agent-stack accept * --popup", "agent-stack resume * --popup"];
-const OWN = ["node bin/cli.mjs accept * --popup", "node bin/cli.mjs resume * --popup"];
 const COLOUR = new RegExp("\\u001b\\[[0-9;]*m", "g");
 const KEPT = "  kept your setting in settings.json — ";
 
@@ -69,12 +68,12 @@ describe("approve1: excludedCommands written", () => {
     expect(sandbox().excludedCommands).toEqual(PLAIN);
   });
 
-  it("approve1 AC-5: generate and update in agent-stack's own project write the node bin/cli.mjs entries", async () => {
+  it("approve1 AC-5: generate and update in agent-stack's own project write the two agent-stack entries", async () => {
     for (const name of ["@pasajero_0/agent-stack", "agent-stack"]) {
       await start({ name });
-      expect(sandbox().excludedCommands).toEqual(OWN);
+      expect(sandbox().excludedCommands).toEqual(PLAIN);
       await updateCommand();
-      expect(sandbox().excludedCommands).toEqual(OWN);
+      expect(sandbox().excludedCommands).toEqual(PLAIN);
     }
   });
 

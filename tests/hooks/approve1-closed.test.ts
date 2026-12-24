@@ -60,7 +60,7 @@ describe("approve1 closed rule of guard-bash", () => {
 
   it("approve1 AC-16: the exact forms still ask", () => {
     const dir = project();
-    for (const cmd of [`agent-stack accept ${RUN} --popup`, `agent-stack resume ${RUN} --more-usd 5 --popup`, `node bin/cli.mjs accept ${RUN} --popup`]) {
+    for (const cmd of [`agent-stack accept ${RUN} --popup`, `agent-stack resume ${RUN} --more-usd 5 --popup`]) {
       const r = run(dir, cmd);
       expect(r.code, cmd).toBe(0);
       expect(r.stdout, cmd).toContain('"ask"');

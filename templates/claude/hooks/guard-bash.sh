@@ -359,8 +359,6 @@ popup_try() { # popup_try <part> — a part that names a command of the CLI and 
   w=${PW[0]:-}
   if [ "$w" = agent-stack ]; then
     i=1
-  elif [ "$w" = node ] && [ "${PW[1]:-}" = bin/cli.mjs ] && agent_stack_project; then
-    i=2
   else
     popup_short "$w"
     popup_refuse "it starts with $PS"
@@ -555,9 +553,9 @@ if [[ $cmd_plain == *--popup* ]]; then popup_closed; fi
 
 cmd_mutate=$(printf '%s' "$cmd_joined" | tr '\n' '\001' | quote_cut drop | tr '\001' ';')
 while IFS= read -r seg; do
-  hit=""
+  hit="" by_name=""
   if printf '%s' "$seg" | grep -Eq "${CMD_START}${MUTATE_ENVOPTS}${MUTATE_RUNNER}${MUTATE_NAME}${MUTATE_END}"; then
-    hit=1
+    hit=1 by_name=1
   else
     case "$seg" in
       *bin/cli.mjs*)
@@ -580,12 +578,12 @@ while IFS= read -r seg; do
       *resume*) what="a decision of a human on a stopped run (an old test that may change, or a code norm that is accepted)" ;;
       *accept*) what="the acceptance mark of a human" ;;
     esac
-    # In the operator chat (no agent_id, no run variable) `accept` and `resume` have a popup form: the line says so (AC-10).
+    # In the operator chat (no agent_id, no run variable) `accept` and `resume` have a popup form: the line says so (AC-10); the hint is only for a hit of the name `agent-stack`.
     hint=""
     case "$verb" in
       *accept* | *resume*)
         popup_input
-        if [ -z "$P_AGENT" ] && [ -z "${AGENT_STACK_RUN:-}" ] && [ -z "${AGENT_STACK_OWNER:-}" ]; then
+        if [ -n "$by_name" ] && [ -z "$P_AGENT" ] && [ -z "${AGENT_STACK_RUN:-}" ] && [ -z "${AGENT_STACK_OWNER:-}" ]; then
           hint=" or, in the operator chat, add --popup to the same command"
         fi ;;
     esac

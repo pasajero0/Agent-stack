@@ -79,7 +79,7 @@ done
 for cand in "$rel_lc" "$txt_lc"; do
   case "$cand" in
     .agents/accepted|.agents/accepted/*|*/.agents/accepted|*/.agents/accepted/*)
-      echo "Blocked: $rel is an acceptance mark — only a human accepts a run, in their own terminal: agent-stack accept <run-id>. Say in the report which run waits." >&2
+      echo "Blocked: $rel is an acceptance mark — only a human accepts a run, in their own terminal: agent-stack accept <run-id> or, in the operator chat, agent-stack accept <run-id> --popup. Say in the report which run waits." >&2
       exit 2
       ;;
   esac

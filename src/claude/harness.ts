@@ -13,7 +13,6 @@ import { HOOKS_BLOCK } from "./hooks-block.js";
 import { MANIFEST, manifestContent, sha256, tracked } from "./update-plan.js";
 import { buildSandboxBlock, detectedDomains, detectedWritePaths, generatedSandbox } from "./sandbox.js";
 import { ASK_ENTRIES, DENY_ENTRIES } from "./permissions.js";
-import { isAgentStackProject } from "./own-project.js";
 import { ensureAcceptedDir, installSwitchboard, writeSchemas } from "./switchboard-default.js";
 
 // The update planning lives in update-plan.ts; these names stay importable from here.
@@ -90,7 +89,7 @@ function walk(dir: string): string[] {
   return out;
 }
 
-function buildSettings(p: HarnessParams, ownProject = false): string {
+function buildSettings(p: HarnessParams): string {
   const allow = [
     ...p.commands.map((c) => `Bash(${c}:*)`),
     "Bash(git status:*)",
@@ -105,7 +104,7 @@ function buildSettings(p: HarnessParams, ownProject = false): string {
   const settings = {
     $schema: "https://json.schemastore.org/claude-code-settings.json",
     permissions: { allow, deny: [...DENY_ENTRIES], ask: [...ASK_ENTRIES] },
-    sandbox: buildSandboxBlock(detectedDomains(p.packageManager, p.forgeCli), detectedWritePaths(p.packageManager), ownProject),
+    sandbox: buildSandboxBlock(detectedDomains(p.packageManager, p.forgeCli), detectedWritePaths(p.packageManager)),
     hooks: HOOKS_BLOCK,
   };
   return JSON.stringify(settings, null, 2) + "\n";
@@ -182,7 +181,7 @@ One folder per stage under \`${p.docsDir}specs/\`. Each \`SPEC.md\` lists the AD
 }
 
 /** Build the full harness file set (pure — no IO side effects on the target). */
-export function buildHarnessFiles(params: HarnessParams, templatesDir?: string, ownProject = false): GeneratedFile[] {
+export function buildHarnessFiles(params: HarnessParams, templatesDir?: string): GeneratedFile[] {
   const root = templatesDir ?? templatesRoot();
   const routing = loadDefaultRouting(root); // first: a broken template stops before anything is built
   const files: GeneratedFile[] = [];
@@ -194,7 +193,7 @@ export function buildHarnessFiles(params: HarnessParams, templatesDir?: string, 
     files.push({ path: posix.join(".claude", rel), content, action: "create" });
   }
 
-  files.push({ path: ".claude/settings.json", content: buildSettings(params, ownProject), action: "create" });
+  files.push({ path: ".claude/settings.json", content: buildSettings(params), action: "create" });
   files.push({
     path: ".claude/settings.local.json",
     content: buildSettingsLocal(params),
@@ -276,7 +275,7 @@ async function removeEmptyFolders(projectDir: string, path: string): Promise<voi
 /** Detect params, build the harness, write it to disk. */
 export async function emitHarness(projectDir: string, templatesDir?: string): Promise<GeneratedFile[]> {
   const params = await detectHarnessParams(projectDir);
-  const files = buildHarnessFiles(params, templatesDir, isAgentStackProject(projectDir));
+  const files = buildHarnessFiles(params, templatesDir);
   await writeHarnessFiles(projectDir, files);
   // The default switchboard comes after gates.json, whose commands it follows; an existing folder is the human's.
   for (const p of await installSwitchboard(projectDir)) log.success(p);

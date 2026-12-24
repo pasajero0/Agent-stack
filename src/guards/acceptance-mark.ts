@@ -52,7 +52,7 @@ function isMark(data: unknown, id: string): data is Mark {
 /** The mark of the run `id`, or why it cannot be used. */
 export function readMark(dir: string, id: string): { mark: Mark } | { why: string } {
   const path = markPath(dir, id);
-  if (!existsSync(path)) return { why: `run ${id} is not accepted: ${ACCEPTED_DIR}/${id}.json is missing; the human runs: agent-stack accept ${id}` };
+  if (!existsSync(path)) return { why: `run ${id} is not accepted: ${ACCEPTED_DIR}/${id}.json is missing; the human runs: agent-stack accept ${id} or, in the operator chat, agent-stack accept ${id} --popup` };
   let data: unknown;
   try {
     data = JSON.parse(readFileSync(path, "utf8"));
@@ -123,7 +123,7 @@ export function gateCheck(dir: string, workflow: string, after: string[] | undef
     return given === undefined ? { mark: null } : { problems: [`--after is given, but the workflow "${workflow}" has no gate; leave out --after`] };
   }
   if (given === undefined) {
-    return { problems: [`the workflow "${workflow}" starts only after a human accepted a run of: ${after.join(", ")}; the human runs agent-stack accept <run-id> in their own terminal, then start with --after <run-id>`] };
+    return { problems: [`the workflow "${workflow}" starts only after a human accepted a run of: ${after.join(", ")}; the human runs agent-stack accept <run-id> in their own terminal or, in the operator chat, agent-stack accept <run-id> --popup, then start with --after <run-id>`] };
   }
   if (!isRunId(given)) return { problems: [`--after "${given}" is not a run id of the form r-<yyyymmdd>-<hhmmss>`] };
   const read = readMark(dir, given);
