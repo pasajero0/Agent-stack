@@ -3,7 +3,9 @@
  * text, then the file `story-<plan-run-id>.report.md`. The facts come from the journals, git and the state; nothing here calls a model,
  * and nothing thrown leaves `reportLine`: what cannot be read becomes a line of the report, or the warning that it was not written.
  */
+import { existsSync } from "node:fs";
 import { join, posix } from "node:path";
+import { markPath } from "../guards/acceptance-mark.js";
 import { isRunId } from "../shared/run-id.js";
 import { isRecord } from "../utils/is-record.js";
 import { WORKFLOW_RUNS_DIR } from "../journal/run-folder.js";
@@ -45,11 +47,24 @@ const minutesText = (s: number | null): string => (s === null ? NOT_KNOWN : `${(
 
 const costText = (d: number | null): string => (d === null ? NOT_KNOWN : `$${d.toFixed(2)}`);
 
-const workedOf = (facts: RunFact[]): Worked => ({ minutes: minutesText(sum(facts.map((f) => f.seconds))), cost: costText(sum(facts.map((f) => f.dollars))) });
+/** The cost of more runs: the costs of their step lines in one list, in order, and `toFixed(2)` once, as `story-done.ts` does. */
+function costOfRuns(facts: RunFact[]): string {
+  const lists = facts.map((f) => f.costs);
+  if (lists.length === 0 || lists.some((l) => l === null)) return NOT_KNOWN;
+  return `$${lists.flatMap((l) => l ?? []).reduce((a, c) => a + c, 0).toFixed(2)}`;
+}
+
+const workedOf = (facts: RunFact[]): Worked => ({ minutes: minutesText(sum(facts.map((f) => f.seconds))), cost: costOfRuns(facts) });
 
 const fact = (k: Known, id: string): RunFact => k.facts.get(id) ?? runFact(k.input.dir, id);
 
 const viewOf = (k: Known, id: string): RunView => k.views[id] ?? { kind: "none" };
+
+/** The commits of a run: those of its step lines, then those of its view when it is `done`, each once. */
+function commitsOfRun(k: Known, id: string): string[] {
+  const v = viewOf(k, id);
+  return [...new Set([...fact(k, id).commits, ...(v.kind === "done" ? v.commits : [])])];
+}
 
 /** The word of a run that is open: from the last answer line of its journal. */
 function openWord(f: RunFact): string {
@@ -75,7 +90,7 @@ function wordOf(view: RunView, f: RunFact): string {
     case "none":
       return "did not start";
     default:
-      return openWord(f);
+      return view.killed === true ? "ended with no answer" : openWord(f);
   }
 }
 
@@ -87,7 +102,7 @@ function taskFact(k: Known, t: StoryTask): TaskFact {
   if (newest === undefined) return { ...base, word: "not started", commits: [], runs: [] };
   const word = wordOf(viewOf(k, newest.id), fact(k, newest.id));
   const started = runs.filter((r) => viewOf(k, r.id).kind !== "none");
-  const commits = [...new Set(runs.flatMap((r) => fact(k, r.id).commits))];
+  const commits = [...new Set(runs.flatMap((r) => commitsOfRun(k, r.id)))];
   return { ...base, word, commits, runs: runs.map((r) => r.id), ...(started.length === 0 ? {} : workedOf(started.map((r) => fact(k, r.id)))) };
 }
 
@@ -107,11 +122,14 @@ function endNotRun(k: Known): StoryFacts["endNotRun"] {
 }
 
 /** What could not be read, per run: the reason of the journal, or a journal that is missing for a run that started. */
-function problemsOf(k: Known, ids: string[]): string[] {
+function problemsOf(k: Known, ids: string[], accepted: string[]): string[] {
   return ids.flatMap((id) => {
     const f = fact(k, id);
-    const missing = f.missing && viewOf(k, id).kind !== "none" ? ["its journal is missing"] : [];
-    return [...missing, ...f.problems].map((p) => `${id}: ${p}`);
+    // The plan run and the spec run have no view: their journal and their acceptance mark must be there.
+    const gate = accepted.includes(id);
+    const missing = f.missing && (gate || viewOf(k, id).kind !== "none") ? ["its journal is missing"] : [];
+    const mark = gate && !existsSync(markPath(k.input.dir, id)) ? ["its acceptance mark is missing"] : [];
+    return [...missing, ...mark, ...f.problems].map((p) => `${id}: ${p}`);
   });
 }
 
@@ -143,13 +161,21 @@ function scanRuns(k: Known, specId: string | null): ScanRun[] {
   ];
 }
 
+/** The label of each run of the story and of each forgotten run, by id. */
+function labelsById(k: Known): Record<string, string> {
+  const byId: Record<string, string> = {};
+  for (const r of k.input.st.runs) byId[r.id] = labelOf(r, false);
+  for (const r of k.forgotten) byId[r.id] = labelOf(r, true);
+  return byId;
+}
+
 function undoOf(k: Known, specFact: RunFact | null): StoryFacts["undo"] {
   const { input } = k;
   const made: Made[] = [
-    ...input.st.runs.flatMap((r) => fact(k, r.id).commits.map((sha) => ({ sha, label: labelOf(r, false) }))),
-    ...k.forgotten.flatMap((r) => fact(k, r.id).commits.map((sha) => ({ sha, label: labelOf(r, true) }))),
+    ...input.st.runs.flatMap((r) => commitsOfRun(k, r.id).map((sha) => ({ sha, label: labelOf(r, false) }))),
+    ...k.forgotten.flatMap((r) => commitsOfRun(k, r.id).map((sha) => ({ sha, label: labelOf(r, true) }))),
   ];
-  const found = storyCommits(input.dir, input.st.began, made, [input.st.plan, ...(specFact === null ? [] : [specFact.id]), ...input.st.runs.map((r) => r.id), ...k.forgotten.map((r) => r.id)]);
+  const found = storyCommits(input.dir, input.st.began, made, { byId: labelsById(k), byHand: [input.st.plan, ...(specFact === null ? [] : [specFact.id])] });
   const spec = specFact?.commits.at(-1) ?? (typeof specFact?.answer?.["commit"] === "string" ? specFact.answer["commit"] : null);
   return {
     began: input.st.began,
@@ -200,14 +226,14 @@ function storyFacts(input: ReportInput): StoryFacts {
     done: tasks.filter((t) => t.word === "done" || t.word === "done by hand").length,
     byHand: tasks.filter((t) => t.word === "done by hand").length,
     others: otherRuns(k),
-    story: { ...workedOf(started.map((id) => fact(k, id))), runs: started.length,forgotten: k.forgotten.filter((r) => started.includes(r.id)).length },
+    story: { ...workedOf(started.map((id) => fact(k, id))), runs: started.length, forgotten: k.forgotten.filter((r) => started.includes(r.id)).length },
     plan: workedOf([fact(k, st.plan)]),
     spec: specId === null ? null : { id: specId, ...workedOf([fact(k, specId)]) },
     notRunAtEnd: notRun(plan),
     endNotRun: endNotRun(k),
     handTasks: st.byHand,
     noGuarantee: unguarded,
-    problems: [...problemsOf(k, allIds), ...told.problems],
+    problems: [...problemsOf(k, allIds, [st.plan, ...(specId === null ? [] : [specId])]), ...told.problems],
     warned: warnedOf(k, allIds),
     undo: undoOf(k, specId === null ? null : fact(k, specId)),
   };

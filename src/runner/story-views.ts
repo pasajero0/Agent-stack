@@ -50,7 +50,7 @@ function ofDone(dir: string, run: StoryRun, state: RunState, given: Given): RunV
 function ofOpen(dir: string, id: string, state: RunState): RunView {
   if (state.status !== "running") return { kind: "open" };
   const lock = readLock(dir);
-  return lock !== null && lock.id === id && pidAlive(lock.pid) ? { kind: "alive", pid: lock.pid } : { kind: "open" };
+  return lock !== null && lock.id === id && pidAlive(lock.pid) ? { kind: "alive", pid: lock.pid } : { kind: "open", killed: true };
 }
 
 function viewOf(dir: string, run: StoryRun, given: Given): RunView {

@@ -1,7 +1,7 @@
 /** What the journal of one run says, for the story report: the minutes, the cost, the commits, the answer line and what could not be read. Never throws. */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { costText, QUESTION_PREFIX } from "../journal/journal.js";
+import { QUESTION_PREFIX } from "../journal/journal.js";
 import { readJournal } from "../journal/read-journal.js";
 import { runFolder } from "../journal/run-folder.js";
 import { textsOf } from "../shared/is-texts.js";
@@ -14,8 +14,8 @@ export interface RunFact {
   /** No journal file. */
   missing: boolean;
   seconds: number | null;
-  /** The cost in dollars; null when it is not known. */
-  dollars: number | null;
+  /** The costs of the role steps in dollars, in order, not rounded; null when the cost is not known. */
+  costs: number[] | null;
   /** The commits of the step lines, in order, each once. */
   commits: string[];
   steps: Record<string, unknown>[];
@@ -42,15 +42,16 @@ function countable(s: Record<string, unknown>): boolean {
   return typeof role === "string" && isNum(s["cost"]) && isNum(s["calls"]);
 }
 
-/** The cost of the step lines in dollars; null when a line has no good field, or `costText` gives no dollar amount. */
-function dollarsOf(steps: Record<string, unknown>[]): number | null {
+/** The costs of the role steps, in order, not rounded; null when there is no step line, a line has no good field, or costText gives no dollar amount. */
+function costsOf(steps: Record<string, unknown>[]): number[] | null {
   if (steps.length === 0 || !steps.every(countable)) return null;
-  const counted = steps.map((s) => ({ role: s["role"] as string | null, cost: s["cost"] as number | null, calls: s["calls"] as number | null, seconds: 0 }));
-  const m = /^\$(\d+(?:\.\d+)?)$/.exec(costText(counted));
-  return m === null ? null : Number(m[1]);
+  const costs = steps.flatMap((s) => (s["role"] === null ? [] : [s["cost"] as number]));
+  // costText gives a dollar amount only for a sum that is not negative and has no exponent.
+  const total = costs.reduce((a, c) => a + c, 0);
+  return total >= 0 && total < 1e21 ? costs : null;
 }
 
-const empty = (id: string, over: Partial<RunFact>): RunFact => ({ id, lines: [], missing: false, seconds: null, dollars: null, commits: [], steps: [], answer: null, warnings: [], noGuarantee: false, problems: [], ...over });
+const empty = (id: string, over: Partial<RunFact>): RunFact => ({ id, lines: [], missing: false, seconds: null, costs: null, commits: [], steps: [], answer: null, warnings: [], noGuarantee: false, problems: [], ...over });
 
 export function runFact(dir: string, id: string): RunFact {
   const file = join(runFolder(dir, id), "journal.jsonl");
@@ -65,6 +66,7 @@ export function runFact(dir: string, id: string): RunFact {
   const answer = read.lines.filter((l) => l["type"] === "answer").at(-1) ?? null;
   const commits = [...new Set(steps.flatMap((s) => (typeof s["commit"] === "string" ? [s["commit"]] : [])))];
   const warnings = [...new Set(textsOf(answer?.["warnings"]).filter((w) => !w.startsWith(QUESTION_PREFIX) && !isReviewNote(w)))];
+  const unguarded = answer?.["guaranteed"] === false || read.lines.some((l) => l["type"] === "start" && l["guaranteed"] === false);
   const lost = read.bad === 0 ? [] : [`${read.bad} ${read.bad === 1 ? "line" : "lines"} of its journal cannot be read`];
-  return { id, lines: read.lines, missing: false, seconds: secondsOf(steps), dollars: dollarsOf(steps), commits, steps, answer, warnings, noGuarantee: answer?.["guaranteed"] === false, problems: lost };
+  return { id, lines: read.lines, missing: false, seconds: secondsOf(steps), costs: costsOf(steps), commits, steps, answer, warnings, noGuarantee: unguarded, problems: lost };
 }

@@ -329,7 +329,7 @@ Layer: helpers take nothing
 - `glob-match.ts` — The glob matcher of the check configs and of the lint file patterns.
 - `is-record.ts` — A plain object: not null, not an array.
 - `logger.ts` — The console output helpers: coloured log lines, the banner and the spinner.
-- `one-line.ts` — A text on one line: each control character, a line break included, is a space.
+- `one-line.ts` — A text on one line: each unsafe character (a control character, a line break, U+2028, U+2029, a bidi control) is a space.
 - `out-of.ts` — The line writer of a command: its `out` option, else `console.log`.
 - `pid-alive.ts` — Is a process with this pid there?
 - `shell.ts` — Helpers to run shell commands and to check that a command exists.

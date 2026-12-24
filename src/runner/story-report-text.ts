@@ -23,7 +23,7 @@ function head(f: StoryFacts): string[] {
   return [
     `# Report of the story ${f.planId}`,
     "",
-    `- result: ${f.result}`,
+    `- result: ${oneLine(f.result)}`,
     `- branch: ${oneLine(f.branch)}; the runner did not push it`,
     `- tasks: ${f.done} of ${f.tasks.length} done${hand}`,
     `- story: ${worked(f.story)}, ${plural(f.story.runs, "run", "runs")}${forgotten}`,

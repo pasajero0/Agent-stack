@@ -27,7 +27,7 @@ export type RunView =
   /** The state says done, but it leaves out other commands, or has another review base, than the story gave. */
   | { kind: "differs"; what: string }
   /** Stopped, aborted, or killed: nobody went on with it. */
-  | { kind: "open" }
+  | { kind: "open"; /** The state says `running` and no live process holds the lock for it. */ killed?: true }
   /** At work in another process. */
   | { kind: "alive"; pid: number }
   /** The state file is there and cannot be used (or the state of a run that ended done was not written). Never "no state". */
