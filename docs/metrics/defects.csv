@@ -274,3 +274,5 @@ format,number,date,cause,class,guarded,release,escaped
 1,273,24/12,platform-not-checked-live,process,no,,no
 1,274,24/12,partial-check-read-as-full,slip,no,,no
 1,275,24/12,human-check-by-one-variable,design,no,,no
+1,276,24/12,rule-only-in-chat-notes,slip,no,,no
+1,277,24/12,repair-scope-without-border,process,no,,no

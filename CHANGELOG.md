@@ -57,7 +57,9 @@
   the yes of a human. With the settings that `generate` writes, the sandbox stops such a command (shown on macOS; Linux
   is not checked). With the entry
   `agent-stack resume *` in `sandbox.excludedCommands`, which README names for the operator chat, nobody checked that a
-  wall stands (defect 275). Next, a way that 0.7.3 has too: the runner does not guard the baseline and suppression
+  wall stands (defect 275). By the rule of the error budget this is a blocker. The Owner accepted it by name on 24/12,
+  and its repair is the first task of the next plan.
+  Next, a way that 0.7.3 has too: the runner does not guard the baseline and suppression
   files of ratchet checks, for example `eslint-suppressions.json`. A writer can raise a number or add an entry and make
   a red check green, and only the reviewer can see it. A warning of the reviewer never stops a run: read it in the
   story report. A run in its first step, or one killed in it, has the report line `its journal is missing`. One finding

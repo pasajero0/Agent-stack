@@ -33,7 +33,7 @@ out, a human acts only at fixed points, programs check everything else. Its prop
 | No popup form passes guard-bash without a popup (defect 250) | built: 2 task runs, 77 min, $5.35. Compared with a real shell on 5000 random commands: none got past the hook. `rg --pre` did (defect 254); Task 1 of `onloop1` closed it. A script file still does; its repair is in the backlog |
 | A finding of the reviewer is not lost (`findings1`): 6 of the 15 defects that got through in work of the runner were named by a reviewer | built: 2 task runs, 59 min, $3.19. 18 min and $0.99 of it were one attempt too many: a trial of the chat had overloaded the Mac (defect 256) |
 | The operator answers, the human reads one report (`onloop1`, carries ADR 0005 to the runner) | built: 6 tasks of the plan and 1 repair in 7 task runs, 91 min, $14.66; the chat wrote the documents (task 7). A test goes from the spec to the report with calls of the operator chat only. Seen on 24/12 in a real chat: five permissions of the operator (two `accept`, three to `old-test`) and one comment to a stop `attempts-used`, and no popup opened |
-| The second plan: the shortcomings of `onloop1` (`onloop2`) | built on 24/12: 26 repairs and 3 changed rules of the story report, in one story of 5 tasks and an end run: 70 min, $9.86; its spec and plan, each with one correction run, $7.90. It was the real story on the build of this branch before the release: the operator chat led it from the spec to the report with no question to the Owner. One run stopped on a time limit of an old test while its code was right (defect 268). No third round (defect 270): the Owner asked for the rule of the error budget and on 24/12 said that it would be good to accept it before the release. Sorted by it on 24/12, the 35 open findings of the two reviews are known limits. A reader that tried to refute the sort then led to one blocker, a way past the guard of the popup yes that 0.7.4 adds ("Known limits" below, defects 274 and 275) |
+| The second plan: the shortcomings of `onloop1` (`onloop2`) | built on 24/12: 26 repairs and 3 changed rules of the story report, in one story of 5 tasks and an end run: 70 min, $9.86; its spec and plan, each with one correction run, $7.90. It was the real story on the build of this branch before the release: the operator chat led it from the spec to the report with no question to the Owner. One run stopped on a time limit of an old test while its code was right (defect 268). No third round (defect 270): the Owner asked for the rule of the error budget and on 24/12 said that it would be good to accept it before the release. Sorted by it on 24/12, the 35 open findings of the two reviews are known limits. A reader that tried to refute the sort then led to one blocker, a way past the guard of the popup yes that 0.7.4 adds ("Known limits" below, defects 274 and 275). The Owner accepted this blocker by name on 24/12 |
 | Comparison on the large task (`relcheck1` from `1c04515e`) | not started |
 
 **The cycle that the Owner ordered on 23/12.** The work stops for the human only for a critical thing: merge and release, money
@@ -357,8 +357,8 @@ Not a stage, the Owner decides if they enter the goal (raised 22/12, from outsid
     it; a gap of a hook with a probed wall behind it is a known limit; the Owner may accept a blocker by name; a rare
     case is a known limit; the start values of the budget (a window of 20 task runs, at most 4 errors); one deep review
     for a release; the two kinds of work that never wait; and the exception in "The finish: level L3". Not decided: a
-    hotfix. Also open: the blocker of 0.7.4 (defect 275, "Known limits" below). Repair it before the release, or
-    accept it by name.
+    hotfix. Decided on 24/12: the Owner accepted the blocker of 0.7.4 by name (defect 275, "Known limits" below), and
+    0.7.4 goes out with it. Its repair is the first task of the next plan.
 
 ## Known limits (sorted by the rule of the error budget)
 
@@ -382,8 +382,8 @@ by an error: three with `attempts-used` (`r-20261223-200002`, `r-20261223-211456
 "done" (an estimate of the operator chat, defect 270), and one more found on 24/12 (defect 275). The target is at most
 4 errors, a start value of the operator chat. So the first plan after 0.7.4 holds only repairs, in this order:
 
-1. The blocker below, if the Owner accepts it by name for 0.7.4. Its cause repeats: `human-check-by-one-variable`, for
-   the fourth time (defects 198, 202, 250, 275).
+1. The blocker below. The Owner accepted it by name for 0.7.4 on 24/12. Its cause repeats:
+   `human-check-by-one-variable`, for the fourth time (defects 198, 202, 250, 275).
 2. The check files that the runner does not guard: the first line of "Ways past a guard that 0.7.3 has too".
 3. Two causes of lost time with right code. Tests that run whole stories stand in the fast group, and one run stopped
    on its time limit (defect 268). The check of duplicate lists reads a file outside git, so each writer met two red
@@ -395,7 +395,7 @@ by an error: three with `attempts-used` (`r-20261223-200002`, `r-20261223-211456
 
 By the rule this plan comes before the next step of "The finish: level L3". Only the Owner changes that order.
 
-**One blocker by the rule, open on 24/12 (defect 275).** guard-bash looks for the words of a decision in the text of a
+**One blocker by the rule, open; the Owner accepted it by name on 24/12 (defect 275).** guard-bash looks for the words of a decision in the text of a
 command: `--allow-test`, `--accept-norm`, `--more-usd`, `--popup`. A word that the shell builds is not in the text. So
 `agent-stack resume <run-id> --more-us${x}d 50 --pop${x}up` passes the hook with no stop and no question. The program
 takes `--popup` inside Claude Code as the yes of a human (`src/guards/human.ts`), and the record then says `by: popup`.
@@ -417,7 +417,8 @@ takes `--popup` inside Claude Code as the yes of a human (`src/guards/human.ts`)
 - The repair of the whole class is in the Backlog below: the program asks for a proof that guard-bash asked. A longer
   list of forms is no repair (defect 250).
 
-The question for the Owner: repair it before the release, or accept it by name ("Open decisions", 15).
+The Owner accepted this blocker by name on 24/12, and 0.7.4 goes out with it ("Open decisions", 15). It stays open
+at the top of this list, and its repair is the first task of the next plan.
 
 Ways past a guard that 0.7.3 has too:
 - The runner does not guard the files that decide what the ratchet checks count: the baseline files
