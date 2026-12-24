@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { QUESTION_PREFIX } from "../../src/journal/journal.js";
 import { prepareStory } from "../../src/runner/story-plan.js";
-import type { StoryRun } from "../../src/runner/story-next.js";
+import type { RunView, StoryRun } from "../../src/runner/story-next.js";
 import { reportLine } from "../../src/runner/story-report.js";
 import type { StoryState } from "../../src/runner/story-state.js";
 import { git } from "./cycle-fixtures.js";
@@ -51,12 +51,12 @@ const doneAnswer: object = { type: "answer", kind: "done", warnings: [] };
 const comment = (by: string | undefined, text: string, over: object = {}): object => ({ type: "comment", run: T1, ...(by === undefined ? {} : { by }), text, ...over });
 const yes = (by: string | undefined, decisions: object[], over: object = {}): object => ({ type: "yes", run: T1, ...(by === undefined ? {} : { by }), decisions, ...over });
 
-/** The report of a story whose state is made by hand: the views of all runs are `none`, so only the journals, the marks and git speak. */
-function reportFor(dir: string, runs: StoryRun[], over: Partial<StoryState> = {}): string {
+/** The report of a story whose state is made by hand: the views of runs that are not named are `none`, so only the journals, the marks and git speak. */
+function reportFor(dir: string, runs: StoryRun[], over: Partial<StoryState> = {}, views: Record<string, RunView> = {}): string {
   const prepared = prepareStory(dir, PLAN_ID, null, undefined);
   if (!prepared.ok) throw new Error(prepared.reasons.join("; "));
   const st: StoryState = { version: 1, plan: PLAN_ID, branch: "feat/x", began: git(dir, "rev-parse", "HEAD"), byHand: [], runs, ...over };
-  const line = reportLine({ dir, plan: prepared.plan, st, views: {}, result: "story done" });
+  const line = reportLine({ dir, plan: prepared.plan, st, views, result: "story done" });
   expect(line).toMatch(/^report: /);
   return readFileSync(reportPath(dir), "utf8");
 }
@@ -144,7 +144,8 @@ describe("onloop1 AC-6: the decisions and the questions", () => {
     writeJournal(dir, E1, [step(), stopOf({ name: "review", reason: "the sum is wrong" })]);
     writeJournal(dir, F1, [step(), stopOf({ name: "blocked", reason: "cannot fix" })]);
     writeJournal(dir, E2, [step(), stopOf({ name: "review", reason: "again" })]);
-    const decisions = part(reportFor(dir, [run(T1, "task", "1"), run(E1, "end"), run(F1, "fix"), run(E2, "end")]), "Decisions");
+    const open: RunView = { kind: "open" };
+    const decisions = part(reportFor(dir, [run(T1, "task", "1"), run(E1, "end"), run(F1, "fix"), run(E2, "end")], {}, { [E1]: open, [F1]: open, [E2]: open }), "Decisions");
     expect(decisions).toContain(`- ${E1} (the end run), stop \`review\`: \`the sum is wrong\`; the fix run ${F1} followed`);
     expect(decisions).toContain(`- ${F1} (the fix run), stop \`blocked\`: \`cannot fix\`; the end run ${E2} followed`);
     expect(decisions).toContain(`- ${E2} (the end run), stop \`review\`: \`again\`; open`);

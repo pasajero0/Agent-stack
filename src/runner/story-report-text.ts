@@ -59,7 +59,7 @@ function warnings(f: StoryFacts): string[] {
 
 function undo(f: StoryFacts): string[] {
   const u = f.undo;
-  const whole = u.noCommand === null ? (u.commits.length === 0 ? "the story made no commit" : `the whole story: \`git revert --no-edit ${u.began.slice(0, 7)}..HEAD\``) : `no command for the whole story: ${oneLine(u.noCommand)}`;
+  const whole = u.noCommand === null ? (u.commits.length === 0 ? "the story made no commit" : `the whole story: \`git revert --no-edit ${u.began.slice(0, 7)}..${u.head.slice(0, 7)}\``) : `no command for the whole story: ${oneLine(u.noCommand)}`;
   return ["## To undo", "", `- ${whole}`, ...u.commits.map((c) => `- ${c.sha.slice(0, 7)} ${span(c.subject)}: ${c.label}`), `- before the story: plan run ${u.planCommit}; spec run ${u.specCommit}`];
 }
 

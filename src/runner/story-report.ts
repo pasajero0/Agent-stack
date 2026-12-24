@@ -150,7 +150,7 @@ function scanRuns(k: Known, specId: string | null): ScanRun[] {
   const { st } = k.input;
   const of = (id: string, label: string, over: Partial<ScanRun> = {}): ScanRun => ({ id, label, lines: fact(k, id).lines, forgotten: false, followed: null, accepted: false, ...over });
   const followedBy = (r: StoryRun, at: number): string | null => {
-    const later = r.kind === "task" ? undefined : st.runs.slice(at + 1).find((x) => x.kind !== "task");
+    const later = r.kind === "task" ? undefined : st.runs.slice(at + 1).find((x) => x.kind !== "task" && viewOf(k, x.id).kind !== "none");
     return later === undefined ? null : `${later.kind === "end" ? "the end run" : "the fix run"} ${later.id} followed`;
   };
   return [
@@ -181,6 +181,7 @@ function undoOf(k: Known, specFact: RunFact | null): StoryFacts["undo"] {
     began: input.st.began,
     noCommand: found.noCommand ?? found.failed,
     commits: found.commits,
+    head: found.head,
     planCommit: input.plan.last.slice(0, 7),
     specCommit: spec === null ? NOT_KNOWN : spec.slice(0, 7),
   };

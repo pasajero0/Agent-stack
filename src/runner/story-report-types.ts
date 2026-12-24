@@ -44,6 +44,8 @@ interface Undo {
   /** Why there is no command for the whole story; null when there is one. */
   noCommand: string | null;
   commits: UndoCommit[];
+  /** The sha of HEAD when the report was written, in full; empty when git could not read it. */
+  head: string;
   planCommit: string;
   specCommit: string;
 }
@@ -53,7 +55,7 @@ export type Author = "operator" | "human" | "unknown";
 
 /** One thing a human or the operator decided, under a stop or alone. */
 export interface Said {
-  kind: "comment" | "allow" | "norm" | "money" | "rules";
+  kind: "comment" | "allow" | "norm" | "money" | "rules" | "unreadable";
   by: Author;
   /** The comment, the reason of an accepted norm, or the added money (`$2.00`); empty for the other kinds. */
   text: string;
@@ -80,7 +82,7 @@ export interface Decision {
 
 /** One line of "Questions and review notes". */
 export interface Note {
-  kind: "open question" | "answered question" | "review note";
+  kind: "open question" | "answered question" | "question accepted with the run" | "review note" | "review note of an earlier attempt";
   run: string;
   text: string;
 }
@@ -109,7 +111,7 @@ export interface StoryFacts {
   problems: string[];
   decisions: Decision[];
   notes: Note[];
-  /** What is open: the questions and the stops that no answer, no later run and no `--from` closed. */
+  /** What is open: the questions of the kind `open question` and the stops whose end word is `open`. */
   open: { questions: number; stops: number };
   warned: Warned[];
   undo: Undo;

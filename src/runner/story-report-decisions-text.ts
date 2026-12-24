@@ -16,6 +16,7 @@ function saidLines(s: Said): string[] {
     norm,
     money: [`  - ${s.by} added money: ${s.text}`],
     rules: [`  - ${s.by} changed rule files: ${spans(s.paths)}`],
+    unreadable: [`  - ${s.by} answered, and the decision cannot be read`],
   };
   return lines[s.kind];
 }

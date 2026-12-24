@@ -89,7 +89,7 @@ describe("onloop1 AC-6: a story that is done writes the report", () => {
     expect(lineOf(done, "- task 2,")).toContain(`; runs ${id2}`);
     expect(lineOf(done, "- end run")).toContain(`end run ${endId}: done;`);
     const undo = part(text, "To undo");
-    expect(undo[0]).toBe(`- the whole story: \`git revert --no-edit ${began.slice(0, 7)}..HEAD\``);
+    expect(undo[0]).toBe(`- the whole story: \`git revert --no-edit ${began.slice(0, 7)}..${short(dir, "HEAD")}\``);
     expect(undo[1]).toBe(`- ${short(dir, "HEAD")} \`feat(task): change 2\`: task 2`);
     expect(undo[2]).toBe(`- ${commit1} \`feat(task): change 1\`: task 1`);
     expect(undo.at(-1)).toMatch(/^- before the story: plan run [0-9a-f]{7}; spec run not known$/);

@@ -23,7 +23,7 @@ export interface ScanRun {
   lines: Rec[];
   /** `--from` took the run out of the story. */
   forgotten: boolean;
-  /** The words `the end run r-… followed` or `the fix run r-… followed`, when a later run of the story came after this one; else null. */
+  /** The words `the end run r-… followed` or `the fix run r-… followed`, when a later end run or fix run of the story that started came after this one; else null. */
   followed: string | null;
   /** The run has an acceptance mark that the report tells (the spec run and the plan run). */
   accepted: boolean;
@@ -92,7 +92,12 @@ function saidOf(line: Rec, id: string, ctx: Ctx): Said[] {
   }
   const by = authorOf(line["by"], ["popup", "terminal"], `${id}: a yes line of ${journalFile(id)}`, ctx);
   const list: unknown[] = Array.isArray(line["decisions"]) ? line["decisions"] : [];
-  return list.flatMap((d) => (isRecord(d) ? decisionOf(d, by, id, ctx) : []));
+  const each = list.map((d) => (isRecord(d) ? decisionOf(d, by, id, ctx) : []));
+  const readable = each.flat();
+  // A decision cannot be read when `decisions` is no list, or an element says nothing (no object, or no good key).
+  if (Array.isArray(line["decisions"]) && each.every((s) => s.length > 0)) return readable;
+  ctx.bad.push(`${id}: a yes line of ${journalFile(id)} has a decision that cannot be read`);
+  return [...readable, said("unreadable", by, {})];
 }
 
 /** The lines after one answer line (or the start) and before the next answer line. */
@@ -180,8 +185,9 @@ const askedIn = (l: Rec): string[] => [...(l["type"] === "answer" ? textsOf(l["q
  * The questions of a run, each once, and the review notes of its step lines, each once. A question is open when the last answer line
  * has it, or a step line after that answer line has it, and no comment line comes after. With no answer line each step line counts.
  */
-function notesOf(run: ScanRun): Note[] {
+function notesOf(run: ScanRun, ctx: Ctx): Note[] {
   const { lines } = run;
+  const accepted = "mark" in readMark(ctx.dir, run.id);
   const lastAnswer = lastIndex(lines, "answer");
   const lastComment = lastIndex(lines, "comment");
   const asked = new Map<string, boolean>();
@@ -190,10 +196,16 @@ function notesOf(run: ScanRun): Note[] {
     if (l["type"] !== "answer" && l["type"] !== "step") return;
     for (const q of askedIn(l)) asked.set(q, (asked.get(q) ?? false) || (counts && lastComment < i));
   });
-  const notes = [...new Set(lines.filter((l) => l["type"] === "step").flatMap((l) => textsOf(l["warnings"]).filter(isReviewNote)))];
+  // Only the last step line of a `step` decides; step lines with no field `step` count as one step.
+  const noteIn = (l: Rec): string[] => textsOf(l["warnings"]).filter(isReviewNote);
+  const lastOfStep = new Map<unknown, Rec>();
+  for (const l of lines) if (l["type"] === "step") lastOfStep.set(l["step"], l);
+  const standing = new Set([...lastOfStep.values()].flatMap(noteIn));
+  const notes = [...new Set(lines.filter((l) => l["type"] === "step").flatMap(noteIn))];
+  const questionKind = (open: boolean): Note["kind"] => (!open ? "answered question" : accepted ? "question accepted with the run" : "open question");
   return [
-    ...[...asked].map(([text, open]) => ({ kind: open ? ("open question" as const) : ("answered question" as const), run: run.id, text })),
-    ...notes.map((text) => ({ kind: "review note" as const, run: run.id, text })),
+    ...[...asked].map(([text, open]) => ({ kind: questionKind(open), run: run.id, text })),
+    ...notes.map((text) => ({ kind: standing.has(text) ? ("review note" as const) : ("review note of an earlier attempt" as const), run: run.id, text })),
   ];
 }
 
@@ -201,7 +213,7 @@ function notesOf(run: ScanRun): Note[] {
 export function decisionFacts(dir: string, runs: ScanRun[]): DecisionFacts {
   const ctx: Ctx = { dir, bad: [], norms: null };
   const decisions = ordered(runs.flatMap((r) => [...groupsOf(r, ctx), ...(r.accepted ? markGroup(r, ctx) : [])]));
-  const notes = runs.flatMap(notesOf);
+  const notes = runs.flatMap((r) => notesOf(r, ctx));
   const stops = decisions.filter((d) => d.head.kind === "stop" && d.head.end === "open").length;
   return { decisions, notes, open: { questions: notes.filter((n) => n.kind === "open question").length, stops }, problems: [...new Set(ctx.bad)] };
 }

@@ -117,7 +117,8 @@ describe("onloop1 AC-7: no human from the spec to the report", () => {
     expect(report).toContain(`- ${plan} (plan), accepted: operator`);
     expect(report).toContain(`  - operator answered: \`${REASON}\``);
     expect(report).toContain("  - operator allowed old tests: `a.test.js`");
-    const decisions = report.split("\n").filter((l) => /^\s*- .*\b(accepted|answered|allowed)\b/.test(l));
+    const rest = report.split("\n").slice(report.split("\n").indexOf("## Decisions") + 1);
+    const decisions = rest.slice(0, rest.findIndex((l) => l.startsWith("## "))).filter((l) => l !== "");
     expect(decisions.filter((l) => /\bhuman\b|outside Claude Code/i.test(l))).toEqual([]);
   });
 
