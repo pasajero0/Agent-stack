@@ -38,7 +38,10 @@
 
 - The hook is the lock against the chat for the exact form. The program cannot see the popup. Where the sandbox is off,
   the hook is the only lock.
-- A role of a run and a subagent are still refused, and no refusal line tells them about `--popup`.
+- A role of a run and a subagent are still refused, and no refusal line of guard-bash tells them about `--popup`. Four
+  texts of the program, guard-file and `accept` name the popup form to every caller, because they cannot tell the operator
+  chat from a role (`onloop2`).
 - The terminal way keeps working. The acceptance mark and the yes line say how the yes came: `by` is `popup` or
   `terminal`.
-- A user who has an older harness removes an old `excludedCommands` entry by hand.
+- A user who has an older harness removes an old `excludedCommands` entry by hand. Exception (`onloop2`): in the project of agent-stack `update` takes the
+  two old `node bin/cli.mjs … --popup` entries out.

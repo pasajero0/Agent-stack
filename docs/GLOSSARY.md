@@ -209,7 +209,8 @@ it here first.
   fixed something by hand). `--comment` is an answer for the roles: the run goes back to the `onRed` step of the step that
   stopped (else the nearest writer), and gets as many new attempts as the workflow has. `--allow-test <path>` allows one old
   test file to change. `--accept-norm "<reason>"` accepts the broken norm, and the step `norms` runs again and passes by the
-  acceptance. The last two are for a human at a terminal. With `--comment`, the questions and the review notes of the
+  acceptance. The last two are for a human at a terminal or in the popup, or for the operator when `run.operatorAnswers`
+  names the answer. An answer to `old-test` with `--allow-test` keeps the attempt, also with `--comment`. With `--comment`, the questions and the review notes of the
   attempts before the answer are no longer open: the card of `accept` shows one line with their numbers, and the journal
   keeps them. With no comment, the questions of the step that stopped stay open. A file that is not documentation and was changed by hand since the stop
   needs the checks again: the run goes on at the first step after the nearest writer; a writer that stopped runs again
@@ -220,8 +221,8 @@ it here first.
   `yes` of a human at a terminal. A run of a story keeps two facts over a resume: the commands it leaves out and its
   **Review base**. The resume says so in a warning, and is refused when the review base is not a commit of the repository or
   not an ancestor of the base of the run, or when a left-out command is not in `atEnd` of the story file now. It is not
-  `run --resume` of the old driver. `--more-usd <n>` is for a human at a terminal: it only adds money to this one run (see
-  **Cost limit**).
+  `run --resume` of the old driver. `--more-usd <n>` is for a human at a terminal or in the popup, never for the operator: it only adds money to this one run
+  (see **Cost limit**).
 - **Allowed old test** — an old test file that one run may change, because a human or the operator allowed it (`--allow-test`).
   The operator gives its reason in `--comment`. The rule of old tests skips
   exactly these paths, and only while the path is an ordinary file. Deleting or replacing one still stops the run: the
@@ -288,7 +289,7 @@ The word "orchestrator" is not used: in the industry it names who decides the or
   end run. Each task is a usual run. The plan run (the accepted run of a workflow named in `after`) gives the story its id. The
   settings are the story file `story.json` of the switchboard. It has a **Cost limit**, checked only between runs.
 - **Cost limit** — the money a run may spend. For a run: `limitUsd` of its workflow plus the money a human added with
-  `resume --more-usd <n>`. For a story: `limitUsd` of `story.json`. No key means no limit. At its limit a run stops with
+  `resume --more-usd <n>` (at a terminal or in the popup; the operator never adds money). For a story: `limitUsd` of `story.json`. No key means no limit. At its limit a run stops with
   `cost-limit`. A story checks its limit before each next run; at the limit it does not start that run, and a human
   raises `limitUsd` in `story.json`. The sum is a **Computed price**.
 - **Computed price** — tokens × the public list price, as Claude Code reports it in `total_cost_usd`. It is not a bill: under

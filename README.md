@@ -68,7 +68,8 @@ It prints one line for each step. It ends with `done: commit <sha>` (exit code 0
 1. `agent-stack start spec "<what the story must do>"`. It writes the spec `docs/specs/<stage>/SPEC.md` and commits it.
 2. Read the spec. Then run `agent-stack accept <run-id>`. The run id is in the `journal:` line of the output, in the path
    `.claude/tmp/workflow-runs/<run-id>/journal.jsonl`. `accept` shows the commits and files of the run and asks you to type `yes`.
-   Without a terminal it needs `--yes`. It does not run inside a Claude Code chat.
+   Without a terminal it needs `--yes`. It does not run inside a Claude Code chat. The popup yes and the operator's yes
+   (**Human on the loop**) are a third way: the operator chat runs `agent-stack accept <run-id> --popup`.
 3. `agent-stack start plan "<text>" --after <run-id>`, with the run id of the accepted spec. It writes `PLAN.md` beside the spec.
    Without `--after` the start is refused.
 4. Read the plan. Run `agent-stack accept <run-id>` again, with the run id of the plan.
@@ -86,7 +87,9 @@ test. The output names the stop and prints the commands to go on, each after `ne
 | `agent-stack resume <run-id> --accept-norm "<reason>"` | Stop `norms`: you accept the broken code limit on this branch, with a reason. |
 | `agent-stack resume <run-id> --more-usd <n>` | Stop `cost-limit`: you add `n` dollars to this run (see **The money limit**). |
 
-`--allow-test`, `--accept-norm` and `--more-usd` need a human at a terminal, or a popup yes (below). Plain `agent-stack resume <run-id>` goes on without an answer;
+`--allow-test`, `--accept-norm` and `--more-usd` need a human at a terminal, or a popup yes (below). `--allow-test` and
+`--accept-norm` have a third way: the operator's yes, when `run.operatorAnswers` names the answer (see **Human on the loop**).
+Plain `agent-stack resume <run-id>` goes on without an answer;
 code that you changed after the stop is checked again.
 
 **A popup yes (from the phone).** In the operator chat of Claude Code, the human can give these yes answers in the popup of
@@ -96,8 +99,8 @@ with `--popup` as the last word and nothing else in the command:
 - `agent-stack accept <run-id> --popup`
 - `agent-stack resume <run-id> [options] --popup`
 
-In an agent-stack project write `node bin/cli.mjs` instead of `agent-stack`, after `pnpm build`. If the changed rule files
-stop a resume, add `--rule-file <path>`, one for each changed rule file. `--rule-file` goes only with `--popup`. If the list
+Only the installed program `agent-stack` is a popup form; the local build `node bin/cli.mjs … --popup` is not. If the
+changed rule files stop a resume, add `--rule-file <path>`, one for each changed rule file. `--rule-file` goes only with `--popup`. If the list
 is not exactly the changed files, the resume is refused and prints the exact command.
 
 What the popup shows:
@@ -112,7 +115,8 @@ say how the yes came: `by` is `popup`, `terminal` or `operator` (see **Human on 
 guard-bash refuses the popup form, and opens no popup, when:
 
 - the caller is a role of a run or a subagent;
-- the permission mode is not `default`, `acceptEdits` or `auto`, or the hook input has no mode;
+- the permission mode is not `default`, `acceptEdits` or `auto`, or the hook input has no mode (for an answer that
+  `run.operatorAnswers` names, only the mode `plan` is refused);
 - `gates.json` has `mode: autonomous`;
 - the command is not the whole popup form (for example a `;`, a pipe or a prefix);
 - a `resume` has no decision (`--allow-test`, `--accept-norm`, `--more-usd` or `--rule-file`).
@@ -140,8 +144,14 @@ The steps of the operator:
 4. Run `agent-stack story <plan-run-id>`.
 5. At a stop, give the recommended answer and the reason.
 6. Ask the human only for what always waits for a human.
-7. Read the story report. Push the work branch and open the pull request.
-8. If CI is red, start a `task` run that repairs it, and push again.
+7. Read the story report. Push the work branch and open the pull request. guard-bash lets the chat push only a branch
+   `release/<name>`; for another branch name the human pushes. `permissions.ask` has the push
+   (`Bash(git push origin release/*)`) and every MCP tool (`mcp__*`). So the push opens a popup, and so does a pull request
+   that the chat opens with an MCP tool of GitHub. An Owner who wants no question for the push moves
+   `Bash(git push origin release/*)` from `ask` to `allow`. For the pull request the Owner takes `mcp__*` out of `ask` and
+   allows the one tool `mcp__github__create_pull_request`; every other MCP tool then runs under the usual permission rules.
+   `agent-stack update` then prints a warning on each run for each entry of the harness that is no longer in `ask`.
+8. If CI is red, start a `task` run that repairs it, and push again (the same rules as in step 7).
 9. Show the human one report.
 10. The human merges, or asks for a change. A small change is a `task` run. A changed spec starts these steps again.
 
@@ -602,8 +612,8 @@ with it is `41751d86` (0.7.2, never tagged). To update, see [CHANGELOG.md](CHANG
     pass it with `--settings`:
     `{"sandbox": {"enabled": true, "failIfUnavailable": true, "allowUnsandboxedCommands": false}}`.
   - `sandbox.excludedCommands` runs a command outside the sandbox. `generate` and `update` write two entries, for the popup
-    yes only: `agent-stack accept * --popup` and `agent-stack resume * --popup` (in an agent-stack project
-    `node bin/cli.mjs accept * --popup` and `node bin/cli.mjs resume * --popup`). Your own entries stay after them.
+    yes only: `agent-stack accept * --popup` and `agent-stack resume * --popup`, the same in each project. Your own entries
+    stay after them. In the project of agent-stack `update` takes the two old `node bin/cli.mjs … --popup` entries out.
     Nothing wider is written (ADR 0022).
   - **Linux and WSL2:** the sandbox needs `bwrap` and `socat`. Without them every Bash command fails
     (`failIfUnavailable`). `generate` and `update` warn when one is missing. `agent-stack detect` reports whether

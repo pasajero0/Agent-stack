@@ -27,7 +27,8 @@ The sandbox of Claude Code is a fourth wall: Bash cannot write `.agents/accepted
 `agent-stack accept r-20261223-101500 --popup`. guard-bash answers `ask` instead of a refusal. Claude Code shows its
 permission popup, also on the phone. A yes runs the command outside the sandbox; a no changes nothing. The reason in
 the popup says in plain words which run, which file, norm or amount, and what the yes allows. A role of a run and a
-subagent are still refused, and no refusal line tells them about `--popup`. The mark or the journal says how the yes
+subagent are still refused, and no refusal line of guard-bash tells them about `--popup` (four texts name the popup form to
+every caller; see `onloop2`). The mark or the journal says how the yes
 came: `popup` or `terminal`. The terminal way keeps working.
 
 ## Decisions
@@ -56,6 +57,9 @@ exact popup forms only**. The docs task records both in ADR 0022. Decided here, 
 - **Only guard-bash tells about `--popup`.** guard-bash knows a subagent (`agent_id`) and a role (a run variable); the
   program sees only `CLAUDECODE`, the same for a subagent and the operator chat. So the refusal lines of the program
   for `CLAUDECODE` stay as they are, and guard-bash adds the `--popup` words only for the operator chat.
+  *Changed by `onloop2`:* four texts name the popup form to every caller, because the program and guard-file cannot tell
+  the operator chat from a role. AC-7 stays: a refusal of guard-bash says no word `--popup` to a subagent or a role, and a
+  popup form of a role is refused.
 - **The popup forms leave the sandbox, nothing wider.** `generate` and `update` write two `excludedCommands` entries
   that end in `--popup` (AC-5). A hidden form (`xargs`, a variable, a script) does not start with an entry, so it stays
   inside the sandbox and cannot write. This changes one rule of `docs/specs/sandbox1/SPEC.md`: until now the block
@@ -101,8 +105,8 @@ exact popup forms only**. The docs task records both in ADR 0022. Decided here, 
 - **Popup** (local) — the permission question that Claude Code shows when a PreToolUse hook answers `ask`; in the
   terminal and, through Remote Control, on the phone.
 - **Popup form** (local) — `agent-stack accept <run-id> --popup` or `agent-stack resume <run-id> [options] --popup`
-  as the whole command, with `--popup` as the last word; `node bin/cli.mjs` instead of `agent-stack` only in an
-  agent-stack project.
+  as the whole command, with `--popup` as the last word. Only `agent-stack` names a popup form; `node bin/cli.mjs` does not
+  (`onloop2`).
 - **Popup yes** (local) — a yes that the human gave in the popup for a popup form.
 - **Yes line** (local) — one journal line `{ "type": "yes" }` that `resume` writes after a decision of a human.
 - **Allowed mode** (local) — a permission mode in which guard-bash asks: `default`, `acceptEdits` and `auto`.
@@ -127,12 +131,12 @@ exact popup forms only**. The docs task records both in ADR 0022. Decided here, 
   [--rule-file <path>]… --popup`. `--rule-file` is repeatable and only valid with `--popup`.
 - The acceptance mark gets `"by": "popup" | "terminal"`. A mark without `by` (before 0.7.4) is still read.
 - The yes line: `{ "type": "yes", "time", "run", "by": "popup" | "terminal", "decisions": [ … ] }`. Each decision
-  is one of `{ "allowTest": [paths] }`, `{ "acceptNorm": reason }`, `{ "moreUsd": n }`, `{ "ruleFiles": [paths] }`.
+  is one of `{ "allowTest": [paths] }`, `{ "acceptNorm": reason, "norms": [measures] }`, `{ "moreUsd": n }`, `{ "ruleFiles": [paths] }`. A yes line of version
+  0.7.3 has no `norms` and is still read (`onloop2`).
 - guard-bash prints `{ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask",
   permissionDecisionReason } }` on stdout with exit 0, or a refusal on stderr with exit 2.
 - The sandbox block (`src/claude/sandbox.ts:84,92`) gets `excludedCommands` as its last harness key, after `network`:
-  `["agent-stack accept * --popup", "agent-stack resume * --popup"]`; in an agent-stack project
-  `["node bin/cli.mjs accept * --popup", "node bin/cli.mjs resume * --popup"]`. The user's entries follow, each once,
+  `["agent-stack accept * --popup", "agent-stack resume * --popup"]`, the same in each project (`onloop2`). The user's entries follow, each once,
   and `customSettings` reports each one as `sandbox.excludedCommands: <entry>`, as for `denyRead`. A user value that
   is not a list is replaced by the harness entries, with one `replaced …: it was not a list` line
   (`src/claude/sandbox-merge.ts:37`, the rule of sandbox1 AC-13); an entry that is not a string is kept and reported
@@ -186,7 +190,8 @@ exact popup forms only**. The docs task records both in ADR 0022. Decided here, 
 ## Out of scope
 
 - The form with buttons (Q1: the Owner chose the popup).
-- Removing an `excludedCommands` entry that an older harness wrote: the user removes it by hand.
+- Removing an `excludedCommands` entry that an older harness wrote: the user removes it by hand. Exception (`onloop2`): in the project of agent-stack `update` takes the two old entries
+  `node bin/cli.mjs accept * --popup` and `node bin/cli.mjs resume * --popup` out.
 - The list of files of a run in the popup of `accept`: the operator shows the card (`.claude/tmp/workflow-runs/`).
 - A popup for `init`, `generate`, `update`, `sync`, push or merge.
 - A push message or another channel to the phone.
@@ -248,11 +253,8 @@ sandbox and the `*` in the middle of an entry). The report names the host, the N
 
 ## Open questions
 
-- **Q3. The popup form in this repository.** Here the operator starts the published runner as
-  `pnpm dlx @pasajero_0/agent-stack@<version> …`. The popup form accepts only `agent-stack` and, in an agent-stack
-  project, `node bin/cli.mjs`, so here a popup `resume` of a run of the published runner goes through the local build.
-  **Recommendation:** no new form; in this repository the operator uses `node bin/cli.mjs … --popup` after
-  `pnpm build`. The rest of the spec does not depend on the answer.
+- **Q3. The popup form in this repository.** Closed by `onloop2`: the popup form accepts only `agent-stack`, so the
+  operator of this repository uses the installed program. The local build `node bin/cli.mjs … --popup` is no popup form.
 
 ## Changes
 

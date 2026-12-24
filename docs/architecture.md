@@ -193,7 +193,7 @@ refers to its row here. Each block has one description and is used in every cycl
 | 3 | **Code** | a brief or a plan task → a commit with tests | `implementer` | the task's verify is green |
 | 4 | **Check** | a state of the code → green or red | the runner, no model (lint, verify, tests, norms, related) | judged by exit code |
 | 5 | **Review** | a diff → findings | a review role | findings by severity |
-| 6 | **Gate** | a stop or a finished run → a decision of the human | the human | the run goes on with `resume`, or `accept` writes the mark |
+| 6 | **Gate** | a stop or a finished run → a decision of the human | a human at a terminal or in the popup, or the operator when `run.operatorAnswers` names the answer (never `--more-usd`) | the run goes on with `resume`, or `accept` writes the mark |
 
 A **cycle** is an assembly of building blocks. No cycle has its own copy of a block.
 
@@ -204,7 +204,7 @@ A **cycle** is an assembly of building blocks. No cycle has its own copy of a bl
 | Fix | the task cycle; a red end run of a story writes the brief | yes (fix run) |
 | Story | Document (spec) → 6 → Document (plan) → 6 → N × Task → 5 and 4 (end run) | yes (`story`) |
 | Release | N × (Task or Story) → Document (CHANGELOG, README, retro) → 4 (before push) → evals → the Owner: push, merge, tag | partly by hand |
-| Night | a queue of tasks and stories; the Owner's steps come in one list at the end | partly: `accept` waits for a human |
+| Night | a queue of tasks and stories; the Owner's steps come in one list at the end | partly: `accept` waits for a human at a terminal or in the popup, or for the operator when `run.operatorAnswers` names the answer (never `--more-usd`) |
 
 **Known duplication (09/12):**
 

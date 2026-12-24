@@ -107,7 +107,10 @@ stopped.
 - acceptance mark and yes line: `by` is `popup`, `terminal` or `operator`;
 - `.agents/accepted/<run-id>.tests.json`: a new optional key `"operator": true`, when the operator allowed one of `paths`;
 - `.agents/accepted/norms.json`: a new optional key `"by": "operator"` of an entry. `--accept-norm` accepts only the broken
-  norms that no entry accepts yet, so an older entry keeps its author and its reason;
+  norms that no entry accepts yet, so an older entry keeps its author and its reason. The yes line of `--accept-norm` is
+  `{ "acceptNorm": "<reason>", "norms": ["<name>[ <file>] is <value>", …] }`, and the report takes the entries from `norms`.
+  A yes line with no `norms` (version 0.7.3) is read by the run and the reason. When each broken norm is accepted already, the
+  resume refuses with `every broken norm is accepted already on this branch; go on with agent-stack resume <run-id>, with no --accept-norm`;
 - comment line: `{ "type": "comment", "time", "run", "by": "human" | "operator", "text" }`, the text as given.
 
 A file with no new key is read as before: the decision is a human's.
@@ -163,6 +166,7 @@ story):
 - r-… (spec), accepted: operator
 - r-… (task 1), stop `blocked`: `<reason>`
   - operator answered: `<comment>`
+  - operator answered, and the decision cannot be read
 - r-… (task 1), stop `old-test`: `<reason>`
   - operator answered: `<comment>`
   - operator allowed old tests: `a.test.ts`, `b.test.ts`
@@ -179,6 +183,8 @@ story):
 - open question, r-…: `<text>`
 - answered question, r-…: `<text>`
 - review note, r-…: `<text>`
+- review note of an earlier attempt, r-…: `<text>`
+- question accepted with the run, r-…: `<text>`
 
 ## Warnings and what is not proven
 
@@ -187,11 +193,14 @@ story):
 - r-… had no guarantees
 - task 2 was done by hand: no run checked it
 - r-…: 1 line of its journal cannot be read
+- r-…: its journal is missing
+- r-…: its acceptance mark is missing
+- r-…: a yes line of .claude/tmp/workflow-runs/r-…/journal.jsonl has a decision that cannot be read
 - warning, r-…, r-…: `<text>`
 
 ## To undo
 
-- the whole story: `git revert --no-edit <began>..HEAD`
+- the whole story: `git revert --no-edit <began>..<head>`
 - 4c4f16c `<subject>`: task 3
 - abbbb94 `<subject>`: by hand
 - before the story: plan run 880d1b9; spec run 99781c0
@@ -206,12 +215,14 @@ The rules of the report:
 - The line `story` gives the minutes, the cost and the number of the same runs: the runs of the story and the forgotten ones that
   started. The plan run and the spec run are not in it; they have the next line.
 - **Done.** The word of a task, an end run or a fix run comes from what git and the state say of its newest run: `done`;
-  `stopped with <name>`; `aborted`; `ended with no answer` (killed); `did not start`; `at work in another process`;
+  `stopped with <name>`; `aborted`; `ended with no answer` (killed, whatever its last answer line says); `did not start`; `at work in another process`;
   `not counted: <why>` (a lost commit, a difference, a state that cannot be used). A journal that says `done` is not enough.
 - **Decisions** are in the order of time. Under a stop comes each comment line and yes line before the next answer line, with its
   author. A stop with no such line ends with the first of these that is true: `went on with no recorded answer` (its journal has
   more step or answer lines); `forgotten by --from`; `the end run r-… followed` or `the fix run r-… followed` (a later run of the
-  story came after a stop of an end run or a fix run); `open`. Only this last word counts in the line `open` of the head.
+  story came after a stop of an end run or a fix run); `open`. Only this last word counts in the line `open` of the head. A
+  later end run or fix run closes such a stop only when it started (it has a state). A yes line whose decision cannot be read
+  gives the line `  - <author> answered, and the decision cannot be read`, and the stop is not `open`.
 - A comment line or a yes line that follows no stop stands under `r-… (task n), aborted` or `r-… (task n), ended with no answer
   line`. Added money and changed rule files of a yes line are decisions too. An accepted norm shows its reason and its entries in
   `norms.json`.
@@ -219,16 +230,22 @@ The rules of the report:
   from outside Claude Code`. Another value is told under "Warnings and what is not proven", with its file.
 - A question is open when the last answer line of its run has it (in `questions`, or in `warnings` with the prefix of a
   question), or a step line after that answer line has it, and no comment line comes after. In a journal with no answer line each
-  step line counts. Each question is told once for a run, without the prefix.
-- The review notes come from the step lines, each once for a run, so a comment does not hide them.
+  step line counts. Each question is told once for a run, without the prefix. A question of a run whose acceptance mark can be
+  read is `question accepted with the run`: it is not counted in `open`.
+- The review notes come from the step lines, each once for a run, so a comment does not hide them. A note that is not in the
+  last step line of a `step` that had it before is `review note of an earlier attempt`.
 - The same warning of more runs is one line with the ids of the runs.
+- The plan run and the spec run get `its journal is missing` and `its acceptance mark is missing` when the file is not there.
 - The commands that did not run: `no step of the end workflow runs: <names>; CI decides` for the names of `atEnd` that the end
   workflow has not; `the last end run did not run: <names>`, or `no end run ran: <names>`, for the commands of the end workflow.
-- "To undo" lists the commits of `<began>..HEAD`, the newest first. A commit of no run is `by hand`. A commit whose message has the
-  trailer `Run: <run-id>` of a run that is not in this story says `run r-…, not of this story`. When `began` is not in the
+- The commits of a run are those of its step lines and, for a view `done`, those of the view, each once.
+- "To undo" lists the commits of `<began>..<head>`, the newest first; `<head>` is the short sha of HEAD when the report was
+  written, and the command for the whole story ends there. A commit of no run is `by hand`. A commit whose message has the
+  trailer `Run: <run-id>` of a run of the story or a forgotten one gets the label of that run; of the plan run or the spec run
+  it is `by hand`; of a run that is not in this story it says `run r-…, not of this story`. When `began` is not in the
   history of HEAD, or the range has a merge commit, there is no command for the whole story: the part says why, and lists only the
   commits of the runs that are in the history of HEAD.
-- A quote is one code span on one line: each line break and control character is a space, and the fence has one more backtick
+- A quote is one code span on one line: each line break, control character, U+2028, U+2029 and bidi control is a space, and the fence has one more backtick
   than the longest row of backticks in the text. Nothing is cut.
 
 **The story command** prints `report: <path>` before its last block of lines, at each end that prints such a block. A refusal
