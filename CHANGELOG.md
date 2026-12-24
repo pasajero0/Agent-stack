@@ -71,7 +71,10 @@
   file that leaves the command `test` to the end, a story can end `done` while the whole tests are red, if no step of
   the workflow `story-end` runs `test`; the default `story-end` runs it. On a pnpm, npm or bun project with ESLint or
   Biome, `generate` writes a lint command that the allow list refuses, so a task run blocks at `lint` (defect 159;
-  0.6.14 has it too). The whole list: `docs/roadmap.md`, Known limits.
+  0.6.14 has it too). On Linux a run stops after its first role call with `blocked` and names `.git/config.worktree`:
+  a call of Claude Code makes this empty file there, and the runner reads a new file as a changed rule file (defect
+  278). A probe showed it on 24/12 in one container, and 0.7.3 has the same watch. By reading the code the stop comes
+  once for each new clone; the `resume` after it was not tried. The whole list: `docs/roadmap.md`, Known limits.
 
 ## 0.7.3 — The old driver is removed: `agent-stack run` is gone, the runner does the work
 

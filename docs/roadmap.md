@@ -121,7 +121,7 @@ Done 09/12 on `release/0.6.13`: 1 `5b2ecac` `e69f98d`; 2 `335ef5c` `6f8f3b7`; 3 
 | 0.7.1 | the runner runs a whole story (Owner 17/12), right after the release of 0.7.0 | One command takes the tasks of an accepted plan one after the other; today a script of the chat does it. In a task: the cheap checks, the test of the task, the related tests. Once at the end of the story: a review of the whole story (it found what the reviews of the tasks could not see, defects 211, 213 and 214) and the full tests. Where the full tests run is a choice of the switchboard: on CI (a human pushes; in 0.7.1 the program does not watch the build, see Backlog) or on this machine when a project has no CI. Candidate: the program itself runs the test of a task before the code and says when it is green before the work (backlog 2.MK4), so "red before code" is not the word of a writer (defects 178, 192, 197). Measure: minutes a task with spec and plan, 16 in `runstats1`, about 11 by calculation with the new order of the checks, about 6 with the full tests once. Open: CI does not run on a `feat/**` branch today |
 | 0.7.2 | the live checks of a release run with one command (Owner 17/12; scope frozen) | One command of the repository runs a small story and the evals with the real claude: no question, it goes on after a break, it writes one result file (defects 169, 180, 227). Our own workflow builds it: `start spec`, `start plan`, then `agent-stack story`, the first real story of that command. It is not a change of the runner, so ADR 0020 point 5 holds. **Measure (the reason of the release): who keeps the order without a human, a usual chat with subagents or our workflow.** Part 1: the same accepted plan is built by both from one commit; compared are broken rules, stops (needed, not needed), minutes of the human, the report against the facts, hidden checks written before the start, time and price. Part 2: the 8 eval tasks × 3 for a usual chat; the runner has 24 of 24 on 0.7.0 and 0.7.1. **Result 17/12:** a chat with subagents built it, not our workflow: the runner cannot start in the shell of the chat and the Owner was away (defect 231). Part 2 is done; part 1 has the chat side only (`docs/metrics/measures-2026-12.md`, `docs/retro/0.7.2.md`) |
 | 0.7.3 | the old driver goes (Owner 17/12) | First the order of the records: at each release the numbers go to the tables, the conclusions to the documents, the raw run records to an archive outside this public repository; the Mac keeps the runs of the last release only. Then a list of everything the old driver can do, one line each: moved or dropped, the Owner says which. Then the shared files (67 of 161 files, about 7500 of 18 380 lines, counted 17/12) move out of `src/run/`, and the rest goes with its tests, the command `run`, the skill `drive` and their parts of the README, in one commit approved by the Owner (ADR 0020, Exit). The last version with the driver stays in its tag. Also here: the 16 test files that leave temp folders clean after themselves (defect 230); the guard of config files stops a fixture `package.json` with a script, so the runner cannot add such a fixture (`src/guards/configs.ts`); candidate: our workflow builds the plan `relcheck1` from commit `1c04515e`, the missing side of the comparison of 0.7.2. Added by the Owner on 22/12, two items about `CODEMAP.md`: (1) the runner gives the roles the `## Architecture card` section, not `## Blocks` (`src/roles/prompt.ts` takes only Blocks today, and only the old driver gives the card, so after the removal the roles would lose the layers and "where a new thing goes"); the lines of the card that name `src/run/` are written again for the new folders; (2) the sections `## Blocks` (it describes only the old driver) and `## Folder imports` (dependency-cruiser checks the same) leave the map; the generator and its test change with them. Measure: bytes of `CODEMAP.md` before and after (56 163 on 22/12), and the card is in the prompt of a role (a test). **Built 22/12** (`docs/retro/0.7.3.md`): the driver is gone, both items about `CODEMAP.md` are done (26 396 bytes), test files that leave temp folders 16 → 3. Not done, they close no gate of L3 and wait in the backlog: the order of the records, the fixture `package.json`, the comparison on `relcheck1`. The money limit (`limit1`) is in 0.7.4 (Owner 22/12) |
-| first after 0.7.3 | container probe (Owner 22/12; it was set aside on 16/12) | A probe of 1–2 h (guess of 16/12), not a feature: one run of the runner inside a container, with the roles and the checks inside, the human and the switchboard outside. Start from the dev container of Anthropic, login by `claude setup-token`. Why: the built-in sandbox covers only Bash, so Edit, Write, MCP, hooks and the `run` steps that start code of a role have no boundary (`docs/backlog.md`); the Claude Code documentation says that this sandbox is not enough for unattended runs. **Measure:** the 8 eval tasks pass as outside the container; a write outside the project, a read of a secret folder and a call to a host that is not listed fail from Edit, Write and a `run` step; seconds and dollars a task against the same tasks outside. The container gets no GitHub key (Owner 23/12): a push and a change of the repository settings from a role fail. The result decides: a container mode, or the reason why not |
+| first after 0.7.3 | container probe (Owner 22/12; it was set aside on 16/12) | A probe of 1–2 h (guess of 16/12), not a feature: one run of the runner inside a container, with the roles and the checks inside, the human and the switchboard outside. Start from the dev container of Anthropic, login by `claude setup-token`. Why: the built-in sandbox covers only Bash, so Edit, Write, MCP, hooks and the `run` steps that start code of a role have no boundary (`docs/backlog.md`); the Claude Code documentation says that this sandbox is not enough for unattended runs. **Measure:** the 8 eval tasks pass as outside the container; a write outside the project, a read of a secret folder and a call to a host that is not listed fail from Edit, Write and a `run` step; seconds and dollars a task against the same tasks outside. The container gets no GitHub key (Owner 23/12): a push and a change of the repository settings from a role fail. The result decides: a container mode, or the reason why not. **Result 24/12** (two starts by the Owner, about 6 min, $1.61; the files are in `.claude/tmp/container-probe/`): the wall of the container held for a plain process and for a `run` step. Only the results folder of the Mac was mounted, no secret folder of the Mac and no GitHub key was inside, and GitHub and the package registry were closed. The 8 eval tasks passed, one try each, in 154 s and $1.35 (outside: medians 188 s and $1.39), but only with a workaround in the image; without it 0 of 3 passed (defect 278). The measure is not met in full: no Write or Edit of a role reached the wall of the container, and no role tried a push. The Owner decides whether the probe passed (asked on 24/12); the detail is under "Conditions of the container probe" |
 | second after 0.7.3 | hidden acceptance in the runner (Owner 22/12) | The only "no" of `docs/factory-contract.md` section 5 (property 10). The checks that accept a story are written from the accepted spec before the code, by a role that is not the writer. They are kept where the writer and the reviewer cannot read them. The end run of the story runs them, and a story below the limit is not done. Why: a writer cannot fit the code to a check it never saw, so this gives an independent check with no second model vendor. Done by hand twice, outside the runner: 25 of 25 (14/12) and 33 of 33 (0.7.2). Open before the spec: who writes the checks, where they are kept, the limit, and what the human sees when one fails. **Measure:** hidden checks passed per story; a trap task with green visible tests and a red hidden check must stop |
 | 0.7.x | code quality (Owner 09/12) | List 2 items 1, 3–11; a claude version check, `commands.build`; evals growth to 40–50 tasks, short plan by opus (decision 11), assurance levels, cost per role, the layer debt (ADR 0011) |
 | 0.8.x | the factory (Owner 09/12) | PR at the output, a task queue, night runs as the usual mode |
@@ -146,7 +146,7 @@ between the steps; L3 = L2 plus the nine gates. Audit of 22/12 on `cac67899`: L1
 | G2 code holds the order | an agent cannot skip a required check; product code does not go around the workflow |not yet: `codeBy` is `"driver"` since 23/12; the second audit decides |
 | G3 independent acceptance | the writer cannot see or change the checks that accept its work | no |
 | G4 evidence | each PR has a file that shows the working behaviour, not only green tests | no |
-| G5 isolation | a role works in a sandbox with no secrets and the least rights, Edit and Write included | no |
+| G5 isolation | a role works in a sandbox with no secrets and the least rights, Edit and Write included | no; the container probe ran on 24/12 (item 5), the container mode (item 10) is not built |
 | G6 stop | limits of attempts, time and money, then a human | not yet: the money limit is built (0.7.4, `limit1`); it counts when the release is installed here and a run stopped at its limit |
 | G7 record | input, version, model, steps, checks, cost and result of each run are kept | yes; the package version is in the journal since 0.7.4 (`e3ccb6f2`) |
 | G8 learning | 3 or more real failures became a check that catches the repeat | yes |
@@ -160,7 +160,7 @@ Order. Every hour is a guess from the pace given in the next section, not a meas
 | 2 | Tag and publish (the Owner). The published version is the frozen copy that builds the next one: a runner must not change the code it runs from | — | 0.25 | **done 22/12**: 0.7.3 is on npm |
 | 3 | Probe: the published runner leads one task in this repository | — | 1 | **done 22/12**: one run `done`, first attempt, 470 s, $0.40 |
 | 4 | Product code goes only through a workflow (the Owner's yes: 23/12) | G2 | 0 | **done 23/12**: `codeBy` is `"driver"`, spec-gate refused a trial edit of `src/` from the chat |
-| 5 | Container probe, early, because it is the largest risk | — | 1–2 | the measure in the row "container probe" of "Next releases" |
+| 5 | Container probe, early, because it is the largest risk | — | 1–2 | the measure in the row "container probe" of "Next releases"; **run 24/12**, the result stands in that row |
 | 6 | Money limit of a run (spec `limit1`, accepted) | G6 | 4–6 | **built 23/12** in 54 min of runs, $12.33; open: a trap run stops at the limit |
 | 7 | A file of evidence for each run. Tests alone do not close G4, so the runner also runs the changed behaviour for real and keeps what it saw (Owner 23/12) | G4 | 2–3, set before 23/12, not estimated again | in each PR: criterion → test → exit code, **and** a real run: the command, its output, its exit code (for a project with a UI: a screenshot or a short video) |
 | 8 | Hidden acceptance in a workflow | G3 | 5–7 | visible tests green, hidden check red: the story is not done |
@@ -172,7 +172,8 @@ The tasks of items 6–10 go through a workflow and count for G1. L2 is reached 
 $350–550. Target dates: L2 on 26/12, L3 on 31/12 only with no slip; 3–5 January is more likely.
 
 Risks: item 8 waits for four answers of the Owner (who writes the checks, where they are kept, the limit, what the
-human sees at a red one). If the container probe fails, G5 stays open and L3 is not reached.
+human sees at a red one). If the container probe fails, G5 stays open and L3 is not reached. The probe of 24/12 gave
+no reason to stop. This section does not say what "fails" means, so the Owner decides whether the probe passed.
 
 **Conditions of the container probe** (item 5), found on 23/12 by reading and with `test -w` from the shell of the chat:
 
@@ -184,6 +185,36 @@ human sees at a red one). If the container probe fails, G5 stays open and L3 is 
 - The login token of Claude does not reach the checks. Today a check gets the whole environment of the runner
   (`src/checks/run-check.ts`). The container gets no GitHub key.
 - The lock of a run works by a process id, and an id says nothing across the border (`src/runner/lock.ts`).
+
+**What the probe of 24/12 showed for these conditions,** in the order of the list. Five readers and a referee checked
+the claims against the result files; the texts below hold their corrections.
+
+- The first condition was not tested. The runner ran inside the container, from a build of the clone. No program of
+  ours ran on the Mac, and the human and the switchboard outside the container were not modelled.
+- The second holds by its second branch, a clone of its own. In a project that `generate` made inside the container,
+  a check has write permission on the rule files (tested with `test -w`; nothing was written).
+- The third is not met: a check has write permission on the folder of its run, where the journal is.
+- The fourth is met: `node_modules` and `dist` were built inside the image.
+- The fifth is not met for the token. A check sees the login token of Claude in its environment and in the processes
+  above it (`/proc`). The name service stays open, so the token could leave the container; no test tried it. No GitHub
+  key was inside.
+- The sixth: inside the container the lock works, a second start was refused. Across the border it was not tested.
+
+The Bash sandbox of Claude Code started inside the container only with two protections of Docker off (`seccomp` and
+the masked system paths); three configs were tried. There the Bash of a role could not write outside the project and
+could open none of four harness files for writing. A `run` step has no such sandbox.
+
+So the container mode (item 10) needs more than its row says: the repair of defect 278; checks that run as another
+user or in a sandbox of their own, because a check of the same user reads the token of the processes above it; a choice
+between the Bash sandbox inside a weaker container and the container as the only wall; a way for the commit to leave
+the container; the answers of the human and `resume`; the dependencies in the image, because the package registry is
+closed. The hours of item 10 stay a guess.
+
+Not tested by the probe: MCP and hooks; a Write, an Edit or a push of a role against the wall of the container (the
+permission layer of Claude Code refused the Write first); a `resume` after a stop; a story; an install of a
+dependency; a Linux host (the probe ran in Docker Desktop on the Mac); the sandbox variants `weaker` and `off`; roles
+that use Bash much (1 Bash call in the 14 role calls of the evals). The results folder is writable from inside, so
+the result lines are honest only as far as the probe scripts are.
 
 ### Stages to the dim factory
 
@@ -432,7 +463,9 @@ Ways past a guard that 0.7.3 has too:
 - The check commands of a run start with no sandbox of their own (`src/checks/run-check.ts`): a test that a role wrote
   runs with the rights and the environment of the runner. It stands in the Backlog below (Security) and in the
   conditions of the container probe. The reader that tried to refute the sort named it among the blockers, by the
-  first wording of the rule. It stands here because 0.7.3 has it too.
+  first wording of the rule. It stands here because 0.7.3 has it too. The container probe of 24/12 showed it inside a
+  container: a check saw the login token of Claude and had write permission on the folder of its run and on the rule
+  files of its project.
 - The Read tool reads some files of the secret folders with no question, for example `~/.npmrc` and `~/.netrc` (README,
   known gap).
 - Defect 202: code of a run can clean its environment and call `agent-stack accept <run-id> --yes` as if a human did
@@ -440,8 +473,8 @@ Ways past a guard that 0.7.3 has too:
 - Defect 248: in this repository `node scripts/eval.mjs` runs outside the sandbox with no question, and the chat can
   write that script. The evals judge a release, so the line is in scope. The reader that tried to refute the sort
   called it a blocker. It stands here because the package does not hold the entry: it is in the personal settings of
-  this repository. The release check itself runs in the terminal of the Owner. Nobody tried the swap. It stays open
-  until the container probe.
+  this repository. The release check itself runs in the terminal of the Owner. Nobody tried the swap. It stays open:
+  the container probe of 24/12 did not try it, and it waits for the container mode (item 10 of the L3 order).
 
 The story report:
 - A run in its first step, or one killed in it, gets the line `its journal is missing` (`src/runner/story-report.ts`,
@@ -466,6 +499,16 @@ The story report:
   text of the question.
 
 The runner and its commands:
+- On Linux a run stops after its first role call with `blocked` and names `.git/config.worktree` (defect 278). A call
+  of Claude Code 2.1.332 makes this file there, empty, and the runner reads a new file as a changed rule file
+  (`src/guards/watch.ts`). The container probe of 24/12 showed it: 3 runs of 3 stopped, each after one paid call ($0.08
+  to $0.09). With an empty file made before the run, 8 tasks of 8 passed. By reading the code the stop comes once for
+  each new clone: the file stays, and a later start or `resume` takes a new snapshot. Nobody tried the `resume`. With
+  a new clone for each run the stop comes every time. The published 0.7.3 has the same watch. On macOS no run stopped
+  this way: 24 of 24 outside the container. Shown in one container (Docker Desktop, linux/arm64, the Bash sandbox
+  on); a Linux host and a call with the sandbox off were not tried. Repair, before the container mode: the watch reads
+  an empty `config.worktree` as absent. A test already pins that such a file with content stops the run
+  (`tests/runner/git-config-watch.test.ts`); no test covers an empty file.
 - `--allow-test` is accepted only at a stop `old-test` (`src/runner/resume-checks.ts:139`). At a stop `attempts-used`
   the run needs one more writer call only to say TEST_CONFLICT (defect 268). Repair, spec first.
 - The lines `Plan:` and `Spec:` of a task text show a file name of the acceptance mark without `shown`

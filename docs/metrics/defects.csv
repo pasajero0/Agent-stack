@@ -276,3 +276,6 @@ format,number,date,cause,class,guarded,release,escaped
 1,275,24/12,human-check-by-one-variable,design,no,,no
 1,276,24/12,rule-only-in-chat-notes,slip,no,,no
 1,277,24/12,repair-scope-without-border,process,no,,no
+1,278,24/12,platform-not-checked-live,unverified,no,,yes
+1,279,24/12,new-work-not-weighed-against-plan,process,no,,no
+1,280,24/12,step-of-the-order-skipped,process,no,,no
