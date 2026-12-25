@@ -63,8 +63,22 @@ function undo(f: StoryFacts): string[] {
   return ["## To undo", "", `- ${whole}`, ...u.commits.map((c) => `- ${c.sha.slice(0, 7)} ${span(c.subject)}: ${c.label}`), `- before the story: plan run ${u.planCommit}; spec run ${u.specCommit}`];
 }
 
-/** The head and the five parts, in the order of the Contract. */
+/** The notes that stay as known limits: a review note, a question accepted with the run. One line for a kind and a text, with each run id once. */
+function limits(f: StoryFacts): string[] {
+  const groups = new Map<string, { kind: string; text: string; runs: string[] }>();
+  for (const n of f.notes) {
+    if (n.kind !== "review note" && n.kind !== "question accepted with the run") continue;
+    const key = JSON.stringify([n.kind, n.text]);
+    const g = groups.get(key) ?? { kind: n.kind, text: n.text, runs: [] };
+    if (!g.runs.includes(n.run)) g.runs.push(n.run);
+    groups.set(key, g);
+  }
+  const lines = [...groups.values()].map((g) => `- ${g.kind}, ${g.runs.join(", ")}: ${span(g.text)}`);
+  return ["## Known limits", "", ...(lines.length === 0 ? ["- none"] : lines)];
+}
+
+/** The head and the six parts, in the order of the Contract. */
 export function reportText(f: StoryFacts): string {
-  const parts = [head(f), done(f), decisionLines(f.decisions), noteLines(f.notes), warnings(f), undo(f)];
+  const parts = [head(f), done(f), decisionLines(f.decisions), noteLines(f.notes), warnings(f), undo(f), limits(f)];
   return `${parts.map((p) => p.join("\n")).join("\n\n")}\n`;
 }
