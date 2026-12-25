@@ -22,7 +22,7 @@ export interface RunSummary {
   killed: boolean;
   /** Sum of `seconds` of the step lines. */
   work: number;
-  /** The step lines of the step `code`. */
+  /** The step lines with the step name of the first step line of the run. */
   codePasses: number;
   /** Seconds between each stop and the start of the next line. */
   wait: number;
@@ -98,6 +98,16 @@ function firstLines(lines: StatsLine[]): Map<string, boolean> {
   return first;
 }
 
+/**
+ * The code passes of a run: the step lines whose step name equals the step name of the first step line of the run.
+ * Each new attempt goes back to the first step, so the first step is the code pass. No step name stands in the
+ * code, because the workflow is data. A run with no step line has 0 passes.
+ */
+function codePassesOf(steps: { step: string }[]): number {
+  const first = steps[0]?.step;
+  return first === undefined ? 0 : steps.filter((l) => l.step === first).length;
+}
+
 /** One run, counted once. `liveId` is the id of the run of a live lock, or null. */
 export function summarize(run: StatsRun, liveId: string | null): RunSummary {
   const answers = run.lines.filter((l): l is AnswerOf => l.type === "answer");
@@ -110,7 +120,7 @@ export function summarize(run: StatsRun, liveId: string | null): RunSummary {
     stopKinds: answers.filter((a) => a.kind === "stop").map((a) => a.stopKind ?? null),
     killed: answers.length === 0 ? run.id !== liveId : answers[answers.length - 1]?.kind === "aborted",
     work: steps.reduce((n, l) => n + l.seconds, 0),
-    codePasses: steps.filter((l) => l.step === "code").length,
+    codePasses: codePassesOf(steps),
     wait: waitOf(run.lines),
     steps: firstLines(run.lines),
     costSteps: steps.map(({ step, role, model, commit, cost, calls }) => ({ run: run.id, step, role, model, commit, cost, calls })),
