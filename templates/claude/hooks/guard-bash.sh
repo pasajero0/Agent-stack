@@ -50,13 +50,16 @@ DEL_XARGS='xargs([[:space:]]+(-[IPnLsdEaJSR][[:space:]]+[^[:space:]]+|-[^[:space
 DEL_WRAP='((elif|eval|timeout[[:space:]]+[0-9.]+[smhd]?|nice([[:space:]]+-n[[:space:]]+[0-9]+)?|(sudo|env)([[:space:]]+-[^[:space:]]+([[:space:]]+[A-Za-z_][A-Za-z0-9_]*)?)*)[[:space:]]+)*'
 DEL_DRY='[[:space:]](-[a-zA-Z]*n[a-zA-Z]*|--dry-run)([[:space:]=]|$)'
 # Not covered (a blocklist): a `$(…)` or backticks inside single quotes, and a backtick text inside double quotes of a `bash -c` text.
+SOH=$'\001'
+# The first sed line of the quote cut: it opens the text of `bash -c '…'`, `sh -c`, `zsh -c` and `eval '…'`.
+OPEN_SED="s/(^|[;&|({\`${SOH}])[[:space:]]*(sudo[[:space:]]+(-[^[:space:]]+[[:space:]]+)*)?(((ba|z)?sh[[:space:]]+-[a-zA-Z]*c)|eval)[[:space:]]+['\"]/\1 ; /g"
 delete_command() {
-  local text seg soh=$'\001'
+  local text seg
   # One cut of the quotes, with the texts that are run opened first: `bash -c '…'`, `eval '…'`, `find -exec sh -c '…'`,
   # and `$(…)` or backticks inside double quotes. A newline is \001 until the end, so a text on a later line is read too.
   text=$(printf '%s' "$cmd_trim" | tr '\n' '\001' |
     sed -E \
-      -e "s/(^|[;&|({\`${soh}])[[:space:]]*(sudo[[:space:]]+(-[^[:space:]]+[[:space:]]+)*)?(((ba|z)?sh[[:space:]]+-[a-zA-Z]*c)|eval)[[:space:]]+['\"]/\1 ; /g" \
+      -e "$OPEN_SED" \
       -e "s/-exec(dir)?[[:space:]]+(ba|z)?sh[[:space:]]+-c[[:space:]]+['\"]/ ; /g" \
       -e 's/"[^"]*\$\(([^)]*)\)[^"]*"/ ; \1 ; /g' \
       -e 's/"[^"]*`([^`]*)`[^"]*"/ ; \1 ; /g' \
@@ -134,7 +137,7 @@ MUTATE_CLI='(([^[:space:];&|]*/)?node[[:space:]]+)?([^[:space:];&|]*/)?bin/cli\.
 # `resume` is for anyone, but with `--allow-test` or `--accept-norm` it carries a decision of a human (an old test that may
 # change, a code norm that is accepted): that form is refused like `accept`. A text in quotes is cut first, so a comment that
 # only names the option passes.
-MUTATE_END='[[:space:]]+((init|generate|update|sync|accept)([[:space:]);<>`]|$)|resume[[:space:]]([^;&|<>]*[[:space:]])?--(allow-test|accept-norm)([[:space:]=]|$))'
+MUTATE_END='[[:space:]]+((init|generate|update|sync|accept)([[:space:]);<>`]|$)|resume[[:space:]]([^;&|<>]*[[:space:]])?--(allow-test|accept-norm|more-usd|popup)([[:space:]=]|$))'
 MUTATE_READONLY='[[:space:]](--dry-run|--help|-h)([[:space:]=]|$)'
 # Options and assignments of `env` (`env -u CLAUDECODE agent-stack accept`, `env -i …`, `env --unset=X …`, `env -i A=1 …`) are
 # skipped here, for these commands only: they must not hide a decision of a human. `-u NAME` is the one option with a word.
@@ -176,20 +179,383 @@ cli_ours() {
   fi
   agent_stack_project
 }
-# A backslash at the end of a line joins it with the next one. Before the quote cut, a quoted path with spaces that ends in
-# bin/cli.mjs keeps its spaces as \002 (two loops); then a quoted word with no space and no shell sign loses its quotes,
-# and so does that path, because \002 is not a space.
+# The popup form (approve1): in the operator chat, `agent-stack accept <run-id> --popup` and `agent-stack resume <run-id> [options]
+# --popup` are not refused but asked: Claude Code shows its permission popup, and a yes runs the command. The form is the whole
+# command, read once here, word by word. A subagent (agent_id) or a role (a run variable) is refused first, with the old line and
+# no word --popup. popup_try always ends the hook: exit 2 with a refusal, or `ask` and exit 0. It writes no file.
+VERB_RE='[[:space:]](init|generate|update|sync|accept|resume)([[:space:])<>;`]|$)'
+RUN_ID_RE='^r-[0-9]{8}-[0-9]{6}$'
+PW_PLAIN='[^][:blank:]'"'"'"`$;&|<>(){}*?~#\\[]'
+PW_DQ='"[^"$`\\]*"'
+POPUP_WORD='^('"${PW_PLAIN}"'+|'"'"'[^'"'"']*'"'"'|'"${PW_DQ}"')(.*)$'
+# Only the space and the tab part two words, as in the shell: a locale may count U+2003 as blank, the shell does not.
+PW_GAP=$'^[ \t]+(.*)$'
+P_LOADED=""
+P_AGENT=""
+P_MODE=""
+P_CWD=""
+popup_input() { # agent_id, permission_mode and cwd of the hook input, one jq call
+  [ -n "$P_LOADED" ] && return 0
+  local out
+  out=$(printf '%s' "$HOOK_INPUT" | jq -r '[((.agent_id // "") | tostring), ((.permission_mode // "") | tostring), ((.cwd // "") | tostring)] | join("\u001f")' 2>/dev/null) || out=""
+  IFS=$'\037' read -r P_AGENT P_MODE P_CWD <<<"$out" || true
+  P_LOADED=1
+}
+popup_short() { # a word for a message: at most 40 characters
+  if [ "${#1}" -gt 40 ]; then PS="${1:0:39}…"; else PS=$1; fi
+}
+popup_cut() { # a text of the human: at most 120 characters, the last one … (AC-15)
+  if [ "${#1}" -gt 120 ]; then PC="${1:0:119}…"; else PC=$1; fi
+}
+popup_unq() { # the value of an option without its quotes
+  UQ=$1
+  case "$UQ" in
+    \'*\') if [ "${#UQ}" -ge 2 ]; then UQ=${UQ:1:${#UQ}-2}; fi ;;
+    \"*\") if [ "${#UQ}" -ge 2 ]; then UQ=${UQ:1:${#UQ}-2}; fi ;;
+  esac
+}
+# The command for a terminal: without --popup and without each --rule-file.
+popup_terminal_cmd() {
+  local t
+  t=$(printf '%s' "$cmd_trim" | sed -E \
+    -e "s/[[:space:]]+--rule-file(=|[[:space:]]+)('[^']*'|\"[^\"]*\"|[^[:space:]]*)//g" \
+    -e 's/[[:space:]]+--popup([[:space:]]|$)/\1/g')
+  printf '%s' "${t//--popup/}"
+}
+popup_refuse() {
+  echo "Blocked: a popup form is the whole command, with --popup as its last word: $1" >&2
+  exit 2
+}
+popup_sign() { # refuse when the rest starts with a sign that a popup form never holds
+  case "$1" in
+    '&&'*) popup_refuse "it holds &&" ;;
+    '||'*) popup_refuse "it holds ||" ;;
+    ';'*) popup_refuse "it holds ;" ;;
+    '|'*) popup_refuse "it holds |" ;;
+    '&'*) popup_refuse "it holds &" ;;
+    '$('*) popup_refuse 'it holds $(' ;;
+    '`'*) popup_refuse "it holds a backtick" ;;
+    '>'*|'<'*) popup_refuse "it holds a redirect" ;;
+    '$'*) popup_refuse 'it holds $' ;;
+  esac
+}
+popup_tokens() { # the words of the whole command into PW (a word keeps its quotes)
+  local rest=$cmd_trim c
+  case "$rest" in *$'\n'*) popup_refuse "it holds a newline" ;; esac
+  PWN=0
+  while :; do
+    if [[ $rest =~ $PW_GAP ]]; then rest=${BASH_REMATCH[1]}; fi
+    if [ -z "$rest" ]; then break; fi
+    popup_sign "$rest"
+    if [[ $rest =~ $POPUP_WORD ]]; then
+      PW[$PWN]=${BASH_REMATCH[1]}
+      PWN=$((PWN + 1))
+      rest=${BASH_REMATCH[2]}
+      c=${rest:0:1}
+      case "$c" in '' | ' ' | $'\t' | ';' | '&' | '|' | '<' | '>' | '$' | '`') ;; *) popup_refuse "it holds a text that is not plain: ${rest:0:30}" ;; esac
+    else
+      popup_refuse "it holds a text that is not plain: ${rest:0:30}"
+    fi
+  done
+}
+popup_list() { # popup_list <a|r> <shown> <total> — sets PL: the shown paths, then "and N more"
+  local k=$1 s=$2 t=$3 i=0 x more
+  PL=""
+  while [ "$i" -lt "$s" ]; do
+    if [ "$k" = a ]; then x=${P_ALLOW[$i]}; else x=${P_RULE[$i]}; fi
+    if [ "$i" -eq 0 ]; then PL=$x; else PL="$PL, $x"; fi
+    i=$((i + 1))
+  done
+  more=$((t - s))
+  if [ "$more" -gt 0 ]; then
+    if [ "$s" -gt 0 ]; then PL="$PL and $more more"; else PL="$more more"; fi
+  fi
+}
+popup_resume_reason() { # sets PR from the decisions and the shown counts
+  PR="Resume run $P_ID."
+  if [ "$nA" -gt 0 ]; then popup_list a "$sa" "$nA"; PR="$PR The run may change this old test: $PL."; fi
+  if [ -n "$have_norm" ]; then PR="$PR The norms that .claude/bin/health finds broken now are accepted on this branch, with the reason: $P_NORM."; fi
+  if [ -n "$have_usd" ]; then PR="$PR Yes adds \$$P_USD to the money limit."; fi
+  if [ "$nR" -gt 0 ]; then popup_list r "$sr" "$nR"; PR="$PR The run goes on with this changed rule file: $PL."; fi
+}
+popup_ask() { # popup_ask <reason> — the popup
+  jq -n --arg r "$1" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: $r}}'
+  exit 0
+}
+popup_mode_full() { # the checks of the permission mode (AC-8) for a form that asks
+  case "$P_MODE" in
+    default | acceptEdits | auto) ;;
+    *)
+      echo "Blocked: the popup asks only in the permission modes default, acceptEdits and auto; this chat is in ${P_MODE:-no mode}. Ask the human to run, in their own terminal: $(popup_terminal_cmd)" >&2
+      exit 2 ;;
+  esac
+  if [ "$(gate_get '.mode')" = "autonomous" ]; then
+    echo "Blocked: autonomous mode opens no popup. Record it under NEEDS HUMAN DECISION and move on." >&2
+    exit 2
+  fi
+}
+popup_op_has() { # is the word in run.operatorAnswers? (OPS holds the valid words, one per line)
+  case $'\n'"$OPS"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac
+  return 1
+}
+# Answers A2 and A3 of onloop1: sets CW to the words of the list that cover this form, in the order accept, allow-test,
+# accept-norm, joined with ", "; CW is empty when the list does not cover it. accept: the word accept (the journal may still
+# say no guarantees, see popup_try). resume: the word of each of --allow-test and --accept-norm that is given; never with
+# --more-usd or --rule-file.
+popup_cover_words() {
+  CW=""
+  OPS=$(gate_operator_answers)
+  [ -n "$OPS" ] || return 0
+  case "$verb" in
+    accept)
+      if popup_op_has accept; then CW=accept; fi ;;
+    resume)
+      if [ "$nR" -gt 0 ] || [ -n "$have_usd" ] || { [ "$nA" -eq 0 ] && [ -z "$have_norm" ]; }; then return 0; fi
+      if [ "$nA" -gt 0 ]; then
+        if popup_op_has allow-test; then CW=allow-test; else return 0; fi
+      fi
+      if [ -n "$have_norm" ]; then
+        if popup_op_has accept-norm; then CW="${CW:+$CW, }accept-norm"; else CW=""; fi
+      fi ;;
+  esac
+  return 0
+}
+# AC-14: a list holds for its own project only. The folder of the call and the project folder are compared as physical paths.
+# No cwd in the hook input: the form counts as not covered, so the whole check of the mode runs and the popup asks.
+popup_cover_cwd() {
+  local here proj
+  [ -n "$CW" ] || return 0
+  if [ -z "$P_CWD" ]; then CW=""; popup_mode_full; return 0; fi
+  here=$(canon_dir "$P_CWD") || here=""
+  proj=$(canon_dir "$PROJECT_DIR") || proj=""
+  if [ -z "$here" ] || [ "$here" != "$proj" ]; then
+    echo "Blocked: the list of run.operatorAnswers holds only for $proj. Run the same command from that folder." >&2
+    exit 2
+  fi
+}
+popup_allow() { # popup_allow <reason> — the answer for a covered form: no popup (AC-1, AC-2)
+  jq -n --arg r "$1 The operator answers: run.operatorAnswers in .claude/gates.json names $CW." \
+    '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: $r}}'
+  exit 0
+}
+popup_try() { # popup_try <part> — a part that names a command of the CLI and holds --popup
+  local seg=$1 verb="" what i w v opt val j popup_end="" id out kind wf guar nq jfile
+  P_ALLOW=() P_RULE=()
+  nA=0 nR=0 have_norm="" have_usd="" P_NORM="" P_USD=""
+  if [[ $seg =~ $VERB_RE ]]; then verb=${BASH_REMATCH[1]}; fi
+  what="the switchboard and the generated files"
+  case "$verb" in
+    resume) what="a decision of a human on a stopped run (an old test that may change, or a code norm that is accepted)" ;;
+    accept) what="the acceptance mark of a human" ;;
+  esac
+  # 1. Who acts (AC-7).
+  popup_input
+  if [ -n "$P_AGENT" ] || [ -n "${AGENT_STACK_RUN:-}" ] || [ -n "${AGENT_STACK_OWNER:-}" ]; then
+    echo "Blocked: only a human runs this, in their own terminal: it writes $what. Ask the human to run: $(popup_terminal_cmd)" >&2
+    exit 2
+  fi
+  # 2. The whole command (AC-13).
+  popup_tokens
+  w=${PW[0]:-}
+  if [ "$w" = agent-stack ]; then
+    i=1
+  else
+    popup_short "$w"
+    popup_refuse "it starts with $PS"
+  fi
+  v=${PW[$i]:-}
+  case "$v" in
+    accept | resume) verb=$v ;;
+    init | generate | update | sync)
+      echo "Blocked: --popup is only for accept and resume" >&2
+      exit 2 ;;
+    *)
+      popup_short "$v"
+      popup_refuse "the word ${PS:-nothing} is not a command of a popup form" ;;
+  esac
+  id=${PW[$((i + 1))]:-}
+  j=$((i + 2))
+  if [ "$id" = --popup ]; then id=""; j=$((i + 1)); fi
+  while [ "$j" -lt "$PWN" ]; do
+    w=${PW[$j]}
+    j=$((j + 1))
+    if [ -n "$popup_end" ]; then popup_refuse "a word comes after --popup"; fi
+    if [ "$w" = --popup ]; then popup_end=1; continue; fi
+    opt="" val=""
+    if [ "$verb" = resume ]; then
+      case "$w" in
+        --comment | --allow-test | --accept-norm | --more-usd | --rule-file)
+          opt=$w
+          if [ "$j" -lt "$PWN" ] && [ "${PW[$j]}" != --popup ]; then
+            val=${PW[$j]}
+            j=$((j + 1))
+          else
+            popup_refuse "the option $w has no value"
+          fi ;;
+        --comment=* | --allow-test=* | --accept-norm=* | --more-usd=* | --rule-file=*)
+          opt=${w%%=*}
+          val=${w#*=} ;;
+      esac
+    fi
+    if [ -z "$opt" ]; then
+      popup_short "$w"
+      popup_refuse "the word $PS is not an option of $verb --popup"
+    fi
+    popup_unq "$val"
+    case "$opt" in
+      --allow-test) popup_cut "$UQ"; P_ALLOW[$nA]=$PC; nA=$((nA + 1)) ;;
+      --rule-file) popup_cut "$UQ"; P_RULE[$nR]=$PC; nR=$((nR + 1)) ;;
+      --accept-norm) popup_cut "$UQ"; P_NORM=$PC; have_norm=1 ;;
+      --more-usd) P_USD=$UQ; have_usd=1 ;;
+    esac
+  done
+  if [ -z "$popup_end" ]; then popup_refuse "the form does not end with --popup"; fi
+  # 3. The mode (AC-8). A form that the list covers (AC-1, AC-2) opens no popup: only the mode plan is refused here.
+  popup_cover_words
+  if [ -z "$CW" ] || [ "$P_MODE" = plan ]; then popup_mode_full; fi
+  # 4. A resume with no decision (AC-9).
+  if [ "$verb" = resume ] && [ "$nA" -eq 0 ] && [ "$nR" -eq 0 ] && [ -z "$have_norm" ] && [ -z "$have_usd" ]; then
+    echo "Blocked: this resume carries no decision of a human: run it without --popup" >&2
+    exit 2
+  fi
+  # 5. The run id, and for accept the journal (AC-13).
+  if ! [[ $id =~ $RUN_ID_RE ]]; then
+    popup_short "$id"
+    echo "Blocked: the run id $PS is not of the form r-<yyyymmdd>-<hhmmss>" >&2
+    exit 2
+  fi
+  P_ID=$id
+  if [ "$verb" = accept ]; then
+    jfile="$PROJECT_DIR/.claude/tmp/workflow-runs/$id/journal.jsonl"
+    if ! { [ -f "$jfile" ] && [ -r "$jfile" ]; }; then
+      echo "Blocked: run $id has no journal that can be read: $jfile" >&2
+      exit 2
+    fi
+    # The journal once, as src/runner/accept.ts reads it: a broken line is passed over.
+    out=$(jq -R -s -r '
+      split("\n") | map(fromjson? | select(type == "object")) as $l
+      | ([$l[] | select(.type == "answer")] | last) as $a
+      | [ (($a.kind // "") | tostring | gsub("[[:cntrl:]]"; " ")),
+          (($a.workflow // "") | tostring | gsub("[[:cntrl:]]"; " ")),
+          (if $a.guaranteed == false then "0" else "1" end),
+          ([($a.warnings // [])[]? | strings | select(startswith("question for a human: "))] | unique | length | tostring)
+        ] | join("\u001f")' "$jfile" 2>/dev/null) || out=""
+    IFS=$'\037' read -r kind wf guar nq <<<"$out" || true
+    if [ "$kind" != done ]; then
+      echo "Blocked: run $id is not done (its last answer is ${kind:-missing}); only a done run can be accepted" >&2
+      exit 2
+    fi
+    # A run with no guarantees is never covered: the whole check of the mode runs, then the popup asks.
+    if [ "$guar" != 1 ] && [ -n "$CW" ]; then CW=""; popup_mode_full; fi
+    popup_cover_cwd
+    popup_cut "$wf"
+    PR="Accept run $id of the workflow $PC."
+    if [ "$guar" != 1 ]; then PR="$PR NO GUARANTEES."; fi
+    if [ -n "$CW" ]; then popup_allow "$PR Open questions: ${nq:-0}."; fi
+    PR="$PR Open questions: ${nq:-0}. Yes writes the acceptance mark: a workflow gated after this run may start."
+    popup_ask "$PR"
+  fi
+  popup_cover_cwd
+  # The reason of a resume (AC-2, AC-15): at most 10 paths of a kind; over 600 characters, the last rule files go first.
+  sa=$nA sr=$nR
+  if [ "$sa" -gt 10 ]; then sa=10; fi
+  if [ "$sr" -gt 10 ]; then sr=10; fi
+  popup_resume_reason
+  while [ "${#PR}" -gt 600 ]; do
+    if [ "$sr" -gt 0 ]; then sr=$((sr - 1)); elif [ "$sa" -gt 0 ]; then sa=$((sa - 1)); else break; fi
+    popup_resume_reason
+  done
+  if [ -n "$CW" ]; then popup_allow "$PR"; fi
+  popup_ask "$PR"
+}
+# A backslash at the end of a line joins it with the next one.
 cmd_joined=${cmd_trim//$'\\\n'/ }
-cmd_mutate=$(printf '%s' "$cmd_joined" | tr '\n' '\001' |
+# The quote cut, one function for popup_closed and for the mutate loop. It reads the command on one line (\001 for a newline).
+# First, a quoted path with spaces that ends in bin/cli.mjs keeps its spaces as \002 (two loops); then a quoted word with no
+# space and no shell sign loses its quotes, and so does that path, because \002 is not a space. Then, with `drop`, every other
+# quoted text is dropped (the text outside quotes); with `keep`, only the quote marks and the backslashes go (the text as the
+# shell reads it, so `--pop"up"`, `--pop'up'` and `--pop\up` are the word --popup).
+quote_cut() { # quote_cut <drop|keep>
+  local last='s/["'"'"'\\]//g'
+  if [ "$1" = drop ]; then last='s/"[^"]*"//g;s/'"'"'[^'"'"']*'"'"'//g;s/["'"'"']//g'; fi
   sed -E -e ':d' -e "s#\"([^\"' ;&|<>]*) ([^\"';&|<>]*bin/cli\.mjs)\"#\"\1${STX}\2\"#" -e 'td' \
     -e ':s' -e "s#'([^'\" ;&|<>]*) ([^'\";&|<>]*bin/cli\.mjs)'#'\1${STX}\2'#" -e 'ts' \
     -e "s/\"([^\"'[:space:];&|<>]*)\"/\1/g" -e "s/'([^'\"[:space:];&|<>]*)'/\1/g" \
-    -e "s/\"[^\"]*\"//g" -e "s/'[^']*'//g" |
-  tr '\001' ';')
+    -e "$last"
+}
+# AC-16, the one closed rule (defect 250). popup_closed reads the command with its quote marks, its backslashes and its line
+# joins taken out. If that text holds --popup and our CLI (the name of the program, with or without a path, a scope or a
+# version; each bin/cli.mjs, if it is ours; in an agent-stack project, the word accept or resume), popup_try reads the WHOLE
+# command: it asks for the exact popup form and refuses everything else. Only a command that names the form passes, and
+# popup_names_only decides it with one cut. The cut reads the command from left to right, as the shell reads it: a text in
+# single quotes, or a text in double quotes with no backslash, no $ and no backtick (PW_DQ), is one quoted word, and STX
+# stands for it. One sed with one alternation of the two kinds makes the cut: two cuts one after the other read a quote
+# mark inside the other kind, or in a shell comment, as a quote. Then, on what is left of the command:
+# (b) it holds no quote mark, backslash, $, backtick, #, parenthesis, brace or <<; if it holds one, the hook cannot tell
+#     what the shell runs, and popup_try decides;
+# (a) it does not hold both --popup and our CLI;
+# (c) each simple command starts with a word of POPUP_RUNS_RE; a simple command that starts with STX is not on the list.
+# sort, git grep and rg are not on the list: --compress-program, -O (--open-files-in-pager) and --pre run a program that the
+# command names.
+POPUP_RUNS_RE='^[[:space:]]*(cd|echo|printf|cat|head|tail|wc|uniq|cut|ls|grep|git[[:space:]]+(add|commit|diff|log|show|status|tag)|agent-stack[[:space:]]+(start|story))([[:space:]]|$)'
+popup_ours() { # popup_ours <text> — does the text hold our CLI?
+  local t=$1 m
+  # A name is found by its edges: a letter, a digit, _, . or - before it, or one of those and / after it, makes another word.
+  if printf '%s' "$t" | grep -Eiq '(^|[^[:alnum:]_.-])agent-stack([^[:alnum:]_./-]|$)'; then return 0; fi
+  case "$t" in
+    *bin/cli.mjs*)
+      while IFS= read -r m; do
+        if [ -n "$m" ] && cli_ours "$t" "$m"; then return 0; fi
+      done < <(printf '%s' "$t" | grep -oE "$MUTATE_CLI" || true) ;;
+  esac
+  agent_stack_project && printf '%s' "$t" | grep -Eq '(^|[^[:alnum:]_.-])(accept|resume)([^[:alnum:]_.-]|$)'
+}
+popup_names_only() { # (b), (a) and (c) of AC-16, on the whole command
+  local left t seg
+  left=$(printf '%s' "$cmd_joined" | tr '\n' '\001' | sed -E "s/('[^']*'|${PW_DQ})/${STX}/g" | tr '\001' ';')
+  if printf '%s' "$left" | grep -Eq '["'"'"'\\$`#(){}]|<<'; then return 1; fi
+  case "$left" in *--popup*) if popup_ours "$left"; then return 1; fi ;; esac
+  t=$(printf '%s' "$left" | sed -E -e 's/[0-9]*[<>]+&[0-9-]*//g' -e 's/&>/>/g')
+  t=${t//[;&|]/$'\n'}
+  while IFS= read -r seg; do
+    if [[ $seg =~ ^[[:space:]]*$ ]]; then continue; fi
+    if ! [[ $seg =~ $POPUP_RUNS_RE ]]; then return 1; fi
+  done <<<"$t"
+  return 0
+}
+popup_closed() {
+  local keep
+  keep=$(printf '%s' "$cmd_joined" | tr '\n' '\001' | quote_cut keep | tr '\001' ';')
+  case "$keep" in *--popup*) ;; *) return 0 ;; esac
+  popup_ours "$keep" || return 0
+  if popup_names_only; then return 0; fi
+  popup_try "$cmd_trim"
+}
+# A backslash and a newline: the shell takes the pair out also inside a word (`acc\<newline>ept` is accept), and in a comment it
+# ends the comment. cmd_joined has a space there, so the words are read apart. Only the letters, digits and hyphens of the
+# command are looked at, in lower case; a command with no such pair starts no process.
+popup_joined() {
+  local letters
+  case "$cmd_trim" in *$'\\\n'*) ;; *) return 0 ;; esac
+  letters=$(printf '%s' "$cmd_trim" | LC_ALL=C tr -cd 'A-Za-z0-9-' | LC_ALL=C tr 'A-Z' 'a-z')
+  case "$letters" in *--popup*) ;; *) return 0 ;; esac
+  if [[ $letters == *agent-stack* ]] || { agent_stack_project && [[ $letters == *accept* || $letters == *resume* ]]; }; then
+    if popup_names_only; then return 0; fi
+    popup_try "$cmd_trim"
+  fi
+}
+popup_joined
+# The popup word is looked for with the quote marks and backslashes taken out: `--pop"up"` is the word --popup too.
+cmd_plain=${cmd_joined//\"/}
+cmd_plain=${cmd_plain//\'/}
+cmd_plain=${cmd_plain//\\/}
+if [[ $cmd_plain == *--popup* ]]; then popup_closed; fi
+
+cmd_mutate=$(printf '%s' "$cmd_joined" | tr '\n' '\001' | quote_cut drop | tr '\001' ';')
 while IFS= read -r seg; do
-  hit=""
+  hit="" by_name=""
   if printf '%s' "$seg" | grep -Eq "${CMD_START}${MUTATE_ENVOPTS}${MUTATE_RUNNER}${MUTATE_NAME}${MUTATE_END}"; then
-    hit=1
+    hit=1 by_name=1
   else
     case "$seg" in
       *bin/cli.mjs*)
@@ -212,7 +578,16 @@ while IFS= read -r seg; do
       *resume*) what="a decision of a human on a stopped run (an old test that may change, or a code norm that is accepted)" ;;
       *accept*) what="the acceptance mark of a human" ;;
     esac
-    echo "Blocked: only a human runs this, in their own terminal: it writes $what. Ask the human to run: $seg" >&2
+    # In the operator chat (no agent_id, no run variable) `accept` and `resume` have a popup form: the line says so (AC-10); the hint is only for a hit of the name `agent-stack`.
+    hint=""
+    case "$verb" in
+      *accept* | *resume*)
+        popup_input
+        if [ -n "$by_name" ] && [ -z "$P_AGENT" ] && [ -z "${AGENT_STACK_RUN:-}" ] && [ -z "${AGENT_STACK_OWNER:-}" ]; then
+          hint=" or, in the operator chat, add --popup to the same command"
+        fi ;;
+    esac
+    echo "Blocked: only a human runs this, in their own terminal: it writes $what. Ask the human to run: $seg$hint" >&2
     exit 2
   fi
 done < <(printf '%s\n' "$cmd_mutate" | tr ';&|' '\n\n\n')

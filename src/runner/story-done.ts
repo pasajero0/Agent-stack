@@ -16,7 +16,7 @@ function worked(dir: string, ids: string[]): { minutes: number; cost: string } {
 }
 
 /** The commands of `atEnd` that no step of the end workflow runs: CI decides them. */
-const notRun = (plan: StoryPlan): string[] => {
+export const notRun = (plan: StoryPlan): string[] => {
   const steps = plan.board.workflows.get(plan.story.end)?.steps ?? [];
   return plan.story.atEnd.filter((name) => !steps.some((s) => (s.run ?? []).includes(name)));
 };

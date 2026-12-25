@@ -43,10 +43,16 @@ export interface RoleRequest {
   afterWriter: boolean;
   /** The report of the last writer, from the state of the run; the reader reads it. Absent: the roles' own memory of the process. */
   report?: string;
+  /** What the last review of this step found (its red text, or its notes when it was green); a reader is told. Absent when it found nothing. */
+  earlierFindings?: string;
   /** The old test files a human allowed this task to change; empty for most tasks. */
   allowedTests?: string[];
+  /** The operator, not a human, allowed those old test files. */
+  operatorAllowed?: boolean;
   /** The call must end soon after the abort; the runner waits for it. */
   signal?: AbortSignal;
+  /** What the run has left, in money units, and what a call of unknown cost counts as; absent for a run with no cost limit. */
+  money?: { leftUnits: number; unknownUnits: number };
 }
 
 export interface Tokens {
@@ -80,7 +86,7 @@ export interface CallInfo {
 
 export type RoleAnswer = (
   | { kind: "ok"; commit?: CommitText }
-  | { kind: "red" | "blocked" | "old-test" | "aborted"; reason: string }
+  | { kind: "red" | "blocked" | "old-test" | "aborted" | "cost-limit"; reason: string }
 ) & {
   call?: CallInfo;
   /** What the role asked a human (`needsHumanDecision`) in this call. */
@@ -138,7 +144,7 @@ export interface CommandRecord {
 
 /** How one step ended. */
 export interface StepResult {
-  outcome: "ok" | "red" | "blocked" | "old-test" | "aborted" | "norms";
+  outcome: "ok" | "red" | "blocked" | "old-test" | "aborted" | "norms" | "cost-limit";
   /** Why it is not ok. */
   reason?: string;
   commands?: CommandRecord[];
@@ -169,6 +175,8 @@ export interface StepRecord extends StepResult {
 export interface StepLine {
   type: "step";
   time: string;
+  /** The version of agent-stack that wrote the line; a journal of an older version has no such key. */
+  agentStack?: string;
   task: string;
   workflow: string;
   step: string;
@@ -211,7 +219,7 @@ export type Answer =
   /** `commit` is the last commit, null when no step of the file commits. */
   | ({ kind: "done"; commit: string | null; steps: StepRecord[]; warnings: string[] } & Basis)
   /** `oldTests`: the old test files the program found changed, for the line that tells a human how to go on. `red`: the stop is the end of the run at a red step (a story tells it from a stop for another reason). */
-  | ({ kind: "stop"; name: StopName; questions: string[]; reason: string; steps: StepRecord[]; warnings: string[]; oldTests?: string[]; red?: true } & Basis)
+  | ({ kind: "stop"; name: StopName; questions: string[]; reason: string; steps: StepRecord[]; warnings: string[]; oldTests?: string[]; red?: true; spentUsd?: number; limitUsd?: number; unknownCostSteps?: number } & Basis)
   | ({ kind: "aborted"; steps: StepRecord[]; warnings: string[] } & Basis)
   /** It did not start, and nothing is changed; each reason says what to fix. */
   | { kind: "refused"; reasons: string[] };
@@ -245,7 +253,7 @@ export interface Run {
   /** The commands of gates.json by name. */
   commands: Map<string, string[]>;
   /** The other keys of gates.json that the runner uses. */
-  config: Pick<RunnerConfig, "lintMatch" | "testGlobs" | "checkTimeoutMin" | "checkSilentMin" | "loadWarn" | "maxLoad" | "loadResume">;
+  config: Pick<RunnerConfig, "lintMatch" | "testGlobs" | "checkTimeoutMin" | "checkSilentMin" | "loadWarn" | "maxLoad" | "loadResume" | "operatorAnswers">;
   /** The commit the task started from. */
   base: string;
   /** What only the program may change while the task runs. */
@@ -255,12 +263,16 @@ export interface Run {
   attemptCap: number;
   /** The old test files that a human allowed this task to change (`agent-stack resume --allow-test`). */
   allowedTests: string[];
+  /** The operator, not a human, allowed some of them; left out otherwise. */
+  operatorAllowed?: boolean;
   /** The report of the last writer: the reviewer reads it, also in a part of the run that began after a stop. */
   lastReport: string;
   /** Where a run that stops goes on, when that is not the step that ran last; set by the program. */
   restartAt?: number;
   /** The files that the last role call wrote against the rules of writes (not old tests), with the tree from before that call; null when none. */
   wrong: Wrong | null;
+  /** What the next role call has left, from `money.ts`; undefined for a run with no cost limit. */
+  money?: { leftUnits: number; unknownUnits: number };
   /** True while a step is at work: only then are the changes of a killed run the changes of that role. */
   atWork: boolean;
   /** The records before this index do not count as checks of the code: a human changed code by hand after them. */

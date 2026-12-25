@@ -99,7 +99,7 @@ export function keepCustomHooks(
 export function planUpdate(
   projectDir: string,
   files: GeneratedFile[],
-  options: { force?: boolean } = {}
+  options: { force?: boolean; ownProject?: boolean } = {}
 ): UpdatePlan {
   const plan: UpdatePlan = {
     created: [],
@@ -177,7 +177,7 @@ export function planUpdate(
         continue;
       }
       const settings = keepUserSettings(raw, merged.content, before.generatedAllow, before.generatedPermissions);
-      const sandbox = mergeSandbox(raw, settings.content, before.generatedSandbox);
+      const sandbox = mergeSandbox(raw, settings.content, before.generatedSandbox, options.ownProject);
       plan.customSettings = [...settings.kept, ...sandbox.kept];
       plan.permissionLines = settings.lines;
       plan.sandboxLines = sandbox.lines;

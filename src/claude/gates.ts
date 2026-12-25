@@ -11,7 +11,10 @@ export type GateMode = "interactive" | "autonomous";
 export type SpecGateMode = "strict" | "stage" | "off";
 
 /** "driver": code changes only through a run (default). anyone: the emergency exit, set by hand. */
-export type CodeBy = "driver" | "anyone";
+export const CODE_BY_VALUES = ["driver", "anyone"] as const;
+export type CodeBy = (typeof CODE_BY_VALUES)[number];
+/** The value spec-gate reads when codeBy is missing or unknown. */
+export const CODE_BY_DEFAULT = "driver";
 
 /**
  * `.claude/gates.json` — every stack-specific value the hooks need. Hooks read only this file, so the

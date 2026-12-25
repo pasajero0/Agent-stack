@@ -12,10 +12,12 @@ import { uncommittedFiles } from "../guards/acceptance-mark.js";
 import { doneOf, notRunOf } from "../runner/story-done.js";
 import { doneLines, stopLines, type Say } from "../runner/story-lines.js";
 import { applyFrom, fixVerify, next, type Just, type Next, type RunKind, type RunView, type StoryRun } from "../runner/story-next.js";
+import { storyMoneyStop } from "../runner/story-money.js";
+import { reportLine } from "../runner/story-report.js";
 import { prepareStory, type StoryPlan } from "../runner/story-plan.js";
 import { takeStoryLock } from "../runner/story-lock.js";
 import { readStoryState, writeStoryState, type StoryState } from "../runner/story-state.js";
-import { endText, fixText, taskText, type Paths } from "../runner/story-text.js";
+import { endText, fixText, permitsOf, taskText, type Paths } from "../runner/story-text.js";
 import { answerableEnd, commitsOf, viewsOf, type Given } from "../runner/story-views.js";
 import type { Answer, Deps } from "../runner/types.js";
 import { outOf } from "../utils/out-of.js";
@@ -97,10 +99,10 @@ function taskSpec(plan: StoryPlan, n: string): Spec {
   return { kind: "task", task: t.n, run: { workflow: t.workflow, text: taskText(t, pathsOf(plan)), verify: t.verify, extra: left(plan) } };
 }
 
-function endSpec(live: Live, views: Record<string, RunView>): Spec {
+function endSpec(live: Live, views: Record<string, RunView>, dir: string): Spec {
   const { plan, st } = live;
   const made = commitsOf(st.runs, views);
-  const text = endText({ paths: pathsOf(plan), tasks: plan.tasks, commits: made.byTask, byHand: st.byHand, fixCommits: made.fix });
+  const text = endText({ paths: pathsOf(plan), tasks: plan.tasks, commits: made.byTask, byHand: st.byHand, fixCommits: made.fix, allowed: permitsOf(dir, st.runs) });
   return { kind: "end", run: { workflow: plan.story.end, text, verify: "", extra: { reviewBase: plan.last } } };
 }
 
@@ -115,9 +117,9 @@ function fixSpec(live: Live): Spec {
 }
 
 /** What a run of this step is: the entry of the state, and the job. */
-function specOf(live: Live, views: Record<string, RunView>, step: Step): Spec {
+function specOf(live: Live, views: Record<string, RunView>, step: Step, dir: string): Spec {
   if (step.kind === "task") return taskSpec(live.plan, step.n);
-  return step.kind === "end" ? endSpec(live, views) : fixSpec(live);
+  return step.kind === "end" ? endSpec(live, views, dir) : fixSpec(live);
 }
 
 function resultOf(answer: Answer): Just["result"] {
@@ -127,7 +129,7 @@ function resultOf(answer: Answer): Just["result"] {
 
 /** Writes the state with the new run, then runs it: a kill between the two loses no run (AC-31). */
 async function launch(ctx: Ctx, live: Live, step: Step, views: Record<string, RunView>): Promise<void> {
-  const spec = specOf(live, views, step);
+  const spec = specOf(live, views, step, ctx.dir);
   const id = freshId(ctx, live.st);
   const entry: StoryRun = { id, kind: spec.kind, ...(spec.task === undefined ? {} : { task: spec.task }) };
   live.st = { ...live.st, runs: [...live.st.runs, entry] };
@@ -161,24 +163,34 @@ function sayDifferences(ctx: Ctx, live: Live, views: Record<string, RunView>): v
   }
 }
 
+/** limit1 AC-15: the last run stopped with `cost-limit`, so the lines name `resume --more-usd`. */
+const moneySaid = (answer: Answer | undefined): Pick<Say, "moreMoney"> => (answer?.kind === "stop" && answer.name === "cost-limit" ? { moreMoney: true } : {});
+
 /** What the lines of a stop name: the plan, the tasks, the end run that is red, the end run a human may answer, the commit of an unsaved run. */
 function sayOf(ctx: Ctx, live: Live, step: Extract<Next, { kind: "stop" }>): Say {
   const end = endSaid(live);
   const answerEnd = step.run?.kind === "fix" ? answerableEnd(ctx.dir, live.st.runs) : undefined;
   const answer = live.last?.answer;
   const made = answer?.kind === "done" ? (answer.commit ?? undefined) : undefined;
-  return { plan: ctx.planId, tasks: live.plan.tasks.map((t) => t.n), unsavedCommit: made, ...(end === undefined ? {} : { end }), ...(answerEnd === undefined ? {} : { answerEnd }) };
+  return { plan: ctx.planId, tasks: live.plan.tasks.map((t) => t.n), unsavedCommit: made, ...moneySaid(answer), ...(end === undefined ? {} : { end }), ...(answerEnd === undefined ? {} : { answerEnd }) };
 }
 
 /** The end of the story: the lines for a stop or for a done story, and the exit code. */
 function finish(ctx: Ctx, live: Live, views: Record<string, RunView>, step: Extract<Next, { kind: "stop" | "done" }>): 0 | 1 | 3 {
   if (step.kind === "done") {
-    for (const l of doneLines(doneOf({ dir: ctx.dir, plan: live.plan, st: live.st }, views, step.again))) ctx.out(l);
+    const lines = doneLines(doneOf({ dir: ctx.dir, plan: live.plan, st: live.st }, views, step.again));
+    ctx.out(reportLine({ dir: ctx.dir, plan: live.plan, st: live.st, views, result: "story done" }));
+    for (const l of lines) ctx.out(l);
     return 0;
   }
-  for (const l of stopLines(step, sayOf(ctx, live, step))) ctx.out(l);
+  const lines = stopLines(step, sayOf(ctx, live, step));
+  ctx.out(reportLine({ dir: ctx.dir, plan: live.plan, st: live.st, views, result: stoppedText(lines) }));
+  for (const l of lines) ctx.out(l);
   return step.code;
 }
+
+/** The result of a stopped story: `stopped: ` and the first line of the stop, without `story stop: `. */
+const stoppedText = (lines: string[]): string => `stopped: ${(lines[0] ?? "").replace(/^story stop: /, "")}`;
 
 async function goOn(ctx: Ctx, live: Live): Promise<0 | 1 | 3> {
   const numbers = live.plan.tasks.map((t) => t.n);
@@ -190,6 +202,12 @@ async function goOn(ctx: Ctx, live: Live): Promise<0 | 1 | 3> {
     if (ctx.signal.aborted) {
       ctx.out("aborted: no later run was started");
       return 1;
+    }
+    const broke = storyMoneyStop(ctx.dir, live.plan, ctx.planId, live.st.runs);
+    if (broke !== null) {
+      ctx.out(reportLine({ dir: ctx.dir, plan: live.plan, st: live.st, views, result: stoppedText(broke) }));
+      for (const l of broke) ctx.out(l);
+      return 3;
     }
     await launch(ctx, live, step, views);
   }
@@ -223,7 +241,9 @@ function withFrom(ctx: Ctx, plan: StoryPlan, st: StoryState, from: string | unde
     refuse(ctx.out, [`the work tree has uncommitted files: ${dirty.join(", ")}`, `they may be the work of a stopped run; commit them, put them aside with \`git stash\`${resumeWay(st, views)}, then call the command again`]);
     return null;
   }
-  const changed = { ...st, byHand: moved.byHand, runs: moved.runs };
+  // The runs that `--from` takes out are kept for the story report; the key is left out when there is none.
+  const forgotten = [...(st.forgotten ?? []), ...st.runs.filter((r) => !moved.runs.some((m) => m.id === r.id))];
+  const changed = { ...st, byHand: moved.byHand, runs: moved.runs, ...(forgotten.length === 0 ? {} : { forgotten }) };
   writeStoryState(ctx.dir, changed);
   ctx.wrote = true;
   return changed;

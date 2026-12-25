@@ -1,0 +1,21 @@
+[
+  { "name": "accept with accept", "list": ["accept"], "command": "accept r-20261223-101500 --popup", "guaranteed": true, "covered": true },
+  { "name": "accept with the three words", "list": ["accept", "allow-test", "accept-norm"], "command": "accept r-20261223-101500 --popup", "guaranteed": true, "covered": true },
+  { "name": "accept with a list that has no accept", "list": ["allow-test", "accept-norm"], "command": "accept r-20261223-101500 --popup", "guaranteed": true, "covered": false },
+  { "name": "accept with an absent list", "command": "accept r-20261223-101500 --popup", "guaranteed": true, "covered": false },
+  { "name": "accept with an empty list", "list": [], "command": "accept r-20261223-101500 --popup", "guaranteed": true, "covered": false },
+  { "name": "accept of a run with no guarantees", "list": ["accept"], "command": "accept r-20261223-101500 --popup", "guaranteed": false, "covered": false },
+  { "name": "allow-test with allow-test", "list": ["allow-test"], "command": "resume r-20261223-101500 --allow-test a.test.ts --comment why --popup", "guaranteed": true, "covered": true },
+  { "name": "allow-test with accept only", "list": ["accept"], "command": "resume r-20261223-101500 --allow-test a.test.ts --comment why --popup", "guaranteed": true, "covered": false },
+  { "name": "allow-test with an absent list", "command": "resume r-20261223-101500 --allow-test a.test.ts --comment why --popup", "guaranteed": true, "covered": false },
+  { "name": "allow-test with an empty list", "list": [], "command": "resume r-20261223-101500 --allow-test a.test.ts --comment why --popup", "guaranteed": true, "covered": false },
+  { "name": "accept-norm with accept-norm", "list": ["accept-norm"], "command": "resume r-20261223-101500 --accept-norm reason --popup", "guaranteed": true, "covered": true },
+  { "name": "accept-norm with allow-test only", "list": ["allow-test"], "command": "resume r-20261223-101500 --accept-norm reason --popup", "guaranteed": true, "covered": false },
+  { "name": "two decisions, accept-norm missing", "list": ["allow-test"], "command": "resume r-20261223-101500 --allow-test a.test.ts --accept-norm reason --popup", "guaranteed": true, "covered": false },
+  { "name": "two decisions, allow-test missing", "list": ["accept-norm"], "command": "resume r-20261223-101500 --allow-test a.test.ts --accept-norm reason --popup", "guaranteed": true, "covered": false },
+  { "name": "two decisions, both words", "list": ["allow-test", "accept-norm"], "command": "resume r-20261223-101500 --allow-test a.test.ts --accept-norm reason --popup", "guaranteed": true, "covered": true },
+  { "name": "--more-usd alone", "list": ["accept", "allow-test", "accept-norm"], "command": "resume r-20261223-101500 --more-usd 2 --popup", "guaranteed": true, "covered": false },
+  { "name": "--more-usd with a covered decision", "list": ["accept", "allow-test", "accept-norm"], "command": "resume r-20261223-101500 --allow-test a.test.ts --more-usd 2 --popup", "guaranteed": true, "covered": false },
+  { "name": "--rule-file alone", "list": ["accept", "allow-test", "accept-norm"], "command": "resume r-20261223-101500 --rule-file .claude/gates.json --popup", "guaranteed": true, "covered": false },
+  { "name": "--rule-file with a covered decision", "list": ["accept", "allow-test", "accept-norm"], "command": "resume r-20261223-101500 --accept-norm reason --rule-file .claude/gates.json --popup", "guaranteed": true, "covered": false }
+]

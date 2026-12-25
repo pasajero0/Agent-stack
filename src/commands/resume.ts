@@ -7,6 +7,7 @@
 import { join } from "node:path";
 import { claudeRoles } from "../roles/call-role.js";
 import { notAHuman, ownTerminal } from "../guards/human.js";
+import { popupYes, ruleFileAlone, type Call } from "./resume-popup.js";
 import { totalText } from "../journal/journal.js";
 import { resumeLocked } from "../runner/lock.js";
 import { jobOfState, prepareResume, type ResumePlan } from "../runner/resume-checks.js";
@@ -26,6 +27,12 @@ export interface ResumeOptions {
   allowTest?: string[];
   /** The broken norm is accepted, with a reason; a human at a terminal. */
   acceptNorm?: string;
+  /** Dollars to add to the money limit of the run, as typed; a human at a terminal. */
+  moreUsd?: string;
+  /** The yes was given in the popup of Claude Code (the operator chat); no terminal is needed. */
+  popup?: boolean;
+  /** The changed rule files the popup yes goes on with; only with `popup`. */
+  ruleFile?: string[];
 }
 
 export interface ResumeIo {
@@ -52,11 +59,12 @@ const REFUSAL = "the run did not go on, and nothing is changed";
 /** Lines of a refusal, as `start` prints one. */
 const refusal = (reasons: string[]): string[] => [`refused: ${REFUSAL}`, ...reasons.map((r) => `- ${r}`)];
 
-/** A change of rule files may be the reason of the stop: only a human at a terminal goes on, with a yes. Null when the human said yes. */
-async function rulesYes(id: string, files: string[], io: ResumeIo, out: (line: string) => void): Promise<string[] | null> {
+/** A change of rule files may be the reason of the stop: a human at a terminal goes on with a yes; with `--popup` the popup was the yes. Null when the human said yes. */
+async function rulesYes({ id, options }: Call, files: string[], io: ResumeIo, out: (line: string) => void): Promise<string[] | null> {
   out("these rule files differ from the start of the run:");
   const names = files.map(shown);
   for (const f of names) out(`rule file: ${f}`);
+  if (options.popup === true) return popupYes({ id, options }, files);
   if (notAHuman(io.human ?? process.env)) return [`${ownTerminal(`agent-stack resume ${id}`, io.human ?? process.env)} (a rule file changed: ${names.join(", ")})`];
   if ((io.tty ?? process.stdin.isTTY) !== true) return [`there is no terminal to ask in; a rule file changed (${names.join(", ")}): run agent-stack resume ${id} in your own terminal`];
   const answer = await (io.ask ?? askHuman)(`Go on with run ${id} and these rule files? Type yes: `);
@@ -69,15 +77,24 @@ async function run(id: string, options: ResumeOptions, io: ResumeIo, out: (line:
   const roles = io.deps ?? claudeRoles({ projectDir: dir, runId: id, callsDir: join(dir, folder, "calls"), ...(io.env ? { env: io.env } : {}) });
   const own = signalOf(io.signal);
   try {
-    const asked = { ...options, allowTest: options.allowTest ?? [] };
-    const found = await prepareResume({ dir, id, human: io.human ?? process.env, tty: (io.tty ?? process.stdin.isTTY) === true }, asked, { ...roles, ...io.machine });
-    if (found.kind === "refused") return fail(refusal(found.reasons), out);
-    const no = found.plan.ruleFiles.length === 0 ? null : await rulesYes(id, found.plan.ruleFiles, io, out);
-    if (no !== null) return fail(refusal(no), out);
-    return await goOn(id, found.plan, { dir, folder, roles, io, signal: own.signal }, out);
+    // `--rule-file` without `--popup` is refused first, before any check reads the run.
+    const alone = ruleFileAlone(options);
+    if (alone !== null) return fail(refusal([alone]), out);
+    return await attempt({ id, options: { ...options, allowTest: options.allowTest ?? [] } }, { dir, folder, roles, io, signal: own.signal }, out);
   } finally {
     own.dispose();
   }
+}
+
+/** The checks, the yes to the changed rule files, and the go-on. */
+async function attempt(call: Call, g: Going, out: (line: string) => void): Promise<0 | 1 | 3> {
+  const { id, options } = call;
+  const found = await prepareResume({ dir: g.dir, id, human: g.io.human ?? process.env, tty: (g.io.tty ?? process.stdin.isTTY) === true }, options, { ...g.roles, ...g.io.machine });
+  if (found.kind === "refused") return fail(refusal(found.reasons), out);
+  // With `--popup` the yes is checked also when no rule file changed: a `--rule-file` then names files that are not there.
+  const no = found.plan.ruleFiles.length > 0 ? await rulesYes(call, found.plan.ruleFiles, g.io, out) : popupYes(call, []);
+  if (no !== null) return fail(refusal(no), out);
+  return await goOn(id, { ...found.plan, by: found.plan.by ?? "terminal" }, g, out);
 }
 
 function fail(lines: string[], out: (line: string) => void): 1 {

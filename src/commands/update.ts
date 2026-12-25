@@ -10,6 +10,8 @@ import {
   writeHarnessFiles,
   type UpdatePlan,
 } from "../claude/harness.js";
+import { CODE_BY_DEFAULT, CODE_BY_VALUES } from "../claude/gates.js";
+import { isAgentStackProject } from "../claude/own-project.js";
 import { missingSandboxTools, toolsLine } from "../claude/sandbox.js";
 import { commandsOf } from "../claude/project-commands.js";
 import { boardExists, defaultFiles, ensureAcceptedDir, installSwitchboard, schemaPlan, writeSchemas } from "../claude/switchboard-default.js";
@@ -36,6 +38,7 @@ export async function updateCommand(
   }
 
   const params = await detectHarnessParams(projectDir);
+  const ownProject = isAgentStackProject(projectDir);
   let built;
   try {
     built = buildHarnessFiles(params, options.templatesDir);
@@ -44,7 +47,7 @@ export async function updateCommand(
     log.error(e.message);
     process.exit(1);
   }
-  const plan = planUpdate(projectDir, built, { force: options.force });
+  const plan = planUpdate(projectDir, built, { force: options.force, ownProject });
   const keys = plan.routingKeysAdded;
   const runChanges = plan.runKeysAdded.length ? `${plan.runKeysAdded.map((k) => `run.${k}`).join(", ")} added` : "";
   const missing = await missingSandboxTools(options.platform ?? process.platform, options.exists ?? commandExists);
@@ -112,19 +115,34 @@ export async function updateCommand(
   reportExtras(projectDir, plan, missing);
 }
 
-/** True when gates.json is a JSON object whose `codeBy` is missing, null or "". Any other case: false. */
-function gatesLacksCodeBy(projectDir: string): boolean {
+/** The `codeBy` of gates.json, boxed; undefined when the file is missing, is not JSON or is not a JSON object. */
+function readCodeBy(projectDir: string): { value: unknown } | undefined {
   const path = join(projectDir, ".claude", "gates.json");
-  if (!existsSync(path)) return false;
+  if (!existsSync(path)) return undefined;
   let parsed: unknown;
   try {
     parsed = JSON.parse(readFileSync(path, "utf-8"));
   } catch {
-    return false;
+    return undefined;
   }
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return false;
-  const v = (parsed as Record<string, unknown>).codeBy;
-  return v === undefined || v === null || v === "";
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
+  return { value: (parsed as Record<string, unknown>).codeBy };
+}
+
+const isUnset = (v: unknown): boolean => v === undefined || v === null || v === "";
+
+/** True when gates.json is a JSON object whose `codeBy` is missing, null or "". Any other case: false. */
+function gatesLacksCodeBy(projectDir: string): boolean {
+  const read = readCodeBy(projectDir);
+  return read !== undefined && isUnset(read.value);
+}
+
+/** The JSON text of a set `codeBy` that the harness does not know (a non-text value counts); else undefined. */
+function unknownCodeBy(projectDir: string): string | undefined {
+  const read = readCodeBy(projectDir);
+  if (read === undefined || isUnset(read.value)) return undefined;
+  const known = (CODE_BY_VALUES as readonly unknown[]).includes(read.value);
+  return known ? undefined : JSON.stringify(read.value);
 }
 
 function reportExtras(projectDir: string, plan: UpdatePlan, missingTools: readonly string[]): void {
@@ -144,6 +162,12 @@ function reportExtras(projectDir: string, plan: UpdatePlan, missingTools: readon
   if (gatesLacksCodeBy(projectDir)) {
     log.warn(
       'gates.json has no codeBy, so only the runner edits code (agent-stack start). To let a chat edit code again, a human adds "codeBy": "anyone" to .claude/gates.json.'
+    );
+  }
+  const found = unknownCodeBy(projectDir);
+  if (found !== undefined) {
+    log.warn(
+      `gates.json has codeBy ${found}, which the harness does not know, so it is read as ${CODE_BY_DEFAULT}. Known values: ${CODE_BY_VALUES.join(", ")}.`
     );
   }
   if (plan.noHashes) {

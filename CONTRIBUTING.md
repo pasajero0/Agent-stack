@@ -18,7 +18,7 @@ Do not name a branch like a tag (`v0.4.2`): git then cannot tell them apart.
 
 A **hotfix** — an urgent fix of a released version — gets its own branch from that version's tag:
 `hotfix/<next version>`, e.g. `git switch -c hotfix/0.4.4 v0.4.3`. It holds only the fix (spec change, test,
-code, release commit), one PR, squash, tag. Other work waits for the next release.
+code, release commit), one PR, a merge commit, tag. Other work waits for the next release.
 
 CI runs on every commit sent to `main`, `release/**` and `hotfix/**`, and on every pull request.
 
@@ -122,7 +122,10 @@ For a release, raise the version in `package.json` first, then run the evals: th
 
 **Release order** (the results file must say `dirty: false`):
 
-1. First commit: the version in `package.json`, `CHANGELOG.md` and the defect rows.
+1. First commit: the version in `package.json`, `CHANGELOG.md` and the defect rows. Before this commit, sort the open
+   findings by the rule of the error budget (`docs/GLOSSARY.md`, Ideas, Error budget). Repair each blocker, or ask the
+   Owner to accept it by name. Write the known limits into the places that the rule names. For a blocker found after
+   this step, do the same; after a repair that changes code, start again at step 2.
 2. Run `pnpm build`, then `node scripts/release-check.mjs` in your own terminal, not in Claude Code. It asks nothing.
    It runs two parts with the real `claude`, one after the other:
    - Part `story`: in a temp project it makes a spec, a plan of two small tasks, and runs `agent-stack story`. Then it
@@ -145,7 +148,8 @@ For a release, raise the version in `package.json` first, then run the evals: th
    runs it before `pnpm pack`. `pnpm test` does not run it: the README changes only at release.
 5. Retro: `docs/retro/<version>.md`, before the merge. It answers four questions with numbers that name their
    source: the numbers (wall time, commits, runs, cost, red CI pushes, evals, run speed, `health`), what went well,
-   what went badly, and what to improve and how each improvement is measured. Example: `docs/retro/0.6.8.md`.
+   what went badly, and what to improve and how each improvement is measured. Example: `docs/retro/0.6.8.md`. The
+   retro also gives the state of the error budget.
 6. Before the push, run `pnpm preflight`. Its items come from `.claude/gates.json → preflight`: each has a `name`
    and a `command`. A command may use three placeholders: `{branch}` (the current branch), `{version}` (from a
    `release/<version>` branch) and `{base}` (the merge base of `HEAD` and `origin/<baseBranch>`, else
@@ -178,7 +182,8 @@ is found, not when it is fixed.
   the full check on the branch that received it, so the oldest branch proves the whole before it goes into `main`.
   One tag, for the highest version. For this reason CI accepts a `package.json` version later than the version in
   the branch name; an earlier one still fails.
-- **Squash and merge only.** The PR title becomes the commit on the branch that receives it:
+- **Merge commit, no squash** (Owner 23/12). Each commit keeps its own name and its id: the acceptance marks in
+  `.agents/accepted/` name commit ids. The PR title is the first line of the merge commit:
   `feat(release): <version> — <title>`. Example: `feat(release): 0.4.2 — readable gates (#4)`. Every PR of a train
   needs such a title too: the next PR of the train lints that commit (defect #233).
 - **The title states a fact a user can check**: what they get or what changed (`Node 22 and current
@@ -196,6 +201,6 @@ is found, not when it is fixed.
 
 ## Tags
 
-`v<version>`, annotated, on the squash commit on `main`: `git tag -a v0.4.2 <sha> -m "0.4.2 — <title>"`.
+`v<version>`, annotated, on the merge commit on `main`: `git tag -a v0.4.2 <sha> -m "0.4.2 — <title>"`.
 
 `git push` is manual: the maintainer pushes the branch and the tag.

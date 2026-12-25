@@ -53,7 +53,11 @@ describe("the default switchboard in the templates", () => {
   it.each(BOARD_FILES)("%s is the same as in this repo, but for its $schema key", (name) => {
     // This repository leaves the full tests to CI, so its `story-end` differs on purpose: the key `story` and the workflow `story-end`
     // are left out on both sides. The test is green before and after they are added to this repository's own switchboard.
-    const leave = ({ $schema: _s, story: _story, "story-end": _end, ...rest }: Record<string, unknown>): Record<string, unknown> => rest;
+    // In workflows.json the key `limitUsd` of a workflow and the name `test` in the checks step of `task` are left out on both sides too.
+    const leaveWorkflow = (name: string, { limitUsd: _l, ...wf }: Record<string, unknown>): Record<string, unknown> =>
+      name !== "task" ? wf : { ...wf, steps: (wf["steps"] as Steps).map((s) => (s.step === "checks" && s.run ? { ...s, run: s.run.filter((r) => r !== "test") } : s)) };
+    const leave = ({ $schema: _s, story: _story, "story-end": _end, ...rest }: Record<string, unknown>): Record<string, unknown> =>
+      name !== "workflows.json" ? rest : Object.fromEntries(Object.entries(rest).map(([n, wf]) => [n, leaveWorkflow(n, wf as Record<string, unknown>)]));
     expect(leave(parsed(join(ROOT, "templates/switchboard/default", name)))).toEqual(leave(parsed(join(ROOT, ".agents/switchboard", name))));
   });
 

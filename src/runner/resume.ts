@@ -2,27 +2,34 @@
  * The second half of `agent-stack resume`, after the checks (`resume-checks.ts`) and the lock: the run is built again from its
  * state, and goes on from the step the options of the human point to. The run keeps its id, its folder and its journal.
  */
-import { readFileSync } from "node:fs";
+import { readJournal } from "../journal/read-journal.js";
 import { isReviewNote, WRITE } from "../switchboard/words.js";
 import { addAccepted } from "../guards/accepted-norms.js";
-import { addAllowed, allowedLine, withoutAllowedLine } from "../guards/allowed-tests.js";
+import { addMoney } from "../guards/added-money.js";
+import { centsOf } from "./resume-money.js";
+import { addAllowed, allowedLine, readAllowed, withoutAllowedLine } from "../guards/allowed-tests.js";
 import { continueWorkflow } from "./cycle.js";
 import { watch, changedSince } from "../guards/watch.js";
-import { appendLine, QUESTION_PREFIX, questionNotes, stepLine } from "../journal/journal.js";
+import { appendLine, commentLine, QUESTION_PREFIX, questionNotes, stepLine, yesLine, type YesDecision } from "../journal/journal.js";
 import type { ResumePlan } from "./resume-checks.js";
 import { jobOfState } from "./resume-checks.js";
 import { capOf } from "./resume-trust.js";
 import { start } from "./start.js";
 import type { Answer, Deps, Job, Run } from "./types.js";
 import { afterRole, fresh, stepWritesCode, wordOf, wrongFiles } from "../guards/writes.js";
+import { measureText } from "../guards/accepted-norms.js";
 
 const unique = (list: string[]): string[] => [...new Set(list)];
 
-/** The task text with the answers of the human added at its end, each as its own paragraph; the comment is the last. */
-function textOf(plan: ResumePlan): string {
+/** The answer line of a comment: a human's as given; the operator's is one paragraph, each line break a space. */
+const answerLine = (plan: ResumePlan, comment: string): string =>
+  plan.commentBy === "operator" ? `The operator answered after a stop: ${comment.replace(/\r\n|\r|\n/g, " ")}` : `A human answered after a stop: ${comment}`;
+
+/** The task text with the answers added at its end, each as its own paragraph; the comment is the last. `operator`: the operator allowed old tests. */
+function textOf(plan: ResumePlan, operator: boolean): string {
   const { options } = plan;
   const paths = unique([...plan.allowed, ...options.allowTest]);
-  const added = [...(paths.length > 0 ? [allowedLine(paths)] : []), ...(options.comment === undefined ? [] : [`A human answered after a stop: ${options.comment}`])];
+  const added = [...(paths.length > 0 ? [allowedLine(paths, operator)] : []), ...(options.comment === undefined ? [] : [answerLine(plan, options.comment)])];
   // The text of the state holds the line of an earlier resume: it is said again with the whole list, never twice.
   return [withoutAllowedLine(plan.state.task.text), ...added].join("\n\n");
 }
@@ -84,14 +91,29 @@ function startAt(run: Run, plan: ResumePlan): number {
 /** A human answered with a comment: the questions and the review notes of the attempts before the answer are no longer open. They stay in the journal. */
 const closedByAnswer = (options: ResumePlan["options"], note: string): boolean => options.comment !== undefined && (note.startsWith(QUESTION_PREFIX) || isReviewNote(note));
 
+/** After a stop `old-test`, a question that names a file that the human allowed (`--allow-test`) is answered by that. Every other question stays open. */
+const closedByAllow = (plan: ResumePlan, note: string): boolean =>
+  plan.state.stop?.name === "old-test" && note.startsWith(QUESTION_PREFIX) && plan.options.allowTest.some((file) => note.includes(file));
+
 /** A resume with no comment is no answer: the questions of the step that stopped are still open, so they are warnings of the run again. */
-const openQuestions = (plan: ResumePlan): string[] => (plan.options.comment === undefined ? questionNotes({ questions: plan.state.stop?.questions ?? [] }) : []);
+const openQuestions = (plan: ResumePlan): string[] =>
+  plan.options.comment === undefined ? questionNotes({ questions: plan.state.stop?.questions ?? [] }).filter((note) => !closedByAllow(plan, note)) : [];
 
 /** The notes that only a resume has: what a human changed, and what a human accepted. */
 function notesOf(plan: ResumePlan): string[] {
   const hand = plan.handChanged.length === 0 ? [] : [`files were changed by hand since the run stopped; they will be in the commit of the task: ${plan.handChanged.join(", ")}`];
-  const norms = plan.measures.map((m) => `a human accepted a broken norm: ${m.name}${m.file === undefined ? "" : ` ${m.file}`} is ${m.value}: ${plan.options.acceptNorm ?? ""}`);
+  const who = plan.by === "operator" ? "the operator" : "a human";
+  const norms = plan.measures.map((m) => `${who} accepted a broken norm: ${measureText(m)}: ${plan.options.acceptNorm ?? ""}`);
   return [...hand, ...norms];
+}
+
+/** Does a step line of the journal have this commit? Only its `commit` counts, so a comment that names the sha hides nothing. A journal that is not there has none. */
+function hasCommitLine(file: string, sha: string): boolean {
+  try {
+    return readJournal(file).lines.some((l) => l["type"] === "step" && l["commit"] === sha);
+  } catch {
+    return false;
+  }
 }
 
 /** The commit step made its commit, and the run was killed before its state was written: the record, and the line of the journal, are made now. */
@@ -103,37 +125,38 @@ function recoverCommit(run: Run, plan: ResumePlan, sha: string): void {
   run.warnings.push(`the commit ${sha.slice(0, 7)} was made before the state of the run was written (the run was killed after it); the run goes on after it`);
   const { journal } = run.job;
   if (journal === undefined) return;
-  let text = "";
-  try {
-    text = readFileSync(journal, "utf8");
-  } catch {
-    // no journal yet: the line is the first
-  }
-  if (!text.includes(sha)) appendLine(journal, stepLine(run, step, record, { seconds: 0, load: null }));
+  if (!hasCommitLine(journal, sha)) appendLine(journal, stepLine(run, step, record, { seconds: 0, load: null }));
 }
 
-/** The attempts: a comment gives as many new ones as the workflow has; the cap of the state is cut to what the workflow allows. */
+/**
+ * The attempts: a comment gives as many new ones as the workflow has; the cap of the state is cut to what the workflow allows.
+ * With `--allow-test` and a comment the attempt stays, and the cap counts it: the old test was the only reason of the stop.
+ */
 function setAttempts(run: Run, plan: ResumePlan): void {
   const { state } = plan;
   const answered = plan.options.comment !== undefined;
+  const sameAttempt = answered && plan.options.allowTest.length > 0;
   const attempts = run.workflow.attempts ?? 1;
   const { attempt, cap } = capOf(state, attempts);
-  run.attempt = answered ? attempt + 1 : attempt;
-  run.attemptCap = answered ? attempt + attempts : cap;
+  run.attempt = answered && !sameAttempt ? attempt + 1 : attempt;
+  run.attemptCap = sameAttempt ? attempt + attempts - 1 : answered ? attempt + attempts : cap;
   run.feedback = answered ? (state.stop?.reason ?? null) : state.feedback;
 }
 
 /** The run of the state, with the answers of the human applied. */
 function apply(run: Run, plan: ResumePlan): void {
   const { state, options } = plan;
-  run.job = { ...run.job, task: { ...run.job.task, text: textOf(plan) } };
+  const permit = readAllowed(run.job.projectDir, state.id);
+  const operator = "paths" in permit && permit.operator === true;
+  run.job = { ...run.job, task: { ...run.job.task, text: textOf(plan, operator) } };
   run.base = state.base;
   run.watched = { ...watch(run.job.projectDir), lastCommit: plan.recovered ?? state.lastCommit };
   run.records = [...state.records];
-  run.warnings = unique([...state.warnings.filter((w) => !closedByAnswer(options, w)), ...run.warnings, ...openQuestions(plan), ...notesOf(plan)]);
+  run.warnings = unique([...state.warnings.filter((w) => !closedByAnswer(options, w) && !closedByAllow(plan, w)), ...run.warnings, ...openQuestions(plan), ...notesOf(plan)]);
   run.guaranteed = state.guaranteed && run.guaranteed;
   run.switchboard = state.switchboard;
   run.allowedTests = unique([...plan.allowed, ...options.allowTest]);
+  if (operator) run.operatorAllowed = true;
   run.lastReport = state.lastReport;
   run.commitText = state.commitText;
   setAttempts(run, plan);
@@ -142,12 +165,43 @@ function apply(run: Run, plan: ResumePlan): void {
   if (needsChecks(run, plan)) run.checksFrom = run.records.length;
 }
 
-/** The decisions of the human are written first: the rule files are read after, so the new files are no change of the run. */
-function writeDecisions(run: Run, plan: ResumePlan): string | null {
+/**
+ * Writes the permission file and the accepted norms (the operator's yes marks both), then the comment line, right before the yes line.
+ * A failed write of a file throws before the comment line, so a refused resume leaves no comment line in the journal.
+ */
+function writeFiles(run: Run, plan: ResumePlan): void {
+  const { acceptNorm, allowTest, comment } = plan.options;
+  const { journal } = run.job;
+  const operator = plan.by === "operator";
+  if (allowTest.length > 0) addAllowed(run.job.projectDir, plan.state.id, allowTest, operator);
+  if (acceptNorm !== undefined) addAccepted(run.job.projectDir, plan.measures, { branch: plan.state.branch ?? "", run: plan.state.id, reason: acceptNorm.trim(), ...(operator ? { by: "operator" as const } : {}) });
+  if (journal !== undefined && comment !== undefined) appendLine(journal, commentLine(plan.state.id, plan.commentBy ?? "human", comment));
+}
+
+/** Writes the yes line only (answer A10): last, after the files and the comment line; no yes line when the human decided nothing. `cents` is the added money, or null. */
+function writeYes(run: Run, plan: ResumePlan, cents: number | null): void {
   const { acceptNorm, allowTest } = plan.options;
+  const decisions: YesDecision[] = [
+    ...(allowTest.length > 0 ? [{ allowTest }] : []),
+    ...(acceptNorm === undefined ? [] : [{ acceptNorm: acceptNorm.trim(), norms: plan.measures.map(measureText) }]),
+    ...(cents === null ? [] : [{ moreUsd: cents / 100 }]),
+    ...(plan.ruleFiles.length > 0 ? [{ ruleFiles: plan.ruleFiles }] : []),
+  ];
+  const { journal } = run.job;
+  if (journal !== undefined && decisions.length > 0) appendLine(journal, yesLine(plan.state.id, plan.by ?? "terminal", decisions));
+}
+
+/**
+ * The decisions of the human are written first: the rule files are read after, so the new files are no change of the run.
+ * The added money is written last: after a failed write of another decision there is no money entry, so a second try adds it once.
+ */
+function writeDecisions(run: Run, plan: ResumePlan): string | null {
+  const { moreUsd } = plan.options;
   try {
-    if (allowTest.length > 0) addAllowed(run.job.projectDir, plan.state.id, allowTest);
-    if (acceptNorm !== undefined) addAccepted(run.job.projectDir, plan.measures, { branch: plan.state.branch ?? "", run: plan.state.id, reason: acceptNorm.trim() });
+    writeFiles(run, plan);
+    const cents = moreUsd === undefined ? null : centsOf(moreUsd);
+    writeYes(run, plan, cents);
+    if (cents !== null) addMoney(run.job.projectDir, plan.state.id, cents / 100, new Date().toISOString());
     return null;
   } catch (e) {
     return e instanceof Error ? e.message : String(e);

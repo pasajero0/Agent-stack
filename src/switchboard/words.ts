@@ -1,7 +1,7 @@
 /** The words of the switchboard files that the rules check and the runner acts on. */
 
 /** The stops the runner can raise. The program decides when it stops; the file holds no text of a stop. */
-export const STOP_NAMES = ["attempts-used", "old-test", "blocked", "norms"] as const;
+export const STOP_NAMES = ["attempts-used", "old-test", "blocked", "norms", "cost-limit"] as const;
 
 export type StopName = (typeof STOP_NAMES)[number];
 
@@ -11,6 +11,7 @@ export const STOP_TEXTS: Record<StopName, string> = {
   "old-test": "an old test contradicts the task, or a role changed it",
   blocked: "the task cannot go on",
   norms: "a code norm is over its limit; a human decides",
+  "cost-limit": "the money limit of the run is reached; a human adds money",
 };
 
 /** What a role may write (`writes` of roles.json). An empty list means it only reads. */
@@ -38,6 +39,12 @@ const NOT_CHECKS: readonly string[] = [NORMS, PLAN_CHECK];
 
 /** A command counts as a check when it is any other than `generate`, `norms` and `plan-check`. The one place that says it. */
 export const isCheck = (name: string): boolean => name !== GENERATE && !NOT_CHECKS.includes(name);
+
+/** The command that only lints: it is a check, but it can prove no behaviour. */
+export const LINT = "lint";
+
+/** A command that can prove behaviour: a check whose name is not `lint`. The one place that says it. */
+export const canProve = (name: string): boolean => isCheck(name) && name !== LINT;
 
 /** The names in `run` that are not commands of gates.json: the runner itself runs them. */
 const BUILT_IN_RUNS: readonly string[] = [TASK_VERIFY, PLAN_CHECK, NORMS];

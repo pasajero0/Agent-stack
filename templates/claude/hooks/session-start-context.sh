@@ -73,6 +73,21 @@ if [ "$(gate_get '.mode')" = "autonomous" ]; then
   echo "commit per phase; unresolved decisions go to NEEDS HUMAN DECISION in the report."
   echo
 fi
+# Human on the loop: the Owner named popup forms that the operator chat answers itself. Not for a role (AGENT_STACK_RUN).
+if [ -z "${AGENT_STACK_RUN:-}" ]; then
+  words=""
+  while IFS= read -r w; do
+    [ -n "$w" ] || continue
+    if [ -z "$words" ]; then words=$w; else words="$words, $w"; fi
+  done < <(gate_operator_answers)
+  if [ -n "$words" ]; then
+    echo "🔁 Human on the loop (.claude/gates.json, run.operatorAnswers): you, the operator chat, answer these yourself: $words."
+    echo "Take the recommended answer and give your reason. Use the popup form (accept <run-id> --popup, resume <run-id> … --popup): no popup opens."
+    echo "Ask the human only for money, a changed rule file, a run with no guarantees, a push to the base branch, merge, tag, publish, delete and the protection settings."
+    echo "At the end show one report: what was done point by point, the remarks, your decisions, and how to undo them."
+    echo
+  fi
+fi
 stage=$(active_stage)
 if [ -n "$stage" ]; then
   tasks=$(tasks_file)

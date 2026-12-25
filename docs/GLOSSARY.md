@@ -35,12 +35,13 @@ it here first.
   study of 655 firms (Chen, Stratton, Harvard, 2026) — "AI substantially increases code output but has smaller
   effects on final software output", "Code review becomes the bottleneck". The way out is the Assurance level
   (review as deep as the code is critical) and a review whose catch rate is measured, not less review.
-- **Review as triage.** The machine reviews first; the human reads what it found, not the whole diff. Each finding
-  carries a severity (critical / warning / suggestion — red / yellow / green), the place (`file:line`), the excerpt
-  and the reason the reviewer thinks so. Findings come sorted, critical first. The human reads every critical
-  finding with its code, skims the warnings, and may skip the suggestions. The human gate is a decision on findings
-  ("fix", "accept", "the reviewer is wrong"), not a line-by-line read. Same shape as a machine pre-review of legal
-  contracts, where the lawyer reads the flagged clauses with their reasons (our own example:
+- **Review as triage.** The machine reviews first, and nobody reads the whole diff. Each finding carries a severity
+  (critical / warning / suggestion — red / yellow / green), the place (`file:line`) and the reason the reviewer thinks
+  so. The severity says who acts. Critical: the program does the wrong thing in a case that can happen, also a rare one;
+  the runner sends the work back by itself. Warning: the code is right today, and the change costs later; the operator
+  repairs it or writes down why not. Suggestion: all else. After a red review the next writer and the next reviewer get
+  all findings. The human reads the report at the end, not the diff (the Owner, 23/12/2026). Same shape as a machine
+  pre-review of legal contracts, where the lawyer reads the flagged clauses with their reasons (our own example:
   `pasajero0/contract-review`, findings high / medium / low with clause, excerpt and explanation). This is how
   review speeds work up instead of being the limit (Amdahl's law for review).
 - **The reviewer is measured.** A reviewer the human relies on must have numbers, at least: (1) catch rate — on
@@ -65,7 +66,8 @@ it here first.
   blocks a new copy of a block's shape; ratchet tests keep the count of copies and layer violations from growing
   (ADR 0019). Recorded miss: `rule-in-two-places`, 10 defects (#8 to #148).
 - **Foundation never waits.** An item that stops rot (structure, reuse, one source of truth, a ratchet, decision
-  tracking) goes into the current release plan, never into the backlog. Recorded miss: the layer moves of ADR 0011
+  tracking) goes into the current release plan, never into the backlog. Found after the last plan of a release, it
+  goes into the first plan of the next release (Error budget). Recorded miss: the layer moves of ADR 0011
   (planned for 0.6.8, not done by 0.6.13, #147) and the patterns skill approved 01/12 sat in the backlog.
 - **Install skills, build the runner.** Outside skills are installed the normal way into `.claude/skills/` (any skill the user wants); the factory owns the workflows: which task uses which skill (the planner), the contracts and the code checks around them. Replaces "Hire workers" (Owner 10/12 evening). The idea to copy outside skills and agents into the harness and pin them was tried on 9 and 10 December 2026 and dropped, because it took long to build and needed endless checking.
 - **One source of rules.** A rule lives in one place: a skill or an agent. The roles of the runner load them and add
@@ -79,6 +81,49 @@ it here first.
   for it in the next release; at 3 rows with no test and no planned check (`planned: <version>` in the `Test`
   cell), `pnpm defects --check` fails in CI and the release does not merge. This entry is the one place of the
   rule.
+- **Error budget** — the rule that gives a release a border. The Owner asked for it on 24/12/2026. Before a release the
+  operator chat starts repairs only for blockers. It writes every other open finding down as a known limit, and new
+  work goes on. This entry is the one place of the rule.
+  - **Blocker** — an open finding that does harm in usual work. The harms: a wrong result; a line of the story report
+    that says a false thing about the result, the decisions or the money; lost work; a wrong record of who decided;
+    money over the limit; a red CI.
+  - A way past a guard that the release adds is a blocker also in a rare case, because a model can search for it on
+    purpose. A release does not make the protection weaker than the release before it. A way that an older release has
+    too is a known limit, and the list names these ways before its other lines.
+  - A gap of a hook with a wall behind it is a known limit (A hook catches mistakes). The wall counts when a probe
+    showed it on the machine of the release check, with the settings that the harness writes and with each entry that
+    README tells an Owner to add.
+  - Only the Owner lets a release go out with an open blocker, and names it. It then stands at the top of the list and
+    is the first task of the next plan.
+  - **Known limit** — every other open finding. Examples: a weak test of right code, noise, code that could be cleaner.
+    A rare case is one too, such as a failed write to the disk or a hand edit of git. For a warning of a reviewer, its
+    line in the list is the written reason why nobody repaired it (Review as triage).
+  - The operator chat sorts the open findings about what the release holds, and about the checks of this repository
+    that judge it. The sources: the review notes of the runs, the deep review and the open rows of `docs/defects.md`.
+    When a reader and the operator chat sort a finding differently, its line names the votes and the reason, and the
+    report names it to the Owner.
+  - The known limits stand in four places. `CHANGELOG.md` names the ones that a user of the package can meet. The text
+    of the pull request and the report of the operator chat to the Owner name the main ones. `docs/roadmap.md`, Known
+    limits, holds the list, one line each; a repaired line leaves it.
+  - The budget is at most 4 errors in the window, the time of the last 20 task runs. An error is one of three events: a
+    task run that stopped with `attempts-used` or `blocked`, or because a step failed; a blocker found after "done"; a
+    red CI after a push. A stop that asks about the rules, such as `old-test`, is no error. The window and the number 4
+    are start values of the operator chat: on 24/12, 16 of 20 task runs had no stop by an error. The Owner sets the
+    target.
+  - With more than 4 errors the budget is spent: the next plan holds only repairs. First a blocker that the Owner
+    accepted and the causes that repeat (the cause names of `docs/defects.md`), then the rest of the list. With 4 or
+    fewer, new work goes on and the list waits. Two kinds never wait: a cause that repeats (Cause) and an item that
+    stops rot (Foundation never waits).
+  - The count is of events with a consequence, never of findings. A reviewer model always finds something, so the
+    number of findings measures how hard the search was.
+  - A deep review, by subagents that the operator chat starts, runs once for a release, not after each plan. The checks
+    and reviews of the runner, and CI, judge each plan.
+  - Inside a run nothing changes: Review as triage holds.
+  - A model does not judge its own budget. Today the operator chat counts the errors at the end of each plan, from the
+    journals, CI and the list of findings. It writes the state into `docs/roadmap.md`, Known limits, and the retro of a
+    release repeats it. The program does not count them yet.
+  - Recorded miss: defect 270. Every finding of a review went into a second plan, 26 rows with about 5 blockers, and the
+    release took a second day.
 - **The harness is stack-agnostic.** Stack-specific settings live in `.claude/gates.json`; fixed checks that
   are the same for every project live in the hooks, so `update` can deliver them.
 
@@ -208,7 +253,8 @@ it here first.
   fixed something by hand). `--comment` is an answer for the roles: the run goes back to the `onRed` step of the step that
   stopped (else the nearest writer), and gets as many new attempts as the workflow has. `--allow-test <path>` allows one old
   test file to change. `--accept-norm "<reason>"` accepts the broken norm, and the step `norms` runs again and passes by the
-  acceptance. The last two are for a human at a terminal. With `--comment`, the questions and the review notes of the
+  acceptance. The last two are for a human at a terminal or in the popup, or for the operator when `run.operatorAnswers`
+  names the answer. An answer to `old-test` with `--allow-test` keeps the attempt, also with `--comment`. With `--comment`, the questions and the review notes of the
   attempts before the answer are no longer open: the card of `accept` shows one line with their numbers, and the journal
   keeps them. With no comment, the questions of the step that stopped stay open. A file that is not documentation and was changed by hand since the stop
   needs the checks again: the run goes on at the first step after the nearest writer; a writer that stopped runs again
@@ -219,12 +265,29 @@ it here first.
   `yes` of a human at a terminal. A run of a story keeps two facts over a resume: the commands it leaves out and its
   **Review base**. The resume says so in a warning, and is refused when the review base is not a commit of the repository or
   not an ancestor of the base of the run, or when a left-out command is not in `atEnd` of the story file now. It is not
-  `run --resume` of the old driver.
-- **Allowed old test** — an old test file that a human allowed one run to change (`--allow-test`). The rule of old tests skips
+  `run --resume` of the old driver. `--more-usd <n>` is for a human at a terminal or in the popup, never for the operator: it only adds money to this one run
+  (see **Cost limit**).
+- **Allowed old test** — an old test file that one run may change, because a human or the operator allowed it (`--allow-test`).
+  The operator gives its reason in `--comment`. The rule of old tests skips
   exactly these paths, and only while the path is an ordinary file. Deleting or replacing one still stops the run: the
   permission is to change. The paths are in `.agents/accepted/<run-id>.tests.json`. The answer of a done run has the warning
-  `old test files changed with the permission of a human`.
-- **Accepted norms (`.agents/accepted/norms.json`)** — the broken norms that a human accepted (`--accept-norm`): the name of
+  `old test files changed with the permission of a human` (or `of the operator`). Before the popup, the operator runs the test groups that the
+  change touches and names every old test file in one command, so the human answers one time.
+- **Popup yes** — a yes that the human gave in the popup of Claude Code for a popup form (`accept <run-id> --popup` or
+  `resume <run-id> [options] --popup`); in the terminal and, through Remote Control, on the phone. No popup opens when
+  `run.operatorAnswers` covers the command: see **Operator's yes**.
+- **Operator's yes** — a yes that the operator chat gives itself, because the Owner named the decision in
+  `run.operatorAnswers` of `.claude/gates.json`: `accept`, `allow-test` or `accept-norm`. The operator runs the popup form,
+  and guard-bash answers `allow`. The records say `"by": "operator"`, and the roles hear that the operator, not a human,
+  allowed it. More money, a changed rule file and `accept` of a run with no guarantees always wait for a human (ADR 0023).
+- **Yes line** — one journal line `{ "type": "yes" }` that `resume` writes after a decision, with `by` (`popup`, `terminal` or
+  `operator`) and the decisions. The text of `--comment` has a line of its own, `{ "type": "comment" }`, with who gave it.
+- **Story report** — the Markdown file `.claude/tmp/workflow-runs/story-<plan-run-id>.report.md` that the program writes at
+  each end of a story: what was done point by point, the decisions and who gave them, the questions and the review notes,
+  what is not proven, and how to undo the commits. Its facts come from the journals, the marks and git. A text of a role is
+  a quote. No model writes it.
+- **Accepted norms (`.agents/accepted/norms.json`)** — the broken norms that a human or the operator accepted
+  (`--accept-norm`; an entry of the operator has `"by": "operator"`): the name of
   the measure, the file (for `maxFileLines`), the accepted value, the branch, the run, the reason and the time. They are read
   from the output of `.claude/bin/health`, never from `health.jsonl`. The step `norms` is ok when each broken measure is
   accepted on this branch with a value not smaller than the value now; the answer then has a warning with the file, the value and
@@ -237,15 +300,18 @@ it here first.
   `plan` starts only with a run of `spec` that a human accepted. A start with no `--after <run-id>` of that kind is
   refused before any model call. It is not a gate of the old driver and not `.claude/gates.json`.
 - **Acceptance mark** — `.agents/accepted/<run-id>.json`: the run, its workflow, its commits, the files they changed and the
-  time. Only `agent-stack accept <run-id>`, run by a human in their own terminal, writes it. A gated start reads it and
+  time. Only `agent-stack accept <run-id>` writes it, after a yes in a terminal, a popup yes or an operator's yes. It holds
+  `by` (`popup`, `terminal` or `operator`; a mark from before 0.7.4 has none). A gated start reads it and
   refuses when a commit of it is not in the history of HEAD, or a file of it changed after the yes. The one other writer is
   the release check: it runs `accept --yes` only in its own temp project, which is thrown away.
 - **Run with no guarantees** — a run of the runner that started, or went on, with the guard of the switchboard off:
   `guard-file.sh` is not registered for Edit and Write, is not executable, is an older version, or hooks are disabled. The
   run still starts, because taking the guard off is the right of the human. It prints `NO GUARANTEES`, its first warning
   names what is missing, and its answer and journal say `guaranteed: false`. A second cause: the task changed a file that
-  is not documentation, and no check ended with exit 0 after the last step of a role that writes code or tests and after
-  the last `generate` that ran. A check is each command other than `generate`. The run is still done, with its commit.
+  is not documentation, and no command that can prove behaviour ended with exit 0 after the last step of a role that
+  writes code or tests and after the last `generate` that ran. The commands `lint`, `generate`, `norms` and `plan-check`
+  prove no behaviour; the command of the task proves none when its text is the text of `lint`. When only `lint` was green,
+  the warning says so. The run is still done, with its commit.
 - **Full check** — the optional command `commands.full`. A workflow or `story.json → atEnd` may name it, so the choice
   of where the full tests run is data.
 
@@ -265,7 +331,13 @@ The word "orchestrator" is not used: in the industry it names who decides the or
 - **Step, run, role** — see the entries **Step**, **Run** and **Role**.
 - **Story (runner)** — the tasks of an accepted plan, run one after the other by `agent-stack story <plan-run-id>`, then one
   end run. Each task is a usual run. The plan run (the accepted run of a workflow named in `after`) gives the story its id. The
-  settings are the story file `story.json` of the switchboard.
+  settings are the story file `story.json` of the switchboard. It has a **Cost limit**, checked only between runs.
+- **Cost limit** — the money a run may spend. For a run: `limitUsd` of its workflow plus the money a human added with
+  `resume --more-usd <n>` (at a terminal or in the popup; the operator never adds money). For a story: `limitUsd` of `story.json`. No key means no limit. At its limit a run stops with
+  `cost-limit`. A story checks its limit before each next run; at the limit it does not start that run, and a human
+  raises `limitUsd` in `story.json`. The sum is a **Computed price**.
+- **Computed price** — tokens × the public list price, as Claude Code reports it in `total_cost_usd`. It is not a bill: under
+  a subscription nobody pays it.
 - **Story state** — `.claude/tmp/workflow-runs/story-<plan-run-id>.json`: the ids of the runs of a story, its branch, the commit
   where it began and the tasks that a human did by hand (`--from`). Only the program writes it. Whether a task is done is read
   from the state of its run and from git, not from this file.
@@ -293,10 +365,12 @@ The word "orchestrator" is not used: in the industry it names who decides the or
 - **Run modes** — how much of a run the human decides. Three names on one scale:
   - **Human in the loop** — semi-autonomous: the human approves actions as they happen. Here: a chat session
     where the human answers the gates.
-  - **Human on the loop** — autonomous: the Owner sets the policy (the intent, in the evening), watches, steps in
-    on exceptions and checks the result (the PR, in the morning). The operator chat closes the gates. Here: a
-    night session with the operator. The runner keeps `accept`, `--allow-test` and `--accept-norm` for a human at a
-    terminal in every mode.
+  - **Human on the loop** — autonomous: the Owner sets the policy (the intent, and the list `run.operatorAnswers` in
+    `gates.json`), watches, steps in on exceptions and reads one report at the end. The operator chat closes the gates.
+    The runner keeps five decisions for a human (`accept`, `--allow-test`, `--accept-norm`, `--more-usd` and a changed
+    rule file), in a terminal or in a popup. The list gives the first three to the operator, each one by its name (see
+    **Operator's yes**). More money and a changed rule file always wait for a human. At night the operator opens no popup
+    unless the human said that they are near.
   - **Human out of the loop** — fully autonomous: even merge happens without the Owner. Not used and not
     wanted: merge is by hand only.
 - **HITL** — short for human in the loop. In a message of the operator chat it marks whether the human is
@@ -329,7 +403,8 @@ The word "orchestrator" is not used: in the industry it names who decides the or
 - **Operator chat** (оператор) — a Claude Code chat that helps the human work with the runner: it says which command to
   start, reads the answer of a run and reports. It does no step's work itself; the roles do. By default (`codeBy`
   `"driver"`) spec-gate holds this: code edits outside `openPaths` and outside a run of the runner are refused. It
-  speaks `language.chat` (English by default) and keeps terms in `language.terms`.
+  speaks `language.chat` (English by default) and keeps terms in `language.terms`. When `run.operatorAnswers` names an
+  answer, the chat gives it itself: the recommended answer, with its reason.
 - **Related check** — the run name `related`: it runs `commands.related` on the test files that import a changed source
   file directly (a static import or require of its relative path). The default `task` workflow runs it after the review
   and before the commit. No key or no source file: no command. A changed file that is not JS or TS, path aliases
@@ -660,8 +735,9 @@ metrics tables use them. Each entry describes the driver as it was; nothing belo
   chat; `human`) and `ground` (`policy`: the Owner's policy; `human`: the human's word). The operator chat passes
   them with `run --resume --by … --ground …`; a terminal answer is `human`/`human`. An unknown source stays absent.
 - **Driver SLO** — a target for a share of good runs or tasks over a window, the last 20 runs of a mode — for
-  example "75 % of tasks pass on the first attempt". The gap between the target and 100 % is the error budget;
-  when it is spent, new features wait and the driver's reliability is fixed first.
+  example "75 % of tasks pass on the first attempt". The gap between the target and 100 % was the error budget of the
+  old driver; when it was spent, new features waited and the driver's reliability was fixed first. The rule in force
+  today: Ideas, Error budget.
 - **Throughput** — how much work the driver does for its time and money: tasks per hour of work, cost per task,
   minutes a run waited for a human, plan estimate against actual time. Release sizes come from it.
 - **Rework** — work the driver does again on a task: every step entry of a task from its second `implement` entry

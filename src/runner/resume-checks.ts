@@ -6,13 +6,16 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { currentBranch, git, headSha } from "../adapters/git/git.js";
 import { isRunId } from "../shared/run-id.js";
-import { readAccepted, parseBroken, type Measure } from "../guards/accepted-norms.js";
+import { judge, readAccepted, parseBroken, type Measure } from "../guards/accepted-norms.js";
 import { notAllowable, readAllowed } from "../guards/allowed-tests.js";
 import { changedSince } from "../guards/watch.js";
-import { notAHuman, ownTerminal } from "../guards/human.js";
+import { notAHuman, ownTerminal, popupProblem } from "../guards/human.js";
 import { ownerMark } from "../guards/machine.js";
+import { operatorCovers } from "../guards/operator-yes.js";
+import type { CommentBy, YesBy } from "../shared/yes-by.js";
 import { HEALTH_SCRIPT, isBroken } from "../checks/norms.js";
 import { runHealth } from "../checks/norms-run.js";
+import { moneyProblems } from "./resume-money.js";
 import { baseProblem, stepProblem, storyProblems } from "./resume-trust.js";
 import { resolveCommit } from "../guards/acceptance-mark.js";
 import { loadBoard } from "../switchboard/load.js";
@@ -29,6 +32,12 @@ export interface ResumeOptions {
   comment?: string;
   allowTest: string[];
   acceptNorm?: string;
+  /** Dollars to add to the money limit of the run, as typed; a human at a terminal. */
+  moreUsd?: string;
+  /** The yes was given in the popup of Claude Code (the operator chat), not at a terminal. */
+  popup?: boolean;
+  /** The changed rule files that the popup yes covers; only with `popup`. */
+  ruleFile?: string[];
 }
 
 /** The names that the story file leaves to the end now; read only for a state that leaves something out. */
@@ -50,6 +59,10 @@ export interface ResumePlan {
   head: string;
   /** A commit that a kill hid from the state (the run was killed after the commit step); null when none. */
   recovered: string | null;
+  /** How the yes of the human came; a plan without it writes `terminal` in the yes line. */
+  by?: YesBy;
+  /** Who wrote the comment; a plan without it means a human. */
+  commentBy?: CommentBy;
 }
 
 export type Prepared = { kind: "refused"; reasons: string[] } | { kind: "ready"; plan: ResumePlan };
@@ -100,14 +113,29 @@ function movedHead(dir: string, last: string, head: string): string {
 
 /** `--allow-test` and `--accept-norm` are the decisions of a human: never from inside Claude Code, and only at a terminal. */
 function humanProblems(id: string, options: ResumeOptions, who: { human: Record<string, string | undefined>; tty: boolean }): string[] {
-  const asks = options.allowTest.length > 0 || options.acceptNorm !== undefined;
+  if (options.popup === true) return [popupProblem(`agent-stack resume ${id}`, who.human) ?? []].flat();
+  const asks = options.allowTest.length > 0 || options.acceptNorm !== undefined || options.moreUsd !== undefined;
   if (!asks) return [];
-  if (notAHuman(who.human)) return [`${ownTerminal(`agent-stack resume ${id}`, who.human)} (--allow-test and --accept-norm are decisions of a human)`];
-  return who.tty ? [] : [`there is no terminal to ask in; --allow-test and --accept-norm are decisions of a human: run agent-stack resume ${id} in your own terminal`];
+  const names = "--allow-test, --accept-norm and --more-usd";
+  if (notAHuman(who.human)) return [`${ownTerminal(`agent-stack resume ${id}`, who.human)} (${names} are decisions of a human)`];
+  return who.tty ? [] : [`there is no terminal to ask in; ${names} are decisions of a human: run agent-stack resume ${id} in your own terminal`];
 }
 
-function allowProblems(run: Run, state: RunState, options: ResumeOptions): string[] {
+/** How the yes came: `operator` when the list of the settings covers a `--popup` call, `popup` for another one, else `terminal`. */
+const yesBy = (run: Run, options: ResumeOptions): YesBy => {
+  if (options.popup !== true) return "terminal";
+  return operatorCovers(run.config.operatorAnswers, { resume: options }) ? "operator" : "popup";
+};
+
+const NEEDS_COMMENT = `--allow-test of the operator needs --comment "<why each old test must change>"`;
+
+function allowProblems(run: Run, state: RunState, options: ResumeOptions, by: YesBy): string[] {
   if (options.allowTest.length === 0) return [];
+  const bare = by === "operator" && (options.comment ?? "").trim() === "" ? [NEEDS_COMMENT] : [];
+  return [...bare, ...allowedProblems(run, state, options)];
+}
+
+function allowedProblems(run: Run, state: RunState, options: ResumeOptions): string[] {
   if (state.stop?.name !== "old-test") return [`--allow-test needs a run that stopped with old-test; this run ${state.stop === null ? `is ${state.status}` : `stopped with ${state.stop.name}`}`];
   return options.allowTest.flatMap((p) => notAllowable(run.job.projectDir, state.base, run.config.testGlobs, p) ?? []);
 }
@@ -123,7 +151,10 @@ async function normsToAccept(run: Run, state: RunState, options: ResumeOptions):
   if (read.unread.length > 0) return { why: [`these broken measures could not be read from the output of ${HEALTH_SCRIPT}: ${read.unread.join(", ")}; they are not accepted`] };
   if (read.measures.length === 0) return { why: [`no broken measure could be read from the output of ${HEALTH_SCRIPT}; nothing is accepted`] };
   const file = readAccepted(dir);
-  return "why" in file ? { why: [`${file.why}; repair or remove the file, then accept again`] } : { measures: read.measures };
+  if ("why" in file) return { why: [`${file.why}; repair or remove the file, then accept again`] };
+  const { missing } = judge(read.measures, file.entries, state.branch);
+  if (missing.length === 0) return { why: [`every broken norm is accepted already on this branch; go on with agent-stack resume ${task.id}, with no --accept-norm`] };
+  return { measures: missing };
 }
 
 /** The rule files that differ from the start of the run, sorted. */
@@ -191,11 +222,12 @@ interface Found {
   state: RunState;
   options: ResumeOptions;
   where: { recovered: string | null };
+  by: YesBy;
 }
 
 /** The refusals of the state against the repository and the options of the human, in the order they are told. */
 function refusals(f: Found, permit: ReturnType<typeof readAllowed>, hand: ReturnType<typeof changedByHand>): string[] {
-  const { run, state, options, where } = f;
+  const { run, state, options, where, by } = f;
   const dir = run.job.projectDir;
   return [
     ...[stepProblem(state, run.workflow.steps), baseProblem(dir, state, where.recovered)].flatMap((p) => p ?? []),
@@ -203,7 +235,8 @@ function refusals(f: Found, permit: ReturnType<typeof readAllowed>, hand: Return
     ...("why" in permit ? [permit.why] : []),
     ...wrongProblems(dir, state),
     ...("why" in hand ? [hand.why] : []),
-    ...allowProblems(run, state, options),
+    ...allowProblems(run, state, options, by),
+    ...moneyProblems(run, state, options.moreUsd),
     ...(options.acceptNorm === undefined ? [] : acceptProblems(state, options.acceptNorm)),
   ];
 }
@@ -221,13 +254,14 @@ export async function prepareResume(call: ResumeCall, options: ResumeOptions, de
   if (!started.ok) return no(...early, ...started.reasons);
   const { run } = started;
   const permit = readAllowed(dir, id);
+  const by = yesBy(run, options);
   const hand = changedByHand(dir, state, run.workflow.steps);
-  const reasons = [...early, ...refusals({ run, state, options, where }, permit, hand)];
+  const reasons = [...early, ...refusals({ run, state, options, where, by }, permit, hand)];
   if (reasons.length > 0) return no(...reasons);
   const norms = await normsToAccept(run, state, options);
   if ("why" in norms) return no(...norms.why);
   const allowed = "paths" in permit ? permit.paths : [];
-  const plan = { state, options, ruleFiles: differing(state.watched, run), handChanged: "files" in hand ? hand.files : [], measures: norms.measures, allowed, head: headSha(dir), recovered: where.recovered };
+  const plan = { state, options, ruleFiles: differing(state.watched, run), handChanged: "files" in hand ? hand.files : [], measures: norms.measures, allowed, head: headSha(dir), recovered: where.recovered, by, commentBy: notAHuman(call.human) ? ("operator" as const) : ("human" as const) };
   return { kind: "ready", plan };
 }
 

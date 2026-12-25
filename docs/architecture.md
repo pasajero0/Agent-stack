@@ -3,12 +3,12 @@
 What agent-stack is made of, how one run goes, and where the architecture is going and why. Words follow
 `docs/GLOSSARY.md`. Decisions are in `docs/adr/`.
 
-State: 0.7.3, 2026-12-22. Facts are checked against the folders of `src/` and the rules of `.dependency-cruiser.cjs`;
+State: 0.7.4, 2026-12-23. Facts are checked against the folders of `src/` and the rules of `.dependency-cruiser.cjs`;
 each section names its source.
 
 ## The blocks
 
-The runner, the workflow and the operator in one picture. Grey with a dashed border means planned, not built. Words follow `docs/GLOSSARY.md`.
+The runner, the workflow and the operator in one picture. Every block is built. Words follow `docs/GLOSSARY.md`.
 Source: the folders of `src/` and `.dependency-cruiser.cjs`; the diagrams are the ones the Owner accepted on 2026-12-17.
 
 ### 1. The blocks
@@ -39,16 +39,14 @@ flowchart TB
   runner --> roles
   runner --> checks
   guards ==>|"watch every step"| runner
-  runner --> journal -.-> metrics
+  runner --> journal --> metrics
   install -->|"puts the switchboard, hooks and roles into a project"| board
-  evals -.->|"runs known tasks through it"| runner
+  evals -->|"runs known tasks through it"| runner
 
   classDef person fill:#a5d8ff,stroke:#1e1e1e,color:#1e1e1e
   classDef ready fill:#b2f2bb,stroke:#1e1e1e,color:#1e1e1e
-  classDef later fill:#e9ecef,stroke:#868e96,color:#495057,stroke-dasharray:5 5
   class human,operator person
-  class board,runner,roles,checks,guards,install,journal ready
-  class metrics,evals later
+  class board,runner,roles,checks,guards,install,journal,metrics,evals ready
 ```
 
 ### 2. Where the guards act in a run
@@ -195,7 +193,7 @@ refers to its row here. Each block has one description and is used in every cycl
 | 3 | **Code** | a brief or a plan task → a commit with tests | `implementer` | the task's verify is green |
 | 4 | **Check** | a state of the code → green or red | the runner, no model (lint, verify, tests, norms, related) | judged by exit code |
 | 5 | **Review** | a diff → findings | a review role | findings by severity |
-| 6 | **Gate** | a stop or a finished run → a decision of the human | the human | the run goes on with `resume`, or `accept` writes the mark |
+| 6 | **Gate** | a stop or a finished run → a decision of the human | a human at a terminal or in the popup, or the operator when `run.operatorAnswers` names the answer (never `--more-usd`) | the run goes on with `resume`, or `accept` writes the mark |
 
 A **cycle** is an assembly of building blocks. No cycle has its own copy of a block.
 
@@ -206,7 +204,7 @@ A **cycle** is an assembly of building blocks. No cycle has its own copy of a bl
 | Fix | the task cycle; a red end run of a story writes the brief | yes (fix run) |
 | Story | Document (spec) → 6 → Document (plan) → 6 → N × Task → 5 and 4 (end run) | yes (`story`) |
 | Release | N × (Task or Story) → Document (CHANGELOG, README, retro) → 4 (before push) → evals → the Owner: push, merge, tag | partly by hand |
-| Night | a queue of tasks and stories; the Owner's steps come in one list at the end | partly: `accept` waits for a human |
+| Night | a queue of tasks and stories; the Owner's steps come in one list at the end | partly: `accept` waits for a human at a terminal or in the popup, or for the operator when `run.operatorAnswers` names the answer (never `--more-usd`) |
 
 **Known duplication (09/12):**
 
@@ -242,7 +240,7 @@ accepted run changed after the yes.
 
 ### Who answers
 
-Source: ADR 0005; `docs/GLOSSARY.md`, Run modes.
+Source: ADR 0005 and 0023; `docs/GLOSSARY.md`, Run modes.
 
 ```mermaid
 flowchart LR
@@ -252,10 +250,12 @@ flowchart LR
   op -- "hard stop" --> hu
 ```
 
-`accept`, `--allow-test` and `--accept-norm` are for a human at a terminal in every mode. Hard stops — the operator
-always asks the human: a check command with network, `rm` or a path outside the repo; high machine load; a fact only
-the human can probe; anything irreversible; a red result is never accepted. Push, merge and tag stay with the human in
-every mode. The mode is the operator's rule, not a runner setting.
+`accept`, `--allow-test` and `--accept-norm` wait for a human, at a terminal or in the popup. The Owner can give each of
+them to the operator chat: the list `run.operatorAnswers` in `.claude/gates.json`. The records then say `operator`. More
+money, a changed rule file and `accept` of a run with no guarantees wait for a human in every mode. Hard stops — the
+operator always asks the human: a check command with network, `rm` or a path outside the repo; high machine load; a fact
+only the human can probe; anything irreversible; a red result is never accepted. A push to the base branch, merge, tag
+and publish stay with the human in every mode.
 
 ## 3. One task
 
@@ -271,6 +271,9 @@ flowchart LR
 
 - `attempts` of the workflow (2 in the default `task`).
 - A step with `onRed` sends the run back to the named step. `norms` has none: a human decides.
+- A red review sends all its findings back to the writer: first what blocks, then the others. The next reviewer of the
+  step gets them too. A critical finding blocks. A warning does not block: it stands in the answer, and the operator acts
+  on it.
 - A story task leaves out the commands that `story.json → atEnd` names; the end run runs them.
 
 ### When a run stops
@@ -283,6 +286,7 @@ Source: `src/switchboard/words.ts` (the stop names), `src/runner/resume.ts`.
 | `old-test` | an old test contradicts the task, or a role changed it | `resume --allow-test <path>` or `--comment` |
 | `blocked` | the task cannot go on | remove the cause, then `resume` |
 | `norms` | a code norm is over its limit | split the file, or `resume --accept-norm "<reason>"` |
+| `cost-limit` | the money limit of the run is reached | `resume --more-usd <n>` |
 
 ## 4. Inside `src/`: two modules on a shared kernel
 

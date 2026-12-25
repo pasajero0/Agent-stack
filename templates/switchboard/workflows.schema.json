@@ -17,6 +17,11 @@
           "minimum": 1,
           "description": "The attempts of the whole task, the first one included, shared by every red step: 2 means one return. Needed when a step has onRed."
         },
+        "limitUsd": {
+          "type": "number",
+          "minimum": 0.01,
+          "description": "The cost limit of one run of this workflow, in dollars of computed price (tokens times the public list price), not a bill. No key means no money limit."
+        },
         "steps": {
           "type": "array",
           "minItems": 1,

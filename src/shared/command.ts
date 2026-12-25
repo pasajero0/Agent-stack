@@ -40,7 +40,7 @@ let cached: string | null = null;
 
 /**
  * The command name (AC-73): `node bin/cli.mjs` when the running cli.mjs is `<project>/bin/cli.mjs` (defect 137:
- * the sandbox exclusion matches only this form). `agent-stack` for a cli.mjs under node_modules (an installed
+ * the form of the local build, which the tests of this function pin). `agent-stack` for a cli.mjs under node_modules (an installed
  * package), or when the one on PATH is the running cli.mjs (symlinks followed) or prints the same version (a pnpm
  * shim); otherwise `node <the running cli.mjs>`. Found once per process. When agent-stack does not run from cli.mjs
  * (tests, an import), it is `agent-stack`.

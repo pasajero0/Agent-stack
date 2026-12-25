@@ -4,5 +4,6 @@
   "atEnd": ["test"],
   "end": "story-end",
   "fix": "task",
-  "fixes": 1
+  "fixes": 1,
+  "limitUsd": 40
 }

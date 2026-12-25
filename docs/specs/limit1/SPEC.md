@@ -9,10 +9,10 @@ stage: limit1
 Goal (the Owner's words): "нужно добавить ориентировочный лимит" (an approximate money limit of a run of the runner) and
 "токенов в таблицах метрик давай добавим" (tokens in the metrics tables).
 
-**Now.** The runner gives no money limit to a role call: `budgetUsd: null` (`src/roles/call-role.ts:41`). The adapter of
-Claude Code can pass one (`--max-budget-usd`, `src/run/adapters/claude/args.ts:109`), but nobody fills it. A run is bounded
+**Now.** The runner gives no money limit to a role call: `budgetUsd: null` (`src/roles/call-role.ts:40`). The adapter of
+Claude Code can pass one (`--max-budget-usd`, `src/adapters/claude/args.ts:108`), but nobody fills it. A run is bounded
 by attempts (2 or 3 per workflow), 2 calls per step, turns and minutes per call, and 1 fix per story; none of these is in
-dollars. The journal records `cost` and `tokens` per step (`src/journal/journal.ts:36,40`), but `stats --csv` writes no
+dollars. The journal records `cost` and `tokens` per step (`src/journal/journal.ts:38,42`), but `stats --csv` writes no
 tokens (`src/journal/stats-csv.ts:9`).
 
 **After.** `workflows.json` holds a `limitUsd` per workflow, and `story.json` holds one for a whole story. Before each role
@@ -21,8 +21,8 @@ Claude Code ends the call at that sum. At the limit the run stops with the new s
 `agent-stack resume <run-id> --more-usd <n>`. A story checks its own limit before it starts each run. `stats --csv` gets
 four token columns.
 
-Paths under `src/run/` are the paths of today. The story `driverout1` removes the old driver and moves its shared files
-before this story is built; the files are named here by what they are, so the builder finds their new homes.
+Release 0.7.3 (the story `driverout1`) removed the old driver `src/run/` and moved its shared files. The paths and line
+numbers here are those of 0.7.4.
 
 ## Decisions
 
@@ -50,7 +50,7 @@ No new ADR. Decided here, each with its reason:
 - **Added money lives in `.agents/accepted/`, not in the state of a run.** A decision of a human never comes from the state
   (GLOSSARY, **State of a run**); roles cannot write `.agents/accepted/` (`templates/claude/hooks/guard-file.sh:78-81`).
 - **A call that Claude Code ended at the limit is not made again.** Today a call that is not `ok` gets a second call
-  (`src/roles/call-role.ts:155-158`); `error_max_budget_usd` is the kind `budget` (`src/run/core/rules/call-result.ts:64`).
+  (`src/roles/call-role.ts:155-158`); `error_max_budget_usd` is the kind `budget` (`src/adapters/claude/call-result.ts:64`).
 - **A run forgotten by `--from` no longer counts for its story.** `--from` drops such runs from the story state
   (`src/commands/story.ts:226`); it is the human's choice to start again. AC-14 proves it.
 - **`--more-usd` has no upper bound.** Only a human at a terminal gives it and sees the number; a bound in the code would be
@@ -66,7 +66,7 @@ state of a run, switchboard, resume, acceptance mark.
 - **Cost limit** (local): for a run, `limitUsd` of its workflow plus the added money of the run; for a story, `limitUsd` of
   `story.json`.
 - **Journal** (local): `.claude/tmp/workflow-runs/<run-id>/journal.jsonl`, one line per step and one per answer.
-- **Unknown-cost step** (local): a role step whose `cost` or `calls` is null (`src/journal/journal.ts:61`): a killed call,
+- **Unknown-cost step** (local): a role step whose `cost` or `calls` is null (`src/journal/journal.ts:63`): a killed call,
   a call with no result, or a step that threw after its call. A call of the step at work with no cost counts the same way.
 - **Spend** (local): of a run, the sum of `cost` of the role steps in its journal, plus the cost of the calls of the step at
   work, plus the counted cost of each unknown-cost step or call (AC-12). Of a story, the sum of the spends of the runs that
@@ -161,27 +161,29 @@ The four names are those of `docs/metrics/steps.csv`.
 **The new stop name `cost-limit`** goes last in `STOP_NAMES` (`src/switchboard/words.ts:4`), with a text in `STOP_TEXTS`
 (`words.ts:9`): `the money limit of the run is reached; a human adds money`. The diagram lists it by itself
 (`src/switchboard/diagram.ts:53`). The copy of the list in `scripts/eval/runner.mjs:8` gains it too; the test
-`tests/eval/runner-tasks.test.ts:58` compares both lists.
+`tests/eval/runner-tasks.test.ts:52` compares both lists.
 
 ## Constraints
 
 - **Must not:** add a dependency; add an environment variable that turns off a limit; change `scripts/release-check.mjs`
   and its `--limit-usd`; change a role, `roles.json` or the review step; write `.agents/switchboard/`, `.claude/gates.json`,
   settings or hooks of this repository. Check: review; `git diff --stat` names none of these paths.
-- **Order of the build (a precondition, done by the Owner).** `tests/claude/switchboard-default.test.ts:53-57` needs the
-  default `workflows.json` of `templates/switchboard/default/` to equal `.agents/switchboard/workflows.json` (`story-end`
-  left out). The running build refuses an unknown key `limitUsd` (`additionalProperties: false`,
-  `templates/switchboard/workflows.schema.json:12`). So: (1) the tasks that accept the key are built (`pnpm build`); (2) the
-  Owner adds the same `limitUsd` values by hand to `.agents/switchboard/workflows.json` (agents never write there);
-  (3) only then a task changes the default files of `templates/switchboard/default/`.
+- **The switchboard of this repository gets its limits after the release 0.7.4 (the Owner, 2026-12-23).** The published
+  runner 0.7.3, which builds 0.7.4, refuses the unknown key `limitUsd`. So the default files of
+  `templates/switchboard/default/` get the limits now, and the Owner adds them to `.agents/switchboard/` after the
+  release. Until then `tests/claude/switchboard-default.test.ts` leaves out two things on both sides: the key `limitUsd`
+  of a workflow, and the name `test` in the checks step of `task`, which the Owner sets there by hand (`ec3a0530`).
 - **Old tests that change, and nothing else in `tests/`:**
   - `tests/journal/runstats1-csv.test.ts`: the header and each expected CSV line gain the four token cells.
   - `tests/switchboard/switchboard.test.ts:12` and `:181`: the expected lines gain the one warning line of AC-9 for
     `task`. If the builder finds another test that compares the whole output of `agent-stack switchboard` for a board with
     no `limitUsd`, it gains the same line and the plan names it.
+  - Allowed by the Owner on 2026-12-23 (`--allow-test`, run `r-20261223-022715`): `tests/claude/switchboard-default.test.ts`
+    (the two things above); `tests/switchboard/story.test.ts` (the default story has `limitUsd` 40);
+    `tests/journal/runstats1-edges.test.ts` (two expected CSV lines gain the four token cells).
   - Unchanged: `tests/runner/cycle-fixtures.ts:35-37` (a run with no limit prints nothing new),
-    `tests/switchboard/story.test.ts` (the story line stays), `tests/switchboard/diagram.test.ts:64` (it checks the
-    start of the list), `tests/eval/runner-tasks.test.ts:58`, `tests/claude/switchboard-default.test.ts`.
+    `tests/switchboard/diagram.test.ts:64` (it checks the
+    start of the list), `tests/eval/runner-tasks.test.ts:52`.
 - **Must keep:** `start`, `resume` and `story` behave as in 0.7.2 for a switchboard with no `limitUsd`; journals of 0.7.2
   are read; the first nine CSV columns keep their names and order; `--comment`, `--allow-test` and `--accept-norm` keep
   their rules. Check: the unchanged tests above; review of the diff of `tests/`.
@@ -233,7 +235,8 @@ The four names are those of `docs/metrics/steps.csv`.
 - `agent-stack metrics` and `docs/metrics/*.csv`: they already have token columns.
 - Added money for a story, and a switch of `story` for it: a human edits `limitUsd` in `story.json`.
 - A per-run warning for a workflow with no `limitUsd`, and a warning for a story limit below a run limit.
-- The money fuse of the old driver (`src/run/blocks/role/call-limits.ts`): `driverout1` removes it.
+- The money fuse of the old driver (`src/run/blocks/role/call-limits.ts`): release 0.7.3 (`driverout1`) removed it with
+  `src/run/`.
 
 ## Open questions
 
@@ -282,3 +285,8 @@ not count. Full test groups run only on CI. Live, once, in the Owner's terminal:
   change are named; criteria for an unreadable added money file, a plain `resume`, an end run at the limit and `--from`.
 - 2026-12-22: the Owner accepted the spec; the default limits are decided (Open question 1).
 - 2026-12-22: the Owner moved the build of this spec from 0.7.3 to 0.7.4. Until then a run has no money limit.
+- 2026-12-23: paths and line numbers brought up to date with 0.7.4, after release 0.7.3 removed `src/run/`; no criterion,
+  decision, number of the Contract, output text or answer changed.
+- 2026-12-23: decisions of the Owner during the build: the limits of `.agents/switchboard/` come after the release 0.7.4,
+  and three more old tests may change. After the end review: a journal that exists but cannot be read stops the story, no
+  run starts, and the second line is `next: repair the file <file>, then: agent-stack story <plan-run-id>`.

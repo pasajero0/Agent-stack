@@ -120,6 +120,7 @@ Layer: installer does not use the commands
 - `gates.ts` — The types and the builder of the gates config (`.claude/gates.json`) that the harness deploys.
 - `harness.ts` — Builds the list of harness files (hooks, gates, agents, skills, settings) to write into a repository.
 - `hooks-block.ts` — The hooks block of settings.json: which hook script runs on which Claude Code event.
+- `own-project.ts` — Is the project agent-stack itself?
 - `permissions.ts` — The channels that go past the OS sandbox (Bash only): Claude in Chrome tools, WebFetch and MCP tools; and the release branch push, the one push guard-bash lets through to these rules.
 - `project-commands.ts` — The commands of `.claude/gates.json` of a project, as the file has them.
 - `provider.ts` — The Claude Code provider: it detects the install and adds or removes MCP servers through the `claude` command.
@@ -149,6 +150,7 @@ Layer: —
 - `metrics.ts` — `agent-stack metrics [--out <dir>]` (spec metrics1, AC-1, AC-11; metrics2, AC-1, AC-13): writes three files: evals.csv, defects.csv and health.csv.
 - `next-steps.ts` — The next-steps text that `generate` and `init` print after the harness is written.
 - `one-run.ts` — One run of the runner as a command part: the roles, the job, the lines printed for each step and for the end.
+- `resume-popup.ts` — `agent-stack resume --popup`: the yes of a human came in the popup of Claude Code, so no question is asked; the words of its refusals.
 - `resume.ts` — `agent-stack resume <run-id> [--comment "<text>"] [--allow-test <path>]...
 - `start.ts` — `agent-stack start <workflow> "<task text>"`: runs one task through the named workflow of the switchboard with Claude Code.
 - `stats.ts` — `agent-stack stats [--since <YYYY-MM-DD>] [--csv <file>]`: reads the journals of the runner under `.claude/tmp/workflow-runs/` and prints one table.
@@ -171,6 +173,7 @@ Layer: guards takes switchboard
 
 - `acceptance-mark.ts` — The acceptance mark of a run (`.agents/accepted/<run-id>.json`, written only by `agent-stack accept`) and the checks of a gated start against it.
 - `accepted-norms.ts` — The norms a human accepted: `.agents/accepted/norms.json`.
+- `added-money.ts` — The added money of a run: `.agents/accepted/<run-id>.usd.json`, `{ version: 1, run, added: [{ usd, time }] }`.
 - `allow-list.ts` — The calls of the allow list (allow1, ADR-0002): `.claude/bin/allowed`, the one matcher, with spawnSync (no shell, a 10 s limit).
 - `allowed-tests.ts` — The old test files that a human allowed a task to change: `.agents/accepted/<run-id>.tests.json`, written only by `agent-stack resume --allow-test`.
 - `configs.ts` — Rule of check configs and manifests: a task does not change what the checks run or which packages it uses.
@@ -181,7 +184,9 @@ Layer: guards takes switchboard
 - `human.ts` — The one check that a command is run by a human at a terminal: `accept` and `resume` share it.
 - `machine.ts` — What a run of the runner does for the machine: it does not sleep (keep awake), no process of the run lives after it (cleanup), and an overloaded machine is not loaded more (load wait).
 - `old-tests.ts` — Rule of old tests: a test file that exists at the base is not touched at all.
+- `operator-yes.ts` — The rule of a covered command: whether the operator chat may give the yes of a `--popup` call itself, from `run.operatorAnswers`.
 - `task-paths.ts` — The files of a task: the one rule for every place of the runner that lists them.
+- `the-verify.ts` — One comparison for two folders: a command whose whole text is the verify of the task.
 - `unchecked.ts` — Code that no check saw: the run still ends as done, but it has no guarantees.
 - `watch.ts` — What the program watches while a task runs: the files that hold its rules, the branch, HEAD, and a role that must not write.
 - `work-tree.ts` — The tree of the work tree for the runner.
@@ -199,7 +204,9 @@ Layer: journal takes switchboard
 - `health-table.ts` — The `health.csv` table (spec metrics2, AC-8, AC-13, AC-15).
 - `journal.ts` — The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing.
 - `marks.ts` — Files that this task marked for deletion: a role cannot delete a file, so it marks one, and the answer lists it for the human.
+- `read-journal.ts` — The one reader of the journal of one run: its lines that are JSON objects, in their order, and the number of lines it could not read.
 - `run-folder.ts` — The folder of the runs of the runner, and the folder of one run.
+- `spend.ts` — What the role steps of one journal file cost: the known costs in money units, and how many steps have an unknown cost.
 - `stats-cost.ts` — Costs for `agent-stack stats`: the sum of the known costs, the commits, cost per run and per commit, and the steps whose cost is unknown.
 - `stats-count.ts` — Counts the runs of the runner: one summary for each run, then one group for each workflow and for all.
 - `stats-csv.ts` — The CSV of `agent-stack stats --csv`: one line per counted run, and the safe write of the file.
@@ -237,19 +244,30 @@ Layer: runner takes checks, guards, journal, switchboard
 - `cycle.ts` — The runner: walks the steps of one workflow in the order of the file; one task in, a commit or a stop for a human out.
 - `lock-file.ts` — The lock of a run of the runner, `.claude/tmp/runs/lock` with `{ id, pid }`: one run at a time in a repository.
 - `lock.ts` — One run at a time in a repository: a run of the runner takes the lock `.claude/tmp/runs/lock` and writes `.claude/tmp/workflow-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
+- `money.ts` — The money of a run: its cost limit, what it spent, what is left, and the texts of the stop `cost-limit`.
 - `resume-checks.ts` — `agent-stack resume`: the checks before a stopped run goes on.
+- `resume-money.ts` — `agent-stack resume --more-usd <n>`: the form of `n`, and the refusals about money.
 - `resume-trust.ts` — What `agent-stack resume` trusts the state file for.
 - `resume.ts` — The second half of `agent-stack resume`, after the checks (`resume-checks.ts`) and the lock: the run is built again from its state, and goes on from the step the options of the human point to.
 - `start.ts` — The checks before the first step.
 - `state.ts` — The state of a run: `state.json` in the run folder.
 - `steps.ts` — Runs one step.
 - `stopped-runs.ts` — Finds the run that a human can go on with: not done, on this branch, with HEAD where the run left it.
+- `story-decisions.ts` — The decisions, the questions and the review notes of the story report (onloop1 AC-6, AC-13): from the lines of each journal in their order, the acceptance marks and `norms.json`.
 - `story-done.ts` — What a story that is done says of itself (story1 AC-28, AC-29): the counts, the commits, the minutes and the cost of its runs.
 - `story-lines.ts` — What the story command prints besides the lines of each run: why the story stops and which command goes on (story1 AC-16, AC-19 to AC-21, AC-25, AC-27), and how it ends (AC-28 to AC-30).
 - `story-lock.ts` — The story lock (`story.lock` in `workflow-runs`): one story command at a time in a repository.
+- `story-money.ts` — The money of a story (limit1 AC-14): the spend of the runs that its story state lists, and the stop lines when too little is left.
 - `story-next.ts` — What a story does next (story1 AC-16 to AC-30).
 - `story-notes.ts` — The two facts that a story gives a run and that change what the run proves: the commands it leaves to the end of the story, and the review base from which the reader sees the work.
 - `story-plan.ts` — The checks before the first run of a story (story1 AC-9 to AC-12, AC-22): the accepted plan run, the branch, the switchboard and the tasks of the plan as it is in the last accepted commit.
+- `story-report-decisions-text.ts` — The parts "Decisions" and "Questions and review notes" of the story report as Markdown lines: pure, from the facts of `story-decisions.ts`.
+- `story-report-git.ts` — What git says for "To undo" of the story report: the commits of `<began>..HEAD` with the run of each, and why the range may be unusable.
+- `story-report-span.ts` — The code span of the story report: the one way a text of a role, a plan or a human enters the Markdown.
+- `story-report-text.ts` — The story report as Markdown text: pure, from the record of facts (`story-report-types.ts`).
+- `story-report-types.ts` — The facts of the story report (onloop1 AC-6): one record that `story-report.ts` makes and `story-report-text.ts` turns into text.
+- `story-report.ts` — The story report (onloop1 AC-6, AC-13): from the plan, the story state and the views of the runs it makes one record of facts, then the text, then the file `story-<plan-run-id>.report.md`.
+- `story-run-facts.ts` — What the journal of one run says, for the story report: the minutes, the cost, the commits, the answer line and what could not be read.
 - `story-state.ts` — The story state (`.claude/tmp/workflow-runs/story-<plan-run-id>.json`, written only by the program) and the story lock (`story-lock.ts`).
 - `story-text.ts` — The texts that a run of a story gives its roles (story1 AC-14, AC-23, AC-24): the text of a task run, of the end run and of a fix run.
 - `story-views.ts` — What the state of each run of a story and git say of it (story1 AC-17, AC-19, AC-20): done, lost a commit, left out other commands, stopped, at work in another process, or no state.
@@ -264,12 +282,14 @@ Layer: shared kernel takes only helpers
 - `gates-raw.ts` — The one raw read of `.claude/gates.json` in the runner: builds the path once, reads and parses, never throws.
 - `hook-script.ts` — The name of a hook script of the project, read from a hook command of `settings.json`.
 - `is-texts.ts` — Is the value a list of texts?
+- `money.ts` — Money in whole units of $0.0001, so that a sum and a comparison never meet a float error.
 - `routing-check.ts` — The check of the routing block of `.claude/gates.json`, one copy.
 - `run-id.ts` — The id of a run, `r-<yyyymmdd>-<hhmmss>`: it names the folder of the run and the lock holds it.
 - `shell-word.ts` — A word for a shell: left as it is when it is plain, else in single quotes.
 - `skip-marks.ts` — Skip marks: the one list of ways a test is skipped or focused (0.4.5, one source of truth).
 - `stage-pattern.ts` — The default stage pattern: the shared kernel's one copy, read by the gates config.
 - `tool-version.ts` — agent-stack's own version (package.json): the shared kernel's one reader, used by the installer and the runner.
+- `yes-by.ts` — How a yes came: the operator chat answered itself (the list of `run.operatorAnswers`), a human in the popup of Claude Code, or a human at a terminal.
 
 ### src/switchboard
 
@@ -278,6 +298,7 @@ Layer: switchboard takes nothing of the runner
 - `command-check.ts` — What is wrong with a command name that a step (`run`) or the story file (`atEnd`) uses: the one place that decides it.
 - `diagram.ts` — Draws the Board as Mermaid text: a box per step in order, an arrow back per onRed, a hexagon for the stops.
 - `index-file.ts` — The index of the switchboard, `switchboard.json`: which files the switchboard is made of, and the checks of its paths.
+- `limit-hint.ts` — The lines of `agent-stack switchboard` that say which workflows, and the story, have no money limit.
 - `load.ts` — Reads the switchboard files and gates.json of a project, checks their shape, and builds the Board from what is usable.
 - `old-names.ts` — The names of the switchboard before 0.7.0: a switchboard that still has one is refused with one line that says what to rename.
 - `rules.ts` — Rules 2 to 8 of the switchboard: the checks that cross two places (a step and a role, a step and gates.json).
@@ -308,6 +329,7 @@ Layer: helpers take nothing
 - `glob-match.ts` — The glob matcher of the check configs and of the lint file patterns.
 - `is-record.ts` — A plain object: not null, not an array.
 - `logger.ts` — The console output helpers: coloured log lines, the banner and the spinner.
+- `one-line.ts` — A text on one line: each unsafe character (a control character, a line break, U+2028, U+2029, a bidi control) is a space.
 - `out-of.ts` — The line writer of a command: its `out` option, else `console.log`.
 - `pid-alive.ts` — Is a process with this pid there?
 - `shell.ts` — Helpers to run shell commands and to check that a command exists.

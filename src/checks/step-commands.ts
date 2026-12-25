@@ -2,6 +2,7 @@
  * What a step runs, and what a role and a `{files}` command see, for one job. A job of a story leaves out commands that the
  * switchboard keeps for the end, and may have a review base. Each place that needs one of these facts asks here.
  */
+import { isTheVerify } from "../guards/the-verify.js";
 import { TASK_VERIFY } from "../switchboard/words.js";
 import type { Workflow } from "../switchboard/types.js";
 import type { Job, Run } from "../runner/types.js";
@@ -30,13 +31,6 @@ export const onlyVerifySteps = (workflow: Workflow, job: StepJob) =>
 
 /** The commit from which a role that reads sees the work, and from which `{files}` are the changed files. The guards keep `run.base`. */
 export const seenFrom = (run: Run): string => run.job.reviewBase ?? run.base;
-
-/** The name is a command whose whole text is the verify of the task: the step that runs the verify runs it, so it is not left to the end. */
-function isTheVerify(run: Run, name: string): boolean {
-  const verify = run.job.task.verify.trim();
-  const texts = run.commands.get(name) ?? [];
-  return verify !== "" && texts.length === 1 && texts[0]!.trim() === verify;
-}
 
 /**
  * The commands that a step of the workflow leaves out and no step runs: the reader is told they wait for the end of the story.

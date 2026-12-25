@@ -1,6 +1,8 @@
 /** The journal of a run: one JSON line per step and a last line with the answer, written at once, so a crash loses nothing. */
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { toolVersion } from "../shared/tool-version.js";
+import type { CommentBy, YesBy } from "../shared/yes-by.js";
 import type { Step } from "../switchboard/types.js";
 import type { Answer, CallInfo, Run, StepLine, StepRecord } from "../runner/types.js";
 
@@ -21,6 +23,7 @@ export function stepLine(run: Run, step: Step, record: StepRecord, took: { secon
   return {
     type: "step",
     time: new Date().toISOString(),
+    agentStack: toolVersion(),
     task: run.job.task.id,
     workflow: run.job.workflow,
     step: step.step,
@@ -51,7 +54,7 @@ export function answerLine(job: { task: { id: string }; workflow: string; after?
   const { steps, ...rest } = answer;
   // `after`: the accepted run this run was started with; a run with no gate has no such key.
   const after = job.after === undefined ? {} : { after: job.after };
-  return { type: "answer", time: new Date().toISOString(), task: job.task.id, workflow: job.workflow, ...after, ...rest, steps: steps.length };
+  return { type: "answer", time: new Date().toISOString(), agentStack: toolVersion(), task: job.task.id, workflow: job.workflow, ...after, ...rest, steps: steps.length };
 }
 
 /** A step with a role made a call; a step with no role has no call and costs nothing. */
@@ -79,6 +82,15 @@ export function totalText(lines: Counted[]): string {
   const atLeast = roleSteps.some((l) => l.calls === null) ? "at least " : "";
   return `total: ${seconds}s, ${atLeast}${calls} role call${calls === 1 ? "" : "s"}, cost ${cost}`;
 }
+
+/** One decision of a human in a yes line: `{ allowTest: [paths] }`, `{ acceptNorm: reason }`, `{ moreUsd: n }` or `{ ruleFiles: [paths] }`. */
+export type YesDecision = { allowTest: string[] } | { acceptNorm: string; norms: string[] } | { moreUsd: number } | { ruleFiles: string[] };
+
+/** The journal line of a resume with decisions of a human: how the yes came (`popup` or `terminal`) and what it was for. */
+export const yesLine = (run: string, by: YesBy, decisions: YesDecision[], time = new Date().toISOString()): object => ({ type: "yes", time, run, by, decisions });
+
+/** The journal line of the `--comment` of a resume: who wrote it, and the text as given. */
+export const commentLine = (run: string, by: CommentBy, text: string, time = new Date().toISOString()): object => ({ type: "comment", time, run, by, text });
 
 export function appendLine(file: string, line: object): void {
   mkdirSync(dirname(file), { recursive: true });

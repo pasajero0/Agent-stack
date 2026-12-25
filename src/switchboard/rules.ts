@@ -3,7 +3,7 @@ import { commandFault, commandNames } from "./command-check.js";
 import { hint } from "./suggest.js";
 import type { Board, Workflow, Role, Step, Warning } from "./types.js";
 import { storyRules } from "./story-rules.js";
-import { isBuiltIn, isCheck, isCommitStep, NORMS, WRITE_WORDS } from "./words.js";
+import { canProve, isBuiltIn, isCommitStep, LINT, NORMS, WRITE_WORDS } from "./words.js";
 
 export interface Findings {
   mistakes: string[];
@@ -68,8 +68,11 @@ function stepRules(ctx: Ctx, name: string, s: Step): void {
 /** A role that writes code or tests; a role that writes only documentation is not one. The static rule and the end of a run both use it. */
 export const writesCode = (role: Role | undefined): boolean => role?.writes.some((w) => w !== "docs") === true;
 
-/** A step counts as a check when it runs a check. */
-const checks = (s: Step): boolean => (s.run ?? []).some(isCheck);
+/** A step counts as a check when it runs a command that can prove behaviour. */
+const checks = (s: Step): boolean => (s.run ?? []).some(canProve);
+
+/** A step runs `lint`, and no other check. */
+const lints = (s: Step): boolean => (s.run ?? []).includes(LINT);
 
 /**
  * The step that writes code with no checking `run` step between it and the commit step. A check after the commit proves nothing for
@@ -81,12 +84,22 @@ function unguarded(name: string, p: Workflow, board: Board): Warning[] {
   return p.steps
     .filter((s) => s.role !== undefined && writesCode(board.roles?.get(s.role)))
     .filter((s) => !p.steps.some((x) => x.index > s.index && x.index < commitAt && checks(x)))
-    .map((s) => ({
-      workflow: name,
-      step: s.index,
-      text: `step "${s.step}" writes code; no check after "code": this workflow has no guarantees`,
-      short: `no check after "code":<br/>this workflow has no guarantees`,
-    }));
+    .map((s) => {
+      const lintOnly = p.steps.some((x) => x.index > s.index && x.index < commitAt && lints(x));
+      return lintOnly
+        ? {
+            workflow: name,
+            step: s.index,
+            text: `step "${s.step}" writes code; only lint after it, no test: this workflow has no guarantees`,
+            short: `only lint after "${s.step}":<br/>this workflow has no guarantees`,
+          }
+        : {
+            workflow: name,
+            step: s.index,
+            text: `step "${s.step}" writes code; no check after "code": this workflow has no guarantees`,
+            short: `no check after "code":<br/>this workflow has no guarantees`,
+          };
+    });
 }
 
 /** `attempts: 1` counts the first try, so an arrow back can never be used. */

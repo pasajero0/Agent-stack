@@ -16,6 +16,8 @@ export interface Workflow {
   /** The file has an "attempts" key (its value is checked by the shape). */
   hasAttempts: boolean;
   attempts?: number;
+  /** The cost limit of one run, in dollars of computed price; absent means no money limit. */
+  limitUsd?: number;
   steps: Step[];
 }
 
@@ -40,6 +42,8 @@ export interface Story {
   end: string;
   fix: string;
   fixes: number;
+  /** The cost limit of all runs of the story together, in dollars of computed price; absent means no money limit. */
+  limitUsd?: number;
 }
 
 export interface Board {

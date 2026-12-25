@@ -1,5 +1,81 @@
 # Changelog
 
+## 0.7.4 — A money limit for runs, the yes of a human in a popup, three answers of the operator chat, a story report
+
+- The popup yes. In the operator chat of Claude Code, `agent-stack accept <run-id> --popup` and
+  `agent-stack resume <run-id> [options] --popup` ask the human in the popup of Claude Code, also on the phone. `--rule-file
+  <path>` names each changed rule file of a popup resume. The acceptance mark has `by` (`popup` or `terminal`), and a
+  resume with a decision of a human writes a yes line in the journal.
+- `generate` and `update` write two `sandbox.excludedCommands` entries: the exact popup forms of `accept` and `resume`.
+- Human on the loop (ADR 0023). The key `run.operatorAnswers` in `gates.json` names the answers that the operator chat gives
+  itself: `accept`, `allow-test`, `accept-norm`. For these no popup opens, and the records say `"by": "operator"`. More
+  money, a changed rule file and a run with no guarantees always wait for a human. The session start prints the mode.
+- Each end of `agent-stack story` writes a story report, `story-<plan-run-id>.report.md`, next to the runs: what was done,
+  the decisions, the questions, what is not proven, and how to undo it.
+- The story report is more exact. A killed run (state `running`, no live lock) has the word `ended with no answer`. Each
+  run gets its commits once, and a commit that no run claims gets the label of the run that its trailer `Run:` names. The
+  report adds the costs once and rounds once, as the line `cost:` of `agent-stack story` does. A review note that the last
+  review of its step no longer has is a `review note of an earlier attempt`. An open question of a run with an acceptance
+  mark is a `question accepted with the run` and no longer counts as open. The command for the whole story is `git revert
+  --no-edit <began>..<head>`, with both short shas. The warnings name a missing journal or a missing acceptance mark of the
+  plan run and of the spec run, and a yes line with a decision that cannot be read. "To undo" lists only real commits, also
+  when git shows signatures. An unsafe character in a quoted text (a line break, U+2028, U+2029, a bidi control) becomes a
+  space.
+- `agent-stack resume --accept-norm` writes only the broken measures that are not accepted yet on the branch. An older entry
+  of `norms.json` keeps its author, its run and its reason. The yes line names the written measures in `norms`. If every
+  broken measure is accepted already, the resume refuses with exit 1 and writes nothing.
+- An answer to the stop `old-test` with `--allow-test` keeps the attempt, also with `--comment`. Before, the comment moved
+  the writer to the model of a retry.
+- `generate` and `update` write the same two `sandbox.excludedCommands` entries in every project, in the project of
+  agent-stack too: the popup forms of the installed `agent-stack`. `update` in the project of agent-stack takes the two old
+  `node bin/cli.mjs` entries out. There guard-bash refuses the popup form of the local build.
+- A resume with `--comment` writes a comment line to the journal, with who gave the comment. The roles hear `The operator
+  answered after a stop` when the call came from Claude Code.
+- guard-bash now refuses `resume --more-usd` without `--popup` too, as it does for `--allow-test` and `--accept-norm`.
+- A money limit for a run and for a story. The key `limitUsd` is in `workflows.json` (one run) and in `story.json` (all runs
+  of a story). The dollar is a computed price by the list price, not a bill. A run that reaches its limit stops with the new
+  stop `cost-limit`. Go on with `agent-stack resume <run-id> --more-usd <n>`. A story checks its limit between runs. A
+  switchboard with no `limitUsd` has no limit.
+- `agent-stack stats --csv` has four token columns: `input_tokens`, `output_tokens`, `cache_read_tokens` and
+  `cache_write_tokens`. A run with a role step that has no tokens has `unknown` in all four.
+- Each line of the run journal (`journal.jsonl`) has the key `agentStack`: the version of agent-stack that wrote it. A
+  journal of an older version has no such key, and `stats`, `accept` and `resume` still read it.
+- The commit of the runner ends with a trailer line that names its run: `Run:` and the run id.
+- After a red review the next writer and the next reviewer get all findings, not only the ones that block. The stops
+  `attempts-used` and `blocked` and the fix run of a story name them too.
+- A run whose code only `lint` checked has no guarantees, and `agent-stack switchboard` warns of such a workflow. A story
+  that ends done names its runs with no guarantees.
+- The file of the reviewer says what each severity means: wrong behaviour is critical, also in a rare case. The reviewer
+  of a whole story hears which old tests a human allowed a run to change.
+- `agent-stack update` warns when `codeBy` in `gates.json` has an unknown value.
+- The count of test files that leave temp folders no longer reads comments.
+- The rule of the error budget is in the glossary (`docs/GLOSSARY.md`, Ideas, Error budget): before a release the
+  operator chat starts repairs only for blockers and names every other open finding as a known limit. The release order
+  in `CONTRIBUTING.md` has the step.
+- **Known limits.** First, a way past the guard of the popup yes that this release adds. guard-bash does not see a word
+  of a decision that the shell builds, such as `--more-us${x}d`, and the program takes `--popup` inside Claude Code as
+  the yes of a human. With the settings that `generate` writes, the sandbox stops such a command (shown on macOS; Linux
+  is not checked). With the entry
+  `agent-stack resume *` in `sandbox.excludedCommands`, which README names for the operator chat, nobody checked that a
+  wall stands (defect 275). By the rule of the error budget this is a blocker. The Owner accepted it by name on 24/12,
+  and its repair is the first task of the next plan.
+  Next, a way that 0.7.3 has too: the runner does not guard the baseline and suppression
+  files of ratchet checks, for example `eslint-suppressions.json`. A writer can raise a number or add an entry and make
+  a red check green, and only the reviewer can see it. A warning of the reviewer never stops a run: read it in the
+  story report. A run in its first step, or one killed in it, has the report line `its journal is missing`. One finding
+  of the reviewer, said in three attempts with other words, stands in the story report three times. `--allow-test` is
+  accepted only at a stop `old-test`. After a stop `cost-limit`, a second `agent-stack story` names a plain `resume`;
+  only the refusal of that resume names `--more-usd`. The hint to add `--popup` also comes for `npx agent-stack …`,
+  `pnpm exec agent-stack …`, `env agent-stack …` and `pnpm dlx agent-stack …`, which guard-bash then refuses. Where the
+  Bash sandbox is off, guard-bash is the only lock of the popup yes, and it does not read a script file. With a story
+  file that leaves the command `test` to the end, a story can end `done` while the whole tests are red, if no step of
+  the workflow `story-end` runs `test`; the default `story-end` runs it. On a pnpm, npm or bun project with ESLint or
+  Biome, `generate` writes a lint command that the allow list refuses, so a task run blocks at `lint` (defect 159;
+  0.6.14 has it too). On Linux a run stops after its first role call with `blocked` and names `.git/config.worktree`:
+  a call of Claude Code makes this empty file there, and the runner reads a new file as a changed rule file (defect
+  278). A probe showed it on 24/12 in one container, and 0.7.3 has the same watch. By reading the code the stop comes
+  once for each new clone; the `resume` after it was not tried. The whole list: `docs/roadmap.md`, Known limits.
+
 ## 0.7.3 — The old driver is removed: `agent-stack run` is gone, the runner does the work
 
 Versions 0.7.0, 0.7.1 and 0.7.2 were never published. If you update from 0.6.14, their content below is part of this

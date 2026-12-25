@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { writesCode } from "../switchboard/rules.js";
 import { ownerMark } from "../guards/machine.js";
 import type { CallInfo, Deps, RoleAnswer, RoleRequest, Tokens } from "../runner/types.js";
+import { dollarsOf, LEAST_LEFT_UNITS, unitsOf } from "../shared/money.js";
 import { interpret } from "./answer.js";
 import { roleSchemas, validateOutput, type AnswerRole } from "./answer-schemas.js";
 import { taskDiff } from "./diff.js";
@@ -37,7 +38,7 @@ function chosen(request: RoleRequest): { model: Model; effort: string | undefine
 
 function specOf(request: RoleRequest, cfg: RunnerConfig): { spec: CallSpec & { role: AnswerRole }; commands: CallCommands } {
   const { model, effort } = chosen(request);
-  const base = { model, maxTurns: cfg.maxTurns, budgetUsd: null };
+  const base = { model, maxTurns: cfg.maxTurns, budgetUsd: request.money === undefined ? null : dollarsOf(request.money.leftUnits) };
   const commands: CallCommands = {
     test: cfg.commands.test,
     lint: cfg.commands.lint,
@@ -82,6 +83,23 @@ function callInfo(spec: CallSpec, outcomes: CallOutcome[], seen: Seen, warnings:
     tokens: sumTokens(seen.tokens),
     warnings,
   };
+}
+
+/** What the calls made so far cost, in money units; a call with no cost counts as `unknownUnits`. */
+const spentBy = (outcomes: CallOutcome[], unknownUnits: number): number => outcomes.reduce((a, o) => a + (o.costUsd === null ? unknownUnits : unitsOf(o.costUsd)), 0);
+
+/** The spec of call `n`, with what is left for it; or why it does not start: a second call starts only with 100 units or more left. */
+function callPlan(request: RoleRequest, spec: CallSpec, outcomes: CallOutcome[]): { spec: CallSpec; end: string | null } {
+  if (request.money === undefined) return { spec, end: null };
+  const left = request.money.leftUnits - spentBy(outcomes, request.money.unknownUnits);
+  const end = outcomes.length > 0 && left < LEAST_LEFT_UNITS ? `the second call of the step "${request.step}" did not start` : null;
+  return { spec: { ...spec, budgetUsd: dollarsOf(left) }, end };
+}
+
+/** A call that was aborted, or that Claude Code ended at the money limit, is not made again. */
+function earlyEnd(o: CallOutcome, step: string, call: CallInfo): RoleAnswer | null {
+  if (o.kind === "aborted") return { kind: "aborted", reason: o.message, call };
+  return o.kind === "budget" ? { kind: "cost-limit", reason: `Claude Code ended the call of the step "${step}" at the limit`, call } : null;
 }
 
 /** A note when the role called `Skill` fewer times than roles.json names skills; none when it did enough. */
@@ -145,12 +163,15 @@ export function claudeRoles(opts: RolesOptions): Deps {
     const who = { step: request.step, attempt: request.attempt, role: request.name };
     for (let n = 1; n <= CALLS; n++) {
       if (request.signal?.aborted === true) return { kind: "aborted", reason: "aborted before the call", call: callInfo(spec, outcomes, seen, notes) };
+      const plan = callPlan(request, spec, outcomes);
+      if (plan.end !== null) return { kind: "cost-limit", reason: plan.end, call: callInfo(spec, outcomes, seen, notes) };
       const base = ioOf(request, cfg, promptOf(request, reasons, commands), spec.role);
       const io = { ...base, onTool: traced(who, { call: n, callNo: base.callNo }, seen, notes) };
-      const o = await callClaude(spec, io);
+      const o = await callClaude(plan.spec, io);
       outcomes.push(o);
       seen.tokens.push(tokensOfCall(opts.callsDir, io.callNo, spec.role));
-      if (o.kind === "aborted") return { kind: "aborted", reason: o.message, call: callInfo(spec, outcomes, seen, notes) };
+      const early = earlyEnd(o, request.step, callInfo(spec, outcomes, seen, notes));
+      if (early !== null) return early;
       const said = o.kind === "ok" ? interpret(writer, o.output, hasVerify) : `${o.kind}: ${o.message}`;
       if (typeof said === "string") {
         reasons.push(said);

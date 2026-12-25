@@ -10,6 +10,7 @@ import { copySwitchboard } from "../journal/copy.js";
 import { answerLine, appendLine, questionNotes, stepLine } from "../journal/journal.js";
 import { markWarning } from "../journal/marks.js";
 import { beforeStep, cleanRun } from "../guards/machine.js";
+import { afterCall, beforeRole, type MoneyStop } from "./money.js";
 import { start } from "./start.js";
 import { keepState } from "./state.js";
 import { runStep } from "./steps.js";
@@ -24,6 +25,9 @@ function stop(run: Run, name: StopName, reason: string, more: Pick<StepResult, "
   const tests = more.oldTests === undefined ? {} : { oldTests: more.oldTests };
   return { kind: "stop", name, questions: more.questions ?? [], reason, steps: run.records, warnings: [...new Set(run.warnings)], ...tests, ...basis(run) };
 }
+
+/** The stop `cost-limit`, with the spend, the limit and the unknown-cost steps when the run has a limit. */
+const moneyStop = (run: Run, m: MoneyStop, more: Pick<StepResult, "questions" | "oldTests"> = {}): Answer => ({ ...stop(run, "cost-limit", m.reason, more), ...m.keys });
 
 function done(run: Run): Answer {
   const unchecked = uncheckedWarning(run);
@@ -90,15 +94,21 @@ function decide(run: Run, at: number, step: Step, result: StepResult): number | 
     restartAfter(run, at, result);
     return { kind: "aborted", steps: run.records, warnings: [...new Set(run.warnings)], ...basis(run) };
   }
+  const changed = changeStop(run, at, result);
+  if (changed !== null) return changed;
+  if (result.outcome === "ok") return at + 1;
+  if (result.outcome === "cost-limit") return moneyStop(run, afterCall(run, result.reason ?? ""), result);
+  return result.outcome === "red" ? goBack(run, step, result) : stop(run, result.outcome, result.reason ?? "", result);
+}
+
+/** The stop when a rule file changed or the guard went off during the step; null when none did. */
+function changeStop(run: Run, at: number, result: StepResult): Answer | null {
   // Both are told when both happened: a change of `.claude/settings.json` or of `disableAllHooks` is a changed rule file and a guard that went off.
   const guard = guardLost(run);
   const changed = [watchedChange(run.job.projectDir, run.watched) ?? lockLost(run), guard].filter((r) => r !== null).join("; ") || null;
-  if (changed !== null) {
-    restartAfter(run, at, result);
-    return stop(run, "blocked", changed, result);
-  }
-  if (result.outcome === "ok") return at + 1;
-  return result.outcome === "red" ? goBack(run, step, result) : stop(run, result.outcome, result.reason ?? "", result);
+  if (changed === null) return null;
+  restartAfter(run, at, result);
+  return stop(run, "blocked", changed, result);
 }
 
 /** The questions of a step go into the stop when this step stops the task, and into the aborted answer; when the task goes on they are warnings. */
@@ -153,6 +163,9 @@ async function oneStep(run: Run, at: number, step: Step, deps: Deps): Promise<nu
   // The wait may have been long: no step, and so no commit, runs when the lock was lost during it.
   const gone = lockLost(run);
   if (gone !== null) return stop(run, "blocked", gone);
+  // A step with a role starts only when money is left; a step with no role runs whatever the spend.
+  const poor = step.role === undefined ? null : beforeRole(run, step.step);
+  if (poor !== null) return moneyStop(run, poor);
   const began = Date.now();
   // A step is at work: a kill from here on leaves the changes of this step's role in the work tree.
   run.atWork = true;

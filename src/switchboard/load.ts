@@ -45,6 +45,7 @@ function workflowOf(raw: unknown): Workflow | null {
   const steps = Array.isArray(raw.steps) ? raw.steps.map(stepOf).filter((s): s is Step => s !== null) : [];
   const p: Workflow = { hasAttempts: "attempts" in raw, steps };
   if (typeof raw.attempts === "number") p.attempts = raw.attempts;
+  if (typeof raw.limitUsd === "number") p.limitUsd = raw.limitUsd;
   return p;
 }
 

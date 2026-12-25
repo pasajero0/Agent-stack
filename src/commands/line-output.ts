@@ -19,6 +19,7 @@ type Stop = Extract<Answer, { kind: "stop" }>;
 /** The commands that fit this stop, with the real run id and, for `old-test`, the paths that the program found (never a text of a role). The commands of a human are the first. */
 function goOnLines(stop: Stop, id: string): string[] {
   const resume = `agent-stack resume ${id}`;
+  if (stop.name === "cost-limit") return [`next: ${resume} --more-usd <n>`];
   const paths = stop.oldTests ?? [];
   const human =
     stop.name === "old-test"

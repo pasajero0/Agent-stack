@@ -1,12 +1,12 @@
 # Roadmap
 
 The one plan of agent-stack: where we are, what comes next, what is open. Detail and history live in the archive
-files (last section). Done work lives in `CHANGELOG.md` and `docs/retro/`. State: 2026-12-12, `main` = `2405eb7e` (0.6.14 released).
+files (last section). Done work lives in `CHANGELOG.md` and `docs/retro/`. State: 2026-12-23, `main` = `96452747` (0.7.3 released).
 
 ## Goal
 
-agent-stack deploys a Claude Code harness and a driver (`agent-stack run`) that holds the pipeline order outside the
-model. Today it is a single-line software factory: a task goes in, a reviewed and checked change comes out, and the
+agent-stack deploys a Claude Code harness and a runner (`agent-stack start`, `agent-stack story`) that holds the order of the
+steps outside the model. Today it is a single-line software factory: a task goes in, a reviewed and checked change comes out, and the
 cost of each change is measured. Next goal: version 1.0, a stable tool that works on other people's projects.
 
 The goal in one line (accepted by the Owner on 14/12): a **dim factory** — a task goes in, an accepted change comes
@@ -20,9 +20,33 @@ out, a human acts only at fixed points, programs check everything else. Its prop
 - **Standard tool first** (Owner 13/12). If a standard tool does the job, we use it and its common metrics; we write
   our own only when no tool fits, and the plan names the tools that were checked.
 - **Frozen content.** A new idea goes to the backlog. Only the Owner changes the order of releases.
-- **Versions by theme:** 0.4.x the driver, 0.5.x security and isolation, 0.6.x the driver, second round.
+- **Error budget** (the idea of the Owner, 24/12; the wording of the operator chat). It says what a release repairs, and whether the next plan holds new work or only repairs.
+  The rule: `docs/GLOSSARY.md`, Ideas, Error budget. The list it sorts: "Known limits" below.
+- **Versions by theme:** 0.4.x the driver, 0.5.x security and isolation, 0.6.x the driver, second round, 0.7.x the runner.
 
-## Current release: 0.6.12 (branch `release/0.6.12`): speed and measures
+## Current release: 0.7.4 (branch `release/0.7.4`): the human on the loop
+
+| Part | State on 24/12, 03:00 |
+| --- | --- |
+| Money limit of a run and of a story (`limit1`, gate G6) | built: 7 tasks, 54 min, $12.33. Not seen yet: a real run that reaches its limit |
+| The yes of a human in a popup of Claude Code (`approve1`, ADR 0022) | built: 4 tasks, 29 min, $6.06, and one repair run, 32 min, $2.48. `accept` was tried live, and `resume` with a popup at a stop `old-test` (23/12, run `r-20261223-232656`) |
+| No popup form passes guard-bash without a popup (defect 250) | built: 2 task runs, 77 min, $5.35. Compared with a real shell on 5000 random commands: none got past the hook. `rg --pre` did (defect 254); Task 1 of `onloop1` closed it. A script file still does; its repair is in the backlog |
+| A finding of the reviewer is not lost (`findings1`): 6 of the 15 defects that got through in work of the runner were named by a reviewer | built: 2 task runs, 59 min, $3.19. 18 min and $0.99 of it were one attempt too many: a trial of the chat had overloaded the Mac (defect 256) |
+| The operator answers, the human reads one report (`onloop1`, carries ADR 0005 to the runner) | built: 6 tasks of the plan and 1 repair in 7 task runs, 91 min, $14.66; the chat wrote the documents (task 7). A test goes from the spec to the report with calls of the operator chat only. Seen on 24/12 in a real chat: five permissions of the operator (two `accept`, three to `old-test`) and one comment to a stop `attempts-used`, and no popup opened |
+| The second plan: the shortcomings of `onloop1` (`onloop2`) | built on 24/12: 26 repairs and 3 changed rules of the story report, in one story of 5 tasks and an end run: 70 min, $9.86; its spec and plan, each with one correction run, $7.90. It was the real story on the build of this branch before the release: the operator chat led it from the spec to the report with no question to the Owner. One run stopped on a time limit of an old test while its code was right (defect 268). No third round (defect 270): the Owner asked for the rule of the error budget and on 24/12 said that it would be good to accept it before the release. Sorted by it on 24/12, the 35 open findings of the two reviews are known limits. A reader that tried to refute the sort then led to one blocker, a way past the guard of the popup yes that 0.7.4 adds ("Known limits" below, defects 274 and 275). The Owner accepted this blocker by name on 24/12 |
+| Comparison on the large task (`relcheck1` from `1c04515e`) | not started |
+
+**The cycle that the Owner ordered on 23/12.** The work stops for the human only for a critical thing: merge and release, money
+over the limit, delete, secrets and protection settings, a push that changes the publish workflow. All else goes on:
+
+1. The operator starts the spec, the plan and the story, and answers each stop with the recommended answer.
+2. It pushes the work branch and opens the pull request. CI runs the full tests; a red CI becomes a new run.
+3. It shows one report: what was done, point by point; the remarks; the decisions and how to undo each one.
+4. The human merges, or asks for a change. A small change is one task run. A larger one changes the spec, and the new plan holds
+   only the difference from the code that is there.
+5. The cause of a new cycle goes to `docs/defects.md` and becomes a check.
+
+## Release 0.6.12 (done): speed and measures
 
 Start numbers (retro 0.6.11): work per task 20.3 min, first attempt 81 %, checks 72 % of work (goal under 50 %
 not met), 10 runs, $20.21. Evals on 0.6.11 (08/12, `629af6b`): 8 eval tasks × k 3, pass 1.00, $3.96, 575 s.
@@ -97,7 +121,7 @@ Done 09/12 on `release/0.6.13`: 1 `5b2ecac` `e69f98d`; 2 `335ef5c` `6f8f3b7`; 3 
 | 0.7.1 | the runner runs a whole story (Owner 17/12), right after the release of 0.7.0 | One command takes the tasks of an accepted plan one after the other; today a script of the chat does it. In a task: the cheap checks, the test of the task, the related tests. Once at the end of the story: a review of the whole story (it found what the reviews of the tasks could not see, defects 211, 213 and 214) and the full tests. Where the full tests run is a choice of the switchboard: on CI (a human pushes; in 0.7.1 the program does not watch the build, see Backlog) or on this machine when a project has no CI. Candidate: the program itself runs the test of a task before the code and says when it is green before the work (backlog 2.MK4), so "red before code" is not the word of a writer (defects 178, 192, 197). Measure: minutes a task with spec and plan, 16 in `runstats1`, about 11 by calculation with the new order of the checks, about 6 with the full tests once. Open: CI does not run on a `feat/**` branch today |
 | 0.7.2 | the live checks of a release run with one command (Owner 17/12; scope frozen) | One command of the repository runs a small story and the evals with the real claude: no question, it goes on after a break, it writes one result file (defects 169, 180, 227). Our own workflow builds it: `start spec`, `start plan`, then `agent-stack story`, the first real story of that command. It is not a change of the runner, so ADR 0020 point 5 holds. **Measure (the reason of the release): who keeps the order without a human, a usual chat with subagents or our workflow.** Part 1: the same accepted plan is built by both from one commit; compared are broken rules, stops (needed, not needed), minutes of the human, the report against the facts, hidden checks written before the start, time and price. Part 2: the 8 eval tasks × 3 for a usual chat; the runner has 24 of 24 on 0.7.0 and 0.7.1. **Result 17/12:** a chat with subagents built it, not our workflow: the runner cannot start in the shell of the chat and the Owner was away (defect 231). Part 2 is done; part 1 has the chat side only (`docs/metrics/measures-2026-12.md`, `docs/retro/0.7.2.md`) |
 | 0.7.3 | the old driver goes (Owner 17/12) | First the order of the records: at each release the numbers go to the tables, the conclusions to the documents, the raw run records to an archive outside this public repository; the Mac keeps the runs of the last release only. Then a list of everything the old driver can do, one line each: moved or dropped, the Owner says which. Then the shared files (67 of 161 files, about 7500 of 18 380 lines, counted 17/12) move out of `src/run/`, and the rest goes with its tests, the command `run`, the skill `drive` and their parts of the README, in one commit approved by the Owner (ADR 0020, Exit). The last version with the driver stays in its tag. Also here: the 16 test files that leave temp folders clean after themselves (defect 230); the guard of config files stops a fixture `package.json` with a script, so the runner cannot add such a fixture (`src/guards/configs.ts`); candidate: our workflow builds the plan `relcheck1` from commit `1c04515e`, the missing side of the comparison of 0.7.2. Added by the Owner on 22/12, two items about `CODEMAP.md`: (1) the runner gives the roles the `## Architecture card` section, not `## Blocks` (`src/roles/prompt.ts` takes only Blocks today, and only the old driver gives the card, so after the removal the roles would lose the layers and "where a new thing goes"); the lines of the card that name `src/run/` are written again for the new folders; (2) the sections `## Blocks` (it describes only the old driver) and `## Folder imports` (dependency-cruiser checks the same) leave the map; the generator and its test change with them. Measure: bytes of `CODEMAP.md` before and after (56 163 on 22/12), and the card is in the prompt of a role (a test). **Built 22/12** (`docs/retro/0.7.3.md`): the driver is gone, both items about `CODEMAP.md` are done (26 396 bytes), test files that leave temp folders 16 → 3. Not done, they close no gate of L3 and wait in the backlog: the order of the records, the fixture `package.json`, the comparison on `relcheck1`. The money limit (`limit1`) is in 0.7.4 (Owner 22/12) |
-| first after 0.7.3 | container probe (Owner 22/12; it was set aside on 16/12) | A probe of 1–2 h (guess of 16/12), not a feature: one run of the runner inside a container, with the roles and the checks inside, the human and the switchboard outside. Start from the dev container of Anthropic, login by `claude setup-token`. Why: the built-in sandbox covers only Bash, so Edit, Write, MCP, hooks and the `run` steps that start code of a role have no boundary (`docs/backlog.md`); the Claude Code documentation says that this sandbox is not enough for unattended runs. **Measure:** the 8 eval tasks pass as outside the container; a write outside the project, a read of a secret folder and a call to a host that is not listed fail from Edit, Write and a `run` step; seconds and dollars a task against the same tasks outside. The result decides: a container mode, or the reason why not |
+| first after 0.7.3 | container probe (Owner 22/12; it was set aside on 16/12) | A probe of 1–2 h (guess of 16/12), not a feature: one run of the runner inside a container, with the roles and the checks inside, the human and the switchboard outside. Start from the dev container of Anthropic, login by `claude setup-token`. Why: the built-in sandbox covers only Bash, so Edit, Write, MCP, hooks and the `run` steps that start code of a role have no boundary (`docs/backlog.md`); the Claude Code documentation says that this sandbox is not enough for unattended runs. **Measure:** the 8 eval tasks pass as outside the container; a write outside the project, a read of a secret folder and a call to a host that is not listed fail from Edit, Write and a `run` step; seconds and dollars a task against the same tasks outside. The container gets no GitHub key (Owner 23/12): a push and a change of the repository settings from a role fail. The result decides: a container mode, or the reason why not. **Result 24/12** (two starts by the Owner, about 6 min, $1.61; the files are in `.claude/tmp/container-probe/`): the wall of the container held for a plain process and for a `run` step. Only the results folder of the Mac was mounted, no secret folder of the Mac and no GitHub key was inside, and GitHub and the package registry were closed. The 8 eval tasks passed, one try each, in 154 s and $1.35 (outside: medians 188 s and $1.39), but only with a workaround in the image; without it 0 of 3 passed (defect 278). The measure is not met in full: no Write or Edit of a role reached the wall of the container, and no role tried a push. The Owner decides whether the probe passed (asked on 24/12); the detail is under "Conditions of the container probe" |
 | second after 0.7.3 | hidden acceptance in the runner (Owner 22/12) | The only "no" of `docs/factory-contract.md` section 5 (property 10). The checks that accept a story are written from the accepted spec before the code, by a role that is not the writer. They are kept where the writer and the reviewer cannot read them. The end run of the story runs them, and a story below the limit is not done. Why: a writer cannot fit the code to a check it never saw, so this gives an independent check with no second model vendor. Done by hand twice, outside the runner: 25 of 25 (14/12) and 33 of 33 (0.7.2). Open before the spec: who writes the checks, where they are kept, the limit, and what the human sees when one fails. **Measure:** hidden checks passed per story; a trap task with green visible tests and a red hidden check must stop |
 | 0.7.x | code quality (Owner 09/12) | List 2 items 1, 3–11; a claude version check, `commands.build`; evals growth to 40–50 tasks, short plan by opus (decision 11), assurance levels, cost per role, the layer debt (ADR 0011) |
 | 0.8.x | the factory (Owner 09/12) | PR at the output, a task queue, night runs as the usual mode |
@@ -110,20 +134,21 @@ Not now: a second line of work on this machine. First: fast checks, a waiting lo
 
 **L3 is the finish of the building phase.** After it the Owner uses the tool on real work. L3 = all nine gates below
 are "yes" in a second audit. Work that closes no gate goes to the backlog until that audit, also a new kind of step
-and a new architecture. Where this section and "Stages to the dim factory" differ in order, this section wins.
+and a new architecture. One exception since 24/12: with a spent error budget a plan of repairs goes first ("Known
+limits" below). Where this section and "Stages to the dim factory" differ in order, this section wins.
 
 Levels: L1 = a human connects the steps; L2 = one type of task goes from the text to a ready change with no human
 between the steps; L3 = L2 plus the nine gates. Audit of 22/12 on `cac67899`: L1, 2 of 9 gates.
 
 | Gate | "Yes" when | 22/12 |
 | --- | --- | --- |
-| G1 whole line | 10 real tasks of one type went through a workflow with no human between the steps | no |
-| G2 code holds the order | an agent cannot skip a required check; product code does not go around the workflow | no |
+| G1 whole line | 10 real tasks of one type went through a workflow with no human between the steps |yes by the count of the operator on 23/12: 11 runs of the workflow `task` made a commit with no stop, of 16 started; the second audit decides |
+| G2 code holds the order | an agent cannot skip a required check; product code does not go around the workflow |not yet: `codeBy` is `"driver"` since 23/12; the second audit decides |
 | G3 independent acceptance | the writer cannot see or change the checks that accept its work | no |
 | G4 evidence | each PR has a file that shows the working behaviour, not only green tests | no |
-| G5 isolation | a role works in a sandbox with no secrets and the least rights, Edit and Write included | no |
-| G6 stop | limits of attempts, time and money, then a human | no: no money limit |
-| G7 record | input, version, model, steps, checks, cost and result of each run are kept | yes; the package version was not found in the journal |
+| G5 isolation | a role works in a sandbox with no secrets and the least rights, Edit and Write included | no; the container probe ran on 24/12 (item 5), the container mode (item 10) is not built |
+| G6 stop | limits of attempts, time and money, then a human | not yet: the money limit is built (0.7.4, `limit1`); it counts when the release is installed here and a run stopped at its limit |
+| G7 record | input, version, model, steps, checks, cost and result of each run are kept | yes; the package version is in the journal since 0.7.4 (`e3ccb6f2`) |
 | G8 learning | 3 or more real failures became a check that catches the repeat | yes |
 | G9 checks are measured | the share of planted defects that the line catches is known | no: by hand once, 23 of 27 |
 
@@ -131,15 +156,15 @@ Order. Every hour is a guess from the pace given in the next section, not a meas
 
 | # | What | Closes | Hours | Proof |
 | --- | --- | --- | --- | --- |
-| 1 | Finish 0.7.3: the old driver goes, CI is green | — | 4–6 | no `src/run`, green CI on the head |
-| 2 | Tag and publish (the Owner). The published version is the frozen copy that builds the next one: a runner must not change the code it runs from | — | 0.25 | the version is on npm |
-| 3 | Probe: the published runner leads one task in this repository | — | 1 | one run `done`; never tried before |
-| 4 | Product code goes only through a workflow (**open: needs the Owner's yes**; `codeBy` is `anyone` today) | G2 | 0 | the setting in `gates.json` |
-| 5 | Container probe, early, because it is the largest risk | — | 1–2 | the measure in the row "container probe" of "Next releases" |
-| 6 | Money limit of a run (spec `limit1`, accepted) | G6 | 4–6 | a trap run stops at the limit |
-| 7 | A file of evidence for each run | G4 | 2–3 | criterion → test → exit code, in each PR |
+| 1 | Finish 0.7.3: the old driver goes, CI is green | — | 4–6 | **done 22/12** |
+| 2 | Tag and publish (the Owner). The published version is the frozen copy that builds the next one: a runner must not change the code it runs from | — | 0.25 | **done 22/12**: 0.7.3 is on npm |
+| 3 | Probe: the published runner leads one task in this repository | — | 1 | **done 22/12**: one run `done`, first attempt, 470 s, $0.40 |
+| 4 | Product code goes only through a workflow (the Owner's yes: 23/12) | G2 | 0 | **done 23/12**: `codeBy` is `"driver"`, spec-gate refused a trial edit of `src/` from the chat |
+| 5 | Container probe, early, because it is the largest risk | — | 1–2 | the measure in the row "container probe" of "Next releases"; **run 24/12**, the result stands in that row |
+| 6 | Money limit of a run (spec `limit1`, accepted) | G6 | 4–6 | **built 23/12** in 54 min of runs, $12.33; open: a trap run stops at the limit |
+| 7 | A file of evidence for each run. Tests alone do not close G4, so the runner also runs the changed behaviour for real and keeps what it saw (Owner 23/12) | G4 | 2–3, set before 23/12, not estimated again | in each PR: criterion → test → exit code, **and** a real run: the command, its output, its exit code (for a project with a UI: a screenshot or a short video) |
 | 8 | Hidden acceptance in a workflow | G3 | 5–7 | visible tests green, hidden check red: the story is not done |
-| 9 | Planted defects with one command, for the tests and for the reviewer | G9 | 4–6 | a table: share caught, by type |
+| 9 | Planted defects with one command, for the tests and for the reviewer. The reviewer is measured twice: with the report of the writer, as today (`src/roles/prompt.ts`, `writer_report`), and without it (Owner 23/12) | G9 | 4–6, set before 23/12, not estimated again | a table: share caught, by type, with and without the report |
 | 10 | Container mode, if the probe passed | G5 | 4–6 | a write outside the project and a read of a secret fail |
 | 11 | Second audit | — | not estimated | nine gates "yes" |
 
@@ -147,7 +172,49 @@ The tasks of items 6–10 go through a workflow and count for G1. L2 is reached 
 $350–550. Target dates: L2 on 26/12, L3 on 31/12 only with no slip; 3–5 January is more likely.
 
 Risks: item 8 waits for four answers of the Owner (who writes the checks, where they are kept, the limit, what the
-human sees at a red one). If the container probe fails, G5 stays open and L3 is not reached.
+human sees at a red one). If the container probe fails, G5 stays open and L3 is not reached. The probe of 24/12 gave
+no reason to stop. This section does not say what "fails" means, so the Owner decides whether the probe passed.
+
+**Conditions of the container probe** (item 5), found on 23/12 by reading and with `test -w` from the shell of the chat:
+
+- The program that stays on the machine is an installed version. Nothing from the shared folder starts outside the sandbox.
+- `.git/config`, `.husky`, `.claude`, `.agents/switchboard` and `.agents/accepted` are read-only inside; or the container has a
+  clone of its own.
+- The checks cannot write the journal of the run: guard-bash takes the text of its popup from it.
+- The container has its own `node_modules`: those of the Mac are built for darwin-arm64.
+- The login token of Claude does not reach the checks. Today a check gets the whole environment of the runner
+  (`src/checks/run-check.ts`). The container gets no GitHub key.
+- The lock of a run works by a process id, and an id says nothing across the border (`src/runner/lock.ts`).
+
+**What the probe of 24/12 showed for these conditions,** in the order of the list. Five readers and a referee checked
+the claims against the result files; the texts below hold their corrections.
+
+- The first condition was not tested. The runner ran inside the container, from a build of the clone. No program of
+  ours ran on the Mac, and the human and the switchboard outside the container were not modelled.
+- The second holds by its second branch, a clone of its own. In a project that `generate` made inside the container,
+  a check has write permission on the rule files (tested with `test -w`; nothing was written).
+- The third is not met: a check has write permission on the folder of its run, where the journal is.
+- The fourth is met: `node_modules` and `dist` were built inside the image.
+- The fifth is not met for the token. A check sees the login token of Claude in its environment and in the processes
+  above it (`/proc`). The name service stays open, so the token could leave the container; no test tried it. No GitHub
+  key was inside.
+- The sixth: inside the container the lock works, a second start was refused. Across the border it was not tested.
+
+The Bash sandbox of Claude Code started inside the container only with two protections of Docker off (`seccomp` and
+the masked system paths); three configs were tried. There the Bash of a role could not write outside the project and
+could open none of four harness files for writing. A `run` step has no such sandbox.
+
+So the container mode (item 10) needs more than its row says: the repair of defect 278; checks that run as another
+user or in a sandbox of their own, because a check of the same user reads the token of the processes above it; a choice
+between the Bash sandbox inside a weaker container and the container as the only wall; a way for the commit to leave
+the container; the answers of the human and `resume`; the dependencies in the image, because the package registry is
+closed. The hours of item 10 stay a guess.
+
+Not tested by the probe: MCP and hooks; a Write, an Edit or a push of a role against the wall of the container (the
+permission layer of Claude Code refused the Write first); a `resume` after a stop; a story; an install of a
+dependency; a Linux host (the probe ran in Docker Desktop on the Mac); the sandbox variants `weaker` and `off`; roles
+that use Bash much (1 Bash call in the 14 role calls of the evals). The results folder is writable from inside, so
+the result lines are honest only as far as the probe scripts are.
 
 ### Stages to the dim factory
 
@@ -314,6 +381,221 @@ Not a stage, the Owner decides if they enter the goal (raised 22/12, from outsid
     `.claude/gates.json`, but not a write through Bash (`templates/claude/hooks/guard-file.sh:46`). Next: a probe
     whether the Claude Code sandbox refuses that Bash write, also for the roles the driver starts; not run yet.
     **Rule of the Owner:** no work moves until the Owner has a diagram of the line that is clear to him.
+15. The rule of the error budget (`docs/GLOSSARY.md`, Ideas, Error budget). The Owner gave the idea on 24/12: go on
+    while the budget lasts; when it is spent, stop and repair. The Owner then said that it would be good to accept the
+    rule before the release of 0.7.4. The whole wording is of the operator chat, and the Owner did not confirm it yet.
+    Its main parts: the list of harms that make a blocker; a way past a guard is a blocker only when the release adds
+    it; a gap of a hook with a probed wall behind it is a known limit; the Owner may accept a blocker by name; a rare
+    case is a known limit; the start values of the budget (a window of 20 task runs, at most 4 errors); one deep review
+    for a release; the two kinds of work that never wait; and the exception in "The finish: level L3". Not decided: a
+    hotfix. Decided on 24/12: the Owner accepted the blocker of 0.7.4 by name (defect 275, "Known limits" below), and
+    0.7.4 goes out with it. Its repair is the first task of the next plan.
+
+## Known limits (sorted by the rule of the error budget)
+
+The rule: `docs/GLOSSARY.md`, Ideas, Error budget. The list holds the open findings at the border of 0.7.4, one line
+each; a repaired line leaves it. The operator chat sorted them on 24/12. The sources:
+
+- The review notes of the runs and the two deep reviews (after `onloop1` and after `onloop2`): 35 points. Three readers
+  sorted them apart from each other. For 32 points all three said "known limit"; the lines of the other three name the
+  votes.
+- The open rows of `docs/defects.md` before row 270. Two readers read all 274 rows apart from each other. No row is a
+  blocker for both. One of them called row 250 a blocker; its open part is defect 275. "Older open rows" below names
+  the rows that still apply.
+- A reader that tried to refute the sort, and a probe of the hook, both on 24/12: defect 275.
+
+The Backlog below holds planned work. The operator chat did not sort it.
+
+**State of the budget on 24/12: spent.** The window is the last 20 task runs (`r-20261223-145540` to
+`r-20261224-023105`). Of them 11 had no stop, and 5 stopped only with `old-test`, a question about the rules. 4 stopped
+by an error: three with `attempts-used` (`r-20261223-200002`, `r-20261223-211456`, `r-20261224-015238`) and one with
+`blocked` (`r-20261223-165259`). Also in the window: 1 red CI after a push (run 521), about 5 blockers found after
+"done" (an estimate of the operator chat, defect 270), and one more found on 24/12 (defect 275). The target is at most
+4 errors, a start value of the operator chat. So the first plan after 0.7.4 holds only repairs, in this order:
+
+1. The blocker below. The Owner accepted it by name for 0.7.4 on 24/12. Its cause repeats:
+   `human-check-by-one-variable`, for the fourth time (defects 198, 202, 250, 275).
+2. The check files that the runner does not guard: the first line of "Ways past a guard that 0.7.3 has too".
+3. Two causes of lost time with right code. Tests that run whole stories stand in the fast group, and one run stopped
+   on its time limit (defect 268). The check of duplicate lists reads a file outside git, so each writer met two red
+   tests and asked (defect 267).
+4. CI skips the slow tests after a push of documents.
+5. The program counts the budget: `agent-stack stats` counts the errors of the window, the journal tells a stop by an
+   error from a question about the rules, and the story report holds the known limits (defect 270).
+6. The rest of this list; a cause that repeats goes first.
+
+By the rule this plan comes before the next step of "The finish: level L3". Only the Owner changes that order.
+
+**One blocker by the rule, open; the Owner accepted it by name on 24/12 (defect 275).** guard-bash looks for the words of a decision in the text of a
+command: `--allow-test`, `--accept-norm`, `--more-usd`, `--popup`. A word that the shell builds is not in the text. So
+`agent-stack resume <run-id> --more-us${x}d 50 --pop${x}up` passes the hook with no stop and no question. The program
+takes `--popup` inside Claude Code as the yes of a human (`src/guards/human.ts`), and the record then says `by: popup`.
+0.7.4 adds this way: before it, the program refused a decision inside Claude Code.
+
+- Checked on 24/12, on the hook alone, with made-up input; no such command was run. Of the 23 forms tried, 8 of 8
+  forms of `resume` with a built word of a decision pass, on the template and on the installed hook. The hook refused
+  the one form of `accept` with a built word. The template hook also refused the 5 forms that end in the plain word
+  `--popup` and hold `$` outside quotes.
+- With the settings that `generate` writes, the sandbox is the wall. Only the two exact popup forms leave it, and
+  inside it Bash cannot write the folder of the runs (`test -w` on 24/12, macOS; Linux is not checked).
+- Not checked: the set-up of the operator chat. README tells an Owner to add `agent-stack resume *` to
+  `sandbox.excludedCommands`. Nobody tried whether Claude Code lets a text with `$` leave the sandbox by this entry. If
+  it does, the permission question of Claude Code is the last wall. An Owner who also allows `agent-stack resume *` gets
+  no such question, if Claude Code applies an allow rule to a text with `$`. That is not checked for `${x}`; for `$(…)`
+  it applied none on 20/11 (defect 10). In this repository the personal settings hold both entries.
+- What it lets through, if no wall stands: the operator chat adds money or allows a changed rule file with no human.
+  Where `run.operatorAnswers` does not name them, it also allows a change of an old test or accepts a norm.
+- The repair of the whole class is in the Backlog below: the program asks for a proof that guard-bash asked. A longer
+  list of forms is no repair (defect 250).
+
+The Owner accepted this blocker by name on 24/12, and 0.7.4 goes out with it ("Open decisions", 15). It stays open
+at the top of this list, and its repair is the first task of the next plan.
+
+Ways past a guard that 0.7.3 has too:
+- The runner does not guard the files that decide what the ratchet checks count: the baseline files
+  (`scripts/arch-baseline.json`, `.jscpd-baseline.json`, `.knip-suppressions.json`, `eslint-suppressions.json`), the
+  settings of the clone scan (`.jscpd.json`) and the scan scripts (`scripts/arch/`). None is in its lists of check
+  configs (`src/guards/frozen-config.ts`, `src/guards/configs.ts`). A writer can raise a number or add an entry and make
+  a red check green: no step stops, no line warns, and only the reviewer can see it. The spec of `findings1` left it out
+  of scope. No run used it in this release: the two baseline changes of the branch (`3fc79c98`, `4c4f16cd`) lowered a
+  count. All three readers called it a blocker. They had a first wording of the rule, which did not ask what release
+  added the way.
+- The check commands of a run start with no sandbox of their own (`src/checks/run-check.ts`): a test that a role wrote
+  runs with the rights and the environment of the runner. It stands in the Backlog below (Security) and in the
+  conditions of the container probe. The reader that tried to refute the sort named it among the blockers, by the
+  first wording of the rule. It stands here because 0.7.3 has it too. The container probe of 24/12 showed it inside a
+  container: a check saw the login token of Claude and had write permission on the folder of its run and on the rule
+  files of its project.
+- The Read tool reads some files of the secret folders with no question, for example `~/.npmrc` and `~/.netrc` (README,
+  known gap).
+- Defect 202: code of a run can clean its environment and call `agent-stack accept <run-id> --yes` as if a human did
+  (`src/guards/human.ts` reads only variables of the environment). Only a container around the steps of a run closes it.
+- Defect 248: in this repository `node scripts/eval.mjs` runs outside the sandbox with no question, and the chat can
+  write that script. The evals judge a release, so the line is in scope. The reader that tried to refute the sort
+  called it a blocker. It stands here because the package does not hold the entry: it is in the personal settings of
+  this repository. The release check itself runs in the terminal of the Owner. Nobody tried the swap. It stays open:
+  the container probe of 24/12 did not try it, and it waits for the container mode (item 10 of the L3 order).
+
+The story report:
+- A run in its first step, or one killed in it, gets the line `its journal is missing` (`src/runner/story-report.ts`,
+  `problemsOf`), and the sum of the story says `not known`. A normal state looks like a lost record; the report never
+  calls such a run done. Repair, spec first: no such line for these two states.
+- One finding that the reviewer says in three attempts with other words stands in the report three times. The last line
+  is a `review note`; the two before it say `review note of an earlier attempt` (`src/runner/story-decisions.ts`,
+  `notesOf`). Repair, spec first: compare notes by file and line, not by text.
+- AC-7 of `onloop2`: a run with the state `running` and no live lock always gets `ended with no answer`, also when it
+  answered `done` and only its last state write failed (rare). Repair, spec first: such a run keeps the words `not
+  counted: its journal says done, and its state does not`.
+- AC-3 of `onloop2`: after a `resume` with no comment the review can run twice in one attempt, and a note of that
+  attempt is then called `review note of an earlier attempt`. Repair, spec first: `review note that a later review did
+  not repeat`.
+- AC-1 of `onloop2`: a commit that a human joined from two keeps two lines `Run:`, and the report uses only the last
+  (`src/runner/story-report-git.ts:29`). Rare, by hand only. Repair, spec first: the report names all runs of the commit.
+- `resume --comment` takes the earlier review notes and questions out of the last answer of the run
+  (`src/runner/resume.ts`), also when the comment did not answer them. The story report still shows the review notes; a
+  question from before the comment stands there as `answered question` (`src/runner/story-decisions.ts`, `notesOf`).
+  The reader that tried to refute the sort called this a blocker: the label can say a false thing about a decision.
+  The operator chat keeps it here: the comment is the answer of the operator to that stop, and the report shows the
+  text of the question.
+
+The runner and its commands:
+- On Linux a run stops after its first role call with `blocked` and names `.git/config.worktree` (defect 278). A call
+  of Claude Code 2.1.332 makes this file there, empty, and the runner reads a new file as a changed rule file
+  (`src/guards/watch.ts`). The container probe of 24/12 showed it: 3 runs of 3 stopped, each after one paid call ($0.08
+  to $0.09). With an empty file made before the run, 8 tasks of 8 passed. By reading the code the stop comes once for
+  each new clone: the file stays, and a later start or `resume` takes a new snapshot. Nobody tried the `resume`. With
+  a new clone for each run the stop comes every time. The published 0.7.3 has the same watch. On macOS no run stopped
+  this way: 24 of 24 outside the container. Shown in one container (Docker Desktop, linux/arm64, the Bash sandbox
+  on); a Linux host and a call with the sandbox off were not tried. Repair, before the container mode: the watch reads
+  an empty `config.worktree` as absent. A test already pins that such a file with content stops the run
+  (`tests/runner/git-config-watch.test.ts`); no test covers an empty file.
+- `--allow-test` is accepted only at a stop `old-test` (`src/runner/resume-checks.ts:139`). At a stop `attempts-used`
+  the run needs one more writer call only to say TEST_CONFLICT (defect 268). Repair, spec first.
+- The lines `Plan:` and `Spec:` of a task text show a file name of the acceptance mark without `shown`
+  (`src/runner/story-text.ts:14`). A line break in the name of the plan folder breaks the line; rare. It is a missed part
+  of AC-10 of `onloop2`.
+- A refusal of `agent-stack resume … --popup` can advise `node bin/cli.mjs resume … --popup`
+  (`src/commands/resume-popup.ts:27`), which guard-bash refuses. Only when `agent-stack` on PATH is a link to this folder.
+- After a stop `cost-limit`, a second `agent-stack story` stops with the case `open` and names only a plain `agent-stack
+  resume <run-id>` (`src/runner/story-lines.ts:85`). Only the refusal of that resume names `--more-usd`.
+- After a stop `cost-limit` the refusal of a plain `resume` names the exact amount (`src/runner/resume-money.ts:36`), and
+  the spec of `limit1` writes `--more-usd <n>` there (`docs/specs/limit1/SPEC.md:141`). Repair: the spec names the choice.
+- Three points stand in the Backlog below already ("The human on the loop"): `Criteria: none` in the text of a fix run,
+  `closedByAllow`, and `ResumeOptions` in two files.
+
+guard-bash:
+- The hint `add --popup to the same command` also comes for `npx agent-stack …`, `pnpm exec agent-stack …`, `env
+  agent-stack …` and `pnpm dlx agent-stack …` (`templates/claude/hooks/guard-bash.sh:558`, `:586`). guard-bash then
+  refuses these forms with `--popup` too: one wrong hint, and nothing passes the guard. Repair: the hint comes only when
+  the command starts with the word `agent-stack`.
+- The hook reads a text and does not run it. So these forms pass it, and only the sandbox stops them: a script file
+  that holds the command, a built name of our CLI such as `agent${x}-stack`, and another spelling of the path to our
+  CLI (`docs/specs/approve1/SPEC.md`, the last note of 2026-12-23). The wall was shown on macOS; Linux is not checked.
+  Where the Bash sandbox is off, guard-bash is the
+  only lock of the popup yes. A built word of a decision after the plain `agent-stack resume` is the blocker above.
+
+What the checks do not catch:
+- A warning of the reviewer never stops a task run (`docs/architecture.md`; Review as triage). A real mistake that the
+  reviewer calls a warning goes into the commit, and stands in the answer and in the story report (an example: defect 261).
+- In this repository a story can end `done` while the whole fast tests are red. The story file leaves the command
+  `test` to the end, and the workflow `story-end` of this repository has only a review, so CI decides. The last lines of
+  the story name the command as `not run`. The default `story-end` of the package runs `test`.
+- The step `related` runs only the test files that import a changed file directly. With no such file it runs nothing
+  and is green (README, Limits).
+- CI of this repository: a push of documents only cancels the CI run of the code push before it
+  (`.github/workflows/ci.yml:15-17`) and compares only with that push (`:51-64`). It skips the slow tests, so the slow
+  tests of that code may never run on the branch. 0.7.3 has it too. The publish workflow runs all tests before npm,
+  and for 0.7.4 run 534 ran the slow tests on `d6cf8a7a`, after the last change of code. Two of the three readers called
+  this a blocker. It stands here because an older release has it too, and the publish workflow is a wall before npm.
+  Repair: a check config, so a human accepts it.
+- Two architecture tests are red only in the folder of the Owner (defect 267): the check of duplicate lists
+  (`scripts/arch/dup-lists.mjs`) reads `.claude/gates.json`, which is not in git. CI is green; each writer meets the two
+  red tests. One of the three readers called this a blocker.
+- Tests that run whole stories stand in the fast group with its limit of 15 s (defect 268).
+  `tests/runner/onloop1-report.test.ts` has 30 s since `b50bd139`; other such files are still in the fast group.
+  Repair: they move to the slow list of `vitest.config.ts`, a check config, so a human accepts it.
+
+Weak tests of right code:
+- Seven weak places in the tests of Tasks 1 and 2 of `onloop2`, which prove less than their titles:
+  `tests/runner/onloop2-decisions.test.ts:61`, `:101`, `:195`, and `tests/runner/onloop2-report.test.ts:169-196`, `:245`,
+  `:256`, `:282-293`.
+- Four weak places in the tests of Tasks 3 and 4 of `onloop2`: `tests/runner/onloop2-records.test.ts:181`, `:217`, four
+  titles with AC-5 and AC-14 the wrong way round (`:172-204`), and `tests/hooks/onloop2-installed.test.ts:147`.
+- `tests/runner/onloop2-report.test.ts:278` holds U+2028 and U+202E as they are, not as escapes. An editor that turns
+  them into spaces weakens the test, and nobody sees it.
+- No test of the line `Run:` covers a commit whose text no role gave (`tests/runner/commit-trailer.test.ts`), so the
+  default header `chore` is not checked with it.
+- No test goes through `src/cli.ts` with `--more-usd`, `--popup` or `--rule-file` (`src/cli.ts:119-132`): a lost option
+  would leave all tests green.
+- The helper `reviewer` in `tests/roles/findings1-all-findings.test.ts:132` takes an argument that does nothing.
+- Test files copy the same helpers: in `tests/runner/`, `part` stands in 4 files, `writeJournal` in 5 and `reportFor`
+  in 3.
+
+Code that could be cleaner:
+- The rule "this sum is an amount in dollars" stands in two places (`src/runner/story-run-facts.ts:49`, `costText` in
+  `src/journal/journal.ts`), and the sum of more runs has no check of its upper edge (`src/runner/story-report.ts:50`).
+- Small notes of the end run `r-20261224-024207`: the comment of `YesDecision` does not name `norms`
+  (`src/journal/journal.ts:86`); the shared `UNSAFE` has the flag `g`, and `=new` has no space (`src/utils/shown.ts:2`);
+  `src/runner/resume.ts` has two import lines for one module (`:7`, `:20`).
+- `src/claude/sandbox-merge.ts:11` holds its own copy of the list of unsafe characters, beside the shared `UNSAFE`. The
+  copy does not have U+061C, U+200E and U+200F.
+- `src/runner/steps.ts:55` has a type cast that is not needed.
+- The text `<file> cannot be used (<why>)` is built in three places: `src/runner/money.ts:30`,
+  `src/runner/resume-money.ts:50` and `src/guards/added-money.ts:57`.
+
+Older open rows of `docs/defects.md` (the text of each row is in that file):
+- Known limits for both readers: 45, 56, 58, 67, 90, 125, 139, 145, 151, 153, 159, 175, 177, 193, 202, 221, 230, 242,
+  248, 251, 252, 257, 264, 267, 268.
+- Known limits for one reader: 50, 52, 115, 134, 150, 178, 233. The other reader says that the row no longer applies,
+  or that it is about the work of the chat.
+- Row 159 comes near a blocker for both readers. On a pnpm, npm or bun project with ESLint or Biome, `generate` writes
+  a lint command that starts with `pnpm exec`, `npx` or `bunx`. The allow list refuses all three, so a task run of the
+  default workflow blocks at `lint`. Seen live with pnpm; npm and bun by reading the code. 0.6.14 has it too. The way
+  round is in the row.
+- For 25 rows the readers say that the open part is built, or went with the old driver: 32, 43, 46, 53, 68, 73, 98, 99,
+  133, 141, 144, 147, 148, 154, 160, 164, 170, 171, 180, 183, 188, 200, 213, 227, 240. Their cells "Closed by" still say
+  open. The operator chat did not check each of them; the log needs this clean-up. 5 more rows are about the work of
+  the chat, not about the package: 142, 168, 231, 244, 246.
 
 ## Backlog (one line each; full text in the old plan, see the last section)
 
@@ -324,6 +606,61 @@ Runner and story (left out of 0.7.1, spec `story1`):
 - The program runs the test of a task before the code and says whether it is red (backlog 2.MK4), so "red before code" is not the word of a writer (defects 178, 192, 197, 221).
 - Two rare races of the story command, found by reading, not seen: (1) a usual `start` in another terminal in the same second takes the run id that the story just chose, and the story then counts that run as its task; (2) three story commands at one dead lock: two of them may hold it. Repair: the view of a run checks that its task is the one of the story; the lock is read again before each write of the story state.
 - The live checks of a release in a CI job with an API key, so that nobody sits at the Mac; about $8 a release at the prices of 17/12 is a guess. Open for the Owner.
+
+The human on the loop (left out of `onloop1`, 23/12):
+- A plan only for the difference after a changed spec: the plan writer gets the old plan and the code that is there.
+- A field `Old tests:` in the plan: the old tests that must change, named before the code. Then a writer does not stop at them.
+- One command from the goal to the report: spec, plan, story, report.
+- The minutes that a run waits at a stop, in `agent-stack stats`. On 23/12 they were counted by hand.
+- Each question of a role has a recommended answer.
+- The program asks for a proof that guard-bash asked (defect 250). Today `--popup` with `CLAUDECODE` set is enough for it, so a
+  script file that holds the command passes where the sandbox is off. Idea, not tried: the hook writes a one-time ticket for the
+  exact command when it asks, and the program uses it up.
+- guard-bash refuses a harmless command that has a line join and only reads a file with the popup word, for example `sed -n '/--popup/p' \` and
+  the path in the next line. Repair: look only at a join that stands inside a word (a review of `onloop1`, 23/12).
+- The story report says `no end run ran` when `--from` forgot the end run that ran. Nothing false is proven by it, but the words are wrong.
+- A role cannot remove a file that it made itself in this run, so a stray file goes into the commit (defect 264). `.vitest/` is not in
+  `.gitignore`.
+- guard-bash cuts the quoted texts of a plain `accept` or `resume` in the wrong order too (defect 251): a double quote mark inside single quotes hides
+  the command from the hook. The program refuses it as its second check.
+- A test that compares guard-bash with a real shell on random commands, with a stub in place of the CLI (defect 251).
+- A finding of a review can hold a line `Criteria: none`; the text of the fix run then tells the reviewer that the task is a document
+  (`src/runner/story-text.ts`, `fixText`). Nothing is let through: the reviewer gets one more, stricter sentence.
+- A plan is written by a model, and its task text goes into the prompt unchanged. A paragraph there can look like a line of the
+  program (`The operator answered after a stop: …`), and the reviewer cannot tell them apart. No right is given by it: only the
+  judgement of the reviewer can be wrong. Repair: mark such a line in `taskText` as a quote (a review of `onloop1`, 23/12).
+- A popup of guard-bash that a human can decide from (defect 257): no question when the words of an install stand only in the text of a
+  search or a message; the reason names what is installed and from where, in the language of `language.chat`.
+- The prompt of a writer names the command of `commands.test`, so that the role runs it before it hands over. On 23/12 the first checks were
+  red in 7 of 20 runs of `task`, and each red one cost a second attempt.
+- The false alarm "a rule file changed" after a push with `-u` in another terminal: it writes the branch keys of `.git/config`
+  (`src/guards/watch.ts`, `src/runner/resume-checks.ts`), and the stopped run then waits for a human.
+- `accept` and `resume` lose no open question: a file that a human allowed closes a question by a part of its text
+  (`src/runner/resume.ts`, `closedByAllow`).
+- Small leftovers of `limit1` and `approve1`: the text that names `--more-usd` is built in two places
+  (`src/commands/line-output.ts`, `src/runner/story-lines.ts`); `ResumeOptions` is copied in `src/commands/resume.ts`; the
+  comment above `writeYes` is out of date; a refusal of `resume` can say "nothing is changed" after an allowed test or a norm was
+  written; one test in `tests/runner/approve1-repairs.test.ts` carries the id of another criterion; a test with `chmod` fails as
+  root.
+
+Files in a wrong block (read on 23/12: about 20 of the 186 files of `src/`; the cards of the blocks are in the project map):
+- to the runner: `src/commands/story.ts` (the loop of the story), `src/journal/marks.ts`, `src/guards/machine.ts`,
+  `src/checks/step-commands.ts`; to the guards: `src/runner/accept.ts`; to the journal: `src/roles/trace.ts`, `src/usage/`.
+- to the adapters: `src/guards/work-tree.ts`, `src/utils/shell.ts`; to the roles: `src/adapters/prompts/prompt-load.ts`,
+  `src/adapters/claude/test-permissions.ts`; to the checks: a part of `src/guards/accepted-norms.ts`.
+- to the install: `src/shared/routing-check.ts`, `src/shared/stage-pattern.ts`, `src/shared/skip-marks.ts`; to the switchboard:
+  `src/shared/gates-raw.ts`. No card names `src/commands/clean-deprecated.ts` and `src/adapters/env/deprecated.ts`.
+- `docs/architecture.md` says that only the adapters touch the outside, and four files start processes themselves:
+  `src/checks/run-check.ts`, `src/shared/command.ts`, `src/guards/machine.ts`, `src/guards/allow-list.ts`.
+
+Who did it and who accepts it (Owner 23/12, from an outside video on review of agent code; both close no L3 gate):
+- The commit of the runner names its run, for example a trailer `Run: r-20261222-232203`. Today git does not show which
+  commits the runner made: all 167 commits have the Owner as the author, and `e3ccb6f2`, made by the runner, has no mark.
+- A model says whether a change needs the human (a "merge gate"), after L3. Order: (1) the danger zones as a check by
+  code, which the model cannot override (stage 4); (2) the model judges changes that the Owner already accepted, and its
+  answers are compared with the Owner's; (3) only then a decision about its use. The merge stays with the human
+  (ADR 0005). Before any code of ours: check the ready tool, Claude Approvals (not checked yet), and read the merge
+  policies of Machinist (not read yet).
 
 Driver speed and stops:
 - Measure harness waste: test reruns without an edit, repeated reads (0.6.10 item 7).
@@ -416,6 +753,9 @@ Limits that do not depend on who holds the order of steps (from an outside case,
 | 125 | vitest hang; the silence limit is on since 09/12 (`run.checkSilentMin: 5`), not yet seen working live |
 | 144 | backlog items lost in the plan compression; kept in `docs/backlog.md` until sorted |
 | 159 | after `generate` on a pnpm repo with a linter, `run` refuses to start: the generated lint command begins with `pnpm exec`, which the allow list always refuses |
+
+Two readers sorted the open rows of the log on 24/12 ("Known limits", Older open rows). By that sort the open part of 43
+and 144 is built or gone; the operator chat did not check it.
 
 ## Where the detail lives
 

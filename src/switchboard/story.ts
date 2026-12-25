@@ -9,7 +9,7 @@ export function storyOf(raw: unknown): Story | null {
   const o = raw;
   const { end, fix, fixes } = o;
   if (typeof end !== "string" || typeof fix !== "string" || typeof fixes !== "number") return null;
-  return { after: strings(o.after), atEnd: strings(o.atEnd), end, fix, fixes };
+  return { after: strings(o.after), atEnd: strings(o.atEnd), end, fix, fixes, ...(typeof o.limitUsd === "number" ? { limitUsd: o.limitUsd } : {}) };
 }
 
 /** The one line of `agent-stack switchboard` for the story. */

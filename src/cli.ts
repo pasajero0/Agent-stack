@@ -113,9 +113,10 @@ program
 
 program
   .command("accept")
-  .description("Accept a finished run of the runner, so a gated workflow can start after it; a human runs it in their own terminal")
+  .description("Accept a finished run of the runner, so a gated workflow can start after it; a human runs it in their own terminal or, in the operator chat, agent-stack accept <run-id> --popup")
   .argument("<run-id>", "the id of a run that ended done with a commit")
   .option("--yes", "do not ask: the human has read what the run made (needed when there is no terminal)")
+  .option("--popup", "the yes was given in the popup of Claude Code (the operator chat)")
   .action(async (runId: string, options) => process.exit(await acceptCommand(runId, options)));
 
 program
@@ -125,7 +126,10 @@ program
   .option("--comment <text>", "an answer or an instruction for the roles; it gives the run new attempts")
   .option("--allow-test <path>", "this run may change this old test file; repeat it for more files (a human at a terminal)", (v: string, all: string[]) => [...all, v], [] as string[])
   .option("--accept-norm <reason>", "the broken code norm is accepted on this branch, with a reason (a human at a terminal)")
-  .action(async (runId: string, options) => process.exit(await resumeCommand(runId, { allowTest: options.allowTest, ...(options.comment === undefined ? {} : { comment: options.comment }), ...(options.acceptNorm === undefined ? {} : { acceptNorm: options.acceptNorm }) })));
+  .option("--more-usd <n>", "add n dollars to the money limit of a run that stopped with cost-limit; n has at most 2 decimals (a human at a terminal)")
+  .option("--popup", "the yes was given in the popup of Claude Code (the operator chat)")
+  .option("--rule-file <path>", "a changed rule file the yes goes on with; repeat it for more files; only with --popup", (v: string, all: string[]) => [...all, v], [] as string[])
+  .action(async (runId: string, options) => process.exit(await resumeCommand(runId, { allowTest: options.allowTest, ...(options.popup === true ? { popup: true } : {}), ...((options.ruleFile as string[]).length > 0 ? { ruleFile: options.ruleFile as string[] } : {}),...(options.comment === undefined ? {} : { comment: options.comment }), ...(options.acceptNorm === undefined ? {} : { acceptNorm: options.acceptNorm }), ...(options.moreUsd === undefined ? {} : { moreUsd: options.moreUsd }) })));
 
 program
   .command("metrics")

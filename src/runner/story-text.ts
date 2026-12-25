@@ -2,6 +2,7 @@
  * The texts that a run of a story gives its roles (story1 AC-14, AC-23, AC-24): the text of a task run, of the end run and of a fix
  * run. The first line of a task text is `Task <n>: <title>`; the commit step uses it as the subject when no role gave one.
  */
+import { readAllowed } from "../guards/allowed-tests.js";
 import type { StoryTask } from "./story-plan.js";
 
 /** The paths of the plan and of the spec, in the repository. */
@@ -28,6 +29,33 @@ export interface EndFacts {
   byHand: string[];
   /** The commits of the fix runs, in order. */
   fixCommits: string[];
+  /** The permissions of the runs of the story, in the order of the runs; a run with none has no entry. */
+  allowed?: Permit[];
+}
+
+/** The permission of a human in one run: the old test files it may change, or `null` when the permission file cannot be read. */
+export interface Permit {
+  run: string;
+  paths: string[] | null;
+  /** The operator, not a human, allowed them. */
+  operator?: true;
+}
+
+/** The permission of each run of the story that has one, in the order of the runs. */
+export function permitsOf(dir: string, runs: { id: string }[]): Permit[] {
+  return runs.flatMap((r): Permit[] => {
+    const read = readAllowed(dir, r.id);
+    if ("why" in read) return [{ run: r.id, paths: null }];
+    return read.paths.length === 0 ? [] : [{ run: r.id, paths: read.paths, ...(read.operator === true ? { operator: true as const } : {}) }];
+  });
+}
+
+/** The lines of the end text about the permissions of humans; none when there are none. */
+function permitLines(allowed: Permit[]): string[] {
+  if (allowed.length === 0) return [];
+  const lines = allowed.map((a) => (a.paths === null ? `- the permission file of run ${a.run} cannot be read` : `- ${a.operator === true ? "the operator, not a human, allowed" : "a human allowed"} run ${a.run} to change old tests: ${a.paths.join(", ")}`));
+  const named = allowed.some((a) => a.paths !== null);
+  return ["", ...lines, ...(named ? ["Do not report that these files changed. Report a check that is gone or weaker and that the spec does not explain."] : [])];
 }
 
 const short = (commits: string[]): string => commits.map((c) => c.slice(0, 7)).join(", ");
@@ -48,6 +76,7 @@ export function endText(f: EndFacts): string {
     "The tasks of the plan, and the commits of each:",
     ...f.tasks.map((t) => taskLine(t, f)),
     ...(f.fixCommits.length === 0 ? [] : [`- fix runs: commits ${short(f.fixCommits)}`]),
+    ...permitLines(f.allowed ?? []),
     "",
     "Look for:",
     "- a criterion of the spec that is not met",

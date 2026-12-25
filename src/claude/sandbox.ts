@@ -87,7 +87,11 @@ export interface SandboxBlock {
   failIfUnavailable: true;
   filesystem: { denyRead: string[]; denyWrite: string[]; allowWrite?: string[] };
   network: { allowedDomains: string[] };
+  excludedCommands: string[];
 }
+
+/** The popup forms leave the sandbox (approve1). */
+const POPUP_COMMANDS = ["agent-stack accept * --popup", "agent-stack resume * --popup"];
 
 export function buildSandboxBlock(domains: readonly string[], writePaths: readonly string[] = []): SandboxBlock {
   return {
@@ -100,6 +104,7 @@ export function buildSandboxBlock(domains: readonly string[], writePaths: readon
       ...(writePaths.length ? { allowWrite: [...writePaths] } : {}),
     },
     network: { allowedDomains: [...domains] },
+    excludedCommands: [...POPUP_COMMANDS],
   };
 }
 

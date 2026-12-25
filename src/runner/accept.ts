@@ -1,10 +1,14 @@
 /** `agent-stack accept <run-id>`: reads the journal of a finished run, shows what it made, and writes the acceptance mark of a human. */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { readJournal } from "../journal/read-journal.js";
 import { join } from "node:path";
 import { git } from "../adapters/git/git.js";
 import { isRunId } from "../shared/run-id.js";
-import { isRecord } from "../utils/is-record.js";
-import { notAHuman, ownTerminal } from "../guards/human.js";
+import { loadRunnerConfig } from "../switchboard/run-config.js";
+import { operatorCovers } from "../guards/operator-yes.js";
+import type { YesBy } from "../shared/yes-by.js";
+import { textsOf } from "../shared/is-texts.js";
+import { notAHuman, ownTerminal, popupProblem } from "../guards/human.js";
 import { QUESTION_PREFIX } from "../journal/journal.js";
 import { isReviewNote } from "../switchboard/words.js";
 import { ACCEPTED_DIR, markPath, readMark, resolveCommit, type Mark } from "../guards/acceptance-mark.js";
@@ -16,21 +20,11 @@ interface Read {
   steps: Record<string, unknown>[];
 }
 
-function readJournal(file: string): Read {
-  const lines = readFileSync(file, "utf8").split("\n").filter((l) => l.trim() !== "");
-  const parsed = lines.flatMap((l) => {
-    try {
-      const v: unknown = JSON.parse(l);
-      return isRecord(v) ? [v] : [];
-    } catch {
-      return [];
-    }
-  });
-  const answers = parsed.filter((l) => l.type === "answer");
-  return { answer: answers.at(-1) ?? null, steps: parsed.filter((l) => l.type === "step") };
+function readRun(file: string): Read {
+  const { lines } = readJournal(file);
+  const answers = lines.filter((l) => l.type === "answer");
+  return { answer: answers.at(-1) ?? null, steps: lines.filter((l) => l.type === "step") };
 }
-
-const textsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
 /** The commits of the steps in order, each once; the last commit of the answer when no step line has one. */
 function commitsOf(read: Read): string[] {
@@ -89,20 +83,36 @@ function problem(id: string, read: Read | null): string | null {
   return commitsOf(read).length === 0 ? `run ${id} made no commit; there is nothing to accept` : null;
 }
 
+/** Why the caller is no human for `accept`: with `--popup` the operator chat passes; else only a terminal of a human. */
+function humanProblem(id: string, env: Record<string, string | undefined>, popup: boolean): string | null {
+  const command = `agent-stack accept ${id}`;
+  if (popup) return popupProblem(command, env);
+  return notAHuman(env) ? ownTerminal(command, env) : null;
+}
+
 /** `env` is the environment of the caller: the mark must come from a human at a terminal, never from inside Claude Code. */
-export function prepareAccept(dir: string, id: string, env: Record<string, string | undefined>): Prepared {
-  if (notAHuman(env)) return refused(ownTerminal(`agent-stack accept ${id}`, env));
+export function prepareAccept(dir: string, id: string, env: Record<string, string | undefined>, popup = false): Prepared {
+  const wrong = humanProblem(id, env, popup);
+  if (wrong !== null) return refused(wrong);
+  // Only a `--popup` call reads the settings; a bad list is refused here, also for a run that is already accepted (the RunError is the refusal).
+  const list = popup ? loadRunnerConfig(dir).operatorAnswers : undefined;
   const file = join(dir, WORKFLOW_RUNS_DIR, id, "journal.jsonl");
-  const read = isRunId(id) && existsSync(file) ? readJournal(file) : null;
+  const read = isRunId(id) && existsSync(file) ? readRun(file) : null;
   const why = problem(id, read);
   if (why !== null || read === null) return refused(why ?? `run ${id} is unknown`);
   // A mark that cannot be read, or is not a mark of this run, is replaced; a good one is left as it is.
   if ("mark" in readMark(dir, id)) return { kind: "already", lines: [`run ${id} is already accepted: ${ACCEPTED_DIR}/${id}.json; nothing is changed`] };
-  return prepared(dir, id, read);
+  return prepared(dir, id, read, yesBy(popup, list, read));
+}
+
+/** How the yes comes: `operator` when the list covers this accept (a run with no guarantees is never covered), `popup` for another `--popup` call, else `terminal`. */
+function yesBy(popup: boolean, list: readonly string[] | undefined, read: Read): YesBy {
+  if (!popup) return "terminal";
+  return operatorCovers(list, { accept: { guaranteed: read.answer?.guaranteed !== false } }) ? "operator" : "popup";
 }
 
 /** What `agent-stack accept` found, before anything is written: a refusal, a mark that is already there, or what a yes would accept. */
-export type Prepared = { kind: "refused" | "already"; lines: string[] } | { kind: "ready"; lines: string[]; mark: Mark };
+export type Prepared = { kind: "refused" | "already"; lines: string[] } | { kind: "ready"; lines: string[]; mark: Mark; by: YesBy };
 
 const refused = (line: string): Prepared => ({ kind: "refused", lines: [line] });
 
@@ -115,7 +125,7 @@ function resolveAll(dir: string, id: string, read: Read): { commits: string[] } 
 }
 
 /** What a yes would accept: the mark to write and the lines that show it. Nothing is written here. */
-function prepared(dir: string, id: string, read: Read): Prepared {
+function prepared(dir: string, id: string, read: Read, by: YesBy): Prepared {
   const found = resolveAll(dir, id, read);
   if ("why" in found) return refused(found.why);
   const { commits } = found;
@@ -131,7 +141,7 @@ function prepared(dir: string, id: string, read: Read): Prepared {
     ...warningsOf(read),
     ...questionsOf(read, id),
   ];
-  return { kind: "ready", lines, mark };
+  return { kind: "ready", lines, mark, by };
 }
 
 /** Writes the mark, after the yes of a human; a bad mark of the same run is replaced. Returns the path shown to the human. */

@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { dirtyPaths, git } from "../adapters/git/git.js";
 import { isRunId } from "../shared/run-id.js";
 import { isTexts } from "../shared/is-texts.js";
+import type { YesBy } from "../shared/yes-by.js";
 import { isRecord } from "../utils/is-record.js";
+import { shown } from "../utils/shown.js";
 
 export const ACCEPTED_DIR = ".agents/accepted";
 
@@ -15,6 +17,8 @@ export interface Mark {
   commits: string[];
   files: string[];
   time: string;
+  /** How the yes came: in the popup of Claude Code, or at a terminal. A mark from before 0.7.4 has none. */
+  by?: YesBy;
 }
 
 /** A path of git (from the root) inside the folder of the marks: a mark is never a change of the work tree. */
@@ -48,7 +52,7 @@ function isMark(data: unknown, id: string): data is Mark {
 /** The mark of the run `id`, or why it cannot be used. */
 export function readMark(dir: string, id: string): { mark: Mark } | { why: string } {
   const path = markPath(dir, id);
-  if (!existsSync(path)) return { why: `run ${id} is not accepted: ${ACCEPTED_DIR}/${id}.json is missing; the human runs: agent-stack accept ${id}` };
+  if (!existsSync(path)) return { why: `run ${id} is not accepted: ${ACCEPTED_DIR}/${id}.json is missing; the human runs: agent-stack accept ${id} or, in the operator chat, agent-stack accept ${id} --popup` };
   let data: unknown;
   try {
     data = JSON.parse(readFileSync(path, "utf8"));
@@ -95,7 +99,7 @@ function changedAfter(dir: string, mark: Mark, until: string): string | null {
 }
 
 /** The line that tells the task what it builds on. */
-export const acceptedLine = (mark: Mark): string => `Accepted input (run ${mark.run}, workflow ${mark.workflow}, accepted by a human): ${mark.files.join(", ")}.`;
+export const acceptedLine = (mark: Mark): string => `Accepted input (run ${mark.run}, workflow ${mark.workflow}, accepted by ${mark.by === "operator" ? "the operator" : "a human"}): ${mark.files.map(shown).join(", ")}.`;
 
 /** What the start was given for the gate: `run` is `--after`; `until` is the commit the accepted files are compared at (HEAD when absent). */
 export interface Given {
@@ -119,7 +123,7 @@ export function gateCheck(dir: string, workflow: string, after: string[] | undef
     return given === undefined ? { mark: null } : { problems: [`--after is given, but the workflow "${workflow}" has no gate; leave out --after`] };
   }
   if (given === undefined) {
-    return { problems: [`the workflow "${workflow}" starts only after a human accepted a run of: ${after.join(", ")}; the human runs agent-stack accept <run-id> in their own terminal, then start with --after <run-id>`] };
+    return { problems: [`the workflow "${workflow}" starts only after a human accepted a run of: ${after.join(", ")}; the human runs agent-stack accept <run-id> in their own terminal or, in the operator chat, agent-stack accept <run-id> --popup, then start with --after <run-id>`] };
   }
   if (!isRunId(given)) return { problems: [`--after "${given}" is not a run id of the form r-<yyyymmdd>-<hhmmss>`] };
   const read = readMark(dir, given);
