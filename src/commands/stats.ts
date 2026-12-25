@@ -7,6 +7,7 @@ import { writeCsv } from "../journal/stats-csv.js";
 import { readRuns, type StatsRead } from "../journal/stats-read.js";
 import { tableLines } from "../journal/stats-table.js";
 import { readLock } from "../runner/lock-file.js";
+import { errorBudget } from "../switchboard/run-config.js";
 import { outOf } from "../utils/out-of.js";
 import { pidAlive } from "../utils/pid-alive.js";
 
@@ -55,7 +56,7 @@ export async function statsCommand(options: StatsOptions, io: StatsIo = {}): Pro
     return 0;
   }
   const liveId = liveRunId(projectDir);
-  for (const l of tableLines(countRuns(found.runs, liveId), found, since, liveId)) out(l);
+  for (const l of tableLines(countRuns(found.runs, liveId), found, since, { liveId, budget: errorBudget(projectDir) })) out(l);
   if (options.csv === undefined) return 0;
   const bad = writeCsv(options.csv, found.runs, projectDir);
   if (bad !== null) {

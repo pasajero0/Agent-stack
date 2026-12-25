@@ -241,6 +241,7 @@
         "loadWarn": { "type": "number", "exclusiveMinimum": 0, "description": "The 1-minute load average above which the runner prints a warning.", "default": 20 },
         "maxLoad": { "type": "number", "exclusiveMinimum": 0, "description": "The 1-minute load average above which the runner cleans up its own processes and waits before a step.", "default": 40 },
         "loadResume": { "type": "number", "exclusiveMinimum": 0, "description": "The runner waits until the 1-minute load average is below this, then goes on.", "default": 20 },
+        "errorBudget": { "type": "integer", "minimum": 0, "description": "The most error runs (task runs stopped by attempts-used, blocked or cost-limit, or killed) among the last 20 task runs that `agent-stack stats` calls \"within\"; more is \"spent\".", "default": 4 },
         "operatorAnswers": {
           "type": "array",
           "uniqueItems": true,

@@ -4,7 +4,7 @@ import { isUnknownCost } from "./journal.js";
 import { breakdown, costCells, stepsText } from "./stats-cost.js";
 import type { StatsRead } from "./stats-read.js";
 import { kindsLines } from "./stats-kinds.js";
-import { taskRunsLine } from "./stats-task-runs.js";
+import { errorBudgetLine, taskRunsLine } from "./stats-task-runs.js";
 
 /** `<k>/<n> (<p>%)`, the percent rounded to a whole number. */
 const share = (k: number, n: number): string => `${k}/${n} (${Math.round((k / n) * 100)}%)`;
@@ -26,7 +26,8 @@ function aligned(rows: string[][]): string[] {
   return rows.map((r) => r.map((c, i) => c.padEnd(widths[i] ?? 0)).join("  ").trimEnd());
 }
 
-export function tableLines(groups: Group[], found: StatsRead, since: string | undefined, liveId: string | null): string[] {
+export function tableLines(groups: Group[], found: StatsRead, since: string | undefined, live: { liveId: string | null; budget: { target: number; warning?: string } }): string[] {
+  const { liveId, budget } = live;
   const out = [`runs of the runner: ${found.runs.length}${since === undefined ? "" : ` since ${since}`}`];
   out.push(...aligned([HEADER, ...groups.map(rowOf)]));
   out.push("green at first attempt:");
@@ -40,7 +41,10 @@ export function tableLines(groups: Group[], found: StatsRead, since: string | un
   const unknown = (groups[groups.length - 1]?.costSteps ?? []).filter(isUnknownCost);
   if (unknown.length > 0) out.push(`unknown cost: ${stepsText(unknown.length)} (${unknown.map((s) => `${s.run} ${s.step}`).join(", ")})`);
   out.push(...kindsLines(groups));
-  out.push(taskRunsLine(found.runs.map((r) => summarize(r, liveId))));
+  const summaries = found.runs.map((r) => summarize(r, liveId));
+  out.push(taskRunsLine(summaries));
+  if (budget.warning !== undefined) out.push(budget.warning);
+  out.push(errorBudgetLine(summaries, budget.target));
   out.push(...found.skipped, ...found.leftOut);
   return out;
 }

@@ -15,6 +15,7 @@ const DEFAULTS = {
   maxLoad: 40,
   loadResume: 20,
   baseBranch: "main",
+  errorBudget: 4,
 };
 
 /** The gates.json values the runner needs, with the `run` key's defaults filled in. */
@@ -165,6 +166,25 @@ export function watchedFiles(projectDir: string): string[] {
   const run = raw.value["run"];
   if (!isRecord(run)) return [];
   return lenientStrings(run, "watchedFiles").filter((p) => p !== "" && !isAbsolute(p) && !p.startsWith("\\") && !p.split(/[\\/]/).includes(".."));
+}
+
+/**
+ * `run.errorBudget`: the target of the error budget of `agent-stack stats`, and a warning when the value is bad (then the target is the
+ * default). A missing or unreadable gates.json, a `run` that is no object, or no key gives the default and no warning. Never throws, and
+ * reads no other key.
+ */
+export function errorBudget(projectDir: string): { target: number; warning?: string } {
+  const raw = readGatesRaw(projectDir);
+  if (!raw.ok || !isRecord(raw.value)) return { target: DEFAULTS.errorBudget };
+  const run = raw.value["run"];
+  if (!isRecord(run)) return { target: DEFAULTS.errorBudget };
+  const v = run["errorBudget"];
+  if (v === undefined) return { target: DEFAULTS.errorBudget };
+  if (typeof v === "number" && Number.isInteger(v) && v >= 0) return { target: v };
+  return {
+    target: DEFAULTS.errorBudget,
+    warning: `warning: gates.json run.errorBudget must be a whole number of 0 or more; got ${JSON.stringify(v)}; the target is ${DEFAULTS.errorBudget}`,
+  };
 }
 
 /** Reads `.claude/gates.json` and fills the `run` defaults. An invalid value is a `RunError` (exit 1). */
