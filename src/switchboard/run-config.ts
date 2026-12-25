@@ -155,6 +155,11 @@ function lenientStrings(o: Obj, key: "watchedFiles"): string[] {
   return Array.isArray(v) && v.every((x): x is string => typeof x === "string") ? v : [];
 }
 
+/** The value under `o[key]`, whatever it is, or undefined when absent. Never throws. */
+function lenientValue(o: Obj, key: "errorBudget"): unknown {
+  return o[key];
+}
+
 /**
  * `run.watchedFiles`: the files a project names for the watch of the rule files (for example the baseline of a ratchet check), as
  * paths relative to the project root. A missing key, a value that is not a list of strings, or a gates.json that cannot be read gives
@@ -178,7 +183,7 @@ export function errorBudget(projectDir: string): { target: number; warning?: str
   if (!raw.ok || !isRecord(raw.value)) return { target: DEFAULTS.errorBudget };
   const run = raw.value["run"];
   if (!isRecord(run)) return { target: DEFAULTS.errorBudget };
-  const v = run["errorBudget"];
+  const v = lenientValue(run, "errorBudget");
   if (v === undefined) return { target: DEFAULTS.errorBudget };
   if (typeof v === "number" && Number.isInteger(v) && v >= 0) return { target: v };
   return {
