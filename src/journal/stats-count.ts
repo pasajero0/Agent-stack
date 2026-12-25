@@ -1,5 +1,6 @@
 /** Counts the runs of the runner: one summary for each run, then one group for each workflow and for all. The table and the CSV both read the summaries. */
 import type { CostStep } from "./stats-cost.js";
+import { stopKindOf } from "./stats-kinds.js";
 import type { StatsLine, StatsRun } from "./stats-read.js";
 
 type StepLineOf = Extract<StatsLine, { type: "step" }>;
@@ -15,6 +16,10 @@ export interface RunSummary {
   end: End;
   /** The name of each stop. */
   stops: string[];
+  /** The kind of each stop, in the order of `stops`: the valid `stopKind` of its line, else null. */
+  stopKinds: Array<"error" | "question" | null>;
+  /** The run was aborted, or has no answer line and is not the live run. */
+  killed: boolean;
   /** Sum of `seconds` of the step lines. */
   work: number;
   /** The step lines of the step `code`. */
@@ -46,6 +51,12 @@ export interface Group {
   noStop: number;
   /** Each stop once, by name. */
   stops: Map<string, number>;
+  /** Error stops by name, with `killed` for killed runs. */
+  errors: Map<string, number>;
+  /** Rule questions by name. */
+  questions: Map<string, number>;
+  /** Stops of an unknown kind by name. */
+  other: Map<string, number>;
   steps: StepCount[];
   work: number;
   wait: number;
@@ -53,7 +64,7 @@ export interface Group {
 }
 
 const ALL = "all";
-const newGroup = (name: string, label: string): Group => ({ name, label, runs: 0, done: 0, noStop: 0, stops: new Map(), steps: [], work: 0, wait: 0, costSteps: [] });
+const newGroup = (name: string, label: string): Group => ({ name, label, runs: 0, done: 0, noStop: 0, stops: new Map(), errors: new Map(), questions: new Map(), other: new Map(), steps: [], work: 0, wait: 0, costSteps: [] });
 
 /** The rule of the column `no stop`: the run ended `done` and its journal has no stop. An aborted or an open run does not count. */
 const isNoStop = (s: RunSummary): boolean => s.end === "done" && s.stops.length === 0;
@@ -87,8 +98,8 @@ function firstLines(lines: StatsLine[]): Map<string, boolean> {
   return first;
 }
 
-/** One run, counted once. */
-export function summarize(run: StatsRun): RunSummary {
+/** One run, counted once. `liveId` is the id of the run of a live lock, or null. */
+export function summarize(run: StatsRun, liveId: string | null): RunSummary {
   const answers = run.lines.filter((l): l is AnswerOf => l.type === "answer");
   const steps = run.lines.filter((l): l is StepLineOf => l.type === "step");
   return {
@@ -96,6 +107,8 @@ export function summarize(run: StatsRun): RunSummary {
     workflow: workflowOf(run),
     end: answers[answers.length - 1]?.kind ?? "open",
     stops: answers.filter((a) => a.kind === "stop").map((a) => a.name ?? ""),
+    stopKinds: answers.filter((a) => a.kind === "stop").map((a) => a.stopKind ?? null),
+    killed: answers.length === 0 ? run.id !== liveId : answers[answers.length - 1]?.kind === "aborted",
     work: steps.reduce((n, l) => n + l.seconds, 0),
     codePasses: steps.filter((l) => l.step === "code").length,
     wait: waitOf(run.lines),
@@ -108,7 +121,13 @@ function addRun(g: Group, s: RunSummary): void {
   g.runs++;
   if (s.end === "done") g.done++;
   if (isNoStop(s)) g.noStop++;
-  for (const name of s.stops) g.stops.set(name, (g.stops.get(name) ?? 0) + 1);
+  s.stops.forEach((name, i) => {
+    g.stops.set(name, (g.stops.get(name) ?? 0) + 1);
+    const kind = stopKindOf(name, s.stopKinds[i] ?? null);
+    const into = kind === "error" ? g.errors : kind === "question" ? g.questions : g.other;
+    into.set(name, (into.get(name) ?? 0) + 1);
+  });
+  if (s.killed) g.errors.set("killed", (g.errors.get("killed") ?? 0) + 1);
   for (const [step, green] of s.steps) {
     let c = g.steps.find((x) => x.step === step);
     if (c === undefined) {
@@ -126,11 +145,11 @@ function addRun(g: Group, s: RunSummary): void {
 const byName = (a: Group, b: Group): number => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
 /** One group for each workflow, A to Z, then `all`. `runs` come oldest first. */
-export function countRuns(runs: StatsRun[]): Group[] {
+export function countRuns(runs: StatsRun[], liveId: string | null): Group[] {
   const by = new Map<string, Group>();
   const all = newGroup(ALL, ALL);
   for (const run of runs) {
-    const s = summarize(run);
+    const s = summarize(run, liveId);
     let g = by.get(s.workflow);
     if (g === undefined) {
       g = newGroup(s.workflow, s.workflow === ALL ? `${ALL} (workflow)` : s.workflow);

@@ -14,7 +14,7 @@ interface StepTokens {
 
 export type StatsLine =
   | { type: "step"; time: string; workflow: string; step: string; attempt: number; seconds: number; outcome: string; role: string | null; model: string | null; commit: string | null; cost: number | null; calls: number | null; tokens: StepTokens | null }
-  | { type: "answer"; time: string; workflow: string; kind: "done" | "stop" | "aborted"; name?: string }
+  | { type: "answer"; time: string; workflow: string; kind: "done" | "stop" | "aborted"; name?: string; stopKind?: "error" | "question" }
   | { type: "start"; time: string; workflow?: string };
 
 export interface StatsRun {
@@ -102,6 +102,12 @@ function parseLine(text: string): { line: StatsLine } | { reason: string } | { p
   const line = r as unknown as StatsLine;
   // The tokens of a step line are never a reason to skip it: a missing or bad value is unknown (null).
   if (line.type === "step") line.tokens = goodTokens(r["tokens"]);
+  // The stopKind of an answer line is never a reason to skip it: only "error" and "question" are kept.
+  if (line.type === "answer") {
+    const k = r["stopKind"];
+    if (k === "error" || k === "question") line.stopKind = k;
+    else delete line.stopKind;
+  }
   return { line };
 }
 

@@ -28,7 +28,7 @@ const field = (v: string | number): string => (/[",\r\n]/.test(String(v)) ? `"${
 
 /** The CSV line of one run: the same summary the table counts. */
 function lineOf(run: StatsRun): string {
-  const s = summarize(run);
+  const s = summarize(run, null);
   const cost = costOf(s.costSteps);
   return [
     s.id, s.workflow, s.end, s.stops.length, Math.round(s.work), Math.round(s.wait),

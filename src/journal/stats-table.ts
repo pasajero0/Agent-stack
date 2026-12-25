@@ -3,6 +3,7 @@ import { summarize, type Group } from "./stats-count.js";
 import { isUnknownCost } from "./journal.js";
 import { breakdown, costCells, stepsText } from "./stats-cost.js";
 import type { StatsRead } from "./stats-read.js";
+import { kindsLines } from "./stats-kinds.js";
 import { taskRunsLine } from "./stats-task-runs.js";
 
 /** `<k>/<n> (<p>%)`, the percent rounded to a whole number. */
@@ -25,7 +26,7 @@ function aligned(rows: string[][]): string[] {
   return rows.map((r) => r.map((c, i) => c.padEnd(widths[i] ?? 0)).join("  ").trimEnd());
 }
 
-export function tableLines(groups: Group[], found: StatsRead, since: string | undefined): string[] {
+export function tableLines(groups: Group[], found: StatsRead, since: string | undefined, liveId: string | null): string[] {
   const out = [`runs of the runner: ${found.runs.length}${since === undefined ? "" : ` since ${since}`}`];
   out.push(...aligned([HEADER, ...groups.map(rowOf)]));
   out.push("green at first attempt:");
@@ -38,7 +39,8 @@ export function tableLines(groups: Group[], found: StatsRead, since: string | un
   }
   const unknown = (groups[groups.length - 1]?.costSteps ?? []).filter(isUnknownCost);
   if (unknown.length > 0) out.push(`unknown cost: ${stepsText(unknown.length)} (${unknown.map((s) => `${s.run} ${s.step}`).join(", ")})`);
-  out.push(taskRunsLine(found.runs.map(summarize)));
+  out.push(...kindsLines(groups));
+  out.push(taskRunsLine(found.runs.map((r) => summarize(r, liveId))));
   out.push(...found.skipped, ...found.leftOut);
   return out;
 }
