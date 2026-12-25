@@ -108,6 +108,6 @@ describe("runstats1 count", () => {
     journal("r-20261203-100000", step("task", "implement", "10:00:05", { role: "implementer", cost: 2, calls: null }), step("task", "gate", "10:00:06"));
     const out = await run();
     expect(cells(out, "task")[7]).toBe("unknown (1 step)");
-    expect(out.at(-1)).toBe("unknown cost: 1 step (r-20261203-100000 implement)");
+    expect(out).toContain("unknown cost: 1 step (r-20261203-100000 implement)");
   });
 });

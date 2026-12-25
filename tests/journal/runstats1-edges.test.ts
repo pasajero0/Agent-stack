@@ -72,8 +72,8 @@ describe("runstats1 edges", () => {
     expect(out.some((l) => /^unknown workflow\s+1\s+0\/1/.test(l))).toBe(true);
     expect(out.some((l) => l.startsWith("left out:"))).toBe(false);
     expect(readFileSync(csv, "utf8").split("\n").slice(1, 3)).toEqual([
-      "r-20261203-100000,task,open,0,0,0,0.00,0,0,0,0,0,0",
-      "r-20261203-110000,unknown workflow,open,0,0,0,0.00,0,0,0,0,0,0",
+      "r-20261203-100000,task,open,0,0,0,0.00,0,0,0,0,0,0,0.0,0",
+      "r-20261203-110000,unknown workflow,open,0,0,0,0.00,0,0,0,0,0,0,0.0,0",
     ]);
   });
 
@@ -116,7 +116,7 @@ describe("runstats1 edges", () => {
     const csv = join(dir, "q.csv");
     await run(csv);
     const text = readFileSync(csv, "utf8");
-    expect(text.split("\n").slice(1).join("\n")).toBe('r-20261203-100000,"a,b ""c""\nd",done,0,5,0,0.00,0,0,0,0,0,0\n');
+    expect(text.split("\n").slice(1).join("\n")).toBe('r-20261203-100000,"a,b ""c""\nd",done,0,5,0,0.00,0,0,0,0,0,0,0.1,1\n');
   });
 
   it("runstats1 AC-6: the words are 1 step and 2 steps", async () => {

@@ -1,8 +1,9 @@
-/** The text of `agent-stack stats`: the table, the steps green at the first attempt, the costs, the unknown costs, the lines skipped and the folders left out. */
-import type { Group } from "./stats-count.js";
+/** The text of `agent-stack stats`: the table, the steps green at the first attempt, the costs, the unknown costs, the task runs, the lines skipped and the folders left out. */
+import { summarize, type Group } from "./stats-count.js";
 import { isUnknownCost } from "./journal.js";
 import { breakdown, costCells, stepsText } from "./stats-cost.js";
 import type { StatsRead } from "./stats-read.js";
+import { taskRunsLine } from "./stats-task-runs.js";
 
 /** `<k>/<n> (<p>%)`, the percent rounded to a whole number. */
 const share = (k: number, n: number): string => `${k}/${n} (${Math.round((k / n) * 100)}%)`;
@@ -37,6 +38,7 @@ export function tableLines(groups: Group[], found: StatsRead, since: string | un
   }
   const unknown = (groups[groups.length - 1]?.costSteps ?? []).filter(isUnknownCost);
   if (unknown.length > 0) out.push(`unknown cost: ${stepsText(unknown.length)} (${unknown.map((s) => `${s.run} ${s.step}`).join(", ")})`);
+  out.push(taskRunsLine(found.runs.map(summarize)));
   out.push(...found.skipped, ...found.leftOut);
   return out;
 }

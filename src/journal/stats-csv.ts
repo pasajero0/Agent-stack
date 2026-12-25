@@ -7,7 +7,7 @@ import { WORKFLOW_RUNS_DIR } from "./run-folder.js";
 import { summarize } from "./stats-count.js";
 import type { StatsRun } from "./stats-read.js";
 
-const HEADER = "run,workflow,end,stops,work_seconds,wait_seconds,cost_usd,unknown_cost_steps,commits,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens";
+const HEADER = "run,workflow,end,stops,work_seconds,wait_seconds,cost_usd,unknown_cost_steps,commits,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,work_minutes,code_passes";
 
 /** The four token cells of a run: the sums over its role steps; `unknown` in all four when a role step has no tokens. */
 function tokenCells(run: StatsRun): string[] {
@@ -33,7 +33,7 @@ function lineOf(run: StatsRun): string {
   return [
     s.id, s.workflow, s.end, s.stops.length, Math.round(s.work), Math.round(s.wait),
     cost.unknown > 0 ? "unknown" : cost.sum.toFixed(2), cost.unknown, commitsOf(s.costSteps),
-    ...tokenCells(run),
+    ...tokenCells(run), (s.work / 60).toFixed(1), s.codePasses,
   ].map(field).join(",");
 }
 

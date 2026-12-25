@@ -17,6 +17,8 @@ export interface RunSummary {
   stops: string[];
   /** Sum of `seconds` of the step lines. */
   work: number;
+  /** The step lines of the step `code`. */
+  codePasses: number;
   /** Seconds between each stop and the start of the next line. */
   wait: number;
   /** Step name → is the first line of that step green. */
@@ -95,6 +97,7 @@ export function summarize(run: StatsRun): RunSummary {
     end: answers[answers.length - 1]?.kind ?? "open",
     stops: answers.filter((a) => a.kind === "stop").map((a) => a.name ?? ""),
     work: steps.reduce((n, l) => n + l.seconds, 0),
+    codePasses: steps.filter((l) => l.step === "code").length,
     wait: waitOf(run.lines),
     steps: firstLines(run.lines),
     costSteps: steps.map(({ step, role, model, commit, cost, calls }) => ({ run: run.id, step, role, model, commit, cost, calls })),

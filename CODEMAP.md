@@ -211,7 +211,8 @@ Layer: journal takes switchboard
 - `stats-count.ts` — Counts the runs of the runner: one summary for each run, then one group for each workflow and for all.
 - `stats-csv.ts` — The CSV of `agent-stack stats --csv`: one line per counted run, and the safe write of the file.
 - `stats-read.ts` — Reads the journals of the runner for `agent-stack stats`: the valid lines of each counted run, the broken lines and the folders left out.
-- `stats-table.ts` — The text of `agent-stack stats`: the table, the steps green at the first attempt, the costs, the unknown costs, the lines skipped and the folders left out.
+- `stats-table.ts` — The text of `agent-stack stats`: the table, the steps green at the first attempt, the costs, the unknown costs, the task runs, the lines skipped and the folders left out.
+- `stats-task-runs.ts` — The line `task runs:` of `agent-stack stats`: the work minutes and the code passes of the task runs.
 
 ### src/mcp
 
