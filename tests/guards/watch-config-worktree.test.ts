@@ -12,6 +12,7 @@ function repo(): string {
   dirs.push(dir);
   const git = (...args: string[]): void => void execFileSync("git", args, { cwd: dir, stdio: "ignore" });
   git("init", "-q");
+  git("config", "commit.gpgsign", "false");
   git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "chore: start");
   return dir;
 }

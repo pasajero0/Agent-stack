@@ -59,7 +59,8 @@ function configValues(listing: string): Map<string, string[]> {
 }
 
 /**
- * One entry for each key of the git config file, named `<file> (<key>)`, so that a stop names the key. The keys are read by git itself,
+ * One entry for each key of the git config file, named `<file> (<key>)`, so that a stop names the key. It compares the keys and their
+ * values as git reads them, one entry per key, not the bytes of the file. The keys are read by git itself,
  * without the files that `include.path` names (the include line is a key and is watched). The notes of editor extensions are not
  * watched. A file that git cannot read is one entry of its bytes.
  */

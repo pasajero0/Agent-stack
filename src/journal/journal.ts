@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { toolVersion } from "../shared/tool-version.js";
 import type { CommentBy, YesBy } from "../shared/yes-by.js";
 import type { Step } from "../switchboard/types.js";
+import { STOP_KINDS } from "../switchboard/words.js";
 import type { Answer, CallInfo, Run, StepLine, StepRecord } from "../runner/types.js";
 
 /** A step with no role call says nothing about a model. */
@@ -54,7 +55,8 @@ export function answerLine(job: { task: { id: string }; workflow: string; after?
   const { steps, ...rest } = answer;
   // `after`: the accepted run this run was started with; a run with no gate has no such key.
   const after = job.after === undefined ? {} : { after: job.after };
-  return { type: "answer", time: new Date().toISOString(), agentStack: toolVersion(), task: job.task.id, workflow: job.workflow, ...after, ...rest, steps: steps.length };
+  const stopKind = answer.kind === "stop" ? { stopKind: STOP_KINDS[answer.name] } : {};
+  return { type: "answer", time: new Date().toISOString(), agentStack: toolVersion(), task: job.task.id, workflow: job.workflow, ...after, ...rest, ...stopKind, steps: steps.length };
 }
 
 /** A step with a role made a call; a step with no role has no call and costs nothing. */
