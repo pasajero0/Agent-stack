@@ -89,7 +89,7 @@ jobs:
       contents: read
       id-token: write # npm trusted publishing needs the OIDC token; only this job has it
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: package
           path: out
