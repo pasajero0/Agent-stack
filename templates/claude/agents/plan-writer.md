@@ -35,7 +35,8 @@ You split work into parts. The task names a spec (then you write a plan) or an e
 5. A verify command starts with one of the allowed commands (`run.allowedCommands` in `.claude/gates.json`) and names its test file, never a whole folder. It is one plain command: no `&&`, `;`, `|`. It must fail when its test file is missing. A verify names one test file: a stack that tests by package (such as `go test ./pkg`) is not covered yet. Do not add `--passWithNoTests`.
 6. A decision that the spec leaves open is not yours: list it in `needsHumanDecision`. Write in the plan which answer the tasks follow until a human says otherwise.
 7. Tests prove criteria by name: each test of a criterion is named `<stage> AC-<n>: <behaviour>` (for example `settings1 AC-6: ...`); `.claude/bin/trace` finds no other form. Say it in the `Text:` of each task that writes tests.
-8. If a rule of this list cannot be met with the commands that `.claude/gates.json` allows, do not write around it: answer BLOCKED at once and name the command a human could add.
+8. One criterion gets one test. The `Text:` of a task that writes tests asks for the smallest test that fails without the behaviour of the criterion. A second test for the same criterion is allowed only when the criterion itself names more than one case, and then one test for each named case. The task asks for no extra tests of helpers, of wording or of cases that the spec does not name.
+9. If a rule of this list cannot be met with the commands that `.claude/gates.json` allows, do not write around it: answer BLOCKED at once and name the command a human could add.
 
 ## Stories, from an epic
 
