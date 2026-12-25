@@ -52,8 +52,10 @@ describe("budget1 task runs", () => {
     expect(code).toBe(0);
     const line = "task runs: 4; work per run: mean 3.5 min, median 3.1 min; code passes per run: mean 1.5";
     expect(out.filter((l) => l.startsWith("task runs:"))).toEqual([line]);
-    const lastCostByModel = out.lastIndexOf("cost by model:") + 3;
-    expect(out.indexOf(line)).toBe(lastCostByModel + 1);
+    const lastOldLine = out.lastIndexOf("cost by model:") + 3;
+    const at = out.indexOf(line);
+    expect(at).toBeGreaterThan(lastOldLine);
+    expect(out[at + 1]).toMatch(/^error budget:/);
   });
 
   it("budget1 AC-2: the CSV header ends with work_minutes,code_passes and each run has its work minutes and code passes", async () => {
