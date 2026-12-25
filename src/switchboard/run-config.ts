@@ -1,4 +1,5 @@
 /** Reads the keys of `.claude/gates.json` that the runner uses, and fills in the defaults. */
+import { isAbsolute } from "node:path";
 import { readGatesRaw } from "../shared/gates-raw.js";
 import { RunError } from "../shared/errors.js";
 import { commandName } from "../shared/command.js";
@@ -145,6 +146,25 @@ function obj(o: Obj, key: string, allowNull: boolean): Obj {
   if (v === undefined || (allowNull && v === null)) return {};
   if (!isRecord(v)) throw new RunError(`gates.json ${key} must be an object; got ${JSON.stringify(v)}.`, 1);
   return v;
+}
+
+/** A list of strings under `o[key]`, or none when the value is absent or is not a list of strings. Never throws. */
+function lenientStrings(o: Obj, key: "watchedFiles"): string[] {
+  const v = o[key];
+  return Array.isArray(v) && v.every((x): x is string => typeof x === "string") ? v : [];
+}
+
+/**
+ * `run.watchedFiles`: the files a project names for the watch of the rule files (for example the baseline of a ratchet check), as
+ * paths relative to the project root. A missing key, a value that is not a list of strings, or a gates.json that cannot be read gives
+ * none, and no error. An entry that is empty, absolute, or that leaves the project with `..` is left out.
+ */
+export function watchedFiles(projectDir: string): string[] {
+  const raw = readGatesRaw(projectDir);
+  if (!raw.ok || !isRecord(raw.value)) return [];
+  const run = raw.value["run"];
+  if (!isRecord(run)) return [];
+  return lenientStrings(run, "watchedFiles").filter((p) => p !== "" && !isAbsolute(p) && !p.startsWith("\\") && !p.split(/[\\/]/).includes(".."));
 }
 
 /** Reads `.claude/gates.json` and fills the `run` defaults. An invalid value is a `RunError` (exit 1). */

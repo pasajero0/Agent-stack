@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { currentBranch, git, headSha, mustGit } from "../adapters/git/git.js";
+import { watchedFiles } from "../switchboard/run-config.js";
 import { shown } from "../utils/shown.js";
 import { workPaths } from "./task-paths.js";
 import { lineWorkTree } from "./work-tree.js";
@@ -126,7 +127,8 @@ function hashLocalSettings(dir: string, out: Map<string, string>): void {
 
 export function watch(dir: string): Watched {
   const files = new Map<string, string>();
-  for (const rel of [...RULE_PATHS, ...gitRulePaths(dir)]) hashFiles(dir, rel, files);
+  // watchedFiles: the files a project names in gates.json (a baseline of a ratchet check), hashed like a rule file.
+  for (const rel of [...RULE_PATHS, ...gitRulePaths(dir), ...watchedFiles(dir)]) hashFiles(dir, rel, files);
   hashGitConfig(dir, files);
   hashGitConfig(dir, files, "config.worktree");
   hashLocalSettings(dir, files);

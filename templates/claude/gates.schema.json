@@ -251,6 +251,11 @@
           "type": "array",
           "items": { "type": "string" },
           "description": "The commands the runner may run as checks. Absent means the default list."
+        },
+        "watchedFiles": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Files or folders, relative to the project root, that the runner watches like a rule file: for example the baseline or suppression file of a ratchet check. If a role changes or creates one during a run, the runner stops the run and names the file. An absolute path or a path with '..' is ignored. Absent: no extra file."
         }
       },
       "x-group": "run"
