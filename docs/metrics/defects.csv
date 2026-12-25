@@ -284,3 +284,4 @@ format,number,date,cause,class,guarded,release,escaped
 1,283,24/12,answer-states-unchecked-fact,unverified,no,,no
 1,284,25/12,answer-states-unchecked-fact,unverified,no,,no
 1,285,25/12,failed-step-not-stopped,slip,no,,no
+1,286,25/12,cheap-check-runs-last,process,no,,yes
