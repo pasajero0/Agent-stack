@@ -11,6 +11,11 @@
 - New key `run.watchedFiles` in `gates.json`: files or folders that the runner watches like a rule file, for example the
   baseline file of a ratchet check. If a role changes or creates one during a run, the runner stops the run and names the
   file. The runner ignores an absolute path and a path with `..`.
+- `agent-stack stats` has three new lines: `stops by kind:`, `task runs:` and `error budget:`. The CSV of `stats` has two
+  new columns, `work_minutes` and `code_passes`.
+- The answer line of a stop has a new field, `stopKind`.
+- New key `run.errorBudget` in `gates.json`: the target of error runs in the window. The default is 4.
+- The story report ends with a section "Known limits".
 - Not checked: the fix of defect 278 on a real Linux machine or in a container. Its test builds the Linux form of the file
   on macOS.
 
