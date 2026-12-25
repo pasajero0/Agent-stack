@@ -54,8 +54,15 @@ describe("the default switchboard in the templates", () => {
     // This repository leaves the full tests to CI, so its `story-end` differs on purpose: the key `story` and the workflow `story-end`
     // are left out on both sides. The test is green before and after they are added to this repository's own switchboard.
     // In workflows.json the key `limitUsd` of a workflow and the name `test` in the checks step of `task` are left out on both sides too.
-    const leaveWorkflow = (name: string, { limitUsd: _l, ...wf }: Record<string, unknown>): Record<string, unknown> =>
-      name !== "task" ? wf : { ...wf, steps: (wf["steps"] as Steps).map((s) => (s.step === "checks" && s.run ? { ...s, run: s.run.filter((r) => r !== "test") } : s)) };
+    // The trial of speed of 25/12 adds three more, left out on both sides: the key `attempts` of `task`, the step `related` of `task`,
+    // and the name `test` in the checks step of `docs`.
+    const withoutTest = (steps: Steps): Steps => steps.map((s) => (s.step === "checks" && s.run ? { ...s, run: s.run.filter((r) => r !== "test") } : s));
+    const leaveWorkflow = (name: string, { limitUsd: _l, ...wf }: Record<string, unknown>): Record<string, unknown> => {
+      if (name === "docs") return { ...wf, steps: withoutTest(wf["steps"] as Steps) };
+      if (name !== "task") return wf;
+      const { attempts: _a, ...task } = wf;
+      return { ...task, steps: withoutTest((task["steps"] as Steps).filter((s) => s.step !== "related")) };
+    };
     const leave = ({ $schema: _s, story: _story, "story-end": _end, ...rest }: Record<string, unknown>): Record<string, unknown> =>
       name !== "workflows.json" ? rest : Object.fromEntries(Object.entries(rest).map(([n, wf]) => [n, leaveWorkflow(n, wf as Record<string, unknown>)]));
     expect(leave(parsed(join(ROOT, "templates/switchboard/default", name)))).toEqual(leave(parsed(join(ROOT, ".agents/switchboard", name))));

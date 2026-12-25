@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { watch, watchedChange } from "../../src/guards/watch.js";
+import { execFileSync } from "../child-env.js";
 
 const dirs: string[] = [];
 
