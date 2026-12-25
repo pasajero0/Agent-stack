@@ -109,7 +109,7 @@ function codePassesOf(steps: { step: string }[]): number {
 }
 
 /** One run, counted once. `liveId` is the id of the run of a live lock, or null. */
-export function summarize(run: StatsRun, liveId: string | null): RunSummary {
+function summarize(run: StatsRun, liveId: string | null): RunSummary {
   const answers = run.lines.filter((l): l is AnswerOf => l.type === "answer");
   const steps = run.lines.filter((l): l is StepLineOf => l.type === "step");
   return {

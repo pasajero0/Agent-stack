@@ -57,7 +57,7 @@ export async function statsCommand(options: StatsOptions, io: StatsIo = {}): Pro
   }
   const liveId = liveRunId(projectDir);
   const counted = countRuns(found.runs, liveId);
-  for (const l of tableLines(counted.groups, found, since, { liveId, budget: errorBudget(projectDir) })) out(l);
+  for (const l of tableLines(counted, found, since, errorBudget(projectDir))) out(l);
   if (options.csv === undefined) return 0;
   const rows = found.runs.flatMap((run, i) => {
     const summary = counted.summaries[i];

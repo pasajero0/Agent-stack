@@ -1,5 +1,5 @@
 /** The text of `agent-stack stats`: the table, the steps green at the first attempt, the costs, the unknown costs, the task runs, the lines skipped and the folders left out. */
-import { summarize, type Group } from "./stats-count.js";
+import type { Group, RunSummary } from "./stats-count.js";
 import { isUnknownCost } from "./journal.js";
 import { breakdown, costCells, stepsText } from "./stats-cost.js";
 import type { StatsRead } from "./stats-read.js";
@@ -26,8 +26,8 @@ function aligned(rows: string[][]): string[] {
   return rows.map((r) => r.map((c, i) => c.padEnd(widths[i] ?? 0)).join("  ").trimEnd());
 }
 
-export function tableLines(groups: Group[], found: StatsRead, since: string | undefined, live: { liveId: string | null; budget: { target: number; warning?: string } }): string[] {
-  const { liveId, budget } = live;
+export function tableLines(counted: { groups: Group[]; summaries: RunSummary[] }, found: StatsRead, since: string | undefined, budget: { target: number; warning?: string }): string[] {
+  const { groups, summaries } = counted;
   const out = [`runs of the runner: ${found.runs.length}${since === undefined ? "" : ` since ${since}`}`];
   out.push(...aligned([HEADER, ...groups.map(rowOf)]));
   out.push("green at first attempt:");
@@ -41,7 +41,6 @@ export function tableLines(groups: Group[], found: StatsRead, since: string | un
   const unknown = (groups[groups.length - 1]?.costSteps ?? []).filter(isUnknownCost);
   if (unknown.length > 0) out.push(`unknown cost: ${stepsText(unknown.length)} (${unknown.map((s) => `${s.run} ${s.step}`).join(", ")})`);
   out.push(...kindsLines(groups));
-  const summaries = found.runs.map((r) => summarize(r, liveId));
   out.push(taskRunsLine(summaries));
   if (budget.warning !== undefined) out.push(budget.warning);
   out.push(errorBudgetLine(summaries, budget.target));

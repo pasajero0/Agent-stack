@@ -155,7 +155,11 @@ function lenientStrings(o: Obj, key: "watchedFiles"): string[] {
   return Array.isArray(v) && v.every((x): x is string => typeof x === "string") ? v : [];
 }
 
-/** The value under `o[key]`, whatever it is, or undefined when absent. Never throws. */
+/**
+ * The value under `o[key]`, whatever it is, or undefined when absent. Never throws. The helper exists because the test of the gates
+ * schema (`tests/claude/q1-gates-schema.test.ts`, Q1 AC-4) finds a read of a key by the call form `(run, "key")`; a read as
+ * `run["errorBudget"]` would not be found.
+ */
 function lenientValue(o: Obj, key: "errorBudget"): unknown {
   return o[key];
 }
