@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { posix, walk } from "./core.mjs";
+import { gitEnv, posix, walk } from "./core.mjs";
 
 const MIN_ITEMS = 3;
 const BRACKETS = /\[([^[\]]*)\]/g;
@@ -40,8 +40,7 @@ export function listsIn(text) {
  */
 function trackedFiles(root) {
   if (!fs.existsSync(path.join(root, ".git"))) return null;
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
-  const listed = spawnSync("git", ["-C", root, "ls-files", "-z"], { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+  const listed = spawnSync("git", ["-C", root, "ls-files", "-z"], { env: gitEnv(), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
   if (listed.status !== 0) {
     throw new Error(`dup-lists: git ls-files failed in ${root}: ${listed.error?.message ?? listed.stderr.trim()}`);
   }

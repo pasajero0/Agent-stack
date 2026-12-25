@@ -14,10 +14,9 @@ afterEach(() => {
   tmp = "";
 });
 
-/** git in `cwd` with no GIT_* variable, so it acts on that folder only. */
+/** git in `cwd`; `spawnSync` of child-env already removes every GIT_* variable, so it acts on that folder only. */
 function git(cwd: string, args: string[]): void {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
-  const r = spawnSync("git", args, { cwd, env, encoding: "utf8" });
+  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
   if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
 }
 
