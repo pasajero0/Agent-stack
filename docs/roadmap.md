@@ -26,6 +26,18 @@ out, a human acts only at fixed points, programs check everything else. Its prop
 
 ## Current release: 0.7.4 (branch `release/0.7.4`): the human on the loop
 
+Released on 25/12: `main` is `e02643a8` (a squash of PR 47), tag `v0.7.4`, published. The table below is the state at
+the release.
+
+Work of 25/12 on the branch `release/0.7.5`, not released and with no accepted plan yet:
+
+- A trial of speed (Owner 25/12): a task runs lint and its own test once, and all tests run once in CI. The first three
+  tasks took 32, 61 and 263 s; the 13 tasks before took 16.6 min on average. Three small tasks are no proof: a story of
+  5 to 8 tasks decides. If the minutes for a task do not fall, the old order comes back (one settings file).
+- Defect 278 is repaired (`965ea744`). Not checked on Linux.
+- The key `run.watchedFiles` guards the baseline files of the ratchet checks (`c0d9f5de`). The Owner sets the list.
+- The plan-writer asks for one test for one criterion (`e08cd8ac`). The deployed copy changes with the next `update`.
+
 | Part | State on 24/12, 03:00 |
 | --- | --- |
 | Money limit of a run and of a story (`limit1`, gate G6) | built: 7 tasks, 54 min, $12.33. Not seen yet: a real run that reaches its limit |
