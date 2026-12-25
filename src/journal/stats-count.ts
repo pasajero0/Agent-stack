@@ -154,12 +154,14 @@ function addRun(g: Group, s: RunSummary): void {
 
 const byName = (a: Group, b: Group): number => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
-/** One group for each workflow, A to Z, then `all`. `runs` come oldest first. */
-export function countRuns(runs: StatsRun[], liveId: string | null): Group[] {
+/** One group for each workflow, A to Z, then `all`; and the summary of each run, in the order of `runs`. `runs` come oldest first. */
+export function countRuns(runs: StatsRun[], liveId: string | null): { groups: Group[]; summaries: RunSummary[] } {
   const by = new Map<string, Group>();
   const all = newGroup(ALL, ALL);
+  const summaries: RunSummary[] = [];
   for (const run of runs) {
     const s = summarize(run, liveId);
+    summaries.push(s);
     let g = by.get(s.workflow);
     if (g === undefined) {
       g = newGroup(s.workflow, s.workflow === ALL ? `${ALL} (workflow)` : s.workflow);
@@ -169,5 +171,5 @@ export function countRuns(runs: StatsRun[], liveId: string | null): Group[] {
     addRun(all, s);
   }
   all.steps.sort((a, b) => (a.step < b.step ? -1 : a.step > b.step ? 1 : 0));
-  return [...by.values()].sort(byName).concat(all);
+  return { groups: [...by.values()].sort(byName).concat(all), summaries };
 }

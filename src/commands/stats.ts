@@ -56,9 +56,14 @@ export async function statsCommand(options: StatsOptions, io: StatsIo = {}): Pro
     return 0;
   }
   const liveId = liveRunId(projectDir);
-  for (const l of tableLines(countRuns(found.runs, liveId), found, since, { liveId, budget: errorBudget(projectDir) })) out(l);
+  const counted = countRuns(found.runs, liveId);
+  for (const l of tableLines(counted.groups, found, since, { liveId, budget: errorBudget(projectDir) })) out(l);
   if (options.csv === undefined) return 0;
-  const bad = writeCsv(options.csv, found.runs, projectDir);
+  const rows = found.runs.flatMap((run, i) => {
+    const summary = counted.summaries[i];
+    return summary === undefined ? [] : [{ run, summary }];
+  });
+  const bad = writeCsv(options.csv, rows, projectDir);
   if (bad !== null) {
     out(`error: csv not written: ${bad}`);
     return 1;

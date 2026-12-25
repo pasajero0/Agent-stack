@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { isRoleStep } from "./journal.js";
 import { commitsOf, costOf } from "./stats-cost.js";
 import { WORKFLOW_RUNS_DIR } from "./run-folder.js";
-import { summarize } from "./stats-count.js";
+import type { RunSummary } from "./stats-count.js";
 import type { StatsRun } from "./stats-read.js";
 
 const HEADER = "run,workflow,end,stops,work_seconds,wait_seconds,cost_usd,unknown_cost_steps,commits,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,work_minutes,code_passes";
@@ -26,9 +26,14 @@ function tokenCells(run: StatsRun): string[] {
 /** A field as RFC 4180 has it: in quotes, with each quote doubled, when it holds a comma, a quote or a line end. */
 const field = (v: string | number): string => (/[",\r\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
+/** A run with its summary from `countRuns`. */
+export interface CsvRow {
+  run: StatsRun;
+  summary: RunSummary;
+}
+
 /** The CSV line of one run: the same summary the table counts. */
-function lineOf(run: StatsRun): string {
-  const s = summarize(run, null);
+function lineOf({ run, summary: s }: CsvRow): string {
   const cost = costOf(s.costSteps);
   return [
     s.id, s.workflow, s.end, s.stops.length, Math.round(s.work), Math.round(s.wait),
@@ -37,8 +42,8 @@ function lineOf(run: StatsRun): string {
   ].map(field).join(",");
 }
 
-/** The CSV text of the runs, which come oldest first. */
-const csvText = (runs: StatsRun[]): string => `${[HEADER, ...runs.map(lineOf)].join("\n")}\n`;
+/** The CSV text of the rows, which come oldest first. */
+const csvText = (rows: CsvRow[]): string => `${[HEADER, ...rows.map(lineOf)].join("\n")}\n`;
 
 /** Is `dir` the folder `runs`, or inside it? Compared by what the folders are (device and inode), so a link, or another case of a name on a disk that ignores case, cannot get past. */
 function isInside(runs: { dev: number; ino: number }, dir: string): boolean {
@@ -82,7 +87,7 @@ function refusal(target: string, projectDir: string): string | null {
 }
 
 /** Writes the CSV to a temp file in the same folder, then renames it, so a failed write leaves an older file whole and with its mode. Returns null, or the reason it was not written. */
-export function writeCsv(file: string, runs: StatsRun[], projectDir: string): string | null {
+export function writeCsv(file: string, rows: CsvRow[], projectDir: string): string | null {
   const target = resolve(projectDir, file);
   const tmp = join(dirname(target), `.${basename(target)}.${process.pid}.tmp`);
   let made = false;
@@ -101,7 +106,7 @@ export function writeCsv(file: string, runs: StatsRun[], projectDir: string): st
           // Some disks (exFAT, SMB) keep no mode: the write goes on with the mode they give.
         }
       }
-      writeFileSync(fd, csvText(runs));
+      writeFileSync(fd, csvText(rows));
     } finally {
       closeSync(fd);
     }
