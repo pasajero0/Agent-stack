@@ -1,6 +1,7 @@
 /** The story report as Markdown text: pure, from the record of facts (`story-report-types.ts`). A text of a role or of a plan is a quote in one code span. */
 import { oneLine } from "../utils/one-line.js";
 import { decisionLines, noteLines } from "./story-report-decisions-text.js";
+import { runsByKey } from "./runs-by-key.js";
 import { span } from "./story-report-span.js";
 import type { OtherRun, StoryFacts, TaskFact, Warned } from "./story-report-types.js";
 
@@ -65,15 +66,8 @@ function undo(f: StoryFacts): string[] {
 
 /** The notes that stay as known limits: a review note, a question accepted with the run. One line for a kind and a text, with each run id once. */
 function limits(f: StoryFacts): string[] {
-  const groups = new Map<string, { kind: string; text: string; runs: string[] }>();
-  for (const n of f.notes) {
-    if (n.kind !== "review note" && n.kind !== "question accepted with the run") continue;
-    const key = JSON.stringify([n.kind, n.text]);
-    const g = groups.get(key) ?? { kind: n.kind, text: n.text, runs: [] };
-    if (!g.runs.includes(n.run)) g.runs.push(n.run);
-    groups.set(key, g);
-  }
-  const lines = [...groups.values()].map((g) => `- ${g.kind}, ${g.runs.join(", ")}: ${span(g.text)}`);
+  const kept = f.notes.filter((n) => n.kind === "review note" || n.kind === "question accepted with the run");
+  const lines = runsByKey(kept, (n) => JSON.stringify([n.kind, n.text]), (n) => n.run).map((g) => `- ${g.item.kind}, ${g.runs.join(", ")}: ${span(g.item.text)}`);
   return ["## Known limits", "", ...(lines.length === 0 ? ["- none"] : lines)];
 }
 

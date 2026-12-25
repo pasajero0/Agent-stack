@@ -251,6 +251,7 @@ Layer: runner takes checks, guards, journal, switchboard
 - `resume-money.ts` — `agent-stack resume --more-usd <n>`: the form of `n`, and the refusals about money.
 - `resume-trust.ts` — What `agent-stack resume` trusts the state file for.
 - `resume.ts` — The second half of `agent-stack resume`, after the checks (`resume-checks.ts`) and the lock: the run is built again from its state, and goes on from the step the options of the human point to.
+- `runs-by-key.ts` — Groups items by a key, in the order the key is first met; each group keeps its first item and each run id once, in the order met.
 - `start.ts` — The checks before the first step.
 - `state.ts` — The state of a run: `state.json` in the run folder.
 - `steps.ts` — Runs one step.
