@@ -1,8 +1,8 @@
-import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { spawnSync } from "../child-env.js";
 
 const mod = (await import(new URL("../../scripts/arch/dup-lists.mjs", import.meta.url).href)) as {
   scanDupLists: (root: string) => { count: number; pairs: [string, string, string[]][] };

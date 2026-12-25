@@ -72,10 +72,10 @@ describe("runstats1 csv", () => {
     expect(readFileSync(file, "utf8")).toBe(
       [
         "run,workflow,end,stops,work_seconds,wait_seconds,cost_usd,unknown_cost_steps,commits,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,work_minutes,code_passes",
-        "r-20261203-090000,docs,done,2,30,0,1.73,0,1,unknown,unknown,unknown,unknown,0.5,0",
-        "r-20261203-101500,task,done,0,512,0,unknown,1,1,unknown,unknown,unknown,unknown,8.5,0",
-        "r-20261204-090000,task,aborted,0,3,0,0.00,0,0,0,0,0,0,0.1,0",
-        "r-20261205-090000,task,open,0,3,0,0.00,0,0,0,0,0,0,0.1,0",
+        "r-20261203-090000,docs,done,2,30,0,1.73,0,1,unknown,unknown,unknown,unknown,0.5,2",
+        "r-20261203-101500,task,done,0,512,0,unknown,1,1,unknown,unknown,unknown,unknown,8.5,1",
+        "r-20261204-090000,task,aborted,0,3,0,0.00,0,0,0,0,0,0,0.1,1",
+        "r-20261205-090000,task,open,0,3,0,0.00,0,0,0,0,0,0,0.1,1",
         "",
       ].join("\n"),
     );
@@ -92,14 +92,14 @@ describe("runstats1 csv", () => {
     const file = join(outDir, "w.csv");
     await run({ csv: file });
     // The next step line starts at 10:02:30; the stop was at 10:01:00.
-    expect(readFileSync(file, "utf8").split("\n")[1]).toBe("r-20261203-100000,task,done,1,40,90,0.00,0,0,0,0,0,0,0.7,0");
+    expect(readFileSync(file, "utf8").split("\n")[1]).toBe("r-20261203-100000,task,done,1,40,90,0.00,0,0,0,0,0,0,0.7,2");
   });
 
   it("runstats1 AC-6: writes unknown in cost_usd of a run with an unknown cost step", async () => {
     journal("r-20261203-101500", lines(step("task", 512, { role: "implementer", commit: "abc" }), answer("task", "done")));
     const file = join(outDir, "u.csv");
     await run({ csv: file });
-    expect(readFileSync(file, "utf8").split("\n")[1]).toBe("r-20261203-101500,task,done,0,512,0,unknown,1,1,unknown,unknown,unknown,unknown,8.5,0");
+    expect(readFileSync(file, "utf8").split("\n")[1]).toBe("r-20261203-101500,task,done,0,512,0,unknown,1,1,unknown,unknown,unknown,unknown,8.5,1");
   });
 
   it("runstats1 AC-10: a folder that does not exist gives exit 1, the error line, the table and no file", async () => {
