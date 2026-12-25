@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.5 — A task runs its own test once, and two repairs of the watch on rule files
+
+- The task workflow of this repository is shorter: `code → generate → checks (lint, the test of the task) → norms → review →
+  commit`, with three attempts. The steps `test` and `related` left the task; all tests run once, in CI, at the end of a
+  story. This is a trial of speed: the workflow is data in `.agents/switchboard/`, and no code changed for it. Each
+  workflow of this repository now has a money limit (`limitUsd`).
+- Fix (defect 278): the watch on rule files compares `.git/config.worktree` by its keys, not by its bytes. On Linux git
+  writes this file when it makes a worktree, and before the fix every run with a worktree stopped there.
+- New key `run.watchedFiles` in `gates.json`: files or folders that the runner watches like a rule file, for example the
+  baseline file of a ratchet check. If a role changes or creates one during a run, the runner stops the run and names the
+  file. The runner ignores an absolute path and a path with `..`.
+- Not checked: the fix of defect 278 on a real Linux machine or in a container. Its test builds the Linux form of the file
+  on macOS.
+
 ## 0.7.4 — A money limit for runs, the yes of a human in a popup, three answers of the operator chat, a story report
 
 - The popup yes. In the operator chat of Claude Code, `agent-stack accept <run-id> --popup` and

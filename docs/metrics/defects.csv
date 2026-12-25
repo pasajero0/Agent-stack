@@ -279,3 +279,8 @@ format,number,date,cause,class,guarded,release,escaped
 1,278,24/12,platform-not-checked-live,unverified,no,,yes
 1,279,24/12,new-work-not-weighed-against-plan,process,no,,no
 1,280,24/12,step-of-the-order-skipped,process,no,,no
+1,281,24/12,question-without-need,process,no,,no
+1,282,24/12,brief-not-checked-against-real-config,slip,no,,no
+1,283,24/12,answer-states-unchecked-fact,unverified,no,,no
+1,284,25/12,answer-states-unchecked-fact,unverified,no,,no
+1,285,25/12,failed-step-not-stopped,slip,no,,no
