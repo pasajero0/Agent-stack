@@ -229,7 +229,11 @@ Layer: —
 
 - `bases.ts` — The checks of the base files of the planted list.
 - `list.ts` — The planted list: the type of an entry, and the checks of a list that need no base file and no git.
+- `match.ts` — The match of a finding to a planted defect.
 - `place.ts` — Pure helpers that place a text inside a file and inside a diff.
+- `stats.ts` — The statistics of the table.
+- `table.ts` — The table of the planted measure: rows from the records, and the printed lines.
+- `types.ts` — Shared types of the records of the planted measure.
 
 ### src/roles
 

@@ -2,7 +2,7 @@
 
 import { isRecord } from "../utils/is-record.js";
 
-const DEFECT_TYPES = ["condition", "boundary", "missing-check", "wrong-value", "error-path", "removed-call"] as const;
+export const DEFECT_TYPES = ["condition", "boundary", "missing-check", "wrong-value", "error-path", "removed-call"] as const;
 type DefectType = (typeof DEFECT_TYPES)[number];
 
 /** One planted defect: `find` is replaced by `replace` in `file` at the commit of the base `base`. */
