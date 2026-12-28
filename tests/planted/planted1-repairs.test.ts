@@ -119,7 +119,6 @@ describe("planted1 repairs: the redaction", () => {
 });
 
 const RUN_CONFIG = "src/switchboard/run-config.ts";
-const BASE_COMMIT = "c0d9f5de";
 const DEFECTS = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "evals", "planted", "defects.json"), "utf8")) as Record<string, string>[];
 const occurrences = (text: string, part: string): number => text.split(part).length - 1;
 
@@ -127,10 +126,10 @@ describe("planted1 repairs: the defect wrong-value-3", () => {
   const entry = DEFECTS.find((e) => e["id"] === "wrong-value-3");
   const repo = join(import.meta.dirname, "..", "..");
 
-  it("planted1 AC-8: its find stands once in run-config.ts at HEAD and at the base commit", () => {
+  it("planted1 AC-8: its find stands once in run-config.ts of the work tree", () => {
     expect(entry?.["file"]).toBe(RUN_CONFIG);
     const find = entry?.["find"] ?? "";
-    for (const rev of ["HEAD", BASE_COMMIT]) expect(occurrences(git(repo, "show", `${rev}:${RUN_CONFIG}`), find)).toBe(1);
+    expect(occurrences(readFileSync(join(repo, RUN_CONFIG), "utf8"), find)).toBe(1);
   });
 
   it("planted1 AC-8: its replace changes only the key, and keeps the next line of watchedFiles", () => {

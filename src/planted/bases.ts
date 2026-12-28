@@ -1,33 +1,16 @@
 /** The checks of the base files of the planted list. They read the base files and call git in the real repository. */
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { git } from "../adapters/git/git.js";
 import { isRecord } from "../utils/is-record.js";
 import type { PlantedEntry } from "./list.js";
 import { addedLines, countOf, lineSpan } from "./place.js";
-
-/** One base file `<planted.bases>/<id>.json`. */
-interface BaseFile {
-  id: string;
-  commit: string;
-  task: string;
-  verify: string;
-  report: string;
-}
+import type { BaseInput } from "./types.js";
 
 const COMMIT_FORM = /^[0-9a-f]{7,64}$/i;
 
-/** The output of `git <args>` in `cwd`, or undefined when git fails. */
-function git(cwd: string, args: string[]): string | undefined {
-  try {
-    return execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
-  } catch {
-    return undefined;
-  }
-}
-
-/** The base file of `id` in `dir`, or undefined when it is missing or invalid. */
-export function readBase(dir: string, id: string): BaseFile | undefined {
+/** The base file `<planted.bases>/<id>.json` of `id` in `dir`, or undefined when it is missing or invalid. */
+export function readBase(dir: string, id: string): BaseInput | undefined {
   let value: unknown;
   try {
     value = JSON.parse(readFileSync(resolve(dir, `${id}.json`), "utf8"));
@@ -43,19 +26,20 @@ export function readBase(dir: string, id: string): BaseFile | undefined {
 }
 
 /** The problems of one entry against its base commit. A line names the base, the defect and the file, never a text. */
-function entryProblems(repo: string, base: BaseFile, e: PlantedEntry): string[] {
+function entryProblems(repo: string, base: BaseInput, e: PlantedEntry): string[] {
   const where = `base ${base.id}, defect ${e.id}, file ${e.file}`;
-  const text = git(repo, ["show", `${base.commit}:${e.file}`]);
-  if (text === undefined) return [`${where}: the file is not in the base commit`];
+  const show = git(repo, ["show", `${base.commit}:${e.file}`]);
+  if (!show.ok) return [`${where}: the file is not in the base commit`];
+  const text = show.stdout;
   const problems: string[] = [];
   const n = countOf(text, e.find);
   if (n !== 1) problems.push(`${where}: find is in the file ${n} times at the base commit, not once`);
   const span = lineSpan(text, e.find);
   if (n === 1 && span) {
     const diff = git(repo, ["diff", "-U0", `${base.commit}^`, base.commit, "--", e.file]);
-    if (diff === undefined) problems.push(`${where}: the diff of the base commit cannot be read`);
+    if (!diff.ok) problems.push(`${where}: the diff of the base commit cannot be read`);
     else {
-      const added = addedLines(diff);
+      const added = addedLines(diff.stdout);
       for (let l = span.first; l <= span.last; l++) {
         if (!added.has(l)) {
           problems.push(`${where}: find is in lines that the base commit did not add`);
@@ -75,7 +59,7 @@ function entryProblems(repo: string, base: BaseFile, e: PlantedEntry): string[] 
 export function baseProblems(entries: PlantedEntry[], bases: string, repo: string): string[] {
   const dir = resolve(repo, bases);
   const problems: string[] = [];
-  if (git(repo, ["check-ignore", "-q", "--", dir]) === undefined) problems.push("the planted.bases folder is not ignored by git");
+  if (!git(repo, ["check-ignore", "-q", "--", dir]).ok) problems.push("the planted.bases folder is not ignored by git");
   const ids = [...new Set(entries.map((e) => e.base))];
   for (const id of ids) {
     const base = readBase(dir, id);
@@ -88,7 +72,7 @@ export function baseProblems(entries: PlantedEntry[], bases: string, repo: strin
       continue;
     }
     const reach = git(repo, ["for-each-ref", "--contains", base.commit, "refs/heads", "refs/tags"]);
-    if (reach === undefined || reach.trim() === "") {
+    if (!reach.ok || reach.stdout.trim() === "") {
       problems.push(`base ${id}: the commit is reached by no local branch and no tag`);
       continue;
     }
