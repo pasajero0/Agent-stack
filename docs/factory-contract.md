@@ -64,7 +64,7 @@ A cycle is described as data next to `gates.json`. The engine only runs this des
 | 11 | Evals as regression of the line: each failure becomes an eval task | in part: 8 eval tasks, 6 of them built around our own rules | 6 |
 | 12 | Autonomy by risk level; it grows only with evidence | in part: the switchboard says which workflow waits for a human's yes; no levels by how critical the code is (ADR draft of 08/12, not accepted), no list of danger zones | 4 |
 | 13 | Each failure improves the line; the factory numbers are measured | in part (was "yes" on 14/12): the defect log by cause yes; `agent-stack stats` counts runs done and runs with no stop; owner minutes per change are not measured for the runner | 5 |
-| 14 | The checks are measured (new on 22/12; the idea "The reviewer is measured" of `docs/GLOSSARY.md`): planted defects caught by the tests and by the reviewer, false findings | no: done by hand once (27 places of the code broken, 23 caught, release 0.7.1) | 3 |
+| 14 | The checks are measured (new on 22/12; the idea "The reviewer is measured" of `docs/GLOSSARY.md`): planted defects caught by the tests and by the reviewer, false findings | partly: `agent-stack planted` on 28/12 (30 defects): the checks of a task 27, the reviewer 29 with the report of the writer, 28 without; false findings on clean code are not measured | 3 |
 
 Count on 22/12: 5 yes, 7 in part, 2 no.
 

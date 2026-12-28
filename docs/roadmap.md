@@ -162,7 +162,7 @@ between the steps; L3 = L2 plus the nine gates. Audit of 22/12 on `cac67899`: L1
 | G6 stop | limits of attempts, time and money, then a human | not yet: the money limit is built (0.7.4, `limit1`); it counts when the release is installed here and a run stopped at its limit |
 | G7 record | input, version, model, steps, checks, cost and result of each run are kept | yes; the package version is in the journal since 0.7.4 (`e3ccb6f2`) |
 | G8 learning | 3 or more real failures became a check that catches the repeat | yes |
-| G9 checks are measured | the share of planted defects that the line catches is known | no: by hand once, 23 of 27 |
+| G9 checks are measured | the share of planted defects that the line catches is known | measured on 28/12 with one command (30 defects): the checks of a task caught 27, the reviewer 29 with the report and 28 without, both together 30; `evals/planted/results/2026-12-28-224458.json`; the second audit decides |
 
 Order. Every hour is a guess from the pace given in the next section, not a measure:
 
