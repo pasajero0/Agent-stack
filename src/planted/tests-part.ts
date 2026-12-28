@@ -14,6 +14,8 @@ export interface TestsPartInput {
   /** The run mark: each check gets it as `AGENT_STACK_RUN`. */
   runId: string;
   signal?: AbortSignal;
+  /** Called before each check; the measure may abort the signal there (a limit). */
+  before?: () => void;
 }
 
 type Tests = NonNullable<DefectRecord["tests"]>;
@@ -98,7 +100,10 @@ async function plantedOutcome(ctx: Ctx, e: PlantedEntry): Promise<Tests | undefi
 export async function testsPart(input: TestsPartInput): Promise<DefectRecord[]> {
   const { copy, entries, bases, runId, signal } = input;
   const cfg = loadRunnerConfig(copy.repo);
-  const check = (cmd: string): Promise<CheckRun> => runCheck(cmd, copy.repo, cfg.checkTimeoutMin * 60_000, signal, { AGENT_STACK_RUN: runId });
+  const check = (cmd: string): Promise<CheckRun> => {
+    input.before?.();
+    return runCheck(cmd, copy.repo, cfg.checkTimeoutMin * 60_000, signal, { AGENT_STACK_RUN: runId });
+  };
   const ctx: Ctx = { copy, cfg, settings: plantedSettings(copy.repo), bases, check, relatedBase: new Map() };
   const baseline = await cleanChecks(ctx, [...new Set(entries.map((e) => e.base))]);
   if (baseline === undefined) return [];

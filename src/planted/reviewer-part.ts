@@ -26,6 +26,10 @@ export interface ReviewerPartInput {
   /** Extra environment of the model process; also where `AGENT_STACK_CLAUDE` is read. */
   env?: Record<string, string>;
   signal?: AbortSignal;
+  /** Called before each call; the measure may abort the signal there (a limit). */
+  before?: () => void;
+  /** Called after each call with its record (the measure counts the cost). */
+  after?: (call: CallRecord) => void;
 }
 
 interface Reviewer {
@@ -119,22 +123,40 @@ function prepare(ctx: Ctx, e: PlantedEntry, base: BaseInput | undefined): Lines 
   return lines !== undefined && plant(ctx.copy.repo, e) ? lines : "find is not exactly once in the file at the base commit";
 }
 
+/** One call of a defect, or `no answer` with the reason the defect could not be planted. */
+function callFor(ctx: Ctx, e: PlantedEntry, planted: { base: BaseInput | undefined; lines: Lines | string }, withReport: boolean): Promise<CallRecord> {
+  const { base, lines } = planted;
+  if (typeof lines === "string" || base === undefined) return Promise.resolve(noAnswer(String(lines)));
+  return callOnce(ctx, e, base, { report: withReport ? base.report : "", lines });
+}
+
+/** The two calls of defect number `n` (from 1), the one with the report first for an odd number. A defect the abort kept from both calls has no record. */
+async function reviewDefect(ctx: Ctx, input: ReviewerPartInput, e: PlantedEntry, n: number): Promise<DefectRecord | undefined> {
+  const base = input.bases.get(e.base);
+  const planted = { base, lines: prepare(ctx, e, base) };
+  const rec: DefectRecord = { id: e.id, type: e.type };
+  const order: ("report" | "noReport")[] = n % 2 === 1 ? ["report", "noReport"] : ["noReport", "report"];
+  for (const which of order) {
+    input.before?.();
+    // The hook may abort the signal (a limit); the compiler cannot see that.
+    if ((ctx.signal as AbortSignal | undefined)?.aborted === true) break;
+    const call = await callFor(ctx, e, planted, which === "report");
+    rec[which] = call;
+    input.after?.(call);
+  }
+  return rec.report === undefined && rec.noReport === undefined ? undefined : rec;
+}
+
 /** For each defect, in list order: two reviewer calls, the one with the report first for an odd number. */
 export async function reviewerPart(input: ReviewerPartInput): Promise<DefectRecord[]> {
-  const { copy, entries, bases, runId, signal } = input;
+  const { copy, entries, runId, signal } = input;
   const deps = claudeRoles({ projectDir: copy.repo, runId, callsDir: copy.calls, ...(input.env === undefined ? {} : { env: input.env }) });
   const ctx: Ctx = { copy, deps, reviewer: reviewerOf(copy.repo), slack: plantedSettings(copy.repo).lineSlack, copyReal: realpathSync(copy.repo), signal };
   const out: DefectRecord[] = [];
   for (const [i, e] of entries.entries()) {
     if (signal?.aborted === true) break;
-    const base = bases.get(e.base);
-    const planted = prepare(ctx, e, base);
-    const rec: DefectRecord = { id: e.id, type: e.type };
-    const order: ("report" | "noReport")[] = (i + 1) % 2 === 1 ? ["report", "noReport"] : ["noReport", "report"];
-    for (const which of order) {
-      rec[which] = typeof planted === "string" || base === undefined ? noAnswer(String(planted)) : await callOnce(ctx, e, base, { report: which === "report" ? base.report : "", lines: planted });
-    }
-    out.push(rec);
+    const rec = await reviewDefect(ctx, input, e, i + 1);
+    if (rec !== undefined) out.push(rec);
     restore(copy, copy.head);
   }
   return out;

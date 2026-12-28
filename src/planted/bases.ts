@@ -27,7 +27,7 @@ function git(cwd: string, args: string[]): string | undefined {
 }
 
 /** The base file of `id` in `dir`, or undefined when it is missing or invalid. */
-function readBase(dir: string, id: string): BaseFile | undefined {
+export function readBase(dir: string, id: string): BaseFile | undefined {
   let value: unknown;
   try {
     value = JSON.parse(readFileSync(resolve(dir, `${id}.json`), "utf8"));
