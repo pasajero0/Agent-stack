@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.6 — in work
+## 0.7.6 — A command that measures how many planted defects the checks and the reviewer catch
 
 - New command `agent-stack planted [--yes]`. It plants defects in a temp copy and measures how many the checks of a task
   and the reviewer catch, with the report of the writer and without it. It prints a table and writes a results file under
@@ -8,6 +8,11 @@
   `planted.lineSlack`, `planted.prepare`.
 - The planted list, `evals/planted/defects.json`, holds 30 defects over 10 bases. The bases stay outside git; the
   operator makes them by hand.
+- The first measure on this repository (28/12, 30 defects, 49 minutes, $17.67): the checks of a task caught 27, the
+  reviewer 29 with the report of the writer and 28 without it; together they caught all 30. The defects are small changes
+  of one or two lines, so the numbers say nothing about a task that was understood wrong. False findings on clean code
+  are not measured.
+- Three new tests catch the three defects that the checks missed.
 
 ## 0.7.5 — A task runs its own test once, and two repairs of the watch on rule files
 
