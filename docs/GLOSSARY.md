@@ -47,8 +47,8 @@ it here first.
 - **The reviewer is measured.** A reviewer the human relies on must have numbers, at least: (1) catch rate — on
   diffs with defects planted on purpose, how many it finds; (2) false findings — how many of its critical findings
   the human marks "the reviewer is wrong"; (3) what review buys — evals with review on and off. Without them
-  "the review passed" is a claim, like a model's "done". Not built yet; none of the outside sources read on 12/12
-  measures this either.
+  "the review passed" is a claim, like a model's "done". `agent-stack planted` measures (1) catch rate, from version
+  0.7.6. (2) false findings is still not built. None of the outside sources read on 12/12 measures this either.
 - **`ask` beats `deny` when a legitimate case exists.** In interactive mode a risky action asks the human;
   in autonomous mode, where nobody can answer, the same rule blocks.
 - **A hook catches mistakes; walls come from other layers.** Hooks are a blocklist. Real walls are
@@ -502,6 +502,12 @@ The word "orchestrator" is not used: in the industry it names who decides the or
 - **pass@1** — the share of tries that passed. For a task: passes / tries; in total: all passes / all tries.
 - **pass^k** — reliability: for a task, 1 when all its k tries passed, else 0; in total, the share of eval tasks
   with all k tries passed. A task can have a high pass@1 and pass^k 0.
+- **Planted defect** — one change of the code made on purpose: a file, an exact text to find, its replacement, a type,
+  and where it comes from. `agent-stack planted` plants it in a temp copy and checks whether the checks and the
+  reviewer catch it.
+- **Planted list** — `evals/planted/defects.json`, in git: all planted defects.
+- **Base** (of the planted list) — one real commit of this repository made by the runner, with the task text, the
+  verify and the report of its writer. Its file lies outside git.
 
 ## Harness parts
 

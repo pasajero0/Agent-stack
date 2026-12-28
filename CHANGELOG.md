@@ -2,6 +2,13 @@
 
 ## 0.7.6 — in work
 
+- New command `agent-stack planted [--yes]`. It plants defects in a temp copy and measures how many the checks of a task
+  and the reviewer catch, with the report of the writer and without it. It prints a table and writes a results file under
+  `evals/planted/results/`. New keys in `gates.json`: `planted.bases`, `planted.maxUsd`, `planted.maxMin`,
+  `planted.lineSlack`, `planted.prepare`.
+- The planted list, `evals/planted/defects.json`, holds 30 defects over 10 bases. The bases stay outside git; the
+  operator makes them by hand.
+
 ## 0.7.5 — A task runs its own test once, and two repairs of the watch on rule files
 
 - The task workflow of this repository is shorter: `code → generate → checks (lint, the test of the task, a narrow test
