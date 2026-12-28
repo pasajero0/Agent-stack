@@ -223,6 +223,14 @@ Layer: installer does not use the commands
 - `installer.ts` — Installs the chosen MCP servers through the provider, one by one, with a spinner.
 - `types.ts` — The types of an MCP server: its catalog definition and its config.
 
+### src/planted
+
+Layer: —
+
+- `bases.ts` — The checks of the base files of the planted list.
+- `list.ts` — The planted list: the type of an entry, and the checks of a list that need no base file and no git.
+- `place.ts` — Pure helpers that place a text inside a file and inside a diff.
+
 ### src/roles
 
 Layer: roles takes guards, switchboard

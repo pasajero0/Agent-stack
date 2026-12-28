@@ -16,7 +16,23 @@ const DEFAULTS = {
   loadResume: 20,
   baseBranch: "main",
   errorBudget: 4,
+  // the `planted` key; the schema holds the same values (a test compares them)
+  bases: ".claude/tmp/planted/bases",
+  maxUsd: 40,
+  maxMin: 240,
+  lineSlack: 3,
+  prepare: "",
 };
+
+/** The settings of `agent-stack planted`: `planted.*` and `commands.related`. */
+export interface PlantedSettings {
+  bases: string;
+  maxUsd: number;
+  maxMin: number;
+  lineSlack: number;
+  prepare: string;
+  related: string;
+}
 
 /** The gates.json values the runner needs, with the `run` key's defaults filled in. */
 export interface RunnerConfig {
@@ -193,6 +209,34 @@ export function errorBudget(projectDir: string): { target: number; warning?: str
   return {
     target: DEFAULTS.errorBudget,
     warning: `warning: gates.json run.errorBudget must be a whole number of 0 or more; got ${JSON.stringify(v)}; the target is ${DEFAULTS.errorBudget}`,
+  };
+}
+
+/** A number of `planted.<key>`: above 0, or (with `whole`) a whole number of 0 or more. */
+function plantedNumber(o: Obj, key: "maxUsd" | "maxMin" | "lineSlack"): number {
+  const v = o[key];
+  if (v === undefined) return DEFAULTS[key];
+  const whole = key === "lineSlack";
+  if (typeof v === "number" && (whole ? Number.isInteger(v) && v >= 0 : isPositive(v))) return v;
+  const need = whole ? "a whole number of 0 or more" : "a number above 0";
+  throw new RunError(`gates.json planted.${key} must be ${need}; got ${JSON.stringify(v)}. Fix .claude/gates.json.`, 1);
+}
+
+/** Reads the `planted` key of `.claude/gates.json` and `commands.related`, and fills the defaults. A bad value is a `RunError` (exit 1). */
+export function plantedSettings(projectDir: string): PlantedSettings {
+  const raw = readGatesRaw(projectDir);
+  if (!raw.ok) throw new RunError(`Cannot read ${raw.path}: ${raw.why}. Run \`${commandName()} generate\` or fix the file.`, 1);
+  const parsed = raw.value;
+  if (!isRecord(parsed)) throw new RunError(`${raw.path} must contain a JSON object.`, 1);
+  const planted = obj(parsed, "planted", false);
+  const cmds = obj(parsed, "commands", false);
+  return {
+    bases: str(planted, "bases", DEFAULTS.bases, "planted.bases"),
+    maxUsd: plantedNumber(planted, "maxUsd"),
+    maxMin: plantedNumber(planted, "maxMin"),
+    lineSlack: plantedNumber(planted, "lineSlack"),
+    prepare: str(planted, "prepare", DEFAULTS.prepare, "planted.prepare"),
+    related: str(cmds, "related", "", "commands.related"),
   };
 }
 
