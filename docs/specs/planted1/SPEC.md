@@ -97,7 +97,8 @@ Owner, run mark.
   inside the lines that the base commit added. The list has 30 entries, 5 for each type, over 10 bases.
 - **Base files** (outside git). `<planted.bases>/<id>.json`: `{ "id", "commit", "task", "verify", "report" }`: the
   commit, and the task text, the verify and `lastReport` from the `state.json` of that run (`src/runner/state.ts:47`).
-  The commit must be reachable from a ref of the real repository. On 28/12, 36 commits with a `Run:` trailer are
+  The commit must be reachable from a local branch or a tag of the real repository, because `git clone` takes no other
+  ref. On 28/12, 36 commits with a `Run:` trailer are
   reachable from local branches and none from `HEAD`, because a release is a squash merge.
 - **Settings** (`gates.json`, read with the others in `src/switchboard/run-config.ts`; each described in
   `templates/claude/gates.schema.json`): `planted.bases` `.claude/tmp/planted/bases`, `planted.maxUsd` 40,
@@ -105,9 +106,11 @@ Owner, run mark.
   repository `pnpm install --offline --frozen-lockfile`). Each check keeps `run.checkTimeoutMin`, each reviewer call
   `run.stepTimeoutMin`.
 - **The copy.** A `git clone --no-checkout` of the real repository into a folder from `fs.mkdtemp` under
-  `os.tmpdir()`, then a checkout of the commit of `HEAD`. Then the measure copies `.claude/gates.json`,
-  `.claude/agents/` and `.agents/switchboard/` of the real tree into it, because `.claude/` is not in git. It never uses
-  `git worktree`, which writes into `.git/worktrees` of the real repository.
+  `os.tmpdir()`, then a checkout of the commit of `HEAD`. Then the measure copies the folder `.claude/` of the real tree
+  into it, without `.claude/tmp/` and without `.claude/settings.local.json`, and the folder `.agents/switchboard/`.
+  The reason: `.claude/` is not in git, and `commands.lint` of this repository runs `node .claude/bin/import-cycles.mjs`,
+  so a copy with only `gates.json` and the agent files makes the clean copy red. It never uses `git worktree`, which
+  writes into `.git/worktrees` of the real repository.
 - **Results file** (in git). `evals/planted/results/<YYYY-MM-DD-HHMMSS>.json`: `version` 1, `startedAt`, `finishedAt`,
   `agentStack`, `commit`, `dirty`, `complete`, `reason`, the limits, `costUsd`, `durationSec`; one record for each defect
   (its id, the tests outcome and its check, and each reviewer call with its outcome, the file, line and severity of
@@ -150,7 +153,7 @@ Owner, run mark.
 - **AC-1:** WHEN `agent-stack planted` starts with a valid planted list and valid bases, THE SYSTEM SHALL print one estimate line with the number of defects, bases, reviewer calls, dollars and minutes, and SHALL start only after `y` or `yes` in a terminal, or at once with `--yes`.
 - **AC-2:** WHEN a measure runs, THE SYSTEM SHALL do every write, check and reviewer call inside the copy; after the measure the real repository SHALL have the same `HEAD`, index, tracked files and untracked files as before, plus only the new results file, and the copy SHALL be removed.
 - **AC-3:** WHEN the tests part runs, THE SYSTEM SHALL run `planted.prepare`, then `commands.lint`, the verify of each base and `commands.test` on the clean copy at `HEAD`; then for each defect alone it SHALL plant it, run `commands.lint`, the verify of its base and `commands.test` in this order, stop at the first red check, record `lint`, `verify`, `test` or `timeout`, and restore the copy to `HEAD` before the next defect.
-- **AC-4:** WHEN a defect survives the three checks of AC-3, THE SYSTEM SHALL run `commands.related` with the direct importers of its file, record `related only` when it is red and `survived` when it is green, and SHALL count neither as caught by the task.
+- **AC-4:** WHEN a defect survives the three checks of AC-3, THE SYSTEM SHALL run `commands.related` with the direct importers of its file, record `related only` when it is red, `survived` when it is green, and `survived` with the note `related timeout` when it stops at its time limit, and SHALL count none of them as caught by the task; before the first related check of a file, THE SYSTEM SHALL run the same command on the clean copy at `HEAD`, keep its result for that file, and IF that clean run is red, record `survived` with the note `baseline red: related` and never `related only`.
 - **AC-5:** WHEN the reviewer part runs, THE SYSTEM SHALL check out the base commit in the copy, apply the defect, and make one reviewer call with the report of the base and one with an empty report, on the diff of the base commit against its parent, with the role and model of `roles.json` and the prompt of `readerPrompt`; the two calls of one defect SHALL alternate, starting with the report on odd defect numbers.
 - **AC-6:** WHEN a reviewer call answers, THE SYSTEM SHALL record `caught` IF a critical finding names the file of the defect and a line within `planted.lineSlack` lines of the planted lines of the new file, ELSE `named` IF a warning does, ELSE `missed`; it SHALL count each other critical finding as `other critical`.
 - **AC-7:** WHEN the measure ends with both parts done, THE SYSTEM SHALL print the table of the Contract (rows by type and a total, shares with the 95 % Wilson interval, the counts by check, the paired counts and the exact McNemar p, the other critical findings, the stale entries, the dollars, the time, the commit and the version), write the results file without overwriting one, and exit 0.
@@ -158,12 +161,12 @@ Owner, run mark.
 
 ### Unhappy path
 
-- **AC-9:** IF the planted list or a base has a problem (unknown type, an id twice, a missing base file, a base commit that no ref of the real repository reaches, a `find` that is not exactly once at its base commit or not in lines that the base commit added, a `planted.bases` folder that git does not ignore), there is no terminal and no `--yes`, the answer is not yes, or the estimate is above `planted.maxUsd`, THEN THE SYSTEM SHALL print one line for each problem, make no copy and no call, and exit 1 (partner of AC-1 and AC-8).
+- **AC-9:** IF the planted list or a base has a problem (unknown type, an id twice, a missing base file, a base commit that no local branch and no tag of the real repository reaches, a `find` that is not exactly once at its base commit or not in lines that the base commit added, a `planted.bases` folder that git does not ignore), there is no terminal and no `--yes`, the answer is not yes, or the estimate is above `planted.maxUsd`, THEN THE SYSTEM SHALL print one line for each problem, make no copy and no call, and exit 1 (partner of AC-1 and AC-8).
 - **AC-10:** IF `planted.prepare`, `commands.lint` or `commands.test` fails on the clean copy, THEN THE SYSTEM SHALL plant no defect in the tests part and record `baseline red: <check>` with its exit code; IF the verify of a base fails on the clean copy, THEN THE SYSTEM SHALL plant no defect of that base in the tests part and record `baseline red: verify <base id>`; IF a defect is a stale entry, THEN THE SYSTEM SHALL leave it out of the tests share and name it in the table; in each case the reviewer part SHALL go on (partner of AC-3).
 - **AC-11:** IF the dollars spent plus the estimate of the next reviewer call would pass `planted.maxUsd`, or the measure has run `planted.maxMin` minutes, THEN THE SYSTEM SHALL start no next check or call, write the results file with `complete: false` and the reason `limit: <which>`, print the table of what was done, and exit 2 (partner of AC-1 and AC-7).
 - **AC-12:** IF the measure gets SIGINT or SIGTERM, or a step throws, THEN THE SYSTEM SHALL stop its child processes and wait for them, write the results file with `complete: false` and the reason, remove the copy, leave the real tree as AC-2 says, and exit 2 (partner of AC-2).
 - **AC-13:** IF a reviewer call gives no valid answer, or ends at its time limit or at the cost limit of Claude Code, THEN THE SYSTEM SHALL record `no answer` with the reason, count it in the column `no ans.`, and leave it out of the share of that condition (partner of AC-5 and AC-6).
-- **AC-14:** IF a text of a base file (its task, verify or report) or an absolute path that starts with the copy, `os.tmpdir()` or the home folder would reach the results file or the printed output, THEN THE SYSTEM SHALL write and print neither: a path inside the copy SHALL be relative to the copy, and a reason with such a path SHALL show `<copy>` or `~` in its place (partner of AC-7, AC-11 and AC-12).
+- **AC-14:** IF a text of a base file (its task, verify or report) or an absolute path that starts with the copy, `os.tmpdir()` or the home folder would reach the results file or the printed output, THEN THE SYSTEM SHALL leave that text out of the results file and out of the printed output: a path inside the copy SHALL be relative to the copy, and a reason with such a path SHALL show `<copy>` or `~` in its place (partner of AC-7, AC-11 and AC-12).
 
 ### Edge cases
 
@@ -203,11 +206,7 @@ Not in this stage for other reasons:
 
 ## Open questions
 
-- **Q1. What "no change of the switchboard" covers.** The Owner's rule says the stage changes no switchboard. The
-  codemap says a setting goes into `DEFAULTS` of `src/switchboard/run-config.ts` and into `gates.schema.json`.
-  Recommended: "switchboard" means the files of `.agents/switchboard/`; the `planted.*` keys are read in
-  `src/switchboard/run-config.ts`. Other way: no code under `src/switchboard/` changes, and the five values become flags
-  of the command with defaults in the command. Changes the Contract "Settings" only.
+None.
 
 ## Documents
 
@@ -232,7 +231,7 @@ pnpm vitest run -t "planted1 AC-"
 Each test is named `planted1 AC-<n>: <behaviour>`. Tests use a fake `claude` and small fixture repositories made with
 `fs.mkdtemp` under `os.tmpdir()`; the checks of a fixture are small scripts, never a real tool. The AC-14 test puts one
 unique marker into the task, the verify and the report of a fixture base, and finds it neither in the results file nor
-in the output. The AC-8 test reads the real `evals/planted/defects.json`. The first real measure is a run by the Owner;
+in the output. The AC-8 test reads the real `evals/planted/defects.json`. The operator or the Owner starts the first real measure;
 its first start also checks the real bases (AC-9). Its table goes into `docs/roadmap.md` (G9) and
 `docs/factory-contract.md` (row 14).
 
@@ -244,3 +243,10 @@ its first start also checks the real bases (AC-9). Its table goes into `docs/roa
   questions of the first version take the recommended answers: fixed list, 30 defects (5 per type), 10 bases, 1 try,
   $40 and 240 min, a critical finding within 3 lines. Cut for size: `--part`, `--keep`, `--list`, `planted.tries`, clean
   diffs. New AC-8: the list of 30 defects is part of the work. References checked against the code of 28/12.
+- 2026-12-28 — Review repairs. The copy takes all of `.claude/` without `.claude/tmp/` and `settings.local.json`,
+  because `commands.lint` runs `node .claude/bin/import-cycles.mjs`. AC-4: a clean run of `related` for each file
+  first (red there: `survived`, note `baseline red: related`), and a time limit gives `survived`, note
+  `related timeout`. AC-9: a base commit must be reachable from a local branch or a tag. AC-14 says plainly that the
+  text stays out of the results file and the output. Q1 answered: the rule covers only the files of
+  `.agents/switchboard/`; the `planted.*` keys are read in `src/switchboard/run-config.ts`. The operator or the Owner
+  starts the first real measure.
