@@ -129,6 +129,12 @@
     "limitUsd": 3,
     "steps": [
       {
+        "step": "checks",
+        "run": [
+          "test"
+        ]
+      },
+      {
         "step": "review",
         "role": "code-reviewer"
       }
