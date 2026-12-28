@@ -2,6 +2,15 @@
 
 import type { PlantedEntry } from "./list.js";
 
+/** One base as the parts read it: the commit, and the task text, the verify and the report of its writer. */
+export interface BaseInput {
+  id: string;
+  commit: string;
+  task: string;
+  verify: string;
+  report: string;
+}
+
 /** One finding as kept in a record: its file (relative to the copy), line and severity. Never its text. */
 export interface FindingRecord {
   file?: string;

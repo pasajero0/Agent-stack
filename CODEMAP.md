@@ -228,11 +228,15 @@ Layer: installer does not use the commands
 Layer: —
 
 - `bases.ts` — The checks of the base files of the planted list.
+- `copy.ts` — The temp copy of the real repository where the measure plants, checks and calls.
 - `list.ts` — The planted list: the type of an entry, and the checks of a list that need no base file and no git.
 - `match.ts` — The match of a finding to a planted defect.
 - `place.ts` — Pure helpers that place a text inside a file and inside a diff.
+- `plant.ts` — Plants a defect in a file of the copy: the one place of `find` is replaced by `replace`.
+- `reviewer-part.ts` — The reviewer part of the measure: each defect is planted on its base commit and the reviewer reads the diff twice.
 - `stats.ts` — The statistics of the table.
 - `table.ts` — The table of the planted measure: rows from the records, and the printed lines.
+- `tests-part.ts` — The tests part of the measure: the checks of a task on the clean copy, then on each defect alone.
 - `types.ts` — Shared types of the records of the planted measure.
 
 ### src/roles
