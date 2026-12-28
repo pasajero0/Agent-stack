@@ -483,6 +483,7 @@ existing `$schema` stays as it is.
 | protection | `sandbox` | The network of the OS sandbox for Bash. |
 | models | `routing` | Which model and effort each task runs on, by size S, M, L (low, medium, high), and for retry, risky and scout. The runner does not read it: `.agents/switchboard/roles.json` holds the model and effort of a role. |
 | run | `run` | The settings of the runner (`agent-stack start`). |
+| run | `planted` | The settings of `agent-stack planted`. `generate` does not write this key. |
 
 **Default doc layout for a monorepo** (workspaces — pnpm, npm/yarn, `go.work`, Cargo — or an `apps/` or
 `packages/` folder; e.g. api + web + contracts): project docs (specs, ADRs, guides) under `docs/`, a
