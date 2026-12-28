@@ -534,7 +534,7 @@ The settings, in `gates.json`:
 | `planted.maxUsd` | 40 | The money limit of one measure |
 | `planted.maxMin` | 240 | The time limit of one measure, in minutes |
 | `planted.lineSlack` | 3 | How many lines from the planted lines a finding may be and still count |
-| `planted.prepare` | empty | A command run once in the copy. For this repository: `pnpm install --offline --frozen-lockfile` |
+| `planted.prepare` | empty | A command run once in the copy. It must bring the dependencies, for example an install or a copy of `node_modules` |
 
 ## Limits — read before trusting it
 
