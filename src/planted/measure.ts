@@ -7,6 +7,7 @@ import { makeCopy, removeCopy, type Copy } from "./copy.js";
 import { USD_PER_CALL } from "./estimate.js";
 import type { PlantedEntry } from "./list.js";
 import { makeRedactor, redactDeep } from "./redact.js";
+import type { Redactor } from "./redact.js";
 import { repoState, writeResults, type ResultsDoc } from "./results.js";
 import { reviewerPart } from "./reviewer-part.js";
 import { buildRows, tableLines } from "./table.js";
@@ -135,7 +136,7 @@ export async function measure(input: MeasureInput): Promise<number> {
 
 interface Finish extends MeasureInput {
   clock: { now: () => number; started: number };
-  redact: (text: string) => string;
+  redact: Redactor;
   state: { commit: string; dirty: boolean };
   parts: Parts;
   reason: string | undefined;
@@ -168,11 +169,11 @@ function finish(f: Finish): number {
   } catch (e) {
     written = { error: e instanceof Error ? e.message : String(e) };
   }
-  const say = (line: string): void => f.out(f.redact(line));
+  const say = (line: string, mode: "free" | "paths" = "paths"): void => f.out(f.redact(line, mode));
   for (const line of tableLines(records, { costUsd, durationSec, commit: f.state.commit, version: toolVersion() })) say(line);
-  if (f.reason !== undefined) say(`not complete: ${f.reason}`);
+  if (f.reason !== undefined) say(`not complete: ${f.reason}`, "free");
   if ("error" in written) {
-    say(`results: not written: ${written.error}`);
+    say(`results: not written: ${written.error}`, "free");
     return 2;
   }
   say(`results: ${written.path}`);
