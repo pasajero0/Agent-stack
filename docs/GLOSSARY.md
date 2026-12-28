@@ -119,9 +119,15 @@ it here first.
   - A deep review, by subagents that the operator chat starts, runs once for a release, not after each plan. The checks
     and reviews of the runner, and CI, judge each plan.
   - Inside a run nothing changes: Review as triage holds.
-  - A model does not judge its own budget. Today the operator chat counts the errors at the end of each plan, from the
-    journals, CI and the list of findings. It writes the state into `docs/roadmap.md`, Known limits, and the retro of a
-    release repeats it. The program does not count them yet.
+  - A model does not judge its own budget. The program counts the error runs of the window in `agent-stack stats`. An
+    error run is a task run with an error stop, or a killed run. The target is `run.errorBudget` of `gates.json`,
+    default 4. The other two events, a blocker found after "done" and a red CI after a push, the operator chat still
+    counts, from the journals, CI and the list of findings. It writes the state into `docs/roadmap.md`, Known limits,
+    and the retro of a release repeats it.
+  - **Error stop** — a stop named `attempts-used`, `blocked` or `cost-limit`.
+  - **Rule question** — a stop named `old-test` or `norms`. It is no error.
+  - **Killed run** — a run whose last answer line has `kind` `aborted`, or a run with no answer line that is not the
+    run of a live lock `.claude/tmp/runs/lock`.
   - Recorded miss: defect 270. Every finding of a review went into a second plan, 26 rows with about 5 blockers, and the
     release took a second day.
 - **The harness is stack-agnostic.** Stack-specific settings live in `.claude/gates.json`; fixed checks that

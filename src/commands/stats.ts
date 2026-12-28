@@ -6,7 +6,10 @@ import { countRuns } from "../journal/stats-count.js";
 import { writeCsv } from "../journal/stats-csv.js";
 import { readRuns, type StatsRead } from "../journal/stats-read.js";
 import { tableLines } from "../journal/stats-table.js";
+import { readLock } from "../runner/lock-file.js";
+import { errorBudget } from "../switchboard/run-config.js";
 import { outOf } from "../utils/out-of.js";
+import { pidAlive } from "../utils/pid-alive.js";
 
 export interface StatsOptions {
   since?: string;
@@ -33,6 +36,12 @@ function sayNoRuns(found: StatsRead, since: string | undefined, out: (line: stri
   out(`no runs of the runner in .claude/tmp/workflow-runs/${since === undefined ? "" : ` since ${since}`}`);
 }
 
+/** The id of the run of a live lock; null with no lock, a bad lock or a dead pid. */
+function liveRunId(projectDir: string): string | null {
+  const lock = readLock(projectDir);
+  return lock !== null && pidAlive(lock.pid) ? lock.id : null;
+}
+
 export async function statsCommand(options: StatsOptions, io: StatsIo = {}): Promise<0 | 1> {
   const out = outOf(io);
   const since = options.since;
@@ -46,9 +55,15 @@ export async function statsCommand(options: StatsOptions, io: StatsIo = {}): Pro
     sayNoRuns(found, since, out);
     return 0;
   }
-  for (const l of tableLines(countRuns(found.runs), found, since)) out(l);
+  const liveId = liveRunId(projectDir);
+  const counted = countRuns(found.runs, liveId);
+  for (const l of tableLines(counted, found, since, errorBudget(projectDir))) out(l);
   if (options.csv === undefined) return 0;
-  const bad = writeCsv(options.csv, found.runs, projectDir);
+  const rows = found.runs.flatMap((run, i) => {
+    const summary = counted.summaries[i];
+    return summary === undefined ? [] : [{ run, summary }];
+  });
+  const bad = writeCsv(options.csv, rows, projectDir);
   if (bad !== null) {
     out(`error: csv not written: ${bad}`);
     return 1;

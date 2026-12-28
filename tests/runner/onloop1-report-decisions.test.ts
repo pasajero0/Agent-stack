@@ -66,7 +66,7 @@ describe("onloop1 AC-6: the decisions and the questions", () => {
     const dir = await storyRepo();
     await story(dir, [...task(1), ...task(2), reviewWith()]);
     const text = readFileSync(reportPath(dir), "utf8");
-    expect(text.split("\n").filter((l) => l.startsWith("## "))).toEqual(["## Done, point by point", "## Decisions", "## Questions and review notes", "## Warnings and what is not proven", "## To undo"]);
+    expect(text.split("\n").filter((l) => l.startsWith("## "))).toEqual(["## Done, point by point", "## Decisions", "## Questions and review notes", "## Warnings and what is not proven", "## To undo", "## Known limits"]);
     expect(part(text, "Questions and review notes")).toEqual(["- none"]);
     expect(head(text)).toContain("- open: none");
     expect(part(text, "Decisions")).toEqual([`- ${PLAN_ID} (plan), accepted: human`]);

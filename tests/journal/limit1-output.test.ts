@@ -45,25 +45,25 @@ describe("limit1 stats csv tokens", () => {
   it("limit1 AC-7: the header has the four token columns after the nine old ones", async () => {
     journal("r-20261203-090000", step(1));
     const rows = await csvRows();
-    expect(rows[0]).toBe("run,workflow,end,stops,work_seconds,wait_seconds,cost_usd,unknown_cost_steps,commits,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens");
+    expect(rows[0]).toBe("run,workflow,end,stops,work_seconds,wait_seconds,cost_usd,unknown_cost_steps,commits,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,work_minutes,code_passes");
   });
 
   it("limit1 AC-7: the four cells are the sums of the tokens of the role steps", async () => {
     journal("r-20261203-090000", role(1, { tokens: TOKENS }), role(2, { tokens: TOKENS }), step(3));
     const rows = await csvRows();
-    expect(rows[1]!.split(",").slice(9)).toEqual(["20", "40", "60", "80"]);
+    expect(rows[1]!.split(",").slice(9, 13)).toEqual(["20", "40", "60", "80"]);
   });
 
   it("limit1 AC-7: a run with no role step has 0 in all four", async () => {
     journal("r-20261203-090000", step(1), step(2));
     const rows = await csvRows();
-    expect(rows[1]!.split(",").slice(9)).toEqual(["0", "0", "0", "0"]);
+    expect(rows[1]!.split(",").slice(9, 13)).toEqual(["0", "0", "0", "0"]);
   });
 
   it("limit1 AC-7: a role step with null tokens gives unknown in all four", async () => {
     journal("r-20261203-090000", role(1, { tokens: TOKENS }), role(2, { tokens: null }));
     const rows = await csvRows();
-    expect(rows[1]!.split(",").slice(9)).toEqual(["unknown", "unknown", "unknown", "unknown"]);
+    expect(rows[1]!.split(",").slice(9, 13)).toEqual(["unknown", "unknown", "unknown", "unknown"]);
   });
 
   it("limit1 AC-7: the screen of stats has no token column", async () => {
@@ -93,7 +93,7 @@ describe("limit1 stats read tokens", () => {
     expect(line.type === "step" && line.seconds).toBe(7);
     const rows = await csvRows();
     expect(rows[1]!.split(",").slice(4, 7)).toEqual(["7", "0", "2.50"]);
-    expect(rows[1]!.split(",").slice(9)).toEqual(["unknown", "unknown", "unknown", "unknown"]);
+    expect(rows[1]!.split(",").slice(9, 13)).toEqual(["unknown", "unknown", "unknown", "unknown"]);
   });
 
   it("limit1 AC-13: valid tokens are kept with the line", () => {

@@ -210,8 +210,10 @@ Layer: journal takes switchboard
 - `stats-cost.ts` — Costs for `agent-stack stats`: the sum of the known costs, the commits, cost per run and per commit, and the steps whose cost is unknown.
 - `stats-count.ts` — Counts the runs of the runner: one summary for each run, then one group for each workflow and for all.
 - `stats-csv.ts` — The CSV of `agent-stack stats --csv`: one line per counted run, and the safe write of the file.
+- `stats-kinds.ts` — The part `stops by kind:` of `agent-stack stats`: error stops, killed runs and rule questions of each group.
 - `stats-read.ts` — Reads the journals of the runner for `agent-stack stats`: the valid lines of each counted run, the broken lines and the folders left out.
-- `stats-table.ts` — The text of `agent-stack stats`: the table, the steps green at the first attempt, the costs, the unknown costs, the lines skipped and the folders left out.
+- `stats-table.ts` — The text of `agent-stack stats`: the table, the steps green at the first attempt, the costs, the unknown costs, the task runs, the lines skipped and the folders left out.
+- `stats-task-runs.ts` — The line `task runs:` of `agent-stack stats`: the work minutes and the code passes of the task runs.
 
 ### src/mcp
 
@@ -249,6 +251,7 @@ Layer: runner takes checks, guards, journal, switchboard
 - `resume-money.ts` — `agent-stack resume --more-usd <n>`: the form of `n`, and the refusals about money.
 - `resume-trust.ts` — What `agent-stack resume` trusts the state file for.
 - `resume.ts` — The second half of `agent-stack resume`, after the checks (`resume-checks.ts`) and the lock: the run is built again from its state, and goes on from the step the options of the human point to.
+- `runs-by-key.ts` — Groups items by a key, in the order the key is first met; each group keeps its first item and each run id once, in the order met.
 - `start.ts` — The checks before the first step.
 - `state.ts` — The state of a run: `state.json` in the run folder.
 - `steps.ts` — Runs one step.

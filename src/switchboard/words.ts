@@ -19,6 +19,15 @@ export const WRITE_WORDS = ["code", "new-tests", "docs"] as const;
 
 export type WriteWord = (typeof WRITE_WORDS)[number];
 
+/** The kind of each stop: an `error` is a failure of the work; a `question` waits for a decision of a human. */
+export const STOP_KINDS: Record<StopName, "error" | "question"> = {
+  "attempts-used": "error",
+  blocked: "error",
+  "cost-limit": "error",
+  "old-test": "question",
+  norms: "question",
+};
+
 /** The same words by what they mean, so that the code of the runner names none of them as a text. */
 export const WRITE = { code: "code", tests: "new-tests", docs: "docs" } as const satisfies Record<string, WriteWord>;
 

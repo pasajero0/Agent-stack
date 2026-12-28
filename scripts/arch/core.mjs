@@ -9,6 +9,10 @@ export function walk(dir) {
   });
 }
 
+/** A copy of `base` with no GIT_* variable, so git acts on the folder it is given only. */
+export const gitEnv = (base = process.env) =>
+  Object.fromEntries(Object.entries(base).filter(([k]) => !k.startsWith("GIT_")));
+
 export const posix = (p) => p.split(path.sep).join("/");
 
 /** Sorted `.ts` files under `<root>/<sub>`, relative to root, with "/" separators. */

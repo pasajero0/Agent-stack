@@ -1,4 +1,5 @@
 /** Reads the keys of `.claude/gates.json` that the runner uses, and fills in the defaults. */
+import { isAbsolute } from "node:path";
 import { readGatesRaw } from "../shared/gates-raw.js";
 import { RunError } from "../shared/errors.js";
 import { commandName } from "../shared/command.js";
@@ -14,6 +15,7 @@ const DEFAULTS = {
   maxLoad: 40,
   loadResume: 20,
   baseBranch: "main",
+  errorBudget: 4,
 };
 
 /** The gates.json values the runner needs, with the `run` key's defaults filled in. */
@@ -145,6 +147,53 @@ function obj(o: Obj, key: string, allowNull: boolean): Obj {
   if (v === undefined || (allowNull && v === null)) return {};
   if (!isRecord(v)) throw new RunError(`gates.json ${key} must be an object; got ${JSON.stringify(v)}.`, 1);
   return v;
+}
+
+/** A list of strings under `o[key]`, or none when the value is absent or is not a list of strings. Never throws. */
+function lenientStrings(o: Obj, key: "watchedFiles"): string[] {
+  const v = o[key];
+  return Array.isArray(v) && v.every((x): x is string => typeof x === "string") ? v : [];
+}
+
+/**
+ * The value under `o[key]`, whatever it is, or undefined when absent. Never throws. The helper exists because the test of the gates
+ * schema (`tests/claude/q1-gates-schema.test.ts`, Q1 AC-4) finds a read of a key by a call form: the object, a comma, then the key name in quotes, all in
+ * round brackets. A direct read by square brackets on the object would not be found.
+ */
+function lenientValue(o: Obj, key: "errorBudget"): unknown {
+  return o[key];
+}
+
+/**
+ * `run.watchedFiles`: the files a project names for the watch of the rule files (for example the baseline of a ratchet check), as
+ * paths relative to the project root. A missing key, a value that is not a list of strings, or a gates.json that cannot be read gives
+ * none, and no error. An entry that is empty, absolute, or that leaves the project with `..` is left out.
+ */
+export function watchedFiles(projectDir: string): string[] {
+  const raw = readGatesRaw(projectDir);
+  if (!raw.ok || !isRecord(raw.value)) return [];
+  const run = raw.value["run"];
+  if (!isRecord(run)) return [];
+  return lenientStrings(run, "watchedFiles").filter((p) => p !== "" && !isAbsolute(p) && !p.startsWith("\\") && !p.split(/[\\/]/).includes(".."));
+}
+
+/**
+ * `run.errorBudget`: the target of the error budget of `agent-stack stats`, and a warning when the value is bad (then the target is the
+ * default). A missing or unreadable gates.json, a `run` that is no object, or no key gives the default and no warning. Never throws, and
+ * reads no other key.
+ */
+export function errorBudget(projectDir: string): { target: number; warning?: string } {
+  const raw = readGatesRaw(projectDir);
+  if (!raw.ok || !isRecord(raw.value)) return { target: DEFAULTS.errorBudget };
+  const run = raw.value["run"];
+  if (!isRecord(run)) return { target: DEFAULTS.errorBudget };
+  const v = lenientValue(run, "errorBudget");
+  if (v === undefined) return { target: DEFAULTS.errorBudget };
+  if (typeof v === "number" && Number.isInteger(v) && v >= 0) return { target: v };
+  return {
+    target: DEFAULTS.errorBudget,
+    warning: `warning: gates.json run.errorBudget must be a whole number of 0 or more; got ${JSON.stringify(v)}; the target is ${DEFAULTS.errorBudget}`,
+  };
 }
 
 /** Reads `.claude/gates.json` and fills the `run` defaults. An invalid value is a `RunError` (exit 1). */

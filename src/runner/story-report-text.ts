@@ -1,6 +1,7 @@
 /** The story report as Markdown text: pure, from the record of facts (`story-report-types.ts`). A text of a role or of a plan is a quote in one code span. */
 import { oneLine } from "../utils/one-line.js";
 import { decisionLines, noteLines } from "./story-report-decisions-text.js";
+import { runsByKey } from "./runs-by-key.js";
 import { span } from "./story-report-span.js";
 import type { OtherRun, StoryFacts, TaskFact, Warned } from "./story-report-types.js";
 
@@ -63,8 +64,15 @@ function undo(f: StoryFacts): string[] {
   return ["## To undo", "", `- ${whole}`, ...u.commits.map((c) => `- ${c.sha.slice(0, 7)} ${span(c.subject)}: ${c.label}`), `- before the story: plan run ${u.planCommit}; spec run ${u.specCommit}`];
 }
 
-/** The head and the five parts, in the order of the Contract. */
+/** The notes that stay as known limits: a review note, a question accepted with the run. One line for a kind and a text, with each run id once. */
+function limits(f: StoryFacts): string[] {
+  const kept = f.notes.filter((n) => n.kind === "review note" || n.kind === "question accepted with the run");
+  const lines = runsByKey(kept, (n) => JSON.stringify([n.kind, n.text]), (n) => n.run).map((g) => `- ${g.item.kind}, ${g.runs.join(", ")}: ${span(g.item.text)}`);
+  return ["## Known limits", "", ...(lines.length === 0 ? ["- none"] : lines)];
+}
+
+/** The head and the six parts, in the order of the Contract. */
 export function reportText(f: StoryFacts): string {
-  const parts = [head(f), done(f), decisionLines(f.decisions), noteLines(f.notes), warnings(f), undo(f)];
+  const parts = [head(f), done(f), decisionLines(f.decisions), noteLines(f.notes), warnings(f), undo(f), limits(f)];
   return `${parts.map((p) => p.join("\n")).join("\n\n")}\n`;
 }

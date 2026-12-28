@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { currentBranch, git, headSha, mustGit } from "../adapters/git/git.js";
+import { watchedFiles } from "../switchboard/run-config.js";
 import { shown } from "../utils/shown.js";
 import { workPaths } from "./task-paths.js";
 import { lineWorkTree } from "./work-tree.js";
@@ -30,15 +31,15 @@ const RULE_PATHS = [
 
 /** The hooks folder and three files of `info` (a role could hide its files there; the folder itself is not watched: `git gc` writes `info/refs`) of git, where git says they are (a worktree has them elsewhere). */
 function gitRulePaths(dir: string): string[] {
-  return ["hooks", "config.worktree", "info/exclude", "info/attributes", "info/sparse-checkout"].flatMap((name) => {
+  return ["hooks", "info/exclude", "info/attributes", "info/sparse-checkout"].flatMap((name) => {
     const r = git(dir, ["rev-parse", "--git-path", name]);
     return r.ok && r.stdout.trim() !== "" ? [r.stdout.trim()] : [];
   });
 }
 
-/** The config file of git, where git says it is. */
-function gitConfigPath(dir: string): string | null {
-  const r = git(dir, ["rev-parse", "--git-path", "config"]);
+/** A config file of git (`config` or `config.worktree`), where git says it is. */
+function gitConfigPath(dir: string, name: string): string | null {
+  const r = git(dir, ["rev-parse", "--git-path", name]);
   return r.ok && r.stdout.trim() !== "" ? r.stdout.trim() : null;
 }
 
@@ -58,12 +59,13 @@ function configValues(listing: string): Map<string, string[]> {
 }
 
 /**
- * One entry for each key of the git config file, named `<file> (<key>)`, so that a stop names the key. The keys are read by git itself,
+ * One entry for each key of the git config file, named `<file> (<key>)`, so that a stop names the key. It compares the keys and their
+ * values as git reads them, one entry per key, not the bytes of the file. The keys are read by git itself,
  * without the files that `include.path` names (the include line is a key and is watched). The notes of editor extensions are not
  * watched. A file that git cannot read is one entry of its bytes.
  */
-function hashGitConfig(dir: string, out: Map<string, string>): void {
-  const rel = gitConfigPath(dir);
+function hashGitConfig(dir: string, out: Map<string, string>, name = "config"): void {
+  const rel = gitConfigPath(dir, name);
   if (rel === null || !existsSync(resolve(dir, rel))) return;
   const r = git(dir, ["config", "--file", resolve(dir, rel), "--null", "--list"]);
   if (!r.ok) {
@@ -126,8 +128,10 @@ function hashLocalSettings(dir: string, out: Map<string, string>): void {
 
 export function watch(dir: string): Watched {
   const files = new Map<string, string>();
-  for (const rel of [...RULE_PATHS, ...gitRulePaths(dir)]) hashFiles(dir, rel, files);
+  // watchedFiles: the files a project names in gates.json (a baseline of a ratchet check), hashed like a rule file.
+  for (const rel of [...RULE_PATHS, ...gitRulePaths(dir), ...watchedFiles(dir)]) hashFiles(dir, rel, files);
   hashGitConfig(dir, files);
+  hashGitConfig(dir, files, "config.worktree");
   hashLocalSettings(dir, files);
   return { files, branch: currentBranch(dir), lastCommit: headSha(dir) };
 }

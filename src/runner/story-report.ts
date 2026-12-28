@@ -18,7 +18,8 @@ import type { StoryPlan, StoryTask } from "./story-plan.js";
 import { viewsOf } from "./story-views.js";
 import type { StoryState } from "./story-state.js";
 import { storyCommits, type Made } from "./story-report-git.js";
-import { runFact, type RunFact } from "./story-run-facts.js";
+import { runsByKey } from "./runs-by-key.js";
+import { runFact,type RunFact } from "./story-run-facts.js";
 import { reportText } from "./story-report-text.js";
 import type { OtherRun, StoryFacts, TaskFact, Warned, Worked } from "./story-report-types.js";
 
@@ -135,9 +136,8 @@ function problemsOf(k: Known, ids: string[], accepted: string[]): string[] {
 
 /** The same warning of more runs is one entry with all their ids. */
 function warnedOf(k: Known, ids: string[]): Warned[] {
-  const by = new Map<string, string[]>();
-  for (const id of ids) for (const w of fact(k, id).warnings) by.set(w, [...(by.get(w) ?? []), id]);
-  return [...by].map(([text, runs]) => ({ text, runs }));
+  const items = ids.flatMap((run) => fact(k, run).warnings.map((text) => ({ text, run })));
+  return runsByKey(items, (i) => i.text, (i) => i.run).map((g) => ({ text: g.item.text, runs: g.runs }));
 }
 
 const labelOf = (r: StoryRun, forgotten: boolean): string => {
