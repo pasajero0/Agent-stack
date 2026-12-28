@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.7.6 — in work
+
 ## 0.7.5 — A task runs its own test once, and two repairs of the watch on rule files
 
 - The task workflow of this repository is shorter: `code → generate → checks (lint, the test of the task, a narrow test
