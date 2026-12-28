@@ -2,10 +2,12 @@
 
 ## 0.7.5 — A task runs its own test once, and two repairs of the watch on rule files
 
-- The task workflow of this repository is shorter: `code → generate → checks (lint, the test of the task) → norms → review →
-  commit`, with three attempts. The steps `test` and `related` left the task; all tests run once, in CI, at the end of a
-  story. This is a trial of speed: the workflow is data in `.agents/switchboard/`, and no code changed for it. Each
-  workflow of this repository now has a money limit (`limitUsd`).
+- The task workflow of this repository is shorter: `code → generate → checks (lint, the test of the task, a narrow test
+  set) → norms → review → commit`, with three attempts. The step `related` left the task. `lint` now also runs the search
+  for clones and for import cycles. The narrow test set is the architecture tests and five more files; inside a story it
+  runs once, at the end of the story. All other tests run once, in CI. This is a trial of speed: the workflow is data in
+  `.agents/switchboard/`, and no code changed for it. Measured on two stories (9 tasks): 2.4 minutes for a task, before
+  the trial 16.6. Each workflow of this repository now has a money limit (`limitUsd`).
 - Fix (defect 278): the watch on rule files compares `.git/config.worktree` by its keys, not by its bytes. On Linux git
   writes this file when it makes a worktree, and before the fix every run with a worktree stopped there.
 - New key `run.watchedFiles` in `gates.json`: files or folders that the runner watches like a rule file, for example the
