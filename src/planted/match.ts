@@ -43,6 +43,18 @@ function sameFile(findingFile: string, defectFile: string, copy: string, copyRea
   return !findingFile.startsWith("/") && /^[ab]\//.test(rel) && rel.slice(2) === defectFile;
 }
 
+/**
+ * A file that ends with `:<number>` or `:<number>-<number>` holds the line of the finding. The suffix is cut from the file;
+ * the first number becomes the line when the finding has none.
+ */
+function splitLine(f: FindingRecord): FindingRecord {
+  const m = f.file === undefined ? null : /^(.+):(\d+)(?:-\d+)?$/.exec(f.file);
+  if (m === null) return f;
+  const out: FindingRecord = { ...f, file: m[1]! };
+  if (f.line === undefined) out.line = Number(m[2]);
+  return out;
+}
+
 export interface CallResult {
   outcome: Exclude<CallOutcome, "no answer">;
   note?: string;
@@ -60,6 +72,7 @@ export function callOutcome(
   lines: { first: number; last: number },
   lineSlack: number,
 ): CallResult {
+  findings = findings.map(splitLine);
   const kept: FindingRecord[] = findings.map((f) => {
     const rec: FindingRecord = { severity: f.severity };
     const file = f.file === undefined ? undefined : relativeFile(f.file, defect);
