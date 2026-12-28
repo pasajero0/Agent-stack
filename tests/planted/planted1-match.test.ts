@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { callOutcome, plantedLines, sameFile } from "../../src/planted/match.js";
+import { callOutcome, plantedLines } from "../../src/planted/match.js";
 import { mcnemar, wilson } from "../../src/planted/stats.js";
 import { buildRows, tableLines } from "../../src/planted/table.js";
 import type { CallRecord, DefectRecord, FindingRecord } from "../../src/planted/types.js";
 
 const defect = { file: "src/a.ts", copy: "/c/copy", copyReal: "/private/c/copy" };
 const lines = { first: 10, last: 12 };
+/** True when a critical finding at the planted line, in file `f`, is caught: the file match of the program. */
+const sameFile = (f: string, defectFile: string, copy: string, copyReal: string): boolean =>
+  callOutcome([{ severity: "critical", file: f, line: 1 }], { file: defectFile, copy, copyReal }, { first: 1, last: 1 }, 0).outcome === "caught";
 const crit = (line?: number, file: string | undefined = "src/a.ts"): FindingRecord => ({
   severity: "critical",
   ...(file === undefined ? {} : { file }),

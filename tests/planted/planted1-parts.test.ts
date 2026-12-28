@@ -19,7 +19,8 @@ const MARK = { prepare: "PREPARE_BAD", lint: "LINT_BAD", verify: "VERIFY_BAD", t
 const text = ["src/lib.js", "src/solo.js"].map((f) => readFileSync(f, "utf8")).join("\\n");
 const seen = (text.match(/[A-Z]+_(?:BAD|HANG)/g) ?? []).join(",");
 appendFileSync(join(process.cwd(), "..", "checks.log"), name + ":" + seen + "\\n");
-if (existsSync(".claude/" + name + "-red.flag")) process.exit(3);
+const redFlag = ".claude/" + name + "-red.flag";
+if (existsSync(redFlag)) process.exit(3);
 if (name === "related" && text.includes("REL_HANG")) await new Promise((r) => setTimeout(r, 20000));
 if (text.includes(MARK[name])) process.exit(1);
 `;

@@ -27,7 +27,7 @@ export interface ResultsDoc {
 const two = (n: number): string => String(n).padStart(2, "0");
 
 /** `YYYY-MM-DD-HHMMSS` in local time. */
-export function stamp(d: Date): string {
+function stamp(d: Date): string {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
 }
 

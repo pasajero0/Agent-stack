@@ -35,7 +35,7 @@ function relativeFile(file: string, roots: CopyRoots): string | undefined {
 }
 
 /** True when the file of a finding is the file of the defect, in any of the accepted forms. */
-export function sameFile(findingFile: string, defectFile: string, copy: string, copyReal: string): boolean {
+function sameFile(findingFile: string, defectFile: string, copy: string, copyReal: string): boolean {
   const rel = relativeFile(findingFile, { copy, copyReal });
   if (rel === undefined) return false;
   if (rel === defectFile) return true;

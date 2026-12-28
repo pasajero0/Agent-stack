@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultFiles } from "../../src/claude/switchboard-default.js";
 import { plantedCommand, type PlantedIo } from "../../src/commands/planted.js";
 import { makeRedactor } from "../../src/planted/redact.js";
-import { stamp } from "../../src/planted/results.js";
 import { toolVersion } from "../../src/shared/tool-version.js";
 import { execFileSync } from "../child-env.js";
 import { cleanFakes, fake } from "../runner/role-fixtures.js";
@@ -18,7 +17,8 @@ const REPORT_MARK = "REPORT-MARK-7731";
 const checkScript = (started: string): string => `import { existsSync, readFileSync, writeFileSync } from "node:fs";
 const name = process.argv[2];
 const text = readFileSync("src/lib.js", "utf8");
-if (existsSync(".claude/" + name + "-hang.flag")) {
+const flag = ".claude/" + name + "-hang.flag";
+if (existsSync(flag)) {
   writeFileSync(${JSON.stringify(started)}, String(process.pid));
   await new Promise((r) => setTimeout(r, 30000));
 }
@@ -223,7 +223,9 @@ describe("planted1: a whole measure", () => {
     const f = fixture();
     const first = await ran(f, { yes: true });
     expect(first.code).toBe(0);
-    const name = `${stamp(new Date(1_800_000_000_000))}.json`;
+    const at = new Date(1_800_000_000_000);
+    const two = (n: number): string => String(n).padStart(2, "0");
+    const name = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}${two(at.getSeconds())}.json`;
     expect(first.lines).toContain(`results: ${RESULTS}/${name}`);
     expect(first.lines.some((l) => l.startsWith("tests by check:"))).toBe(true);
     expect(first.lines.some((l) => l.startsWith("paired:"))).toBe(true);

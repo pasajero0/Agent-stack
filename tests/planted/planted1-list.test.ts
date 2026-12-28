@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +7,7 @@ import { baseProblems } from "../../src/planted/bases.js";
 import { addedLines, countOf, lineSpan } from "../../src/planted/place.js";
 import { plantedSettings } from "../../src/switchboard/run-config.js";
 import { RunError } from "../../src/shared/errors.js";
+import { execFileSync } from "../child-env.js";
 
 const dirs: string[] = [];
 afterEach(() => {
