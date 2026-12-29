@@ -159,7 +159,7 @@ between the steps; L3 = L2 plus the nine gates. Audit of 22/12 on `cac67899`: L1
 | G3 independent acceptance | the writer cannot see or change the checks that accept its work | no |
 | G4 evidence | each PR has a file that shows the working behaviour, not only green tests | no |
 | G5 isolation | a role works in a sandbox with no secrets and the least rights, Edit and Write included | no; the container probe ran on 24/12 (item 5), the container mode (item 10) is not built |
-| G6 stop | limits of attempts, time and money, then a human | seen live on 29/12 with the installed 0.7.5: a run with a limit of $0.05 stopped with `cost-limit` after one role call and named the command that goes on; it had spent $0.08, because the limit is checked after the answer of the model (run `r-20261229-012039` in a trial project); the second audit decides |
+| G6 stop | limits of attempts, time and money, then a human | seen live on 29/12 with the installed 0.7.5: a run with a limit of $0.05 stopped with `cost-limit` after one role call and named the command that goes on; it had spent $0.08, so a run can pass its limit by a part of one call (one probe; the size on a large task is not known) (run `r-20261229-012039` in a trial project); the second audit decides |
 | G7 record | input, version, model, steps, checks, cost and result of each run are kept | yes; the package version is in the journal since 0.7.4 (`e3ccb6f2`) |
 | G8 learning | 3 or more real failures became a check that catches the repeat | yes |
 | G9 checks are measured | the share of planted defects that the line catches is known | measured on 28/12 with one command (30 defects): the checks of a task caught 27, the reviewer 29 with the report and 28 without, both together 30; `evals/planted/results/2026-12-28-224458.json`; the second audit decides |
@@ -511,25 +511,11 @@ The story report:
   text of the question.
 
 The runner and its commands:
-- On Linux a run stops after its first role call with `blocked` and names `.git/config.worktree` (defect 278). A call
-  of Claude Code 2.1.332 makes this file there, empty, and the runner reads a new file as a changed rule file
-  (`src/guards/watch.ts`). The container probe of 24/12 showed it: 3 runs of 3 stopped, each after one paid call ($0.08
-  to $0.09). With an empty file made before the run, 8 tasks of 8 passed. By reading the code the stop comes once for
-  each new clone: the file stays, and a later start or `resume` takes a new snapshot. Nobody tried the `resume`. With
-  a new clone for each run the stop comes every time. The published 0.7.3 has the same watch. On macOS no run stopped
-  this way: 24 of 24 outside the container. Shown in one container (Docker Desktop, linux/arm64, the Bash sandbox
-  on); a Linux host and a call with the sandbox off were not tried. Repair, before the container mode: the watch reads
-  an empty `config.worktree` as absent. A test already pins that such a file with content stops the run
-  (`tests/runner/git-config-watch.test.ts`); no test covers an empty file.
 - `--allow-test` is accepted only at a stop `old-test` (`src/runner/resume-checks.ts:139`). At a stop `attempts-used`
   the run needs one more writer call only to say TEST_CONFLICT (defect 268). Repair, spec first.
 - The lines `Plan:` and `Spec:` of a task text show a file name of the acceptance mark without `shown`
   (`src/runner/story-text.ts:14`). A line break in the name of the plan folder breaks the line; rare. It is a missed part
   of AC-10 of `onloop2`.
-- A refusal of `agent-stack resume … --popup` can advise `node bin/cli.mjs resume … --popup`
-  (`src/commands/resume-popup.ts:27`), which guard-bash refuses. Only when `agent-stack` on PATH is a link to this folder.
-- After a stop `cost-limit`, a second `agent-stack story` stops with the case `open` and names only a plain `agent-stack
-  resume <run-id>` (`src/runner/story-lines.ts:85`). Only the refusal of that resume names `--more-usd`.
 - After a stop `cost-limit` the refusal of a plain `resume` names the exact amount (`src/runner/resume-money.ts:36`), and
   the spec of `limit1` writes `--more-usd <n>` there (`docs/specs/limit1/SPEC.md:141`). Repair: the spec names the choice.
 - Three points stand in the Backlog below already ("The human on the loop"): `Criteria: none` in the text of a fix run,

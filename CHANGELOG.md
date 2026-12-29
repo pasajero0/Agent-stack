@@ -2,6 +2,14 @@
 
 ## 0.7.7 — in work
 
+- A usual push of a branch while a run works does not stop the run any more. The watch on `.git/config` skips
+  `branch.<name>.merge` when it names the same branch, and `branch.<name>.remote` when it names a remote with a url in
+  that file. Every other value of these keys still stops the run.
+- When a run of a story stopped at its money limit, a second `agent-stack story` names `agent-stack resume <run-id>
+  --more-usd <n>`. Before, it named a plain `resume`, which is refused there.
+- A refused `agent-stack resume … --popup` always advises a command that starts with `agent-stack`, the only form that
+  guard-bash accepts.
+
 ## 0.7.6 — A command that measures how many planted defects the checks and the reviewer catch
 
 - New command `agent-stack planted [--yes]`. It plants defects in a temp copy and measures how many the checks of a task
