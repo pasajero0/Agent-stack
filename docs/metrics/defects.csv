@@ -285,3 +285,6 @@ format,number,date,cause,class,guarded,release,escaped
 1,284,25/12,answer-states-unchecked-fact,unverified,no,,no
 1,285,25/12,failed-step-not-stopped,slip,no,,no
 1,286,25/12,cheap-check-runs-last,process,no,,yes
+1,287,28/12,block-hits-legitimate-input,design,no,,no
+1,288,28/12,repair-hides-from-check,process,no,,no
+1,289,28/12,brief-not-checked-against-real-config,unverified,no,,no

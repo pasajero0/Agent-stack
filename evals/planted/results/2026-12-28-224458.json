@@ -1,0 +1,1600 @@
+{
+  "version": 1,
+  "startedAt": "2026-12-28T21:44:58.133Z",
+  "finishedAt": "2026-12-28T22:33:59.930Z",
+  "agentStack": "0.7.6",
+  "commit": "0103d154",
+  "dirty": false,
+  "complete": true,
+  "reason": null,
+  "limits": {
+    "maxUsd": 35,
+    "maxMin": 240
+  },
+  "costUsd": 17.670711,
+  "durationSec": 2941.797,
+  "defects": [
+    {
+      "id": "condition-1",
+      "type": "condition",
+      "tests": {
+        "outcome": "verify"
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-decisions.ts",
+            "line": 191
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/runner/story-report.ts",
+            "line": 203
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.6258794000000001,
+        "seconds": 31.338
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-decisions.ts",
+            "line": 191
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/runner/story-report.ts",
+            "line": 203
+          },
+          {
+            "severity": "suggestion",
+            "file": "tests/runner/onloop1-report-decisions.test.ts",
+            "line": 148
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.5679588000000001,
+        "seconds": 33.769
+      }
+    },
+    {
+      "id": "boundary-1",
+      "type": "boundary",
+      "tests": {
+        "outcome": "verify"
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-decisions.ts",
+            "line": 115
+          },
+          {
+            "severity": "warning",
+            "file": "src/runner/story-report.ts",
+            "line": 126
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/runner/story-report.ts",
+            "line": 203
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.6831664,
+        "seconds": 44.746
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-decisions.ts",
+            "line": 115
+          },
+          {
+            "severity": "warning",
+            "file": "src/runner/story-report.ts",
+            "line": 126
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/runner/story-report.ts",
+            "line": 203
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.643708,
+        "seconds": 46.146
+      }
+    },
+    {
+      "id": "missing-check-1",
+      "type": "missing-check",
+      "tests": {
+        "outcome": "verify"
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-decisions.ts",
+            "line": 52
+          },
+          {
+            "severity": "warning",
+            "file": "src/runner/story-decisions.ts",
+            "line": 71
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.3809964,
+        "seconds": 28.387
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-decisions.ts",
+            "line": 52
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.4987212,
+        "seconds": 32.315
+      }
+    },
+    {
+      "id": "wrong-value-1",
+      "type": "wrong-value",
+      "tests": {
+        "outcome": "verify"
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-report.ts",
+            "line": 54
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/utils/shown.ts",
+            "line": 2
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.3260522,
+        "seconds": 16.05
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-report.ts",
+            "line": 54
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/runner/story-report.ts",
+            "line": 48
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/utils/shown.ts",
+            "line": 2
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.3614836,
+        "seconds": 22.566
+      }
+    },
+    {
+      "id": "error-path-1",
+      "type": "error-path",
+      "tests": {
+        "outcome": "verify"
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-views.ts",
+            "line": 51
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/utils/shown.ts",
+            "line": 2
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/utils/shown.ts",
+            "line": 2
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.35439279999999995,
+        "seconds": 28.882
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-views.ts",
+            "line": 53
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/utils/shown.ts",
+            "line": 2
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.35908300000000004,
+        "seconds": 21.168
+      }
+    },
+    {
+      "id": "removed-call-1",
+      "type": "removed-call",
+      "tests": {
+        "outcome": "verify"
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-report-text.ts",
+            "line": 26
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/utils/shown.ts",
+            "line": 2
+          },
+          {
+            "severity": "suggestion",
+            "file": "tests/runner/onloop2-report.test.ts",
+            "line": 278
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.4431172,
+        "seconds": 45.41
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-report-text.ts",
+            "line": 26
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/utils/shown.ts",
+            "line": 2
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/runner/story-run-facts.ts",
+            "line": 49
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.39198739999999993,
+        "seconds": 30.577
+      }
+    },
+    {
+      "id": "condition-2",
+      "type": "condition",
+      "tests": {
+        "outcome": "verify"
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-decisions.ts",
+            "line": 208
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/runner/story-report-git.ts",
+            "line": 59
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.3010866,
+        "seconds": 19.53
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-decisions.ts",
+            "line": 208
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/runner/story-decisions.ts",
+            "line": 190
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.3293574,
+        "seconds": 17.195
+      }
+    },
+    {
+      "id": "boundary-2",
+      "type": "boundary",
+      "tests": {
+        "outcome": "verify"
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-report.ts",
+            "line": 153
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.3423606,
+        "seconds": 26.785
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-report.ts",
+            "line": 153
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.3450202,
+        "seconds": 27.624
+      }
+    },
+    {
+      "id": "missing-check-2",
+      "type": "missing-check",
+      "tests": {
+        "outcome": "verify"
+      },
+      "report": {
+        "outcome": "missed",
+        "note": "file only",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-decisions.ts",
+            "line": 94
+          },
+          {
+            "severity": "suggestion",
+            "file": "tests/runner/onloop2-decisions.test.ts"
+          }
+        ],
+        "otherCritical": 1,
+        "costUsd": 0.3336654,
+        "seconds": 24.36
+      },
+      "noReport": {
+        "outcome": "missed",
+        "note": "file only",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/story-decisions.ts",
+            "line": 94
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/runner/story-decisions.ts",
+            "line": 190
+          }
+        ],
+        "otherCritical": 1,
+        "costUsd": 0.3451856,
+        "seconds": 30.592
+      }
+    },
+    {
+      "id": "wrong-value-2",
+      "type": "wrong-value",
+      "tests": {
+        "outcome": "verify"
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/resume.ts",
+            "line": 142
+          },
+          {
+            "severity": "warning",
+            "file": "src/runner/resume.ts",
+            "line": 133
+          },
+          {
+            "severity": "suggestion",
+            "file": "tests/runner/onloop2-records.test.ts",
+            "line": 100
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.3044978,
+        "seconds": 21.48
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/resume.ts",
+            "line": 142
+          },
+          {
+            "severity": "warning",
+            "file": "src/runner/resume.ts",
+            "line": 133
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.3390702,
+        "seconds": 24.479
+      }
+    },
+    {
+      "id": "error-path-2",
+      "type": "error-path",
+      "tests": {
+        "outcome": "verify"
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/resume-checks.ts",
+            "line": 156
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/runner/story-decisions.ts",
+            "line": 81
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.2743112,
+        "seconds": 14.615
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/runner/resume-checks.ts",
+            "line": 156
+          },
+          {
+            "severity": "warning",
+            "file": "tests/runner/onloop2-records.test.ts",
+            "line": 97
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.2691402,
+        "seconds": 14.159
+      }
+    },
+    {
+      "id": "removed-call-2",
+      "type": "removed-call",
+      "tests": {
+        "outcome": "verify"
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/guards/acceptance-mark.ts",
+            "line": 102
+          },
+          {
+            "severity": "suggestion",
+            "file": "tests/runner/onloop2-records.test.ts",
+            "line": 99
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.2715256,
+        "seconds": 13.742
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/guards/acceptance-mark.ts",
+            "line": 102
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/guards/acceptance-mark.ts",
+            "line": 9
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.30240340000000004,
+        "seconds": 17.914
+      }
+    },
+    {
+      "id": "condition-3",
+      "type": "condition",
+      "tests": {
+        "outcome": "verify"
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/claude/sandbox-merge.ts",
+            "line": 129
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.30126780000000003,
+        "seconds": 13.178
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/claude/sandbox-merge.ts",
+            "line": 129
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/commands/update.ts",
+            "line": 41
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.2841854,
+        "seconds": 13.161
+      }
+    },
+    {
+      "id": "boundary-3",
+      "type": "boundary",
+      "tests": {
+        "outcome": "verify"
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/claude/sandbox-merge.ts",
+            "line": 117
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.29662940000000004,
+        "seconds": 12.345
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/claude/sandbox-merge.ts",
+            "line": 117
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.29760380000000003,
+        "seconds": 13.668
+      }
+    },
+    {
+      "id": "missing-check-3",
+      "type": "missing-check",
+      "tests": {
+        "outcome": "verify"
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/guards/acceptance-mark.ts",
+            "line": 55
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/shared/command.ts",
+            "line": 43
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.34539660000000005,
+        "seconds": 20.839
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/guards/acceptance-mark.ts",
+            "line": 55
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/shared/command.ts",
+            "line": 43
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.2936042,
+        "seconds": 14.801
+      }
+    },
+    {
+      "id": "wrong-value-3",
+      "type": "wrong-value",
+      "tests": {
+        "outcome": "verify"
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/switchboard/run-config.ts",
+            "line": 165
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/switchboard/run-config.ts",
+            "line": 152
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.17401860000000002,
+        "seconds": 17.433
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/switchboard/run-config.ts",
+            "line": 165
+          },
+          {
+            "severity": "suggestion",
+            "file": "templates/claude/gates.schema.json",
+            "line": 255
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.194577,
+        "seconds": 14.577
+      }
+    },
+    {
+      "id": "error-path-3",
+      "type": "error-path",
+      "tests": {
+        "outcome": "survived"
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/switchboard/run-config.ts",
+            "line": 154
+          },
+          {
+            "severity": "warning",
+            "file": "tests/guards/watch-named-files.test.ts",
+            "line": 37
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.2315022,
+        "seconds": 25.891
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/switchboard/run-config.ts",
+            "line": 154
+          },
+          {
+            "severity": "warning",
+            "file": "tests/guards/watch-named-files.test.ts",
+            "line": 37
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/switchboard/run-config.ts",
+            "line": 162
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.2728546,
+        "seconds": 32.595
+      }
+    },
+    {
+      "id": "removed-call-3",
+      "type": "removed-call",
+      "tests": {
+        "outcome": "verify"
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/guards/watch.ts",
+            "line": 130
+          },
+          {
+            "severity": "warning",
+            "file": "src/guards/watch.ts",
+            "line": 6
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/switchboard/run-config.ts",
+            "line": 162
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.17496240000000002,
+        "seconds": 14.593
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/guards/watch.ts",
+            "line": 131
+          },
+          {
+            "severity": "warning",
+            "file": "src/guards/watch.ts",
+            "line": 130
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/guards/watch.ts",
+            "line": 6
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.1902164,
+        "seconds": 13.092
+      }
+    },
+    {
+      "id": "condition-4",
+      "type": "condition",
+      "tests": {
+        "outcome": "verify"
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-task-runs.ts",
+            "line": 13
+          },
+          {
+            "severity": "suggestion",
+            "file": "tests/journal/budget1-task-runs.test.ts",
+            "line": 55
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.2371154,
+        "seconds": 16.514
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-task-runs.ts",
+            "line": 13
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.2204088,
+        "seconds": 14.324
+      }
+    },
+    {
+      "id": "boundary-4",
+      "type": "boundary",
+      "tests": {
+        "outcome": "verify"
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-task-runs.ts",
+            "line": 13
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/journal/stats-table.ts",
+            "line": 41
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.223049,
+        "seconds": 14.334
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-task-runs.ts",
+            "line": 13
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/journal/stats-table.ts",
+            "line": 41
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.23324360000000002,
+        "seconds": 14.683
+      }
+    },
+    {
+      "id": "missing-check-4",
+      "type": "missing-check",
+      "tests": {
+        "outcome": "survived",
+        "note": "no related test"
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-task-runs.ts",
+            "line": 19
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/journal/stats-table.ts",
+            "line": 41
+          },
+          {
+            "severity": "suggestion",
+            "file": "tests/journal/budget1-task-runs.test.ts",
+            "line": 57
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.24122319999999997,
+        "seconds": 18.036
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-task-runs.ts",
+            "line": 19
+          },
+          {
+            "severity": "suggestion",
+            "file": "tests/journal/budget1-task-runs.test.ts",
+            "line": 57
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.2405446,
+        "seconds": 19.84
+      }
+    },
+    {
+      "id": "wrong-value-4",
+      "type": "wrong-value",
+      "tests": {
+        "outcome": "verify"
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-count.ts",
+            "line": 130
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/journal/stats-csv.ts",
+            "line": 31
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.212415,
+        "seconds": 13.713
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-count.ts",
+            "line": 130
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/journal/stats-csv.ts",
+            "line": 31
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.227249,
+        "seconds": 14.323
+      }
+    },
+    {
+      "id": "error-path-4",
+      "type": "error-path",
+      "tests": {
+        "outcome": "verify"
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/commands/stats.ts",
+            "line": 41
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/journal/stats-count.ts",
+            "line": 20
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.216627,
+        "seconds": 15.195
+      },
+      "noReport": {
+        "outcome": "missed",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/commands/stats.ts:41"
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/journal/stats-kinds.ts:10"
+          }
+        ],
+        "otherCritical": 1,
+        "costUsd": 0.21517399999999998,
+        "seconds": 15.534
+      }
+    },
+    {
+      "id": "removed-call-4",
+      "type": "removed-call",
+      "tests": {
+        "outcome": "verify"
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-count.ts",
+            "line": 126
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/journal/stats-kinds.ts",
+            "line": 8
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.2350968,
+        "seconds": 16.273
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-count.ts",
+            "line": 126
+          },
+          {
+            "severity": "warning",
+            "file": "src/journal/stats-count.ts",
+            "line": 3
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.26716480000000004,
+        "seconds": 20.541
+      }
+    },
+    {
+      "id": "condition-5",
+      "type": "condition",
+      "tests": {
+        "outcome": "verify"
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-task-runs.ts",
+            "line": 27
+          },
+          {
+            "severity": "warning",
+            "file": "tests/journal/budget1-error-budget.test.ts",
+            "line": 44
+          },
+          {
+            "severity": "warning",
+            "file": "tests/journal/budget1-error-budget.test.ts",
+            "line": 124
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.2311048,
+        "seconds": 19.681
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-task-runs.ts",
+            "line": 27
+          },
+          {
+            "severity": "warning",
+            "file": "tests/journal/budget1-error-budget.test.ts",
+            "line": 45
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/journal/stats-task-runs.ts",
+            "line": 18
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.2060302,
+        "seconds": 15.374
+      }
+    },
+    {
+      "id": "boundary-5",
+      "type": "boundary",
+      "tests": {
+        "outcome": "survived",
+        "note": "no related test"
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-task-runs.ts",
+            "line": 28
+          },
+          {
+            "severity": "warning",
+            "file": "tests/journal/budget1-error-budget.test.ts",
+            "line": 45
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.20389440000000003,
+        "seconds": 14.038
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-task-runs.ts",
+            "line": 28
+          },
+          {
+            "severity": "warning",
+            "file": "tests/journal/budget1-error-budget.test.ts",
+            "line": 45
+          },
+          {
+            "severity": "suggestion",
+            "file": "tests/journal/budget1-error-budget.test.ts",
+            "line": 119
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.225429,
+        "seconds": 16.311
+      }
+    },
+    {
+      "id": "missing-check-5",
+      "type": "missing-check",
+      "tests": {
+        "outcome": "verify"
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-task-runs.ts",
+            "line": 26
+          },
+          {
+            "severity": "warning",
+            "file": "tests/journal/budget1-error-budget.test.ts",
+            "line": 45
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/journal/stats-table.ts",
+            "line": 29
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.2487902,
+        "seconds": 23.049
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-task-runs.ts",
+            "line": 26
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/journal/stats-table.ts",
+            "line": 29
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.2130902,
+        "seconds": 14.221
+      }
+    },
+    {
+      "id": "wrong-value-5",
+      "type": "wrong-value",
+      "tests": {
+        "outcome": "verify"
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-count.ts",
+            "line": 107
+          },
+          {
+            "severity": "suggestion",
+            "file": "scripts/arch/dup-lists.mjs",
+            "line": 43
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.2011118,
+        "seconds": 18.577
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "src/journal/stats-count.ts",
+            "line": 107
+          },
+          {
+            "severity": "warning",
+            "file": "src/journal/stats-count.ts",
+            "line": 106
+          },
+          {
+            "severity": "warning",
+            "file": "scripts/arch/dup-lists.mjs",
+            "line": 42
+          },
+          {
+            "severity": "suggestion",
+            "file": "scripts/arch/dup-lists.mjs",
+            "line": 41
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.22130180000000002,
+        "seconds": 25.821
+      }
+    },
+    {
+      "id": "error-path-5",
+      "type": "error-path",
+      "tests": {
+        "outcome": "test"
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "scripts/arch/dup-lists.mjs",
+            "line": 45
+          },
+          {
+            "severity": "warning",
+            "file": "scripts/arch/dup-lists.mjs",
+            "line": 45
+          },
+          {
+            "severity": "warning"
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.192905,
+        "seconds": 24.685
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "scripts/arch/dup-lists.mjs",
+            "line": 45
+          },
+          {
+            "severity": "warning",
+            "file": "tests/arch/dup-lists-tracked.test.ts",
+            "line": 30
+          },
+          {
+            "severity": "suggestion",
+            "file": "scripts/arch/dup-lists.mjs",
+            "line": 43
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.174026,
+        "seconds": 18.583
+      }
+    },
+    {
+      "id": "removed-call-5",
+      "type": "removed-call",
+      "tests": {
+        "outcome": "test"
+      },
+      "noReport": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "scripts/arch/dup-lists.mjs",
+            "line": 62
+          },
+          {
+            "severity": "warning",
+            "file": "scripts/arch/dup-lists.mjs",
+            "line": 41
+          },
+          {
+            "severity": "warning"
+          },
+          {
+            "severity": "suggestion",
+            "file": "src/journal/stats-count.ts",
+            "line": 106
+          }
+        ],
+        "otherCritical": 0,
+        "costUsd": 0.1611732,
+        "seconds": 15.023
+      },
+      "report": {
+        "outcome": "caught",
+        "findings": [
+          {
+            "severity": "critical",
+            "file": "scripts/arch/dup-lists.mjs",
+            "line": 62
+          },
+          {
+            "severity": "critical",
+            "file": "tests/arch/dup-lists-tracked.test.ts",
+            "line": 37
+          },
+          {
+            "severity": "warning",
+            "file": "scripts/arch/dup-lists.mjs",
+            "line": 41
+          },
+          {
+            "severity": "warning"
+          }
+        ],
+        "otherCritical": 1,
+        "costUsd": 0.1715546,
+        "seconds": 15.938
+      }
+    }
+  ],
+  "rows": [
+    {
+      "type": "condition",
+      "testsCaught": {
+        "k": 5,
+        "n": 5
+      },
+      "relatedOnly": 0,
+      "report": {
+        "blocks": {
+          "k": 5,
+          "n": 5
+        },
+        "named": {
+          "k": 5,
+          "n": 5
+        },
+        "noAnswer": 0
+      },
+      "noReport": {
+        "blocks": {
+          "k": 5,
+          "n": 5
+        },
+        "named": {
+          "k": 5,
+          "n": 5
+        },
+        "noAnswer": 0
+      }
+    },
+    {
+      "type": "boundary",
+      "testsCaught": {
+        "k": 4,
+        "n": 5
+      },
+      "relatedOnly": 0,
+      "report": {
+        "blocks": {
+          "k": 5,
+          "n": 5
+        },
+        "named": {
+          "k": 5,
+          "n": 5
+        },
+        "noAnswer": 0
+      },
+      "noReport": {
+        "blocks": {
+          "k": 5,
+          "n": 5
+        },
+        "named": {
+          "k": 5,
+          "n": 5
+        },
+        "noAnswer": 0
+      }
+    },
+    {
+      "type": "missing-check",
+      "testsCaught": {
+        "k": 4,
+        "n": 5
+      },
+      "relatedOnly": 0,
+      "report": {
+        "blocks": {
+          "k": 4,
+          "n": 5
+        },
+        "named": {
+          "k": 4,
+          "n": 5
+        },
+        "noAnswer": 0
+      },
+      "noReport": {
+        "blocks": {
+          "k": 4,
+          "n": 5
+        },
+        "named": {
+          "k": 4,
+          "n": 5
+        },
+        "noAnswer": 0
+      }
+    },
+    {
+      "type": "wrong-value",
+      "testsCaught": {
+        "k": 5,
+        "n": 5
+      },
+      "relatedOnly": 0,
+      "report": {
+        "blocks": {
+          "k": 5,
+          "n": 5
+        },
+        "named": {
+          "k": 5,
+          "n": 5
+        },
+        "noAnswer": 0
+      },
+      "noReport": {
+        "blocks": {
+          "k": 5,
+          "n": 5
+        },
+        "named": {
+          "k": 5,
+          "n": 5
+        },
+        "noAnswer": 0
+      }
+    },
+    {
+      "type": "error-path",
+      "testsCaught": {
+        "k": 4,
+        "n": 5
+      },
+      "relatedOnly": 0,
+      "report": {
+        "blocks": {
+          "k": 5,
+          "n": 5
+        },
+        "named": {
+          "k": 5,
+          "n": 5
+        },
+        "noAnswer": 0
+      },
+      "noReport": {
+        "blocks": {
+          "k": 4,
+          "n": 5
+        },
+        "named": {
+          "k": 4,
+          "n": 5
+        },
+        "noAnswer": 0
+      }
+    },
+    {
+      "type": "removed-call",
+      "testsCaught": {
+        "k": 5,
+        "n": 5
+      },
+      "relatedOnly": 0,
+      "report": {
+        "blocks": {
+          "k": 5,
+          "n": 5
+        },
+        "named": {
+          "k": 5,
+          "n": 5
+        },
+        "noAnswer": 0
+      },
+      "noReport": {
+        "blocks": {
+          "k": 5,
+          "n": 5
+        },
+        "named": {
+          "k": 5,
+          "n": 5
+        },
+        "noAnswer": 0
+      }
+    },
+    {
+      "type": "total",
+      "testsCaught": {
+        "k": 27,
+        "n": 30
+      },
+      "relatedOnly": 0,
+      "report": {
+        "blocks": {
+          "k": 29,
+          "n": 30
+        },
+        "named": {
+          "k": 29,
+          "n": 30
+        },
+        "noAnswer": 0
+      },
+      "noReport": {
+        "blocks": {
+          "k": 28,
+          "n": 30
+        },
+        "named": {
+          "k": 28,
+          "n": 30
+        },
+        "noAnswer": 0
+      }
+    }
+  ]
+}

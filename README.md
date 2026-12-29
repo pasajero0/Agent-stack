@@ -483,6 +483,7 @@ existing `$schema` stays as it is.
 | protection | `sandbox` | The network of the OS sandbox for Bash. |
 | models | `routing` | Which model and effort each task runs on, by size S, M, L (low, medium, high), and for retry, risky and scout. The runner does not read it: `.agents/switchboard/roles.json` holds the model and effort of a role. |
 | run | `run` | The settings of the runner (`agent-stack start`). |
+| run | `planted` | The settings of `agent-stack planted`. `generate` does not write this key. |
 
 **Default doc layout for a monorepo** (workspaces — pnpm, npm/yarn, `go.work`, Cargo — or an `apps/` or
 `packages/` folder; e.g. api + web + contracts): project docs (specs, ADRs, guides) under `docs/`, a
@@ -508,9 +509,32 @@ The agent cannot edit `gates.json`, `settings*.json`, `hooks/` or `bin/`, nor th
 | `agent-stack switchboard` | Check the switchboard and print one line for each workflow; `--diagram` prints Mermaid. Writes nothing |
 | `agent-stack stats` | How the runner worked, read from the journals of its runs: runs, ends, stops, steps green at the first attempt, work and wait seconds, costs. `--since <YYYY-MM-DD>`, `--csv <file>`. It changes no journal; with `--csv` it writes that one file. See [The runner](#the-runner-agent-stack-start) |
 | `agent-stack metrics` | Write three tables (`evals.csv`, `defects.csv`, `health.csv`) into `docs/metrics/`; `--out <dir>` for another folder. What each column means: [docs/metrics/README.md](docs/metrics/README.md) |
+| `agent-stack planted [--yes]` | Measure how many planted defects the checks and the reviewer catch. See [Planted defects](#planted-defects-agent-stack-planted) |
 
 The old driver was removed in 0.7.3. The last published version with it is 0.6.14 (tag `v0.6.14`); the last commit
 with it is `41751d86` (0.7.2, never tagged). To update, see [CHANGELOG.md](CHANGELOG.md), 0.7.3.
+
+### Planted defects: `agent-stack planted`
+
+`agent-stack planted [--yes]` plants each defect of `evals/planted/defects.json` alone, runs the checks of a task, and
+gives the reviewer each diff twice: with the report of the writer and without it. It prints one table, by type of
+defect, and writes a results file under `evals/planted/results/`.
+
+- **Temp copy.** All work happens in a temp copy. The real tree does not change, except the new results file.
+- **Bases.** Each defect belongs to a base: a real commit made by the runner. The bases lie outside git, in
+  `planted.bases`. The operator makes each base file by hand from the `state.json` of a finished run.
+- **Cost.** The command prints one estimate line first and asks `[y/N]`. `--yes` skips the question. It stops at
+  `planted.maxUsd`.
+
+The settings, in `gates.json`:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `planted.bases` | `.claude/tmp/planted/bases` | The folder of the base files. Git must ignore it |
+| `planted.maxUsd` | 40 | The money limit of one measure |
+| `planted.maxMin` | 240 | The time limit of one measure, in minutes |
+| `planted.lineSlack` | 3 | How many lines from the planted lines a finding may be and still count |
+| `planted.prepare` | empty | A command run once in the copy. It must bring the dependencies, for example an install or a copy of `node_modules` |
 
 ## Limits — read before trusting it
 

@@ -192,6 +192,15 @@ One row per measure of each line in `.claude/tmp/health.jsonl`, measures sorted 
 | `limit` | the limit of the measure; empty when it has none |
 | `broke` | `yes` when the measure broke its limit, else `no`; empty when not known |
 
+## Results of `agent-stack planted`
+
+`agent-stack planted` writes one file for each measure: `evals/planted/results/<YYYY-MM-DD-HHMMSS>.json`. It never
+overwrites a file. The file holds the outcome of each planted defect and the rows of the printed table.
+
+- It holds no text of a writer (no task, verify or report of a base) and no absolute path.
+- No table of `agent-stack metrics` reads these files yet.
+- The command is in the [README](../../README.md#planted-defects-agent-stack-planted).
+
 ## Sources and skipped lines
 
 - `runs.csv`, `steps.csv`, `stops.csv`, `gates.csv`, `calls.csv`, `tasks.csv` came from the run records of the driver

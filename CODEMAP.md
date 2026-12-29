@@ -33,7 +33,7 @@
 
 `bin/cli.mjs` → `dist/index.js` → `src/index.ts` → `src/cli.ts` → `src/commands`
 
-Command files wired in `src/cli.ts`: `src/commands/accept.ts`, `src/commands/clean-deprecated.ts`, `src/commands/detect.ts`, `src/commands/generate.ts`, `src/commands/init.ts`, `src/commands/mcp.ts`, `src/commands/metrics.ts`, `src/commands/resume.ts`, `src/commands/start.ts`, `src/commands/stats.ts`, `src/commands/story.ts`, `src/commands/switchboard.ts`, `src/commands/sync.ts`, `src/commands/update.ts`, `src/commands/usage.ts`.
+Command files wired in `src/cli.ts`: `src/commands/accept.ts`, `src/commands/clean-deprecated.ts`, `src/commands/detect.ts`, `src/commands/generate.ts`, `src/commands/init.ts`, `src/commands/mcp.ts`, `src/commands/metrics.ts`, `src/commands/planted.ts`, `src/commands/resume.ts`, `src/commands/start.ts`, `src/commands/stats.ts`, `src/commands/story.ts`, `src/commands/switchboard.ts`, `src/commands/sync.ts`, `src/commands/update.ts`, `src/commands/usage.ts`.
 
 ## Folders of src/
 
@@ -150,6 +150,7 @@ Layer: —
 - `metrics.ts` — `agent-stack metrics [--out <dir>]` (spec metrics1, AC-1, AC-11; metrics2, AC-1, AC-13): writes three files: evals.csv, defects.csv and health.csv.
 - `next-steps.ts` — The next-steps text that `generate` and `init` print after the harness is written.
 - `one-run.ts` — One run of the runner as a command part: the roles, the job, the lines printed for each step and for the end.
+- `planted.ts` — `agent-stack planted [--yes]`: measures the tests and the reviewer on planted defects, in a temp copy of this repository.
 - `resume-popup.ts` — `agent-stack resume --popup`: the yes of a human came in the popup of Claude Code, so no question is asked; the words of its refusals.
 - `resume.ts` — `agent-stack resume <run-id> [--comment "<text>"] [--allow-test <path>]...
 - `start.ts` — `agent-stack start <workflow> "<task text>"`: runs one task through the named workflow of the switchboard with Claude Code.
@@ -222,6 +223,26 @@ Layer: installer does not use the commands
 - `catalog.ts` — Loads the MCP server catalog from `mcp/catalog.json`.
 - `installer.ts` — Installs the chosen MCP servers through the provider, one by one, with a spinner.
 - `types.ts` — The types of an MCP server: its catalog definition and its config.
+
+### src/planted
+
+Layer: —
+
+- `bases.ts` — The checks of the base files of the planted list.
+- `copy.ts` — The temp copy of the real repository where the measure plants, checks and calls.
+- `estimate.ts` — The estimate of a planted measure: the numbers of the line the command prints before it starts.
+- `list.ts` — The planted list: the type of an entry, and the checks of a list that need no base file and no git.
+- `match.ts` — The match of a finding to a planted defect.
+- `measure.ts` — The planted measure: the copy, the tests part, the reviewer part, the table and the results file.
+- `place.ts` — Pure helpers that place a text inside a file and inside a diff.
+- `plant.ts` — Plants a defect in a file of the copy: the one place of `find` is replaced by `replace`.
+- `redact.ts` — Redaction of what the measure prints and writes: no text of a base file, no absolute path (AC-14, answer A7).
+- `results.ts` — The results file of a planted measure: `evals/planted/results/<YYYY-MM-DD-HHMMSS>.json` in the real repository.
+- `reviewer-part.ts` — The reviewer part of the measure: each defect is planted on its base commit and the reviewer reads the diff twice.
+- `stats.ts` — The statistics of the table.
+- `table.ts` — The table of the planted measure: rows from the records, and the printed lines.
+- `tests-part.ts` — The tests part of the measure: the checks of a task on the clean copy, then on each defect alone.
+- `types.ts` — Shared types of the records of the planted measure.
 
 ### src/roles
 

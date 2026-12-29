@@ -14,6 +14,7 @@ import { switchboardCommand } from "./commands/switchboard.js";
 import { statsCommand } from "./commands/stats.js";
 import { startCommand } from "./commands/start.js";
 import { storyCommand } from "./commands/story.js";
+import { plantedCommand } from "./commands/planted.js";
 import { metricsAction } from "./commands/metrics.js";
 import { toolVersion } from "./shared/tool-version.js";
 
@@ -130,6 +131,12 @@ program
   .option("--popup", "the yes was given in the popup of Claude Code (the operator chat)")
   .option("--rule-file <path>", "a changed rule file the yes goes on with; repeat it for more files; only with --popup", (v: string, all: string[]) => [...all, v], [] as string[])
   .action(async (runId: string, options) => process.exit(await resumeCommand(runId, { allowTest: options.allowTest, ...(options.popup === true ? { popup: true } : {}), ...((options.ruleFile as string[]).length > 0 ? { ruleFile: options.ruleFile as string[] } : {}),...(options.comment === undefined ? {} : { comment: options.comment }), ...(options.acceptNorm === undefined ? {} : { acceptNorm: options.acceptNorm }), ...(options.moreUsd === undefined ? {} : { moreUsd: options.moreUsd }) })));
+
+program
+  .command("planted")
+  .description("Measure the tests and the reviewer on 30 planted defects, in a temp copy of this repository; it prints an estimate first; the real tree changes only by a new results file")
+  .option("--yes", "start at once, with no question (needed when there is no terminal)")
+  .action(async (options) => process.exit(await plantedCommand(options)));
 
 program
   .command("metrics")

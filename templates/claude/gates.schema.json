@@ -260,6 +260,18 @@
         }
       },
       "x-group": "run"
+    },
+    "planted": {
+      "type": "object",
+      "description": "The settings of agent-stack planted, the check that the review finds planted defects. generate does not write this key.",
+      "properties": {
+        "bases": { "type": "string", "description": "The folder of the base files, one <id>.json for each base. git must ignore it.", "default": ".claude/tmp/planted/bases" },
+        "maxUsd": { "type": "number", "exclusiveMinimum": 0, "description": "The most money, in USD, that one planted run may spend.", "default": 40 },
+        "maxMin": { "type": "number", "exclusiveMinimum": 0, "description": "The most minutes that one planted run may take.", "default": 240 },
+        "lineSlack": { "type": "integer", "minimum": 0, "description": "The number of lines around a planted defect in which a finding still counts as found.", "default": 3 },
+        "prepare": { "type": "string", "description": "A command run once in the temp copy, before the clean checks. Empty: nothing runs.", "default": "" }
+      },
+      "x-group": "run"
     }
   }
 }
