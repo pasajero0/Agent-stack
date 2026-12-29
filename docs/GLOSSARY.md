@@ -352,6 +352,12 @@ The word "orchestrator" is not used: in the industry it names who decides the or
   base**. It ends as a stop when it is red.
 - **Fix run** — the run of the workflow named by `fix` in `story.json` that mends what a red end run found. A new end run
   follows it. One call of the command starts at most `fixes` of them.
+- **Hidden check** — a check of one criterion of the accepted spec that the writer and the reviewer of a story never see.
+  The **Acceptance writer** writes it; the built-in check `hidden` of the end run runs it, and its exit code decides.
+  Not built yet: spec `hidden1`.
+- **Acceptance writer** — the role `acceptance-writer` of `roles.json` that writes the hidden checks of a story from the
+  accepted spec, in a temp copy of the project at the commit where the story began. It never sees the new code. Not built
+  yet: spec `hidden1`.
 - **Review base** — the commit from which a role that only reads sees the work. For a usual run it is the start of the run. For
   an end run it is the last accepted commit of the plan run, so work that a human did by hand is seen too. A guard of the run
   still compares files with the start of the run. A run that goes on with **Resume** keeps its review base.
