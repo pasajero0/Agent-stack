@@ -58,11 +58,30 @@ function configValues(listing: string): Map<string, string[]> {
   return values;
 }
 
+/** True for the two usual keys of upstream tracking; see `hashGitConfig`. */
+function isTrackingKey(key: string, list: string[], values: Map<string, string[]>): boolean {
+  if (!key.startsWith("branch.") || list.length !== 1) return false;
+  const last = key.lastIndexOf(".");
+  const name = key.slice("branch.".length, last);
+  if (name === "") return false;
+  const value = list[0] as string;
+  const variable = key.slice(last + 1);
+  if (variable === "merge") return value === `refs/heads/${name}`;
+  if (variable === "remote") return values.get(`remote.${value}.url`) !== undefined;
+  return false;
+}
+
 /**
  * One entry for each key of the git config file, named `<file> (<key>)`, so that a stop names the key. It compares the keys and their
  * values as git reads them, one entry per key, not the bytes of the file. The keys are read by git itself,
  * without the files that `include.path` names (the include line is a key and is watched). The notes of editor extensions are not
  * watched. A file that git cannot read is one entry of its bytes.
+ *
+ * Two usual keys are no entry, because a push with upstream tracking (`git push -u`, also from an editor) writes them and no rule
+ * of the task changes: `branch.<name>.merge` with one value `refs/heads/<name>` (same name), and `branch.<name>.remote` with one value
+ * that is a remote whose `remote.<value>.url` is set in the same file. Every other value stays an entry (another branch, a remote with
+ * no url, a url or a path, two or more values), so a change from or to an unusual value stops the run. The name is the text between the
+ * first dot and the last dot of the key: it may hold dots and slashes, and git keeps its case.
  */
 function hashGitConfig(dir: string, out: Map<string, string>, name = "config"): void {
   const rel = gitConfigPath(dir, name);
@@ -73,7 +92,10 @@ function hashGitConfig(dir: string, out: Map<string, string>, name = "config"): 
     return;
   }
   const values = configValues(r.stdout);
-  for (const [key, list] of values) out.set(`${rel} (${key})`, sha(JSON.stringify(list)));
+  for (const [key, list] of values) {
+    if (isTrackingKey(key, list, values)) continue;
+    out.set(`${rel} (${key})`, sha(JSON.stringify(list)));
+  }
 }
 
 export interface Watched {
