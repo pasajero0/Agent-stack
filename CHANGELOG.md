@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.7.7 — in work
+
 ## 0.7.6 — A command that measures how many planted defects the checks and the reviewer catch
 
 - New command `agent-stack planted [--yes]`. It plants defects in a temp copy and measures how many the checks of a task
