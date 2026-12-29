@@ -163,16 +163,23 @@ function sayDifferences(ctx: Ctx, live: Live, views: Record<string, RunView>): v
   }
 }
 
-/** limit1 AC-15: the last run stopped with `cost-limit`, so the lines name `resume --more-usd`. */
-const moneySaid = (answer: Answer | undefined): Pick<Say, "moreMoney"> => (answer?.kind === "stop" && answer.name === "cost-limit" ? { moreMoney: true } : {});
+/**
+ * limit1 AC-15: the run stopped with `cost-limit`, so the lines name `resume --more-usd`. For the last run of this
+ * call the answer says it; an open run (stopped in an earlier call) says it in its own state, read into its view.
+ */
+function moneySaid(step: Extract<Next, { kind: "stop" }>, answer: Answer | undefined, views: Record<string, RunView>): Pick<Say, "moreMoney"> {
+  if (step.why !== "open") return answer?.kind === "stop" && answer.name === "cost-limit" ? { moreMoney: true } : {};
+  const view = step.run === undefined ? undefined : views[step.run.id];
+  return view?.kind === "open" && view.money === true ? { moreMoney: true } : {};
+}
 
 /** What the lines of a stop name: the plan, the tasks, the end run that is red, the end run a human may answer, the commit of an unsaved run. */
-function sayOf(ctx: Ctx, live: Live, step: Extract<Next, { kind: "stop" }>): Say {
+function sayOf(ctx: Ctx, live: Live, step: Extract<Next, { kind: "stop" }>, views: Record<string, RunView>): Say {
   const end = endSaid(live);
   const answerEnd = step.run?.kind === "fix" ? answerableEnd(ctx.dir, live.st.runs) : undefined;
   const answer = live.last?.answer;
   const made = answer?.kind === "done" ? (answer.commit ?? undefined) : undefined;
-  return { plan: ctx.planId, tasks: live.plan.tasks.map((t) => t.n), unsavedCommit: made, ...moneySaid(answer), ...(end === undefined ? {} : { end }), ...(answerEnd === undefined ? {} : { answerEnd }) };
+  return { plan: ctx.planId, tasks: live.plan.tasks.map((t) => t.n), unsavedCommit: made, ...moneySaid(step, answer, views), ...(end === undefined ? {} : { end }), ...(answerEnd === undefined ? {} : { answerEnd }) };
 }
 
 /** The end of the story: the lines for a stop or for a done story, and the exit code. */
@@ -183,7 +190,7 @@ function finish(ctx: Ctx, live: Live, views: Record<string, RunView>, step: Extr
     for (const l of lines) ctx.out(l);
     return 0;
   }
-  const lines = stopLines(step, sayOf(ctx, live, step));
+  const lines = stopLines(step, sayOf(ctx, live, step, views));
   ctx.out(reportLine({ dir: ctx.dir, plan: live.plan, st: live.st, views, result: stoppedText(lines) }));
   for (const l of lines) ctx.out(l);
   return step.code;
