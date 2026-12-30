@@ -189,7 +189,7 @@ export interface StepLine {
   workflow: string;
   step: string;
   attempt: number;
-  /** The role, or null for a step that runs commands or commits. */
+  /** The role of the step, or the role named by its result (the step `hidden`); null for a step that calls no role. */
   role: string | null;
   /** The program of the role. */
   agent: string | null;
