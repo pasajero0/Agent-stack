@@ -292,3 +292,4 @@ format,number,date,cause,class,guarded,release,escaped
 1,291,30/12,edge-paths-not-tried,design,yes,,no
 1,292,30/12,rule-in-two-places,process,no,,no
 1,293,30/12,repair-hides-from-check,process,no,,no
+1,294,30/12,one-fact-read-two-ways,design,yes,,no
