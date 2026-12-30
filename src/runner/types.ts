@@ -136,6 +136,8 @@ export interface Deps {
   env?: NodeJS.ProcessEnv;
   /** The folder that holds `.agent-stack/hidden`, the hidden stores. Default: the home folder; tests give a temp folder. */
   hiddenHome?: string;
+  /** The role call for another project folder and calls folder (the base copy of the hidden writer); absent: the step `hidden` has no writer part. */
+  callRoleIn?: (projectDir: string, callsDir: string) => Deps["callRole"];
 }
 
 export interface CommandRecord {

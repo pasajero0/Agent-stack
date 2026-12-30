@@ -2,7 +2,7 @@
 import { homedir } from "node:os";
 import { git } from "../adapters/git/git.js";
 import { fresh, noted } from "../guards/writes.js";
-import type { Deps, Job, Run, StepResult } from "../runner/types.js";
+import type { CallInfo, Deps, Job, Run, StepResult } from "../runner/types.js";
 import { hiddenSettings, plantedSettings, type HiddenSettings } from "../switchboard/run-config.js";
 import { ACCEPTANCE_WRITER, HIDDEN } from "../switchboard/words.js";
 import { refusal } from "./commands.js";
@@ -12,11 +12,12 @@ import { criteriaOf, judge, mapFiles, type Criterion } from "./hidden-map.js";
 import { projectKey, storeDir } from "./hidden-paths.js";
 import { fillCommand, runOnResult } from "./hidden-result.js";
 import { readStore, specHash, type Store } from "./hidden-store.js";
+import { NO_CHECK, writeStore } from "./hidden-writer.js";
 
 const blocked = (reason: string): StepResult => ({ outcome: "blocked", reason });
 
-const NO_STORE = "hidden: no complete hidden store of this story";
-const NO_CHECK = "hidden: no hidden check was written";
+const NO_STORE = "hidden: the hidden store of this story is not complete after the writer part";
+const NO_ROLE_CALL = `hidden: the runner has no role call for the step "${HIDDEN}"`;
 
 type Story = NonNullable<Job["story"]>;
 
@@ -35,17 +36,20 @@ interface Ready {
   criteria: Criterion[];
   files: { file: string; ids: string[] }[];
   marks: SetAside[];
+}
+
+/** What every part of the step needs: the run, the story, the settings and the project key. */
+interface Ctx {
+  run: Run;
+  story: Story;
+  settings: HiddenSettings;
   key: string;
 }
 
 /** The complete store whose spec is the spec at HEAD, with its criteria, its files and its set-aside entries; or the stop. */
-function ready(run: Run, story: Story, settings: HiddenSettings, deps: Deps): StepResult | Ready {
+function ready(ctx: Ctx, store: Store): StepResult | Ready {
+  const { run, story, settings } = ctx;
   const dir = run.job.projectDir;
-  const key = projectKey(dir);
-  const read = readStore(storeDir(deps.hiddenHome ?? homedir(), key, story.plan));
-  if (read.kind === "none") return blocked(NO_STORE);
-  if (read.kind === "bad") return blocked(`hidden: ${read.why}`);
-  const { store } = read;
   const spec = git(dir, ["show", `HEAD:${story.spec}`]);
   if (!spec.ok) return blocked(`hidden: the spec ${story.spec} cannot be read at HEAD: ${spec.stderr.trim()}`);
   if (specHash(spec.stdout) !== store.sha) {
@@ -61,21 +65,47 @@ function ready(run: Run, story: Story, settings: HiddenSettings, deps: Deps): St
     const refused = refusal(dir, fillCommand(settings, m.file));
     if (refused !== null) return blocked(`hidden: ${refused}`);
   }
-  return { store, criteria, files, marks: marks.entries, key };
+  return { store, criteria, files, marks: marks.entries };
 }
 
-/** The step `hidden`, run on a complete hidden store. */
+/** The complete store of the story: the stored one, or the one the writer part makes first (with the call it made); or the stop. */
+async function storeOf(ctx: Ctx, stepName: string, deps: Deps): Promise<StepResult | { store: Store; call?: CallInfo }> {
+  const { run, story, settings, key } = ctx;
+  const where = storeDir(deps.hiddenHome ?? homedir(), key, story.plan);
+  let read = readStore(where);
+  let call: CallInfo | undefined;
+  if (read.kind === "none") {
+    if (deps.callRoleIn === undefined) return blocked(NO_ROLE_CALL);
+    const written = await writeStore({ run, stepName, store: where, settings, prepare: plantedSettings(run.job.projectDir).prepare, key, story, callRoleIn: deps.callRoleIn });
+    if ("stop" in written) return written.stop;
+    call = written.call;
+    read = readStore(where);
+  }
+  if (read.kind !== "ok") return blocked(read.kind === "bad" ? `hidden: ${read.why}` : NO_STORE);
+  return { store: read.store, ...(call === undefined ? {} : { call }) };
+}
+
+/** The step `hidden`: the writer part when there is no complete store, then the run of the stored files on the result. */
 export async function hiddenStep(run: Run, stepName: string, deps: Deps): Promise<StepResult> {
-  const dir = run.job.projectDir;
-  const settings = hiddenSettings(dir);
+  const settings = hiddenSettings(run.job.projectDir);
   const why = missing(run, settings.command);
   if (why !== null) return blocked(why);
   const { story } = run.job;
   if (story === undefined) return blocked(`hidden: the step "${stepName}" runs only in the end run of a story; start it with agent-stack story <plan-run-id>`);
-  const got = ready(run, story, settings, deps);
+  const ctx = { run, story, settings, key: projectKey(run.job.projectDir) };
+  const got = await storeOf(ctx, stepName, deps);
   if ("outcome" in got) return got;
-  const { store, criteria, files, key } = got;
-  const ran = await runOnResult({ run, store, settings, prepare: plantedSettings(dir).prepare, key, plan: story.plan, files: files.map((m) => m.file) });
+  const result = await onResult(ctx, got.store);
+  return got.call === undefined ? result : { ...result, call: got.call };
+}
+
+/** The stored files run on the result, and the outcome decided by their exit codes. */
+async function onResult(ctx: Ctx, stored: Store): Promise<StepResult> {
+  const { run, story, settings, key } = ctx;
+  const got = ready(ctx, stored);
+  if ("outcome" in got) return got;
+  const { store, criteria, files } = got;
+  const ran = await runOnResult({ run, store, settings, prepare: plantedSettings(run.job.projectDir).prepare, key, plan: story.plan, files: files.map((m) => m.file) });
   if ("stop" in ran) return ran.stop;
   const mine = got.marks.filter((e) => e.spec === store.sha);
   const judged = judge({ criteria, files, ends: ran.ends, base: store.base, setAside: new Set(mine.map((e) => e.id)) });

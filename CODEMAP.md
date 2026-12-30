@@ -105,9 +105,11 @@ Layer: checks takes guards, switchboard
 - `hidden-map.ts` — The pure part of the hidden check: the criteria of a spec, the map of check files to criteria, the outcome of a file, the group of a criterion and the counts of the count line.
 - `hidden-marks.ts` — The set-aside entries of a story: `.agents/accepted/hidden-<plan-run-id>.json`, a JSON list of `{ id, reason, time, spec }`.
 - `hidden-paths.ts` — Where the hidden check keeps things: the project key, the store folders of a story, and the owner of a copy folder.
+- `hidden-prompt.ts` — The task text of the role that writes the hidden checks, and the reading of the lines `not checked` of its report; pure.
 - `hidden-result.ts` — Runs the stored hidden checks on the result: a copy at HEAD, the prepare command, the files placed, each mapped file run.
 - `hidden-step.ts` — The step `hidden` of an end run: runs the checks of a complete hidden store on the result, and decides by their exit codes, never by a role.
 - `hidden-store.ts` — The hidden store of one story (a folder outside the project): read it, and keep the output of a check run in it.
+- `hidden-writer.ts` — The writer part of the step `hidden`: a base copy at the review base, one call of acceptance-writer in it, and the store written from what it made.
 - `never-fails.ts` — AC-65: what makes a verify unable to fail, with the name the error shows.
 - `norms-run.ts` — Runs `.claude/bin/health` and keeps its whole output: `runCheck` keeps only the last lines, and a broken line may be above them.
 - `norms.ts` — The built-in run name `norms`: the harness script `.claude/bin/health` measures the files changed on the branch against the limits of gates.json.

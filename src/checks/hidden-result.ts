@@ -27,7 +27,7 @@ export interface ResultInput {
 
 export type OnResult = { ends: Record<string, FileEnd> } | { stop: StepResult };
 
-const endOf = (r: CheckRun): FileEnd => (r.timedOut === true ? "time limit" : r.exit);
+export const endOf = (r: CheckRun): FileEnd => (r.timedOut === true ? "time limit" : r.exit);
 
 /** Places each stored file under `hidden.dir` of the copy. */
 function place(input: ResultInput, repo: string): void {
@@ -39,7 +39,7 @@ function place(input: ResultInput, repo: string): void {
 }
 
 /** The check of the copy: the run of `cmd` there, with the limits and the owner mark of the run. */
-function runIn(run: Run, repo: string, cmd: string): Promise<CheckRun> {
+export function runIn(run: Run, repo: string, cmd: string): Promise<CheckRun> {
   const { checkTimeoutMin, checkSilentMin } = run.config;
   return runCheck(cmd, repo, checkTimeoutMin * 60_000, run.job.signal, { AGENT_STACK_OWNER: ownerMark(run.job.task.id) }, undefined, checkSilentMin * 60_000);
 }

@@ -52,6 +52,7 @@ export async function oneRun(what: OneRun, io: RunIo): Promise<Ran> {
   const { projectDir, out } = io;
   const folder = join(WORKFLOW_RUNS_DIR, what.id);
   const roles = claudeRoles({ projectDir, runId: what.id, callsDir: join(projectDir, folder, "calls"), ...(io.env ? { env: io.env } : {}) });
+  const callRoleIn: Deps["callRoleIn"] = (dir, callsDir) => claudeRoles({ projectDir: dir, runId: what.id, callsDir, ...(io.env ? { env: io.env } : {}) }).callRole;
   const job: Job = {
     projectDir,
     workflow: what.workflow,
@@ -71,7 +72,7 @@ export async function oneRun(what: OneRun, io: RunIo): Promise<Ran> {
     steps.push(l);
     out(stepText(l));
   };
-  const answer = await runWorkflowLocked(job, { ...roles, ...io.machine, ...(io.home === undefined ? {} : { hiddenHome: io.home }), onStart, onStep });
+  const answer = await runWorkflowLocked(job, { ...roles, callRoleIn, ...io.machine, ...(io.home === undefined ? {} : { hiddenHome: io.home }), onStart, onStep });
   const end = ending(answer, join(folder, "journal.jsonl"), what.id);
   const lines = [...end.lines, ...(steps.length > 0 ? [totalText(steps)] : [])];
   if (what.holdEnd !== true) for (const l of lines) out(l);
