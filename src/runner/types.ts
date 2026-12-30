@@ -158,6 +158,8 @@ export interface StepResult {
   commit?: string;
   /** What the call of the role of this step says about itself. */
   call?: CallInfo;
+  /** The role this step called when the step of the workflow has no role (the step `hidden`); the journal line names it. */
+  role?: string;
   /** What the role of this step asked a human. */
   questions?: string[];
   /** Notes of the rules of writes that this step made first: they go to the journal line of the step. */

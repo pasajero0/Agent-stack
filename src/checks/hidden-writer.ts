@@ -38,10 +38,13 @@ const callOf = (call: CallInfo | undefined): { call?: CallInfo } => (call === un
 
 const stopOf = (outcome: StepResult["outcome"], reason: string, call?: CallInfo): { stop: StepResult } => ({ stop: { outcome, reason, ...callOf(call) } });
 
+/** A stop after the call of the role: the journal line of the step names the role, with the call if there is one. */
+const calledStop = (outcome: StepResult["outcome"], reason: string, call?: CallInfo): { stop: StepResult } => ({ stop: { outcome, reason, role: ACCEPTANCE_WRITER, ...callOf(call) } });
+
 /** The stop of an answer that is not ok: `cost-limit` and `aborted` keep their names, every other kind is blocked. */
 function stopOfAnswer(answer: Exclude<RoleAnswer, { kind: "ok" }>): { stop: StepResult } {
   const outcome = answer.kind === "cost-limit" || answer.kind === "aborted" ? answer.kind : "blocked";
-  return stopOf(outcome, answer.reason, answer.call);
+  return calledStop(outcome, answer.reason, answer.call);
 }
 
 /** The files under `dir` that git shows as new or changed in the copy, relative to `dir`, with `/`. Regular files only. */
@@ -123,9 +126,9 @@ export async function writeStore(input: WriterInput): Promise<Written> {
     put(store, "spec.sha256", `${specHash(spec.stdout)}\n`);
     put(store, "notes.json", JSON.stringify(notChecked(answer.report)));
     const mapped = mapFiles(kept, ids).map((m) => m.file);
-    if (mapped.length === 0) return stopOf("blocked", NO_CHECK, answer.call);
+    if (mapped.length === 0) return calledStop("blocked", NO_CHECK, answer.call);
     const ran = await runBase(input, copy.repo, mapped);
-    if ("stop" in ran) return { stop: { ...ran.stop, ...callOf(answer.call) } };
+    if ("stop" in ran) return { stop: { ...ran.stop, role: ACCEPTANCE_WRITER, ...callOf(answer.call) } };
     put(store, "base.json", JSON.stringify(ran.base));
     put(store, "complete", "");
     return { call: answer.call };

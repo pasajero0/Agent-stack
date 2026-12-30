@@ -69,20 +69,22 @@ function ready(ctx: Ctx, store: Store): StepResult | Ready {
 }
 
 /** The complete store of the story: the stored one, or the one the writer part makes first (with the call it made); or the stop. */
-async function storeOf(ctx: Ctx, stepName: string, deps: Deps): Promise<StepResult | { store: Store; call?: CallInfo }> {
+async function storeOf(ctx: Ctx, stepName: string, deps: Deps): Promise<StepResult | { store: Store; call?: CallInfo; called?: true }> {
   const { run, story, settings, key } = ctx;
   const where = storeDir(deps.hiddenHome ?? homedir(), key, story.plan);
   let read = readStore(where);
   let call: CallInfo | undefined;
+  let called = false;
   if (read.kind === "none") {
     if (deps.callRoleIn === undefined) return blocked(NO_ROLE_CALL);
     const written = await writeStore({ run, stepName, store: where, settings, prepare: plantedSettings(run.job.projectDir).prepare, key, story, callRoleIn: deps.callRoleIn });
     if ("stop" in written) return written.stop;
     call = written.call;
+    called = true;
     read = readStore(where);
   }
-  if (read.kind !== "ok") return blocked(read.kind === "bad" ? `hidden: ${read.why}` : NO_STORE);
-  return { store: read.store, ...(call === undefined ? {} : { call }) };
+  if (read.kind !== "ok") return { outcome: "blocked", reason: read.kind === "bad" ? `hidden: ${read.why}` : NO_STORE, role: ACCEPTANCE_WRITER, ...(call === undefined ? {} : { call }) };
+  return { store: read.store, ...(called ? { called } : {}), ...(call === undefined ? {} : { call }) };
 }
 
 /** The step `hidden`: the writer part when there is no complete store, then the run of the stored files on the result. */
@@ -96,7 +98,7 @@ export async function hiddenStep(run: Run, stepName: string, deps: Deps): Promis
   const got = await storeOf(ctx, stepName, deps);
   if ("outcome" in got) return got;
   const result = await onResult(ctx, got.store);
-  return got.call === undefined ? result : { ...result, call: got.call };
+  return { ...result, ...(got.called === true ? { role: ACCEPTANCE_WRITER } : {}), ...(got.call === undefined ? {} : { call: got.call }) };
 }
 
 /** The stored files run on the result, and the outcome decided by their exit codes. */
