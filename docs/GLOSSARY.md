@@ -348,16 +348,17 @@ The word "orchestrator" is not used: in the industry it names who decides the or
   where it began and the tasks that a human did by hand (`--from`). Only the program writes it. Whether a task is done is read
   from the state of its run and from git, not from this file.
 - **End run** — the run of the workflow named by `end` in `story.json` (default `story-end`) that judges the whole story:
-  it has a review and may have the full tests. It writes no file and makes no commit. It sees the work from its **review
+  it has a review and may have the full tests. It writes no file of the project (the hidden store is outside it) and makes no commit. It sees the work from its **review
   base**. It ends as a stop when it is red.
 - **Fix run** — the run of the workflow named by `fix` in `story.json` that mends what a red end run found. A new end run
   follows it. One call of the command starts at most `fixes` of them.
 - **Hidden check** — a check of one criterion of the accepted spec that the writer and the reviewer of a story never see.
-  The **Acceptance writer** writes it; the built-in check `hidden` of the end run runs it, and its exit code decides.
-  Not built yet: spec `hidden1`.
+  The **Acceptance writer** writes it; the built-in check `hidden` of the end run runs it. The checks are kept in the
+  hidden store, outside the project. Each check decides by its exit code: 0 passed, 1 red, any other did not start. The
+  file of criterion `AC-<n>` holds `AC-<n>` as a whole word in its name.
 - **Acceptance writer** — the role `acceptance-writer` of `roles.json` that writes the hidden checks of a story from the
-  accepted spec, in a temp copy of the project at the commit where the story began. It never sees the new code. Not built
-  yet: spec `hidden1`.
+  accepted spec, in a temp copy of the project at the commit where the story began. It never sees the new code. It
+  writes only in the folder `hidden.dir` of that copy.
 - **Review base** — the commit from which a role that only reads sees the work. For a usual run it is the start of the run. For
   an end run it is the last accepted commit of the plan run, so work that a human did by hand is seen too. A guard of the run
   still compares files with the start of the run. A run that goes on with **Resume** keeps its review base.
