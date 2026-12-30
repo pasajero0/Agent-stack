@@ -69,6 +69,10 @@ No new ADR. Decided here, each with its reason:
   temporary index file inside the copy folder. There is no clone, no fetch, no remote, no alternates and no
   `git worktree`. Then it copies `.claude/` and `.agents/switchboard/` as `makeCopy` does, without `.claude/tmp` (run
   records and plans stay out).
+- **The base copy holds the mark of the live run.** The hooks of the harness open code only to a live run of the runner
+  on the branch (`runner_run_on_branch` in `gates-lib.sh`): the lock `.claude/tmp/runs/lock` and the file `run.json` of
+  the run. The program writes both into the base copy before the call: its own run id, its own pid, the branch of the
+  copy. They go with the copy.
 - **The result copy reuses `makeCopy`** at `HEAD`: there only the program works, so history does no harm. Both copies
   are prepared with the existing command `planted.prepare` of `.claude/gates.json`.
 - **The name of a copy folder** in `os.tmpdir()` is `agent-stack-hidden-<project key>-<plan-run-id>-<pid>-<random>`,
@@ -187,7 +191,7 @@ No new ADR. Decided here, each with its reason:
 ### Edge cases
 
 - **AC-11:** WHEN a complete hidden store exists for the story and a new end run reaches the step `hidden` (after a fix run, or after any stop and a new story command), THE SYSTEM SHALL run the same stored files on the new result, with no call of `acceptance-writer` and no new run in the base copy.
-- **AC-12:** IF the call of `acceptance-writer` ends without an answer (the cost limit of the end run, `stepTimeoutMin`, abort, no answer, `BLOCKED`), THEN THE SYSTEM SHALL keep no store file `complete`, stop the end run with the stop name it uses for that end today (`cost-limit` or `blocked`), and call the role again only at the next story command.
+- **AC-12:** IF the call of `acceptance-writer` ends without an answer (the cost limit of the end run, `stepTimeoutMin`, abort, no answer, `BLOCKED`), THEN THE SYSTEM SHALL keep no store file `complete`, stop the end run with the stop name it uses for that end today (`cost-limit` or `blocked`), and call the role again only at the next story command; the texts of the role (its report, its warnings) stay in the hidden store, and the stop line in the project gives only the kind of the stop and the path of the file that holds them.
 - **AC-13:** IF a step runs `hidden` and `hidden.command` is empty or has no `{file}`, or `roles.json` has no role `acceptance-writer`, THEN THE SYSTEM SHALL stop the end run `blocked` with one line that names the missing key, before any paid call.
 - **AC-14:** IF the spec has no criterion line, or the role writes no check file for any criterion, THEN THE SYSTEM SHALL stop the end run `blocked` with the line `hidden: no hidden check was written`, and the story is not done.
 - **AC-15:** IF the sha256 of the spec at `HEAD` differs from `spec.sha256` in the store, THEN THE SYSTEM SHALL stop the end run `blocked` with a line that names the spec file and the command `agent-stack story <plan-run-id> --new-hidden`, and make no new call; WHEN that command runs, THE SYSTEM SHALL remove the store itself and call `acceptance-writer` once in the next end run; IF the sha256 is the same, THEN THE SYSTEM SHALL exit 1, keep the store and make no call; IF the store has the file `complete` but cannot be read, THEN THE SYSTEM SHALL remove it as for a changed spec.
@@ -252,6 +256,9 @@ test, the plan names it.
 
 ## Changes
 
+- 2026-12-30 — After the first live run with the real `claude`. The hook spec-gate refused every write of the role in the
+  base copy, because the copy had no mark of a live run; the base copy gets it now. AC-12: a role that stopped wrote its
+  report, with the content of the checks, into the journal and the report of the project; now it stays in the store.
 - 2026-12-30 — Decided by the operator after the end review of the story. AC-19: a story command removes the dead
   copies of every plan run of the project, because a story that is never started again would leave its copies for ever.
   AC-15: the role gets the spec at `HEAD`, and `--new-hidden` also replaces a store that cannot be read. The folder of
