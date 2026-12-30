@@ -299,6 +299,7 @@ Layer: runner takes checks, guards, journal, switchboard
 - `story-plan.ts` — The checks before the first run of a story (story1 AC-9 to AC-12, AC-22): the accepted plan run, the branch, the switchboard and the tasks of the plan as it is in the last accepted commit.
 - `story-report-decisions-text.ts` — The parts "Decisions" and "Questions and review notes" of the story report as Markdown lines: pure, from the facts of `story-decisions.ts`.
 - `story-report-git.ts` — What git says for "To undo" of the story report: the commits of `<began>..HEAD` with the run of each, and why the range may be unusable.
+- `story-report-hidden.ts` — The hidden lines of the story report (hidden1 AC-5, AC-6): from the step lines of an end run, the lines of its step `hidden`; pure.
 - `story-report-span.ts` — The code span of the story report: the one way a text of a role, a plan or a human enters the Markdown.
 - `story-report-text.ts` — The story report as Markdown text: pure, from the record of facts (`story-report-types.ts`).
 - `story-report-types.ts` — The facts of the story report (onloop1 AC-6): one record that `story-report.ts` makes and `story-report-text.ts` turns into text.

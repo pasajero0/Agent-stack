@@ -20,6 +20,7 @@ import type { StoryState } from "./story-state.js";
 import { storyCommits, type Made } from "./story-report-git.js";
 import { runsByKey } from "./runs-by-key.js";
 import { runFact,type RunFact } from "./story-run-facts.js";
+import { hiddenLinesOf } from "./story-report-hidden.js";
 import { reportText } from "./story-report-text.js";
 import type { OtherRun, StoryFacts, TaskFact, Warned, Worked } from "./story-report-types.js";
 
@@ -120,6 +121,12 @@ function endNotRun(k: Known): StoryFacts["endNotRun"] {
     ),
   }));
   return { ran: last !== undefined, names: notRunOf(k.input.plan, steps) };
+}
+
+/** The hidden lines of the step `hidden` of the newest end run. */
+function hiddenOf(k: Known): string[] {
+  const last = k.input.st.runs.filter((r) => r.kind === "end").at(-1);
+  return last === undefined ? [] : hiddenLinesOf(fact(k, last.id).steps);
 }
 
 /** What could not be read, per run: the reason of the journal, or a journal that is missing for a run that started. */
@@ -232,6 +239,7 @@ function storyFacts(input: ReportInput): StoryFacts {
     spec: specId === null ? null : { id: specId, ...workedOf([fact(k, specId)]) },
     notRunAtEnd: notRun(plan),
     endNotRun: endNotRun(k),
+    hidden: hiddenOf(k),
     handTasks: st.byHand,
     noGuarantee: unguarded,
     problems: [...problemsOf(k, allIds, [st.plan, ...(specId === null ? [] : [specId])]), ...told.problems],
