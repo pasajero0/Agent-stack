@@ -295,3 +295,4 @@ format,number,date,cause,class,guarded,release,escaped
 1,294,30/12,one-fact-read-two-ways,design,yes,,no
 1,295,30/12,harness-part-not-tested-with-sandbox,unverified,yes,,no
 1,296,30/12,edge-paths-not-tried,design,yes,,no
+1,297,30/12,test-depends-on-machine,env,yes,,no
