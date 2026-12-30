@@ -17,6 +17,8 @@ export interface HiddenFlags {
 
 /** AC-17: before the lock and before anything is written; the line why the caller is no human, or null. */
 export function flagCaller(flags: HiddenFlags, plan: string, human: Record<string, string | undefined>): string | null {
+  if (flags.setAside !== undefined && flags.newHidden === true) return "--set-aside and --new-hidden cannot be used together; nothing is written";
+  if (flags.setAside === undefined && (flags.reason !== undefined || flags.popup === true)) return "--reason and --popup are for --set-aside only; nothing is written";
   if (flags.setAside === undefined) return null;
   return callerProblem(`agent-stack story ${plan} --set-aside ${flags.setAside} --reason "<text>"`, human, flags.popup === true);
 }
@@ -47,6 +49,12 @@ function setAside(w: Where, id: string, reason: string): string | null {
 }
 
 function newHidden(w: Where): string | null {
+  const dir = storeDir(w.home ?? homedir(), projectKey(w.dir), w.plan);
+  // A bad store (complete exists, another file cannot be read) is removed too.
+  if (readStore(dir).kind === "bad") {
+    rmSync(dir, { recursive: true, force: true });
+    return null;
+  }
   const got = complete(w);
   if ("why" in got) return `--new-hidden: ${got.why}; there is nothing to replace`;
   const spec = git(w.dir, ["show", `HEAD:${w.spec}`]);

@@ -106,8 +106,8 @@ export async function writeStore(input: WriterInput): Promise<Written> {
   const { run, store, settings, story } = input;
   const dir = run.job.projectDir;
   const commit = run.job.reviewBase ?? run.base;
-  const spec = git(dir, ["show", `${commit}:${story.spec}`]);
-  if (!spec.ok) return stopOf("blocked", `hidden: the spec ${story.spec} cannot be read at ${commit.slice(0, 12)}: ${spec.stderr.trim()}`);
+  const spec = git(dir, ["show", `HEAD:${story.spec}`]);
+  if (!spec.ok) return stopOf("blocked", `hidden: the spec ${story.spec} cannot be read at HEAD: ${spec.stderr.trim()}`);
   const ids = specAcIds(spec.stdout);
   if (ids.length === 0) return stopOf("blocked", NO_CHECK);
   const role = run.roles.get(ACCEPTANCE_WRITER);
@@ -116,6 +116,9 @@ export async function writeStore(input: WriterInput): Promise<Written> {
   mkdirSync(join(store, "calls"), { recursive: true });
   const copy = makeBaseCopy(dir, commit, copyPrefix(input.key, story.plan, process.pid));
   try {
+    // The spec is the spec at HEAD; the code in the copy stays the code of the review base.
+    mkdirSync(dirname(join(copy.repo, story.spec)), { recursive: true });
+    writeFileSync(join(copy.repo, story.spec), spec.stdout);
     const answer = await input.callRoleIn(copy.repo, join(store, "calls"))(requestOf(input, role, copy));
     if (answer.kind !== "ok") return stopOfAnswer(answer);
     const kept = changedFiles(copy.repo, settings.dir);

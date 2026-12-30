@@ -1,15 +1,16 @@
 /** hidden1 AC-10, AC-15, AC-17, AC-18: `agent-stack story --set-aside` and `--new-hidden`, who may call them, and that a role cannot write the marks. */
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ownTerminal, popupProblem } from "../../src/guards/human.js";
 import { projectKey, storeDir } from "../../src/checks/hidden-paths.js";
+import { readStore, specHash } from "../../src/checks/hidden-store.js";
 import { storyCommand, type StoryOptions } from "../../src/commands/story.js";
 import { commitFile } from "./gate-fixtures.js";
-import { quiet } from "./cycle-fixtures.js";
+import { git, quiet } from "./cycle-fixtures.js";
 import { cleanProjects, type Json } from "./fixtures.js";
 import { cleanFakes, cycle, doneWith, fake, reviewWith, roleRepo, trackClaude } from "./role-fixtures.js";
-import { AC_1_TEXT, WRITER, cleanHiddenHomes, hiddenStory, review, tell, writesValue, type HiddenStory } from "./hidden-story-fixtures.js";
+import { AC_1_TEXT, WRITER, cleanHiddenHomes, hiddenStory, review, writesValue, type HiddenStory } from "./hidden-story-fixtures.js";
 import { PLAN_ID, SPEC_PATH } from "./story-fixtures.js";
 
 afterEach(() => {
@@ -104,9 +105,46 @@ describe("hidden1 AC-15: --new-hidden", () => {
     expect(first.code).toBe(0);
     expect(existsSync(storeOf(h))).toBe(true);
     changeSpec(h);
-    const second = await call(h, [WRITER, review()], { newHidden: true });
+    // The role copies the spec file it can read in its copy to a file outside the project.
+    const seen = join(h.home, "seen-spec.txt");
+    const reads: Json = { ...WRITER, exec: `cp ${SPEC_PATH} ${seen}` };
+    const second = await call(h, [reads, review()], { newHidden: true });
+    expect(second.code).toBe(0);
     expect(second.log.filter((l) => l.prompt.includes("acceptance-writer"))).toHaveLength(1);
     expect(existsSync(join(storeOf(h), "complete"))).toBe(true);
+    const head = `${git(h.dir, "show", `HEAD:${SPEC_PATH}`)}\n`; // the helper trims the end
+    expect(readFileSync(join(storeOf(h), "spec.sha256"), "utf8").trim()).toBe(specHash(head));
+    expect(readFileSync(seen, "utf8")).toBe(head);
+    expect(head).toContain("a line more");
+  });
+
+  it("hidden1 AC-15: a bad store is removed by --new-hidden and the end run writes a new one", async () => {
+    const h = await hiddenStory();
+    await call(h, [writesValue(2), review(), WRITER, review()]);
+    writeFileSync(join(storeOf(h), "base.json"), "not json");
+    changeSpec(h);
+    const second = await call(h, [WRITER, review()], { newHidden: true });
+    expect(second.code).toBe(0);
+    expect(second.log.filter((l) => l.prompt.includes("acceptance-writer"))).toHaveLength(1);
+    expect(readStore(storeOf(h)).kind).toBe("ok");
+  });
+
+  it("hidden1 AC-15: --set-aside and --new-hidden together exit 1 and write no mark file", async () => {
+    const { h } = await blockedStory();
+    const second = await call(h, [], { setAside: "AC-1", reason: "x", newHidden: true });
+    expect(second.code).toBe(1);
+    expect(second.text).toContain("cannot be used together");
+    expect(existsSync(marksOf(h))).toBe(false);
+    expect(existsSync(join(storeOf(h), "complete"))).toBe(true);
+  });
+
+  it.each([["--reason", { reason: "x" }], ["--popup", { popup: true }]])("hidden1 AC-10: %s without --set-aside exits 1 and starts no run", async (_name, options) => {
+    const h = await hiddenStory();
+    const r = await call(h, [WRITER], options);
+    expect(r.code).toBe(1);
+    expect(r.text).toContain("for --set-aside only");
+    expect(r.log).toHaveLength(0);
+    expect(r.journals).not.toContain("story-end");
   });
 
   it("hidden1 AC-15: the same spec exits 1, keeps the store and makes no call", async () => {
