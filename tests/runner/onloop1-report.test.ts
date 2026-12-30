@@ -334,8 +334,24 @@ describe("onloop1 AC-13: what cannot be read is told, and a report that is not w
     expect(b.code).toBe(a.code);
     const warned = b.lines.filter((l) => l.startsWith("warning: the story report was not written: "));
     expect(warned).toHaveLength(1);
-    // The two projects have commits of their own, so the short shas are replaced.
-    const rest = (lines: string[]): string[] => lines.filter((l) => !l.startsWith("report: ") && !l.startsWith("warning: the story report")).map((l) => l.replace(/\b[0-9a-f]{7}\b/g, "<sha>"));
+    // The two projects have commits of their own, so the short shas are replaced. Each story measures its own
+    // seconds, so the time in a step line and in a total line is replaced by a fixed mark; the rest is compared.
+    const rest = (lines: string[]): string[] =>
+      lines
+        .filter((l) => !l.startsWith("report: ") && !l.startsWith("warning: the story report"))
+        .map((l) => l.replace(/\b[0-9a-f]{7}\b/g, "<sha>"))
+        .map((l) => (/^\s*step /.test(l) ? l.replace(/\b\d+s$/, "<time>") : l))
+        .map((l) => l.replace(/^(\s*total: )\d+s\b/, "$1<time>"));
+    // The mark replaces only the seconds: the step, the role, the result, the role calls and the cost stay.
+    expect(rest(["step review#1 code-reviewer ok 12s", "total: 3s, 2 role calls, cost $0.10"])).toEqual([
+      "step review#1 code-reviewer ok <time>",
+      "total: <time>, 2 role calls, cost $0.10",
+    ]);
+    expect(rest(["step review#1 code-reviewer ok 1s"])).not.toEqual(rest(["step review#1 code-reviewer failed 0s"]));
+    expect(rest(["total: 1s, 1 role call, cost $0"])).not.toEqual(rest(["total: 0s, 2 role calls, cost $0"]));
+    // The stories print step lines and a total line, so the mark is used on real lines.
+    expect(a.lines.some((l) => /^\s*step .* \d+s$/.test(l))).toBe(true);
+    expect(a.lines.some((l) => /^\s*total: \d+s, /.test(l))).toBe(true);
     expect(rest(b.lines)).toEqual(rest(a.lines));
     expect(b.lines.indexOf(warned[0]!)).toBe(b.lines.indexOf("story done") - 1);
     expect(existsSync(join(bad, WF, `story-${PLAN_ID}.report.md`))).toBe(true);
