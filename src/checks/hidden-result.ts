@@ -27,7 +27,7 @@ export interface ResultInput {
 
 export type OnResult = { ends: Record<string, FileEnd> } | { stop: StepResult };
 
-export const endOf = (r: CheckRun): FileEnd => (r.timedOut === true ? "time limit" : r.exit);
+const endOf = (r: CheckRun): FileEnd => (r.timedOut === true ? "time limit" : r.exit);
 
 /** Places each stored file under `hidden.dir` of the copy. */
 function place(input: ResultInput, repo: string): void {
@@ -39,9 +39,30 @@ function place(input: ResultInput, repo: string): void {
 }
 
 /** The check of the copy: the run of `cmd` there, with the limits and the owner mark of the run. */
-export function runIn(run: Run, repo: string, cmd: string): Promise<CheckRun> {
+function runIn(run: Run, repo: string, cmd: string): Promise<CheckRun> {
   const { checkTimeoutMin, checkSilentMin } = run.config;
   return runCheck(cmd, repo, checkTimeoutMin * 60_000, run.job.signal, { AGENT_STACK_OWNER: ownerMark(run.job.task.id) }, undefined, checkSilentMin * 60_000);
+}
+
+/** The red or interrupted `planted.prepare` of a copy (`where` names it in the reason) as a stop; null when it is empty or passed. */
+export async function prepareStop(run: Run, repo: string, prepare: string, where: string): Promise<StepResult | null> {
+  if (prepare.trim() === "") return null;
+  const p = await runIn(run, repo, prepare);
+  if (p.aborted === true) return { outcome: "aborted", reason: "`planted.prepare` was interrupted" };
+  if (p.exit === 0 && p.timedOut !== true) return null;
+  return { outcome: "blocked", reason: `hidden: the command planted.prepare failed in the ${where}: ${p.timedOut === true ? "time limit" : `exit ${p.exit}`}` };
+}
+
+/** Runs each file in the copy, its output in `output/<name>/` of the store. A stop for an abort. */
+export async function runFiles(run: Run, settings: HiddenSettings, files: string[], out: { repo: string; dir: string; name: string }): Promise<OnResult> {
+  const ends: Record<string, FileEnd> = {};
+  for (const rel of files) {
+    const r = await runIn(run, out.repo, fillCommand(settings, rel));
+    if (r.aborted === true) return { stop: { outcome: "aborted", reason: `the hidden check ${rel} was interrupted` } };
+    ends[rel] = endOf(r);
+    writeOutput(out.dir, out.name, rel, r.tail);
+  }
+  return { ends };
 }
 
 /** The result copy at HEAD, the prepare command, and each file. A stop for an abort or a red prepare. The copy is removed on every path. */
@@ -49,20 +70,10 @@ export async function runOnResult(input: ResultInput): Promise<OnResult> {
   const { run, store, settings } = input;
   const copy = makeCopy(run.job.projectDir, copyPrefix(input.key, input.plan, process.pid));
   try {
-    if (input.prepare.trim() !== "") {
-      const p = await runIn(run, copy.repo, input.prepare);
-      if (p.aborted === true) return { stop: { outcome: "aborted", reason: "`planted.prepare` was interrupted" } };
-      if (p.exit !== 0 || p.timedOut === true) return { stop: { outcome: "blocked", reason: `hidden: the command planted.prepare failed in the result copy: ${p.timedOut === true ? "time limit" : `exit ${p.exit}`}` } };
-    }
+    const prepared = await prepareStop(run, copy.repo, input.prepare, "result copy");
+    if (prepared !== null) return { stop: prepared };
     place(input, copy.repo);
-    const ends: Record<string, FileEnd> = {};
-    for (const rel of input.files) {
-      const r = await runIn(run, copy.repo, fillCommand(settings, rel));
-      if (r.aborted === true) return { stop: { outcome: "aborted", reason: `the hidden check ${rel} was interrupted` } };
-      ends[rel] = endOf(r);
-      writeOutput(store.dir, run.job.task.id, rel, r.tail);
-    }
-    return { ends };
+    return await runFiles(run, settings, input.files, { repo: copy.repo, dir: store.dir, name: run.job.task.id });
   } finally {
     removeCopy(copy);
   }

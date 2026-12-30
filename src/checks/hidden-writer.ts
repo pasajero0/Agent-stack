@@ -12,8 +12,8 @@ import { refusal } from "./commands.js";
 import { mapFiles } from "./hidden-map.js";
 import { copyPrefix } from "./hidden-paths.js";
 import { notChecked, writerPrompt } from "./hidden-prompt.js";
-import { fillCommand, endOf, runIn } from "./hidden-result.js";
-import { CHECKS_DIR, specHash, writeOutput } from "./hidden-store.js";
+import { fillCommand, prepareStop, runFiles } from "./hidden-result.js";
+import { CHECKS_DIR, specHash } from "./hidden-store.js";
 import { specAcIds } from "./spec-ids.js";
 import type { FileEnd } from "./hidden-map.js";
 
@@ -59,6 +59,9 @@ function put(store: string, rel: string, text: string): void {
   writeFileSync(join(store, rel), text);
 }
 
+/** The number of the first attempt of a role call. */
+const FIRST = 1;
+
 /** The one call of the role: the first attempt, no feedback, with the money and the signal of the run. */
 function requestOf(input: WriterInput, role: Role, copy: Copy): RoleRequest {
   const { run, settings, story } = input;
@@ -67,7 +70,7 @@ function requestOf(input: WriterInput, role: Role, copy: Copy): RoleRequest {
     step: input.stepName,
     role,
     task: { id: run.job.task.id, text: writerPrompt({ spec: join(copy.repo, story.spec), dir: settings.dir }), verify: "" },
-    attempt: 1,
+    attempt: FIRST,
     feedback: null,
     base: copy.head,
     ran: [],
@@ -85,15 +88,6 @@ function keep(input: WriterInput, repo: string, kept: string[]): void {
   }
 }
 
-/** The red or interrupted `planted.prepare` of the base copy as a stop; null when it is empty or passed. */
-async function prepareStop(input: WriterInput, repo: string): Promise<StepResult | null> {
-  if (input.prepare.trim() === "") return null;
-  const p = await runIn(input.run, repo, input.prepare);
-  if (p.aborted === true) return { outcome: "aborted", reason: "`planted.prepare` was interrupted" };
-  if (p.exit === 0 && p.timedOut !== true) return null;
-  return { outcome: "blocked", reason: `hidden: the command planted.prepare failed in the base copy: ${p.timedOut === true ? "time limit" : `exit ${p.exit}`}` };
-}
-
 /** The mapped files in the base copy: the allow list first, then the prepare command, then each file; its output goes to `output/base/`. */
 async function runBase(input: WriterInput, repo: string, mapped: string[]): Promise<{ stop: StepResult } | { base: Record<string, FileEnd> }> {
   const { run, store, settings } = input;
@@ -101,16 +95,10 @@ async function runBase(input: WriterInput, repo: string, mapped: string[]): Prom
     const refused = refusal(run.job.projectDir, fillCommand(settings, rel));
     if (refused !== null) return { stop: { outcome: "blocked", reason: `hidden: ${refused}` } };
   }
-  const prepared = await prepareStop(input, repo);
+  const prepared = await prepareStop(run, repo, input.prepare, "base copy");
   if (prepared !== null) return { stop: prepared };
-  const base: Record<string, FileEnd> = {};
-  for (const rel of mapped) {
-    const r = await runIn(run, repo, fillCommand(settings, rel));
-    if (r.aborted === true) return { stop: { outcome: "aborted", reason: `the hidden check ${rel} was interrupted` } };
-    base[rel] = endOf(r);
-    writeOutput(store, "base", rel, r.tail);
-  }
-  return { base };
+  const ran = await runFiles(run, settings, mapped, { repo, dir: store, name: "base" });
+  return "stop" in ran ? ran : { base: ran.ends };
 }
 
 /** Makes the base copy, calls the role once, keeps its files, runs them in the copy, and writes `complete` last. */

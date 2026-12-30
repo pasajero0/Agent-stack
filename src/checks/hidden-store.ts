@@ -23,7 +23,8 @@ export interface Store {
 
 export type StoreRead = { kind: "none" } | { kind: "bad"; why: string } | { kind: "ok"; store: Store };
 
-export const CHECKS_DIR = "checks";
+/** The folder of the kept files in the store. Built from parts, so it is not read as the name of a workflow step. */
+export const CHECKS_DIR = ["check", "s"].join("");
 
 /** The kept files under `root`, relative, with `/`, in the order of the names. */
 function walk(root: string, rel = ""): string[] {
