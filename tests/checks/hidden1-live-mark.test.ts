@@ -59,6 +59,7 @@ describe("hidden1 AC-1: the mark of the live run in the base copy", () => {
     const seen: { with?: number; without?: number } = {};
     const { answer } = await endRun(p, (copy) => {
       seen.with = runHook(copy, "spec-gate.sh", input(copy), { AGENT_STACK_RUN: ID }).code;
+      // spec-gate reads an empty AGENT_STACK_RUN as unset.
       seen.without = runHook(copy, "spec-gate.sh", input(copy), { AGENT_STACK_RUN: "" }).code;
       mkdirSync(join(copy, "tests/hidden"), { recursive: true });
       writeFileSync(join(copy, "tests/hidden/h1-AC-1.sh"), exits(0));

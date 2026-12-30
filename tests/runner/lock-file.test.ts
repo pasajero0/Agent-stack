@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { acquireLock, readLock, releaseLock, takeOverLock } from "../../src/runner/lock-file.js";
+import { readLock, releaseLock, takeOverLock } from "../../src/runner/lock-file.js";
+import { acquireLock } from "../../src/shared/run-mark.js";
 import { RunError } from "../../src/shared/errors.js";
 
 /** When set, the next hard link fails with this code; else linkSync is the real one. */

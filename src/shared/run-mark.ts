@@ -9,9 +9,19 @@ import { RunError } from "./errors.js";
 import { isRunId } from "./run-id.js";
 
 /** The runs folder of the project and the lock in it; the hooks read the same paths. */
-const runsRoot = (projectDir: string): string => join(projectDir, ".claude", "tmp", "runs");
+export const runsRoot = (projectDir: string): string => join(projectDir, ".claude", "tmp", "runs");
 
-const runFileOf = (projectDir: string, id: string): string => join(projectDir, ".claude", "tmp", "workflow-runs", id, "run.json");
+export const lockPath = (projectDir: string): string => join(runsRoot(projectDir), "lock");
+
+export const runFileOf = (projectDir: string, id: string): string => join(projectDir, ".claude", "tmp", "workflow-runs", id, "run.json");
+
+/** Throws a RunError when the id is not of the form r-<yyyymmdd>-<hhmmss>. */
+export function checkId(id: string): void {
+  if (!isRunId(id)) throw new RunError(`Bad run id ${JSON.stringify(id)}: expected r-<yyyymmdd>-<hhmmss>.`, 1);
+}
+
+/** Does the error carry this errno code (for example EEXIST)? */
+export const isCode = (e: unknown, code: string): boolean => e instanceof Error && (e as NodeJS.ErrnoException).code === code;
 
 /**
  * Creates the lock atomically: the full `{id, pid}` goes to a temp file that is then hard-linked to
@@ -19,15 +29,15 @@ const runFileOf = (projectDir: string, id: string): string => join(projectDir, "
  * False when a lock already exists.
  */
 export function acquireLock(projectDir: string, id: string, pid: number): boolean {
-  if (!isRunId(id)) throw new RunError(`Bad run id ${JSON.stringify(id)}: expected r-<yyyymmdd>-<hhmmss>.`, 1);
+  checkId(id);
   mkdirSync(runsRoot(projectDir), { recursive: true });
   const tmp = join(runsRoot(projectDir), `lock.${pid}.tmp`);
   writeFileSync(tmp, JSON.stringify({ id, pid }));
   try {
-    linkSync(tmp, join(runsRoot(projectDir), "lock"));
+    linkSync(tmp, lockPath(projectDir));
     return true;
   } catch (e) {
-    if (e instanceof Error && (e as NodeJS.ErrnoException).code === "EEXIST") return false;
+    if (isCode(e, "EEXIST")) return false;
     throw e;
   } finally {
     rmSync(tmp, { force: true });

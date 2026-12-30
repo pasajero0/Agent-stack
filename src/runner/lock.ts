@@ -6,17 +6,15 @@ import { existsSync, mkdirSync, readFileSync, rmSync, rmdirSync, writeFileSync }
 import { join } from "node:path";
 import { currentBranch } from "../adapters/git/git.js";
 import { isRunId } from "../shared/run-id.js";
-import { writeRunFile } from "../shared/run-mark.js";
+import { acquireLock, runFileOf, runsRoot, writeRunFile } from "../shared/run-mark.js";
 import { pidAlive } from "../utils/pid-alive.js";
-import { acquireLock, readLock, releaseLock, takeOverLock } from "./lock-file.js";
+import { readLock, releaseLock, takeOverLock } from "./lock-file.js";
 import { runWorkflow } from "./cycle.js";
 import { cleanDead, startAwake } from "../guards/machine.js";
 import { resumeWorkflow } from "./resume.js";
 import { planProblems, type ResumePlan } from "./resume-checks.js";
 import { WORKFLOW_RUNS_DIR, runFolder } from "../journal/run-folder.js";
 import type { Answer, Deps, Job } from "./types.js";
-
-const runFileOf = (dir: string, id: string): string => join(runFolder(dir, id), "run.json");
 
 const refuse = (...reasons: string[]): Answer => ({ kind: "refused", reasons });
 
@@ -85,7 +83,7 @@ function take(dir: string, id: string, deps: Deps): Taken {
   const alive = pidAlive(lock.pid);
   const ofLine = existsSync(runFileOf(dir, lock.id));
   // A run of the runner that took the lock a moment ago has no run file yet; a driver of 0.7.2 had its folder from the start.
-  const ofDriver = existsSync(join(dir, ".claude", "tmp", "runs", lock.id, "run.json"));
+  const ofDriver = existsSync(join(runsRoot(dir), lock.id, "run.json"));
   if (alive && (ofLine || !ofDriver)) return { ok: false, answer: working(lock.id, lock.pid) };
   if (!ofLine) {
     const who = `the lock of run ${lock.id} (pid ${lock.pid})`;

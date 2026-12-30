@@ -6,21 +6,8 @@ import { linkSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { RunError } from "../shared/errors.js";
 import { isRunId } from "../shared/run-id.js";
-import { acquireLock } from "../shared/run-mark.js";
+import { acquireLock, checkId, isCode, lockPath, runsRoot } from "../shared/run-mark.js";
 import { isRecord } from "../utils/is-record.js";
-
-const runsRoot = (projectDir: string): string => join(projectDir, ".claude", "tmp", "runs");
-
-function checkId(id: string): void {
-  if (!isRunId(id)) throw new RunError(`Bad run id ${JSON.stringify(id)}: expected r-<yyyymmdd>-<hhmmss>.`, 1);
-}
-
-const lockPath = (projectDir: string): string => join(runsRoot(projectDir), "lock");
-
-const isCode = (e: unknown, code: string): boolean => e instanceof Error && (e as NodeJS.ErrnoException).code === code;
-
-/** The writer of the lock is in `src/shared/run-mark.ts`, so the step `hidden` can use it too. */
-export { acquireLock };
 
 /**
  * `--resume` taking over an interrupted run's lock, compare-and-swap style. `seen` is the lock the caller
