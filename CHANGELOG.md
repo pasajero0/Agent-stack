@@ -9,6 +9,15 @@
   --more-usd <n>`. Before, it named a plain `resume`, which is refused there.
 - A refused `agent-stack resume … --popup` always advises a command that starts with `agent-stack`, the only form that
   guard-bash accepts.
+- New built-in check `hidden` for the end workflow of a story. The new role `acceptance-writer` writes one check file for
+  each criterion of the accepted spec, in a temp copy of the project without the new code. The program runs the files
+  there and on the result, and only their exit codes decide. A red check makes the end run red; the fix run and the
+  report get the number and the text of the criterion, not the check. The checks are kept outside the project, in
+  `~/.agent-stack/hidden/`. A role can still read that folder: roles are not isolated yet.
+- New flags of `agent-stack story`: `--set-aside AC-<n> --reason "<text>"` sets a hidden check aside, with the reason in
+  the report; `--new-hidden` replaces the checks after a changed spec.
+- New keys in `gates.json`: `hidden.command` and `hidden.dir`. `generate` does not add the step `hidden`: a project turns
+  it on by hand. A version before 0.7.7 refuses a switchboard with this step.
 
 ## 0.7.6 — A command that measures how many planted defects the checks and the reviewer catch
 
