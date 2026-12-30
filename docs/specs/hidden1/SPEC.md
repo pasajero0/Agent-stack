@@ -61,6 +61,9 @@ No new ADR. Decided here, each with its reason:
     `restore` and `checkoutDetached` and imports the rest from there.
 - **The start commit is the review base of the end run** (the last accepted commit of the plan run), not `began` of
   the story state. With `--from`, tasks done by hand can come before `began`.
+- **The spec is the spec at `HEAD`.** The program puts its text into the base copy before the call, and
+  `spec.sha256` is made from that text. The code in the base copy stays the code of the start commit. So `--new-hidden`
+  after a changed spec gives checks of the new spec, and the next end run does not stop again.
 - **The base copy has no history.** `makeCopy` runs `git clone`, and a clone brings every later commit with it. The
   base copy is a new git repository with one commit. The program fills it from the tree of the start commit through a
   temporary index file inside the copy folder. There is no clone, no fetch, no remote, no alternates and no
@@ -112,7 +115,7 @@ No new ADR. Decided here, each with its reason:
   for example `tests/hidden/hidden1-AC-3.test.ts`. Other files in `hidden.dir` are helpers: kept and placed, mapped to
   no criterion. Files outside `hidden.dir` are not kept.
 - **Hidden store:** `<home>/.agent-stack/hidden/<project key>/<plan-run-id>/`. The project key is the first 12 hex
-  characters of the sha256 of the real path of the project. It holds `checks/` (the files), `spec.sha256`, the exit
+  characters of the sha256 of the real path of the project. It holds `kept/` (the files), `spec.sha256`, the exit
   codes in the base copy, the call record of the role, the output of every check, and the file `complete`, written
   last.
 - **Set-aside:** `agent-stack story <plan-run-id> --set-aside AC-<n> --reason "<text>" [--popup]` adds an entry to
@@ -187,11 +190,11 @@ No new ADR. Decided here, each with its reason:
 - **AC-12:** IF the call of `acceptance-writer` ends without an answer (the cost limit of the end run, `stepTimeoutMin`, abort, no answer, `BLOCKED`), THEN THE SYSTEM SHALL keep no store file `complete`, stop the end run with the stop name it uses for that end today (`cost-limit` or `blocked`), and call the role again only at the next story command.
 - **AC-13:** IF a step runs `hidden` and `hidden.command` is empty or has no `{file}`, or `roles.json` has no role `acceptance-writer`, THEN THE SYSTEM SHALL stop the end run `blocked` with one line that names the missing key, before any paid call.
 - **AC-14:** IF the spec has no criterion line, or the role writes no check file for any criterion, THEN THE SYSTEM SHALL stop the end run `blocked` with the line `hidden: no hidden check was written`, and the story is not done.
-- **AC-15:** IF the sha256 of the spec at `HEAD` differs from `spec.sha256` in the store, THEN THE SYSTEM SHALL stop the end run `blocked` with a line that names the spec file and the command `agent-stack story <plan-run-id> --new-hidden`, and make no new call; WHEN that command runs, THE SYSTEM SHALL remove the store itself and call `acceptance-writer` once in the next end run; IF the sha256 is the same, THEN THE SYSTEM SHALL exit 1, keep the store and make no call.
+- **AC-15:** IF the sha256 of the spec at `HEAD` differs from `spec.sha256` in the store, THEN THE SYSTEM SHALL stop the end run `blocked` with a line that names the spec file and the command `agent-stack story <plan-run-id> --new-hidden`, and make no new call; WHEN that command runs, THE SYSTEM SHALL remove the store itself and call `acceptance-writer` once in the next end run; IF the sha256 is the same, THEN THE SYSTEM SHALL exit 1, keep the store and make no call; IF the store has the file `complete` but cannot be read, THEN THE SYSTEM SHALL remove it as for a changed spec.
 - **AC-16:** WHEN the end workflow has no step that runs `hidden`, THE SYSTEM SHALL run the story as today: no copy, no role call, no `hidden` line in the report, no hidden store; and a workflow other than the end workflow that runs `hidden` is a mistake of the switchboard rules.
 - **AC-17:** IF `agent-stack story <plan-run-id> --set-aside AC-<n>` is started with a variable of a run set (`AGENT_STACK_RUN` or `AGENT_STACK_OWNER`), or with `CLAUDECODE` and no `--popup`, THEN THE SYSTEM SHALL exit 1 with the line of `ownTerminal` or `popupProblem` (`src/guards/human.ts`) and write nothing.
 - **AC-18:** IF a role writes or changes `.agents/accepted/hidden-<plan-run-id>.json` during a run of the story (for example with Edit or Write in a fix run), THEN THE SYSTEM SHALL stop that run `blocked` through `watchedChange` (`src/guards/watch.ts`) with a line that names the file, and the story is not done.
-- **AC-19:** IF a process of the step `hidden` was killed and left copy folders, THEN THE SYSTEM SHALL remove, at the next story command of the same plan run, each folder in `os.tmpdir()` whose name holds the project key and the plan run id and whose pid is not alive, and keep a folder whose pid is alive and every folder of another project or plan run.
+- **AC-19:** IF a process of the step `hidden` was killed and left copy folders, THEN THE SYSTEM SHALL remove, at the next story command of the same project, each folder in `os.tmpdir()` whose name holds the project key and whose pid is not alive, for every plan run, and keep a folder whose pid is alive and every folder of another project.
 - **AC-20:** WHEN the story command starts a new story of a project (no story state of that plan run yet), THE SYSTEM SHALL remove each hidden store of that project key whose story ended done, and keep the store of a story that is not done and a store with no readable story state.
 
 ## Non-functional requirements
@@ -249,6 +252,10 @@ test, the plan names it.
 
 ## Changes
 
+- 2026-12-30 — Decided by the operator after the end review of the story. AC-19: a story command removes the dead
+  copies of every plan run of the project, because a story that is never started again would leave its copies for ever.
+  AC-15: the role gets the spec at `HEAD`, and `--new-hidden` also replaces a store that cannot be read. The folder of
+  the files in the store is `kept/`.
 - 2026-12-30 — Repair after review. The code of the step is in `src/checks/`, gets the role call through `Deps`, and
   the copy code moves to `src/adapters/git/temp-copy.ts`. `checked` has a formula and an example. A check that did not
   start in both copies stops the end run `blocked`. `--new-hidden` after a changed spec. Leave-out is now set aside

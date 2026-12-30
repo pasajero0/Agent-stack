@@ -543,8 +543,8 @@ The settings, in `gates.json`:
 
 The step `hidden` of the end run of `agent-stack story` runs checks that the writer of the code never saw. The role
 `acceptance-writer` writes one check file for each criterion of the accepted spec, in a temp copy of the project at the
-start commit of the story. The program runs the files in that copy and on the result. Each check decides by its exit
-code: 0 passed, 1 red, any other code did not start. A red check makes the end run red.
+start commit of the story. The program runs the files in that copy first. Then it runs the same files on the result of
+the story. Each check decides by its exit code: 0 passed, 1 red, any other code did not start. A red check makes the end run red.
 
 - **Hidden store.** The checks are kept in `~/.agent-stack/hidden/<project key>/<plan-run-id>/`, outside the project.
   Its reads stay open until gate G5: a role is not isolated yet.
@@ -556,7 +556,7 @@ Two flags of `agent-stack story <plan-run-id>`:
 | Flag | What it does |
 | --- | --- |
 | `--set-aside AC-<n> --reason "<text>" [--popup]` | A human at a terminal, or the operator chat with `--popup`, sets a red check, or a check that did not start, aside with a reason. The entry goes to `.agents/accepted/hidden-<plan-run-id>.json` and counts only while the spec is the same. Then the same command goes on with the story. |
-| `--new-hidden` | Use it after a changed spec. It removes the hidden store of the story, and the next end run calls `acceptance-writer` once more. With no store, a store that is not complete, or the same spec, it exits 1 and changes nothing. |
+| `--new-hidden` | Use it after a changed spec. It removes the hidden store of the story, and the next end run calls `acceptance-writer` once more. It also removes a store that cannot be read. With no store, a store that is not complete, or the same spec, it exits 1 and changes nothing. |
 
 **How a project gets the step.** The default switchboard of `generate` has neither the step nor the role.
 `generate` and `update` install `.claude/agents/acceptance-writer.md`. The project then:
