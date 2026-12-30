@@ -341,17 +341,24 @@ describe("onloop1 AC-13: what cannot be read is told, and a report that is not w
         .filter((l) => !l.startsWith("report: ") && !l.startsWith("warning: the story report"))
         .map((l) => l.replace(/\b[0-9a-f]{7}\b/g, "<sha>"))
         .map((l) => (/^\s*step /.test(l) ? l.replace(/\b\d+s$/, "<time>") : l))
-        .map((l) => l.replace(/^(\s*total: )\d+s\b/, "$1<time>"));
+        .map((l) => l.replace(/^(\s*total: )\d+s\b/, "$1<time>"))
+        .map((l) => l.replace(/^(\s*minutes: )\d+(\.\d+)?$/, "$1<time>"));
     // The mark replaces only the seconds: the step, the role, the result, the role calls and the cost stay.
-    expect(rest(["step review#1 code-reviewer ok 12s", "total: 3s, 2 role calls, cost $0.10"])).toEqual([
+    expect(rest(["step review#1 code-reviewer ok 12s", "total: 3s, 2 role calls, cost $0.10", "minutes: 0.1"])).toEqual([
       "step review#1 code-reviewer ok <time>",
       "total: <time>, 2 role calls, cost $0.10",
+      "minutes: <time>",
     ]);
+    // A time in the middle of a step line stays; only the seconds at its end are replaced.
+    expect(rest(["step 5s review#1 ok 7s"])).toEqual(["step 5s review#1 ok <time>"]);
+    expect(rest(["minutes: 0.1"])).not.toEqual(rest(["cost: 0.1"]));
+    expect(rest(["minutes: 1"])).not.toEqual(rest(["tasks: 1"]));
     expect(rest(["step review#1 code-reviewer ok 1s"])).not.toEqual(rest(["step review#1 code-reviewer failed 0s"]));
     expect(rest(["total: 1s, 1 role call, cost $0"])).not.toEqual(rest(["total: 0s, 2 role calls, cost $0"]));
     // The stories print step lines and a total line, so the mark is used on real lines.
     expect(a.lines.some((l) => /^\s*step .* \d+s$/.test(l))).toBe(true);
     expect(a.lines.some((l) => /^\s*total: \d+s, /.test(l))).toBe(true);
+    expect(a.lines.some((l) => /^minutes: \d+(\.\d+)?$/.test(l))).toBe(true);
     expect(rest(b.lines)).toEqual(rest(a.lines));
     expect(b.lines.indexOf(warned[0]!)).toBe(b.lines.indexOf("story done") - 1);
     expect(existsSync(join(bad, WF, `story-${PLAN_ID}.report.md`))).toBe(true);
