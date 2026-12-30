@@ -15,7 +15,7 @@ export interface HiddenFlags {
   newHidden?: boolean;
 }
 
-/** AC-17: before the lock and before anything is written; the line why the caller is no human, or null. */
+/** AC-17: before the lock and before anything is written; the refusal line for a wrong mix of flags or for a caller who is no human, or null. */
 export function flagCaller(flags: HiddenFlags, plan: string, human: Record<string, string | undefined>): string | null {
   if (flags.setAside !== undefined && flags.newHidden === true) return "--set-aside and --new-hidden cannot be used together; nothing is written";
   if (flags.setAside === undefined && (flags.reason !== undefined || flags.popup === true)) return "--reason and --popup are for --set-aside only; nothing is written";

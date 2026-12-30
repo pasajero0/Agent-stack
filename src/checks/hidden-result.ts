@@ -7,7 +7,7 @@ import type { Run, StepResult } from "../runner/types.js";
 import type { HiddenSettings } from "../switchboard/run-config.js";
 import type { FileEnd } from "./hidden-map.js";
 import { copyPrefix } from "./hidden-paths.js";
-import { CHECKS_DIR, writeOutput, type Store } from "./hidden-store.js";
+import { KEPT_DIR, writeOutput, type Store } from "./hidden-store.js";
 import { dashSafe, runCheck, shellQuote, type CheckRun } from "./run-check.js";
 
 /** `hidden.command` with `{file}` filled by the quoted path of a kept file under `hidden.dir`. */
@@ -34,7 +34,7 @@ function place(input: ResultInput, repo: string): void {
   for (const rel of input.store.files) {
     const to = join(repo, input.settings.dir, rel);
     mkdirSync(dirname(to), { recursive: true });
-    copyFileSync(join(input.store.dir, CHECKS_DIR, rel), to);
+    copyFileSync(join(input.store.dir, KEPT_DIR, rel), to);
   }
 }
 

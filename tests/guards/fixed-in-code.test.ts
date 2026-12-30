@@ -210,6 +210,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/runner/start.ts", kind: "number", text: "attempts = 1", why: "a workflow that has no `attempts` gets one try: the first, with no way back" },
   { file: "src/runner/resume.ts", kind: "number", text: "attempts = 1", why: "a resumed run with a comment gets the tries of its workflow again; a workflow with no `attempts` has one" },
   { file: "src/runner/start.ts", kind: "number", text: "attempt = 1", why: "the counter of the attempt of a new run: the first try is number 1" },
+  { file: "src/checks/hidden-writer.ts", kind: "number", text: "attempt = 1", why: "the one call of the hidden writer is its first attempt: the number 1, with no retry" },
   { file: "src/guards/machine.ts", kind: "number", text: "pollMs = 15_000", why: "while the load is above maxLoad the run reads it every 15 seconds (Owner, 16/12); the hold time is that of the old load guard" },
   { file: "src/guards/machine.ts", kind: "number", text: "MAX_NAMES = 5", why: "the warning of a cleanup names at most five processes, so a line stays short" },
 ];

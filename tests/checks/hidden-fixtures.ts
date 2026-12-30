@@ -63,7 +63,7 @@ export function completeStore(p: HiddenProject, o: StoreFiles): void {
     mkdirSync(dirname(join(p.store, rel)), { recursive: true });
     writeFileSync(join(p.store, rel), text);
   };
-  for (const [rel, text] of Object.entries(o.files)) put2(`checks/${rel}`, text);
+  for (const [rel, text] of Object.entries(o.files)) put2(`kept/${rel}`, text);
   put2("spec.sha256", `${o.sha ?? specHash(SPEC_TEXT)}\n`);
   put2("base.json", JSON.stringify(o.base ?? {}));
   put2("notes.json", JSON.stringify(o.notes ?? {}));

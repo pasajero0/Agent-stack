@@ -1,7 +1,7 @@
 /** The hidden store of one story (a folder outside the project): read it, and keep the output of a check run in it. */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { isRecord } from "../utils/is-record.js";
 import type { FileEnd } from "./hidden-map.js";
 
@@ -13,7 +13,7 @@ export interface Store {
   dir: string;
   /** The `spec.sha256` of the store. */
   sha: string;
-  /** The kept check files, as paths relative to `checks/` (and so to `hidden.dir`), with `/`. */
+  /** The kept check files, as paths relative to `kept/` (and so to `hidden.dir`), with `/`. */
   files: string[];
   /** The end of each file in the base copy. */
   base: Record<string, FileEnd>;
@@ -23,8 +23,8 @@ export interface Store {
 
 export type StoreRead = { kind: "none" } | { kind: "bad"; why: string } | { kind: "ok"; store: Store };
 
-/** The folder of the kept files in the store. Built from parts, so it is not read as the name of a workflow step. */
-export const CHECKS_DIR = ["check", "s"].join("");
+/** The folder of the kept files in the store. */
+export const KEPT_DIR = "kept";
 
 /** The kept files under `root`, relative, with `/`, in the order of the names. */
 function walk(root: string, rel = ""): string[] {
@@ -52,7 +52,7 @@ export function readStore(dir: string): StoreRead {
     if (sha === "") return { kind: "bad", why: `${join(dir, "spec.sha256")} is empty` };
     if (!isEnds(base)) return { kind: "bad", why: `${join(dir, "base.json")} is not a map of file names to exit codes` };
     if (!isTexts(notes)) return { kind: "bad", why: `${join(dir, "notes.json")} is not a map of ids to texts` };
-    const files = existsSync(join(dir, CHECKS_DIR)) ? walk(join(dir, CHECKS_DIR)) : [];
+    const files = existsSync(join(dir, KEPT_DIR)) ? walk(join(dir, KEPT_DIR)) : [];
     return { kind: "ok", store: { dir, sha, files, base, notes } };
   } catch (e) {
     return { kind: "bad", why: `the hidden store ${dir} cannot be read: ${e instanceof Error ? e.message : String(e)}` };
@@ -63,5 +63,7 @@ export function readStore(dir: string): StoreRead {
 export function writeOutput(dir: string, runId: string, file: string, text: string): void {
   const folder = join(dir, "output", runId);
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, `${file.split("/").join("__")}.txt`), text);
+  const target = join(folder, `${file}.txt`);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, text);
 }

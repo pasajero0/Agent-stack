@@ -10,7 +10,9 @@ import { commitFile } from "./gate-fixtures.js";
 import { git, quiet } from "./cycle-fixtures.js";
 import { cleanProjects, type Json } from "./fixtures.js";
 import { cleanFakes, cycle, doneWith, fake, reviewWith, roleRepo, trackClaude } from "./role-fixtures.js";
-import { AC_1_TEXT, WRITER, cleanHiddenHomes, hiddenStory, review, writesValue, type HiddenStory } from "./hidden-story-fixtures.js";
+import { hiddenLinesOf } from "../../src/runner/story-report-hidden.js";
+import { isRecord } from "../../src/utils/is-record.js";
+import { AC_1_TEXT, WRITER, cleanHiddenHomes, hiddenStory, review, tell, writesValue, type HiddenStory } from "./hidden-story-fixtures.js";
 import { PLAN_ID, SPEC_PATH } from "./story-fixtures.js";
 
 afterEach(() => {
@@ -195,5 +197,42 @@ describe("hidden1 AC-18: a role cannot write the marks", () => {
     if (answer.kind !== "stop") throw new Error("the run did not stop");
     expect(answer.reason).toContain(MARKS);
     expect(answer.name).toBe("blocked");
+  });
+});
+
+/** The commands of the step lines of a journal, as records. */
+function commandsOf(journal: string): Record<string, unknown>[] {
+  return journal
+    .split(/\r?\n/)
+    .filter((l) => l.trim() !== "")
+    .flatMap((l) => {
+      const v: unknown = JSON.parse(l);
+      const list = isRecord(v) ? v["commands"] : undefined;
+      return Array.isArray(list) ? list.filter(isRecord) : [];
+    });
+}
+
+describe("hidden1 AC-6: the trap story, visible tests", () => {
+  it("hidden1 AC-6: the visible command test of the end run had exit 0 in the journal while the hidden check was red", async () => {
+    const h = await hiddenStory();
+    const r = await tell(h, [writesValue(1), review(), WRITER, writesValue(1), review(), review()]);
+    expect(r.code).toBe(3);
+    const commands = commandsOf(r.journal);
+    expect(commands.some((c) => c["name"] === "hidden" && c["exit"] !== 0)).toBe(true);
+    const visible = commands.filter((c) => c["name"] === "test");
+    expect(visible.length).toBeGreaterThan(0);
+    expect(visible.map((c) => c["exit"])).toEqual(visible.map(() => 0));
+  });
+});
+
+describe("hidden1 AC-5: the order of the hidden lines", () => {
+  it("hidden1 AC-5: the count line comes first, then the lines of reason, then the other warnings", () => {
+    const count = "hidden: 0 of 1 passed; 1 red; 1 set aside; 0 did not start; 0 not checked; 0 green before";
+    const step = {
+      commands: [{ name: "hidden", cmd: "x", exit: 1 }],
+      reason: "hidden red AC-1: text",
+      warnings: ["hidden set aside AC-2: x", count],
+    };
+    expect(hiddenLinesOf([step])).toEqual([count, "hidden red AC-1: text", "hidden set aside AC-2: x"]);
   });
 });

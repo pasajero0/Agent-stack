@@ -1,8 +1,11 @@
 /** hidden1 AC-7, AC-8, AC-9, AC-13, AC-15, AC-16: the step `hidden` on a complete hidden store, and the rule that keeps it in the end workflow. */
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { writeOutput } from "../../src/checks/hidden-store.js";
+import { hiddenSettings } from "../../src/switchboard/run-config.js";
 import { loadBoard } from "../../src/switchboard/load.js";
 import { checkRules } from "../../src/switchboard/rules.js";
 import type { Answer } from "../../src/runner/types.js";
@@ -14,11 +17,21 @@ import { cleanFakes, fake, reviewWith, roleRepo } from "../runner/role-fixtures.
 import { PLAN_ID, storyRepo, task } from "../runner/story-fixtures.js";
 import { PLAN, SPEC, cleanHomes, completeStore, copiesLeft, exits, hiddenProject, runEnd } from "./hidden-fixtures.js";
 
+const temps: string[] = [];
+
 afterEach(() => {
   cleanProjects();
   cleanFakes();
   cleanHomes();
+  for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true });
 });
+
+/** A new temp folder that the test removes after it. */
+function temp(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  temps.push(dir);
+  return dir;
+}
 
 /** The stop of an answer, or a failure of the test. */
 function stopOf(answer: Answer): Extract<Answer, { kind: "stop" }> {
@@ -125,5 +138,32 @@ describe("hidden1 AC-16: a story with no step hidden runs as today", () => {
     const other = checkRules(loadBoard(p.dir).board!).mistakes.join("\n");
     expect(other).toContain('workflows.json: story-end.steps[0]: step "hidden" runs "hidden" with another name');
     expect(other).not.toContain("is not the end workflow of");
+  });
+});
+
+describe("the output files of the hidden store", () => {
+  it("hidden output: a/b.sh and a__b.sh write two files, and the folder structure is kept under output", () => {
+    const dir = temp("hidden-output-");
+    writeOutput(dir, "base", "a/b.sh", "first");
+    writeOutput(dir, "base", "a__b.sh", "second");
+    expect(readFileSync(join(dir, "output", "base", "a", "b.sh.txt"), "utf8")).toBe("first");
+    expect(readFileSync(join(dir, "output", "base", "a__b.sh.txt"), "utf8")).toBe("second");
+    expect(readdirSync(join(dir, "output", "base")).sort()).toEqual(["a", "a__b.sh.txt"]);
+  });
+});
+
+interface HiddenSchema {
+  properties: { hidden: { properties: Record<string, { default?: unknown }> } };
+}
+
+describe("the defaults of hidden in the schema", () => {
+  it("hidden defaults: hidden.command and hidden.dir of the schema equal hiddenSettings of a project without the key hidden", () => {
+    const root = fileURLToPath(new URL("../..", import.meta.url));
+    const schema = JSON.parse(readFileSync(join(root, "templates/claude/gates.schema.json"), "utf8")) as HiddenSchema;
+    const dir = temp("hidden-defaults-");
+    mkdirSync(join(dir, ".claude"), { recursive: true });
+    writeFileSync(join(dir, ".claude", "gates.json"), "{}\n");
+    const props = schema.properties.hidden.properties;
+    expect({ command: props["command"]?.default, dir: props["dir"]?.default }).toEqual(hiddenSettings(dir));
   });
 });

@@ -136,11 +136,11 @@ describe("hidden1 AC-2: what the role makes stays in the store", () => {
     const text = walk(p.dir).map((f) => readFileSync(join(p.dir, f), "utf8")).join("\n");
     for (const m of [a, b, c]) expect(text).not.toContain(m);
     expect(w.seen[0]!.callsDir).toBe(join(p.store, "calls"));
-    expect(readFileSync(join(p.store, "checks", "h1-AC-1.sh"), "utf8")).toContain(a);
+    expect(readFileSync(join(p.store, "kept", "h1-AC-1.sh"), "utf8")).toContain(a);
     expect(readFileSync(join(p.store, "output", "base", "h1-AC-1.sh.txt"), "utf8")).toContain(b);
     expect(readFileSync(join(p.store, "calls", "1-acceptance-writer.json"), "utf8")).toBe(c);
-    expect(existsSync(join(p.store, "checks", "stray.txt"))).toBe(false);
-    expect(readdirSync(join(p.store, "checks"))).toEqual(["h1-AC-1.sh"]);
+    expect(existsSync(join(p.store, "kept", "stray.txt"))).toBe(false);
+    expect(readdirSync(join(p.store, "kept"))).toEqual(["h1-AC-1.sh"]);
   });
 });
 

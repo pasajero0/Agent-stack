@@ -13,7 +13,7 @@ import { mapFiles } from "./hidden-map.js";
 import { copyPrefix } from "./hidden-paths.js";
 import { notChecked, writerPrompt } from "./hidden-prompt.js";
 import { fillCommand, prepareStop, runFiles } from "./hidden-result.js";
-import { CHECKS_DIR, specHash } from "./hidden-store.js";
+import { KEPT_DIR, specHash } from "./hidden-store.js";
 import { specAcIds } from "./spec-ids.js";
 import type { FileEnd } from "./hidden-map.js";
 
@@ -59,9 +59,6 @@ function put(store: string, rel: string, text: string): void {
   writeFileSync(join(store, rel), text);
 }
 
-/** The number of the first attempt of a role call. */
-const FIRST = 1;
-
 /** The one call of the role: the first attempt, no feedback, with the money and the signal of the run. */
 function requestOf(input: WriterInput, role: Role, copy: Copy): RoleRequest {
   const { run, settings, story } = input;
@@ -70,7 +67,7 @@ function requestOf(input: WriterInput, role: Role, copy: Copy): RoleRequest {
     step: input.stepName,
     role,
     task: { id: run.job.task.id, text: writerPrompt({ spec: join(copy.repo, story.spec), dir: settings.dir }), verify: "" },
-    attempt: FIRST,
+    attempt: 1,
     feedback: null,
     base: copy.head,
     ran: [],
@@ -80,11 +77,11 @@ function requestOf(input: WriterInput, role: Role, copy: Copy): RoleRequest {
   };
 }
 
-/** Keeps the files of the copy under `hidden.dir` in `checks/` of the store. */
+/** Keeps the files of the copy under `hidden.dir` in `kept/` of the store. */
 function keep(input: WriterInput, repo: string, kept: string[]): void {
   for (const rel of kept) {
-    mkdirSync(dirname(join(input.store, CHECKS_DIR, rel)), { recursive: true });
-    copyFileSync(join(repo, input.settings.dir, rel), join(input.store, CHECKS_DIR, rel));
+    mkdirSync(dirname(join(input.store, KEPT_DIR, rel)), { recursive: true });
+    copyFileSync(join(repo, input.settings.dir, rel), join(input.store, KEPT_DIR, rel));
   }
 }
 
