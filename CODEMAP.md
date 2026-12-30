@@ -69,6 +69,7 @@ Layer: adapters take only adapters, helpers and shared
 
 - `git-index.ts` — A temporary git index: one work-tree snapshot that leaves the real index untouched.
 - `git.ts` — Git helpers.
+- `temp-copy.ts` — A temp copy of the real repository: a clone at `HEAD` plus the folders that git does not hold.
 
 ### src/adapters/load
 
@@ -100,6 +101,7 @@ Layer: adapters take only adapters, helpers and shared
 Layer: checks takes guards, switchboard
 
 - `commands.ts` — A step with `run`: the named commands one after another, each checked against the allow list first.
+- `hidden-paths.ts` — Where the hidden check keeps things: the project key, the store folders of a story, and the owner of a copy folder.
 - `never-fails.ts` — AC-65: what makes a verify unable to fail, with the name the error shows.
 - `norms-run.ts` — Runs `.claude/bin/health` and keeps its whole output: `runCheck` keeps only the last lines, and a broken line may be above them.
 - `norms.ts` — The built-in run name `norms`: the harness script `.claude/bin/health` measures the files changed on the branch against the limits of gates.json.
@@ -155,6 +157,7 @@ Layer: —
 - `resume.ts` — `agent-stack resume <run-id> [--comment "<text>"] [--allow-test <path>]...
 - `start.ts` — `agent-stack start <workflow> "<task text>"`: runs one task through the named workflow of the switchboard with Claude Code.
 - `stats.ts` — `agent-stack stats [--since <YYYY-MM-DD>] [--csv <file>]`: reads the journals of the runner under `.claude/tmp/workflow-runs/` and prints one table.
+- `story-specs.ts` — What the story command gives each run it starts (a task, the end or a fix run): the entry of the state, and the job.
 - `story.ts` — `agent-stack story <plan-run-id> [--from <n>|end]`: runs the tasks of an accepted plan one after the other, then one run that judges the whole story, and a fix run when that is red.
 - `switchboard.ts` — `agent-stack switchboard [--diagram]`: reads `.agents/switchboard/switchboard.json` and the workflows and roles files it names, names every mistake, and prints one line per workflow, or with --diagram the Mermaid text.
 - `sync.ts` — The `sync` command: it runs detect, then generate or update, depending on what is installed.
@@ -279,6 +282,7 @@ Layer: runner takes checks, guards, journal, switchboard
 - `stopped-runs.ts` — Finds the run that a human can go on with: not done, on this branch, with HEAD where the run left it.
 - `story-decisions.ts` — The decisions, the questions and the review notes of the story report (onloop1 AC-6, AC-13): from the lines of each journal in their order, the acceptance marks and `norms.json`.
 - `story-done.ts` — What a story that is done says of itself (story1 AC-28, AC-29): the counts, the commits, the minutes and the cost of its runs.
+- `story-hidden-clean.ts` — The two cleanups of the hidden check at a story command: copies of dead processes, and stores of stories that ended done.
 - `story-lines.ts` — What the story command prints besides the lines of each run: why the story stops and which command goes on (story1 AC-16, AC-19 to AC-21, AC-25, AC-27), and how it ends (AC-28 to AC-30).
 - `story-lock.ts` — The story lock (`story.lock` in `workflow-runs`): one story command at a time in a repository.
 - `story-money.ts` — The money of a story (limit1 AC-14): the spend of the runs that its story state lists, and the stop lines when too little is left.
