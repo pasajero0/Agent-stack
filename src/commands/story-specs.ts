@@ -35,7 +35,7 @@ function endSpec(live: Live, views: Record<string, RunView>, dir: string): Spec 
   const { plan, st } = live;
   const made = commitsOf(st.runs, views);
   const text = endText({ paths: pathsOf(plan), tasks: plan.tasks, commits: made.byTask, byHand: st.byHand, fixCommits: made.fix, allowed: permitsOf(dir, st.runs) });
-  return { kind: "end", run: { workflow: plan.story.end, text, verify: "", extra: { reviewBase: plan.last } } };
+  return { kind: "end", run: { workflow: plan.story.end, text, verify: "", extra: { reviewBase: plan.last, story: { plan: st.plan, spec: plan.specPath } } } };
 }
 
 /** The fix run mends what the end run of this call found; its verify is the command that was red, when there is one. */

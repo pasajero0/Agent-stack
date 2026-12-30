@@ -272,6 +272,15 @@
         "prepare": { "type": "string", "description": "A command run once in the temp copy, before the clean checks. Empty: nothing runs.", "default": "" }
       },
       "x-group": "run"
+    },
+    "hidden": {
+      "type": "object",
+      "description": "The settings of the hidden check of a story: checks that the role acceptance-writer writes from the accepted spec and the writer never sees. generate does not write this key.",
+      "properties": {
+        "command": { "type": "string", "description": "A command with {file} that runs one hidden check file, for example pnpm vitest run {file}. Empty: the step hidden stops the end run.", "default": "" },
+        "dir": { "type": "string", "description": "The folder of the hidden check files, relative to the project.", "default": "tests/hidden" }
+      },
+      "x-group": "run"
     }
   }
 }

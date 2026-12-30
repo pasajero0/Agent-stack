@@ -22,7 +22,16 @@ const DEFAULTS = {
   maxMin: 240,
   lineSlack: 3,
   prepare: "",
+  // the `hidden` key; the schema holds the same values (a test compares them)
+  command: "",
+  dir: "tests/hidden",
 };
+
+/** The settings of the step `hidden`: `hidden.command` (with `{file}`) and `hidden.dir`. */
+export interface HiddenSettings {
+  command: string;
+  dir: string;
+}
 
 /** The settings of `agent-stack planted`: `planted.*` and `commands.related`. */
 export interface PlantedSettings {
@@ -212,6 +221,14 @@ export function errorBudget(projectDir: string): { target: number; warning?: str
   };
 }
 
+/** The whole of `.claude/gates.json` as an object. A file that cannot be read, or is no object, is a `RunError` (exit 1). */
+function gatesObject(projectDir: string): Obj {
+  const raw = readGatesRaw(projectDir);
+  if (!raw.ok) throw new RunError(`Cannot read ${raw.path}: ${raw.why}. Run \`${commandName()} generate\` or fix the file.`, 1);
+  if (!isRecord(raw.value)) throw new RunError(`${raw.path} must contain a JSON object.`, 1);
+  return raw.value;
+}
+
 /** A number of `planted.<key>`: above 0, or (with `whole`) a whole number of 0 or more. */
 function plantedNumber(o: Obj, key: "maxUsd" | "maxMin" | "lineSlack"): number {
   const v = o[key];
@@ -224,10 +241,7 @@ function plantedNumber(o: Obj, key: "maxUsd" | "maxMin" | "lineSlack"): number {
 
 /** Reads the `planted` key of `.claude/gates.json` and `commands.related`, and fills the defaults. A bad value is a `RunError` (exit 1). */
 export function plantedSettings(projectDir: string): PlantedSettings {
-  const raw = readGatesRaw(projectDir);
-  if (!raw.ok) throw new RunError(`Cannot read ${raw.path}: ${raw.why}. Run \`${commandName()} generate\` or fix the file.`, 1);
-  const parsed = raw.value;
-  if (!isRecord(parsed)) throw new RunError(`${raw.path} must contain a JSON object.`, 1);
+  const parsed = gatesObject(projectDir);
   const planted = obj(parsed, "planted", false);
   const cmds = obj(parsed, "commands", false);
   return {
@@ -240,13 +254,19 @@ export function plantedSettings(projectDir: string): PlantedSettings {
   };
 }
 
+/** Reads the `hidden` key of `.claude/gates.json` and fills the defaults. A value that is no string is a `RunError` (exit 1). */
+export function hiddenSettings(projectDir: string): HiddenSettings {
+  const parsed = gatesObject(projectDir);
+  const hidden = obj(parsed, "hidden", false);
+  return {
+    command: str(hidden, "command", DEFAULTS.command, "hidden.command"),
+    dir: str(hidden, "dir", DEFAULTS.dir, "hidden.dir"),
+  };
+}
+
 /** Reads `.claude/gates.json` and fills the `run` defaults. An invalid value is a `RunError` (exit 1). */
 export function loadRunnerConfig(projectDir: string): RunnerConfig {
-  const raw = readGatesRaw(projectDir);
-  const path = raw.path;
-  if (!raw.ok) throw new RunError(`Cannot read ${path}: ${raw.why}. Run \`${commandName()} generate\` or fix the file.`, 1);
-  const parsed = raw.value;
-  if (!isRecord(parsed)) throw new RunError(`${path} must contain a JSON object.`, 1);
+  const parsed = gatesObject(projectDir);
 
   const run = obj(parsed, "run", true);
   const cmds = obj(parsed, "commands", false);

@@ -20,7 +20,7 @@ export interface OneRun {
   /** The run a human accepted; a workflow with a gate starts only with it. */
   after?: string | undefined;
   /** What a story gives a run: the commands it leaves out, and the commit from which a reader sees the work. */
-  extra?: Pick<Job, "leaveOut" | "reviewBase">;
+  extra?: Pick<Job, "leaveOut" | "reviewBase" | "story">;
   /** The lines of the end of the run are not printed; the caller prints them (a story may leave out the `next:` lines). */
   holdEnd?: boolean;
 }
@@ -34,6 +34,8 @@ export interface RunIo {
   env?: Record<string, string> | undefined;
   /** Tests give fakes of keep awake, the process list and the load source; else the real ones. */
   machine?: Pick<Deps, "keepAwake" | "processes" | "load" | "env"> | undefined;
+  /** The folder that holds the hidden stores (`hiddenHome` of the deps); default the home folder. */
+  home?: string | undefined;
 }
 
 /** How the run ended: the answer, the exit code, and the line of each step that ran. */
@@ -69,7 +71,7 @@ export async function oneRun(what: OneRun, io: RunIo): Promise<Ran> {
     steps.push(l);
     out(stepText(l));
   };
-  const answer = await runWorkflowLocked(job, { ...roles, ...io.machine, onStart, onStep });
+  const answer = await runWorkflowLocked(job, { ...roles, ...io.machine, ...(io.home === undefined ? {} : { hiddenHome: io.home }), onStart, onStep });
   const end = ending(answer, join(folder, "journal.jsonl"), what.id);
   const lines = [...end.lines, ...(steps.length > 0 ? [totalText(steps)] : [])];
   if (what.holdEnd !== true) for (const l of lines) out(l);

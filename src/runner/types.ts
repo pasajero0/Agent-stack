@@ -114,6 +114,8 @@ export interface Job {
   leaveOut?: string[];
   /** The commit from which a role that reads sees the work and `{files}` are filled; the guards keep the start of the run. Only the program gives it. */
   reviewBase?: string;
+  /** The plan run id and the spec path of the story; only the story command gives it, for an end run. The step `hidden` needs it. */
+  story?: { plan: string; spec: string };
 }
 
 export interface Deps {
@@ -132,6 +134,8 @@ export interface Deps {
   load?: LoadIo;
   /** Where the three switches AGENT_STACK_KEEP_AWAKE, AGENT_STACK_SWEEP and AGENT_STACK_LOAD_WAIT are read. Default: the environment. */
   env?: NodeJS.ProcessEnv;
+  /** The folder that holds `.agent-stack/hidden`, the hidden stores. Default: the home folder; tests give a temp folder. */
+  hiddenHome?: string;
 }
 
 export interface CommandRecord {

@@ -1,8 +1,9 @@
 /** Runs one step. Its keys in the file decide the kind: `role` calls a role, `run` runs commands, neither commits. */
 import { commitPaths, mustGit, normaliseHeader } from "../adapters/git/git.js";
-import { isCommitStep, isReviewNote } from "../switchboard/words.js";
+import { isCommitStep, isReviewNote, runsHidden } from "../switchboard/words.js";
 import type { Role, Step } from "../switchboard/types.js";
 import { commandStep } from "../checks/commands.js";
+import { hiddenStep } from "../checks/hidden-step.js";
 import { leftToEnd, seenFrom } from "../checks/step-commands.js";
 import { changedSince, treeNow } from "../guards/watch.js";
 import { taskPaths } from "../guards/task-paths.js";
@@ -125,6 +126,7 @@ export async function runStep(run: Run, step: Step, deps: Deps): Promise<StepRes
     // Only the step with the reserved name "commit" has neither key: the start refuses any other one (rules.ts), so a step
     // that forgot its role does not become a commit.
     if (isCommitStep(step)) return commitStep(run);
+    if (runsHidden(step)) return await hiddenStep(run, step.step, deps);
     if (step.role !== undefined) return await roleStep(run, { name: step.role, step: step.step }, deps, heard);
     return await commandStep(run, step.run ?? []);
   } catch (e) {

@@ -55,6 +55,8 @@ export interface RunState {
   leaveOut?: string[];
   /** The review base of the job; absent in the state of 0.7.0 and of a usual run. A resume checks it before it gives it to git. */
   reviewBase?: string;
+  /** The plan run id and the spec path of the story, for the step `hidden`; absent in a state of an older version and of a run outside a story. */
+  story?: { plan: string; spec: string };
 }
 
 const isText = (v: unknown): v is string => typeof v === "string";
@@ -95,7 +97,10 @@ const hasLists = (v: Fields): boolean =>
   isRecordOfTexts(v.watched) && Array.isArray(v.records) && v.records.every(isStepRecord) && isTexts(v.warnings) && isNullable(v.stop, isStop) && isNullable(v.commitText, isCommitText) && isNullable(v.wrongFiles, isWrong);
 
 /** The two keys of a story: both may be absent (a state of 0.7.0), and when they are there they are a list of texts and a text. */
-const hasStory = (v: Fields): boolean => (v.leaveOut === undefined || isTexts(v.leaveOut)) && (v.reviewBase === undefined || isText(v.reviewBase));
+const hasStory = (v: Fields): boolean =>
+  (v.leaveOut === undefined || isTexts(v.leaveOut)) &&
+  (v.reviewBase === undefined || isText(v.reviewBase)) &&
+  (v.story === undefined || (isRecord(v.story) && isText(v.story.plan) && isText(v.story.spec)));
 
 /** Does the value have the shape of a state of the run `id`? Each key is checked, so a hand-made or old file is refused. */
 function isState(v: unknown, id: string): v is RunState {
@@ -156,6 +161,7 @@ function buildState(run: Run, at: number, answer: Answer | null): RunState {
     treeNow: treeNow(job.projectDir),
     ...(job.leaveOut === undefined ? {} : { leaveOut: job.leaveOut }),
     ...(job.reviewBase === undefined ? {} : { reviewBase: job.reviewBase }),
+    ...(job.story === undefined ? {} : { story: job.story }),
   };
 }
 

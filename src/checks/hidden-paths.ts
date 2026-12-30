@@ -23,6 +23,9 @@ export const storeDir = (home: string, key: string, plan: string): string => joi
 /** `agent-stack-hidden-<key>-<plan-run-id>-<pid>-<6 random characters>`. */
 const COPY_NAME = /^agent-stack-hidden-([0-9a-f]{12})-(r-\d{8}-\d{6})-(\d+)-[A-Za-z0-9]{6}$/;
 
+/** The prefix of a copy folder name: `agent-stack-hidden-<key>-<plan-run-id>-<pid>-`; `mkdtemp` adds the 6 random characters. */
+export const copyPrefix = (key: string, plan: string, pid: number): string => `agent-stack-hidden-${key}-${plan}-${pid}-`;
+
 /** The project key, the plan run id and the pid of a copy folder name; null for any other name. */
 export function copyOwner(name: string): { key: string; plan: string; pid: number } | null {
   const m = COPY_NAME.exec(name);

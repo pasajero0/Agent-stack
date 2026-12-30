@@ -80,6 +80,7 @@ export function jobOfState(dir: string, state: RunState): Job {
     ...(state.after === null ? {} : { after: state.after }),
     ...(state.leaveOut === undefined ? {} : { leaveOut: state.leaveOut }),
     ...(seen === null ? {} : { reviewBase: seen }),
+    ...(state.story === undefined ? {} : { story: state.story }),
   };
 }
 

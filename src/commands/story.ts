@@ -93,7 +93,7 @@ async function launch(ctx: Ctx, live: Live, step: Step, views: Record<string, Ru
   ctx.wrote = true;
   if (spec.kind === "fix") live.fixesLeft--;
   const { out, signal, io } = ctx;
-  const ran = await oneRun({ ...spec.run, id, holdEnd: spec.kind === "end" }, { projectDir: ctx.dir, out, signal, env: io.env, machine: io.machine });
+  const ran = await oneRun({ ...spec.run, id, holdEnd: spec.kind === "end" }, { projectDir: ctx.dir, out, signal, env: io.env, machine: io.machine, home: io.home });
   live.last = ran;
   live.just = { kind: spec.kind, result: resultOf(ran.answer) };
   // A red end run is followed by a fix run at once: its `next:` lines would send the human to the wrong place (the story goes on alone).
