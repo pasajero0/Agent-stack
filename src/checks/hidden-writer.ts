@@ -1,12 +1,13 @@
 /** The writer part of the step `hidden`: a base copy at the review base, one call of acceptance-writer in it, and the store written from what it made. The copy goes at the end of every path. */
 import { copyFileSync, existsSync, lstatSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { dirtyPaths, git } from "../adapters/git/git.js";
+import { currentBranch, dirtyPaths, git } from "../adapters/git/git.js";
 import { makeBaseCopy, removeCopy } from "../adapters/git/temp-copy.js";
 import type { Copy } from "../adapters/git/temp-copy.js";
 import type { Role } from "../switchboard/types.js";
 import type { CallInfo, Deps, Run, RoleAnswer, RoleRequest, StepResult } from "../runner/types.js";
 import type { HiddenSettings } from "../switchboard/run-config.js";
+import { acquireLock, writeRunFile } from "../shared/run-mark.js";
 import { ACCEPTANCE_WRITER } from "../switchboard/words.js";
 import { refusal } from "./commands.js";
 import { mapFiles } from "./hidden-map.js";
@@ -41,10 +42,28 @@ const stopOf = (outcome: StepResult["outcome"], reason: string, call?: CallInfo)
 /** A stop after the call of the role: the journal line of the step names the role, with the call if there is one. */
 const calledStop = (outcome: StepResult["outcome"], reason: string, call?: CallInfo): { stop: StepResult } => ({ stop: { outcome, reason, role: ACCEPTANCE_WRITER, ...callOf(call) } });
 
-/** The stop of an answer that is not ok: `cost-limit` and `aborted` keep their names, every other kind is blocked. */
-function stopOfAnswer(answer: Exclude<RoleAnswer, { kind: "ok" }>): { stop: StepResult } {
-  const outcome = answer.kind === "cost-limit" || answer.kind === "aborted" ? answer.kind : "blocked";
-  return calledStop(outcome, answer.reason, answer.call);
+/** The texts of the role stay in the store; the project gets the kind and the path of the file that holds them. */
+const ANSWER_DIR = "answer";
+
+/** What a call says about itself for the journal, without its warnings: they go into a file of the store. */
+function quiet(store: string, call: CallInfo | undefined): CallInfo | undefined {
+  if (call === undefined) return undefined;
+  if (call.warnings.length > 0) put(store, `${ANSWER_DIR}/warnings.txt`, `${call.warnings.join("\n")}\n`);
+  return { ...call, warnings: [] };
+}
+
+/** The stop of an answer that is not ok: `cost-limit` and `aborted` keep their names, every other kind is blocked, with its text in the store. */
+function stopOfAnswer(store: string, answer: Exclude<RoleAnswer, { kind: "ok" }>): { stop: StepResult } {
+  const call = quiet(store, answer.call);
+  if (answer.kind === "cost-limit" || answer.kind === "aborted") return calledStop(answer.kind, answer.reason, call);
+  put(store, `${ANSWER_DIR}/reason.txt`, `${answer.reason}\n`);
+  return calledStop("blocked", `hidden: ${ACCEPTANCE_WRITER} stopped (${answer.kind}); its text is in ${join(store, ANSWER_DIR, "reason.txt")}`, call);
+}
+
+/** The mark of a live run in the base copy only: the lock and the run file, with the id the child gets as AGENT_STACK_RUN. */
+function markLiveRun(repo: string, id: string): void {
+  acquireLock(repo, id, process.pid);
+  writeRunFile(repo, id, currentBranch(repo), "running");
 }
 
 /** The files under `dir` that git shows as new or changed in the copy, relative to `dir`, with `/`. Regular files only. */
@@ -119,19 +138,21 @@ export async function writeStore(input: WriterInput): Promise<Written> {
     // The spec is the spec at HEAD; the code in the copy stays the code of the review base.
     mkdirSync(dirname(join(copy.repo, story.spec)), { recursive: true });
     writeFileSync(join(copy.repo, story.spec), spec.stdout);
+    markLiveRun(copy.repo, run.job.task.id);
     const answer = await input.callRoleIn(copy.repo, join(store, "calls"))(requestOf(input, role, copy));
-    if (answer.kind !== "ok") return stopOfAnswer(answer);
+    if (answer.kind !== "ok") return stopOfAnswer(store, answer);
+    const call = quiet(store, answer.call);
     const kept = changedFiles(copy.repo, settings.dir);
     keep(input, copy.repo, kept);
     put(store, "spec.sha256", `${specHash(spec.stdout)}\n`);
     put(store, "notes.json", JSON.stringify(notChecked(answer.report)));
     const mapped = mapFiles(kept, ids).map((m) => m.file);
-    if (mapped.length === 0) return calledStop("blocked", NO_CHECK, answer.call);
+    if (mapped.length === 0) return calledStop("blocked", NO_CHECK, call);
     const ran = await runBase(input, copy.repo, mapped);
-    if ("stop" in ran) return { stop: { ...ran.stop, role: ACCEPTANCE_WRITER, ...callOf(answer.call) } };
+    if ("stop" in ran) return { stop: { ...ran.stop, role: ACCEPTANCE_WRITER, ...callOf(call) } };
     put(store, "base.json", JSON.stringify(ran.base));
     put(store, "complete", "");
-    return { call: answer.call };
+    return { call };
   } finally {
     removeCopy(copy);
   }

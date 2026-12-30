@@ -2,10 +2,11 @@
  * The lock of a run of the runner, `.claude/tmp/runs/lock` with `{ id, pid }`: one run at a time in a repository. The hook
  * spec-gate reads the same path, so neither the path nor the content changes.
  */
-import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { linkSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { RunError } from "../shared/errors.js";
 import { isRunId } from "../shared/run-id.js";
+import { acquireLock } from "../shared/run-mark.js";
 import { isRecord } from "../utils/is-record.js";
 
 const runsRoot = (projectDir: string): string => join(projectDir, ".claude", "tmp", "runs");
@@ -18,28 +19,8 @@ const lockPath = (projectDir: string): string => join(runsRoot(projectDir), "loc
 
 const isCode = (e: unknown, code: string): boolean => e instanceof Error && (e as NodeJS.ErrnoException).code === code;
 
-const lockTmp = (projectDir: string, pid: number): string => join(runsRoot(projectDir), `lock.${pid}.tmp`);
-
-/**
- * Creates the lock atomically: the full `{id, pid}` goes to a temp file that is then hard-linked to
- * `lock` (link fails with EEXIST if a lock exists), so no reader ever sees an empty lock.
- * False when a lock already exists.
- */
-export function acquireLock(projectDir: string, id: string, pid: number): boolean {
-  checkId(id);
-  mkdirSync(runsRoot(projectDir), { recursive: true });
-  const tmp = lockTmp(projectDir, pid);
-  writeFileSync(tmp, JSON.stringify({ id, pid }));
-  try {
-    linkSync(tmp, lockPath(projectDir));
-    return true;
-  } catch (e) {
-    if (isCode(e, "EEXIST")) return false;
-    throw e;
-  } finally {
-    rmSync(tmp, { force: true });
-  }
-}
+/** The writer of the lock is in `src/shared/run-mark.ts`, so the step `hidden` can use it too. */
+export { acquireLock };
 
 /**
  * `--resume` taking over an interrupted run's lock, compare-and-swap style. `seen` is the lock the caller

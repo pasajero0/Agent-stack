@@ -198,7 +198,12 @@ describe("hidden1 AC-12: a role call that does not end ok", () => {
     const w = writer(p, { files: { "h1-AC-1.sh": exits(1) }, answer: { kind, reason: `the role said ${kind}`, call: info(0.5) } });
     const first = await runEndWith(p, w);
     expect(endName(first)).toBe(kind);
-    if (first.kind === "stop") expect(first.reason).toContain(`the role said ${kind}`);
+    if (first.kind === "stop") {
+      if (kind === "blocked") {
+        expect(first.reason).toMatch(/^hidden: acceptance-writer stopped \(blocked\); its text is in /);
+        expect(first.reason).not.toContain(`the role said ${kind}`);
+      } else expect(first.reason).toContain(`the role said ${kind}`);
+    }
     if (first.kind !== "refused") expect(first.steps.at(-1)?.call?.costUsd).toBe(0.5);
     expect(existsSync(join(p.store, "complete"))).toBe(false);
     await runEndWith(p, w);

@@ -323,6 +323,7 @@ Layer: shared kernel takes only helpers
 - `money.ts` — Money in whole units of $0.0001, so that a sum and a comparison never meet a float error.
 - `routing-check.ts` — The check of the routing block of `.claude/gates.json`, one copy.
 - `run-id.ts` — The id of a run, `r-<yyyymmdd>-<hhmmss>`: it names the folder of the run and the lock holds it.
+- `run-mark.ts` — The mark of a live run that the hook spec-gate reads (`runner_run_on_branch` in `gates-lib.sh`): the lock `.claude/tmp/runs/lock` and the file `.claude/tmp/workflow-runs/<id>/run.json`.
 - `shell-word.ts` — A word for a shell: left as it is when it is plain, else in single quotes.
 - `skip-marks.ts` — Skip marks: the one list of ways a test is skipped or focused (0.4.5, one source of truth).
 - `stage-pattern.ts` — The default stage pattern: the shared kernel's one copy, read by the gates config.

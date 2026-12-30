@@ -2,10 +2,11 @@
  * One run at a time in a repository: a run of the runner takes the lock `.claude/tmp/runs/lock`
  * and writes `.claude/tmp/workflow-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { currentBranch } from "../adapters/git/git.js";
 import { isRunId } from "../shared/run-id.js";
+import { writeRunFile } from "../shared/run-mark.js";
 import { pidAlive } from "../utils/pid-alive.js";
 import { acquireLock, readLock, releaseLock, takeOverLock } from "./lock-file.js";
 import { runWorkflow } from "./cycle.js";
@@ -20,14 +21,6 @@ const runFileOf = (dir: string, id: string): string => join(runFolder(dir, id), 
 const refuse = (...reasons: string[]): Answer => ({ kind: "refused", reasons });
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-
-/** Atomic: a temp file, then a rename; the hook never reads half a file. */
-function writeRunFile(dir: string, id: string, branch: string | null, status: "running" | "ended"): void {
-  const file = runFileOf(dir, id);
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify({ id, branch, status }, null, 2) + "\n");
-  renameSync(tmp, file);
-}
 
 /** The folder of the run, made exclusively: false when it exists, so the folder of another run is never touched. */
 function makeRunFolder(dir: string, id: string): boolean {
