@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.7 — in work
+## 0.7.7 — Acceptance checks that the writer of the code does not get, and three repairs of runner messages and stops
 
 - A usual push of a branch while a run works does not stop the run any more. The watch on `.git/config` skips
   `branch.<name>.merge` when it names the same branch, and `branch.<name>.remote` when it names a remote with a url in
@@ -18,6 +18,9 @@
   the report; `--new-hidden` replaces the checks after a changed spec.
 - New keys in `gates.json`: `hidden.command` and `hidden.dir`. `generate` does not add the step `hidden`: a project turns
   it on by hand. A version before 0.7.7 refuses a switchboard with this step.
+- Seen live once with the real `claude` (30/12, a trial project of one task): the plan left out one criterion of four, the
+  hidden check of it was red, the fix run repaired the code, and the second end run was green. Not checked: a larger
+  story, and how often a hidden check is wrong.
 
 ## 0.7.6 — A command that measures how many planted defects the checks and the reviewer catch
 
