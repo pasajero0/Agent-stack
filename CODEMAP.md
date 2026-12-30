@@ -291,6 +291,7 @@ Layer: runner takes checks, guards, journal, switchboard
 - `story-decisions.ts` — The decisions, the questions and the review notes of the story report (onloop1 AC-6, AC-13): from the lines of each journal in their order, the acceptance marks and `norms.json`.
 - `story-done.ts` — What a story that is done says of itself (story1 AC-28, AC-29): the counts, the commits, the minutes and the cost of its runs.
 - `story-hidden-clean.ts` — The two cleanups of the hidden check at a story command: copies of dead processes, and stores of stories that ended done.
+- `story-hidden-flags.ts` — The two flags of `agent-stack story` for the hidden check (hidden1 AC-10, AC-15, AC-17): `--set-aside` and `--new-hidden`.
 - `story-lines.ts` — What the story command prints besides the lines of each run: why the story stops and which command goes on (story1 AC-16, AC-19 to AC-21, AC-25, AC-27), and how it ends (AC-28 to AC-30).
 - `story-lock.ts` — The story lock (`story.lock` in `workflow-runs`): one story command at a time in a repository.
 - `story-money.ts` — The money of a story (limit1 AC-14): the spend of the runs that its story state lists, and the stop lines when too little is left.

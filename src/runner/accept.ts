@@ -8,7 +8,7 @@ import { loadRunnerConfig } from "../switchboard/run-config.js";
 import { operatorCovers } from "../guards/operator-yes.js";
 import type { YesBy } from "../shared/yes-by.js";
 import { textsOf } from "../shared/is-texts.js";
-import { notAHuman, ownTerminal, popupProblem } from "../guards/human.js";
+import { callerProblem } from "../guards/human.js";
 import { QUESTION_PREFIX } from "../journal/journal.js";
 import { isReviewNote } from "../switchboard/words.js";
 import { ACCEPTED_DIR, markPath, readMark, resolveCommit, type Mark } from "../guards/acceptance-mark.js";
@@ -85,9 +85,7 @@ function problem(id: string, read: Read | null): string | null {
 
 /** Why the caller is no human for `accept`: with `--popup` the operator chat passes; else only a terminal of a human. */
 function humanProblem(id: string, env: Record<string, string | undefined>, popup: boolean): string | null {
-  const command = `agent-stack accept ${id}`;
-  if (popup) return popupProblem(command, env);
-  return notAHuman(env) ? ownTerminal(command, env) : null;
+  return callerProblem(`agent-stack accept ${id}`, env, popup);
 }
 
 /** `env` is the environment of the caller: the mark must come from a human at a terminal, never from inside Claude Code. */

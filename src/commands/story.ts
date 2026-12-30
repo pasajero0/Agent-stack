@@ -17,6 +17,7 @@ import { storyMoneyStop } from "../runner/story-money.js";
 import { reportLine } from "../runner/story-report.js";
 import { prepareStory, type StoryPlan } from "../runner/story-plan.js";
 import { removeDeadCopies, removeDoneStores } from "../runner/story-hidden-clean.js";
+import { applyFlags, flagCaller } from "../runner/story-hidden-flags.js";
 import { takeStoryLock } from "../runner/story-lock.js";
 import { readStoryState, writeStoryState, type StoryState } from "../runner/story-state.js";
 import { answerableEnd, viewsOf, type Given } from "../runner/story-views.js";
@@ -29,6 +30,13 @@ import { specOf, type Live, type Step } from "./story-specs.js";
 export interface StoryOptions {
   /** A task number, or `end`: a human did the tasks before it by hand. */
   from?: string;
+  /** `--set-aside <AC-n>`: a human sets one hidden check aside, with `reason`. */
+  setAside?: string;
+  reason?: string;
+  /** `--popup`: the yes was given in the popup of Claude Code (the operator chat). */
+  popup?: boolean;
+  /** `--new-hidden`: remove the hidden store, so the next end run writes new checks. */
+  newHidden?: boolean;
 }
 
 export interface StoryIo {
@@ -44,6 +52,8 @@ export interface StoryIo {
   now?: () => Date;
   /** The home folder, where the stores of the hidden check are; default `os.homedir()`. */
   home?: string;
+  /** The environment of the caller, for the check of a human; default `process.env`. */
+  human?: Record<string, string | undefined>;
 }
 
 /** What one call knows, and the lines it prints. */
@@ -221,6 +231,11 @@ async function locked(ctx: Ctx, options: StoryOptions): Promise<0 | 1 | 3> {
   // A new story (no state of this plan run yet): the stores of finished stories of this project go.
   if (old === null) removeDoneStores(ctx.dir, ctx.io.home ?? homedir());
   const { plan } = prepared;
+  const flagged = applyFlags(options, { dir: ctx.dir, plan: ctx.planId, home: ctx.io.home, spec: plan.specPath });
+  if (flagged !== null) {
+    ctx.out(flagged);
+    return 1;
+  }
   const st = withFrom(ctx, plan, stateFor(ctx.dir, plan, ctx.planId, old), options.from);
   if (st === null) return 1;
   for (const w of plan.warnings) ctx.out(`warning: ${w}`);
@@ -231,6 +246,11 @@ async function locked(ctx: Ctx, options: StoryOptions): Promise<0 | 1 | 3> {
 async function run(planId: string, options: StoryOptions, io: StoryIo, out: (line: string) => void): Promise<0 | 1 | 3> {
   if (!isRunId(planId)) return refuse(out, [`"${planId}" is not a run id of the form r-<yyyymmdd>-<hhmmss>`]);
   const dir = io.projectDir ?? process.cwd();
+  const wrong = flagCaller(options, planId, io.human ?? process.env);
+  if (wrong !== null) {
+    out(wrong);
+    return 1;
+  }
   const held = takeStoryLock(dir, planId);
   if (!held.ok) return refuse(out, held.reasons);
   removeDeadCopies(dir);

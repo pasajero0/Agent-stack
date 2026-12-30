@@ -10,6 +10,10 @@ function countLine(c: Counts): string {
 
 const shown = (end: FileEnd): string => (typeof end === "number" ? `exit ${end}` : end);
 
+/** The last line of a stop for a check that did not start: set it aside (a human decides), or repair the cause and run the story again. */
+const nextLine = (plan: string, id: string): string =>
+  `next: if the cause is outside the code, set the check aside: agent-stack story ${plan} --set-aside ${id} --reason "<why>"; else repair the cause, then run agent-stack story ${plan}`;
+
 export interface HiddenLines {
   /** The lines `hidden red` and `hidden did not start`: the fix run and the stop get them. */
   reason: string[];
@@ -18,13 +22,15 @@ export interface HiddenLines {
 }
 
 /** The lines of a judged story. `notes`: the reason of the role for each criterion it did not check. `reasons`: the reason of each set-aside entry. */
-export function hiddenLines(judged: Judged, notes: Record<string, string>, reasons: Record<string, string>): HiddenLines {
+export function hiddenLines(judged: Judged, notes: Record<string, string>, reasons: Record<string, string>, plan: string): HiddenLines {
   const { rows, counts } = judged;
   const of = (g: string) => rows.filter((r) => r.group === g);
+  const notStarted = of("did not start");
   return {
     reason: [
       ...of("red").map((r) => `hidden red ${r.id}: ${r.text}`),
-      ...of("did not start").map((r) => `hidden did not start ${r.id}: ${shown(r.notStarted ?? "signal")}`),
+      ...notStarted.map((r) => `hidden did not start ${r.id}: ${shown(r.notStarted ?? "signal")}`),
+      ...(notStarted.length === 0 ? [] : [nextLine(plan, notStarted[0]?.id ?? "AC-<n>")]),
     ],
     warnings: [
       countLine(counts),

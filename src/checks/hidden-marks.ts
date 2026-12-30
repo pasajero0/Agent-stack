@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { markPath } from "../guards/acceptance-mark.js";
 import { isRecord } from "../utils/is-record.js";
+import { writeAtomic } from "../utils/write-atomic.js";
 
 export interface SetAside {
   id: string;
@@ -15,6 +16,15 @@ const isEntry = (v: unknown): v is SetAside => isRecord(v) && [v.id, v.reason, v
 
 /** The path of the file of one story, relative parts as `markPath` builds them. */
 const marksFile = (dir: string, plan: string): string => markPath(dir, `hidden-${plan}`);
+
+/** Adds one entry to the file of the story (an entry for the same id and spec is replaced); the file is written whole, so a reader never sees half of it. */
+export function addMark(dir: string, plan: string, entry: SetAside): { why: string } | null {
+  const read = readMarks(dir, plan);
+  if ("why" in read) return read;
+  const kept = read.entries.filter((e) => !(e.id === entry.id && e.spec === entry.spec));
+  writeAtomic(marksFile(dir, plan), JSON.stringify([...kept, entry], null, 2) + "\n");
+  return null;
+}
 
 /** The entries of the story: none when the file is missing; `why` when the file does not parse (it names the file). */
 export function readMarks(dir: string, plan: string): { entries: SetAside[] } | { why: string } {

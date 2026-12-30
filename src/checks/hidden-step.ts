@@ -109,7 +109,7 @@ async function onResult(ctx: Ctx, stored: Store): Promise<StepResult> {
   if ("stop" in ran) return ran.stop;
   const mine = got.marks.filter((e) => e.spec === store.sha);
   const judged = judge({ criteria, files, ends: ran.ends, base: store.base, setAside: new Set(mine.map((e) => e.id)) });
-  const lines = hiddenLines(judged, store.notes, Object.fromEntries(mine.map((e) => [e.id, e.reason])));
+  const lines = hiddenLines(judged, store.notes, Object.fromEntries(mine.map((e) => [e.id, e.reason])), story.plan);
   const { counts } = judged;
   const outcome = counts.didNotStart > 0 ? "blocked" : counts.red > 0 ? "red" : "ok";
   const commands = [{ name: HIDDEN, cmd: HIDDEN, exit: outcome === "ok" ? 0 : 1 }];
