@@ -1,5 +1,22 @@
 /** The text of the evidence file of a story (pure). */
 import { toolVersion } from "../shared/tool-version.js";
+import { maskText } from "./evidence-mask.js";
+import { ANSI } from "./run-check.js";
+
+/** The longest line of the output in the file. */
+const LINE_CHARS = 300;
+
+/** The kept lines: split on LF, ANSI codes and the CR at the end of a line removed. */
+function cleanLines(tail: string): string[] {
+  if (tail === "") return [];
+  return tail.split("\n").map((l) => l.replace(ANSI, "").replace(/\r$/, ""));
+}
+
+/** The output of a real run, cleaned, masked, then cut to `LINE_CHARS` (answer A2); the command is masked too. */
+export function safeOutput(tail: string, command: string, env: Record<string, string | undefined>): { output: string; command: string; masked: number } {
+  const m = maskText(cleanLines(tail), command, env);
+  return { output: m.lines.map((l) => l.slice(0, LINE_CHARS)).join("\n"), command: m.command, masked: m.count };
+}
 
 /** The name of the evidence file, beside the journal of the end run. */
 export const EVIDENCE_FILE = "evidence.md";

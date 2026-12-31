@@ -101,6 +101,7 @@ Layer: adapters take only adapters, helpers and shared
 Layer: checks takes guards, switchboard
 
 - `commands.ts` — A step with `run`: the named commands one after another, each checked against the allow list first.
+- `evidence-mask.ts` — The masking of the evidence file (pure): secrets in the kept lines and in the command.
 - `evidence-run.ts` — The real run of the step `evidence`: a result copy at HEAD, `commands.build`, then the Show command.
 - `evidence-step.ts` — The step `evidence` of an end run: the Show command of the plan, run once in a temp copy at HEAD.
 - `evidence-text.ts` — The text of the evidence file of a story (pure).
