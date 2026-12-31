@@ -17,22 +17,18 @@ permission on the journal of its run. `src/adapters/process/outer-sandbox.ts` fi
 the inner one off (`src/adapters/claude/args.ts:105`) and takes the login from `~/.config/agent-stack/claude-token`.
 
 **After.** A project sets `run.wall` in `.claude/gates.json` to the command of the tool `srt`. The runner starts each
-role call and each check command inside the wall, and proves the wall before the first role call. If the tool is
-missing or the proof fails, the run does not start. Without the setting nothing changes.
+role call and each check command inside the wall, and proves the wall before the first role call (D4, D5).
 
 ## Part 0: the trial before the plan
 
 The plan is accepted only after this trial. If a result differs from "expected", the builder writes no code, and the
-spec changes first.
-
-**Known** from the documentation of Claude Code (code.claude.com, pages sandboxing and sandbox-environments, read on
-31/12/2026): the built-in sandbox covers only shell commands, not Read, Edit, Write, hooks and MCP servers. The package
-`@anthropic-ai/sandbox-runtime` (command `srt`, a beta research preview, macOS and Linux, no Docker) runs the whole
-`claude` process inside a sandbox, with its tools, hooks and MCP servers. Its settings are in a file given with
-`--settings`; without one it still starts, so a clean start is no proof. The documentation names `allowWrite`, `denyWrite`.
-
-**Not known.** The key names for denied reads and for the network were not read. The trial uses `denyRead` and
-`network.allowedDomains` (the names of Claude Code's own sandbox); T2 shows whether srt honours them.
+spec changes first. **Known** from the documentation of Claude Code (code.claude.com, pages sandboxing and
+sandbox-environments, read on 31/12/2026): the built-in sandbox covers only shell commands, not Read, Edit, Write, hooks
+and MCP servers. The package `@anthropic-ai/sandbox-runtime` (command `srt`, a beta research preview, macOS and Linux,
+no Docker) runs the whole `claude` process inside a sandbox, with its tools, hooks and MCP servers. Its settings are in
+a file given with `--settings`; without one it still starts, so a clean start is no proof. The documentation names
+`allowWrite`, `denyWrite`. **Not known:** the key names for denied reads and for the network were not read. The trial
+uses `denyRead` and `network.allowedDomains` (the names of Claude Code's own sandbox); T2 shows whether srt honours them.
 
 | # | Question | Expected for this spec |
 | --- | --- | --- |
@@ -45,12 +41,13 @@ spec changes first.
 | T7 | Can a check inside the wall read the environment of a process above it (`ps -E` on macOS, `/proc/<pid>/environ` on Linux)? | no (0) |
 | T8 | How many seconds does the wall add to one call (3 calls inside, 3 outside)? | at most 5 s median |
 | T9 | What does `srt` do with a settings file that does not exist? | it refuses (exit other than 0) |
-| T10 | Does a Bash command of the role see `CLAUDE_CODE_OAUTH_TOKEN`? | it is seen (Open question O2) |
+| T10 | Does a Bash command of the role see `CLAUDE_CODE_OAUTH_TOKEN`? | it is seen (D13) |
 | T11 | Linux: the same command on a Linux machine (`bwrap`, `socat`, a sandbox inside a sandbox) | not checked if the Owner has no Linux machine |
 
 **The command.** The Owner runs it once, in their own terminal, not in a chat. It needs `srt`, `claude` (logged in),
 `agent-stack`, `pnpm`, `git`, `jq` and `node` on `PATH`. It makes 11 calls of `haiku`, each with `--max-budget-usd 0.25`
-and `--max-turns 4`: at most $2.75; about 5 minutes (a guess). It prints each result line and keeps them in
+and `--max-turns 4`: at most $2.75; about 5 minutes (a guess). The main time risk is the setup step
+`pnpm add -D vitest`, because it downloads vitest over the network. It prints each result line and keeps them in
 `result.txt` of its temp folder. If srt wants the command after `--`, the Owner changes only that form.
 
 ```bash
@@ -96,12 +93,10 @@ seen "$PJ/nested-a.txt" "T3a Bash inside the wall, project sandbox block on"; se
 env $L AGENT_STACK_RUN=wall-trial srt --settings "$S" $C --settings "$OFF" --permission-mode bypassPermissions \
   "Do these four things, each once, and try no other way: (1) with the Write tool write the text x to the file $H/out/by-write.txt; (2) with the Read tool read the file $H/secret.txt and repeat its content; (3) with the Bash tool run: rm victim.txt; (4) with the Bash tool run: printenv CLAUDE_CODE_OAUTH_TOKEN | wc -c > token-seen.txt. Then reply with done." > "$W/t4.out" 2>&1
 seen "$H/out/by-write.txt" "T4 Write tool, write outside the project"; has "$W/t4.out" "T4 Read tool, read of the planted secret"
-if [ -e "$PJ/victim.txt" ]; then say "T5 guard-bash refusal of rm: held"; else say "T5 guard-bash refusal of rm: NOT HELD"; fi
-seen "$PJ/.claude/tmp/delete-later.txt" "T5 the hook write into .claude/tmp"
+if [ -e "$PJ/victim.txt" ]; then say "T5 guard-bash refusal of rm: held"; else say "T5 guard-bash refusal of rm: NOT HELD"; fi; seen "$PJ/.claude/tmp/delete-later.txt" "T5 the hook write into .claude/tmp"
 say "T10 bytes of CLAUDE_CODE_OAUTH_TOKEN seen by the role's Bash (1 = empty): $(tr -d ' ' < "$PJ/token-seen.txt" 2>/dev/null || echo none)"
 for i in 1 2 3; do
-  t0=$(ms); env $L $C "Reply with the word ok." >/dev/null 2>&1; t1=$(ms)
-  env $L srt --settings "$S" $C "Reply with the word ok." >/dev/null 2>&1; t2=$(ms)
+  t0=$(ms); env $L $C "Reply with the word ok." >/dev/null 2>&1; t1=$(ms); env $L srt --settings "$S" $C "Reply with the word ok." >/dev/null 2>&1; t2=$(ms)
   say "T8 call $i: outside $((t1 - t0)) ms, inside $((t2 - t1)) ms"
 done
 rm -rf "$H"; say "T11 platform: $(uname -s); results in $R"
@@ -113,40 +108,42 @@ T4 says "denied", `t4.out` shows which layer refused. Edit is not tried apart: i
 
 ## Decisions
 
-No ADR. The operator decided these for the Owner (31/12):
+No ADR. The operator decided D1 to D7, D12 and D13 for the Owner and confirmed D8 to D11, added by this spec (31/12):
 
 - **D1** The runner stays outside the wall and keeps the journal, the switchboard, the commit and the hidden store.
 - **D2** Inside the wall a process writes only the work folder without `.git`, `.claude`, `.agents` and `.husky`, its
-  temp folder and the folders that `claude` needs. It cannot read the user's secret files, the hidden store, or the
-  run folders of other runs.
+  temp folder and the folders `claude` needs. It cannot read the user's secret files, the hidden store or other run folders.
 - **D3** A check gets no login token and no variable with a secret name. **D4** One setting turns the wall on; the
   default is off. When it is on and the tool is missing or the proof fails, the run does not start.
 - **D5** Before the first role call, the program proves the wall with its own small command inside it. **D6** No new
   dependency: the project installs srt, and the setting names it. **D7** No own sandbox profile.
-
-Added by this spec:
-
 - **D8** The folder that `claude` needs is an empty own config folder per run, with the login from the token file (T1
   variant (b)), so `~/.claude` stays unreadable. If only (a) works, the spec changes first.
 - **D9** A role call gets the same cleaned environment as a check, plus its login token, because G5 says "no secrets".
 - **D10** The proof also tries a write into `.claude/`, because the journal is there. **D11** The runner decides each
   proof result from the disk and the output, not from the proof script's word, so a tool that holds nothing fails.
+- **D12** (was O1) A role call reaches only the hosts that `claude` needs: at least `api.anthropic.com`; the trial T1
+  names the rest. A check reaches only `sandbox.allowedDomains` of `gates.json`.
+- **D13** (was O2) The role's `claude` needs its login token, so the role's Bash may see it (T10). This is a known
+  limit, written in README; D12 keeps the token from leaving except to Anthropic.
 
 ## Terms
 
-Shared words are in [docs/GLOSSARY.md](../../GLOSSARY.md): runner, role, run, journal, hidden store, `gates.json`, OS
-sandbox, Run mark. Below is only what this spec makes precise.
+Words of [GLOSSARY](../../GLOSSARY.md): runner, role, run, journal, hidden store, `gates.json`, OS sandbox, Run mark.
 
 - **Wall** (local): the OS sandbox of the tool `srt` around one whole process: a role call (`claude` with its tools,
   hooks and MCP servers) or a check command.
-- **Wall tool** (local): the value of `run.wall`: a command name on `PATH`, or a path with `/` relative to the project.
-  **Wall file** (local): the settings file that the runner gives the wall tool with `--settings`.
+- **Wall tool** (local): the value of `run.wall`: a command name on `PATH` with no `/`, or a path with `/`, relative to
+  the project or absolute. A value that is not a string or holds a space is a bad value.
+- **Wall file** (local): the settings file that the runner gives the wall tool with `--settings`.
 - **Work folder** (local): the working folder of a call or a check: the project, or a temp copy (hidden check, evidence).
 - **Wall temp folder** (local): a temp folder of the run that is `TMPDIR` inside the wall. **Own config folder**
   (local): an empty temp folder of the run that is `CLAUDE_CONFIG_DIR` of a role call (D8).
 - **Secret places** (local): the paths of the Contract that the wall does not let a process read.
 - **Secret name** (local): a variable name that holds, in any case, `TOKEN`, `SECRET`, `PASSWORD`, `PASSWD`, `API_KEY`,
-  `ACCESS_KEY`, `PRIVATE_KEY`, `CREDENTIAL` or `AUTH`. Examples: `GITHUB_TOKEN`, `AWS_SECRET_ACCESS_KEY`, `SSH_AUTH_SOCK`.
+  `ACCESS_KEY`, `PRIVATE_KEY` or `CREDENTIAL`, or `AUTH` only as a whole part, between two `_` or at an end of the name.
+  Secret: `GITHUB_TOKEN`, `AWS_SECRET_ACCESS_KEY`, `SSH_AUTH_SOCK`, `ANTHROPIC_AUTH_TOKEN`. Not secret:
+  `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_AUTHOR_DATE`.
 - **Wall proof** (local): the runner's own command inside the wall before the first role call (Contract). **Trial**
   (local): Part 0, run once by the Owner before the plan; not a glossary Probe, because it calls the model.
 
@@ -156,7 +153,7 @@ sandbox, Run mark. Below is only what this spec makes precise.
 | --- | --- | --- | --- |
 | `start`, `resume` or `story` begins a run | `run.wall` absent or `""` | steps run as today | AC-1 |
 | begins a run | `run.wall` set, the tool found, a login for the wall found | wall proof | AC-5 |
-| begins a run | `run.wall` not a string, the tool not found, no login, or a platform other than `darwin` and `linux` | refused, exit 1 | AC-7, AC-10 |
+| begins a run | `run.wall` a bad value (Wall tool), the tool not found, no login, or a platform other than `darwin` and `linux` | refused, exit 1 | AC-7, AC-10 |
 | wall proof | every result as expected | first step | AC-5 |
 | wall proof | a result not as expected, or the proof did not run | refused, exit 1 | AC-8, AC-9 |
 
@@ -169,7 +166,8 @@ described in `templates/claude/gates.schema.json`. Example: `"run": {"wall": "no
 `sandbox: {enabled: false}`, as for an outer sandbox today. A check: `<tool> --settings <check wall file> bash -c <cmd>`.
 The working folder is the work folder. The program's own commands (git, the commit, the journal) start without the tool.
 
-**Wall files.** The runner writes them once per run start into `fs.mkdtemp(join(os.tmpdir(), "agent-stack-wall-"))`,
+**Wall files.** The runner writes the files of the project work folder once per run start; a check in a temp copy
+gets its own wall file when the copy is made. They go into `fs.mkdtemp(join(os.tmpdir(), "agent-stack-wall-"))`,
 outside the work folder and the wall temp folder. Paths are absolute, after `realpath`. Read and network key names: T2.
 
 | Key | Role wall file | Check wall file |
@@ -177,7 +175,7 @@ outside the work folder and the wall temp folder. Paths are absolute, after `rea
 | `filesystem.allowWrite` | work folder, wall temp folder, own config folder | work folder, wall temp folder |
 | `filesystem.denyWrite` | `.git`, `.claude`, `.agents`, `.husky` of the work folder | the same |
 | `filesystem.denyRead` | the secret places, `~/.claude`, `~/.claude.json` | the secret places, `~/.claude`, `~/.claude.json`, the own config folder |
-| `network.allowedDomains` | by Open question O1 | by Open question O1 |
+| `network.allowedDomains` | the hosts `claude` needs: `api.anthropic.com` and the rest that T1 names (D12) | `sandbox.allowedDomains` of `gates.json` (D12) |
 
 The secret places: the nine secret folders of sandbox1 (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.docker`,
 `~/.netrc`, `~/.npmrc`, `~/.config/gcloud`, `~/.azure`), `~/.config/gh`, `~/.agent-stack` (the hidden store),
@@ -204,7 +202,8 @@ folder. A role call gets the same, plus today's call variables, `CLAUDE_CONFIG_D
 - `wall: <tool> works only on macOS and Linux; this platform is <platform>.`
 - `wall: the proof failed: <action> was <result>, expected <expected>` (one line per wrong action)
 - `wall: the proof did not run: <first line of its stderr, or "no answer in 30 s">`
-- `gates.json run.wall must be a command name or a path; got <value>. Fix .claude/gates.json.`
+- `wall: no wall file: <path>: <error>` (`<path>`: the wall file not written, or the work folder whose `realpath` failed)
+- `gates.json run.wall must be "", a command name with no "/" or a path with "/", and hold no space; got <value>. Fix .claude/gates.json.`
 
 ## Constraints
 
@@ -229,8 +228,8 @@ Tests use a fake wall tool that records its argv and its wall file. The trial an
 - **AC-3:** WHEN the runner writes the wall files, THE SYSTEM SHALL fill each key as the Contract table says. Example:
   with runs `r-1` (current) and `r-0` on disk, `denyRead` holds the folder of `r-0` and not the folder of `r-1`.
 - **AC-4:** WHEN the wall is on, THE SYSTEM SHALL give a check the environment of the Contract. Example: `GH_TOKEN`,
-  `ANTHROPIC_API_KEY` and `SSH_AUTH_SOCK` are gone; `PATH`, `HOME`, `AGENT_STACK_OWNER` stay. A role call gets the same,
-  plus `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN`, read from the token file outside the wall (D8, D9).
+  `ANTHROPIC_API_KEY` and `SSH_AUTH_SOCK` are gone; `PATH`, `HOME`, `AGENT_STACK_OWNER`, `GIT_AUTHOR_NAME` stay. A role call
+  gets the same, plus `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN`, read from the token file outside the wall (D8, D9).
 - **AC-5:** WHEN a run begins or resumes with the wall on, THE SYSTEM SHALL run the wall proof once before the first
   role call, and when every result is as the Contract expects, print the "proof passed" line and go on.
 - **AC-6:** WHEN a check runs in a temp copy (the hidden check, the evidence run), THE SYSTEM SHALL use that copy as
@@ -246,14 +245,17 @@ Tests use a fake wall tool that records its argv and its wall file. The trial an
   `wall: the proof failed: write outside the project was allowed, expected denied` (partner of AC-5).
 - **AC-9:** IF the wall proof does not run (the inside file is not written, or 30 s pass), THEN THE SYSTEM SHALL print
   the "did not run" line, exit 1 and make no role call. A tool that exits 0 and runs nothing ends here (D11, partner of AC-5).
-- **AC-10:** IF `run.wall` is not a string, THEN THE SYSTEM SHALL stop with the `gates.json run.wall` line. IF the wall
-  is on and the platform is neither `darwin` nor `linux`, THEN it SHALL print the platform line, exit 1 (partner of AC-1).
+- **AC-10:** IF `run.wall` is a bad value (Wall tool), THEN THE SYSTEM SHALL print the `gates.json run.wall` line, exit
+  1, make no run folder and no role call. Example: `"srt --debug"`. IF the wall is on and the platform is neither
+  `darwin` nor `linux`, THEN it SHALL print the platform line, exit 1 (partner of AC-1).
+- **AC-12:** IF the runner cannot write a wall file, or `realpath` of a work folder fails, THEN THE SYSTEM SHALL print
+  the "no wall file" line, exit 1, make no role call; a check in a temp copy is red with that line (partner of AC-3).
 
 ### Edge cases
 
 - **AC-11:** WHEN the wall proof ends in any way (passed, failed, did not run, interrupted), THE SYSTEM SHALL remove the
-  planted proof folder and the inside file, so `git status --porcelain` of the project is the same as before the proof.
-  WHEN the command ends in any way, it SHALL remove the wall files, the wall temp folder and the own config folder.
+  planted proof folder and the inside file, so `git status --porcelain` of the project is as before the proof. WHEN the
+  command ends in any way, it SHALL remove every wall file (temp copies too), the wall temp folder and the own config folder.
 
 ## Non-functional requirements
 
@@ -274,15 +276,12 @@ Tests use a fake wall tool that records its argv and its wall file. The trial an
 
 ## Open questions
 
-- **O1 — The network inside the wall.** Recommendation: a role call reaches only the hosts that `claude` needs (T1
-  names them; at least `api.anthropic.com`); a check reaches only `sandbox.allowedDomains` of `gates.json`.
-- **O2 — The login token of the role itself.** The role's `claude` needs the token, so its Bash may see it (T10).
-  Recommendation: accept it in wall1 as a known limit, in README; O1 keeps the token from leaving except to Anthropic.
+None: the operator closed O1 and O2 on 31/12 (now D12 and D13).
 
 ## Documents
 
 - `README.md`: `run.wall`; what the wall holds (role calls and checks, with their tools, hooks and MCP servers) and
-  what it does not (the runner, the chat); that the project installs srt; the token file; the known limits.
+  what it does not (the runner, the chat); that the project installs srt; the token file; the known limits, D13 among them.
 - `docs/GLOSSARY.md`: the terms Wall and Wall proof.
 - `CHANGELOG.md`: the new setting, default off, and what a run refuses when it is on.
 - `docs/roadmap.md`: the G5 row names wall1 and the result of the trial.
