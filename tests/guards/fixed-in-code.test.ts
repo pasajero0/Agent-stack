@@ -101,6 +101,14 @@ function nameOfValue(v: ts.Expression): string | null {
   return null;
 }
 
+/** A top-level constant whose name is in capitals (letters, digits, underscores): `const TAIL_LINES = 50`. Its words do not matter: a rename must not hide a limit. */
+function isTopConstant(v: ts.Expression): boolean {
+  const p = v.parent;
+  if (!ts.isVariableDeclaration(p) || p.initializer !== v || !ts.isIdentifier(p.name)) return false;
+  const statement = p.parent.parent;
+  return ts.isVariableStatement(statement) && ts.isSourceFile(statement.parent) && /^[A-Z][A-Z0-9_]*$/.test(p.name.text);
+}
+
 const FLAG = /^--?[A-Za-z][\w-]*$/;
 const FLAG_VALUE = /^--?([A-Za-z][\w-]*)=(-?\d+)$/;
 const DIGITS = /^-?\d+$/;
@@ -132,7 +140,7 @@ function scanText(file: string, text: string): Found[] {
     if (firstNumber(v) !== n) return;
     const name = nameOfValue(v);
     // 0 starts a counter or a sum; it is not a limit.
-    if (name !== null && v.getText() !== "0" && isLimitName(name)) out.push({ file, kind: "number", text: `${name} = ${v.getText()}` });
+    if (name !== null && v.getText() !== "0" && (isLimitName(name) || isTopConstant(v))) out.push({ file, kind: "number", text: `${name} = ${v.getText()}` });
   };
   const visit = (node: ts.Node): void => {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) word(node.text);
@@ -178,6 +186,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/switchboard/run-config.ts", kind: "path", text: ".claude/tmp/planted/bases", why: GATES_DEFAULT },
   { file: "src/switchboard/run-config.ts", kind: "number", text: "maxUsd = 40", why: GATES_DEFAULT },
   { file: "src/switchboard/run-config.ts", kind: "number", text: "maxMin = 240", why: GATES_DEFAULT },
+  { file: "src/checks/evidence-mask.ts", kind: "number", text: "MIN_VALUE = 8", why: "a shorter value would mask usual words" },
   { file: "src/switchboard/index-file.ts", kind: "path", text: ".agents/switchboard", why: "the folder of the switchboard: the one place that names it" },
   { file: "src/switchboard/index-file.ts", kind: "path", text: ".agents", why: "the check that the parent folder of the switchboard is not a link" },
   { file: "src/guards/work-tree.ts", kind: "path", text: ":(exclude).claude/tmp", why: "the tree of the work tree leaves out the temporary files of the runner, as the old driver does" },
@@ -211,6 +220,15 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/checks/hidden-writer.ts", kind: "number", text: "attempt = 1", why: "the one call of the hidden writer is its first attempt: the number 1, with no retry" },
   { file: "src/guards/machine.ts", kind: "number", text: "pollMs = 15_000", why: "while the load is above maxLoad the run reads it every 15 seconds (Owner, 16/12); the hold time is that of the old load guard" },
   { file: "src/guards/machine.ts", kind: "number", text: "MAX_NAMES = 5", why: "the warning of a cleanup names at most five processes, so a line stays short" },
+  { file: "src/checks/evidence-text.ts", kind: "number", text: "LINE_CHARS = 300", why: "the longest line of the output that the evidence file keeps; a longer line is cut" },
+  { file: "src/checks/run-check.ts", kind: "number", text: "TAIL_LINES = 50", why: "a red check keeps the last 50 lines of its output, so the report stays short" },
+  { file: "src/guards/frozen-manifest.ts", kind: "number", text: "SHOWN = 80", why: "the longest manifest value shown in a change line; a longer one is cut and keyed by its hash" },
+  { file: "src/journal/csv.ts", kind: "number", text: "METRICS_FORMAT = 1", why: "the version of the format of the metrics files, the first column of every row; a new column at the end does not change it" },
+  { file: "src/journal/defects-table.ts", kind: "number", text: "CELLS = 9", why: "the number of cells of a row of the defects table in docs/defects.md; another number is a bad row" },
+  { file: "src/journal/stats-task-runs.ts", kind: "number", text: "WINDOW = 20", why: "the error budget counts the newest 20 task runs, a constant with no key in gates.json" },
+  { file: "src/roles/diff.ts", kind: "number", text: "REVIEW_DIFF_LIMIT = 400_000", why: "a diff from a review base longer than this is cut at a file border, and the left-out files are named" },
+  { file: "src/roles/diff.ts", kind: "number", text: "NAMED_FILES = 100", why: "the note of the left-out files of a cut diff names at most 100 files, so the note stays short" },
+  { file: "src/switchboard/diagram.ts", kind: "number", text: "LINE_WIDTH = 60", why: "the diagram breaks a text into lines of about 60 characters, so a box stays narrow" },
 ];
 
 const key = (f: Found): string => `${f.file} | ${f.kind} | ${f.text}`;
@@ -272,6 +290,13 @@ describe("the code of the runner fixes no model, limit or path by itself (brief 
     it("a number that is given to a name of a limit is found", () => {
       const text = "const CALLS = 2; const o = { attempts: 3, timeoutMin: 10 }; const k = x.attempts ?? 1; function f(turns = 5) {}";
       expect(kinds(text)).toEqual(["number: CALLS = 2", "number: attempts = 3", "number: timeoutMin = 10", "number: attempts = 1", "number: turns = 5"]);
+    });
+    it("a top-level constant in capitals with a plain number is found, whatever the words of its name are", () => {
+      expect(kinds("const SHORTEST_SECRET = 8;")).toEqual(["number: SHORTEST_SECRET = 8"]);
+      expect(kinds("export const WINDOW = 20; const TAIL_LINES = 50;")).toEqual(["number: WINDOW = 20", "number: TAIL_LINES = 50"]);
+    });
+    it("a constant in capitals that is zero, inside a function, in lower case or not a number is not found", () => {
+      expect(kinds("const ZERO = 0; function f() { const INNER = 5; } const small = 7; const NAME = 'x'; const SUM = A + 1;")).toEqual([]);
     });
     it("a zero that starts a counter is not a limit", () => {
       expect(kinds("let calls = 0; const o = { turns: 0 };")).toEqual([]);

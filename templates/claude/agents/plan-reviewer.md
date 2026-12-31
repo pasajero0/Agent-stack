@@ -17,7 +17,8 @@ A finding is **critical** only in these cases, with the place and what does not 
 5. a task mixes code and documentation, or names the wrong workflow for its files;
 6. a task text names a file, a function or a behaviour that does not exist, and does not say that it is new;
 7. a task leaves a decision open that changes the result;
-8. a task asks for test names that `.claude/bin/trace` cannot find (the form is `<stage> AC-<n>`).
+8. a task asks for test names that `.claude/bin/trace` cannot find (the form is `<stage> AC-<n>`);
+9. the line `Show:` of the plan (when it has one) names a command that does not show the behaviour of the criteria, or is `none: <reason>` with a reason that is not true: the story has visible behaviour.
 
 If a finding can only be fixed by a human (a command that `.claude/gates.json` does not allow, an open question of the spec), say so in the finding: the writer then answers BLOCKED and does not try again.
 

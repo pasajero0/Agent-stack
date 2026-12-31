@@ -430,6 +430,7 @@ Detected for node, python, go and rust (other stacks get empty defaults to fill 
 | `installPatterns`, `cheatPatterns` | what counts as an install / a cheat (POSIX regex) |
 | `commands.test`, `commands.lint`, `lintMatch` | test command; per-file lint command with `{file}`; files to lint |
 | `commands.testFile` | optional; a prefix that runs the test files given after it (for example `pnpm vitest run`). The implement role may run it with any arguments, to check one test file |
+| `commands.build` | optional; a build command. The step `evidence` runs it first, in the same temp copy, before the Show command. A red build makes the end run red, and the Show command does not start. Empty by default |
 | `commands.related` | optional; a command with a `{files}` placeholder (for example `pnpm vitest related --run --passWithNoTests {files}`). The default `task` workflow runs it after the review, right before the commit. `{files}` is the test files (under `testGlobs`) that import a changed file directly, shell-quoted: a static import or require of its relative path. With no such test the check is skipped. If a changed source file is not JS or TS, or a `tsconfig.json` or `jsconfig.json` sets `compilerOptions.paths`, `{files}` is the changed source files instead. Keep `--passWithNoTests`: a changed file that no test imports, or the command's own filter (for example `--project`), can leave no test to run. Empty by default |
 | `commands.full` | optional; the full check, for example a command that runs the fast and the slow tests. The runner runs it only where a step of a workflow names it; no default workflow does. `run.checkTimeoutMin` limits its time. If you set `run.allowedCommands`, add this command there. Empty by default |
 | `testGlobs` | where `trace` looks for tests that name criteria; also the old tests that a task of the runner may not change |
@@ -572,6 +573,29 @@ Two flags of `agent-stack story <plan-run-id>`:
   shows as red, one fix run is spent, then the operator sets it aside.
 - A story that changes its own spec cannot pass the step `hidden`: the store keeps the sha256 of the spec text that
   `acceptance-writer` read.
+
+### Real run of a story
+
+The step `evidence` starts the Show command of the plan once, in the end run. It runs in a temp copy of the project at
+HEAD, after the checks and the step `hidden`, and before the review. The Show command is the line `Show:` of `PLAN.md`:
+a command a human types to see the changed behaviour (see the plan-writer role).
+
+**How a project gets the step.** `generate` does not add it. A project adds
+`{ "step": "evidence", "run": ["evidence"] }` to `story-end` by hand. Then plan-check asks every plan for a Show line.
+
+- **Build.** `commands.build` is optional. It runs first, in the same copy. A red build makes the end run red, and the
+  Show command does not start.
+- **Red.** A wrong exit, or a stop by a time limit (`run.checkTimeoutMin`, `run.checkSilentMin`), makes the end run red.
+  The story then starts its fix run.
+- **Evidence file.** `.claude/tmp/workflow-runs/<run-id>/evidence.md`. The story report gets the same text in the section
+  `## Real run`, with the line `File: <path>`. The program writes every value; no role does.
+- **The PR.** The operator copies the evidence file into the description of the PR. No step writes to GitHub.
+
+**Known limits.**
+
+- Masking is a filter, not a wall. The listed forms of a secret are masked. Any other form stays in the file. A key block
+  that lost both its `BEGIN` and its `END` line in the kept lines is not masked.
+- The real run has the rights of a check. The container mode (gate G5) gives a wall.
 
 ## Limits — read before trusting it
 

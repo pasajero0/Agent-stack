@@ -44,6 +44,10 @@
           "type": "string",
           "description": "A prefix that runs the test files given after it. Optional."
         },
+        "build": {
+          "type": "string",
+          "description": "A command that builds the project before the real run of the step evidence; it runs in the same temp copy. Optional; empty runs nothing."
+        },
         "related": {
           "type": "string",
           "description": "A command that runs the tests related to the changed source files; {files} is the test files that import a changed file directly, shell-quoted (with none, the check is skipped). With a changed file that is not JS or TS, or with path aliases (compilerOptions.paths), {files} is the changed source files. The default task workflow runs it after the review, right before the commit. Optional; empty by default."

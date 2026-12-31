@@ -61,11 +61,20 @@ export const HIDDEN = "hidden";
 /** The role that writes the hidden checks from the accepted spec. */
 export const ACCEPTANCE_WRITER = "acceptance-writer";
 
+/** The name in `run` that shows the result of a story with the command of the Show line of its plan; only the end workflow may have it. */
+export const EVIDENCE = "evidence";
+
+/** The name of the record of `commands.build`, the command that builds the project before the real run of the step evidence. */
+export const BUILD = "build";
+
 /** The names in `run` that are not commands of gates.json: the runner itself runs them. */
-const BUILT_IN_RUNS: readonly string[] = [TASK_VERIFY, PLAN_CHECK, NORMS, HIDDEN];
+const BUILT_IN_RUNS: readonly string[] = [TASK_VERIFY, PLAN_CHECK, NORMS, HIDDEN, EVIDENCE];
 
 /** The step runs the hidden checks. */
 export const runsHidden = (s: { run?: string[] | undefined }): boolean => (s.run ?? []).includes(HIDDEN);
+
+/** The step runs evidence. */
+export const runsEvidence = (s: { run?: string[] | undefined }): boolean => (s.run ?? []).includes(EVIDENCE);
 
 export const isBuiltIn = (name: string): boolean => BUILT_IN_RUNS.includes(name);
 

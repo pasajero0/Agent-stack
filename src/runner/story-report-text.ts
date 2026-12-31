@@ -61,6 +61,9 @@ function warnings(f: StoryFacts): string[] {
 /** The section of the hidden checks of the last end run; no lines, no section. */
 const hidden = (f: StoryFacts): string[] => (f.hidden.length === 0 ? [] : ["## Hidden checks", "", ...f.hidden.map((l) => `- ${span(l)}`)]);
 
+/** The section `## Real run` of the last end run: the text of its evidence file, then the line `File:`. No file, no section. */
+const real = (f: StoryFacts): string[] => (f.evidence === null ? [] : [f.evidence.text.replace(/\n+$/, ""), "", `File: ${f.evidence.path}`]);
+
 function undo(f: StoryFacts): string[] {
   const u = f.undo;
   const whole = u.noCommand === null ? (u.commits.length === 0 ? "the story made no commit" : `the whole story: \`git revert --no-edit ${u.began.slice(0, 7)}..${u.head.slice(0, 7)}\``) : `no command for the whole story: ${oneLine(u.noCommand)}`;
@@ -76,6 +79,6 @@ function limits(f: StoryFacts): string[] {
 
 /** The head and the six parts, in the order of the Contract. */
 export function reportText(f: StoryFacts): string {
-  const parts = [head(f), done(f), decisionLines(f.decisions), noteLines(f.notes), warnings(f), hidden(f), undo(f), limits(f)].filter((p) => p.length > 0);
+  const parts = [head(f), done(f), decisionLines(f.decisions), noteLines(f.notes), warnings(f), hidden(f), real(f), undo(f), limits(f)].filter((p) => p.length > 0);
   return `${parts.map((p) => p.join("\n")).join("\n\n")}\n`;
 }

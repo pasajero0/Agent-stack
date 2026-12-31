@@ -2,219 +2,196 @@
 stage: evidence1
 ---
 
-# A file of evidence for each run: criterion → test → exit code, and a real run
+# A real run of the story in its end run
 
 ## Purpose
 
-Goal (the Owner's words, `docs/roadmap.md`, gate G4 and step 7 of "The finish: level L3", 23/12): "each PR has a file
-that shows the working behaviour, not only green tests", and "the runner also runs the changed behaviour for real and
-keeps what it saw".
+Goal (the Owner's words, `docs/roadmap.md`, gate G4 and step 7 of "The finish: level L3"): "each PR has a file that
+shows the working behaviour, not only green tests", and "the runner also runs the changed behaviour for real and keeps
+what it saw".
 
-**Now.** A run keeps the name, the command and the exit code of each command it ran (`CommandRecord`,
-`src/runner/types.ts:133-139`; the journal line of each step, `src/journal/journal.ts:45`). It keeps no output in a file:
-a check gives its last 50 lines only as feedback to the writer (`src/checks/run-check.ts:10`). The commit of a run has
-the trailer `Run: <run-id>` (`src/runner/steps.ts:97`). A task of `PLAN.md` has four fields: Workflow, Criteria, Text and
-Verify (`src/checks/plan-parse.ts:3`). A task run gets its criteria only inside its text (`src/runner/story-text.ts:19`).
-The job has only the id, the text and the verify of the task (`src/runner/types.ts:10-15`), and the state keeps the text
-and the verify (`src/runner/state.ts:24`). `.claude/bin/trace` links criteria to test names, but only a human runs it. No
-step runs the changed program, and no file of the branch shows what the work does.
+**Now.** A story ends with an end run: the default workflow `story-end` has a review and the tests
+(`templates/switchboard/default/workflows.json:54-60`). A project may add the step `hidden` by hand. That step runs the
+hidden checks in a temp copy of the project at HEAD (`runOnResult`, `src/checks/hidden-result.ts:69`). No step starts the
+changed program itself, and the story report (`.claude/tmp/workflow-runs/story-<plan-run-id>.report.md`) shows no
+output of it. `PLAN.md` has only task fields: Workflow, Criteria, Text and Verify (`src/checks/plan-parse.ts:3`).
 
-**After.** The plan names one more field for each task: `Show:`, the command of the real run, written before any code.
-A new built-in step `evidence` runs after the review and before the commit. It writes the evidence file from the
-records of the run and from the real run that the program itself started. The commit of the task holds the file
-`EVIDENCE.md` beside the `PLAN.md`, so the PR has it. A red real run goes back to the writer, as a red check does.
+**After.** `PLAN.md` names one command for the whole story in a line `Show:`, before any code is written. plan-check
+checks that line. A new built-in run name `evidence` runs that command once, in the end run, in a temp copy at HEAD.
+The program writes what it saw to `evidence.md` in the folder of the end run and to a section of the story report.
+A wrong exit code makes the end run red, so the story starts its fix run.
 
 ## Decisions
 
 | ADR | Decided | What it means here |
 | --- | --- | --- |
-| [0020](../../adr/0020-switchboard-holds-the-workflow.md) | 2026-12-15 | `evidence` is a step of a workflow in the switchboard; a workflow without it works as today |
-| [0021](../../adr/0021-a-story-is-a-list-of-runs.md) | 2026-12-17 | Each task run writes its own section; the story adds no new kind of run |
+| [0020](../../adr/0020-switchboard-holds-the-workflow.md) | 2026-12-15 | `evidence` is a step of a workflow; a workflow without it works as today |
+| [0021](../../adr/0021-a-story-is-a-list-of-runs.md) | 2026-12-17 | the real run is part of the end run; the story gets no new kind of run |
 
-No new ADR. Decided here, each with its reason:
+No new ADR. The operator decided these points for the Owner:
 
-- **The plan names the real run, not the writer.** The plan is accepted by a human before any code
-  (`agent-stack accept`). The implementer may write only code and new tests (`.agents/switchboard/roles.json`), and a file
-  under `docs/` or a `*.md` file needs the word `docs` (`src/guards/writes.ts:21-26`). So the writer cannot change the
-  command to an easy one.
-- **The program writes every value.** Exit codes come from the records of the run, the test names from the test files,
-  and the output from the real run. The report of a role is never read for the file (the idea "The program decides
-  done", `docs/GLOSSARY.md`).
-- **The exit code is that of the command, not of each test.** The program does not read the reporter of a test tool.
-  Exit 0 of `pnpm vitest run <file>` means that no test of the file failed; a skipped test is not seen.
-- **The file goes into the commit of the task.** Then the code and its evidence are in one commit, and the trailer
-  `Run:` names the run. A push is by a human only, so the Owner reads the file before it leaves the machine.
+- One real run for a whole story, in the end run, after the checks and the step `hidden` and before the review. The
+  workflow `task` gets no new step.
+- The plan names the command before any code; plan-check refuses a test command. An old plan with no `Show:` line
+  gives a warning, no stop.
+- The program, not a role, starts the command and writes every value of the file.
+- The command runs in a temp copy at HEAD, so it cannot change the project.
+- A wrong exit code or the time limit makes the end run red and goes to the fix run, as a red hidden check does.
+- `generate` does not add the step; a project adds it by hand, as with the step `hidden`.
+- The evidence file stands in the folder of the end run and not beside the story report: a story may have two end runs,
+  and each keeps its own file. The story report names the path.
+
+Decided here, with the reason: a red `commands.build` is red, not `blocked`. A build that fails after green tests is a
+fault of the code, and the fix run can repair it. (The step `hidden` stops `blocked` for a red `planted.prepare`.)
 
 ## Terms
 
-Shared words are in [docs/GLOSSARY.md](../../GLOSSARY.md): run, step, role, workflow, story (runner), fix run, end run,
-plan of a story, built-in run name, allow list, attempt, feedback, setting, state of a run, resume, run mark.
+Shared words are in [docs/GLOSSARY.md](../../GLOSSARY.md): end run, fix run, built-in run name, plan of a story, plan
+check, allow list, story report, run mark, hidden check, switchboard, setting.
 
-- **Evidence file** (local): `EVIDENCE.md` beside the `PLAN.md` of a story, one section for each task run, written only
-  by the step `evidence`. Its copy for one run is `evidence.md` in the run folder (`.claude/tmp/workflow-runs/<run-id>/`).
-- **Show line** (local): the field `Show:` of a task of `PLAN.md`: the command of the real run, `none: <reason>`, or a
-  command with the suffix ` (exit <n>)`.
-- **Real run** (local): one start of the Show command by the step `evidence`, in the project folder, after the checks.
-- **Plan facts** (local): what a task run of a story gets from its task: the stage, the task number, the criterion ids,
-  the Show line, the plan path and the last accepted commit of the plan run.
-- **Hidden place** (local): a part of the output or of the command that the step replaced before it wrote the file.
+- **Show line** (local): the one line `Show:` of `PLAN.md`, before the first task. It has three forms: a command, a
+  command with ` (exit <n>)`, or `none: <reason>`.
+- **Real run** (local): one start of the Show command by the step `evidence`, in the result copy.
+- **Result copy** (local): the temp copy of the project at HEAD that `makeCopy` makes (`src/adapters/git/temp-copy.ts:53`).
+- **Evidence file** (local): `evidence.md` in the folder of the end run, `.claude/tmp/workflow-runs/<run-id>/`.
+- **Masked place** (local): a part of the command or the output that the step replaced with a mark before it wrote it.
 
 ## Model and state transitions
 
 | State | Event | New state | Criterion |
 | --- | --- | --- | --- |
-| step `evidence` starts | a criterion of the task has no test that names it | red, back to `onRed` | AC-9 |
-| step `evidence` starts | no plan facts (a plain start, a fix run) | ok, run folder file (and a fix section) | AC-5 |
-| part one written | Show line is `none: <reason>` | ok, no command runs | AC-4 |
-| part one written | the task has no Show line (an old plan) | ok, with a warning | AC-12 |
-| part one written | the Show command ends with the expected exit | ok, both files written | AC-3 |
-| part one written | the Show command ends with another exit | red, back to `onRed` | AC-10 |
-| part one written | allow list refusal, time limit, a changed file | stop `blocked` | AC-11 |
-| ok | step `commit` | the commit holds `EVIDENCE.md` | AC-2 |
+| step `evidence` starts | Show line is a command, its exit is the expected one | ok, evidence file written | AC-3, AC-4 |
+| step `evidence` starts | Show line is `none: <reason>` | ok, no command runs, evidence file says `none` | AC-6 |
+| step `evidence` starts | the plan has no Show line (an old plan) | ok, no command runs, evidence file says `none`, a warning | AC-15 |
+| build or real run ended | another exit, a time limit, or a red `commands.build` | red, evidence file written; the story starts its fix run | AC-8 |
+| step `evidence` starts | allow list refuses, plan unreadable, no story | `blocked`, nothing runs | AC-9 |
+| story ends | the newest end run has an evidence file | story report has `## Real run` | AC-5 |
 
 ## Contract
 
-- **PLAN.md.** A task gets the field `Show:`, one line, in three forms:
-  `Show: node bin/cli.mjs switchboard` (expected exit 0), `Show: node bin/cli.mjs resume x --more-usd abc (exit 1)`
-  (expected exit 1), and `Show: none: <reason>`. `plan-parse.ts` reads it like Verify.
-- **Built-in run name `evidence`.** It joins `task-verify`, `plan-check` and `norms` (`BUILT_IN_RUNS`,
-  `src/switchboard/words.ts:44`). It needs no command in `gates.json`. A step with it may have `onRed`.
-- **`WorkflowNames`** (`src/runner/types.ts:224-230`) gets an optional list `showing`: the workflows with a step that runs
-  `evidence`. An absent list means none.
-- **`Job`** gets the optional plan facts. Only the program gives them, never `start`, like `leaveOut` and `reviewBase`.
-  The state of a run keeps `evidence: { plan, commit, task }`; a state of 0.7.4 has no such key.
-- **Settings** (`DEFAULTS`, `src/switchboard/run-config.ts:7`; each described in `templates/claude/gates.schema.json`):
-  `run.showTimeoutMin` 5, `run.showMaxLines` 200, `run.showMaxLineChars` 500. Optional `commands.build`: when set, the
-  step runs it before the Show command (open question Q3).
-- **The default switchboard.** `templates/switchboard/default/workflows.json`, workflow `task`: the step
-  `{ "step": "evidence", "run": ["evidence"], "onRed": "code" }` between `related` and `commit`. The description of the
-  run names in `templates/switchboard/workflows.schema.json:45` names `evidence`.
-- **The section of one task** in `EVIDENCE.md`, in this order:
+- **The Show line in `PLAN.md`.** One line before the first `## Task` heading, in the field form of the other fields (it
+  may be bold, in a list or in backticks). Examples: `Show: node bin/cli.mjs switchboard` (expected exit 0),
+  `Show: node bin/cli.mjs resume x --more-usd abc (exit 1)` (expected exit 1), `Show: none: a refactor, no visible
+  change`. `n` is a whole number from 0 to 255. It is not one of the task `FIELDS` (`src/checks/plan-parse.ts:3`),
+  because `missingFields` asks every task for each of them (`src/checks/plan-check.ts:19`).
+- **A test command** (refused by plan-check): a command that starts with the text of `commands.test` or
+  `commands.testFile`, or that has a word that matches `testGlobs` of `gates.json`. A word is matched as a path from
+  the project folder, without a leading `./`, with `globMatch` (`src/utils/glob-match.ts:4`: `*` matches `/` too).
+  Example: `pnpm vitest run ./tests/a.test.ts` is refused, because `tests/a.test.ts` matches the glob `*.test.*`.
+- **plan-check** asks for a Show line only when the end workflow of `story.json` has a step that runs `evidence`.
+  `WorkflowNames` (`src/runner/types.ts:236`) gets the optional boolean `showing` for that; absent means no.
+- **Built-in run name `evidence`.** It joins `BUILT_IN_RUNS` (`src/switchboard/words.ts:65`). `runStep` sends a step with
+  it to the new step function, as it does for `hidden` (`src/runner/steps.ts:129`). The rules of the switchboard treat
+  it as `hiddenRules` treats `hidden` (`src/switchboard/story-rules.ts:73`): only in the end workflow, and alone in its
+  `run` list. The description of `run` in `templates/switchboard/workflows.schema.json:45` names `hidden` and `evidence`.
+- **The place in `story-end`**, added by hand: `{ "step": "evidence", "run": ["evidence"] }` after the steps that run the
+  checks and `hidden`, before the review. The switchboard does not check the order.
+- **New key `commands.build`** (optional string; empty or absent runs nothing), read in `src/switchboard/run-config.ts`
+  and described in `templates/claude/gates.schema.json`. No other new key: the limits are `run.checkTimeoutMin` and `run.checkSilentMin`.
+- **The preparation of the copy.** The result copy is a clean clone, so it has no installed packages. The step runs
+  `planted.prepare` of `gates.json` in it first, as the step `hidden` does (`prepareStop`, `src/checks/hidden-result.ts`).
+- **Reused code:** `makeCopy` and `removeCopy` (`src/adapters/git/temp-copy.ts:53`, `:81`) for the result copy; the
+  call of `runIn` (`src/checks/hidden-result.ts:42`): `runCheck` with `run.checkTimeoutMin`, `run.checkSilentMin` and
+  the run mark; `refusal` (`src/checks/commands.ts:41`) for the allow list; the last 50 lines that `runCheck` keeps
+  (`TAIL_LINES`, `src/checks/run-check.ts:10`); the reading of one plain command of Verify (`scan`,
+  `src/checks/plan-verify.ts:51`); the plan path beside `story.spec` of the job (`src/runner/types.ts:118`).
+- **The evidence file**, in this order (the fence of the output is longer than any run of backticks in it):
 
-  ```markdown
-  ## Task 2: <title>
+  ~~~markdown
+  ## Real run
 
-  Run: r-20261223-101500 · agent-stack 0.7.5 · written by the runner from what it ran; no role wrote this section.
+  Command: `node bin/cli.mjs switchboard`
+  Expected exit: 0 · exit: 0 · 3 s · commit <40-character sha> · masked places: 0
+  Build: `pnpm build` · exit 0
+  Written by agent-stack 0.7.8 from what it ran; no role wrote it.
 
-  ### Criteria
-  | Criterion | Tests that name it | Command | Exit |
-  | AC-2 | `limit1 AC-2: exactly 100 units left starts the call` (tests/runner/limit1-run-money.test.ts) | `pnpm vitest run tests/runner/limit1-run-money.test.ts` | 0 |
-
-  ### Checks after the last writer
-  | Step | Name | Command | Exit |
-
-  ### Real run
-  Command: `node bin/cli.mjs switchboard` · expected exit 0 · exit 0 · 3 s · hidden places: 0
-  (the output in a fenced block)
+  ```text
+  (the last lines of the output)
   ```
+  ~~~
 
-  The file starts with `# Evidence of <stage>`. The sections come in the order of the task numbers. A fix section is
-  `## Fix run <run-id>` and comes after the task sections.
+  The line `Build:` is there only when `commands.build` is set. The output is cut to its last 50 lines (the kept
+  lines) first; the masking (AC-12) works on the kept lines and comes before the cut of each line to 300 characters
+  (AC-11). The command is masked too. When no command runs (AC-6, AC-15), the file has the heading and the one line `none — …` of the criterion. The story report puts the same text, under the same
+  heading, after `## Hidden checks` (`src/runner/story-report-text.ts:79`), with one more line: `File: <path of the
+  evidence file>`. The runner commits neither file; the end run makes no commit.
 
 ## Constraints
 
-- **Must not:** add a dependency, a new kind of run, or a model call to the step `evidence`. Check: `package.json` diff,
-  review.
-- **Must not:** read the report or the answer of a role for any value of the file. Check: AC-2 and AC-3 tests give a role
-  report with other numbers, and the file does not have them.
-- **Must keep:** a workflow without the step `evidence` runs as today; `plan-check` asks for no Show line for its tasks.
-  Check: the old tests of `plan-check` stay unchanged and green.
-- **Must keep:** `evidence` is no check of the code for the warning "no check ran after the code was written"
-  (`src/guards/unchecked.ts:20-23`), like `norms` and `plan-check`. Check: a test of AC-3.
-- **Must keep:** the real run gets the run mark (`AGENT_STACK_OWNER`), so cleanup finds what it left
-  (`src/checks/commands.ts:77-79`). Check: a test of AC-3.
-- **Must keep:** shell hooks and `bin/` scripts stay bash 3.2. Paths are compared after `realpath` (macOS gives `/var`
-  as `/private/var`). Check: the portability skill in review.
-- **When goals conflict:** no secret in the file > a correct exit code > the whole output > speed.
-
-Old tests that change (each needs `--allow-test` from a human):
-
-- `tests/claude/switchboard-default.test.ts:87` and `:154`: the list of steps of `task` gets `evidence` before `commit`.
-- `tests/claude/switchboard-default.test.ts:57` does not change, but it is red until the Owner adds the same step by hand
-  to `.agents/switchboard/workflows.json` (agents never write there; the same order as `limit1` Task 7).
-
-Old tests that stay as they are: `tests/checks/plan-check.test.ts` and `tests/checks/plan-story.test.ts` (their
-`WorkflowNames` have no `showing` list), `tests/switchboard/plan-norms-default.test.ts` (it checks the relative order of
-`checks`, `norms` and `review`), `tests/switchboard/diagram.test.ts:11` (`toContain`), and
-`tests/e2e/new-project-line.test.ts` (a plain start has no plan facts, so its step `evidence` is green by AC-5).
+- **Must not:** add a dependency, a model call, a new kind of run, or a new step to the workflow `task`. Check:
+  `package.json` diff and review.
+- **Must not:** take any value of the evidence file from a role's answer or report. Check: the test of AC-4 gives a role
+  answer with other numbers, and the file does not have them.
+- **Must keep:** a workflow without `evidence`, and a plan check for a board without it, work as today. Check: the old
+  tests of `tests/checks/plan-check.test.ts` and `tests/claude/switchboard-default.test.ts` stay unchanged and green.
+- **Must keep:** the real run never writes into the project folder. Check: AC-10.
+- **Must not:** change `.claude/agents/` of this repository; the roles change only `templates/claude/agents/`. Check:
+  the diff of the stage.
+- **Must keep:** portability: paths compared after `realpath`; no real system tool spawned in a test (a small script of
+  the fixture is the Show command). Check: the portability skill in review.
+- **When goals conflict:** no secret in the files > a correct exit code > the whole output > speed.
 
 ## Acceptance criteria (EARS)
 
 ### Happy path
 
-- **AC-1:** WHEN `plan-check` reads a task whose workflow runs `evidence`, and its Show line is one plain command that the allow list accepts, `none: <reason>` with a reason, or a command with ` (exit <n>)`, THE SYSTEM SHALL give no problem line for the Show line.
-- **AC-2:** WHEN the step `evidence` runs in a task run with plan facts, THE SYSTEM SHALL write the part "Criteria" for each criterion of the task (the quoted test names that start with `<stage> AC-<n>:` in the files that Verify names, the Verify command, and the exit of the last `task-verify` record after the last writer) and the part "Checks after the last writer" from the records, into `evidence.md` of the run folder and into the section `## Task <n>` of `EVIDENCE.md`, and the step `commit` SHALL commit `EVIDENCE.md` with the code.
-- **AC-3:** WHEN the Show line names a command, THE SYSTEM SHALL run `commands.build` first when `gates.json` has it, then the command in the project folder with the run mark, and SHALL write the command, the expected exit, the real exit, the whole seconds and the output into the part "Real run"; the journal line of the step SHALL have the records `build` and `show` with their exit codes.
-- **AC-4:** WHEN the Show line is `none: <reason>`, THE SYSTEM SHALL start no command, write the part "Real run" as `none — the plan says: <reason>`, and end the step ok.
-- **AC-5:** WHEN the step `evidence` runs in a run with no plan facts, THE SYSTEM SHALL write only `evidence.md` of the run folder with the checks after the last writer and the line `no task of a plan: no criteria and no real run were named`; in a fix run of a story it SHALL also write the section `## Fix run <run-id>` with the line `the real runs above ran before this fix`, and end the step ok.
-- **AC-6:** WHEN a run with plan facts goes on with `agent-stack resume`, THE SYSTEM SHALL read the criteria and the Show line again from the `PLAN.md` at the commit that the state names, and IF git cannot read it there or that commit is not an ancestor of the base of the run, THEN THE SYSTEM SHALL refuse the resume with one line that names the plan and the commit.
-- **AC-7:** WHEN `generate` or `init` writes a new switchboard, THE SYSTEM SHALL give the workflow `task` the step `evidence` with `onRed: "code"` between `related` and `commit`, and `agent-stack switchboard` SHALL accept it with exit 0.
+- **AC-1:** WHEN plan-check reads a `PLAN.md` whose one Show line is a plain command that the allow list accepts and that is no test command, the same with ` (exit <n>)`, or `none: <reason>` with a reason, THE SYSTEM SHALL give no problem line for the Show line.
+- **AC-2:** WHEN the end workflow of `story.json` has no step that runs `evidence`, THE SYSTEM SHALL give no problem line in plan-check for a plan with no Show line.
+- **AC-3:** WHEN the step `evidence` runs in an end run and the Show line names a command, THE SYSTEM SHALL make the result copy, run `planted.prepare` there first when it is set, then `commands.build` when it is set, then run the Show command there with the run mark and the limits `run.checkTimeoutMin` and `run.checkSilentMin`, and end the step ok when the exit is the expected one; the journal line of the step SHALL have the records `build` (when set) and `evidence` with their exit codes.
+- **AC-4:** WHEN the real run has ended ok or red, THE SYSTEM SHALL write the evidence file with the command, the expected exit, the real exit, the whole seconds, the commit of the result copy and the output, in the form of the Contract.
+- **AC-5:** WHEN the story report is written and the newest end run of the story has an evidence file, THE SYSTEM SHALL add the section `## Real run` with the text of that file and the line `File: <path>`; with no evidence file it SHALL add no such section.
+- **AC-6:** WHEN the Show line is `none: <reason>`, THE SYSTEM SHALL make no result copy, start no command, write `none — the plan says: <reason>` as the evidence file, and end the step ok.
 
 ### Unhappy path
 
-- **AC-8:** IF a task of a workflow that runs `evidence` has no Show line, an empty one, more than one command, a command that the allow list refuses, a command that names a test file (a path that matches `testGlobs`), or `none` with no reason, THEN `plan-check` SHALL give one line `Task <n>: Show ...` for each problem, and the plan goes back to the writer (partner of AC-1 and AC-4).
-- **AC-9:** IF a criterion of the task has no test whose quoted name starts with `<stage> AC-<n>:` in the files that Verify names, THEN THE SYSTEM SHALL end the step red with the reason `Criterion AC-<n> of Task <k> has no test named "<stage> AC-<n>: ..." in <files>`, write `EVIDENCE.md` not at all, and send the reason as feedback to the `onRed` step (partner of AC-2).
-- **AC-10:** IF the Show command ends with an exit that is not the expected one, THEN THE SYSTEM SHALL end the step red with the reason `` `<command>` exited <n>; the plan expects <m> `` and the last lines of its output, keep `evidence.md` of this attempt in the run folder, leave `EVIDENCE.md` as it was, and send the reason as feedback to the `onRed` step (partner of AC-3).
-- **AC-11:** IF the allow list refuses `commands.build` or the Show command, the command runs over `run.showTimeoutMin` minutes, no `task-verify` record with exit 0 comes after the last writer, or the work tree after the real run differs from the work tree before it, THEN THE SYSTEM SHALL stop the run `blocked` with a reason that names the cause and, for a change, each changed file, and SHALL put no file back (partner of AC-3 and AC-5).
-- **AC-12:** IF a task of an accepted plan has no Show line (a plan written before this stage), THEN THE SYSTEM SHALL start no real run, write the part "Real run" as `none — the plan names no Show line`, end the step ok, and add the warning `no real run: Task <n> of <plan> has no Show line` to the answer (partner of AC-3).
-- **AC-13:** IF a role changes or deletes the `EVIDENCE.md` of the story, THEN THE SYSTEM SHALL stop the run `blocked` with a reason that names the role and the file, as for any write against the rules of writes (partner of AC-2).
+- **AC-7:** IF the end workflow runs `evidence` and the plan has no Show line, more than one, a Show line inside a task, an empty one, more than one plain command, a command that the allow list refuses, a test command, a bad ` (exit <n>)`, or `none` with no reason, THEN plan-check SHALL give one line `Show: ...` for each problem, so the plan goes back to the plan-writer (partner of AC-1).
+- **AC-8:** IF the Show command ends with an exit that is not the expected one, `commands.build` ends with an exit other than 0, or either is stopped by `run.checkTimeoutMin` or `run.checkSilentMin`, THEN THE SYSTEM SHALL end the step red with the reason `` evidence: `<command>` exited <n>; the plan expects <m> `` (or `` evidence: `<command>` ran over run.<key> (<k> min) ``) and the last lines, write the evidence file, and the story SHALL start its fix run when `fixes` of `story.json` allows one (partner of AC-3).
+- **AC-9:** IF the allow list refuses `commands.build` or the Show command, `PLAN.md` beside the spec cannot be read at HEAD, or the step runs in a run that is no end run of a story, THEN THE SYSTEM SHALL end the step `blocked` with one reason that names the cause, and start no command; IF `planted.prepare` ends with an exit other than 0 or runs over its time limit, THEN it SHALL end the step `blocked` with `evidence: the command planted.prepare failed in the result copy: <exit or time limit>`, start neither the build nor the Show command, and write no evidence file (partner of AC-3).
 
 ### Edge cases
 
-- **AC-14:** WHEN the output of the real run has more than `run.showMaxLines` lines, THE SYSTEM SHALL keep the first and the last half of that number and put the line `… <k> lines cut …` between them, cut each line to `run.showMaxLineChars` characters, remove ANSI colour codes, and read CR LF as LF.
-- **AC-15:** WHEN the command or the output holds the value (8 characters or more) of an environment variable of the real run whose name contains TOKEN, SECRET, PASSWORD, PASSWD, KEY, CREDENTIAL, AUTH, COOKIE or SESSION (case ignored), a key form (`sk-ant-`, `ghp_`, `gho_`, `github_pat_`, `AKIA` with 16 capitals or digits, `xox` with one letter and `-`, `Bearer ` with 20 characters or more, a `-----BEGIN … PRIVATE KEY-----` block), the project folder or the home folder (each in its given form and after `realpath`), THE SYSTEM SHALL write `[hidden: <NAME>]`, `[hidden]`, `<project>` or `~` in its place in both files, and count the hidden places in the part "Real run".
+- **AC-10:** WHEN the Show command or `commands.build` writes, changes or deletes files, THE SYSTEM SHALL keep HEAD and the output of `git status --porcelain` of the project the same before and after the step, and SHALL remove the result copy on every end of the step: ok, red, blocked and aborted.
+- **AC-11:** WHEN the output has more than 50 lines, THE SYSTEM SHALL keep its last 50 lines, remove ANSI colour codes, read CR LF as LF, and cut each line to 300 characters, in both the evidence file and the story report. The masking of AC-12 comes first and the cut to 300 characters after it, so a secret is never cut in two before it is masked.
+- **AC-12:** WHEN the command or the output holds the value (8 characters or more) of an environment variable of the real run whose name contains TOKEN, SECRET, PASSWORD, PASSWD, KEY, CREDENTIAL, AUTH or COOKIE (case ignored), or a key form (`sk-ant-`, `ghp_`, `gho_`, `github_pat_`, `AKIA` and 16 capitals or digits, `xox` and one letter and `-`, `Bearer ` and 20 characters or more, a `-----BEGIN … PRIVATE KEY-----` block), THE SYSTEM SHALL write `[masked: <NAME>]` or `[masked]` in its place in both files, and SHALL count the masked places in the line of the exit. When the kept lines hold the `END` line of a key block and not its `BEGIN` line, each kept line up to and with the `END` line is masked; when they hold only the `BEGIN` line, each kept line from the `BEGIN` line on is masked.
+- **AC-13:** WHEN `generate` or `init` writes a new switchboard, THE SYSTEM SHALL give `story-end` no step that runs `evidence`; WHEN a human adds the step of the Contract to the end workflow, `agent-stack switchboard` SHALL accept the board with exit 0.
+- **AC-14:** IF a step that runs `evidence` stands in a workflow that is not the end workflow of `story.json`, or runs another name beside it, THEN `agent-stack switchboard` SHALL refuse the board with one line for each such step that names the file, the workflow and the step (partner of AC-13).
+- **AC-15:** IF the step `evidence` runs and the plan has no Show line (a plan written before the step was added), THEN THE SYSTEM SHALL make no result copy, start no command, write `none — the plan names no Show line` as the evidence file, end the step ok, and add the warning `evidence: no real run: <plan path> has no Show line` (partner of AC-6).
 
 ## Non-functional requirements
 
-- The step `evidence` without its real run (part one, the masking, the writes) takes at most 2 s for a task with 15
-  criteria and a test file of 2000 lines, on this machine.
-- The real run is bounded by `run.showTimeoutMin` (default 5 minutes); its output in the file by `run.showMaxLines`
-  (default 200) lines of at most `run.showMaxLineChars` (default 500) characters.
-- One section of `EVIDENCE.md` is at most 300 lines with the defaults.
+- The step `evidence` without the build and the real run (the plan read, the masking, the writes) takes at most 2 s for
+  50 kept lines of 10 000 characters each, on this machine.
+- The real run and the build are each bounded by `run.checkTimeoutMin` (default 15 minutes).
+- The evidence file is at most 70 lines: 50 lines of output and the lines of the Contract.
 
 ## Out of scope
 
+- A real run for each task, an evidence file in the commit of a task, and a step in the workflow `task`.
 - A screenshot or a short video for a project with a UI. The Show line is a command; a later stage may add a picture.
-- A result for each test (a JSON reporter of the test tool). The exit code is that of the Verify command.
-- The workflow `docs`: it gets no step `evidence`, so a story of documents only has no `EVIDENCE.md`.
-- After a fix run, the real runs of the tasks do not run again; AC-5 only says so in the file.
-- The end run does not read `EVIDENCE.md`, and the story does not refuse "done" for a task with no real run.
-- A boundary around the real run: it has the rights of a check. The container mode (gate G5) gives that.
-- Masking is a filter, not a wall: a secret in a form that AC-15 does not list stays in the file.
+- A result for each test or each criterion (criterion → test → exit code). `.claude/bin/trace` already links criteria to
+  test names.
+- The PR itself: the operator copies the evidence file into the description of the PR; no step writes to GitHub.
+- A wall around the real run: it has the rights of a check. The container mode (gate G5) gives that.
+- Masking is a filter, not a wall: a secret in a form that AC-12 does not list stays in the file.
 
 ## Open questions
 
-Each has a recommendation. The spec is written with the recommendation; an answer of "no" changes the named criteria.
-
-- **Q1. Where the file lives and how it gets into the PR.** Recommended: `EVIDENCE.md` beside `PLAN.md`, in the commit
-  of each task; the PR description (skill `mr-description`) links it. Other way: only the run folder, and a human copies
-  it into the PR. Changes AC-2, AC-5, AC-10, AC-13.
-- **Q2. Which commands a real run may start.** Recommended: the same allow list `run.allowedCommands`; the Owner adds,
-  for example, `node bin/cli.mjs`. Other way: a second list `run.showCommands` for real runs only. Changes AC-1, AC-8,
-  AC-11.
-- **Q3. A build before the real run.** This repository runs `bin/cli.mjs` from `dist/`, so a real run needs `pnpm build`
-  first. Recommended: the optional `commands.build` (the roadmap already names it for 0.7.x). Other way: no build key;
-  the plan names a command that builds by itself. Changes AC-3, AC-11.
-- **Q4. A real run that changes a file of the work tree.** Recommended: the stop `blocked`, and the human puts the files
-  back. Other way: the real run works in a temporary git worktree. Changes AC-11.
-- **Q5. Secrets.** Recommended: the masking of AC-15 now, and the environment cut in the container mode (G5). Other way:
-  the real run gets only `PATH`, `HOME`, `LANG`, `TMPDIR` and the run mark, which may break commands such as `pnpm`.
-  Changes AC-15.
-- **Q6. An accepted plan with no Show line.** Recommended: a warning (AC-12), so the plans of 0.7.4 still run. Other way:
-  the stop `blocked` until a human adds the line and accepts the plan again. Changes AC-12.
+None.
 
 ## Documents
 
-- `templates/claude/agents/plan-writer.md` (today the same file as `.claude/agents/plan-writer.md`): the field `Show:`,
-  its three forms, that it is a command a human would type to see the changed behaviour and never a test, that
-  `none: <reason>` is only for a task with no visible behaviour (a refactor), and that it is one line.
-- `templates/claude/agents/plan-reviewer.md` (today the same as `.claude/agents/plan-reviewer.md`): the reviewer checks
-  that the Show command shows the behaviour of the criteria of the task, and that `none` has a true reason.
-- `docs/GLOSSARY.md`: new entries **Evidence file**, **Real run** and **Show line**; at **Built-in run name**, four names
-  with `evidence`; at **Plan of a story**, the field `Show:`.
-- `README.md`, section of the runner: the step `evidence`, `EVIDENCE.md` in the commit of each task, the three settings
-  with their defaults, `commands.build`, and that the masking is a filter, not a wall.
-- `CHANGELOG.md`, the entry of the version in work: the step `evidence`, the field `Show:` and `EVIDENCE.md`.
+- `templates/claude/agents/plan-writer.md`: the Show line, its place before the first task, its three forms; it is a
+  command a human types to see the changed behaviour, never a test command in the sense of the Contract;
+  `none: <reason>` is only for a story with no visible behaviour.
+- `templates/claude/agents/plan-reviewer.md`: the reviewer checks that the Show command shows the behaviour of the
+  criteria, and that `none` has a true reason.
+- `.claude/agents/` of this repository: no role changes it (see Constraints); the Owner brings the new text with
+  `agent-stack update`.
+- `docs/GLOSSARY.md`: new entries **Show line**, **Real run** and **Evidence file**; at **Built-in run name**, five names
+  with `hidden` and `evidence`; at **Plan of a story**, the Show line; at **Story report**, the section `## Real run`.
+- `README.md`, section of the runner: the step `evidence`, how to add it to `story-end` by hand, `commands.build`, the
+  evidence file and its use in the PR, and that masking is a filter, not a wall.
+- `CHANGELOG.md`, the entry of the version in work: the step `evidence`, the Show line and `commands.build`.
 
 ## How to verify
 
@@ -223,9 +200,19 @@ pnpm vitest run -t "evidence1 AC-"
 .claude/bin/trace evidence1
 ```
 
-Each test is named `evidence1 AC-<n>: <behaviour>`. Temp folders come from `fs.mkdtemp` under `os.tmpdir()`, and the
-real run in a test is a small script of the fixture, never a real system tool.
+Each test is named `evidence1 AC-<n>: <behaviour>`. Temp folders come from `fs.mkdtemp` under `os.tmpdir()`. The Show
+command in a test is a small script of the fixture, run with `process.execPath`, never a real system tool.
+
+Old tests that change: none. The default `story-end` stays as it is (AC-13), and a board without `evidence` needs no
+Show line (AC-2).
 
 ## Changes
 
-None yet.
+- 2026-12-31: rewritten before acceptance, simpler, after the operator's decisions for the Owner: one real run for the
+  whole story in the end run, a Show line for the whole plan, a result copy, no file in a commit. The criteria are
+  numbered again; no code or test of the first version exists.
+- 2026-12-31: the operator's hand changes (masking before the cut to 300 characters, a key block with one end cut away,
+  one rule for a test command, AC-6 split into AC-6 and AC-15, the place of the evidence file as a decision, the time
+  limit on 50 kept lines, only `templates/claude/agents/` changed by the roles) made to agree with the table of states,
+  the partners, Contract, Constraints and Documents; the glob of the example is the real `*.test.*`.
+- 2026-12-31, after the build: the step runs `planted.prepare` first (AC-3, AC-9, Contract; defect 300).

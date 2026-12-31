@@ -15,7 +15,7 @@ const FAILING_MAX_CHARS = 300;
 /** Line starts (after spaces) that test runners print for a failure: vitest/jest, vitest marks, TAP, go test. */
 const FAILURE_MARKERS: readonly string[] = ["FAIL", "×", "✗", "not ok", "--- FAIL"];
 /** ANSI escape sequences (colour codes); built from a string so the escape character stays visible. */
-const ANSI = new RegExp("\\u001b\\[[0-9;?]*[ -/]*[@-~]", "g");
+export const ANSI = new RegExp("\\u001b\\[[0-9;?]*[ -/]*[@-~]", "g");
 
 /**
  * The lines of `text` that name failing tests (defect 60): ANSI colour codes removed, in order, exact repeats

@@ -239,6 +239,7 @@ export interface WorkflowNames {
   writing: string[];
   /** Workflow to the reasons why it cannot run a task of a story (a gate, no commit step, no task-verify); an empty list when it can. */
   faults: Record<string, string[]>;
+  /** The end workflow of story.json has a step that runs evidence; absent means no. */ showing?: boolean;
 }
 
 /** The files a role wrote against the rules of writes: a human puts them back (`git checkout <before> -- <paths>`) before the run goes on. */

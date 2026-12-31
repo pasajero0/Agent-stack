@@ -48,7 +48,7 @@ function outside(s: Scan, text: string): void {
 }
 
 /** The words of a command and the operators that join commands, both read outside quotes only. */
-function scan(command: string): { words: string[]; operators: string[] } {
+export function scan(command: string): { words: string[]; operators: string[] } {
   const s: Scan = { words: [], operators: [], current: null, quote: null, i: 0 };
   for (; s.i < command.length; s.i++) (s.quote === null ? outside : inQuote)(s, command);
   flush(s);

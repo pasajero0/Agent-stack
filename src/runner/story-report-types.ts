@@ -105,6 +105,8 @@ export interface StoryFacts {
   endNotRun: { ran: boolean; names: string[] };
   /** The lines `hidden ...` of the step `hidden` of the last end run; empty when it has none. */
   hidden: string[];
+  /** The evidence file of the last end run (its text and its path); null when there is none. */
+  evidence: { path: string; text: string } | null;
   /** The numbers of the tasks that a human did by hand. */
   handTasks: string[];
   /** The runs that had no guarantees. */

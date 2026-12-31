@@ -5,7 +5,7 @@ import { loadBoard } from "../switchboard/load.js";
 import { checkRules, writesCode, type Findings } from "../switchboard/rules.js";
 import { runsTaskVerify, taskWorkflowFaults } from "../switchboard/story-rules.js";
 import { unknownWorkflow } from "../switchboard/suggest.js";
-import { TASK_VERIFY } from "../switchboard/words.js";
+import { runsEvidence, TASK_VERIFY } from "../switchboard/words.js";
 import { onlyVerifySteps, stepNames } from "../checks/step-commands.js";
 import { guardProblem, guardWarning, libProblem } from "../guards/guard-check.js";
 import { watch, type Watched } from "../guards/watch.js";
@@ -108,6 +108,7 @@ function workflowNames(board: Board): WorkflowNames {
     verifying: all.filter((n) => runsTaskVerify(board.workflows.get(n)!)),
     writing: all.filter((n) => has(n, (s) => s.role !== undefined && writesCode(board.roles?.get(s.role)))),
     faults: Object.fromEntries(all.map((n) => [n, taskWorkflowFaults(board, n)])),
+    ...(board.story !== null && has(board.story.end, runsEvidence) ? { showing: true } : {}),
   };
 }
 

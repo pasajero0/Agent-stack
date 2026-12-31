@@ -101,6 +101,10 @@ Layer: adapters take only adapters, helpers and shared
 Layer: checks takes guards, switchboard
 
 - `commands.ts` — A step with `run`: the named commands one after another, each checked against the allow list first.
+- `evidence-mask.ts` — The masking of the evidence file (pure): secrets in the kept lines and in the command.
+- `evidence-run.ts` — The real run of the step `evidence`: a result copy at HEAD, `commands.build`, then the Show command.
+- `evidence-step.ts` — The step `evidence` of an end run: the Show command of the plan, run once in a temp copy at HEAD.
+- `evidence-text.ts` — The text of the evidence file of a story (pure).
 - `hidden-lines.ts` — The lines of the hidden check for the story report and the journal; pure.
 - `hidden-map.ts` — The pure part of the hidden check: the criteria of a spec, the map of check files to criteria, the outcome of a file, the group of a criterion and the counts of the count line.
 - `hidden-marks.ts` — The set-aside entries of a story: `.agents/accepted/hidden-<plan-run-id>.json`, a JSON list of `{ id, reason, time, spec }`.
@@ -115,6 +119,7 @@ Layer: checks takes guards, switchboard
 - `norms.ts` — The built-in run name `norms`: the harness script `.claude/bin/health` measures the files changed on the branch against the limits of gates.json.
 - `plan-check.ts` — The built-in run name `plan-check`: the PLAN.md that a run wrote, judged by code before a model reads it.
 - `plan-parse.ts` — The PLAN.md of the runner as text: its tasks and their fields, in the form that the plan-writer prescribes.
+- `plan-show.ts` — The Show line of a PLAN.md: the one command that shows the result of a story, written before the first task.
 - `plan-verify.ts` — The Verify command of a task of a plan: one plain command that names its test file and can fail.
 - `related-files.ts` — Q1: what the related check runs.
 - `run-check.ts` — Runs one check command (test, lint, typecheck) as a child process and reads its result.
@@ -299,6 +304,7 @@ Layer: runner takes checks, guards, journal, switchboard
 - `story-notes.ts` — The two facts that a story gives a run and that change what the run proves: the commands it leaves to the end of the story, and the review base from which the reader sees the work.
 - `story-plan.ts` — The checks before the first run of a story (story1 AC-9 to AC-12, AC-22): the accepted plan run, the branch, the switchboard and the tasks of the plan as it is in the last accepted commit.
 - `story-report-decisions-text.ts` — The parts "Decisions" and "Questions and review notes" of the story report as Markdown lines: pure, from the facts of `story-decisions.ts`.
+- `story-report-evidence.ts` — The evidence file of an end run for the story report (evidence1 AC-5): its text and its path from the project root.
 - `story-report-git.ts` — What git says for "To undo" of the story report: the commits of `<began>..HEAD` with the run of each, and why the range may be unusable.
 - `story-report-hidden.ts` — The hidden lines of the story report (hidden1 AC-5, AC-6): from the step lines of an end run, the lines of its step `hidden`; pure.
 - `story-report-span.ts` — The code span of the story report: the one way a text of a role, a plan or a human enters the Markdown.
