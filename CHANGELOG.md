@@ -1,11 +1,16 @@
 # Changelog
 
-## 0.7.8 — in work
+## 0.7.8 — The end run of a story starts the finished result and keeps its output
 
 - The end run of a story starts the finished result for real and keeps what it printed. A new step `evidence` runs the
   Show command of the plan once, in a temp copy at HEAD. The plan gets the line `Show:`, which plan-check asks for when
   `story-end` runs `evidence`. A new optional key `commands.build` runs first in the same copy. The result is in
-  `evidence.md` and in the section `## Real run` of the story report. `generate` does not add the step.
+  `evidence.md` and in the section `## Real run` of the story report. `generate` does not add the step. A version before
+  0.7.8 refuses a switchboard with this step.
+- The step looks only at the exit code. A wrong text with the expected exit code does not make the end run red.
+- Seen live once with the real `claude` (31/12, a trial project of one task): the tests were green and the command of the
+  plan failed with exit 2. The end run was red, the fix run repaired the command, and the second end run kept
+  `90 minutes`. Not checked: a larger story, Linux with the real `claude`, and a project with `commands.build`.
 
 ## 0.7.7 — Acceptance checks that the writer of the code does not get, and three repairs of runner messages and stops
 
