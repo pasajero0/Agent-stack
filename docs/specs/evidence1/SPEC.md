@@ -38,6 +38,8 @@ No new ADR. The operator decided these points for the Owner:
 - The command runs in a temp copy at HEAD, so it cannot change the project.
 - A wrong exit code or the time limit makes the end run red and goes to the fix run, as a red hidden check does.
 - `generate` does not add the step; a project adds it by hand, as with the step `hidden`.
+- The evidence file stands in the folder of the end run and not beside the story report: a story may have two end runs,
+  and each keeps its own file. The story report names the path.
 
 Decided here, with the reason: a red `commands.build` is red, not `blocked`. A build that fails after green tests is a
 fault of the code, and the fix run can repair it. (The step `hidden` stops `blocked` for a red `planted.prepare`.)
@@ -59,7 +61,7 @@ check, allow list, story report, run mark, hidden check, switchboard, setting.
 | State | Event | New state | Criterion |
 | --- | --- | --- | --- |
 | step `evidence` starts | Show line is a command, its exit is the expected one | ok, evidence file written | AC-3, AC-4 |
-| step `evidence` starts | Show line is `none: <reason>`, or the plan has no Show line | ok, no command runs | AC-6 |
+| step `evidence` starts | Show line is `none: <reason>`, or the plan has no Show line | ok, no command runs | AC-6, AC-15 |
 | real run ended | another exit, a time limit, or a red `commands.build` | red; the story starts its fix run | AC-8 |
 | step `evidence` starts | allow list refuses, plan unreadable, no story | `blocked`, nothing runs | AC-9 |
 | story ends | the newest end run has an evidence file | story report has `## Real run` | AC-5 |
@@ -72,7 +74,8 @@ check, allow list, story report, run mark, hidden check, switchboard, setting.
   change`. `n` is a whole number from 0 to 255. It is not one of the task `FIELDS` (`src/checks/plan-parse.ts:3`),
   because `missingFields` asks every task for each of them (`src/checks/plan-check.ts:19`).
 - **A test command** (refused by plan-check): a command that starts with the text of `commands.test` or
-  `commands.testFile`, or that has a word that matches `testGlobs` of `gates.json`.
+  `commands.testFile`, or that has a word that matches `testGlobs` of `gates.json`. A word is matched as a path from the project folder, without a
+  leading `./`. Example: `pnpm vitest run ./tests/a.test.ts` is refused, because `tests/a.test.ts` matches `**/*.test.ts`.
 - **plan-check** asks for a Show line only when the end workflow of `story.json` has a step that runs `evidence`.
   `WorkflowNames` (`src/runner/types.ts:236`) gets the optional boolean `showing` for that; absent means no.
 - **Built-in run name `evidence`.** It joins `BUILT_IN_RUNS` (`src/switchboard/words.ts:65`). `runStep` sends a step with
@@ -94,7 +97,7 @@ check, allow list, story report, run mark, hidden check, switchboard, setting.
   ## Real run
 
   Command: `node bin/cli.mjs switchboard`
-  Expected exit: 0 · exit: 0 · 3 s · commit 9af95371… (40 characters) · masked places: 0
+  Expected exit: 0 · exit: 0 · 3 s · commit <40-character sha> · masked places: 0
   Build: `pnpm build` · exit 0
   Written by agent-stack 0.7.8 from what it ran; no role wrote it.
 
@@ -129,7 +132,7 @@ check, allow list, story report, run mark, hidden check, switchboard, setting.
 - **AC-3:** WHEN the step `evidence` runs in an end run and the Show line names a command, THE SYSTEM SHALL make the result copy, run `commands.build` there first when it is set, then run the Show command there with the run mark and the limits `run.checkTimeoutMin` and `run.checkSilentMin`, and end the step ok when the exit is the expected one; the journal line of the step SHALL have the records `build` (when set) and `evidence` with their exit codes.
 - **AC-4:** WHEN the real run has ended ok or red, THE SYSTEM SHALL write the evidence file with the command, the expected exit, the real exit, the whole seconds, the commit of the result copy and the output, in the form of the Contract.
 - **AC-5:** WHEN the story report is written and the newest end run of the story has an evidence file, THE SYSTEM SHALL add the section `## Real run` with the text of that file and the line `File: <path>`; with no evidence file it SHALL add no such section.
-- **AC-6:** WHEN the Show line is `none: <reason>`, THE SYSTEM SHALL make no result copy, start no command, write `none — the plan says: <reason>` as the evidence file, and end the step ok; WHEN the plan has no Show line, it SHALL do the same with `none — the plan names no Show line` and add the warning `evidence: no real run: <plan path> has no Show line`.
+- **AC-6:** WHEN the Show line is `none: <reason>`, THE SYSTEM SHALL make no result copy, start no command, write `none — the plan says: <reason>` as the evidence file, and end the step ok.
 
 ### Unhappy path
 
@@ -140,15 +143,16 @@ check, allow list, story report, run mark, hidden check, switchboard, setting.
 ### Edge cases
 
 - **AC-10:** WHEN the Show command or `commands.build` writes, changes or deletes files, THE SYSTEM SHALL keep HEAD and the output of `git status --porcelain` of the project the same before and after the step, and SHALL remove the result copy on every end of the step: ok, red, blocked and aborted.
-- **AC-11:** WHEN the output has more than 50 lines, THE SYSTEM SHALL keep its last 50 lines, remove ANSI colour codes, read CR LF as LF, and cut each line to 300 characters, in both the evidence file and the story report.
-- **AC-12:** WHEN the command or the output holds the value (8 characters or more) of an environment variable of the real run whose name contains TOKEN, SECRET, PASSWORD, PASSWD, KEY, CREDENTIAL, AUTH or COOKIE (case ignored), or a key form (`sk-ant-`, `ghp_`, `gho_`, `github_pat_`, `AKIA` and 16 capitals or digits, `xox` and one letter and `-`, `Bearer ` and 20 characters or more, a `-----BEGIN … PRIVATE KEY-----` block), THE SYSTEM SHALL write `[masked: <NAME>]` or `[masked]` in its place in both files, and SHALL count the masked places in the line of the exit.
+- **AC-11:** WHEN the output has more than 50 lines, THE SYSTEM SHALL keep its last 50 lines, remove ANSI colour codes, read CR LF as LF, and cut each line to 300 characters, in both the evidence file and the story report. The masking of AC-12 comes first and the cut to 300 characters after it, so a secret is never cut in two before it is masked.
+- **AC-12:** WHEN the command or the output holds the value (8 characters or more) of an environment variable of the real run whose name contains TOKEN, SECRET, PASSWORD, PASSWD, KEY, CREDENTIAL, AUTH or COOKIE (case ignored), or a key form (`sk-ant-`, `ghp_`, `gho_`, `github_pat_`, `AKIA` and 16 capitals or digits, `xox` and one letter and `-`, `Bearer ` and 20 characters or more, a `-----BEGIN … PRIVATE KEY-----` block), THE SYSTEM SHALL write `[masked: <NAME>]` or `[masked]` in its place in both files, and SHALL count the masked places in the line of the exit. When the kept lines hold the `END` line of a key block and not its `BEGIN` line, each kept line before the `END` line is masked; when they hold only the `BEGIN` line, each kept line after it is masked.
 - **AC-13:** WHEN `generate` or `init` writes a new switchboard, THE SYSTEM SHALL give `story-end` no step that runs `evidence`; WHEN a human adds the step of the Contract to the end workflow, `agent-stack switchboard` SHALL accept the board with exit 0.
 - **AC-14:** IF a step that runs `evidence` stands in a workflow that is not the end workflow of `story.json`, or runs another name beside it, THEN `agent-stack switchboard` SHALL refuse the board with one line for each such step that names the file, the workflow and the step (partner of AC-13).
+- **AC-15:** IF the plan has no Show line, THEN THE SYSTEM SHALL make no result copy, start no command, write `none — the plan names no Show line` as the evidence file, end the step ok, and add the warning `evidence: no real run: <plan path> has no Show line` (partner of AC-3).
 
 ## Non-functional requirements
 
 - The step `evidence` without the build and the real run (the plan read, the masking, the writes) takes at most 2 s for
-  an output of 10 000 lines, on this machine.
+  50 kept lines of 10 000 characters each, on this machine.
 - The real run and the build are each bounded by `run.checkTimeoutMin` (default 15 minutes).
 - The evidence file is at most 70 lines: 50 lines of output and the lines of the Contract.
 
@@ -168,11 +172,12 @@ None.
 
 ## Documents
 
-- `templates/claude/agents/plan-writer.md` and `.claude/agents/plan-writer.md`: the Show line, its place before the first
+- `templates/claude/agents/plan-writer.md`: the Show line, its place before the first
   task, its three forms; it is a command a human types to see the changed behaviour, never a test; `none: <reason>` is
   only for a story with no visible behaviour.
-- `templates/claude/agents/plan-reviewer.md` and `.claude/agents/plan-reviewer.md`: the reviewer checks that the Show
+- `templates/claude/agents/plan-reviewer.md`: the reviewer checks that the Show
   command shows the behaviour of the criteria, and that `none` has a true reason.
+- `.claude/agents/` of this repository is not changed by a role: the Owner brings it with `agent-stack update`.
 - `docs/GLOSSARY.md`: new entries **Show line**, **Real run** and **Evidence file**; at **Built-in run name**, five names
   with `hidden` and `evidence`; at **Plan of a story**, the Show line; at **Story report**, the section `## Real run`.
 - `README.md`, section of the runner: the step `evidence`, how to add it to `story-end` by hand, `commands.build`, the
