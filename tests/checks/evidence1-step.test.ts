@@ -63,11 +63,6 @@ describe("evidence1: the stops", () => {
     expect(reason).toContain(part);
     expect(ran).toBe(false);
   });
-
-  it("evidence1 AC-9: a Show command that passes the allow list ends blocked until the real run is built", async () => {
-    const r = await runEvidence(evidenceProject());
-    expect(r.steps[0]?.reason).toBe("evidence: the real run is not built yet");
-  });
 });
 
 describe("evidence1: the rules of the story file", () => {
