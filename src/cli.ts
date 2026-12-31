@@ -110,6 +110,10 @@ program
   .description("Run the tasks of an accepted plan one after the other, then one run that judges the whole story; after a stop the same command goes on")
   .argument("<plan-run-id>", "the id of the plan run that a human accepted (agent-stack accept)")
   .option("--from <n|end>", "a human did the tasks before task n by hand (end: all of them); the runs that are not done are forgotten")
+  .option("--set-aside <AC-n>", "set one hidden check aside, with --reason (a human at a terminal)")
+  .option("--reason <text>", "why the check is set aside; only with --set-aside")
+  .option("--popup", "the yes was given in the popup of Claude Code (the operator chat); only with --set-aside")
+  .option("--new-hidden", "remove the hidden store after a changed spec, so the next end run writes new checks")
   .action(async (planRunId: string, options) => process.exit(await storyCommand(planRunId, options)));
 
 program

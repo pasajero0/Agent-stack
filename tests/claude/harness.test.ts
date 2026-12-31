@@ -131,6 +131,7 @@ describe("buildHarnessFiles", () => {
       "line-spec-reviewer": "opus",
       "plan-writer": "opus",
       "plan-reviewer": "opus",
+      "acceptance-writer": "opus",
     };
     expect(agents.map((a) => a.path.replace(/^.*\/|\.md$/g, "")).sort()).toEqual(
       Object.keys(expected).sort()

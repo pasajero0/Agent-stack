@@ -1,6 +1,6 @@
 /** The rules of the story file: each name must be a workflow or a command that suits its place, and each line says what to write. */
 import { commandFault, commandNames } from "./command-check.js";
-import { GENERATE, isCommitStep, TASK_VERIFY } from "./words.js";
+import { GENERATE, HIDDEN, isCommitStep, runsHidden, TASK_VERIFY } from "./words.js";
 import type { Board, Step, Workflow } from "./types.js";
 
 /** One mistake line: the story file, the key, what is wrong and what to write. */
@@ -66,6 +66,17 @@ function atEndRules(board: Board, names: string[], out: string[]): void {
     if (fault === "built-in") out.push(say(board, "atEnd", `"${n}" is a built-in name, not a command of gates.json; remove it`));
     else if (fault === "missing") out.push(say(board, "atEnd", `"${n}" is not a command of gates.json; it has: ${commandNames(board)}; write a name from there`));
     else if (fault === "empty") out.push(say(board, "atEnd", `"${n}" is empty in gates.json; write the command there, or remove the name`));
+  }
+}
+
+/** The step `hidden` stands only in the end workflow of the story file, and runs no other name. One line each; each names the file, the workflow and the step. */
+export function hiddenRules(board: Board, out: string[]): void {
+  for (const [name, w] of board.workflows) {
+    for (const s of w.steps.filter(runsHidden)) {
+      const at = `${board.files.workflows}: ${name}.steps[${s.index}]: step "${s.step}"`;
+      if (s.run?.length !== 1) out.push(`${at} runs "${HIDDEN}" with another name; write run: ["${HIDDEN}"] and put the other names in their own step`);
+      if (board.story?.end !== name) out.push(`${at} runs "${HIDDEN}", but "${name}" is not the end workflow of ${board.files.story ?? "story.json"}; move the step to the end workflow, or remove it`);
+    }
   }
 }
 

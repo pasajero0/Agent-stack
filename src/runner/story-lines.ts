@@ -82,7 +82,7 @@ const LINES: Record<Why, (a: Ask) => string[]> = {
   "end-stopped": (a) => [`story stop: ${a.name} stopped, and it is not red, so no fix run follows`, `next: ${story(a.say.plan)}   (after the answer)`, ...more(a, `, then ${story(a.say.plan)}`)],
   "red-no-fix": (a) => (a.say.end === undefined ? [`story stop: ${a.name} is red and no fix run is left`] : foundLines(a.say, a.say.end)),
   alive: (a) => [`story stop: ${a.name} is at work in another process (pid ${detail(a, "?")}); wait for it, then call the command again`],
-  open: (a) => [`story stop: ${a.name} stopped, and nobody went on with it`, ...(a.stop.run === undefined ? [] : [`next: agent-stack resume ${a.stop.run.id}`]), ...ways(a), ...disagree(a)],
+  open: (a) => [`story stop: ${a.name} stopped, and nobody went on with it`, ...(a.say.moreMoney === true ? more(a, "") : a.stop.run === undefined ? [] : [`next: agent-stack resume ${a.stop.run.id}`]), ...ways(a), ...disagree(a)],
   broken: (a) => [`story stop: the state of ${a.name} cannot be used: ${detail(a, "?")}`, "the story does not start it again, because it may have made commits", ...ways(a)],
   unsaved: (a) => [`story stop: ${a.name} ended done, but its state does not say so (${detail(a, "?")}); nothing is started again in one call`, ...unsavedWays(a)],
   moved: (a) => [`story stop: HEAD moved while ${a.name} was at work, so it did not see the work as it is now; no second end run was started`, `next: ${story(a.say.plan)}   (a new end run starts)`],

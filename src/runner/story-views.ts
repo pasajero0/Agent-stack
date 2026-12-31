@@ -48,7 +48,7 @@ function ofDone(dir: string, run: StoryRun, state: RunState, given: Given): RunV
 
 /** A run that is not done: at work in another process (the lock of the runs has its id and a live pid), or open. */
 function ofOpen(dir: string, id: string, state: RunState): RunView {
-  if (state.status !== "running") return { kind: "open" };
+  if (state.status !== "running") return state.stop?.name === "cost-limit" ? { kind: "open", money: true } : { kind: "open" };
   const lock = readLock(dir);
   return lock !== null && lock.id === id && pidAlive(lock.pid) ? { kind: "alive", pid: lock.pid } : { kind: "open", killed: true };
 }

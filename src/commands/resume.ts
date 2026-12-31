@@ -51,7 +51,7 @@ export interface ResumeIo {
   /** Asks the human one question and gives the answer; tests give their own. */
   ask?: (question: string) => Promise<string>;
   /** Tests give their own roles. */
-  deps?: Pick<Deps, "callRole" | "checkRole"> | undefined;
+  deps?: Pick<Deps, "callRole" | "checkRole" | "callRoleIn"> | undefined;
 }
 
 const REFUSAL = "the run did not go on, and nothing is changed";
@@ -74,7 +74,9 @@ async function rulesYes({ id, options }: Call, files: string[], io: ResumeIo, ou
 async function run(id: string, options: ResumeOptions, io: ResumeIo, out: (line: string) => void): Promise<0 | 1 | 3> {
   const dir = io.projectDir ?? process.cwd();
   const folder = join(WORKFLOW_RUNS_DIR, id);
-  const roles = io.deps ?? claudeRoles({ projectDir: dir, runId: id, callsDir: join(dir, folder, "calls"), ...(io.env ? { env: io.env } : {}) });
+  const env = io.env ? { env: io.env } : {};
+  const callRoleIn: Deps["callRoleIn"] = (where, callsDir) => claudeRoles({ projectDir: where, runId: id, callsDir, ...env }).callRole;
+  const roles = io.deps ?? { ...claudeRoles({ projectDir: dir, runId: id, callsDir: join(dir, folder, "calls"), ...env }), callRoleIn };
   const own = signalOf(io.signal);
   try {
     // `--rule-file` without `--popup` is refused first, before any check reads the run.
@@ -105,7 +107,7 @@ function fail(lines: string[], out: (line: string) => void): 1 {
 interface Going {
   dir: string;
   folder: string;
-  roles: Pick<Deps, "callRole" | "checkRole">;
+  roles: Pick<Deps, "callRole" | "checkRole" | "callRoleIn">;
   io: ResumeIo;
   signal: AbortSignal;
 }

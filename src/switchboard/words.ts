@@ -55,8 +55,17 @@ export const LINT = "lint";
 /** A command that can prove behaviour: a check whose name is not `lint`. The one place that says it. */
 export const canProve = (name: string): boolean => isCheck(name) && name !== LINT;
 
+/** The built-in name in `run` that runs the hidden checks of a story on the result; only the end workflow of a story may have it. It is a check that can prove behaviour. */
+export const HIDDEN = "hidden";
+
+/** The role that writes the hidden checks from the accepted spec. */
+export const ACCEPTANCE_WRITER = "acceptance-writer";
+
 /** The names in `run` that are not commands of gates.json: the runner itself runs them. */
-const BUILT_IN_RUNS: readonly string[] = [TASK_VERIFY, PLAN_CHECK, NORMS];
+const BUILT_IN_RUNS: readonly string[] = [TASK_VERIFY, PLAN_CHECK, NORMS, HIDDEN];
+
+/** The step runs the hidden checks. */
+export const runsHidden = (s: { run?: string[] | undefined }): boolean => (s.run ?? []).includes(HIDDEN);
 
 export const isBuiltIn = (name: string): boolean => BUILT_IN_RUNS.includes(name);
 

@@ -114,6 +114,8 @@ export interface Job {
   leaveOut?: string[];
   /** The commit from which a role that reads sees the work and `{files}` are filled; the guards keep the start of the run. Only the program gives it. */
   reviewBase?: string;
+  /** The plan run id and the spec path of the story; only the story command gives it, for an end run. The step `hidden` needs it. */
+  story?: { plan: string; spec: string };
 }
 
 export interface Deps {
@@ -132,6 +134,10 @@ export interface Deps {
   load?: LoadIo;
   /** Where the three switches AGENT_STACK_KEEP_AWAKE, AGENT_STACK_SWEEP and AGENT_STACK_LOAD_WAIT are read. Default: the environment. */
   env?: NodeJS.ProcessEnv;
+  /** The folder that holds `.agent-stack/hidden`, the hidden stores. Default: the home folder; tests give a temp folder. */
+  hiddenHome?: string;
+  /** The role call for another project folder and calls folder (the base copy of the hidden writer); absent: the step `hidden` has no writer part. */
+  callRoleIn?: (projectDir: string, callsDir: string) => Deps["callRole"];
 }
 
 export interface CommandRecord {
@@ -152,6 +158,8 @@ export interface StepResult {
   commit?: string;
   /** What the call of the role of this step says about itself. */
   call?: CallInfo;
+  /** The role this step called when the step of the workflow has no role (the step `hidden`); the journal line names it. */
+  role?: string;
   /** What the role of this step asked a human. */
   questions?: string[];
   /** Notes of the rules of writes that this step made first: they go to the journal line of the step. */
@@ -181,7 +189,7 @@ export interface StepLine {
   workflow: string;
   step: string;
   attempt: number;
-  /** The role, or null for a step that runs commands or commits. */
+  /** The role of the step, or the role named by its result (the step `hidden`); null for a step that calls no role. */
   role: string | null;
   /** The program of the role. */
   agent: string | null;

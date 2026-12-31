@@ -103,6 +103,8 @@ export interface StoryFacts {
   notRunAtEnd: string[];
   /** The commands of the end workflow that the last end run did not run; `ran` is false when no end run ran. */
   endNotRun: { ran: boolean; names: string[] };
+  /** The lines `hidden ...` of the step `hidden` of the last end run; empty when it has none. */
+  hidden: string[];
   /** The numbers of the tasks that a human did by hand. */
   handTasks: string[];
   /** The runs that had no guarantees. */

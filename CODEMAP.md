@@ -69,6 +69,7 @@ Layer: adapters take only adapters, helpers and shared
 
 - `git-index.ts` — A temporary git index: one work-tree snapshot that leaves the real index untouched.
 - `git.ts` — Git helpers.
+- `temp-copy.ts` — A temp copy of the real repository: a clone at `HEAD` plus the folders that git does not hold.
 
 ### src/adapters/load
 
@@ -100,6 +101,15 @@ Layer: adapters take only adapters, helpers and shared
 Layer: checks takes guards, switchboard
 
 - `commands.ts` — A step with `run`: the named commands one after another, each checked against the allow list first.
+- `hidden-lines.ts` — The lines of the hidden check for the story report and the journal; pure.
+- `hidden-map.ts` — The pure part of the hidden check: the criteria of a spec, the map of check files to criteria, the outcome of a file, the group of a criterion and the counts of the count line.
+- `hidden-marks.ts` — The set-aside entries of a story: `.agents/accepted/hidden-<plan-run-id>.json`, a JSON list of `{ id, reason, time, spec }`.
+- `hidden-paths.ts` — Where the hidden check keeps things: the project key, the store folders of a story, and the owner of a copy folder.
+- `hidden-prompt.ts` — The task text of the role that writes the hidden checks, and the reading of the lines `not checked` of its report; pure.
+- `hidden-result.ts` — Runs the stored hidden checks on the result: a copy at HEAD, the prepare command, the files placed, each mapped file run.
+- `hidden-step.ts` — The step `hidden` of an end run: runs the checks of a complete hidden store on the result, and decides by their exit codes, never by a role.
+- `hidden-store.ts` — The hidden store of one story (a folder outside the project): read it, and keep the output of a check run in it.
+- `hidden-writer.ts` — The writer part of the step `hidden`: a base copy at the review base, one call of acceptance-writer in it, and the store written from what it made.
 - `never-fails.ts` — AC-65: what makes a verify unable to fail, with the name the error shows.
 - `norms-run.ts` — Runs `.claude/bin/health` and keeps its whole output: `runCheck` keeps only the last lines, and a broken line may be above them.
 - `norms.ts` — The built-in run name `norms`: the harness script `.claude/bin/health` measures the files changed on the branch against the limits of gates.json.
@@ -155,6 +165,7 @@ Layer: —
 - `resume.ts` — `agent-stack resume <run-id> [--comment "<text>"] [--allow-test <path>]...
 - `start.ts` — `agent-stack start <workflow> "<task text>"`: runs one task through the named workflow of the switchboard with Claude Code.
 - `stats.ts` — `agent-stack stats [--since <YYYY-MM-DD>] [--csv <file>]`: reads the journals of the runner under `.claude/tmp/workflow-runs/` and prints one table.
+- `story-specs.ts` — What the story command gives each run it starts (a task, the end or a fix run): the entry of the state, and the job.
 - `story.ts` — `agent-stack story <plan-run-id> [--from <n>|end]`: runs the tasks of an accepted plan one after the other, then one run that judges the whole story, and a fix run when that is red.
 - `switchboard.ts` — `agent-stack switchboard [--diagram]`: reads `.agents/switchboard/switchboard.json` and the workflows and roles files it names, names every mistake, and prints one line per workflow, or with --diagram the Mermaid text.
 - `sync.ts` — The `sync` command: it runs detect, then generate or update, depending on what is installed.
@@ -279,6 +290,8 @@ Layer: runner takes checks, guards, journal, switchboard
 - `stopped-runs.ts` — Finds the run that a human can go on with: not done, on this branch, with HEAD where the run left it.
 - `story-decisions.ts` — The decisions, the questions and the review notes of the story report (onloop1 AC-6, AC-13): from the lines of each journal in their order, the acceptance marks and `norms.json`.
 - `story-done.ts` — What a story that is done says of itself (story1 AC-28, AC-29): the counts, the commits, the minutes and the cost of its runs.
+- `story-hidden-clean.ts` — The two cleanups of the hidden check at a story command: copies of dead processes, and stores of stories that ended done.
+- `story-hidden-flags.ts` — The two flags of `agent-stack story` for the hidden check (hidden1 AC-10, AC-15, AC-17): `--set-aside` and `--new-hidden`.
 - `story-lines.ts` — What the story command prints besides the lines of each run: why the story stops and which command goes on (story1 AC-16, AC-19 to AC-21, AC-25, AC-27), and how it ends (AC-28 to AC-30).
 - `story-lock.ts` — The story lock (`story.lock` in `workflow-runs`): one story command at a time in a repository.
 - `story-money.ts` — The money of a story (limit1 AC-14): the spend of the runs that its story state lists, and the stop lines when too little is left.
@@ -287,6 +300,7 @@ Layer: runner takes checks, guards, journal, switchboard
 - `story-plan.ts` — The checks before the first run of a story (story1 AC-9 to AC-12, AC-22): the accepted plan run, the branch, the switchboard and the tasks of the plan as it is in the last accepted commit.
 - `story-report-decisions-text.ts` — The parts "Decisions" and "Questions and review notes" of the story report as Markdown lines: pure, from the facts of `story-decisions.ts`.
 - `story-report-git.ts` — What git says for "To undo" of the story report: the commits of `<began>..HEAD` with the run of each, and why the range may be unusable.
+- `story-report-hidden.ts` — The hidden lines of the story report (hidden1 AC-5, AC-6): from the step lines of an end run, the lines of its step `hidden`; pure.
 - `story-report-span.ts` — The code span of the story report: the one way a text of a role, a plan or a human enters the Markdown.
 - `story-report-text.ts` — The story report as Markdown text: pure, from the record of facts (`story-report-types.ts`).
 - `story-report-types.ts` — The facts of the story report (onloop1 AC-6): one record that `story-report.ts` makes and `story-report-text.ts` turns into text.
@@ -309,6 +323,7 @@ Layer: shared kernel takes only helpers
 - `money.ts` — Money in whole units of $0.0001, so that a sum and a comparison never meet a float error.
 - `routing-check.ts` — The check of the routing block of `.claude/gates.json`, one copy.
 - `run-id.ts` — The id of a run, `r-<yyyymmdd>-<hhmmss>`: it names the folder of the run and the lock holds it.
+- `run-mark.ts` — The mark of a live run that the hook spec-gate reads (`runner_run_on_branch` in `gates-lib.sh`): the lock `.claude/tmp/runs/lock` and the file `.claude/tmp/workflow-runs/<id>/run.json`.
 - `shell-word.ts` — A word for a shell: left as it is when it is plain, else in single quotes.
 - `skip-marks.ts` — Skip marks: the one list of ways a test is skipped or focused (0.4.5, one source of truth).
 - `stage-pattern.ts` — The default stage pattern: the shared kernel's one copy, read by the gates config.

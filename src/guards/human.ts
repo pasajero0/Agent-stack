@@ -27,6 +27,12 @@ export function popupProblem(command: string, env: Record<string, string | undef
   return machineVariable(env) === undefined ? POPUP_OUTSIDE : null;
 }
 
+/** The check of a command that needs a human: with `popup` the operator chat passes, else only a terminal of a human. Null when it passes; else the line why not. */
+export function callerProblem(command: string, env: Record<string, string | undefined>, popup: boolean): string | null {
+  if (popup) return popupProblem(command, env);
+  return notAHuman(env) ? ownTerminal(command, env) : null;
+}
+
 /** The refusal line when the caller is no human: which variable is set, and what to do. `command` is what the human types. */
 export function ownTerminal(command: string, env: Record<string, string | undefined>): string {
   return `${machineVariable(env) ?? "a variable of a run"} is set here: this shell belongs to a run or to Claude Code; open a new terminal of your own and run: ${command}`;

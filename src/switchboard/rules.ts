@@ -2,7 +2,7 @@
 import { commandFault, commandNames } from "./command-check.js";
 import { hint } from "./suggest.js";
 import type { Board, Workflow, Role, Step, Warning } from "./types.js";
-import { storyRules } from "./story-rules.js";
+import { hiddenRules, storyRules } from "./story-rules.js";
 import { canProve, isBuiltIn, isCommitStep, LINT, NORMS, WRITE_WORDS } from "./words.js";
 
 export interface Findings {
@@ -195,6 +195,7 @@ export function checkRules(board: Board): Findings {
   gateRules(board, mistakes);
   writesRule(board, mistakes);
   storyRules(board, mistakes);
+  hiddenRules(board, mistakes);
   for (const [name, p] of board.workflows) {
     workflowRules(board, name, p, mistakes);
     warnings.push(...unguarded(name, p, board), ...neverBack(name, p));

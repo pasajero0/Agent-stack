@@ -38,7 +38,7 @@ function commandsOf(run: Run, name: string): string[] {
 }
 
 /** Why the command may not run; null when it may. */
-function refusal(dir: string, cmd: string): string | null {
+export function refusal(dir: string, cmd: string): string | null {
   const check = checkAllowed(dir, cmd);
   if (check.kind === "allowed") return null;
   return check.kind === "refused"

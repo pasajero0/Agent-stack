@@ -40,7 +40,7 @@ Work of 25/12 on the branch `release/0.7.5`, not released and with no accepted p
 
 | Part | State on 24/12, 03:00 |
 | --- | --- |
-| Money limit of a run and of a story (`limit1`, gate G6) | built: 7 tasks, 54 min, $12.33. Not seen yet: a real run that reaches its limit |
+| Money limit of a run and of a story (`limit1`, gate G6) | built: 7 tasks, 54 min, $12.33. A real run stopped at its limit on 29/12 |
 | The yes of a human in a popup of Claude Code (`approve1`, ADR 0022) | built: 4 tasks, 29 min, $6.06, and one repair run, 32 min, $2.48. `accept` was tried live, and `resume` with a popup at a stop `old-test` (23/12, run `r-20261223-232656`) |
 | No popup form passes guard-bash without a popup (defect 250) | built: 2 task runs, 77 min, $5.35. Compared with a real shell on 5000 random commands: none got past the hook. `rg --pre` did (defect 254); Task 1 of `onloop1` closed it. A script file still does; its repair is in the backlog |
 | A finding of the reviewer is not lost (`findings1`): 6 of the 15 defects that got through in work of the runner were named by a reviewer | built: 2 task runs, 59 min, $3.19. 18 min and $0.99 of it were one attempt too many: a trial of the chat had overloaded the Mac (defect 256) |
@@ -156,10 +156,10 @@ between the steps; L3 = L2 plus the nine gates. Audit of 22/12 on `cac67899`: L1
 | --- | --- | --- |
 | G1 whole line | 10 real tasks of one type went through a workflow with no human between the steps |yes by the count of the operator on 23/12: 11 runs of the workflow `task` made a commit with no stop, of 16 started; the second audit decides |
 | G2 code holds the order | an agent cannot skip a required check; product code does not go around the workflow |not yet: `codeBy` is `"driver"` since 23/12; the second audit decides |
-| G3 independent acceptance | the writer cannot see or change the checks that accept its work | no |
+| G3 independent acceptance | the writer cannot see or change the checks that accept its work | no; the step `hidden` of the end run is built on `release/0.7.7` (30/12, `hidden1`), and it is not turned on in this repository: it needs 0.7.7 installed; live run with the real `claude` on 30/12 in a trial project: the plan left out one criterion of 4, the hidden check of it was red (3 of 4 passed), one fix run followed, then 4 of 4 passed; $0.93; a role can still read the folder of the checks until G5 |
 | G4 evidence | each PR has a file that shows the working behaviour, not only green tests | no |
 | G5 isolation | a role works in a sandbox with no secrets and the least rights, Edit and Write included | no; the container probe ran on 24/12 (item 5), the container mode (item 10) is not built |
-| G6 stop | limits of attempts, time and money, then a human | not yet: the money limit is built (0.7.4, `limit1`); it counts when the release is installed here and a run stopped at its limit |
+| G6 stop | limits of attempts, time and money, then a human | seen live on 29/12 with the installed 0.7.5: a run with a limit of $0.05 stopped with `cost-limit` after one role call and named the command that goes on; it had spent $0.08, so a run can pass its limit by a part of one call (one probe; the size on a large task is not known) (run `r-20261229-012039` in a trial project); the second audit decides |
 | G7 record | input, version, model, steps, checks, cost and result of each run are kept | yes; the package version is in the journal since 0.7.4 (`e3ccb6f2`) |
 | G8 learning | 3 or more real failures became a check that catches the repeat | yes |
 | G9 checks are measured | the share of planted defects that the line catches is known | measured on 28/12 with one command (30 defects): the checks of a task caught 27, the reviewer 29 with the report and 28 without, both together 30; `evals/planted/results/2026-12-28-224458.json`; the second audit decides |
@@ -173,7 +173,7 @@ Order. Every hour is a guess from the pace given in the next section, not a meas
 | 3 | Probe: the published runner leads one task in this repository | — | 1 | **done 22/12**: one run `done`, first attempt, 470 s, $0.40 |
 | 4 | Product code goes only through a workflow (the Owner's yes: 23/12) | G2 | 0 | **done 23/12**: `codeBy` is `"driver"`, spec-gate refused a trial edit of `src/` from the chat |
 | 5 | Container probe, early, because it is the largest risk | — | 1–2 | the measure in the row "container probe" of "Next releases"; **run 24/12**, the result stands in that row |
-| 6 | Money limit of a run (spec `limit1`, accepted) | G6 | 4–6 | **built 23/12** in 54 min of runs, $12.33; open: a trap run stops at the limit |
+| 6 | Money limit of a run (spec `limit1`, accepted) | G6 | 4–6 | **done**: built 23/12 in 54 min of runs, $12.33; a trap run stopped at the limit on 29/12 |
 | 7 | A file of evidence for each run. Tests alone do not close G4, so the runner also runs the changed behaviour for real and keeps what it saw (Owner 23/12) | G4 | 2–3, set before 23/12, not estimated again | in each PR: criterion → test → exit code, **and** a real run: the command, its output, its exit code (for a project with a UI: a screenshot or a short video) |
 | 8 | Hidden acceptance in a workflow | G3 | 5–7 | visible tests green, hidden check red: the story is not done |
 | 9 | Planted defects with one command, for the tests and for the reviewer. The reviewer is measured twice: with the report of the writer, as today (`src/roles/prompt.ts`, `writer_report`), and without it (Owner 23/12) | G9 | 4–6, set before 23/12, not estimated again | a table: share caught, by type, with and without the report |
@@ -511,25 +511,11 @@ The story report:
   text of the question.
 
 The runner and its commands:
-- On Linux a run stops after its first role call with `blocked` and names `.git/config.worktree` (defect 278). A call
-  of Claude Code 2.1.332 makes this file there, empty, and the runner reads a new file as a changed rule file
-  (`src/guards/watch.ts`). The container probe of 24/12 showed it: 3 runs of 3 stopped, each after one paid call ($0.08
-  to $0.09). With an empty file made before the run, 8 tasks of 8 passed. By reading the code the stop comes once for
-  each new clone: the file stays, and a later start or `resume` takes a new snapshot. Nobody tried the `resume`. With
-  a new clone for each run the stop comes every time. The published 0.7.3 has the same watch. On macOS no run stopped
-  this way: 24 of 24 outside the container. Shown in one container (Docker Desktop, linux/arm64, the Bash sandbox
-  on); a Linux host and a call with the sandbox off were not tried. Repair, before the container mode: the watch reads
-  an empty `config.worktree` as absent. A test already pins that such a file with content stops the run
-  (`tests/runner/git-config-watch.test.ts`); no test covers an empty file.
 - `--allow-test` is accepted only at a stop `old-test` (`src/runner/resume-checks.ts:139`). At a stop `attempts-used`
   the run needs one more writer call only to say TEST_CONFLICT (defect 268). Repair, spec first.
 - The lines `Plan:` and `Spec:` of a task text show a file name of the acceptance mark without `shown`
   (`src/runner/story-text.ts:14`). A line break in the name of the plan folder breaks the line; rare. It is a missed part
   of AC-10 of `onloop2`.
-- A refusal of `agent-stack resume … --popup` can advise `node bin/cli.mjs resume … --popup`
-  (`src/commands/resume-popup.ts:27`), which guard-bash refuses. Only when `agent-stack` on PATH is a link to this folder.
-- After a stop `cost-limit`, a second `agent-stack story` stops with the case `open` and names only a plain `agent-stack
-  resume <run-id>` (`src/runner/story-lines.ts:85`). Only the refusal of that resume names `--more-usd`.
 - After a stop `cost-limit` the refusal of a plain `resume` names the exact amount (`src/runner/resume-money.ts:36`), and
   the spec of `limit1` writes `--more-usd <n>` there (`docs/specs/limit1/SPEC.md:141`). Repair: the spec names the choice.
 - Three points stand in the Backlog below already ("The human on the loop"): `Criteria: none` in the text of a fix run,

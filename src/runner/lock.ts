@@ -2,12 +2,13 @@
  * One run at a time in a repository: a run of the runner takes the lock `.claude/tmp/runs/lock`
  * and writes `.claude/tmp/workflow-runs/<id>/run.json`, which the hook spec-gate reads to open code to the writer.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { currentBranch } from "../adapters/git/git.js";
 import { isRunId } from "../shared/run-id.js";
+import { acquireLock, runFileOf, runsRoot, writeRunFile } from "../shared/run-mark.js";
 import { pidAlive } from "../utils/pid-alive.js";
-import { acquireLock, readLock, releaseLock, takeOverLock } from "./lock-file.js";
+import { readLock, releaseLock, takeOverLock } from "./lock-file.js";
 import { runWorkflow } from "./cycle.js";
 import { cleanDead, startAwake } from "../guards/machine.js";
 import { resumeWorkflow } from "./resume.js";
@@ -15,19 +16,9 @@ import { planProblems, type ResumePlan } from "./resume-checks.js";
 import { WORKFLOW_RUNS_DIR, runFolder } from "../journal/run-folder.js";
 import type { Answer, Deps, Job } from "./types.js";
 
-const runFileOf = (dir: string, id: string): string => join(runFolder(dir, id), "run.json");
-
 const refuse = (...reasons: string[]): Answer => ({ kind: "refused", reasons });
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-
-/** Atomic: a temp file, then a rename; the hook never reads half a file. */
-function writeRunFile(dir: string, id: string, branch: string | null, status: "running" | "ended"): void {
-  const file = runFileOf(dir, id);
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify({ id, branch, status }, null, 2) + "\n");
-  renameSync(tmp, file);
-}
 
 /** The folder of the run, made exclusively: false when it exists, so the folder of another run is never touched. */
 function makeRunFolder(dir: string, id: string): boolean {
@@ -92,7 +83,7 @@ function take(dir: string, id: string, deps: Deps): Taken {
   const alive = pidAlive(lock.pid);
   const ofLine = existsSync(runFileOf(dir, lock.id));
   // A run of the runner that took the lock a moment ago has no run file yet; a driver of 0.7.2 had its folder from the start.
-  const ofDriver = existsSync(join(dir, ".claude", "tmp", "runs", lock.id, "run.json"));
+  const ofDriver = existsSync(join(runsRoot(dir), lock.id, "run.json"));
   if (alive && (ofLine || !ofDriver)) return { ok: false, answer: working(lock.id, lock.pid) };
   if (!ofLine) {
     const who = `the lock of run ${lock.id} (pid ${lock.pid})`;

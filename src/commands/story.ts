@@ -5,28 +5,38 @@
  * Exit codes: 0 done, 3 stop (a human answers, then calls the command again), 1 refused or aborted.
  */
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import { headSha } from "../adapters/git/git.js";
 import { isRunId, newRunId } from "../shared/run-id.js";
 import { runFolder } from "../journal/run-folder.js";
 import { uncommittedFiles } from "../guards/acceptance-mark.js";
 import { doneOf, notRunOf } from "../runner/story-done.js";
 import { doneLines, stopLines, type Say } from "../runner/story-lines.js";
-import { applyFrom, fixVerify, next, type Just, type Next, type RunKind, type RunView, type StoryRun } from "../runner/story-next.js";
+import { applyFrom, next, type Just, type Next, type RunView, type StoryRun } from "../runner/story-next.js";
 import { storyMoneyStop } from "../runner/story-money.js";
 import { reportLine } from "../runner/story-report.js";
 import { prepareStory, type StoryPlan } from "../runner/story-plan.js";
+import { removeDeadCopies, removeDoneStores } from "../runner/story-hidden-clean.js";
+import { applyFlags, flagCaller } from "../runner/story-hidden-flags.js";
 import { takeStoryLock } from "../runner/story-lock.js";
 import { readStoryState, writeStoryState, type StoryState } from "../runner/story-state.js";
-import { endText, fixText, permitsOf, taskText, type Paths } from "../runner/story-text.js";
-import { answerableEnd, commitsOf, viewsOf, type Given } from "../runner/story-views.js";
+import { answerableEnd, viewsOf, type Given } from "../runner/story-views.js";
 import type { Answer, Deps } from "../runner/types.js";
 import { outOf } from "../utils/out-of.js";
 import { signalOf } from "./line-output.js";
-import { oneRun, type OneRun, type Ran } from "./one-run.js";
+import { oneRun } from "./one-run.js";
+import { specOf, type Live, type Step } from "./story-specs.js";
 
 export interface StoryOptions {
   /** A task number, or `end`: a human did the tasks before it by hand. */
   from?: string;
+  /** `--set-aside <AC-n>`: a human sets one hidden check aside, with `reason`. */
+  setAside?: string;
+  reason?: string;
+  /** `--popup`: the yes was given in the popup of Claude Code (the operator chat). */
+  popup?: boolean;
+  /** `--new-hidden`: remove the hidden store, so the next end run writes new checks. */
+  newHidden?: boolean;
 }
 
 export interface StoryIo {
@@ -40,6 +50,10 @@ export interface StoryIo {
   machine?: Pick<Deps, "keepAwake" | "processes" | "load" | "env">;
   /** The clock of the run ids; tests fix it to prove that two runs of one second get two ids. */
   now?: () => Date;
+  /** The home folder, where the stores of the hidden check are; default `os.homedir()`. */
+  home?: string;
+  /** The environment of the caller, for the check of a human; default `process.env`. */
+  human?: Record<string, string | undefined>;
 }
 
 /** What one call knows, and the lines it prints. */
@@ -53,19 +67,6 @@ interface Ctx {
   wrote: boolean;
 }
 
-/** What the story knows while it goes: the plan, the state, the run that ended last, and the fix runs that are left. */
-interface Live {
-  plan: StoryPlan;
-  st: StoryState;
-  just: Just | null;
-  last: Ran | null;
-  fixesLeft: number;
-  /** The runs whose difference was said in this call. */
-  told: Set<string>;
-}
-
-type Step = Extract<Next, { kind: RunKind | "task" }>;
-
 function refuse(out: (line: string) => void, reasons: string[]): 1 {
   out("refused: the story did not start, and nothing is changed");
   for (const r of reasons) out(`- ${r}`);
@@ -78,10 +79,6 @@ const givenOf =
   (run: StoryRun): Given =>
     run.kind === "end" ? { leaveOut: [], reviewBase: plan.last } : { leaveOut: plan.story.atEnd, reviewBase: undefined };
 
-const pathsOf = (plan: StoryPlan): Paths => ({ plan: plan.planPath, spec: plan.specPath });
-
-const left = (plan: StoryPlan): { leaveOut?: string[] } => (plan.story.atEnd.length === 0 ? {} : { leaveOut: plan.story.atEnd });
-
 /** The first id of the clock that no run of the story and no folder has: the next free second, with no wait. */
 function freshId(ctx: Ctx, st: StoryState): string {
   const taken = new Set(st.runs.map((r) => r.id));
@@ -89,37 +86,6 @@ function freshId(ctx: Ctx, st: StoryState): string {
     const id = newRunId(new Date(t));
     if (!taken.has(id) && !existsSync(runFolder(ctx.dir, id))) return id;
   }
-}
-
-type Spec = { kind: RunKind; task?: string; run: Omit<OneRun, "id"> };
-
-function taskSpec(plan: StoryPlan, n: string): Spec {
-  const t = plan.tasks.find((x) => x.n === n);
-  if (t === undefined) throw new Error(`task ${n} is not a task of the plan; the story state names a task that the plan does not have`);
-  return { kind: "task", task: t.n, run: { workflow: t.workflow, text: taskText(t, pathsOf(plan)), verify: t.verify, extra: left(plan) } };
-}
-
-function endSpec(live: Live, views: Record<string, RunView>, dir: string): Spec {
-  const { plan, st } = live;
-  const made = commitsOf(st.runs, views);
-  const text = endText({ paths: pathsOf(plan), tasks: plan.tasks, commits: made.byTask, byHand: st.byHand, fixCommits: made.fix, allowed: permitsOf(dir, st.runs) });
-  return { kind: "end", run: { workflow: plan.story.end, text, verify: "", extra: { reviewBase: plan.last } } };
-}
-
-/** The fix run mends what the end run of this call found; its verify is the command that was red, when there is one. */
-function fixSpec(live: Live): Spec {
-  const { plan } = live;
-  const answer = live.last?.answer;
-  const stop = answer?.kind === "stop" ? answer : null;
-  const endId = [...live.st.runs].reverse().find((r) => r.kind === "end")?.id ?? "";
-  const verify = stop === null ? "" : fixVerify(stop.steps, plan.board.commands);
-  return { kind: "fix", run: { workflow: plan.story.fix, text: fixText(pathsOf(plan), endId, stop?.reason ?? ""), verify, extra: left(plan) } };
-}
-
-/** What a run of this step is: the entry of the state, and the job. */
-function specOf(live: Live, views: Record<string, RunView>, step: Step, dir: string): Spec {
-  if (step.kind === "task") return taskSpec(live.plan, step.n);
-  return step.kind === "end" ? endSpec(live, views, dir) : fixSpec(live);
 }
 
 function resultOf(answer: Answer): Just["result"] {
@@ -137,7 +103,7 @@ async function launch(ctx: Ctx, live: Live, step: Step, views: Record<string, Ru
   ctx.wrote = true;
   if (spec.kind === "fix") live.fixesLeft--;
   const { out, signal, io } = ctx;
-  const ran = await oneRun({ ...spec.run, id, holdEnd: spec.kind === "end" }, { projectDir: ctx.dir, out, signal, env: io.env, machine: io.machine });
+  const ran = await oneRun({ ...spec.run, id, holdEnd: spec.kind === "end" }, { projectDir: ctx.dir, out, signal, env: io.env, machine: io.machine, home: io.home });
   live.last = ran;
   live.just = { kind: spec.kind, result: resultOf(ran.answer) };
   // A red end run is followed by a fix run at once: its `next:` lines would send the human to the wrong place (the story goes on alone).
@@ -163,16 +129,23 @@ function sayDifferences(ctx: Ctx, live: Live, views: Record<string, RunView>): v
   }
 }
 
-/** limit1 AC-15: the last run stopped with `cost-limit`, so the lines name `resume --more-usd`. */
-const moneySaid = (answer: Answer | undefined): Pick<Say, "moreMoney"> => (answer?.kind === "stop" && answer.name === "cost-limit" ? { moreMoney: true } : {});
+/**
+ * limit1 AC-15: the run stopped with `cost-limit`, so the lines name `resume --more-usd`. For the last run of this
+ * call the answer says it; an open run (stopped in an earlier call) says it in its own state, read into its view.
+ */
+function moneySaid(step: Extract<Next, { kind: "stop" }>, answer: Answer | undefined, views: Record<string, RunView>): Pick<Say, "moreMoney"> {
+  if (step.why !== "open") return answer?.kind === "stop" && answer.name === "cost-limit" ? { moreMoney: true } : {};
+  const view = step.run === undefined ? undefined : views[step.run.id];
+  return view?.kind === "open" && view.money === true ? { moreMoney: true } : {};
+}
 
 /** What the lines of a stop name: the plan, the tasks, the end run that is red, the end run a human may answer, the commit of an unsaved run. */
-function sayOf(ctx: Ctx, live: Live, step: Extract<Next, { kind: "stop" }>): Say {
+function sayOf(ctx: Ctx, live: Live, step: Extract<Next, { kind: "stop" }>, views: Record<string, RunView>): Say {
   const end = endSaid(live);
   const answerEnd = step.run?.kind === "fix" ? answerableEnd(ctx.dir, live.st.runs) : undefined;
   const answer = live.last?.answer;
   const made = answer?.kind === "done" ? (answer.commit ?? undefined) : undefined;
-  return { plan: ctx.planId, tasks: live.plan.tasks.map((t) => t.n), unsavedCommit: made, ...moneySaid(answer), ...(end === undefined ? {} : { end }), ...(answerEnd === undefined ? {} : { answerEnd }) };
+  return { plan: ctx.planId, tasks: live.plan.tasks.map((t) => t.n), unsavedCommit: made, ...moneySaid(step, answer, views), ...(end === undefined ? {} : { end }), ...(answerEnd === undefined ? {} : { answerEnd }) };
 }
 
 /** The end of the story: the lines for a stop or for a done story, and the exit code. */
@@ -183,7 +156,7 @@ function finish(ctx: Ctx, live: Live, views: Record<string, RunView>, step: Extr
     for (const l of lines) ctx.out(l);
     return 0;
   }
-  const lines = stopLines(step, sayOf(ctx, live, step));
+  const lines = stopLines(step, sayOf(ctx, live, step, views));
   ctx.out(reportLine({ dir: ctx.dir, plan: live.plan, st: live.st, views, result: stoppedText(lines) }));
   for (const l of lines) ctx.out(l);
   return step.code;
@@ -255,7 +228,14 @@ async function locked(ctx: Ctx, options: StoryOptions): Promise<0 | 1 | 3> {
   const old = "state" in read ? read.state : null;
   const prepared = prepareStory(ctx.dir, ctx.planId, old, options.from);
   if (!prepared.ok) return refuse(ctx.out, prepared.reasons);
+  // A new story (no state of this plan run yet): the stores of finished stories of this project go.
+  if (old === null) removeDoneStores(ctx.dir, ctx.io.home ?? homedir());
   const { plan } = prepared;
+  const flagged = applyFlags(options, { dir: ctx.dir, plan: ctx.planId, home: ctx.io.home, spec: plan.specPath });
+  if (flagged !== null) {
+    ctx.out(flagged);
+    return 1;
+  }
   const st = withFrom(ctx, plan, stateFor(ctx.dir, plan, ctx.planId, old), options.from);
   if (st === null) return 1;
   for (const w of plan.warnings) ctx.out(`warning: ${w}`);
@@ -266,8 +246,14 @@ async function locked(ctx: Ctx, options: StoryOptions): Promise<0 | 1 | 3> {
 async function run(planId: string, options: StoryOptions, io: StoryIo, out: (line: string) => void): Promise<0 | 1 | 3> {
   if (!isRunId(planId)) return refuse(out, [`"${planId}" is not a run id of the form r-<yyyymmdd>-<hhmmss>`]);
   const dir = io.projectDir ?? process.cwd();
+  const wrong = flagCaller(options, planId, io.human ?? process.env);
+  if (wrong !== null) {
+    out(wrong);
+    return 1;
+  }
   const held = takeStoryLock(dir, planId);
   if (!held.ok) return refuse(out, held.reasons);
+  removeDeadCopies(dir);
   const own = signalOf(io.signal);
   const ctx: Ctx = { dir, planId, out, io, signal: own.signal, wrote: false };
   try {

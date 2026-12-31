@@ -181,8 +181,6 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/switchboard/index-file.ts", kind: "path", text: ".agents/switchboard", why: "the folder of the switchboard: the one place that names it" },
   { file: "src/switchboard/index-file.ts", kind: "path", text: ".agents", why: "the check that the parent folder of the switchboard is not a link" },
   { file: "src/guards/work-tree.ts", kind: "path", text: ":(exclude).claude/tmp", why: "the tree of the work tree leaves out the temporary files of the runner, as the old driver does" },
-  { file: "src/runner/lock.ts", kind: "path", text: ".claude", why: "the lock and the run folders of the old driver, `.claude/tmp/runs`: the runner shares its lock" },
-  { file: "src/runner/lock-file.ts", kind: "path", text: ".claude", why: "the lock path `.claude/tmp/runs/lock`: shared with the old driver until it goes, and with the installed hooks after that" },
   { file: "src/journal/run-folder.ts", kind: "path", text: ".claude", why: "the folder of the runs of the runner, `.claude/tmp/workflow-runs`: the one place that names it; the hooks read the same path" },
   { file: "src/journal/health-table.ts", kind: "path", text: ".claude/tmp/health.jsonl", why: "the health log that `bin/health` of the harness writes: `health.csv` reads it from this path" },
   { file: "src/guards/guard-check.ts", kind: "path", text: ".claude/settings.json", why: "the settings where the guard of the switchboard must be registered" },
@@ -210,6 +208,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/runner/start.ts", kind: "number", text: "attempts = 1", why: "a workflow that has no `attempts` gets one try: the first, with no way back" },
   { file: "src/runner/resume.ts", kind: "number", text: "attempts = 1", why: "a resumed run with a comment gets the tries of its workflow again; a workflow with no `attempts` has one" },
   { file: "src/runner/start.ts", kind: "number", text: "attempt = 1", why: "the counter of the attempt of a new run: the first try is number 1" },
+  { file: "src/checks/hidden-writer.ts", kind: "number", text: "attempt = 1", why: "the one call of the hidden writer is its first attempt: the number 1, with no retry" },
   { file: "src/guards/machine.ts", kind: "number", text: "pollMs = 15_000", why: "while the load is above maxLoad the run reads it every 15 seconds (Owner, 16/12); the hold time is that of the old load guard" },
   { file: "src/guards/machine.ts", kind: "number", text: "MAX_NAMES = 5", why: "the warning of a cleanup names at most five processes, so a line stays short" },
 ];

@@ -20,7 +20,7 @@ const notesOf = (call: CallFacts, record: StepRecord): string[] => [...questionN
 
 export function stepLine(run: Run, step: Step, record: StepRecord, took: { seconds: number; load: number | null }): StepLine {
   const call: CallFacts = record.call ?? NO_CALL;
-  const role = step.role ?? null;
+  const role = step.role ?? record.role ?? null;
   return {
     type: "step",
     time: new Date().toISOString(),
