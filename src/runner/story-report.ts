@@ -20,6 +20,7 @@ import type { StoryState } from "./story-state.js";
 import { storyCommits, type Made } from "./story-report-git.js";
 import { runsByKey } from "./runs-by-key.js";
 import { runFact,type RunFact } from "./story-run-facts.js";
+import { evidenceOf } from "./story-report-evidence.js";
 import { hiddenLinesOf } from "./story-report-hidden.js";
 import { reportText } from "./story-report-text.js";
 import type { OtherRun, StoryFacts, TaskFact, Warned, Worked } from "./story-report-types.js";
@@ -240,6 +241,7 @@ function storyFacts(input: ReportInput): StoryFacts {
     notRunAtEnd: notRun(plan),
     endNotRun: endNotRun(k),
     hidden: hiddenOf(k),
+    evidence: evidenceOf(input.dir, st.runs.filter((r) => r.kind === "end").at(-1)?.id ?? ""), // no end run: no id, no file
     handTasks: st.byHand,
     noGuarantee: unguarded,
     problems: [...problemsOf(k, allIds, [st.plan, ...(specId === null ? [] : [specId])]), ...told.problems],
