@@ -5,7 +5,7 @@ import { globMatch } from "../utils/glob-match.js";
 import { isTaskHeading } from "./plan-parse.js";
 import { scan } from "./plan-verify.js";
 
-type ShowLine =
+export type ShowLine =
   | { kind: "command"; command: string; exit: number }
   | { kind: "none"; reason: string }
   | { kind: "missing" }
@@ -61,7 +61,7 @@ function readCommand(value: string): ShowLine {
 }
 
 /** What the plan says in its Show line, read outside code fences. */
-function showLine(markdown: string): ShowLine {
+export function showLine(markdown: string): ShowLine {
   const lines = showLines(markdown);
   if (lines.length === 0) return { kind: "missing" };
   if (lines.length > 1) return bad(`Show: the plan has ${lines.length} Show lines; write one line Show: <command> before the first task`);

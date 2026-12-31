@@ -101,6 +101,8 @@ Layer: adapters take only adapters, helpers and shared
 Layer: checks takes guards, switchboard
 
 - `commands.ts` — A step with `run`: the named commands one after another, each checked against the allow list first.
+- `evidence-step.ts` — The step `evidence` of an end run: the Show command of the plan, run once in a temp copy at HEAD.
+- `evidence-text.ts` — The text of the evidence file of a story (pure).
 - `hidden-lines.ts` — The lines of the hidden check for the story report and the journal; pure.
 - `hidden-map.ts` — The pure part of the hidden check: the criteria of a spec, the map of check files to criteria, the outcome of a file, the group of a criterion and the counts of the count line.
 - `hidden-marks.ts` — The set-aside entries of a story: `.agents/accepted/hidden-<plan-run-id>.json`, a JSON list of `{ id, reason, time, spec }`.

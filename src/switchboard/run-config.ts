@@ -59,7 +59,7 @@ export interface RunnerConfig {
   /** The wait ends when the load is below this. */
   loadResume: number;
   /** `testFile`: a prefix that runs the test files given after it (e.g. `pnpm vitest run`); the implement role may use it. */
-  commands: { test: string; lint: string; testFile?: string; /** Commands that write files from the code. */ generate?: string[] };
+  commands: { test: string; lint: string; testFile?: string; build?: string; /** Commands that write files from the code. */ generate?: string[] };
   lintMatch: string[];
   /** Test files (`gates.json → testGlobs`): their tests are frozen at a task's base. */
   testGlobs: string[];
@@ -283,6 +283,7 @@ export function loadRunnerConfig(projectDir: string): RunnerConfig {
       lint: str(cmds, "lint", "", "commands.lint"),
       // Optional: left out when absent or empty, so a config without it reads as before.
       ...(str(cmds, "testFile", "", "commands.testFile").trim() ? { testFile: str(cmds, "testFile", "", "commands.testFile").trim() } : {}),
+      ...(str(cmds, "build", "", "commands.build").trim() ? { build: str(cmds, "build", "", "commands.build").trim() } : {}),
       ...checkedOnly(cmds),
       ...commandList(cmds, "generate"),
     },

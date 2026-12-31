@@ -42,7 +42,7 @@
           "type": "array",
           "minItems": 1,
           "items": { "type": "string" },
-          "description": "Names of commands in gates.json, or a built-in name that the runner runs itself: task-verify (the command of the task), plan-check (checks the PLAN.md of the run), norms (runs .claude/bin/health; a red one always stops for a human, so a step with it has no onRed)."
+          "description": "Names of commands in gates.json, or a built-in name that the runner runs itself: task-verify (the command of the task), plan-check (checks the PLAN.md of the run), norms (runs .claude/bin/health; a red one always stops for a human, so a step with it has no onRed), hidden (runs the hidden checks of a story; only in the end workflow), evidence (starts the Show command of the plan once in a temp copy at HEAD; only in the end workflow)."
         },
         "onRed": { "type": "string", "description": "The earlier step the runner goes back to when this step is red." }
       }
