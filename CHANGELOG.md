@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.8 — in work
+
+- The end run of a story starts the finished result for real and keeps what it printed (`evidence1`, not built yet).
+
 ## 0.7.7 — Acceptance checks that the writer of the code does not get, and three repairs of runner messages and stops
 
 - A usual push of a branch while a run works does not stop the run any more. The watch on `.git/config` skips
