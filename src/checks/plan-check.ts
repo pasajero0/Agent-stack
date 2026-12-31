@@ -7,6 +7,7 @@ import { basename, dirname, join } from "node:path";
 import { specAcIds } from "./spec-ids.js";
 import { allowedList } from "../guards/allow-list.js";
 import { FIELDS, numberOf, parseTasks, type Task } from "./plan-parse.js";
+import { showProblems } from "./plan-show.js";
 import { verifyProblems } from "./plan-verify.js";
 import type { WorkflowNames } from "../runner/types.js";
 import { isNoCriteria, TASK_VERIFY } from "../switchboard/words.js";
@@ -107,7 +108,8 @@ export function planCheck(dir: string, base: string, workflows: WorkflowNames): 
   if (ids.length === 0) return { blocked: [`${SPEC_NAME} beside ${plan.path} has no criterion id (a line "- **AC-1:** ..."); a human fixes the spec`], problems: [] };
   const list = allowedList(dir);
   if (list.kind === "failed") return { blocked: [`the allow list cannot be read: ${list.why}`], problems: [] };
-  const tasks = parseTasks(readFileSync(join(dir, plan.path), "utf8"));
+  const text = readFileSync(join(dir, plan.path), "utf8");
+  const tasks = parseTasks(text);
   if (tasks.length === 0) return red(`${plan.path} has no task; each task is a heading "## Task <n>: <what changes>" with the fields Workflow:, Criteria:, Text: and Verify:`);
   const results = tasks.map((t) => taskProblems(dir, t, { workflows, ids, allowed: list.entries }));
   const covered = new Set(results.flatMap((r) => r.covers));
@@ -117,5 +119,6 @@ export function planCheck(dir: string, base: string, workflows: WorkflowNames): 
     const by = tasks.filter((_, i) => results[i]!.covers.includes(id)).map((t) => `Task ${t.n}`).join(", ");
     return `Criterion ${id} is named only by ${by}, which writes no code or tests, so no test of it can exist; name it in a task that writes code and tests, and put what a document must say in a docs task with Criteria: none; if it is about the text of a document, answer BLOCKED: a human moves it to ## Documents of the spec`;
   });
-  return { blocked: results.flatMap((r) => r.blocked), problems: [...sameNumber(tasks), ...results.flatMap((r) => r.problems), ...lost, ...untestable] };
+  const show = workflows.showing === true ? showProblems(dir, text, list.entries) : { problems: [], blocked: [] };
+  return { blocked: [...results.flatMap((r) => r.blocked), ...show.blocked], problems: [...sameNumber(tasks), ...results.flatMap((r) => r.problems), ...lost, ...untestable, ...show.problems] };
 }

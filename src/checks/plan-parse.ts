@@ -13,6 +13,9 @@ export interface Task {
 
 const HEADING = /^#{2,3}\s+Task\s+(\d+)\b(.*)$/;
 
+/** The line is the heading of a task. */
+export const isTaskHeading = (line: string): boolean => HEADING.test(line);
+
 /** The number of a task without its leading zeros: Task 02 and Task 2 are one number. */
 export const numberOf = (n: string): string => n.replace(/^0+(?=\d)/, "");
 /** A heading that ends a task: one or two hashes. A heading of three hashes or more is a line of the text. */
@@ -62,7 +65,7 @@ function inTask(st: Parse, task: Task, line: string): void {
 
 function take(st: Parse, line: string): void {
   if (inFence(st, line)) return;
-  const heading = HEADING.exec(line);
+  const heading = isTaskHeading(line) ? HEADING.exec(line) : null;
   if (heading !== null) {
     st.task = { n: heading[1] ?? "?", title: (heading[2] ?? "").replace(/^\s*[:\-–—]?\s*/, "").trim(), fields: {} };
     st.tasks.push(st.task);

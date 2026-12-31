@@ -67,6 +67,12 @@ const BUILT_IN_RUNS: readonly string[] = [TASK_VERIFY, PLAN_CHECK, NORMS, HIDDEN
 /** The step runs the hidden checks. */
 export const runsHidden = (s: { run?: string[] | undefined }): boolean => (s.run ?? []).includes(HIDDEN);
 
+/** The name in `run` that shows the result of a story with the command of the Show line of its plan. */
+const EVIDENCE ="evidence";
+
+/** The step runs evidence. */
+export const runsEvidence = (s: { run?: string[] | undefined }): boolean => (s.run ?? []).includes(EVIDENCE);
+
 export const isBuiltIn = (name: string): boolean => BUILT_IN_RUNS.includes(name);
 
 /** What the notes of a review that does not block start with (`review <severity>: ...`, `review: ...`); a resume that answers a stop drops the ones from before the answer. */

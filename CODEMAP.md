@@ -115,6 +115,7 @@ Layer: checks takes guards, switchboard
 - `norms.ts` — The built-in run name `norms`: the harness script `.claude/bin/health` measures the files changed on the branch against the limits of gates.json.
 - `plan-check.ts` — The built-in run name `plan-check`: the PLAN.md that a run wrote, judged by code before a model reads it.
 - `plan-parse.ts` — The PLAN.md of the runner as text: its tasks and their fields, in the form that the plan-writer prescribes.
+- `plan-show.ts` — The Show line of a PLAN.md: the one command that shows the result of a story, written before the first task.
 - `plan-verify.ts` — The Verify command of a task of a plan: one plain command that names its test file and can fail.
 - `related-files.ts` — Q1: what the related check runs.
 - `run-check.ts` — Runs one check command (test, lint, typecheck) as a child process and reads its result.
