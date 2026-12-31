@@ -61,8 +61,9 @@ check, allow list, story report, run mark, hidden check, switchboard, setting.
 | State | Event | New state | Criterion |
 | --- | --- | --- | --- |
 | step `evidence` starts | Show line is a command, its exit is the expected one | ok, evidence file written | AC-3, AC-4 |
-| step `evidence` starts | Show line is `none: <reason>`, or the plan has no Show line | ok, no command runs | AC-6, AC-15 |
-| real run ended | another exit, a time limit, or a red `commands.build` | red; the story starts its fix run | AC-8 |
+| step `evidence` starts | Show line is `none: <reason>` | ok, no command runs, evidence file says `none` | AC-6 |
+| step `evidence` starts | the plan has no Show line (an old plan) | ok, no command runs, evidence file says `none`, a warning | AC-15 |
+| build or real run ended | another exit, a time limit, or a red `commands.build` | red, evidence file written; the story starts its fix run | AC-8 |
 | step `evidence` starts | allow list refuses, plan unreadable, no story | `blocked`, nothing runs | AC-9 |
 | story ends | the newest end run has an evidence file | story report has `## Real run` | AC-5 |
 
@@ -74,8 +75,9 @@ check, allow list, story report, run mark, hidden check, switchboard, setting.
   change`. `n` is a whole number from 0 to 255. It is not one of the task `FIELDS` (`src/checks/plan-parse.ts:3`),
   because `missingFields` asks every task for each of them (`src/checks/plan-check.ts:19`).
 - **A test command** (refused by plan-check): a command that starts with the text of `commands.test` or
-  `commands.testFile`, or that has a word that matches `testGlobs` of `gates.json`. A word is matched as a path from the project folder, without a
-  leading `./`. Example: `pnpm vitest run ./tests/a.test.ts` is refused, because `tests/a.test.ts` matches `**/*.test.ts`.
+  `commands.testFile`, or that has a word that matches `testGlobs` of `gates.json`. A word is matched as a path from
+  the project folder, without a leading `./`, with `globMatch` (`src/utils/glob-match.ts:4`: `*` matches `/` too).
+  Example: `pnpm vitest run ./tests/a.test.ts` is refused, because `tests/a.test.ts` matches the glob `*.test.*`.
 - **plan-check** asks for a Show line only when the end workflow of `story.json` has a step that runs `evidence`.
   `WorkflowNames` (`src/runner/types.ts:236`) gets the optional boolean `showing` for that; absent means no.
 - **Built-in run name `evidence`.** It joins `BUILT_IN_RUNS` (`src/switchboard/words.ts:65`). `runStep` sends a step with
@@ -106,7 +108,9 @@ check, allow list, story report, run mark, hidden check, switchboard, setting.
   ```
   ~~~
 
-  The line `Build:` is there only when `commands.build` is set. The story report puts the same text, under the same
+  The line `Build:` is there only when `commands.build` is set. The output is cut to its last 50 lines (the kept
+  lines) first; the masking (AC-12) works on the kept lines and comes before the cut of each line to 300 characters
+  (AC-11). The command is masked too. When no command runs (AC-6, AC-15), the file has the heading and the one line `none — …` of the criterion. The story report puts the same text, under the same
   heading, after `## Hidden checks` (`src/runner/story-report-text.ts:79`), with one more line: `File: <path of the
   evidence file>`. The runner commits neither file; the end run makes no commit.
 
@@ -119,6 +123,8 @@ check, allow list, story report, run mark, hidden check, switchboard, setting.
 - **Must keep:** a workflow without `evidence`, and a plan check for a board without it, work as today. Check: the old
   tests of `tests/checks/plan-check.test.ts` and `tests/claude/switchboard-default.test.ts` stay unchanged and green.
 - **Must keep:** the real run never writes into the project folder. Check: AC-10.
+- **Must not:** change `.claude/agents/` of this repository; the roles change only `templates/claude/agents/`. Check:
+  the diff of the stage.
 - **Must keep:** portability: paths compared after `realpath`; no real system tool spawned in a test (a small script of
   the fixture is the Show command). Check: the portability skill in review.
 - **When goals conflict:** no secret in the files > a correct exit code > the whole output > speed.
@@ -144,10 +150,10 @@ check, allow list, story report, run mark, hidden check, switchboard, setting.
 
 - **AC-10:** WHEN the Show command or `commands.build` writes, changes or deletes files, THE SYSTEM SHALL keep HEAD and the output of `git status --porcelain` of the project the same before and after the step, and SHALL remove the result copy on every end of the step: ok, red, blocked and aborted.
 - **AC-11:** WHEN the output has more than 50 lines, THE SYSTEM SHALL keep its last 50 lines, remove ANSI colour codes, read CR LF as LF, and cut each line to 300 characters, in both the evidence file and the story report. The masking of AC-12 comes first and the cut to 300 characters after it, so a secret is never cut in two before it is masked.
-- **AC-12:** WHEN the command or the output holds the value (8 characters or more) of an environment variable of the real run whose name contains TOKEN, SECRET, PASSWORD, PASSWD, KEY, CREDENTIAL, AUTH or COOKIE (case ignored), or a key form (`sk-ant-`, `ghp_`, `gho_`, `github_pat_`, `AKIA` and 16 capitals or digits, `xox` and one letter and `-`, `Bearer ` and 20 characters or more, a `-----BEGIN … PRIVATE KEY-----` block), THE SYSTEM SHALL write `[masked: <NAME>]` or `[masked]` in its place in both files, and SHALL count the masked places in the line of the exit. When the kept lines hold the `END` line of a key block and not its `BEGIN` line, each kept line before the `END` line is masked; when they hold only the `BEGIN` line, each kept line after it is masked.
+- **AC-12:** WHEN the command or the output holds the value (8 characters or more) of an environment variable of the real run whose name contains TOKEN, SECRET, PASSWORD, PASSWD, KEY, CREDENTIAL, AUTH or COOKIE (case ignored), or a key form (`sk-ant-`, `ghp_`, `gho_`, `github_pat_`, `AKIA` and 16 capitals or digits, `xox` and one letter and `-`, `Bearer ` and 20 characters or more, a `-----BEGIN … PRIVATE KEY-----` block), THE SYSTEM SHALL write `[masked: <NAME>]` or `[masked]` in its place in both files, and SHALL count the masked places in the line of the exit. When the kept lines hold the `END` line of a key block and not its `BEGIN` line, each kept line up to and with the `END` line is masked; when they hold only the `BEGIN` line, each kept line from the `BEGIN` line on is masked.
 - **AC-13:** WHEN `generate` or `init` writes a new switchboard, THE SYSTEM SHALL give `story-end` no step that runs `evidence`; WHEN a human adds the step of the Contract to the end workflow, `agent-stack switchboard` SHALL accept the board with exit 0.
 - **AC-14:** IF a step that runs `evidence` stands in a workflow that is not the end workflow of `story.json`, or runs another name beside it, THEN `agent-stack switchboard` SHALL refuse the board with one line for each such step that names the file, the workflow and the step (partner of AC-13).
-- **AC-15:** IF the plan has no Show line, THEN THE SYSTEM SHALL make no result copy, start no command, write `none — the plan names no Show line` as the evidence file, end the step ok, and add the warning `evidence: no real run: <plan path> has no Show line` (partner of AC-3).
+- **AC-15:** IF the step `evidence` runs and the plan has no Show line (a plan written before the step was added), THEN THE SYSTEM SHALL make no result copy, start no command, write `none — the plan names no Show line` as the evidence file, end the step ok, and add the warning `evidence: no real run: <plan path> has no Show line` (partner of AC-6).
 
 ## Non-functional requirements
 
@@ -172,12 +178,13 @@ None.
 
 ## Documents
 
-- `templates/claude/agents/plan-writer.md`: the Show line, its place before the first
-  task, its three forms; it is a command a human types to see the changed behaviour, never a test; `none: <reason>` is
-  only for a story with no visible behaviour.
-- `templates/claude/agents/plan-reviewer.md`: the reviewer checks that the Show
-  command shows the behaviour of the criteria, and that `none` has a true reason.
-- `.claude/agents/` of this repository is not changed by a role: the Owner brings it with `agent-stack update`.
+- `templates/claude/agents/plan-writer.md`: the Show line, its place before the first task, its three forms; it is a
+  command a human types to see the changed behaviour, never a test command in the sense of the Contract;
+  `none: <reason>` is only for a story with no visible behaviour.
+- `templates/claude/agents/plan-reviewer.md`: the reviewer checks that the Show command shows the behaviour of the
+  criteria, and that `none` has a true reason.
+- `.claude/agents/` of this repository: no role changes it (see Constraints); the Owner brings the new text with
+  `agent-stack update`.
 - `docs/GLOSSARY.md`: new entries **Show line**, **Real run** and **Evidence file**; at **Built-in run name**, five names
   with `hidden` and `evidence`; at **Plan of a story**, the Show line; at **Story report**, the section `## Real run`.
 - `README.md`, section of the runner: the step `evidence`, how to add it to `story-end` by hand, `commands.build`, the
@@ -202,3 +209,7 @@ Show line (AC-2).
 - 2026-12-31: rewritten before acceptance, simpler, after the operator's decisions for the Owner: one real run for the
   whole story in the end run, a Show line for the whole plan, a result copy, no file in a commit. The criteria are
   numbered again; no code or test of the first version exists.
+- 2026-12-31: the operator's hand changes (masking before the cut to 300 characters, a key block with one end cut away,
+  one rule for a test command, AC-6 split into AC-6 and AC-15, the place of the evidence file as a decision, the time
+  limit on 50 kept lines, only `templates/claude/agents/` changed by the roles) made to agree with the table of states,
+  the partners, Contract, Constraints and Documents; the glob of the example is the real `*.test.*`.
