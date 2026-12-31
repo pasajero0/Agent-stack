@@ -3,7 +3,7 @@
 /** A variable name that holds one of these words (case ignored) has a secret value. */
 const SECRET_NAME = /TOKEN|SECRET|PASSWORD|PASSWD|KEY|CREDENTIAL|AUTH|COOKIE/i;
 /** A value shorter than this is not masked. */
-const MIN_VALUE = 8;
+const SHORTEST_SECRET = 8;
 /** The key forms of AC-12; each part is linear (no nested quantifier). */
 const KEY_FORMS = /sk-ant-[A-Za-z0-9_-]+|ghp_[A-Za-z0-9_]+|gho_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+|AKIA[A-Z0-9]{16}|xox[A-Za-z]-[A-Za-z0-9-]+|Bearer \S{20,}/g;
 const BEGIN = /-----BEGIN[^\n]*PRIVATE KEY-----/;
@@ -20,7 +20,7 @@ export interface Masked {
 function secrets(env: Record<string, string | undefined>): [string, string][] {
   const found: [string, string][] = [];
   for (const [name, value] of Object.entries(env)) {
-    if (value !== undefined && value.length >= MIN_VALUE && SECRET_NAME.test(name)) found.push([name, value]);
+    if (value !== undefined && value.length >= SHORTEST_SECRET && SECRET_NAME.test(name)) found.push([name, value]);
   }
   return found.sort((a, b) => b[1].length - a[1].length);
 }
