@@ -1,16 +1,15 @@
 /** evidence1, Task 3: the real run: the result copy, commands.build, the Show command and the evidence file. */
-import { existsSync, mkdirSync, readFileSync, realpathSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join, relative, sep } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { headSha } from "../../src/adapters/git/git.js";
-import { runWorkflow } from "../../src/runner/cycle.js";
-import type { Answer, StepLine, StepRecord } from "../../src/runner/types.js";
+import type { StepRecord } from "../../src/runner/types.js";
 import { pinPlatform } from "../claude/pin-platform.js";
 import { git, put } from "../runner/cycle-fixtures.js";
 import { cleanProjects, type Json } from "../runner/fixtures.js";
-import { cleanFakes, deps, fake, reviewWith } from "../runner/role-fixtures.js";
-import { cleanMarks, copiesLeft, evidenceProject, type EvidenceProject } from "./evidence-fixtures.js";
+import { cleanFakes, reviewWith } from "../runner/role-fixtures.js";
+import { cleanMarks, copiesLeft, evidenceProject, runEvidence, type EvidenceProject, type EvidenceRun } from "./evidence-fixtures.js";
 
 pinPlatform();
 
@@ -51,11 +50,10 @@ function limits(p: EvidenceProject, run: Json): void {
   git(p.dir, "commit", "-q", "--allow-empty", "-m", "chore: limits");
 }
 
-interface Ran {
-  answer: Answer;
-  steps: StepRecord[];
-  lines: StepLine[];
-  file: string | null;
+/** True when `child` is `parent` or a path under it, compared by folder and not by a text prefix (`/a/b` is not inside `/a/bc`). */
+function isInside(parent: string, child: string): boolean {
+  const rel = relative(parent, child);
+  return !isAbsolute(rel) && rel.split(sep)[0] !== "..";
 }
 
 /** Commits the end workflow: the steps in `before`, then the step `evidence`. */
@@ -66,30 +64,7 @@ function endFlow(p: EvidenceProject, before: Json[] = []): void {
   git(p.dir, "commit", "-q", "--allow-empty", "-m", "chore: end workflow");
 }
 
-/** The end run of the story with the fake answers `responses`; call `endFlow` first. */
-async function runStory(p: EvidenceProject, more: { responses?: unknown[]; signal?: AbortSignal } = {}): Promise<Ran> {
-  const f = fake(more.responses ?? []);
-  const journal = join(p.runDir, "journal.jsonl");
-  const answer = await runWorkflow(
-    {
-      projectDir: p.dir,
-      workflow: "story-end",
-      task: { id: "r-20261230-110000", text: "end", verify: "" },
-      reviewBase: headSha(p.dir),
-      story: { plan: "r-20261230-100000", spec: "docs/specs/ev2/SPEC.md" },
-      journal,
-      ...(more.signal === undefined ? {} : { signal: more.signal }),
-    },
-    deps(p.dir, f.env),
-  );
-  const lines = existsSync(journal)
-    ? readFileSync(journal, "utf8").split("\n").filter((l) => l.trim() !== "").map((l) => JSON.parse(l) as { type: string }).filter((l): l is StepLine => l.type === "step")
-    : [];
-  const file = join(p.runDir, "evidence.md");
-  return { answer, steps: answer.kind === "refused" ? [] : answer.steps, lines, file: existsSync(file) ? readFileSync(file, "utf8") : null };
-}
-
-const evidenceStep = (r: Ran): StepRecord | undefined => r.steps.find((s) => s.step === "evidence");
+const evidenceStep = (r: EvidenceRun): StepRecord | undefined => r.steps.find((s) => s.step === "evidence");
 
 describe("evidence1: the real run", () => {
   it("evidence1 AC-3: the build runs before the Show command in a copy that is not the project", async () => {
@@ -97,15 +72,15 @@ describe("evidence1: the real run", () => {
     const log = logFile(p);
     scripts(p, log, {});
     endFlow(p);
-    const r = await runStory(p);
+    const r = await runEvidence(p);
     expect(evidenceStep(r)?.outcome).toBe("ok");
     const seen = readLog(log);
     expect(seen.map((l) => l.split(" ")[0])).toEqual(["build", "show"]);
     const real = realpathSync(p.dir);
     for (const l of seen) {
       const cwd = l.slice(l.indexOf(" ") + 1);
-      expect(cwd.startsWith(realpathSync(tmpdir()))).toBe(true);
-      expect(cwd.startsWith(real)).toBe(false);
+      expect(isInside(realpathSync(tmpdir()), cwd)).toBe(true);
+      expect(isInside(real, cwd)).toBe(false);
     }
     const line = r.lines.find((l) => l.step === "evidence");
     expect(line?.commands.map((c) => `${c.name}:${c.exit}`)).toEqual(["build:0", "evidence:0"]);
@@ -116,7 +91,7 @@ describe("evidence1: the real run", () => {
     scripts(p, logFile(p), { show: 'console.log("hello from show");\n' });
     const lie = "I ran `rm -rf x` and it exited 7 after 99 s at commit 1234567890abcdef1234567890abcdef12345678";
     endFlow(p, [{ step: "look", role: "code-reviewer" }]);
-    const r = await runStory(p, {
+    const r = await runEvidence(p, {
       responses: [reviewWith({ findings: [{ severity: "suggestion", text: lie }] })],
     });
     expect(evidenceStep(r)?.outcome).toBe("ok");
@@ -138,6 +113,22 @@ describe("evidence1: the real run", () => {
     for (const bad of ["rm -rf", "exit 7", "99 s", "1234567890abcdef"]) expect(file).not.toContain(bad);
   });
 
+  it("evidence1 AC-4: a line of three backticks in the output stays inside a fence of four", async () => {
+    const p = evidenceProject({ build: "node build.mjs", allowed: ["node show.mjs", "node build.mjs"] });
+    scripts(p, logFile(p), { show: 'console.log("```");\nconsole.log("after");\n' });
+    endFlow(p);
+    const r = await runEvidence(p);
+    expect(evidenceStep(r)?.outcome).toBe("ok");
+    const lines = (r.file ?? "").split("\n");
+    const open = lines.indexOf("````text");
+    expect(open).toBeGreaterThanOrEqual(0);
+    expect(lines.indexOf("```", open)).toBeGreaterThan(open);
+    const close = lines.indexOf("````", open + 1);
+    expect(close).toBeGreaterThan(lines.indexOf("```", open));
+    expect(lines.slice(open + 1, close)).toContain("```");
+    expect(lines.slice(open + 1, close)).toContain("after");
+  });
+
   const CASES: [string, { build?: string; show?: string; run?: Json }, string, string][] = [
     ["the Show command exits 1", { show: "process.exit(1);\n" }, "evidence: `node show.mjs` exited 1; the plan expects 0", "exit: 1"],
     ["the build exits 2", { build: 'console.log("build line");\nprocess.exit(2);\n' }, "evidence: `node build.mjs` exited 2; the plan expects 0", "exit: not started"],
@@ -149,7 +140,7 @@ describe("evidence1: the real run", () => {
     scripts(p, logFile(p), { ...bodies, show: `console.log("show line");\n${bodies.show ?? ""}` });
     if (bodies.run !== undefined) limits(p, bodies.run);
     endFlow(p);
-    const r = await runStory(p);
+    const r = await runEvidence(p);
     const step = evidenceStep(r);
     expect(step?.outcome).toBe("red");
     const [first, ...rest] = (step?.reason ?? "").split("\n");
@@ -174,7 +165,7 @@ describe("evidence1: the real run", () => {
     const head = headSha(p.dir);
     const before = git(p.dir, "status", "--porcelain");
     const pending = new AbortController();
-    const running = runStory(p, end.abort === true ? { signal: pending.signal } : {});
+    const running = runEvidence(p, end.abort === true ? { signal: pending.signal } : {});
     if (end.abort === true) {
       const until = Date.now() + 20_000;
       while (!readLog(log).some((l) => l.startsWith("show ")) && Date.now() < until) await new Promise((res) => setTimeout(res, 25));
@@ -189,6 +180,5 @@ describe("evidence1: the real run", () => {
     expect(readFileSync(join(p.dir, "data.txt"), "utf8")).toBe("data");
     expect(existsSync(join(p.dir, "gone.txt"))).toBe(true);
     expect(copiesLeft(p)).toEqual([]);
-    expect(readdirSync(tmpdir()).filter((n) => n.startsWith("agent-stack-evidence-") && copiesLeft(p).includes(n))).toEqual([]);
   });
 });

@@ -59,9 +59,9 @@ export interface EvidenceRun {
   file: string | null;
 }
 
-/** The end run of the story with the step `evidence`; `story: false` leaves the facts of a story out. */
-export async function runEvidence(p: EvidenceProject, over: { story?: boolean } = {}): Promise<EvidenceRun> {
-  const f = fake([]);
+/** The end run of the story with the step `evidence`; `story: false` leaves the facts of a story out; `responses` are the fake answers of the roles; `signal` aborts the run. */
+export async function runEvidence(p: EvidenceProject, over: { story?: boolean; responses?: unknown[]; signal?: AbortSignal } = {}): Promise<EvidenceRun> {
+  const f = fake(over.responses ?? []);
   const journal = join(p.runDir, "journal.jsonl");
   const answer = await runWorkflow(
     {
@@ -71,6 +71,7 @@ export async function runEvidence(p: EvidenceProject, over: { story?: boolean } 
       reviewBase: headSha(p.dir),
       ...(over.story === false ? {} : { story: { plan: PLAN, spec: SPEC } }),
       journal,
+      ...(over.signal === undefined ? {} : { signal: over.signal }),
     },
     deps(p.dir, f.env),
   );

@@ -133,4 +133,28 @@ describe("evidence1: the masking", () => {
     expect(line).toContain("[masked: EVIDENCE_TEST_SECRET]");
     expect(line).not.toContain(value);
   });
+
+  it("evidence1 AC-12: a value in commands.build is masked in the build line, the red reason, the journal and the count when the Show command is red", async () => {
+    const value = "s3cretvalue12345";
+    vi.stubEnv("EVIDENCE_TEST_SECRET", value);
+    const build = `node build.mjs ${value}`;
+    const p = evidenceProject({ build, allowed: [build, "node show.mjs"] });
+    put(p.dir, "build.mjs", "process.exit(0);\n");
+    showing(p, `console.log("show saw " + process.env.EVIDENCE_TEST_SECRET);\nprocess.exit(1);\n`);
+    const r = await runEvidence(p);
+    const step = r.steps.find((s) => s.step === "evidence");
+    expect(step?.outcome).toBe("red");
+    const reason = step?.reason ?? "";
+    expect(reason.split("\n")[0]).toBe("evidence: `node show.mjs` exited 1; the plan expects 0");
+    expect(reason).toContain("[masked: EVIDENCE_TEST_SECRET]");
+    expect(reason).not.toContain(value);
+    const file = r.file ?? "";
+    expect(file).toContain("Build: `node build.mjs [masked: EVIDENCE_TEST_SECRET]` · exit 0");
+    expect(file).not.toContain(value);
+    // One place in the build command and one in the output of the Show command.
+    expect(file).toContain("masked places: 2");
+    const line = JSON.stringify(r.lines.find((l) => l.step === "evidence"));
+    expect(line).toContain("node build.mjs [masked: EVIDENCE_TEST_SECRET]");
+    expect(line).not.toContain(value);
+  });
 });

@@ -74,6 +74,30 @@ describe("evidence1: the Show line", () => {
     expect(trail(answer).find((t) => t.startsWith("plan-check"))).toBe("plan-check#1 ok");
   });
 
+  it("evidence1 AC-7: through a real board whose end workflow runs evidence, a plan with no Show line is red", async () => {
+    const flows = {
+      plan: { steps: [{ step: "write", role: "plan-writer" }, { step: "plan-check", run: ["plan-check"] }, { step: "commit" }] },
+      task: { steps: [{ step: "code", role: "implementer" }, { step: "checks", run: ["task-verify"] }, { step: "commit" }] },
+      "story-end": { steps: [{ step: "evidence", run: ["evidence"] }] },
+    };
+    const dir = repo({ workflows: flows, gates: gates() });
+    put(dir, ".agents/switchboard/roles.json", JSON.stringify({ "plan-writer": { agent: "claude-code", model: "opus", writes: ["docs"] }, implementer: { agent: "claude-code", model: "sonnet", writes: ["code", "new-tests"] } }));
+    put(dir, ".agents/switchboard/switchboard.json", JSON.stringify({ workflows: "./workflows.json", roles: "./roles.json", story: "./story.json" }));
+    put(dir, ".agents/switchboard/story.json", JSON.stringify({ after: ["plan"], atEnd: [], end: "story-end", fix: "task", fixes: 1 }));
+    put(dir, `${DIR}/SPEC.md`, SPEC);
+    put(dir, "tests/a.test.ts", "x\n");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "chore: spec");
+    const write: Play = () => {
+      put(dir, `${DIR}/PLAN.md`, `# Plan\n\n${TASK}\n`);
+      return { kind: "ok" };
+    };
+    const { answer } = await play(dir, { "plan-writer": [write] }, { workflow: "plan" });
+    expect(trail(answer).find((t) => t.startsWith("plan-check"))).toBe("plan-check#1 red");
+    const step = answer.kind === "refused" ? undefined : answer.steps.find((s) => s.step === "plan-check");
+    expect(step?.reason ?? "").toContain("the plan has no Show line");
+  });
+
   it("evidence1 AC-2: with showing absent a plan with no Show line passes", () => {
     const { dir, base } = setup(`# Plan\n\n${TASK}\n`);
     const { showing: _showing, ...old } = NAMES;
