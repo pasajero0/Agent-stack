@@ -297,4 +297,5 @@ format,number,date,cause,class,guarded,release,escaped
 1,296,30/12,edge-paths-not-tried,design,yes,,no
 1,297,30/12,test-depends-on-machine,env,yes,,no
 1,298,31/12,block-hits-legitimate-input,design,no,,no
-1,299,31/12,repair-hides-from-check,process,no,,no
+1,299,31/12,repair-hides-from-check,process,yes,,no
+1,300,31/12,brief-not-checked-against-real-config,unverified,no,,no

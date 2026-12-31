@@ -88,6 +88,8 @@ check, allow list, story report, run mark, hidden check, switchboard, setting.
   checks and `hidden`, before the review. The switchboard does not check the order.
 - **New key `commands.build`** (optional string; empty or absent runs nothing), read in `src/switchboard/run-config.ts`
   and described in `templates/claude/gates.schema.json`. No other new key: the limits are `run.checkTimeoutMin` and `run.checkSilentMin`.
+- **The preparation of the copy.** The result copy is a clean clone, so it has no installed packages. The step runs
+  `planted.prepare` of `gates.json` in it first, as the step `hidden` does (`prepareStop`, `src/checks/hidden-result.ts`).
 - **Reused code:** `makeCopy` and `removeCopy` (`src/adapters/git/temp-copy.ts:53`, `:81`) for the result copy; the
   call of `runIn` (`src/checks/hidden-result.ts:42`): `runCheck` with `run.checkTimeoutMin`, `run.checkSilentMin` and
   the run mark; `refusal` (`src/checks/commands.ts:41`) for the allow list; the last 50 lines that `runCheck` keeps
@@ -135,7 +137,7 @@ check, allow list, story report, run mark, hidden check, switchboard, setting.
 
 - **AC-1:** WHEN plan-check reads a `PLAN.md` whose one Show line is a plain command that the allow list accepts and that is no test command, the same with ` (exit <n>)`, or `none: <reason>` with a reason, THE SYSTEM SHALL give no problem line for the Show line.
 - **AC-2:** WHEN the end workflow of `story.json` has no step that runs `evidence`, THE SYSTEM SHALL give no problem line in plan-check for a plan with no Show line.
-- **AC-3:** WHEN the step `evidence` runs in an end run and the Show line names a command, THE SYSTEM SHALL make the result copy, run `commands.build` there first when it is set, then run the Show command there with the run mark and the limits `run.checkTimeoutMin` and `run.checkSilentMin`, and end the step ok when the exit is the expected one; the journal line of the step SHALL have the records `build` (when set) and `evidence` with their exit codes.
+- **AC-3:** WHEN the step `evidence` runs in an end run and the Show line names a command, THE SYSTEM SHALL make the result copy, run `planted.prepare` there first when it is set, then `commands.build` when it is set, then run the Show command there with the run mark and the limits `run.checkTimeoutMin` and `run.checkSilentMin`, and end the step ok when the exit is the expected one; the journal line of the step SHALL have the records `build` (when set) and `evidence` with their exit codes.
 - **AC-4:** WHEN the real run has ended ok or red, THE SYSTEM SHALL write the evidence file with the command, the expected exit, the real exit, the whole seconds, the commit of the result copy and the output, in the form of the Contract.
 - **AC-5:** WHEN the story report is written and the newest end run of the story has an evidence file, THE SYSTEM SHALL add the section `## Real run` with the text of that file and the line `File: <path>`; with no evidence file it SHALL add no such section.
 - **AC-6:** WHEN the Show line is `none: <reason>`, THE SYSTEM SHALL make no result copy, start no command, write `none — the plan says: <reason>` as the evidence file, and end the step ok.
@@ -144,7 +146,7 @@ check, allow list, story report, run mark, hidden check, switchboard, setting.
 
 - **AC-7:** IF the end workflow runs `evidence` and the plan has no Show line, more than one, a Show line inside a task, an empty one, more than one plain command, a command that the allow list refuses, a test command, a bad ` (exit <n>)`, or `none` with no reason, THEN plan-check SHALL give one line `Show: ...` for each problem, so the plan goes back to the plan-writer (partner of AC-1).
 - **AC-8:** IF the Show command ends with an exit that is not the expected one, `commands.build` ends with an exit other than 0, or either is stopped by `run.checkTimeoutMin` or `run.checkSilentMin`, THEN THE SYSTEM SHALL end the step red with the reason `` evidence: `<command>` exited <n>; the plan expects <m> `` (or `` evidence: `<command>` ran over run.<key> (<k> min) ``) and the last lines, write the evidence file, and the story SHALL start its fix run when `fixes` of `story.json` allows one (partner of AC-3).
-- **AC-9:** IF the allow list refuses `commands.build` or the Show command, `PLAN.md` beside the spec cannot be read at HEAD, or the step runs in a run that is no end run of a story, THEN THE SYSTEM SHALL end the step `blocked` with one reason that names the cause, and start no command (partner of AC-3).
+- **AC-9:** IF the allow list refuses `commands.build` or the Show command, `PLAN.md` beside the spec cannot be read at HEAD, or the step runs in a run that is no end run of a story, THEN THE SYSTEM SHALL end the step `blocked` with one reason that names the cause, and start no command; IF `planted.prepare` ends with an exit other than 0 or runs over its time limit, THEN it SHALL end the step `blocked` with `evidence: the command planted.prepare failed in the result copy: <exit or time limit>`, start neither the build nor the Show command, and write no evidence file (partner of AC-3).
 
 ### Edge cases
 
@@ -213,3 +215,4 @@ Show line (AC-2).
   one rule for a test command, AC-6 split into AC-6 and AC-15, the place of the evidence file as a decision, the time
   limit on 50 kept lines, only `templates/claude/agents/` changed by the roles) made to agree with the table of states,
   the partners, Contract, Constraints and Documents; the glob of the example is the real `*.test.*`.
+- 2026-12-31, after the build: the step runs `planted.prepare` first (AC-3, AC-9, Contract; defect 300).
