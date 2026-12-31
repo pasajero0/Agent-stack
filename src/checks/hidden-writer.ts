@@ -114,7 +114,7 @@ async function runBase(input: WriterInput, repo: string, mapped: string[]): Prom
     const refused = refusal(run.job.projectDir, fillCommand(settings, rel));
     if (refused !== null) return { stop: { outcome: "blocked", reason: `hidden: ${refused}` } };
   }
-  const prepared = await prepareStop(run, repo, input.prepare, "base copy");
+  const prepared = await prepareStop(run, repo, input.prepare, { where: "base copy" });
   if (prepared !== null) return { stop: prepared };
   const ran = await runFiles(run, settings, mapped, { repo, dir: store, name: "base" });
   return "stop" in ran ? ran : { base: ran.ends };

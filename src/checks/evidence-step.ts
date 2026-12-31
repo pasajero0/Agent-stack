@@ -3,7 +3,7 @@ import { dirname, join, posix } from "node:path";
 import { git } from "../adapters/git/git.js";
 import { fresh, noted } from "../guards/writes.js";
 import type { CommandRecord, Run, StepResult } from "../runner/types.js";
-import { loadRunnerConfig } from "../switchboard/run-config.js";
+import { loadRunnerConfig, plantedSettings } from "../switchboard/run-config.js";
 import { BUILD, EVIDENCE } from "../switchboard/words.js";
 import { writeAtomic } from "../utils/write-atomic.js";
 import { refusal } from "./commands.js";
@@ -51,9 +51,15 @@ export async function evidenceStep(run: Run, _stepName: string): Promise<StepRes
   const build = loadRunnerConfig(dir).commands[BUILD];
   const refused = refusedCommand(dir, shown.command, build);
   if (refused !== null) return blocked(`evidence: ${refused}`);
-  const seen = await realRun(run, shown.command, build);
+  return realStep(run, journal, { command: shown.command, expected: shown.exit, build });
+}
+
+/** The real run (`planted.prepare`, build, Show command) and its end as a step result. */
+async function realStep(run: Run, journal: string, planned: { command: string; expected: number; build: string | undefined }): Promise<StepResult> {
+  const seen = await realRun(run, planned.command, planned.build, plantedSettings(run.job.projectDir).prepare);
+  if ("stop" in seen) return seen.stop;
   if (seen.aborted) return { outcome: "aborted", reason: "the evidence run was interrupted" };
-  return finish(run, journal, { command: shown.command, expected: shown.exit, build }, seen);
+  return finish(run, journal, planned, seen);
 }
 
 /** Why a command is red: its exit, or the limit it ran over; null when it ended as expected. */

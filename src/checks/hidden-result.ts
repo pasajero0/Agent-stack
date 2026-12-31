@@ -52,13 +52,14 @@ export function runIn(run: Run, repo: string, cmd: string): Promise<CheckRun> {
   return runCheck(cmd, repo, checkTimeoutMin * 60_000, run.job.signal, ownerEnv(run), undefined, checkSilentMin * 60_000);
 }
 
-/** The red or interrupted `planted.prepare` of a copy (`where` names it in the reason) as a stop; null when it is empty or passed. */
-export async function prepareStop(run: Run, repo: string, prepare: string, where: string): Promise<StepResult | null> {
+/** The red or interrupted `planted.prepare` of a copy (`where` names it in the reason, `step` is the first word of the reason) as a stop; null when it is empty or passed. */
+export async function prepareStop(run: Run, repo: string, prepare: string, names: { where: string; step?: string }): Promise<StepResult | null> {
+  const { where, step = "hidden" } = names;
   if (prepare.trim() === "") return null;
   const p = await runIn(run, repo, prepare);
   if (p.aborted === true) return { outcome: "aborted", reason: "`planted.prepare` was interrupted" };
   if (p.exit === 0 && p.timedOut !== true) return null;
-  return { outcome: "blocked", reason: `hidden: the command planted.prepare failed in the ${where}: ${p.timedOut === true ? "time limit" : `exit ${p.exit}`}` };
+  return { outcome: "blocked", reason: `${step}: the command planted.prepare failed in the ${where}: ${p.timedOut === true ? "time limit" : `exit ${p.exit}`}` };
 }
 
 /** Runs each file in the copy, its output in `output/<name>/` of the store. A stop for an abort. */
@@ -78,7 +79,7 @@ export async function runOnResult(input: ResultInput): Promise<OnResult> {
   const { run, store, settings } = input;
   const copy = makeCopy(run.job.projectDir, copyPrefix(input.key, input.plan, process.pid));
   try {
-    const prepared = await prepareStop(run, copy.repo, input.prepare, "result copy");
+    const prepared = await prepareStop(run, copy.repo, input.prepare, { where: "result copy" });
     if (prepared !== null) return { stop: prepared };
     place(input, copy.repo);
     return await runFiles(run, settings, input.files, { repo: copy.repo, dir: store.dir, name: run.job.task.id });
