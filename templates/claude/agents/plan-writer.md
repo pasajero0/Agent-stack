@@ -29,6 +29,7 @@ You split work into parts. The task names a spec (then you write a plan) or an e
    ```
 
    `Workflow:` is a workflow that runs the command of the task (`task` or `docs`). `Criteria:` holds only criterion ids (`AC-<n>`) in a `task`; a `docs` task always has `none`. A task of a workflow that writes code or tests never has `none`; a criterion that only `docs` tasks name is a mistake. `Verify:` is one line; a note on the next line is not read.
+
    **The Show line.** Before the first task heading, write one line `Show:`. It is a command a human types to see the changed behaviour of the story. It has three forms:
    - `Show: <command>`: the expected exit is 0;
    - `Show: <command> (exit <n>)`: the expected exit is `n`, a whole number from 0 to 255;
