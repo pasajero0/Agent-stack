@@ -223,12 +223,18 @@ it here first.
   does not name its files, and the check skips the folder. A human does not edit it.
 - **Plan of a story (`PLAN.md`)** — the tasks of a story for the runner, beside `SPEC.md`: for each task its workflow,
   its criteria, its text and one verify command. A human accepts it; then `agent-stack story` runs all tasks, or a human starts them one by one. It is not the
-  `subtasks.json` of `/plan`. A `docs` task has `Criteria: none`: no test proves a text.
+  `subtasks.json` of `/plan`. A `docs` task has `Criteria: none`: no test proves a text. It may have a **Show line**.
+- **Show line** — the one line `Show:` of `PLAN.md`, before the first task. It names the command that shows the changed
+  behaviour of the story. It has three forms: a command (expected exit 0), a command with ` (exit <n>)`, or
+  `none: <reason>`. It is never a test command. plan-check asks for it only when the end workflow runs `evidence`.
+- **Real run** — one start of the Show command by the step `evidence`, in the end run, in a temp copy of the project at HEAD.
+- **Evidence file** — `evidence.md` in the folder of the end run, `.claude/tmp/workflow-runs/<run-id>/`. The program
+  writes every value of it: the command, the exit codes, the time, the commit and the last lines of the output.
 - **Documents section (`## Documents`)** — a section of a spec of the runner. It has one line for each file that the story
   changes: the file and the facts it must state. These lines have no criterion id. Each line is in a `docs` task of the plan,
   and the review of that task checks the facts. A criterion never says what a document says.
 - **Built-in run name** — a name in a `run` list of a step that is no command of `gates.json`: the runner runs it itself.
-  There are three: `task-verify` (the command of the task), `plan-check` and `norms`. A workflow that uses only these
+  There are five: `task-verify` (the command of the task), `plan-check`, `norms`, `hidden` and `evidence`. A workflow that uses only these
   needs no command in `gates.json`, and the default switchboard keeps them when it leaves out empty names.
 - **Plan check (`plan-check`)** — a built-in run name. Between `write` and `review` of the `plan` workflow, code reads the
   `PLAN.md` that the run wrote and lists every problem, one line each: a field missing or empty, a workflow the switchboard
@@ -291,7 +297,8 @@ it here first.
 - **Story report** — the Markdown file `.claude/tmp/workflow-runs/story-<plan-run-id>.report.md` that the program writes at
   each end of a story: what was done point by point, the decisions and who gave them, the questions and the review notes,
   what is not proven, and how to undo the commits. Its facts come from the journals, the marks and git. A text of a role is
-  a quote. No model writes it.
+  a quote. No model writes it. When the newest end run has an evidence file, the report has the section `## Real run`
+  with the text of that file and the line `File: <path>`.
 - **Accepted norms (`.agents/accepted/norms.json`)** — the broken norms that a human or the operator accepted
   (`--accept-norm`; an entry of the operator has `"by": "operator"`): the name of
   the measure, the file (for `maxFileLines`), the accepted value, the branch, the run, the reason and the time. They are read

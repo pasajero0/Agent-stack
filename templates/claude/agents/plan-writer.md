@@ -29,6 +29,12 @@ You split work into parts. The task names a spec (then you write a plan) or an e
    ```
 
    `Workflow:` is a workflow that runs the command of the task (`task` or `docs`). `Criteria:` holds only criterion ids (`AC-<n>`) in a `task`; a `docs` task always has `none`. A task of a workflow that writes code or tests never has `none`; a criterion that only `docs` tasks name is a mistake. `Verify:` is one line; a note on the next line is not read.
+   **The Show line.** Before the first task heading, write one line `Show:`. It is a command a human types to see the changed behaviour of the story. It has three forms:
+   - `Show: <command>`: the expected exit is 0;
+   - `Show: <command> (exit <n>)`: the expected exit is `n`, a whole number from 0 to 255;
+   - `Show: none: <reason>`: only for a story with no visible behaviour, such as a refactor. The reason must be true.
+
+   The Show command is never a test command. It does not start with `commands.test` or `commands.testFile` of `.claude/gates.json`, and no word of it matches `testGlobs`. It is one plain command from the allow list. Example: `Show: node bin/cli.mjs switchboard`. plan-check asks for the line only when the end workflow of `story.json` runs `evidence`.
 3. Each criterion of the spec is in at least one task. A criterion in no task is a mistake.
    Each line of `## Documents` of the spec is in a `docs` task. Its `Text:` says all the facts of the line. Its `Verify:` is one command that is red before and green after: one new string is enough, the review reads the rest.
 4. One task is one commit, and the tests are green after it. A task writes its own new tests, in new files. Use as few tasks as the work allows.

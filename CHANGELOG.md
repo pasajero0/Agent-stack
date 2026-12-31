@@ -2,7 +2,10 @@
 
 ## 0.7.8 — in work
 
-- The end run of a story starts the finished result for real and keeps what it printed (`evidence1`, not built yet).
+- The end run of a story starts the finished result for real and keeps what it printed. A new step `evidence` runs the
+  Show command of the plan once, in a temp copy at HEAD. The plan gets the line `Show:`, which plan-check asks for when
+  `story-end` runs `evidence`. A new optional key `commands.build` runs first in the same copy. The result is in
+  `evidence.md` and in the section `## Real run` of the story report. `generate` does not add the step.
 
 ## 0.7.7 — Acceptance checks that the writer of the code does not get, and three repairs of runner messages and stops
 
