@@ -1,7 +1,6 @@
 /** The step `evidence` of an end run: the Show command of the plan, run once in a temp copy at HEAD. */
 import { dirname, join, posix } from "node:path";
 import { git } from "../adapters/git/git.js";
-import { ownerMark } from "../guards/machine.js";
 import { fresh, noted } from "../guards/writes.js";
 import type { CommandRecord, Run, StepResult } from "../runner/types.js";
 import { loadRunnerConfig } from "../switchboard/run-config.js";
@@ -10,9 +9,13 @@ import { writeAtomic } from "../utils/write-atomic.js";
 import { refusal } from "./commands.js";
 import { realRun, type RealRun } from "./evidence-run.js";
 import { maskText } from "./evidence-mask.js";
+import { realEnv } from "./hidden-result.js";
 import { EVIDENCE_FILE, evidenceText, noneText, safeOutput, type EvidenceFacts } from "./evidence-text.js";
 import type { CheckRun } from "./run-check.js";
 import { showLine } from "./plan-show.js";
+
+/** The first line of a git error. */
+const firstLine = (text: string): string => text.trim().split(/\r?\n/)[0] ?? "";
 
 const blocked = (reason: string): StepResult => ({ outcome: "blocked", reason });
 
@@ -23,8 +26,7 @@ function noRun(run: Run, journal: string, line: string, warnings: string[]): Ste
 }
 
 /** Why the allow list refuses `commands.build` (when set) or the Show command; null when it refuses none. */
-function refusedCommand(dir: string, show: string): string | null {
-  const build = loadRunnerConfig(dir).commands[BUILD];
+function refusedCommand(dir: string, show: string, build: string | undefined): string | null {
   for (const cmd of [...(build === undefined ? [] : [build]), show]) {
     const why = refusal(dir, cmd);
     if (why !== null) return why;
@@ -39,16 +41,16 @@ export async function evidenceStep(run: Run, _stepName: string): Promise<StepRes
   }
   const planPath = posix.join(posix.dirname(story.spec.replace(/\\/g, "/")), "PLAN.md");
   const plan = git(dir, ["show", `HEAD:${planPath}`]);
-  if (!plan.ok) return blocked(`evidence: the plan ${planPath} cannot be read at HEAD: ${plan.stderr.trim()}`);
+  if (!plan.ok) return blocked(`evidence: the plan ${planPath} cannot be read at HEAD: ${firstLine(plan.stderr)}`);
   const shown = showLine(plan.stdout);
   if (shown.kind === "bad") return blocked(`evidence: ${shown.problems[0] ?? "the Show line is not valid"}`);
   if (shown.kind === "missing") {
     return noRun(run, journal, "none — the plan names no Show line", [`evidence: no real run: ${planPath} has no Show line`]);
   }
   if (shown.kind === "none") return noRun(run, journal, `none — the plan says: ${shown.reason}`, []);
-  const refused = refusedCommand(dir, shown.command);
-  if (refused !== null) return blocked(`evidence: ${refused}`);
   const build = loadRunnerConfig(dir).commands[BUILD];
+  const refused = refusedCommand(dir, shown.command, build);
+  if (refused !== null) return blocked(`evidence: ${refused}`);
   const seen = await realRun(run, shown.command, build);
   if (seen.aborted) return { outcome: "aborted", reason: "the evidence run was interrupted" };
   return finish(run, journal, { command: shown.command, expected: shown.exit, build }, seen);
@@ -78,7 +80,7 @@ function finish(run: Run, journal: string, planned: { command: string; expected:
 
 /** The commands and the output of a real run after the masking; the env is the one of the real run. */
 function masking(run: Run, planned: { command: string; expected: number; build: string | undefined }, seen: Extract<RealRun, { aborted: false }>) {
-  const env = { ...process.env, AGENT_STACK_OWNER: ownerMark(run.job.task.id) };
+  const env = realEnv(run);
   const safe = safeOutput((seen.show ?? seen.build)?.tail ?? "", planned.command, env);
   const buildMask = planned.build === undefined ? null : maskText([], planned.build, env);
   const plan = { command: safe.command, expected: planned.expected };

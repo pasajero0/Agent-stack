@@ -119,6 +119,6 @@ export function planCheck(dir: string, base: string, workflows: WorkflowNames): 
     const by = tasks.filter((_, i) => results[i]!.covers.includes(id)).map((t) => `Task ${t.n}`).join(", ");
     return `Criterion ${id} is named only by ${by}, which writes no code or tests, so no test of it can exist; name it in a task that writes code and tests, and put what a document must say in a docs task with Criteria: none; if it is about the text of a document, answer BLOCKED: a human moves it to ## Documents of the spec`;
   });
-  const show = workflows.showing === true ? showProblems(dir, text, list.entries) : { problems: [], blocked: [] };
+  const show = workflows.showing === true ? showProblems(dir, text) : { problems: [], blocked: [] };
   return { blocked: [...results.flatMap((r) => r.blocked), ...show.blocked], problems: [...sameNumber(tasks), ...results.flatMap((r) => r.problems), ...lost, ...untestable, ...show.problems] };
 }

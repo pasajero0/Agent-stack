@@ -103,6 +103,15 @@ describe("evidence1: the masking", () => {
     expect(m).toEqual({ lines: ["AAAA", "BBBB"], command: "", count: 0 });
   });
 
+  it("evidence1 AC-12: each line of a secret value with line breaks is masked", () => {
+    const value = '{\n  "private_key": "abcdefghijkl",\n  "id": "x",\n  "token": "mnopqrstuvwx"\n}';
+    const m = maskText(['"private_key": "abcdefghijkl",', "id x", '  "token": "mnopqrstuvwx"  '], "", { MY_CREDENTIAL: value });
+    expect(m.lines.join("\n")).not.toContain("abcdefghijkl");
+    expect(m.lines.join("\n")).not.toContain("mnopqrstuvwx");
+    expect(m.lines[1]).toBe("id x");
+    expect(m.count).toBe(2);
+  });
+
   it("evidence1 AC-12: 50 lines of 10 000 characters take less than 2 s", () => {
     const lines = Array.from({ length: 50 }, () => "a".repeat(10_000));
     const start = Date.now();

@@ -3,7 +3,7 @@
 /** A variable name that holds one of these words (case ignored) has a secret value. */
 const SECRET_NAME = /TOKEN|SECRET|PASSWORD|PASSWD|KEY|CREDENTIAL|AUTH|COOKIE/i;
 /** A value shorter than this is not masked. */
-const SHORTEST_SECRET = 8;
+const MIN_VALUE = 8;
 /** The key forms of AC-12; each part is linear (no nested quantifier). */
 const KEY_FORMS = /sk-ant-[A-Za-z0-9_-]+|ghp_[A-Za-z0-9_]+|gho_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+|AKIA[A-Z0-9]{16}|xox[A-Za-z]-[A-Za-z0-9-]+|Bearer \S{20,}/g;
 const BEGIN = /-----BEGIN[^\n]*PRIVATE KEY-----/;
@@ -16,11 +16,19 @@ export interface Masked {
   count: number;
 }
 
-/** The variables of `env` whose value is to be masked, the longest value first. */
+/**
+ * The values of `env` to be masked, the longest first. The text is masked line by line, so a value with line breaks is also masked
+ * by each of its lines of MIN_VALUE characters or more, after the spaces at both ends are removed.
+ */
 function secrets(env: Record<string, string | undefined>): [string, string][] {
   const found: [string, string][] = [];
   for (const [name, value] of Object.entries(env)) {
-    if (value !== undefined && value.length >= SHORTEST_SECRET && SECRET_NAME.test(name)) found.push([name, value]);
+    if (value === undefined || !SECRET_NAME.test(name)) continue;
+    if (value.length >= MIN_VALUE) found.push([name, value]);
+    for (const part of /[\r\n]/.test(value) ? value.split(/\r\n|\r|\n/) : []) {
+      const line = part.trim();
+      if (line.length >= MIN_VALUE) found.push([name, line]);
+    }
   }
   return found.sort((a, b) => b[1].length - a[1].length);
 }

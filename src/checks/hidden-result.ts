@@ -38,10 +38,18 @@ function place(input: ResultInput, repo: string): void {
   }
 }
 
+/** The variables that a real run adds to the environment of the process: the owner mark of the run. */
+const ownerEnv = (run: Run): Record<string, string> => ({ AGENT_STACK_OWNER: ownerMark(run.job.task.id) });
+
+/** The environment of a real run: the environment of the process and the owner mark of the run. */
+export function realEnv(run: Run): Record<string, string | undefined> {
+  return { ...process.env, ...ownerEnv(run) };
+}
+
 /** The check of the copy: the run of `cmd` there, with the limits and the owner mark of the run. */
 export function runIn(run: Run, repo: string, cmd: string): Promise<CheckRun> {
   const { checkTimeoutMin, checkSilentMin } = run.config;
-  return runCheck(cmd, repo, checkTimeoutMin * 60_000, run.job.signal, { AGENT_STACK_OWNER: ownerMark(run.job.task.id) }, undefined, checkSilentMin * 60_000);
+  return runCheck(cmd, repo, checkTimeoutMin * 60_000, run.job.signal, ownerEnv(run), undefined, checkSilentMin * 60_000);
 }
 
 /** The red or interrupted `planted.prepare` of a copy (`where` names it in the reason) as a stop; null when it is empty or passed. */

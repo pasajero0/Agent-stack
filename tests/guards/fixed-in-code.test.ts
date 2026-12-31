@@ -178,6 +178,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "src/switchboard/run-config.ts", kind: "path", text: ".claude/tmp/planted/bases", why: GATES_DEFAULT },
   { file: "src/switchboard/run-config.ts", kind: "number", text: "maxUsd = 40", why: GATES_DEFAULT },
   { file: "src/switchboard/run-config.ts", kind: "number", text: "maxMin = 240", why: GATES_DEFAULT },
+  { file: "src/checks/evidence-mask.ts", kind: "number", text: "MIN_VALUE = 8", why: "a shorter value would mask usual words" },
   { file: "src/switchboard/index-file.ts", kind: "path", text: ".agents/switchboard", why: "the folder of the switchboard: the one place that names it" },
   { file: "src/switchboard/index-file.ts", kind: "path", text: ".agents", why: "the check that the parent folder of the switchboard is not a link" },
   { file: "src/guards/work-tree.ts", kind: "path", text: ":(exclude).claude/tmp", why: "the tree of the work tree leaves out the temporary files of the runner, as the old driver does" },

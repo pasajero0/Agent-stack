@@ -113,9 +113,12 @@ function otherRuns(k: Known): OtherRun[] {
   return k.input.st.runs.flatMap((r) => (r.kind === "task" ? [] : [{ kind: r.kind, id: r.id, word: wordOf(viewOf(k, r.id), fact(k, r.id)), ...workedOf([fact(k, r.id)]) }]));
 }
 
+/** The newest end run of a story; undefined when the story has none. */
+const newestEnd = (runs: StoryRun[]): StoryRun | undefined => runs.filter((r) => r.kind === "end").at(-1);
+
 /** The commands of the end workflow that the newest end run did not run; `ran` is false when no end run is in the story. */
 function endNotRun(k: Known): StoryFacts["endNotRun"] {
-  const last = k.input.st.runs.filter((r) => r.kind === "end").at(-1);
+  const last = newestEnd(k.input.st.runs);
   const steps = (last === undefined ? [] : fact(k, last.id).steps).map((s) => ({
     commands: (Array.isArray(s["commands"]) ? (s["commands"] as unknown[]) : []).flatMap((c) =>
       isRecord(c) && typeof c["name"] === "string" ? [{ name: c["name"], cmd: "", exit: typeof c["exit"] === "number" ? c["exit"] : null }] : [],
@@ -126,7 +129,7 @@ function endNotRun(k: Known): StoryFacts["endNotRun"] {
 
 /** The hidden lines of the step `hidden` of the newest end run. */
 function hiddenOf(k: Known): string[] {
-  const last = k.input.st.runs.filter((r) => r.kind === "end").at(-1);
+  const last = newestEnd(k.input.st.runs);
   return last === undefined ? [] : hiddenLinesOf(fact(k, last.id).steps);
 }
 
@@ -241,7 +244,7 @@ function storyFacts(input: ReportInput): StoryFacts {
     notRunAtEnd: notRun(plan),
     endNotRun: endNotRun(k),
     hidden: hiddenOf(k),
-    evidence: evidenceOf(input.dir, st.runs.filter((r) => r.kind === "end").at(-1)?.id ?? ""), // no end run: no id, no file
+    evidence: evidenceOf(input.dir, newestEnd(st.runs)?.id ?? ""), // no end run: no id, no file
     handTasks: st.byHand,
     noGuarantee: unguarded,
     problems: [...problemsOf(k, allIds, [st.plan, ...(specId === null ? [] : [specId])]), ...told.problems],

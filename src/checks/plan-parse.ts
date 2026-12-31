@@ -20,8 +20,11 @@ export const isTaskHeading = (line: string): boolean => HEADING.test(line);
 export const numberOf = (n: string): string => n.replace(/^0+(?=\d)/, "");
 /** A heading that ends a task: one or two hashes. A heading of three hashes or more is a line of the text. */
 const OUTER_HEADING = /^#{1,2}\s/;
-const FENCE = /^\s*```/;
-const FIELD_LINE = new RegExp(`^\\s*(?:[-*]\\s+)?[*\`]*(${FIELDS.join("|")})[*\`]*\\s*:[*\`]*\\s*(.*)$`);
+/** A line that opens or closes a code fence. */
+export const FENCE = /^\s*```/;
+/** The pattern of a field line for the field names `names` (a `|` list): group 1 is the name, group 2 the value. */
+export const fieldLine = (names: string): RegExp => new RegExp(`^\\s*(?:[-*]\\s+)?[*\`]*(${names})[*\`]*\\s*:[*\`]*\\s*(.*)$`);
+const FIELD_LINE = fieldLine(FIELDS.join("|"));
 
 /**
  * The value of a field as a person wrote it. Text is kept as it is. The others are one line: the first line that is not a

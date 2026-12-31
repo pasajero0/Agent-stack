@@ -2,7 +2,7 @@
 import { checkAllowed } from "../guards/allow-list.js";
 import { loadRunnerConfig } from "../switchboard/run-config.js";
 import { globMatch } from "../utils/glob-match.js";
-import { isTaskHeading } from "./plan-parse.js";
+import { FENCE, fieldLine, isTaskHeading } from "./plan-parse.js";
 import { scan } from "./plan-verify.js";
 
 export type ShowLine =
@@ -11,8 +11,7 @@ export type ShowLine =
   | { kind: "missing" }
   | { kind: "bad"; problems: string[] };
 
-const SHOW_LINE = /^\s*(?:[-*]\s+)?[*`]*Show[*`]*\s*:[*`]*\s*(.*)$/;
-const FENCE = /^\s*```/;
+const SHOW_LINE = fieldLine("Show");
 const EXIT = /^(.*?)\s*\(exit\s+([^)]*)\)\s*$/;
 
 /** A pair of backticks around the whole value is removed; so is the closing one when the line was in backticks. */
@@ -34,7 +33,7 @@ function showLines(markdown: string): { value: string; inTask: boolean }[] {
     else if (isTaskHeading(line)) inTask = true;
     else {
       const m = SHOW_LINE.exec(line);
-      if (m !== null) found.push({ value: unquote(m[1] ?? ""), inTask });
+      if (m !== null) found.push({ value: unquote(m[2] ?? ""), inTask });
     }
   }
   return found;
@@ -76,8 +75,8 @@ function isTestCommand(command: string, words: string[], config: ReturnType<type
   return words.some((w) => config.testGlobs.some((g) => globMatch(g, w.replace(/^\.\//, ""))));
 }
 
-/** The problems of the Show line, each one line that starts `Show: `; `blocked` is a fault of the environment. `_entries` is the allow list of the project. */
-export function showProblems(dir: string, markdown: string, _entries: string[]): { problems: string[]; blocked: string[] } {
+/** The problems of the Show line, each one line that starts `Show: `; `blocked` is a fault of the environment. */
+export function showProblems(dir: string, markdown: string): { problems: string[]; blocked: string[] } {
   const shown = showLine(markdown);
   if (shown.kind === "bad") return { problems: shown.problems, blocked: [] };
   if (shown.kind === "missing") return { problems: ["Show: the plan has no Show line; write one line Show: <command> before the first task, or Show: none: <reason>"], blocked: [] };
