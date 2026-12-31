@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.9 — in work
+
+- Nothing yet. The plan of this version is the spec `wall1`: a sandbox around each role call and each check.
+
 ## 0.7.8 — The end run of a story starts the finished result and keeps its output
 
 - The end run of a story starts the finished result for real and keeps what it printed. A new step `evidence` runs the
