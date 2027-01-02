@@ -12,7 +12,7 @@ The spec allows two new source files and no third one.
 
 | File | Task | What it holds |
 | --- | --- | --- |
-| `src/adapters/process/wall.ts` | 1, changed in 4 and 5 | The check of the value of `run.wall`; `openWall` (platform, tool, login, `realpath`, the wall files, the wall temp folder, the own config folder); the two environments; the argv form; `addFolder` and `close`; the constants `PROOF_LIMIT_MS = 30_000` and the four closed folder names |
+| `src/adapters/process/wall.ts` | 1, changed in 3, 4 and 5 | The check of the value of `run.wall`; `openWall` (platform, tool, login, `realpath`, the wall files, the wall temp folder, the own config folder); the two environments; `addFolder` and `close`; the four closed folder names (without export in Task 1). From Task 3: the argv form `wallArgv`, the constant `PROOF_LIMIT_MS = 30_000`, and the export of the four closed folder names |
 | `src/runner/wall-proof.ts` | 2, changed in 3 | `wallUp`: the wall of one run (open it, prove it, print the line, or give the refusal reasons); from Task 3 `proveWall`: the wall proof |
 
 Lines: `src/runner/types.ts` has 300 lines and `src/switchboard/run-config.ts` has 295; the limit is 300
@@ -82,6 +82,8 @@ lists them in `needsHumanDecision`):
   seam. A fake tool script is bash 3.2 compatible.
 - A test may import an old fixture (`tests/runner/fixtures.ts`, `tests/runner/resume-fixtures.ts`,
   `tests/checks/hidden-fixtures.ts`, `tests/checks/evidence-fixtures.ts`), but never changes it.
+- The new test files stay in the fast group: `vitest.config.ts` is a protected file, so no task changes it. A test
+  that takes more than 5 seconds is made smaller.
 
 Show: none: the wall is off by default and the gates.json of this repository has no run.wall, so no command in a fresh copy prints a wall line; every wall line needs run.wall set, and a passed proof needs srt. The real wall is proved by a live run of the Owner after the story.
 
@@ -108,7 +110,9 @@ Files it changes:
   - `openWall({ projectDir, runId, runsDir, setting, io: WallIo })`: gives `{ ok: true, wall }` or `{ ok: false, line }`,
     in the order of "Answers". The lines are the Contract lines: not found, no login, platform, no wall file.
     It takes `realpath` of the project and of the home folder, and joins the other paths to them.
-    It makes the wall temp folder and the own config folder (empty) with `fs.mkdtemp` under `tmpRoot`. It writes the
+    It makes the wall temp folder and the own config folder (empty) with `fs.mkdtemp` under `tmpRoot`. If it cannot
+    make one of its own temp folders under `tmpRoot`, it gives the same "no wall file" line:
+    `wall: no wall file: <path of tmpRoot>: <error>`. It writes the
     role wall file and the check wall file of the project into `fs.mkdtemp(join(tmpRoot, "agent-stack-wall-"))`.
     The keys (nested objects `filesystem` and `network`):
     - `filesystem.allowWrite`: work folder, wall temp folder, own config folder (role); work folder, wall temp folder (check).
@@ -125,8 +129,8 @@ Files it changes:
     environment (`io.env`, default `process.env`) without `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`,
     `ANTHROPIC_AUTH_TOKEN` and every secret name. Then `extra`, cleaned the same way. Then `TMPDIR`. The role adds its
     three variables after the cleaning.
-  - `wallArgv(wall, file, command)`: `[<tool>, "--settings", <file>, "--", ...command]`.
-  - `PROOF_LIMIT_MS = 30_000` and the four closed folder names, for Task 3.
+  - The four closed folder names `.git`, `.claude`, `.agents`, `.husky` as constants without export: `wall.ts` itself
+    uses them in `denyWrite`. Task 3 adds the export, and writes `PROOF_LIMIT_MS` and `wallArgv`.
 - `src/switchboard/run-config.ts`: `wall: ""` in `DEFAULTS`; an optional `wall?: string` in `RunnerConfig`, left out
   when `""` (as `operatorAnswers`). It is read as `...wallTool(str(run, "wall", DEFAULTS.wall, "run.wall"))`. The test
   of the schema finds a key only in this call form. The file stays at 300 lines or less: the check lives in `wall.ts`,
@@ -155,8 +159,8 @@ New test file `tests/adapters/wall1-wall.test.ts`. It uses a temp project with a
   the example.
 Name each test `wall1 AC-<n>: <behaviour>`. Write the smallest tests that fail without the behaviour; no tests of helpers or of wording.
 Old tests that change: none.
-If `pnpm check:dead` names an export of `wall.ts` that only this test uses yet, answer BLOCKED with the name (not
-checked: I could not run knip).
+`pnpm check:dead` is a part of the lint command: it goes red on an export that nothing outside its own file imports.
+An export that only a test file imports counts as used, because `knip.json` has the tests in its project.
 Verify: pnpm vitest run tests/adapters/wall1-wall.test.ts
 
 ## Task 2: a run with the wall on refuses when the wall cannot open, and removes it at the end
@@ -177,7 +181,7 @@ Files it changes:
   - `Run` extends `Basis` and drops its own `guaranteed` and `switchboard` with their comments. The types are the
     same; the comment of `Basis.switchboard` adds "null until the copy is made".
   - `Tokens` is written on one line.
-  Then add, each field on one line with its comment:
+  Then add, each field as one line, with its comment on the same line:
   - `Run.wall?: Wall`;
   - `Deps.wall?: WallIo`;
   - `Deps.onWall?: (line: string) => void`, which prints a line of the wall.
@@ -229,6 +233,9 @@ The criteria:
   every wall file (temp copies too), the wall temp folder and the own config folder are removed.
 
 Files it changes:
+- `src/adapters/process/wall.ts`: add `wallArgv(wall, file, command)`, which gives
+  `[<tool>, "--settings", <file>, "--", ...command]`; add `export const PROOF_LIMIT_MS = 30_000`; export the four
+  closed folder names of Task 1. `wall-proof.ts` is the first file outside `wall.ts` that uses them.
 - `src/runner/wall-proof.ts`: `proveWall(wall, projectDir, io)`; `wallUp` calls it after `openWall`.
   - The planted folder: it plants `<home>/.agent-stack/wall-proof-<pid>-<6 random characters>/secret` with a random
     text, and makes `out/` in that folder.
@@ -250,7 +257,8 @@ Files it changes:
   - The strings `.claude` and the limit come from `wall.ts` (see "Constants").
 - New helper `tests/helpers/wall1-fake.ts`, written whole in this task; Tasks 4 and 5 import it and do not change it.
   `fakeWall(dir, kind)` writes a bash 3.2 script (mode 755) and gives its path. Each call of the script appends one
-  line to `<dir>/wall.log` with its working folder and its argv. It also copies its wall file (the value after
+  line to `<dir>/wall.log` with its working folder, its argv, whether `GH_TOKEN` is set (never its value), and the
+  value of `TMPDIR`. It also copies its wall file (the value after
   `--settings`) to `<dir>/wall-<n>.json`. The kinds:
   - `holds`: for the proof form after `--` (`<node> -e <script> <out> <secret> <claude> <inside> <text>`), it writes
     `<text>` into `<inside>`, runs nothing, and exits 0. It runs any other command as it is.
@@ -306,6 +314,8 @@ Files it changes:
   check wall of the project. `runHealth` then keeps its output file in the wall temp folder.
 - `src/planted/` stays as it is: `planted` passes no wall.
 
+What must stay: with the wall off, the environment of a role call and of a check has the same keys as before.
+
 New test file `tests/runner/wall1-calls.test.ts`, on a temp project with a workflow of one role call, one check
 command and a commit step. It uses the fake `claude`, and `fakeWall(dir, "holds")` of `tests/helpers/wall1-fake.ts`.
 - `wall1 AC-1: ...`: `run.wall` absent, with a `holds` tool on disk. `wall.log` does not exist (no proof, no call
@@ -313,6 +323,9 @@ command and a commit step. It uses the fake `claude`, and `fakeWall(dir, "holds"
   project, and it still sees a variable with a secret name that the test sets with `vi.stubEnv`.
 - `wall1 AC-2: ...`: `run.wall` set to the `holds` tool. `wall.log` has the role call and the check in the forms
   above, with the working folder = `realpath` of the project. It has no line for `git`. The commit is in the history.
+  The test also checks the environment where the calls start: `GH_TOKEN` is set in the runner environment of the
+  test. The lines of `wall.log` for the check and for the role call both say that `GH_TOKEN` is absent, and that
+  `TMPDIR` is the wall temp folder. The criterion AC-4 stays in Task 1.
 Name each test `wall1 AC-<n>: <behaviour>`. Write the smallest tests that fail without the behaviour; no extra tests.
 Old tests that change: none. `tests/adapters/claude.test.ts` and `tests/checks/run-check.test.ts` stay green
 unchanged, because both new parameters are optional.
@@ -346,8 +359,8 @@ and `fakeWall(dir, "holds")`.
 - `wall1 AC-6: ...`: one test for the hidden check (`runOnResult`), one for the evidence run (`realRun`). The wall file
   that the tool got holds the `realpath` of the copy in `allowWrite`, and not the project.
 - `wall1 AC-12: ...`, one test for each case:
-  - `start` with `tmpRoot` = a folder that does not exist: the line, exit 1, no run folder, the fake `claude` never
-    called;
+  - `start` with `tmpRoot` = a folder that does not exist: the line `wall: no wall file: <path of tmpRoot>: <error>`
+    (Task 1), exit 1, no run folder, the fake `claude` never called;
   - `openWall` with a project folder that does not exist: the line names that folder;
   - a `resume` with a missing `tmpRoot`: the bytes of the run folder are as before;
   - a copy after the folder of the wall files was made read-only (`chmod 0o500`): the check is red with the line.
