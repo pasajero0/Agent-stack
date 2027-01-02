@@ -2,7 +2,10 @@
 
 ## 0.7.9 — in work
 
-- Nothing yet. The plan of this version is the spec `wall1`: a sandbox around each role call and each check.
+- New setting `run.wall` in `.claude/gates.json`, default `""` (off). It is the command of the tool `srt`; it puts
+  each role call and each check command into a sandbox of the operating system (the wall). Spec: `wall1`.
+- When `run.wall` is on, a run refuses to start (exit 1) on: a bad value, a platform other than macOS and Linux,
+  a missing tool, no login, a wall file that cannot be written, and a failed wall proof.
 
 ## 0.7.8 — The end run of a story starts the finished result and keeps its output
 

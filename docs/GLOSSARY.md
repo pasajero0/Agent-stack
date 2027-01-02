@@ -549,6 +549,9 @@ The word "orchestrator" is not used: in the industry it names who decides the or
 - **OS sandbox** — Claude Code's own sandbox for the Bash tool and its child processes: macOS Seatbelt, or
   `bwrap` + `socat` on Linux and WSL2. It limits the files Bash reads and writes and the domains it reaches. It
   does not cover Read, Edit, Write, WebFetch, MCP servers or hooks.
+- **Wall** — the OS sandbox of the tool `srt` around one whole role call or check command (`gates.json` →
+  `run.wall`). Unlike the **OS sandbox** above, it holds the `claude` process with its tools, hooks and MCP servers.
+- **Wall proof** — the runner's own command inside the wall before the first role call. A wrong result refuses the run.
 - **Sandbox block** — the `sandbox` object the harness writes into `.claude/settings.json`: the sandbox on, no retry
   outside it, the secret folders unreadable, network only to `gates.json` → `sandbox.allowedDomains`. `update`
   merges it with the user's own `sandbox` keys: a switch the user set wins, with a warning when it is weaker, and a

@@ -446,6 +446,7 @@ Detected for node, python, go and rust (other stacks get empty defaults to fill 
 | `run.allowedCommands` | the allow list: the commands the runner may run as checks (a task's verify, the test and lint commands). A command outside the list is refused: it does not run and the run stops as `blocked` (the old driver called this `refused-command`). To add one, put it in the list, for example `"run": { "allowedCommands": ["pnpm vitest run", "pnpm tsc --noEmit"] }`. Optional |
 | `run.operatorAnswers` | the answers that the operator chat gives itself, with no popup: a list with any of `accept`, `allow-test` and `accept-norm`. Absent or empty: a human gives each yes. More money, a changed rule file and `accept` of a run with no guarantees always wait for a human. See **Human on the loop** in [The runner](#the-runner-agent-stack-start). Optional, not in the seed |
 | `run.watchedFiles` | files or folders, relative to the project root, that the runner watches like a rule file: for example the baseline or suppression file of a ratchet check. If a role changes or creates one during a run, the runner stops the run and names the file. The runner ignores an absolute path and a path with `..`. Optional, not in the seed |
+| `run.wall` | optional; default `""` (off). The command of the tool `srt`, for example `"run": {"wall": "node_modules/.bin/srt"}`. When set, each role call and each check command runs inside the wall. See **The wall** in [Limits](#limits--read-before-trusting-it). Not in the seed |
 | `layers` | architecture boundaries, empty until an ADR sets them: `[{"name": "domain stays pure", "files": ["src/domain/*"], "forbid": ["infra/"], "adr": "docs/adr/0011-layers.md"}]`. While it is empty, arch-guard checks nothing |
 
 **The settings by group.** `generate` and `update` deploy `.claude/gates.schema.json` next to `gates.json`, and
@@ -606,6 +607,31 @@ a command a human types to see the changed behaviour (see the plan-writer role).
   find one started with `env -i`, `sudo`, launchd or docker, or on macOS an orphan of a system program
   (`sleep`, `sh`, `tail`). If the process list cannot be read, the run says so in a warning.
 
+- **The wall (`run.wall`, off by default).** With `run.wall` set, the OS sandbox of the tool `srt` holds each role
+  call (`claude` with its tools, hooks and MCP servers) and each check command. It does not hold the runner and
+  the chat.
+  - **Install:** the project installs `srt` (the package `@anthropic-ai/sandbox-runtime`); agent-stack adds no dependency.
+  - **Login:** the token file `~/.config/agent-stack/claude-token` (made by `claude setup-token`) is the login
+    inside the wall.
+  - **Proof:** before the first role call the runner runs a wall proof. It tries four actions: a write outside the
+    project (must be denied), a read of a planted secret (denied), a write into `.claude` (denied) and a write inside
+    the project (allowed). The proof has 30 s. When the proof passes, the runner prints
+    `wall: on (<tool>), proof passed in <n> ms`. When the wall cannot start or the proof is wrong, the runner refuses
+    the run (exit 1), makes no run folder, calls no role and prints one of these lines:
+    - `wall: <tool> is not found. Install it in the project, or set run.wall to "" in .claude/gates.json.`
+    - `wall: no login for the wall. Run claude setup-token and save the token to ~/.config/agent-stack/claude-token.`
+    - `wall: <tool> works only on macOS and Linux; this platform is <platform>.`
+    - `wall: the proof failed: <action> was <result>, expected <expected>` (one line per wrong action)
+    - `wall: the proof did not run: <first line of its stderr, or "no answer in 30 s">`
+    - `wall: no wall file: <path>: <error>` (the wall file was not written, or the work folder has no `realpath`)
+    - `gates.json run.wall must be "", a command name with no "/" or a path with "/", and hold no space; got <value>. Fix .claude/gates.json.`
+  - **Known limits:**
+    - the `claude` process holds the login token; its hooks and MCP servers were not checked inside the wall;
+    - guard-bash refuses `rm` without its line in `.claude/tmp/delete-later.txt`, because `.claude` is not writable;
+    - the workspace is not trusted inside the wall, so `permissions.allow` of the project settings is ignored;
+    - srt is a beta. It was checked only on macOS (Darwin 27.2.0) with srt 0.0.84 and Claude Code 2.1.332. Linux is not checked;
+    - not closed: reads of other temp folders, reads of files in the work folder (such as `.env`), and reads of a run
+      folder made after the run start.
 - **Blocklists for the tools.** Guards catch an agent's mistakes, not a determined bypass: a file written
   through Bash (`sed -i`, `>`) skips the Edit/Write gates, and command matching is pattern-based (regex, and word
   by word for installs and secret reads). Known false
