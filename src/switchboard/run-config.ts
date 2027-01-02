@@ -4,6 +4,7 @@ import { readGatesRaw } from "../shared/gates-raw.js";
 import { RunError } from "../shared/errors.js";
 import { commandName } from "../shared/command.js";
 import { isRecord } from "../utils/is-record.js";
+import { wallTool } from "../adapters/process/wall.js";
 
 const DEFAULTS = {
   maxTurns: 60,
@@ -16,6 +17,7 @@ const DEFAULTS = {
   loadResume: 20,
   baseBranch: "main",
   errorBudget: 4,
+  wall: "",
   // the `planted` key; the schema holds the same values (a test compares them)
   bases: ".claude/tmp/planted/bases",
   maxUsd: 40,
@@ -66,6 +68,8 @@ export interface RunnerConfig {
   baseBranch: string;
   /** `run.operatorAnswers`: the popup forms the operator chat answers itself. Left out when absent or empty. */
   operatorAnswers?: OperatorWord[];
+  /** `run.wall`: the wall tool `srt` (a name or a path); left out when "" (off). */
+  wall?: string;
 }
 
 type OperatorWord = "accept" | "allow-test" | "accept-norm";
@@ -291,5 +295,6 @@ export function loadRunnerConfig(projectDir: string): RunnerConfig {
     testGlobs: strings(parsed, "testGlobs"),
     baseBranch: str(parsed, "baseBranch", DEFAULTS.baseBranch),
     ...operatorList(run, "operatorAnswers"),
+    ...wallTool(str(run, "wall", DEFAULTS.wall, "run.wall")),
   };
 }

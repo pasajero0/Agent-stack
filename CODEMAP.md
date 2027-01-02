@@ -89,6 +89,7 @@ Layer: adapters take only adapters, helpers and shared
 - `process-group.ts` — Defect 49: SIGKILL to the process group that a detached child leads, so what it started (test runners, servers) dies with it.
 - `process-watch.ts` — The own process set of one call or one check (watch1): the processes the program counts as started by it, each a pid with its start time.
 - `signals.ts` — Handles the stop signals of the program: it kills the live child groups, so none outlives it.
+- `wall.ts` — The wall: the OS sandbox of the tool `srt` around one role call or one check command (spec wall1).
 
 ### src/adapters/prompts
 
