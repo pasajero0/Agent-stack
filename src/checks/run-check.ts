@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { RunError } from "../shared/errors.js";
 import { trackGroup } from "../adapters/process/process-group.js";
+import { checkEnv, wallArgv, type Wall } from "../adapters/process/wall.js";
 import { onlyTestTimeouts } from "./test-timeouts.js";
 import { globMatch } from "../utils/glob-match.js";
 
@@ -57,6 +58,17 @@ export interface CheckRun extends CheckResult {
   silent?: boolean;
 }
 
+/** The wall of one check: the wall of the run and the wall file of the check's work folder. */
+export interface CheckWall {
+  wall: Wall;
+  file: string;
+}
+
+/** The wall of a check in `dir`; undefined when the wall is off. */
+export function checkWallOf(wall: Wall | undefined, dir: string): CheckWall | undefined {
+  return wall === undefined ? undefined : { wall, file: wall.checkFile(dir) };
+}
+
 function lastLines(text: string): string {
   const lines = text.replace(/\n+$/, "").split("\n");
   return lines.slice(-TAIL_LINES).join("\n");
@@ -80,11 +92,15 @@ export function runCheck(
   env: Record<string, string> = {},
   onSpawn?: (pid: number) => void,
   silentMs = 0,
+  wall?: CheckWall,
 ): Promise<CheckRun> {
   if (cmd.trim() === "") return Promise.resolve({ cmd, exit: 0, skipped: true, tail: "" });
   if (signal?.aborted) return Promise.resolve({ cmd, exit: 130, skipped: false, tail: "interrupted", aborted: true });
   return new Promise((resolve) => {
-    const child = spawn("bash", ["-c", cmd], { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env } });
+    // Inside the wall the check gets the cleaned environment of the wall, never `process.env`.
+    const [file = "bash", ...argv] = wall === undefined ? ["bash", "-c", cmd] : wallArgv(wall.wall, wall.file, ["bash", "-c", cmd]);
+    const childEnv = wall === undefined ? { ...process.env, ...env } : checkEnv(wall.wall, env);
+    const child = spawn(file, argv, { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"], env: childEnv });
     if (child.pid !== undefined) onSpawn?.(child.pid);
     let out = "";
     let stopped: "timeout" | "silent" | "aborted" | null = null;

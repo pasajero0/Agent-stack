@@ -1,5 +1,5 @@
 /** A step with `run`: the named commands one after another, each checked against the allow list first. */
-import { failingText, lintRuns, runCheck } from "./run-check.js";
+import { checkWallOf, failingText, lintRuns, runCheck } from "./run-check.js";
 import { cannotAnalyse, directImporters, relatedCommand, relatedSources } from "./related-files.js";
 import { changedFiles, splitFileCommand } from "./test-files.js";
 import { checkAllowed } from "../guards/allow-list.js";
@@ -75,8 +75,9 @@ function runOne(run: Run, name: string, cmd: string): Promise<HealthRun> {
   const { projectDir: dir, signal } = run.job;
   const { checkTimeoutMin, checkSilentMin } = run.config;
   const owner = ownerMark(run.job.task.id);
-  if (name === NORMS) return runHealth(dir, { timeoutMin: checkTimeoutMin, silentMin: checkSilentMin, signal, owner });
-  return runCheck(cmd, dir, checkTimeoutMin * 60_000, signal, { AGENT_STACK_OWNER: owner }, undefined, checkSilentMin * 60_000);
+  const wall = checkWallOf(run.wall, dir);
+  if (name === NORMS) return runHealth(dir, { timeoutMin: checkTimeoutMin, silentMin: checkSilentMin, signal, owner, ...(wall ? { wall } : {}) });
+  return runCheck(cmd, dir, checkTimeoutMin * 60_000, signal, { AGENT_STACK_OWNER: owner }, undefined, checkSilentMin * 60_000, wall);
 }
 
 /** One name of the `run` list: null when it is green, else the end of the step. `notes` get what a green end has to say. */

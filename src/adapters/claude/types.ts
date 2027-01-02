@@ -2,6 +2,8 @@
  * The types of one Claude call: what it is given (`CallSpec`, `CallIo`, `CallScope`). How it ended (`CallOutcome`) is in core/types/types-call.ts.
  * Spec: docs/specs/v04/SPEC.md — "How Claude Code is invoked" and the result fields.
  */
+import type { Wall } from "../process/wall.js";
+
 /** The roles Claude is called in. */
 export type Role = "clarify" | "spec" | "plan" | "scout" | "implement" | "review";
 
@@ -70,6 +72,8 @@ export interface CallIo {
   outerSandbox?: boolean;
   /** The home folder that holds the token file; unset = the user's. Tests set it. */
   home?: string;
+  /** The wall of the run: the call starts inside it, with its own config folder, login and environment (spec wall1). */
+  wall?: Wall;
 }
 
 /** What a call may load besides the repo (AC-58): the project's MCP config, and the user CLAUDE.md to exclude. */

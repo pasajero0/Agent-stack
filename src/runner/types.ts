@@ -46,6 +46,7 @@ export interface RoleRequest {
   report?: string;
   /** What the last review of this step found (its red text, or its notes when it was green); a reader is told. Absent when it found nothing. */
   earlierFindings?: string;
+  /** The wall of the run; the call starts inside it. Absent when `run.wall` is off. */ wall?: Wall;
   /** The old test files a human allowed this task to change; empty for most tasks. */
   allowedTests?: string[];
   /** The operator, not a human, allowed those old test files. */

@@ -142,6 +142,7 @@ export function claudeRoles(opts: RolesOptions): Deps {
     validate: (v) => validateOutput(kind, v),
     ...(opts.env ? { env: opts.env } : {}),
     ...(request.signal ? { signal: request.signal } : {}),
+    ...(request.wall ? { wall: request.wall } : {}),
   });
 
   /** The prompt of a writer, or of a reader with the diff and the report of the last writer (the cycle gives it in the request: from the state of the run after a resume; the closure is for a caller that gives none, as the tests of the roles). */

@@ -15,6 +15,34 @@ import type { CallOutcome } from "./types-call.js";
 import type { CallIo, CallSpec } from "./types.js";
 import { insideOuterSandbox, NO_TOKEN_MESSAGE, outerSandboxEnv } from "../process/outer-sandbox.js";
 import { trackGroup } from "../process/process-group.js";
+import { roleEnv, wallArgv, type Wall } from "../process/wall.js";
+
+type Launch = { file: string; argv: string[]; args: string[]; env: { env: Record<string, string>; extendEnv?: false } };
+
+/** The launch inside the wall: the tool, the role wall file, then `claude`; the environment is the wall's, and execa adds no `process.env`. */
+function walledLaunch(spec: CallSpec, io: CallIo & { wall: Wall }, bin: string, own: Record<string, string>): Launch {
+  const args = buildArgs(spec, { ...callScope(io.cwd, io.home ?? homedir(), io.wall.configDir), outerSandbox: true });
+  const [file = bin, ...argv] = wallArgv(io.wall, io.wall.roleFile(io.cwd), [bin, ...args]);
+  return { file, argv, args, env: { env: roleEnv(io.wall, { ...io.env, ...own }), extendEnv: false } };
+}
+
+/**
+ * What to start: the binary and its argv, and the environment. Without a wall it is `claude` with today's argv. Inside the
+ * wall it is the tool with the role wall file, the login and the config folder are the wall's own (the token logic of the
+ * outer sandbox is not used), and the child gets the environment of the wall only. Null when the outer sandbox has no token.
+ */
+function launchOf(spec: CallSpec, io: CallIo, bin: string): Launch | null {
+  const own = { ...PROJECT_ONLY_ENV, ...BASH_STAYS_IN_PROJECT, AGENT_STACK_RUN: io.runId, AGENT_STACK_OWNER: io.owner };
+  if (io.wall !== undefined) return walledLaunch(spec, { ...io, wall: io.wall }, bin, own);
+  const merged = { ...process.env, ...io.env };
+  const outerSandbox = io.outerSandbox ?? insideOuterSandbox(merged);
+  const home = io.home ?? homedir();
+  const tokenEnv = outerSandbox ? outerSandboxEnv(merged, home) : {};
+  if (tokenEnv === null) return null;
+  const configDir = io.env?.["CLAUDE_CONFIG_DIR"] ?? process.env["CLAUDE_CONFIG_DIR"];
+  const args = buildArgs(spec, { ...callScope(io.cwd, home, configDir), ...(outerSandbox ? { outerSandbox } : {}) });
+  return { file: bin, argv: args, args, env: { env: { ...io.env, ...tokenEnv, ...own } } };
+}
 
 /**
  * Runs one Claude call: prompt on stdin, `AGENT_STACK_RUN` and `AGENT_STACK_OWNER` set; records `calls/<n>-<role>.json`.
@@ -25,17 +53,13 @@ import { trackGroup } from "../process/process-group.js";
  */
 export async function callClaude(spec: CallSpec, io: CallIo): Promise<CallOutcome> {
   const bin = io.env?.["AGENT_STACK_CLAUDE"] ?? process.env["AGENT_STACK_CLAUDE"] ?? "claude";
-  const configDir = io.env?.["CLAUDE_CONFIG_DIR"] ?? process.env["CLAUDE_CONFIG_DIR"];
-  const merged = { ...process.env, ...io.env };
-  const outerSandbox = io.outerSandbox ?? insideOuterSandbox(merged);
-  const home = io.home ?? homedir();
-  const tokenEnv = outerSandbox ? outerSandboxEnv(merged, home) : {};
-  if (tokenEnv === null) return { kind: "infra", message: NO_TOKEN_MESSAGE, costUsd: null };
-  const args = buildArgs(spec, { ...callScope(io.cwd, home, configDir), ...(outerSandbox ? { outerSandbox } : {}) });
-  const sub = execa(bin, args, {
+  const launch = launchOf(spec, io, bin);
+  if (launch === null) return { kind: "infra", message: NO_TOKEN_MESSAGE, costUsd: null };
+  const { args } = launch;
+  const sub = execa(launch.file, launch.argv, {
     cwd: io.cwd,
     input: io.prompt,
-    env: { ...io.env, ...tokenEnv, ...PROJECT_ONLY_ENV, ...BASH_STAYS_IN_PROJECT, AGENT_STACK_RUN: io.runId, AGENT_STACK_OWNER: io.owner },
+    ...launch.env,
     detached: true,
     reject: false,
     stripFinalNewline: false,
