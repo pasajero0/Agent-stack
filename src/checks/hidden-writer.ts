@@ -13,7 +13,7 @@ import { refusal } from "./commands.js";
 import { mapFiles } from "./hidden-map.js";
 import { copyPrefix } from "./hidden-paths.js";
 import { notChecked, writerPrompt } from "./hidden-prompt.js";
-import { fillCommand, prepareStop, runFiles } from "./hidden-result.js";
+import { addCopyWall, dropCopyWall, fillCommand, prepareStop, runFiles } from "./hidden-result.js";
 import { KEPT_DIR, specHash } from "./hidden-store.js";
 import { specAcIds } from "./spec-ids.js";
 import type { FileEnd } from "./hidden-map.js";
@@ -96,6 +96,7 @@ function requestOf(input: WriterInput, role: Role, copy: Copy): RoleRequest {
     afterWriter: false,
     ...(run.money === undefined ? {} : { money: run.money }),
     ...(run.job.signal === undefined ? {} : { signal: run.job.signal }),
+    ...(run.wall === undefined ? {} : { wall: run.wall }),
   };
 }
 
@@ -135,6 +136,8 @@ export async function writeStore(input: WriterInput): Promise<Written> {
   mkdirSync(join(store, "calls"), { recursive: true });
   const copy = makeBaseCopy(dir, commit, copyPrefix(input.key, story.plan, process.pid));
   try {
+    const noWall = addCopyWall(run, copy.repo);
+    if (noWall !== null) return stopOf("blocked", noWall);
     // The spec is the spec at HEAD; the code in the copy stays the code of the review base.
     mkdirSync(dirname(join(copy.repo, story.spec)), { recursive: true });
     writeFileSync(join(copy.repo, story.spec), spec.stdout);
@@ -154,6 +157,7 @@ export async function writeStore(input: WriterInput): Promise<Written> {
     put(store, "complete", "");
     return { call };
   } finally {
+    dropCopyWall(run, copy.repo);
     removeCopy(copy);
   }
 }

@@ -8,7 +8,7 @@ import type { HiddenSettings } from "../switchboard/run-config.js";
 import type { FileEnd } from "./hidden-map.js";
 import { copyPrefix } from "./hidden-paths.js";
 import { KEPT_DIR, writeOutput, type Store } from "./hidden-store.js";
-import { dashSafe, runCheck, shellQuote, type CheckRun } from "./run-check.js";
+import { checkWallOf, dashSafe, runCheck, shellQuote, type CheckRun } from "./run-check.js";
 
 /** `hidden.command` with `{file}` filled by the quoted path of a kept file under `hidden.dir`. */
 export const fillCommand = (settings: HiddenSettings, rel: string): string => settings.command.split("{file}").join(shellQuote(dashSafe(join(settings.dir, rel))));
@@ -46,10 +46,28 @@ export function realEnv(run: Run): Record<string, string | undefined> {
   return { ...process.env, ...ownerEnv(run) };
 }
 
-/** The check of the copy: the run of `cmd` there, with the limits and the owner mark of the run. */
+/** The "no wall file" line of each copy whose wall file could not be written: a check there is red with it. */
+const noWallFile = new Map<string, string>();
+
+/** Gives a temp copy its own wall files (its work folder is the copy, never the project). The "no wall file" line, or null. */
+export function addCopyWall(run: Run, repo: string): string | null {
+  const line = run.wall?.addFolder(repo) ?? null;
+  if (line !== null) noWallFile.set(repo, line);
+  return line;
+}
+
+/** Removes the wall files of a temp copy. */
+export function dropCopyWall(run: Run, repo: string): void {
+  noWallFile.delete(repo);
+  run.wall?.dropFolder(repo);
+}
+
+/** The check of the copy: the run of `cmd` there, with the limits and the owner mark of the run. Inside the wall file of the copy when the wall is on; red with the "no wall file" line when that file is missing. */
 export function runIn(run: Run, repo: string, cmd: string): Promise<CheckRun> {
+  const line = noWallFile.get(repo);
+  if (line !== undefined) return Promise.resolve({ cmd, exit: 1, skipped: false, tail: line });
   const { checkTimeoutMin, checkSilentMin } = run.config;
-  return runCheck(cmd, repo, checkTimeoutMin * 60_000, run.job.signal, ownerEnv(run), undefined, checkSilentMin * 60_000);
+  return runCheck(cmd, repo, checkTimeoutMin * 60_000, run.job.signal, ownerEnv(run), undefined, checkSilentMin * 60_000, checkWallOf(run.wall, repo));
 }
 
 /** The red or interrupted `planted.prepare` of a copy (`where` names it in the reason, `step` is the first word of the reason) as a stop; null when it is empty or passed. */
@@ -79,11 +97,13 @@ export async function runOnResult(input: ResultInput): Promise<OnResult> {
   const { run, store, settings } = input;
   const copy = makeCopy(run.job.projectDir, copyPrefix(input.key, input.plan, process.pid));
   try {
+    addCopyWall(run, copy.repo);
     const prepared = await prepareStop(run, copy.repo, input.prepare, { where: "result copy" });
     if (prepared !== null) return { stop: prepared };
     place(input, copy.repo);
     return await runFiles(run, settings, input.files, { repo: copy.repo, dir: store.dir, name: run.job.task.id });
   } finally {
+    dropCopyWall(run, copy.repo);
     removeCopy(copy);
   }
 }

@@ -2,7 +2,7 @@
 import { makeCopy, removeCopy } from "../adapters/git/temp-copy.js";
 import type { Run, StepResult } from "../runner/types.js";
 import { projectKey } from "./hidden-paths.js";
-import { prepareStop, runIn } from "./hidden-result.js";
+import { addCopyWall, dropCopyWall, prepareStop, runIn } from "./hidden-result.js";
 import type { CheckRun } from "./run-check.js";
 
 /** What the real run saw. `show` is null when the Show command did not start (a red build or a build over its limit). */
@@ -15,6 +15,7 @@ const evidencePrefix = (dir: string, pid: number = process.pid): string => `agen
 export async function realRun(run: Run, show: string, build: string | undefined, prepare: string): Promise<RealRun | { stop: StepResult }> {
   const copy = makeCopy(run.job.projectDir, evidencePrefix(run.job.projectDir));
   try {
+    addCopyWall(run, copy.repo);
     const prepared = await prepareStop(run, copy.repo, prepare, { where: "result copy", step: "evidence" });
     if (prepared !== null) return { stop: prepared };
     let built: CheckRun | null = null;
@@ -28,6 +29,7 @@ export async function realRun(run: Run, show: string, build: string | undefined,
     if (shown.aborted === true) return { aborted: true };
     return { aborted: false, build: built, show: shown, seconds: Math.round((Date.now() - start) / 1000), head: copy.head };
   } finally {
+    dropCopyWall(run, copy.repo);
     removeCopy(copy);
   }
 }
