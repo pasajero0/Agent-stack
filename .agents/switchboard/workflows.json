@@ -126,12 +126,24 @@
     ]
   },
   "story-end": {
-    "limitUsd": 3,
+    "limitUsd": 8,
     "steps": [
       {
         "step": "checks",
         "run": [
           "test"
+        ]
+      },
+      {
+        "step": "hidden",
+        "run": [
+          "hidden"
+        ]
+      },
+      {
+        "step": "evidence",
+        "run": [
+          "evidence"
         ]
       },
       {

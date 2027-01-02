@@ -3,8 +3,14 @@
     "agent": "claude-code",
     "model": "sonnet",
     "effort": "medium",
-    "onRetry": { "model": "opus", "effort": "high" },
-    "writes": ["code", "new-tests"]
+    "onRetry": {
+      "model": "opus",
+      "effort": "high"
+    },
+    "writes": [
+      "code",
+      "new-tests"
+    ]
   },
   "code-reviewer": {
     "agent": "claude-code",
@@ -15,13 +21,17 @@
     "agent": "claude-code",
     "model": "sonnet",
     "effort": "medium",
-    "writes": ["docs"]
+    "writes": [
+      "docs"
+    ]
   },
   "spec-writer": {
     "agent": "claude-code",
     "model": "opus",
     "effort": "high",
-    "writes": ["docs"]
+    "writes": [
+      "docs"
+    ]
   },
   "line-spec-reviewer": {
     "agent": "claude-code",
@@ -32,11 +42,21 @@
     "agent": "claude-code",
     "model": "opus",
     "effort": "high",
-    "writes": ["docs"]
+    "writes": [
+      "docs"
+    ]
   },
   "plan-reviewer": {
     "agent": "claude-code",
     "model": "opus",
     "writes": []
+  },
+  "acceptance-writer": {
+    "agent": "claude-code",
+    "model": "opus",
+    "effort": "high",
+    "writes": [
+      "new-tests"
+    ]
   }
 }
