@@ -93,7 +93,7 @@ function judge(ended: Ended, f: Facts): Proof | null {
  * The wall proof: the four actions of the Contract inside the wall. Each result is decided from the disk and the
  * output, never from the word of the script. Removes what it planted in any case.
  */
-export async function proveWall(wall: Wall, projectDir: string, io: WallIo, signal?: AbortSignal): Promise<Proof> {
+async function proveWall(wall: Wall, projectDir: string, io: WallIo, signal?: AbortSignal): Promise<Proof> {
   const project = realpathSync(projectDir);
   const id = `${process.pid}-${random()}`;
   const planted = join(realpathSync(io.home ?? homedir()), ".agent-stack", `wall-proof-${id}`);

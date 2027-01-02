@@ -8,7 +8,7 @@ import { homedir, tmpdir } from "node:os";
 import { readGatesRaw } from "../../shared/gates-raw.js";
 import { RunError } from "../../shared/errors.js";
 import { isRecord } from "../../utils/is-record.js";
-import { readTokenFile } from "./outer-sandbox.js";
+import { CREDENTIAL_ENV, readTokenFile } from "./outer-sandbox.js";
 
 // The four folders of the work folder that a wall process may not write.
 export const CLAUDE_DIR = ".claude";
@@ -17,7 +17,7 @@ const CLOSED_DIRS = [".git", CLAUDE_DIR, ".agents", ".husky"];
 /** The limit of the wall proof, in ms. */
 export const PROOF_LIMIT_MS = 30_000;
 const ANTHROPIC_HOST = "api.anthropic.com";
-const ALWAYS_CLEANED = ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"];
+const ALWAYS_CLEANED: readonly string[] = CREDENTIAL_ENV;
 const SECRET_PARTS = ["TOKEN", "SECRET", "PASSWORD", "PASSWD", "API_KEY", "ACCESS_KEY", "PRIVATE_KEY", "CREDENTIAL"];
 
 type Env = Readonly<Record<string, string | undefined>>;

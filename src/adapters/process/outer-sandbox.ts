@@ -12,7 +12,7 @@ import { join } from "node:path";
 const OUTER_SANDBOX_ENV = "AGENT_STACK_OUTER_SANDBOX";
 
 /** A credential the child already has; with one of these the token file is not read. */
-const CREDENTIAL_ENV = ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"] as const;
+export const CREDENTIAL_ENV = ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"] as const;
 
 /** Where `claude setup-token`'s output is kept, under the home folder. */
 export const TOKEN_FILE = join(".config", "agent-stack", "claude-token");

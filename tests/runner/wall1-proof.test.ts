@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { openWall, type WallIo } from "../../src/adapters/process/wall.js";
 import { startCommand } from "../../src/commands/start.js";
 import { runWorkflowLocked } from "../../src/runner/lock.js";
-import { proveWall } from "../../src/runner/wall-proof.js";
 import { fakeWall, type WallKind } from "../helpers/wall1-fake.js";
 import { GATES, git, put, quiet } from "./cycle-fixtures.js";
 import { cleanProjects, type Json } from "./fixtures.js";
@@ -128,41 +127,53 @@ describe("wall1 AC-9: the proof does not run", () => {
   });
 });
 
-/** Opens the wall of a fresh project and proves it; gives the proof, the project and its `git status --porcelain` before. */
+/**
+ * A run of a fresh project with the wall on, through the public runner: the proof runs before the first role call,
+ * and the first role call stops the run. Gives the answer, the wall lines, the project and its `git status --porcelain` before.
+ */
 async function proved(kind: WallKind, proofMs?: number, signal?: AbortSignal) {
   const s = setup(kind, proofMs);
   const dir = roleRepo();
+  put(dir, ".claude/gates.json", JSON.stringify(gatesWithWall()));
   const before = git(dir, "status", "--porcelain");
-  const io = { secretFolders: [], ...s.seam, env: { ...s.seam.env, PATH: `${s.toolDir}:/usr/bin:/bin` } };
-  const opened = openWall({ projectDir: dir, runId: "r-1", runsDir: join(dir, ".claude/tmp/workflow-runs"), setting: "srt", io });
-  if (!opened.ok) throw new Error(opened.line);
-  const proof = await proveWall(opened.wall, dir, io, signal);
-  opened.wall.close();
-  return { s, dir, before, proof };
+  const wallLines: string[] = [];
+  const answer = await runWorkflowLocked(
+    { projectDir: dir, workflow: "task", task: { id: RID, text: "x", verify: "" }, journal: journalOf(dir), stateFile: stateFileOf(dir), ...(signal === undefined ? {} : { signal }) },
+    { ...quiet(), wall: { secretFolders: [], ...s.seam }, onWall: (l) => wallLines.push(l), callRole: async () => ({ kind: "blocked", reason: "stop here" }) },
+  );
+  return { s, dir, before, answer, wallLines };
 }
+
+const reasons = (r: Awaited<ReturnType<typeof proved>>): string[] => (r.answer.kind === "refused" ? r.answer.reasons : []);
 
 describe("wall1 AC-11: nothing is left", () => {
   const clean = (r: { s: Setup; dir: string; before: string }): void => {
     expect(proofFolders(r.s.home)).toEqual([]);
+    expect(readdirSync(join(r.dir, ".claude")).filter((n) => n.startsWith("wall-proof-"))).toEqual([]);
     expect(git(r.dir, "status", "--porcelain")).toBe(r.before);
   };
 
   it("wall1 AC-11: a passed proof leaves no planted folder and no inside file", async () => {
     const r = await proved("holds");
-    expect(r.proof.ok).toBe(true);
+    expect(r.answer.kind).not.toBe("refused");
+    expect(r.wallLines).toHaveLength(1);
+    expect(r.wallLines[0]).toMatch(PASSED);
     clean(r);
   });
 
   it("wall1 AC-11: a failed proof leaves no planted folder, no inside file and no claude file", async () => {
     const r = await proved("open");
-    expect(r.proof.ok).toBe(false);
-    expect(readdirSync(join(r.dir, ".claude")).filter((n) => n.startsWith("wall-proof-"))).toEqual([]);
+    expect(r.answer.kind).toBe("refused");
+    expect(reasons(r).join("\n")).toContain("wall: the proof failed:");
+    expect(r.wallLines).toEqual([]);
     clean(r);
   });
 
   it("wall1 AC-11: a proof that did not run leaves nothing", async () => {
     const r = await proved("empty");
-    expect(r.proof.ok).toBe(false);
+    expect(r.answer.kind).toBe("refused");
+    expect(reasons(r).join("\n")).toContain("wall: the proof did not run:");
+    expect(r.wallLines).toEqual([]);
     clean(r);
   });
 
@@ -170,7 +181,8 @@ describe("wall1 AC-11: nothing is left", () => {
     const ctl = new AbortController();
     setTimeout(() => ctl.abort(), 200);
     const r = await proved("slow", undefined, ctl.signal);
-    expect(r.proof).toEqual({ ok: false, lines: ["wall: the proof did not run: interrupted"] });
+    expect(r.answer.kind).toBe("refused");
+    expect(reasons(r)).toEqual(["wall: the proof did not run: interrupted"]);
     clean(r);
   });
 
@@ -187,8 +199,11 @@ describe("wall1 AC-11: nothing is left", () => {
     const opened = openWall({ projectDir: dir, runId: "r-1", runsDir: join(dir, ".claude/tmp/workflow-runs"), setting: "srt", io: { secretFolders: [], ...s.seam } });
     if (!opened.ok) throw new Error(opened.line);
     expect(opened.wall.addFolder(copy)).toBeNull();
+    const copyRoleFile = opened.wall.roleFile(copy);
+    expect(existsSync(copyRoleFile)).toBe(true);
     expect(readdirSync(s.tmpRoot).length).toBeGreaterThan(0);
     opened.wall.close();
+    expect(existsSync(copyRoleFile)).toBe(false);
     expect(readdirSync(s.tmpRoot)).toEqual([]);
   });
 });

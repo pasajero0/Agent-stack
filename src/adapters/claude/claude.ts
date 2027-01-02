@@ -17,13 +17,13 @@ import { insideOuterSandbox, NO_TOKEN_MESSAGE, outerSandboxEnv } from "../proces
 import { trackGroup } from "../process/process-group.js";
 import { roleEnv, wallArgv, type Wall } from "../process/wall.js";
 
-type Launch = { file: string; argv: string[]; args: string[]; env: { env: Record<string, string>; extendEnv?: false } };
+type Launch = { file: string; argv: string[]; env: { env: Record<string, string>; extendEnv?: false } };
 
 /** The launch inside the wall: the tool, the role wall file, then `claude`; the environment is the wall's, and execa adds no `process.env`. */
 function walledLaunch(spec: CallSpec, io: CallIo & { wall: Wall }, bin: string, own: Record<string, string>): Launch {
   const args = buildArgs(spec, { ...callScope(io.cwd, io.home ?? homedir(), io.wall.configDir), outerSandbox: true });
   const [file = bin, ...argv] = wallArgv(io.wall, io.wall.roleFile(io.cwd), [bin, ...args]);
-  return { file, argv, args, env: { env: roleEnv(io.wall, { ...io.env, ...own }), extendEnv: false } };
+  return { file, argv, env: { env: roleEnv(io.wall, { ...io.env, ...own }), extendEnv: false } };
 }
 
 /**
@@ -41,7 +41,7 @@ function launchOf(spec: CallSpec, io: CallIo, bin: string): Launch | null {
   if (tokenEnv === null) return null;
   const configDir = io.env?.["CLAUDE_CONFIG_DIR"] ?? process.env["CLAUDE_CONFIG_DIR"];
   const args = buildArgs(spec, { ...callScope(io.cwd, home, configDir), ...(outerSandbox ? { outerSandbox } : {}) });
-  return { file: bin, argv: args, args, env: { env: { ...io.env, ...tokenEnv, ...own } } };
+  return { file: bin, argv: args, env: { env: { ...io.env, ...tokenEnv, ...own } } };
 }
 
 /**
@@ -55,7 +55,6 @@ export async function callClaude(spec: CallSpec, io: CallIo): Promise<CallOutcom
   const bin = io.env?.["AGENT_STACK_CLAUDE"] ?? process.env["AGENT_STACK_CLAUDE"] ?? "claude";
   const launch = launchOf(spec, io, bin);
   if (launch === null) return { kind: "infra", message: NO_TOKEN_MESSAGE, costUsd: null };
-  const { args } = launch;
   const sub = execa(launch.file, launch.argv, {
     cwd: io.cwd,
     input: io.prompt,
@@ -150,11 +149,12 @@ export async function callClaude(spec: CallSpec, io: CallIo): Promise<CallOutcom
   })();
 
   // Q1: `outcome` is what agent-stack decided when the call ended; the stats read it first.
+  // `argv` is the whole started command: inside the wall the tool, `--settings`, the wall file, `--`, then `claude`.
   mkdirSync(io.callsDir, { recursive: true });
   writeFileSync(
     join(io.callsDir, `${io.callNo}-${spec.role}.json`),
     JSON.stringify(
-      { argv: [bin, ...args], exitCode, result: result ?? stdout, outcome: statsKind(outcome.kind), ...(loops.length > 0 ? { loops } : {}) },
+      { argv: [launch.file, ...launch.argv], exitCode, result: result ?? stdout, outcome: statsKind(outcome.kind), ...(loops.length > 0 ? { loops } : {}) },
       null,
       2
     ) + "\n"
