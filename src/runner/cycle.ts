@@ -262,8 +262,8 @@ export async function continueWorkflow(run: Run, deps: Deps, from: number): Prom
 export async function runWorkflow(job: Job, deps: Deps): Promise<Answer> {
   const started = start(job, deps);
   if (!started.ok) return { kind: "refused", reasons: started.reasons };
-  const line = wallUp(started.run, deps);
-  if (line !== null) return { kind: "refused", reasons: [line] };
+  const walled = await wallUp(started.run, deps);
+  if (walled !== null) return { kind: "refused", reasons: walled };
   try {
     return await continueWorkflow(started.run, deps, 0);
   } finally {

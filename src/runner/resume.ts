@@ -232,8 +232,8 @@ export async function resumeWorkflow(job: Job, deps: Deps, plan: ResumePlan): Pr
   const started = start({ ...job, ...jobOfState(job.projectDir, plan.state) }, deps, { resume: true, base: plan.state.base });
   if (!started.ok) return { kind: "refused", reasons: started.reasons };
   const { run } = started;
-  const line = wallUp(run, deps);
-  if (line !== null) return { kind: "refused", reasons: [line] };
+  const walled = await wallUp(run, deps);
+  if (walled !== null) return { kind: "refused", reasons: walled };
   try {
     const why = writeDecisions(run, plan);
     if (why !== null) return { kind: "refused", reasons: [why] };

@@ -11,12 +11,11 @@ import { isRecord } from "../../utils/is-record.js";
 import { readTokenFile } from "./outer-sandbox.js";
 
 // The four folders of the work folder that a wall process may not write.
-const GIT_DIR = ".git";
-const CLAUDE_DIR = ".claude";
-const AGENTS_DIR = ".agents";
-const HUSKY_DIR = ".husky";
-const CLOSED_DIRS = [GIT_DIR, CLAUDE_DIR, AGENTS_DIR, HUSKY_DIR];
+export const CLAUDE_DIR = ".claude";
+const CLOSED_DIRS = [".git", CLAUDE_DIR, ".agents", ".husky"];
 
+/** The limit of the wall proof, in ms. */
+export const PROOF_LIMIT_MS = 30_000;
 const ANTHROPIC_HOST = "api.anthropic.com";
 const ALWAYS_CLEANED = ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"];
 const SECRET_PARTS = ["TOKEN", "SECRET", "PASSWORD", "PASSWD", "API_KEY", "ACCESS_KEY", "PRIVATE_KEY", "CREDENTIAL"];
@@ -31,6 +30,8 @@ export interface WallIo {
   platform?: NodeJS.Platform;
   tmpRoot?: string;
   env?: Env;
+  /** The limit of the wall proof in ms; default `PROOF_LIMIT_MS`. */
+  proofMs?: number;
 }
 
 /** `run.wall` checked: `{}` when off, `{ wall }` when set. A value that is no string or holds a space is a `RunError`. */
@@ -113,6 +114,11 @@ export function checkEnv(wall: Wall, extra: Env = {}): Record<string, string> {
 /** The environment of a role call: the check environment, plus its own config folder, its login and its temp folder. */
 export function roleEnv(wall: Wall, extra: Env = {}): Record<string, string> {
   return { ...checkEnv(wall, extra), CLAUDE_CONFIG_DIR: wall.configDir, CLAUDE_CODE_OAUTH_TOKEN: wall.login, CLAUDE_CODE_TMPDIR: wall.tmp };
+}
+
+/** The argv of a command inside the wall: the tool, its wall file, `--`, then the command. */
+export function wallArgv(wall: Wall, file: string, command: readonly string[]): string[] {
+  return [wall.tool, "--settings", file, "--", ...command];
 }
 
 function gateDomains(projectDir: string): string[] {
