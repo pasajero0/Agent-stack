@@ -63,8 +63,9 @@ describe("the default switchboard in the templates", () => {
       const { attempts: _a, ...task } = wf;
       return { ...task, steps: withoutTest((task["steps"] as Steps).filter((s) => s.step !== "related")) };
     };
+    // In roles.json the role `acceptance-writer` is left out on both sides: this repository has it for the hidden step of its own `story-end`.
     const leave = ({ $schema: _s, story: _story, "story-end": _end, ...rest }: Record<string, unknown>): Record<string, unknown> =>
-      name !== "workflows.json" ? rest : Object.fromEntries(Object.entries(rest).map(([n, wf]) => [n, leaveWorkflow(n, wf as Record<string, unknown>)]));
+      name === "roles.json" ? Object.fromEntries(Object.entries(rest).filter(([n]) => n !== "acceptance-writer")) : name !== "workflows.json" ? rest : Object.fromEntries(Object.entries(rest).map(([n, wf]) => [n, leaveWorkflow(n, wf as Record<string, unknown>)]));
     expect(leave(parsed(join(ROOT, "templates/switchboard/default", name)))).toEqual(leave(parsed(join(ROOT, ".agents/switchboard", name))));
   });
 
