@@ -8,7 +8,7 @@ import { START_EXAMPLE, unknownWorkflow } from "../switchboard/suggest.js";
 import type { Deps } from "../runner/types.js";
 import { newRunId } from "../shared/run-id.js";
 import { outOf } from "../utils/out-of.js";
-import { oneRun } from "./one-run.js";
+import { oneRun, type RunIo } from "./one-run.js";
 import { signalOf } from "./line-output.js";
 
 export interface StartOptions {
@@ -26,13 +26,15 @@ export interface StartIo {
   signal?: AbortSignal;
   /** Tests give fakes of keep awake, the process list and the load source; else the real ones. */
   machine?: Pick<Deps, "keepAwake" | "processes" | "load" | "env">;
+  /** Test seam of the wall (home, platform, temp folder, environment). */
+  wall?: RunIo["wall"];
 }
 
 async function run(what: { workflow: string; text: string }, options: StartOptions, io: StartIo, out: (line: string) => void): Promise<0 | 1 | 3> {
   const own = signalOf(io.signal);
   try {
     const task = { ...what, verify: options.verify ?? "", id: newRunId(new Date()), after: options.after };
-    return (await oneRun(task, { projectDir: io.projectDir ?? process.cwd(), out, signal: own.signal, env: io.env, machine: io.machine })).code;
+    return (await oneRun(task, { projectDir: io.projectDir ?? process.cwd(), out, signal: own.signal, env: io.env, machine: io.machine, wall: io.wall })).code;
   } finally {
     own.dispose();
   }

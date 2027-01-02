@@ -317,6 +317,7 @@ Layer: runner takes checks, guards, journal, switchboard
 - `story-text.ts` — The texts that a run of a story gives its roles (story1 AC-14, AC-23, AC-24): the text of a task run, of the end run and of a fix run.
 - `story-views.ts` — What the state of each run of a story and git say of it (story1 AC-17, AC-19, AC-20): done, lost a commit, left out other commands, stopped, at work in another process, or no state.
 - `types.ts` — What goes into the runner (a job and the role call) and what comes out (one answer with the record of each step).
+- `wall-proof.ts` — The wall of one run: opened right after the start checks; a line that says why it cannot open refuses the run.
 
 ### src/shared
 

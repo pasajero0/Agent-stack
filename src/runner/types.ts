@@ -1,5 +1,6 @@
 /** What goes into the runner (a job and the role call) and what comes out (one answer with the record of each step). */
 import type { LoadIo } from "../adapters/load/load-source.js";
+import type { Wall, WallIo } from "../adapters/process/wall.js";
 import type { ProcessIo } from "../adapters/process/proc-list.js";
 import type { RunnerConfig } from "../switchboard/run-config.js";
 import type { Files } from "../switchboard/index-file.js";
@@ -55,12 +56,7 @@ export interface RoleRequest {
   money?: { leftUnits: number; unknownUnits: number };
 }
 
-export interface Tokens {
-  input: number;
-  output: number;
-  cacheRead: number;
-  cacheWrite: number;
-}
+export interface Tokens { input: number; output: number; cacheRead: number; cacheWrite: number }
 
 /** What a call of a role says about itself, for the journal. */
 export interface CallInfo {
@@ -136,6 +132,8 @@ export interface Deps {
   env?: NodeJS.ProcessEnv;
   /** The folder that holds `.agent-stack/hidden`, the hidden stores. Default: the home folder; tests give a temp folder. */
   hiddenHome?: string;
+  /** The settings and test seam of the wall; the command adds the secret folders. */ wall?: WallIo;
+  /** Prints a line of the wall. */ onWall?: (line: string) => void;
   /** The role call for another project folder and calls folder (the base copy of the hidden writer); absent: the step `hidden` has no writer part. */
   callRoleIn?: (projectDir: string, callsDir: string) => Deps["callRole"];
 }
@@ -219,7 +217,7 @@ export interface StepLine {
 export interface Basis {
   /** False when the run has no guarantees: the guard of the switchboard was off at the start, it went off during the run, or no check saw the code of a done run. */
   guaranteed: boolean;
-  /** The sha256 of the switchboard files the run ran with; null when they could not be read. */
+  /** The sha256 of the switchboard files the run ran with; null until the copy is made, or when they could not be read. */
   switchboard: string | null;
 }
 
@@ -251,7 +249,7 @@ export interface Wrong {
 }
 
 /** The state of one run of the cycle. */
-export interface Run {
+export interface Run extends Basis {
   job: Job;
   /** The files of the index, for the lines that name a file. */
   boardFiles: Files;
@@ -262,7 +260,7 @@ export interface Run {
   /** The commands of gates.json by name. */
   commands: Map<string, string[]>;
   /** The other keys of gates.json that the runner uses. */
-  config: Pick<RunnerConfig, "lintMatch" | "testGlobs" | "checkTimeoutMin" | "checkSilentMin" | "loadWarn" | "maxLoad" | "loadResume" | "operatorAnswers">;
+  config: Pick<RunnerConfig, "lintMatch" | "testGlobs" | "checkTimeoutMin" | "checkSilentMin" | "loadWarn" | "maxLoad" | "loadResume" | "operatorAnswers" | "wall">;
   /** The commit the task started from. */
   base: string;
   /** What only the program may change while the task runs. */
@@ -288,10 +286,7 @@ export interface Run {
   checksFrom: number;
   /** A stop that a resume found before any step runs: a role that was killed had broken the rules of writes. */
   earlyStop?: { name: StopName; reason: string; oldTests?: string[] };
-  /** False when the run has no guarantees: the guard of the switchboard was off at the start, it went off during the run, or no check saw the code of a done run. */
-  guaranteed: boolean;
-  /** The hash of the copy of the switchboard; null until the copy is made, or when the files cannot be read. */
-  switchboard: string | null;
+  /** The wall of this run, open while it runs; absent when `run.wall` is off. */ wall?: Wall;
   feedback: string | null;
   /** The commit text of the last role that gave one. */
   commitText: CommitText | null;

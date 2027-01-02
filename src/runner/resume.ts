@@ -15,6 +15,7 @@ import type { ResumePlan } from "./resume-checks.js";
 import { jobOfState } from "./resume-checks.js";
 import { capOf } from "./resume-trust.js";
 import { start } from "./start.js";
+import { wallUp } from "./wall-proof.js";
 import type { Answer, Deps, Job, Run } from "./types.js";
 import { afterRole, fresh, stepWritesCode, wordOf, wrongFiles } from "../guards/writes.js";
 import { measureText } from "../guards/accepted-norms.js";
@@ -231,10 +232,16 @@ export async function resumeWorkflow(job: Job, deps: Deps, plan: ResumePlan): Pr
   const started = start({ ...job, ...jobOfState(job.projectDir, plan.state) }, deps, { resume: true, base: plan.state.base });
   if (!started.ok) return { kind: "refused", reasons: started.reasons };
   const { run } = started;
-  const why = writeDecisions(run, plan);
-  if (why !== null) return { kind: "refused", reasons: [why] };
-  apply(run, plan);
-  const early = interrupted(run, plan);
-  if (early !== undefined) run.earlyStop = early;
-  return continueWorkflow(run, deps, startAt(run, plan));
+  const line = wallUp(run, deps);
+  if (line !== null) return { kind: "refused", reasons: [line] };
+  try {
+    const why = writeDecisions(run, plan);
+    if (why !== null) return { kind: "refused", reasons: [why] };
+    apply(run, plan);
+    const early = interrupted(run, plan);
+    if (early !== undefined) run.earlyStop = early;
+    return await continueWorkflow(run, deps, startAt(run, plan));
+  } finally {
+    run.wall?.close();
+  }
 }

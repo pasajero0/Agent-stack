@@ -6,6 +6,8 @@
  */
 import { join } from "node:path";
 import { claudeRoles } from "../roles/call-role.js";
+import type { WallIo } from "../adapters/process/wall.js";
+import { SECRET_FOLDERS } from "../claude/sandbox.js";
 import { notAHuman, ownTerminal } from "../guards/human.js";
 import { popupYes, ruleFileAlone, type Call } from "./resume-popup.js";
 import { totalText } from "../journal/journal.js";
@@ -44,6 +46,8 @@ export interface ResumeIo {
   signal?: AbortSignal;
   /** Tests give fakes of keep awake, the process list and the load source; else the real ones. */
   machine?: Pick<Deps, "keepAwake" | "processes" | "load" | "env">;
+  /** Test seam of the wall (home, platform, temp folder, environment). */
+  wall?: Partial<WallIo>;
   /** The environment the check of a human reads; tests give their own. */
   human?: Record<string, string | undefined>;
   /** Is stdin a terminal; tests say. */
@@ -123,7 +127,7 @@ async function goOn(id: string, plan: ResumePlan, g: Going, out: (line: string) 
     seen.push(l);
     out(stepText(l));
   };
-  const answer = await resumeLocked(job, { ...g.roles, ...g.io.machine, onStart, onStep }, plan);
+  const answer = await resumeLocked(job, { ...g.roles, ...g.io.machine, wall: { secretFolders: SECRET_FOLDERS, ...g.io.wall }, onWall: out, onStart, onStep }, plan);
   const end = ending(answer, join(g.folder, "journal.jsonl"), id, REFUSAL);
   for (const l of end.lines) out(l);
   if (seen.length > 0) out(totalText(seen));

@@ -3,6 +3,8 @@
  * and a signal; `story` is this for each run of a story, with the facts a story adds to the job.
  */
 import { join } from "node:path";
+import type { WallIo } from "../adapters/process/wall.js";
+import { SECRET_FOLDERS } from "../claude/sandbox.js";
 import { claudeRoles } from "../roles/call-role.js";
 import { runWorkflowLocked } from "../runner/lock.js";
 import { WORKFLOW_RUNS_DIR } from "../journal/run-folder.js";
@@ -36,6 +38,8 @@ export interface RunIo {
   machine?: Pick<Deps, "keepAwake" | "processes" | "load" | "env"> | undefined;
   /** The folder that holds the hidden stores (`hiddenHome` of the deps); default the home folder. */
   home?: string | undefined;
+  /** Test seam of the wall: the home, platform, temp folder and environment it reads. */
+  wall?: Partial<WallIo> | undefined;
 }
 
 /** How the run ended: the answer, the exit code, and the line of each step that ran. */
@@ -72,7 +76,7 @@ export async function oneRun(what: OneRun, io: RunIo): Promise<Ran> {
     steps.push(l);
     out(stepText(l));
   };
-  const answer = await runWorkflowLocked(job, { ...roles, callRoleIn, ...io.machine, ...(io.home === undefined ? {} : { hiddenHome: io.home }), onStart, onStep });
+  const answer = await runWorkflowLocked(job, { ...roles, callRoleIn, ...io.machine, ...(io.home === undefined ? {} : { hiddenHome: io.home }), wall: { secretFolders: SECRET_FOLDERS, ...io.wall }, onWall: out, onStart, onStep });
   const end = ending(answer, join(folder, "journal.jsonl"), what.id);
   const lines = [...end.lines, ...(steps.length > 0 ? [totalText(steps)] : [])];
   if (what.holdEnd !== true) for (const l of lines) out(l);

@@ -24,7 +24,7 @@ import { answerableEnd, viewsOf, type Given } from "../runner/story-views.js";
 import type { Answer, Deps } from "../runner/types.js";
 import { outOf } from "../utils/out-of.js";
 import { signalOf } from "./line-output.js";
-import { oneRun } from "./one-run.js";
+import { oneRun, type RunIo } from "./one-run.js";
 import { specOf, type Live, type Step } from "./story-specs.js";
 
 export interface StoryOptions {
@@ -48,6 +48,8 @@ export interface StoryIo {
   signal?: AbortSignal;
   /** Tests give fakes of keep awake, the process list and the load source; else the real ones. */
   machine?: Pick<Deps, "keepAwake" | "processes" | "load" | "env">;
+  /** Test seam of the wall (home, platform, temp folder, environment). */
+  wall?: RunIo["wall"];
   /** The clock of the run ids; tests fix it to prove that two runs of one second get two ids. */
   now?: () => Date;
   /** The home folder, where the stores of the hidden check are; default `os.homedir()`. */
@@ -103,7 +105,7 @@ async function launch(ctx: Ctx, live: Live, step: Step, views: Record<string, Ru
   ctx.wrote = true;
   if (spec.kind === "fix") live.fixesLeft--;
   const { out, signal, io } = ctx;
-  const ran = await oneRun({ ...spec.run, id, holdEnd: spec.kind === "end" }, { projectDir: ctx.dir, out, signal, env: io.env, machine: io.machine, home: io.home });
+  const ran = await oneRun({ ...spec.run, id, holdEnd: spec.kind === "end" }, { projectDir: ctx.dir, out, signal, env: io.env, machine: io.machine, home: io.home, wall: io.wall });
   live.last = ran;
   live.just = { kind: spec.kind, result: resultOf(ran.answer) };
   // A red end run is followed by a fix run at once: its `next:` lines would send the human to the wrong place (the story goes on alone).

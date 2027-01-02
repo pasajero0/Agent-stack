@@ -12,6 +12,7 @@ import { markWarning } from "../journal/marks.js";
 import { beforeStep, cleanRun } from "../guards/machine.js";
 import { afterCall, beforeRole, type MoneyStop } from "./money.js";
 import { start } from "./start.js";
+import { wallUp } from "./wall-proof.js";
 import { keepState } from "./state.js";
 import { runStep } from "./steps.js";
 import type { Answer, Basis, Deps, Job, Run, StepResult } from "./types.js";
@@ -261,5 +262,11 @@ export async function continueWorkflow(run: Run, deps: Deps, from: number): Prom
 export async function runWorkflow(job: Job, deps: Deps): Promise<Answer> {
   const started = start(job, deps);
   if (!started.ok) return { kind: "refused", reasons: started.reasons };
-  return continueWorkflow(started.run, deps, 0);
+  const line = wallUp(started.run, deps);
+  if (line !== null) return { kind: "refused", reasons: [line] };
+  try {
+    return await continueWorkflow(started.run, deps, 0);
+  } finally {
+    started.run.wall?.close();
+  }
 }
